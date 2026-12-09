@@ -2386,3 +2386,286 @@ Bed Ready converter: [LayerHound](https://layerhound.com/) ([U1](https://layerho
 
 *Caveat, as §5–§7: vendor pages, READMEs and store listings read once through a summarising
 fetch, not hands-on evaluations. Enough to place a product, not to trust a feature matrix.*
+
+---
+
+## Weekly reading — 2026-12-06
+
+Every product in §0, §6, §7, the weekly entries and the watch lists was re-read, the field was
+searched for new products, and the Bed Ready converter's rivals were read again. The baseline is
+the **2026-11-29 reading, which is still in open PR #2765 and not yet on `main`**; "since 11-29"
+below means since that entry. It ran on Turki's Mac with five parallel readers using WebFetch,
+WebSearch and the read-only GitHub API. Every claim about Khayt below was checked against `lib/`,
+`renderer/`, `mac/KhaytCore/Sources` and `ios/` at `5f3a213fb`, and every claim about Bed Ready
+against `~/dev/bedready/src` as it stands on disk.
+
+**Limits on this run:**
+
+- **Headless Chrome could not be used, a fifth week running.** Every form of the command needed an
+  approval a non-interactive session cannot give. Watchtower, Spoolara and CalcMyPrint are ❌ again
+  (title only).
+- **Reddit could not be read.** WebFetch refuses old.reddit.com and the `.rss` feed; a
+  `site:reddit.com` search returned no Reddit results; a search restricted to reddit.com fails with
+  "domains are not accessible to our user agent".
+- **ZATCA's own documents could not be read.** WebFetch returned the four PDFs as undecodable
+  binary, and a local `pdftotext` was not permitted. What is written below about ZATCA comes from
+  search summaries of those PDFs and is marked as leads, not facts.
+- **Git history in `~/dev/bedready` could not be read** (not permitted), so what changed in Bed Ready
+  since 11-29 is not known; only its current state is.
+- **Layova was not read on purpose** (`robots.txt` excludes ClaudeBot).
+- App Store pages give "N days ago"; dates marked "~" are today minus N.
+
+### What the 2026-11-29 ranked ideas became
+
+| Idea | State | Where |
+|---|---|---|
+| 1. A sale that carries no VAT, with its reason | **Still a gap** | `vatExempt`, `taxExempt`, `zeroRated`, `vatCategory`, `isExport` and `exemptReason` match nothing outside docs and tests. `lib/vat-return.js` line 164 still says "Khayt applies one rate to every sale". `TaxCategory` and `VATEX` match nothing in `lib/`, `mac/KhaytCore/Sources/KhaytCore` or `ios/` |
+| 2. Skipped objects become missing pieces | **Still a gap** | `excludedObjects`, `skippedObjects`, `excludedCount` and `missingPieces` match nothing in code |
+| 3. Bed Ready: add LayerHound and SlicerBridge to the comparison page | **Not done** | `compare-u1-converters/page.tsx` still has `UPDATED = "2 November 2026"`. "LayerHound" appears only in `lib/convert.ts` comments (the 26 Nov side-by-side tests) |
+| 4. Bed Ready: keep the creator's speeds | **Still a gap** | `keepSpeed`, `originalSpeed` and `uncap` match nothing |
+| 5. Bed Ready: Flashforge targets | **Still a gap**, though the target list grew | `lib/targets.ts` now lists **21 targets**: the U1 plus the Bambu X1C, P1S, A1, A1 mini, A1 (no AMS), P2S and H2D; Prusa MK4/MK4S + MMU3, MK4S, CORE One INDX 4T/8T and XL 5T/2T; Anycubic Kobra S1 and Kobra 3; Creality Hi, K2 Plus and Ender-3 V3; Elegoo Centauri Carbon + CANVAS. Six carry a `2026-12-03` comment. The 11-29 entry counted 9; whether the rest were missed then or added since is not known (see limits). No Flashforge |
+| 6. Refresh the website comparison table | **Not checked**: khaytapp.com is its own repository | — |
+| Carried: AMS slot, picture search | **Still gaps** | `tray_type`, `tray_color`, `tray_uuid`, `tag_uid`, `VNClassifyImage` and `featurePrint` match nothing in code |
+
+### Products already on the list
+
+| Product | Change since 2026-11-29 | Read? |
+|---|---|---|
+| [Printago](https://printago.io/changelog) | **2 Dec, "Part Versions, Plate Tags, and Queue Redesign":** replacing a part's file keeps a version; plates can print snap-off tags naming their orders; the queue can be edited from a phone; **"reprint only skipped objects"**; Studio's assistant takes a pointed-at model. **Roadmap moved:** In Progress is now Printer Compatibility, Reporting and Canvas Tool; Up Next is **Farmloop Integration** and Part Estimation; Exploring is Quote Portal and **"Part & SKU Inventory"**. Still no invoices, quotes or tax | ✅ changelog, roadmap |
+| [SimplyPrint](https://simplyprint.io/blog) | No post after 28 Nov. The Shop is still for "a small group of print farms" on Print Farm and Enterprise; Etsy "roughly two weeks away", Shopify "between two weeks and a month". **The post does not mention invoicing, tax or payments.** Free / $5.99 / $9.99 / $39.99 / $299 | ✅ |
+| [Meshory](https://meshory.com/roadmap) | **v1.15.0 (3 Dec):** library folders, estimates for a chosen printer, QIDI Studio 3MF. **Holiday sale $32.99 until 4 Jan** (list $39.99); **Lifetime $69, "rising to $99 on Jan 1"**. A ChatGPT remote relay is "built and being tested". No Arabic | ✅ roadmap, pricing |
+| [MeshVault](https://www.meshvault.app/) | **v2.7.3.0** desktop (server 2.7.2.0), undated. **The page now shows US$19.99**; on 11-29 it showed A$19.99. A regional page and a price change cannot be told apart | ✅ (`/changelog` 404) |
+| [Bambuddy](https://github.com/maziggy/bambuddy/releases) | Stable still v1.3.2. **Daily 1.3.3b1 (5 Dec) adds SAR as a cost currency**, shipping its own glyph for the new riyal sign (U+20C1) | ✅ GitHub API |
+| [BamDude](https://github.com/kainpl/bamdude/releases) | **v0.7.4 (2 Dec), v0.7.5 (6 Dec): MCP reports including "orders with cost and margin"**, personal data behind its own opt-in, ready-made packages for Claude Desktop and Claude Code. Also dispatch notes, printable write-off acts (`WO-…`), a SKU per variant, external order IDs, electricity price history, wear per hour | ✅ GitHub API |
+| [PleasePrintIt](https://github.com/neodk2004/pleaseprintit) | 1.9.0–1.11.3 (4–5 Dec): **the Saudi riyal as a currency (1.10.0)**, Spoolman import, several files per order; a "Farm edition" beta in a separate repo | ✅ commits |
+| [FarmPrint](https://github.com/blackburndesigned/farmprint-app/releases) | v0.9.37 (2 Dec): Insights as PDF, batch kitting cards. v0.9.38–39 (4 Dec): **part costs; a product price fixed or the sum of its parts** | ✅ GitHub API |
+| [SnapCon](https://github.com/ezeitoun/SnapCon/releases) | v2026.11.2 (30 Nov): U1 camera video (on the paxx12 extended firmware), firmware detection, remote access on Linux/Docker | ✅ GitHub API |
+| [OpenPrintHQ](https://github.com/norjms/openprinthq) | 16 PRs on 30 Nov, no release: **the Snapmaker U1 as a Klipper printer**, Bambu H3C, U1 toolhead slots | ✅ commits |
+| [Kiln](https://github.com/codeofaxel/kiln) | No release. Commits 1–6 Dec point to a paid tier: a **contributor licence agreement** (4 Dec), "Kiln Pro" wording, a free-week checkout (6 Dec) | ✅ commits |
+| [PrintStream](https://github.com/PrintStreamApp/printstream/releases) | v1.4.0–1.4.6 (30 Nov–6 Dec): six more languages (no Arabic), a workspace currency, order part counting fixed | ✅ GitHub API |
+| [PrintOps](https://github.com/ichwars/PrintOps) | No release. Commits: Spoolman RFID, spool CSV, nozzle-aware dispatch | ✅ commits |
+| [FilaMan](https://github.com/Fire-Devils/filaman-system/releases), [PrintStash](https://github.com/xiao-villamor/PrintStash), Pocket Print Farm | FilaMan v3.4–3.6 (3–5 Dec): Russian, UAH. PrintStash: analytics work (4–5 Dec); "Encaje" not seen in the commits read. Pocket Print Farm: an AI "Insights" reader over printers, spools and costs (1–2 Dec) | ✅ |
+| [BamBuddy (iOS)](https://apps.apple.com/us/app/bambuddy/id6790214398) | **2.1 → 2.4.** 2.3 (28 Nov): Printer Doctor, Apple Watch. 2.4 (~3 Dec): **a 30-day stock forecast** and on-device AI print monitoring (iOS 27). No Arabic | ✅ App Store |
+| [Spool Master](https://apps.apple.com/us/app/spool-master/id6757678949) | 2.0.13 → **2.0.18** (~4–5 Dec): Turkish lira and 15 more currencies, thermal labels, Snapmaker U1, cameras. Arabic still in | ✅ App Store |
+| [SpoolPilot](https://apps.apple.com/us/app/spoolpilot-3d-print-profit/id6796133961) | 1.5.4 (~3 Dec): "Runs out first", Reorder on Amazon, "Honest profit" (an unpriced filament no longer counts as free). 1.5.5 (~5 Dec): a **"Count stock"** screen. Pro shown as $17.99/mo, $149.99/yr, $349 lifetime | ✅ App Store |
+| [Spool cost calculator](https://apps.apple.com/us/app/spool-3d-print-cost-calculator/id6758672926), [3D Printer Toolkit](https://apps.apple.com/ca/app/3d-printer-toolkit/id6785192015) | v2.5 (~5 Dec): Bambu H3C/P3C, 342 Bambu colours; Arabic still in. Toolkit 6.4 (28 Nov) and 7.3 (~5 Dec): part photos on labels, a Bluetooth printer build | ✅ App Store |
+| [Stimalo](https://stimalo.com/pricing) | Black Friday over: Pro is **€5.99/mo or €59.90/yr** | ✅ |
+| [3D Print Pricing](https://3dprintpricing.pro/) | v12.1.0 (was 12.0.0). The changelog shows no entries, so what changed is unknown | ⚠️ |
+| [Printelize](https://printelize.com/en/ProPricingPlans) | **The pricing link still serves gambling spam**; the home page is clean | ✅ |
+| [AutoQuote3D](https://autoquote3d.com/pricing) | Now names an "official Claude connector and ChatGPT app"; "tools that make changes are flagged so the assistant asks for your approval first". Undated ("Prices as of October 2026") | ✅ |
+| [Prusa Farm](https://www.prusa3d.com/p/prusa-farm/), [3DPrinterOS](https://www.3dprinteros.com/pricing) | Prusa: still no price. 3DPrinterOS: a "save up to 50% on your first year" pop-up, no end date | ✅ |
+| [3D Print Calculator](https://3dprintcalc.no/welcome) | "Available in 11 languages", still none named; only English shows | ⚠️ |
+| [BatchBoard](https://apps.shopify.com/batchboard) | **Still delisted**, a second week | ✅ |
+| FoxTrack, 3D Print Manager, Layers, Print Hive, Printlooper, Quote3D, SpoolDeck, 3D Print Farm, LayerMath, Printerhive, 3DPBOSS, MakerQuote.IO, DigiFabster, Print Farm Manager, 3DPPC, Manuflo, Filaquote, Quot3D, PrintMate, Spooly, Profit Print, SpoolStack, SpoolLab, Filamuze, 3D PrintWiz, 3DCDesign, STL Shelf, FilaStash, Printventory, MeshTune, MakeQuote, Tally 3d, PrinTopic, Pea3D, FilaOps, PrintTender, OctoPrint, 3DPrintForge, U1 Print Hub, print-farm-manager, Pandaroo, Logic Print Hub, Print Farm ERP, Fleet View, CalcuMake, FarmSlicer, PrintRegistry | **No dated change that matters.** FoxTrack's newest entry is still 10 Nov. 3DPrintForge's latest release is v1.1.25 (12 Jul), not the v1.1.24 recorded on 11-22 | ✅ |
+| Watchtower, Spoolara, CalcMyPrint | Title only. **Watchtower's licences and Spoolara's desktop app are still unknown**, five weeks on | ❌ |
+| FlowQ | Menus only | ⚠️ |
+| Print Planner, FlowForgeStudio, 3D Print Desk, Prinate, PrintPulse, 3DPCC, 3D Price Lab, Calcura3D, PolymagicPrice, AutoPrintFarm, 3dPrintOps, Trove | No own URL or repository found this run (one search each, or a combined search) | ❌ not found |
+| O.D.I.N. | No repository found, and the domain has failed for weeks. **Treat as gone** until it reappears | ❌ |
+| Layova | `robots.txt` blocks ClaudeBot | ❌ not read on purpose |
+
+**No shutdowns confirmed** (BatchBoard delisted; O.D.I.N. presumed gone). **No product added ZATCA or
+Saudi e-invoicing.** For the first time, **the Saudi riyal itself moved**: Bambuddy and PleasePrintIt
+added SAR in the same week.
+
+### New products
+
+| Product | Category | Model | Read? |
+|---|---|---|---|
+| [I3D](https://github.com/moh-a001/I3D) (3 Dec) | **The first Arabic-first 3D-printing shop tool found in ten weeks of looking.** A Google Sheets app: customers, orders, payments, expenses. No invoices, VAT or ZATCA named | **PolyForm Noncommercial** (commercial use forbidden), 0 stars | ✅ README |
+| [SlicERP](https://github.com/SimonKronenberger/SlicERP) (4 Dec) | Windows app: costing, quotes, order confirmations and invoices **with VAT shown net / VAT / gross** (off for small businesses), stock, bought-in parts with restock links, a minimum price, a year-end archive, and "Create a new order?" when the slicer prints. German market | Free, not open source | ✅ README |
+| [PrintPrice](https://wordpress.org/plugins/printprice-3d-calculator/) (updated 4 Dec) | WooCommerce quoting plugin: instant price from STL/3MF, an approval queue, **counter-offers**, PDF quotes, an invoice email for a manual quote. Tax from WooCommerce, with EU reverse charge | Free to 5 paid orders a month; paid plans unpriced | ✅ |
+| [3DPrint_Ledger](https://github.com/postmanpat-303/3DPrint_Ledger), [3dp-mission-control](https://github.com/jeebot678/3dp-mission-control), [Cotiza3D](https://github.com/Gamavg06/Cotiza3D), [ido3dprint-mcp](https://github.com/allofdaniel/ido3dprint-mcp) | Small new repos (27 Nov–4 Dec): a desktop ledger with partial payments and a reseller "Repeat last order"; Etsy/eBay orders with QuickBooks reports; a Mexican quote app sharing PDFs over WhatsApp; a public MCP server that quotes in KRW | MIT / Commons Clause / open; 0 stars | ✅ READMEs |
+| [u1-print-farm](https://github.com/kbaker827/u1-print-farm) (3 Dec), [PrintPort](https://github.com/Tinzia-Labs/PrintPort) (4 Dec) | **A third free Snapmaker U1 farm dashboard** (queue, auto-dispatch, Prometheus); a spool manager that reads a label photo with AI | MIT, AGPL | ✅ READMEs |
+| [3D Print Quote Calculator](https://apps.shopify.com/3d-print-quote-calculator) | Shopify upload-to-quote app (launched 20 May 2026); 8 widget languages, no Arabic | Free to $29/mo | ✅ |
+| [Craftybase → Stocksmith](https://craftybase.com/3d-printing-inventory-software) | Maker inventory and cost of goods with a 3D-printing page; **being renamed Stocksmith**. No quotes, invoices or VAT shown | Trial; prices not on that page | ✅ |
+| [3D Print Cost](https://apps.apple.com/app/id6758351451) | iOS/Mac calculator with an itemised PDF invoice | $1.99 | ✅ App Store |
+| HEXOstudios | Mac model library (listed 26 Nov). No business features, no Arabic | Free / $24.99 one-time | ⚠️ AlternativeTo listing only |
+
+Seen in search snippets only, not read: SpoolTap (Android), Spool Buddy, Spool Shelf, SpoolSmart,
+PolyStock, SpoolEase, and Prusa's turnkey print-farm offer (19 Nov).
+
+**Saudi / Arabic:** I3D is the one find, and it is a spreadsheet with no tax documents under a
+licence that forbids commercial use, so it is a signal, not a rival. Arabic searches otherwise
+returned only Pea3D (unchanged). Salla's "3D images" app shows product models and has nothing to do
+with books.
+
+### Bed Ready converter
+
+**[LayerHound](https://layerhound.com/)** is at **v0.7.0** (was 0.6.0). `/changelog` is still 404, so what
+0.7.0 changed cannot be read. Targets unchanged: the sitemap still has the same four `/convert/`
+pages (U1, AD5X, Adventurer 5M/5M Pro, Creator 5/5 Pro). It still caps speeds with "reconvert at the
+original speeds", still says "After the page has loaded once, it works offline too", and is still
+English only.
+
+**Others:**
+
+| Tool | Targets | Reads | How | Price | Read? |
+|---|---|---|---|---|---|
+| **[FilaShift](https://filashift.com)**, new to the list | **239 printers, 16 brands**; "convert for up to 9 more printers at once, downloaded as one ZIP" | Bambu, Orca, Prusa 3MF; MakerWorld, Printables; STL | Browser | Free (AGPL) with affiliate links | ✅ v3.2.16; slicer tests dated 24 and 30 Nov |
+| **[FF-3MF-Converter](https://github.com/GhsVilela/FF-3MF-Converter)**, new | AD5X, 5M/5M Pro, Creator 5/5 Pro | Bambu, Orca, Creality, Anycubic, Snapmaker Orca, Flash Studio | Docker web UI, CLI, desktop, **an OrcaSlicer 2.5 plugin tab** | Free (AGPL) | ✅ README; no releases |
+| any2u1 (on the any2orca library) | U1 | Bambu, Orca, Creality, Anycubic, Elegoo, Flash Studio, QIDI, Prusa | Extension (Chrome, Brave, Edge, Firefox) | Free (AGPL) | ✅ **v0.2.0, 1 Dec** |
+| MakerWorld to Snapmaker U1 | U1 | MakerWorld / Bambu | Extension | Free | ✅ **v1.10.0, 2 Dec**: switches to hybrid tree supports when adaptive layer height is found |
+| 3MF Converter (Chrome, "paclf…") | U1, Creator 5, **Creality SPARKX i8** | Bambu | Extension | "Free forever" | ⚠️ store page looped; read from a mirror (v3.4.0, 21 Oct) |
+| [bl_to_std](https://pkg.go.dev/github.com/BryanSmee/bl_to_std), Objera | U1 | Bambu | Go library (12 Oct); browser | Free | ✅ / ⚠️ forum post only |
+| SlicerBridge, 3MF to U1, btu, Flip3D, bl2u1, U1 Forge | Unchanged | | | | ✅ |
+| u1convert.com | U1 | | | | ⚠️ title only |
+
+**Checked against `~/dev/bedready/src`:**
+
+| Rival feature | Bed Ready | Where |
+|---|---|---|
+| Export to STL | **Has it** (false alarm) | `toStl` → `threeMFToSTL` in `convert/page.tsx` |
+| Split per plate or per part | **Has it** | `splitExport` in `convert/page.tsx` |
+| Swap pauses beyond the toolheads | **Has it** | `swapPauses`; `singleNozzleColourChanges` for single-nozzle targets |
+| Languages beyond English | **Has it, with Arabic**; rivals have one to four | `messages/`: ar, de, en, es, fr, ja, zh |
+| One file to several printers at once, as one ZIP (FilaShift) | **Not found by name.** Batch converts many files to one target | — |
+| A bed-footprint preview, a spool-sufficiency estimate (FilaShift) | **Not found by name** | — |
+| Keep the original speeds (LayerHound) | **Gap** | as above |
+| Offline / installable (LayerHound) | **Gap** | `src/app/manifest.ts`, no service worker |
+| Flashforge targets (LayerHound, FF-3MF-Converter, 3MF Converter) | **Gap** | `lib/targets.ts` |
+
+### The finding: the riyal arrived in the field, and nobody followed it to the tax
+
+- **Saudi Arabia became visible to the open-source tools.** Bambuddy (about 3,500 stars) and
+  PleasePrintIt added SAR within a day of each other, Bambuddy with the new riyal glyph, and an
+  Arabic-first shop app (I3D) appeared. None of them issues a tax invoice, so all three stop at the
+  currency sign. What comes after it (the ZATCA QR in `lib/zatca-qr.js`, Arabic documents, the VAT
+  return) is still Khayt's alone, but no longer unseen ground.
+- **The agent interface reached the books for the first time.** BamDude's MCP reports "orders with
+  cost and margin", so the 11-22 claim that no other agent reads money needs narrowing. It still
+  holds for **invoices, receivables, tax and a P&L**, which BamDude does not have. AutoQuote3D now
+  names a Claude connector that asks before it writes.
+- **Skipped objects became a competitor feature.** Printago shipped "reprint only skipped objects"
+  on 2 Dec; 3D Print Manager did on 2 Nov. Khayt's idea 2 has waited two readings while two rivals
+  shipped it.
+- **Bed Ready's field doubled again.** FilaShift claims 239 printers and four languages;
+  FF-3MF-Converter lives inside OrcaSlicer; three tools now target Flashforge. Bed Ready still leads
+  on languages (seven, with Arabic and Japanese) and on how much of the file it keeps. It trails on
+  breadth and offline use.
+
+### False alarms
+
+| Looked missing | Competitor | Where it is in Khayt |
+|---|---|---|
+| The new riyal sign | Bambuddy daily | `RiyalMark.swift`, `Money.swift`, `lib/invoice-document.js` (U+20C1) |
+| A minimum price | SlicERP | `minPrice` in `lib/public-quote.js` and `lib/quote-sheet.js`; `minOrderAmount` in `lib/settings-edit.js` |
+| Repeat the last order | 3DPrint_Ledger | `duplicateOrder` in `renderer/order-flows.js`; "order again" in `lib/customer-records.js` |
+| A year-end archive | SlicERP | `batchArchiveOrders` in `renderer/logs.js` |
+| Sharing a quote over WhatsApp | Cotiza3D | `lib/whatsapp-message.js`, `lib/whatsapp-send.js`, `lib/wa-template.js` |
+| A 30-day stock forecast, "runs out first" | BamBuddy iOS 2.4, SpoolPilot | `lib/forecast.js`, `lib/reorder.js`, `stock_runway` in `KhaytMcp` |
+| Bought-in parts with stock | SlicERP | `ModelConsumables.swift`, `lib/consumable-reorder.js` |
+| Part costs summed into a product's price | FarmPrint 0.9.38 | consumables on the model carry into `lib/calculator-cost.js` (10-26 false alarm) |
+| An agent connector that asks before writing | AutoQuote3D, Meshory | `KhaytMcp`, which does not write at all (R10.4) |
+| AI import of a supplier invoice | Spooly Pro | `lib/supplier-invoice.js` and the receipt QR scan (11-22) |
+
+### Verified gaps
+
+- **Unchanged, each re-checked above:** the zero-rated or exempt sale, skipped objects, the AMS
+  slot, picture search, camera failure detection, one electricity tariff.
+- **ZATCA's tax categories are not modelled.** No `TaxCategory`, `VATEX` or category code in `lib/`,
+  KhaytCore or `ios/`. This is idea 1 seen from the e-invoice side. Search summaries of ZATCA's XML
+  standard say (*unverified*): each line carries category S, Z, E or O, and Z, E and O lines carry a
+  `VATEX-SA-…` reason code (exports of goods and services are 32 and 33). **Confirm from the PDF
+  before building.**
+- **A shelf count** (SpoolPilot's "Count stock"). `stocktake`, `stockCount` and `countStock` match
+  only storefront stock fields, not a counting screen. By name only, so not ranked.
+- **A quote the customer can counter** (PrintPrice, PleasePrintIt). `counterOffer`, `requestChanges`
+  and `proposePrice` match nothing. Not ranked: a Saudi shop haggles on WhatsApp, which Khayt already
+  sends from.
+- **Bed Ready:** Flashforge targets, keeping the creator's speeds, offline use, and (by name) one
+  file to many printers.
+
+### Ranked ideas
+
+The buyer is unchanged: a small Saudi shop with 2 printers, working in Arabic and English. Bed
+Ready's buyer is a hobbyist.
+
+1. **A sale that carries no VAT, with its reason.** Still first.
+   - *Why:* the riyal arriving in other tools makes tax the line that separates Khayt from them,
+     and this is the hole Khayt's own return admits.
+   - *What changed:* the search leads give the shape. Each line gets a category (S/Z/E/O) and, off
+     S, a `VATEX-SA` reason; the invoice prints it; the return gives it its own box.
+   - *First:* open ZATCA's XML Implementation Standard and Tax Invoicing guideline by hand (URLs in
+     the sources); this run could not.
+   - *Effort:* medium. *Lanes:* lib (`order-money`, `invoice-document`, `vat-return`), then Mac,
+     Electron and iPhone.
+2. **Skipped objects become missing pieces, with a reprint of just those.** 11-22's idea 2. More
+   urgent, same rank: Printago (2 Dec) and 3D Print Manager both have it now.
+   - *Effort:* small to medium. *Lanes:* lib (`exclude-object.js`, `order-deduction.js`), then Mac,
+     then Electron.
+3. **Bed Ready: bring the comparison page up to date.**
+   - *What:* add LayerHound, SlicerBridge, **FilaShift** and **FF-3MF-Converter**, and re-date it.
+   - *Why:* it is five weeks old and four tools a U1 or Flashforge owner will find are missing. Say
+     plainly that Bed Ready has seven languages with Arabic, where the rivals have one to four.
+   - *Effort:* tiny. *Lane:* bedready.io.
+4. **Bed Ready: work offline.** A service worker beside the existing `manifest.ts`, so the converter
+   loads with no connection after the first visit, as LayerHound's does.
+   - *Effort:* small. *Lane:* bedready.io.
+5. **Bed Ready: keep the creator's speeds, with a warning.** 11-29's idea 4, unchanged.
+   - *Effort:* small. *Lane:* bedready.io (`lib/convert.ts`).
+6. **Say on khaytapp.com what comes after the riyal sign.**
+   - *What:* one line answering "which 3D-printing software issues a ZATCA invoice in Arabic?" —
+     the QR, the documents and the return.
+   - *Why:* the open-source field now shows SAR, and a Saudi shop comparing tools will see the
+     currency in several of them.
+   - *Effort:* tiny. *Lane:* website (its own repository).
+7. Carried over: **Bed Ready Flashforge targets** (medium per printer, a real export first), **the
+   AMS slot** (blocked on a Bambu), **picture search** (medium, Mac).
+
+### Deliberately not doing
+
+- **An agent that writes, even behind an approval prompt** (AutoQuote3D, Meshory). R10.4.
+- **Snap-off plate tags naming the order** (Printago). As on 11-22: the label already carries it.
+- **A quote the customer counters in the app** (PrintPrice). The haggling happens on WhatsApp.
+- **Printable write-off acts** (BamDude). Waste is already logged (`/api/waste`); a signed form for
+  it is an Eastern-European bookkeeping custom, not a Saudi one.
+- **239 printers in Bed Ready** (FilaShift). Each target needs a real export to test against, and a
+  derived profile is labelled as one.
+
+### Next reading
+
+- Get headless Chrome, `pdftotext` or curl allowed for the scheduled session: Watchtower, Spoolara
+  and CalcMyPrint have gone five weeks unread, Reddit has never been read, and ZATCA's own PDFs could
+  not be opened.
+- Merge or close PR #2765 (the 11-29 reading). Both it and this entry append to the end of this file.
+- Is MeshVault US$ or A$? Did Meshory's lifetime go to $99 on 1 Jan?
+- What did LayerHound 0.7.0 change? Does FilaShift's 239 include Flashforge and the U1?
+- Does SimplyPrint's Shop invoice once Etsy and Shopify land? Does Kiln go paid?
+
+### Sources
+
+Printago [changelog](https://printago.io/changelog), [roadmap](https://printago.io/roadmap) ·
+SimplyPrint [28 Nov post](https://simplyprint.io/blog/pooled-filament-stock-farm-layout-shop-update/), [pricing](https://simplyprint.io/pricing) ·
+Meshory [roadmap](https://meshory.com/roadmap), [pricing](https://meshory.com/pricing) · [MeshVault](https://www.meshvault.app/) ·
+Bambuddy [releases](https://github.com/maziggy/bambuddy/releases) · BamDude [releases](https://github.com/kainpl/bamdude/releases) ·
+[PleasePrintIt](https://github.com/neodk2004/pleaseprintit) · FarmPrint [releases](https://github.com/blackburndesigned/farmprint-app/releases) ·
+SnapCon [releases](https://github.com/ezeitoun/SnapCon/releases) · [OpenPrintHQ](https://github.com/norjms/openprinthq) ·
+[Kiln](https://github.com/codeofaxel/kiln) · PrintStream [releases](https://github.com/PrintStreamApp/printstream/releases) ·
+[PrintOps](https://github.com/ichwars/PrintOps) · FilaMan [releases](https://github.com/Fire-Devils/filaman-system/releases) ·
+[PrintStash](https://github.com/xiao-villamor/PrintStash) · [3DPrintForge](https://github.com/skynett81/3dprintforge) ·
+[BamBuddy (iOS)](https://apps.apple.com/us/app/bambuddy/id6790214398) · [Spool Master](https://apps.apple.com/us/app/spool-master/id6757678949) ·
+[SpoolPilot](https://apps.apple.com/us/app/spoolpilot-3d-print-profit/id6796133961) · [Spool cost calculator](https://apps.apple.com/us/app/spool-3d-print-cost-calculator/id6758672926) ·
+[3D Printer Toolkit](https://apps.apple.com/ca/app/3d-printer-toolkit/id6785192015) · Stimalo [pricing](https://stimalo.com/pricing) ·
+[3D Print Pricing](https://3dprintpricing.pro/) · Printelize [pricing link](https://printelize.com/en/ProPricingPlans) ·
+AutoQuote3D [pricing](https://autoquote3d.com/pricing) · [Prusa Farm](https://www.prusa3d.com/p/prusa-farm/) ·
+3DPrinterOS [pricing](https://www.3dprinteros.com/pricing) · 3D Print Calculator [welcome](https://3dprintcalc.no/welcome) ·
+[BatchBoard](https://apps.shopify.com/batchboard) · FoxTrack [changelog](https://foxtrack.studio/changelog) ·
+3D Print Manager [changelog](https://3dprintmanager.eu/changelog.php) · Layers [what's new](https://layers.app/whats-new) ·
+New: [I3D](https://github.com/moh-a001/I3D) · [SlicERP](https://github.com/SimonKronenberger/SlicERP) ·
+[PrintPrice](https://wordpress.org/plugins/printprice-3d-calculator/) · [3DPrint_Ledger](https://github.com/postmanpat-303/3DPrint_Ledger) ·
+[3dp-mission-control](https://github.com/jeebot678/3dp-mission-control) · [Cotiza3D](https://github.com/Gamavg06/Cotiza3D) ·
+[ido3dprint-mcp](https://github.com/allofdaniel/ido3dprint-mcp) · [u1-print-farm](https://github.com/kbaker827/u1-print-farm) ·
+[PrintPort](https://github.com/Tinzia-Labs/PrintPort) · [3D Print Quote Calculator](https://apps.shopify.com/3d-print-quote-calculator) ·
+[Craftybase](https://craftybase.com/3d-printing-inventory-software) · [3D Print Cost](https://apps.apple.com/app/id6758351451) ·
+Bed Ready converter: [LayerHound](https://layerhound.com/), [sitemap](https://layerhound.com/sitemap.xml) · [FilaShift](https://filashift.com) ·
+[FF-3MF-Converter](https://github.com/GhsVilela/FF-3MF-Converter) · [bl_to_std](https://pkg.go.dev/github.com/BryanSmee/bl_to_std) ·
+[SlicerBridge](https://glama.ai/mcp/servers/v9m7i47pwi) · [3MF to U1](https://chromewebstore.google.com/detail/doldcglleomcokhogkmlmdgfbcnaaenk) ·
+[btu](https://pkg.go.dev/github.com/nzlov/btu) · [Flip3D](https://flip3d.app/tools/bambu-3mf-to-prusa) · [bl2u1](https://bl2u1.nbn.cat/) ·
+[U1 Forge](https://inkwell.wiki/snapmaker-u1-3mf-forge) ·
+ZATCA, **not readable this run**: [XML Implementation Standard](https://zatca.gov.sa/ar/E-Invoicing/SystemsDevelopers/Documents/20230519_ZATCA_Electronic_Invoice_XML_Implementation_Standard_%20vF.pdf) ·
+[Tax Invoicing guideline](https://zatca.gov.sa/en/HelpCenter/guidelines/Documents/Guideline-for-Tax-Invoicing-and-Records-under-VAT-Provisions.pdf) ·
+[E-Invoicing Detailed Guideline](https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/E-Invoicing_Detailed__Guideline.pdf) ·
+[VAT Implementing Regulations](https://zatca.gov.sa/en/RulesRegulations/Taxes/Documents/Implmenting%20Regulations%20of%20the%20VAT%20Law_EN.pdf)
+
+*Caveat, as §5–§7: vendor pages, READMEs and store listings read once through a summarising
+fetch, not hands-on evaluations. Enough to place a product, not to trust a feature matrix.*

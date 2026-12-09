@@ -1,0 +1,1 @@
+- Two invoices can no longer get the same number. Every invoice and quote number is now given in one place, in the order requests arrive, whether it comes from the app window, a customer approving a quote by link, or the API. A save from the window can no longer move the counter back or erase a number already given.

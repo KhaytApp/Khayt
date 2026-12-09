@@ -47,10 +47,12 @@ test('the sheet: one key per opening, the second button only when there is somet
   assert.match(src, /const sheetKey = 'manual:' \+/);
   assert.match(src, /key: `\$\{sheetKey\}:\$\{draft\.paidAmount\}`,/, 'one key per sheet AND figure');
   assert.match(src, /keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true/);
-  // The box opens at what the customer paid IN ALL (paid + kept), so a plain re-save keeps the owed-back money.
-  assert.match(src, /draft\.paidAmount = Math\.round\(\(\+order\.paidAmount \+ keptBack\)/);
-  assert.match(src, /const over = live && draft\.paidAmount > m\.cap \+ half && rest >= half;/);
-  assert.match(src, /const between = live && draft\.paidAmount > m\.cap \+ half && rest <= -half && !shrinks;/);
+  // The box opens at what the customer paid IN ALL (paid + kept still held), on a first payment too, and
+  // the save passes what it opened at (the delta rule, money fuzz r1).
+  assert.match(src, /draft\.paidAmount = Math\.round\(\(\(\+order\.paidAmount > 0 \? \+order\.paidAmount : draft\.paidAmount\) \+ keptBack\)/);
+  // The preflight reads the same delta as the save (#3187 review 1).
+  assert.match(src, /const over = live && rest >= half;/);
+  assert.match(src, /const between = live && delta < 0 && -delta > unitR\(mineHeld \+ m\.paidBefore\) \+ half;/);
   assert.match(src, /t\('pay\.kept_line', \{ kept: fmtPay\(keptBack\) \}\)/);
   assert.match(src, /draft\.keepExcess = false;   \/\/ a new figure is asked about again/);
   // Through the modal's own Save (one save at a time), never a second path that could double up.

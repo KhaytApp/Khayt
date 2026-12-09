@@ -87,7 +87,7 @@ try {
   await window.waitForFunction(() => document.getElementById('calculator-tab')?.classList.contains('active'), { timeout: 10000 });
   const build = await window.evaluate(() => currentBuild.length);
   ok(build === 1, 'reprint: parts loaded into calculator cart');
-  await window.evaluate(() => { document.querySelector('#clientInput').value = 'QC-FAIL-1'; logPrint(false); });
+  await window.evaluate(() => { document.querySelector('#clientInput').value = 'QC-FAIL-1'; return logPrint(false); });
   const link = await window.evaluate(() => {
     const orig = printLog.find(o => o.id === 'QC-FAIL-1');
     const rep = printLog.find(o => o.reprintOf === 'QC-FAIL-1');

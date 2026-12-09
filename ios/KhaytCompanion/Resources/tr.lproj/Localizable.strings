@@ -1809,6 +1809,19 @@
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
 "move.already_on_mac" = "Mac bu işi zaten taşımıştı, bu yüzden stoktan başka bir şey düşülmedi.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolyo";
+"portfolio.partial" = "Bu telefonda en yeni tamamlanan işler var. Daha eski işlerin fotoğrafları Mac'te.";
+"portfolio.empty.title" = "Henüz fotoğraf yok";
+"portfolio.empty.body" = "Tamamlanan bir işin sayfasından ekleyin ya da yazıcının baskı sonunda çekmesine izin verin.";
+"portfolio.no_match" = "“%@” ile eşleşen işlerin fotoğrafı yok.";
+"portfolio.search" = "İşlerde ve müşterilerde ara";
+"portfolio.search.jobs" = "İşlerde ara";
+"portfolio.source.printer" = "Baskı sonunda yazıcı çekti";
+"portfolio.source.shop" = "Atölyede eklendi";
+"portfolio.source.phone" = "Bir telefonla çekildi";
+"portfolio.open_job" = "İşi aç";
+"portfolio.finished" = "%@ tamamlandı";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "Alacak dekontu…";
 "reversal.credit.title" = "Alacak dekontu";
@@ -2049,3 +2062,19 @@
 "pav.refund_date" = "İade tarihi";
 "pav.refund_method" = "İade yöntemi";
 "pav.refund_save" = "İadeyi kaydet";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Ödeme bağlantısını yalnızca sahip veya bir yönetici değiştirebilir.";
+"paylink.remove_q" = "Ödeme bağlantısı kaldırılsın mı?";
+"paylink.remove_msg" = "Müşteriler sayfalarında artık Öde düğmelerini görmez.";
+"paylink.failed" = "Khayt Cloud değişikliği kabul etmedi. Tekrar deneyin.";
+"paylink.signed_out" = "Ödeme bağlantısı Khayt Cloud'da durur. Görmek veya ayarlamak için oturum açın.";
+"paylink.sub" = "Müşterinizin sayfasındaki Öde düğmeleri";
+"paylink.title" = "Ödeme bağlantısı";
+"paylink.url" = "Bağlantı";
+"paylink.label" = "Etiket (isteğe bağlı)";
+"paylink.note" = "Ödeme sağlayıcınızın https bağlantısını yapıştırın. Bağlantıdaki {amount}, ödenecek tutarla doldurulur. Müşteri sayfasında Kapora öde, Bakiyeyi öde veya Öde düğmesi görünür.";
+"paylink.saved" = "Kaydedildi.";
+"paylink.removed" = "Kaldırıldı.";
+"paylink.remove" = "Kaldır";
+"paylink.save" = "Kaydet";
