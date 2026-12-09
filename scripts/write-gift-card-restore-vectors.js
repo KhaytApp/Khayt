@@ -89,13 +89,13 @@ const vectors = STORIES.map(([name, make]) => {
   const r = GC.restoreOnReversal(cards, o, { now: NOW });
   const after = r.ok ? { cards: r.cards, order: r.order } : null;
   const again = r.ok ? GC.restoreOnReversal(r.cards, r.order, { now: NOW }) : null;
-  return { name, now: NOW, before, out: r.ok ? { ok: true, restored: r.restored,
+  return { name, now: NOW, before, out: r.ok ? { ok: true, restored: r.restored, unreturned: r.unreturned,
     balances: r.cards.map((c) => c.balance), giftCardRestored: r.order.giftCardRestored, giftCardRestoredAt: r.order.giftCardRestoredAt,
-    againReason: again && again.reason } : { ok: false, reason: r.reason }, after };
+    againReason: again && again.reason } : { ok: false, reason: r.reason, unreturned: r.unreturned }, after };
 });
 for (const v of vectors) {
   if (!v.out.ok) continue;
-  if (v.out.againReason !== 'alreadyRestored') throw new Error(`${v.name}: restored twice`);
+  if (v.out.againReason !== 'alreadyRestored' && v.out.againReason !== 'cardGone') throw new Error(`${v.name}: restored twice`);
   for (let i = 0; i < v.before.cards.length; i++) {
     const paid = v.before.cards[i].redeemedOrders.filter((e) => e.orderId === v.before.order.id).reduce((s, e) => s + e.amount, 0);
     if (!(paid > 0)) continue;

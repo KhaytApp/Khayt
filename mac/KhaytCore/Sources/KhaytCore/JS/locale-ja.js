@@ -4759,6 +4759,7 @@
   "applyGiftCard": "ギフトカードを適用",
   "giftCardAppliedAmount": "ギフトカードを適用しました — {amt} を差し引きました",
   "giftCardExpired": "ギフトカードの有効期限が切れています",
+  "gc.restore_unreturned": "ギフトカードの {amt} を戻せませんでした：カードがもう存在しません。",
   "giftCardInvalid": "無効または残高不足のギフトカードです",
   "giftCardEmpty": "まだギフトカードが発行されていません。",
   "giftCardIssued": "ギフトカードを発行しました！",

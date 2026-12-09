@@ -4760,6 +4760,7 @@
   "applyGiftCard": "Apply Gift Card",
   "giftCardAppliedAmount": "Gift card applied — {amt} deducted",
   "giftCardExpired": "Gift card is expired",
+  "gc.restore_unreturned": "{amt} of the gift card couldn't be returned: the card no longer exists.",
   "giftCardInvalid": "Invalid or depleted gift card",
   "giftCardEmpty": "No gift cards issued yet.",
   "giftCardIssued": "Gift card issued!",

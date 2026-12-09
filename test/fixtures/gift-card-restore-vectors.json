@@ -54,6 +54,7 @@
             "amount": 600
           }
         ],
+        "unreturned": 0,
         "balances": [
           600
         ],
@@ -108,7 +109,13 @@
             }
           ],
           "giftCardRestored": 600,
-          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z"
+          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-10-10T09:00:00.000Z",
+              "amount": 600
+            }
+          ]
         }
       }
     },
@@ -161,6 +168,7 @@
             "amount": 300
           }
         ],
+        "unreturned": 0,
         "balances": [
           500
         ],
@@ -211,7 +219,13 @@
           ],
           "creditedAt": "2026-10-10T09:00:00.000Z",
           "giftCardRestored": 300,
-          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z"
+          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-10-10T09:00:00.000Z",
+              "amount": 300
+            }
+          ]
         }
       }
     },
@@ -285,6 +299,7 @@
             "amount": 500
           }
         ],
+        "unreturned": 0,
         "balances": [
           300,
           500
@@ -359,7 +374,13 @@
             }
           ],
           "giftCardRestored": 800,
-          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z"
+          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-10-10T09:00:00.000Z",
+              "amount": 800
+            }
+          ]
         }
       }
     },
@@ -412,12 +433,13 @@
             "amount": 500
           }
         ],
+        "unreturned": 300,
         "balances": [
           500
         ],
         "giftCardRestored": 500,
         "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
-        "againReason": "alreadyRestored"
+        "againReason": "cardGone"
       },
       "after": {
         "cards": [
@@ -462,7 +484,13 @@
             }
           ],
           "giftCardRestored": 500,
-          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z"
+          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-10-10T09:00:00.000Z",
+              "amount": 500
+            }
+          ]
         }
       }
     },
@@ -503,7 +531,8 @@
       },
       "out": {
         "ok": false,
-        "reason": "cardGone"
+        "reason": "cardGone",
+        "unreturned": 300
       },
       "after": null
     },
@@ -554,12 +583,19 @@
           ],
           "giftCardRestored": 300,
           "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-10-10T09:00:00.000Z",
+              "amount": 300
+            }
+          ],
           "creditedAt": "2026-10-11T09:00:00.000Z"
         }
       },
       "out": {
         "ok": false,
-        "reason": "alreadyRestored"
+        "reason": "alreadyRestored",
+        "unreturned": 0
       },
       "after": null
     },

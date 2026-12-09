@@ -4759,6 +4759,7 @@
   "applyGiftCard": "Hediye Kartını Uygula",
   "giftCardAppliedAmount": "Hediye kartı uygulandı — {amt} düşüldü",
   "giftCardExpired": "Hediye kartının süresi dolmuş",
+  "gc.restore_unreturned": "Hediye kartının {amt} tutarı iade edilemedi: kart artık yok.",
   "giftCardInvalid": "Geçersiz veya tükenmiş hediye kartı",
   "giftCardEmpty": "Henüz hediye kartı oluşturulmadı.",
   "giftCardIssued": "Hediye kartı oluşturuldu!",

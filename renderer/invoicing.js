@@ -1255,6 +1255,11 @@ function runReversalEffects(order, effects) {
 function restoreGiftCardsOnReversal(order) {
   if (typeof KhaytGiftCard === 'undefined' || typeof KhaytGiftCard.restoreOnReversal !== 'function') return false;
   const r = KhaytGiftCard.restoreOnReversal(giftCards, order, { now: new Date().toISOString() });
+  // What could not go back is SAID, never silent (#3211 review): the card no longer exists. It stays
+  // repairable: a later void or credit gives back whatever a card still has out on the job.
+  if (r.unreturned > 0.0005 && typeof toast === 'function') {
+    toast(t('gc.restore_unreturned', { amt: typeof fmtOrderPrice === 'function' ? fmtOrderPrice(r.unreturned, order) : r.unreturned }), 'warning', 9000);
+  }
   if (!r.ok) return false;
   r.cards.forEach((card, i) => { if (card !== giftCards[i]) Object.assign(giftCards[i], card); });
   Object.assign(order, r.order);

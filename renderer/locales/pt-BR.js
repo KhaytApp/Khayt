@@ -4760,6 +4760,7 @@
   "applyGiftCard": "Aplicar vale-presente",
   "giftCardAppliedAmount": "Vale-presente aplicado — {amt} descontado",
   "giftCardExpired": "O vale-presente está vencido",
+  "gc.restore_unreturned": "Não foi possível devolver {amt} do vale-presente: o cartão não existe mais.",
   "giftCardInvalid": "Vale-presente inválido ou esgotado",
   "giftCardEmpty": "Nenhum vale-presente emitido ainda.",
   "giftCardIssued": "Vale-presente emitido!",
