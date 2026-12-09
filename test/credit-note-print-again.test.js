@@ -170,11 +170,39 @@ test('sync: a stamped note beats an unstamped one whatever the revs, both ways r
   // A LOWER-rev frozen copy arrives at an unfrozen book: the record stays, the note takes the freeze.
   const mine = { printLog: [unfrozenJob(6)] };
   Sync.applyDeltas(mine, { deltas: [{ collection: 'printLog', record: frozenJob(4) }], tombstones: [] });
-  assert.equal(mine.printLog[0].rev, 6);
+  assert.equal(mine.printLog[0].rev, 7, 'the freeze it took is a change: stamped above both, so it is sent');
   assert.deepEqual(FROZEN(mine.printLog[0].creditNotes[0]), FROZEN(frozenJob(4).creditNotes[0]));
   // Two frozen copies: the winner keeps its own.
   const a = { printLog: [frozenJob(4)] };
   const b2 = frozenJob(6); b2.creditNotes[0].issuedAt = '2026-12-11T00:00:00.000Z';
   Sync.applyDeltas(a, { deltas: [{ collection: 'printLog', record: b2 }], tombstones: [] });
   assert.equal(a.printLog[0].creditNotes[0].issuedAt, '2026-12-11T00:00:00.000Z');
+});
+
+test('two devices: a freeze carried onto the winning copy is stamped above it and pushed, so the server and the other device take it', () => {
+  const Outbox = require('../lib/cloud-outbox.js');
+  // B froze the note at rev 6. A edited the job unfrozen at rev 7 and pushed first: the server holds A's.
+  const server = { printLog: [unfrozenJob(7, { notes: 'A edit' })] };
+  const B = { printLog: [frozenJob(6)] };
+  const r = Sync.applyDeltas(B, { deltas: [{ collection: 'printLog', record: JSON.parse(JSON.stringify(server.printLog[0])) }], tombstones: [] }, { scope: 'B' });
+  const b = B.printLog[0];
+  assert.equal(b.notes, 'A edit', 'A\'s edit lands');
+  assert.equal(b.rev, 8, 'stamped above both revs');
+  assert.deepEqual(FROZEN(b.creditNotes[0]), FROZEN(frozenJob(6).creditNotes[0]), 'the freeze stays');
+  assert.ok(r.stamped.some((x) => x.id === 'A' && x.rev === 8 && x.kept === 'frozen_credit_note'));
+  // B's next push carries it (rev 8 > the server's 7) …
+  const out = Outbox.changesToSend(B, server);
+  const sent = out.deltas.find((d) => d.collection === 'printLog' && d.record.id === 'A');
+  assert.ok(sent, 'B sends the frozen copy');
+  server.printLog = [JSON.parse(JSON.stringify(sent.record))];
+  // … and A, still unfrozen at rev 7, takes it: one paper, B's date and number.
+  const A = { printLog: [unfrozenJob(7, { notes: 'A edit' })] };
+  const ra = Sync.applyDeltas(A, { deltas: [{ collection: 'printLog', record: JSON.parse(JSON.stringify(server.printLog[0])) }], tombstones: [] }, { scope: 'A' });
+  assert.equal(A.printLog[0].rev, 8);
+  assert.deepEqual(FROZEN(A.printLog[0].creditNotes[0]), FROZEN(frozenJob(6).creditNotes[0]));
+  assert.equal((ra.stamped || []).length, 0, 'nothing stamped on A: it simply took the higher rev');
+  // No loop: the same copy coming back to B is a skip.
+  const again = Sync.applyDeltas(B, { deltas: [{ collection: 'printLog', record: JSON.parse(JSON.stringify(server.printLog[0])) }], tombstones: [] }, { scope: 'B' });
+  assert.equal((again.stamped || []).length, 0);
+  assert.equal(B.printLog[0].rev, 8);
 });

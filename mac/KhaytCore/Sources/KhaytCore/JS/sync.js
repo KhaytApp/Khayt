@@ -1188,7 +1188,20 @@
         }
       }
       // A frozen credit note is never unfrozen by the copy that won (#3197 re-check), either way round.
-      if (coll === 'printLog' && arr[i]) arr[i] = keepFrozenCreditNotes(arr[i], arr[i] === held ? incoming : held);
+      // A freeze carried onto the winner is a CHANGE to it, so it is stamped above both revs (#3197
+      // re-check 2): the outbox sends a record whose rev is past the server's, so the freeze reaches the
+      // server and every device, instead of sitting here while an unfrozen copy freezes again elsewhere
+      // under a new date. No loop: the copy that comes back is the same content at the same rev (a skip).
+      if (coll === 'printLog' && arr[i]) {
+        const before = arr[i];
+        const kept = keepFrozenCreditNotes(before, before === held ? incoming : held);
+        if (kept !== before) {
+          const rev = Math.max(revOf(before), inRev) + 1;
+          arr[i] = Object.assign({}, kept, { rev });
+          noteStamped(coll, arr[i], inRev, scope);
+          (result.stamped || (result.stamped = [])).push({ collection: coll, id: incoming.id, rev, baseRev: inRev, kept: 'frozen_credit_note' });
+        }
+      }
     }
 
     for (const t of (payload && payload.tombstones) || []) {
