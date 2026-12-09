@@ -4189,7 +4189,7 @@
   "cloud.del.readonly": "此工坊正在等待删除，因此为只读。",
   "cloud.del.readonly_help": "在这里所做的修改会在这台电脑上等待。",
   "cloud.del.check_again": "重新检查",
-  "cloud.del.deleted": "此工坊已从 Khayt Cloud 删除。你的账本仍在这台电脑上。",
+  "cloud.del.deleted": "此工坊似乎已从 Khayt Cloud 删除。你的账本仍在这台电脑上。如果它并未被删除，请重新登录。",
   "cloud.del.disconnect": "断开与 Khayt Cloud 的连接",
   "cloud.del.err.name": "请输入工坊名称，并再输入一次以确认。",
   "cloud.del.err.password": "密码错误。",

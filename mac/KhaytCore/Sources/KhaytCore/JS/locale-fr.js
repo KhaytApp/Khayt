@@ -4189,7 +4189,7 @@
   "cloud.del.readonly": "Cet atelier attend d'être supprimé : il est donc en lecture seule.",
   "cloud.del.readonly_help": "Les modifications faites ici attendent sur cet ordinateur.",
   "cloud.del.check_again": "Vérifier à nouveau",
-  "cloud.del.deleted": "Cet atelier a été supprimé de Khayt Cloud. Votre registre est toujours sur cet ordinateur.",
+  "cloud.del.deleted": "Cet atelier semble avoir été supprimé de Khayt Cloud. Votre registre est toujours sur cet ordinateur. S'il n'a pas été supprimé, reconnectez-vous.",
   "cloud.del.disconnect": "Se déconnecter de Khayt Cloud",
   "cloud.del.err.name": "Saisissez le nom de l'atelier, puis une seconde fois pour confirmer.",
   "cloud.del.err.password": "Mot de passe incorrect.",

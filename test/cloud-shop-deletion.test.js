@@ -136,9 +136,51 @@ test('#3193 review: a paused device asks at once when syncing starts; a cancel m
 test('#3193 review 3: the deleted screen disconnects without the sign-out confirm; the export is made private over an old file', () => {
   const src = read('renderer/cloud-shop-data.js');
   assert.match(src, /if \(typeof o\.signOut === 'function'\) await o\.signOut\(\);/);
-  assert.match(read('renderer/settings.js'), /\{ signOut: signOutOfCloud \}/);
+  assert.match(read('renderer/settings.js'), /\{ signOut: signOutOfCloud, signIn: /);
   assert.doesNotMatch(src, /btnCloudDisconnect'\)\?\.click/);
   assert.match(read('main.js'), /fs\.chmodSync\(pick\.filePath, 0o600\)/);
+});
+
+test('#3193 re-check: a dead token past the date reads as deleted, offers sign-in first, and signing in clears it', async () => {
+  const S = freshSync();
+  let memo = { deleteAfter: day(-1000), readOnly: false };
+  let answer = { ok: false, status: 401, error: 'unauthorised' };
+  S.configure({
+    push: async () => answer, pull: async () => ({ ok: false, status: 401 }), buildSnapshot: () => ({}), applySnapshot() {}, save() {},
+    debounceMs: 1, retryBaseMs: 1, deletion: { get: () => memo, set: (m) => { memo = m; } },
+    deletionStatus: async () => ({ ok: true, status: 401, body: { error: 'Invalid token or unknown shop' } }),
+  });
+  await S.syncNow();
+  assert.equal(S.shopDeletion().deleted, true);
+  const src = read('renderer/cloud-shop-data.js');
+  assert.match(src, /id="btnCloudDeletedSignIn" class="btn primary small">\$\{esc\(tr\('cloud\.signin_again'\)\)\}/);
+  assert.match(read('renderer/settings.js'), /signIn: \(\) => openCloudSignInAgain\(c\)/);
+  // Signed in again: the shop answered, so it is there.
+  answer = { ok: true, rev: 4 };
+  assert.deepEqual(await S.signedInAgain(), { ok: true, rev: 4 });
+  assert.equal(S.shopDeletion().deleted, false);
+  assert.equal(memo.deleteAfter, null);
+  S.stop();
+});
+
+test('#3193 re-check: a 423 after its own date holds pushes (no push per edit) and asks GET for the held date', async () => {
+  const S = freshSync();
+  let memo = null;
+  let pushes = 0; let asked = 0;
+  S.configure({
+    push: async () => { pushes++; return { ok: false, status: 423, error: 'waiting', reason: 'shop-deleting', deleteAfter: day(-60000) }; },
+    pull: async () => ({ ok: true }), buildSnapshot: () => ({}), applySnapshot() {}, save() {}, debounceMs: 1, retryBaseMs: 1,
+    deletion: { get: () => memo, set: (m) => { memo = m; } },
+    deletionStatus: async () => { asked++; return { ok: true, status: 200, body: { pending: true, deleteAfter: day(7 * 864e5), canCancel: true } }; },
+  });
+  await S.syncNow();
+  await new Promise((r) => setTimeout(r, 20));
+  S.scheduleSync(); S.scheduleSync();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pushes, 1, 'held: edits do not push');
+  assert.equal(asked, 1, 'the held date was asked once');
+  assert.ok(Date.parse(memo.deleteAfter) > Date.now(), 'the later date from GET is kept');
+  S.stop();
 });
 
 test('a 401 with no remembered deletion is still "sign in again" (#91 unchanged)', async () => {
@@ -169,7 +211,7 @@ test('the delete POST checks its 401 "password" before any sign-in handler; refu
   assert.ok(en.includes('"cloud.del.err.failed": "That didn\'t work. Try again."'));
   // The sync asks the cloud (never writes) through deps.deletionStatus: a paused start and a 401 past the date.
   assert.match(read('renderer/settings.js'), /deletionStatus: \(\) => \{/);
-  assert.ok(en.includes('"cloud.del.deleted": "This shop was deleted from Khayt Cloud. Your book is still on this computer."'));
+  assert.ok(en.includes('"cloud.del.deleted": "This shop seems to have been deleted from Khayt Cloud. Your book is still on this computer. If it wasn\'t deleted, sign in again."'));
 });
 
 test('the export is written only where the person chose, private, and never logged', () => {

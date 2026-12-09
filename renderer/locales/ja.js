@@ -4189,7 +4189,7 @@
   "cloud.del.readonly": "この工房は削除を待っているため、読み取り専用です。",
   "cloud.del.readonly_help": "ここでの編集はこのコンピューターで待機します。",
   "cloud.del.check_again": "もう一度確認",
-  "cloud.del.deleted": "この工房は Khayt Cloud から削除されました。帳簿はこのコンピューターに残っています。",
+  "cloud.del.deleted": "この工房は Khayt Cloud から削除されたようです。帳簿はこのコンピューターに残っています。削除されていない場合は、もう一度サインインしてください。",
   "cloud.del.disconnect": "Khayt Cloud との接続を解除",
   "cloud.del.err.name": "工房の名前を入力し、確認のためもう一度入力してください。",
   "cloud.del.err.password": "パスワードが違います。",

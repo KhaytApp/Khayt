@@ -4190,7 +4190,7 @@
   "cloud.del.readonly": "This shop is waiting to be deleted, so it is read-only.",
   "cloud.del.readonly_help": "Edits made here wait on this computer.",
   "cloud.del.check_again": "Check again",
-  "cloud.del.deleted": "This shop was deleted from Khayt Cloud. Your book is still on this computer.",
+  "cloud.del.deleted": "This shop seems to have been deleted from Khayt Cloud. Your book is still on this computer. If it wasn't deleted, sign in again.",
   "cloud.del.disconnect": "Disconnect from Khayt Cloud",
   "cloud.del.err.name": "Type the shop's name, and the same again to confirm.",
   "cloud.del.err.password": "Wrong password.",

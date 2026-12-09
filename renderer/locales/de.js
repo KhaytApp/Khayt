@@ -4189,7 +4189,7 @@
   "cloud.del.readonly": "Diese Werkstatt wartet auf ihre Löschung und ist daher schreibgeschützt.",
   "cloud.del.readonly_help": "Hier vorgenommene Änderungen warten auf diesem Computer.",
   "cloud.del.check_again": "Erneut prüfen",
-  "cloud.del.deleted": "Diese Werkstatt wurde aus Khayt Cloud gelöscht. Ihr Buch ist weiterhin auf diesem Computer.",
+  "cloud.del.deleted": "Diese Werkstatt scheint aus Khayt Cloud gelöscht worden zu sein. Ihr Buch ist weiterhin auf diesem Computer. Falls sie nicht gelöscht wurde, melden Sie sich erneut an.",
   "cloud.del.disconnect": "Von Khayt Cloud trennen",
   "cloud.del.err.name": "Geben Sie den Namen der Werkstatt ein und zur Bestätigung noch einmal.",
   "cloud.del.err.password": "Falsches Passwort.",

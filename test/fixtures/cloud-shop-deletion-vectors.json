@@ -1,5 +1,5 @@
 {
-  "about": "A Khayt Cloud shop WAITING TO BE DELETED, or deleted (khayt-cloud #267/#268). Written by scripts/write-cloud-shop-deletion-vectors.js from lib/cloud-shop-deletion.js; do not edit by hand. Each case is a story on one device's memo { deleteAfter, readOnly }, starting blank: a step is a cloud `answer` { status, body } read by classify (with `route` \"delete-shop\" for the POST that asks), or a GET /v1/account/delete-shop `status` body read by fromStatus, or `accepted` (a 2xx the cloud took: accepted() forgets the memo), or `check` { status, body }: the GET asked after a \"check\", read by afterCheck. `after` is the kind each step means (deleting, check, deleted, wrong-password, sign-in or null; null for a status or accepted step), the memo, and at the case's `now` whether pushes are paused and for how many ms. `refusals`: the word key (cloud.del.err.<key>) for each refused delete POST.",
+  "about": "A Khayt Cloud shop WAITING TO BE DELETED, or deleted (khayt-cloud #267/#268). Written by scripts/write-cloud-shop-deletion-vectors.js from lib/cloud-shop-deletion.js; do not edit by hand. Each case is a story on one device's memo { deleteAfter, readOnly }, starting blank: a step is a cloud `answer` { status, body } read by classify (with `route` \"delete-shop\" for the POST that asks), or a GET /v1/account/delete-shop `status` body read by fromStatus, or `accepted` (a 2xx the cloud took: accepted() forgets the memo), or `check` { status, body }: the GET asked after a \"check\", read by afterCheck (a \"deleted\" there carries offerSignIn: the same dead token looks like a deleted shop). A step may carry `at`: the moment it was answered, when not the case's `now`. A 423 at or after its own date sets memo.heldUntil (now + 30 min): paused until the later of the two. `after` is the kind each step means (deleting, check, deleted, wrong-password, sign-in or null; null for a status or accepted step), the memo, and at the case's `now` whether pushes are paused and for how many ms. `refusals`: the word key (cloud.del.err.<key>) for each refused delete POST.",
   "vectors": [
     {
       "name": "push_423_then_paused",
@@ -31,7 +31,36 @@
     },
     {
       "name": "paused_ends_at_the_date",
-      "about": "at the date the pause ends: one push is tried and its answer says what happened",
+      "about": "refused BEFORE its date, read after it: the pause has ended; one push is tried and its answer says what happened",
+      "now": "2026-12-24T09:00:00.000Z",
+      "steps": [
+        {
+          "answer": {
+            "status": 423,
+            "body": {
+              "error": "This shop is waiting to be deleted",
+              "reason": "shop-deleting",
+              "deleteAfter": "2026-12-23T09:00:00.000Z"
+            }
+          },
+          "at": "2026-12-10T09:00:00.000Z"
+        }
+      ],
+      "after": [
+        {
+          "kind": "deleting",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        }
+      ]
+    },
+    {
+      "name": "423_after_its_date_holds",
+      "about": "a 423 that comes at or after its own date (#276 holds the shop): pushes are held RECHECK_MS, not tried on every edit; the caller asks GET for the held date",
       "now": "2026-12-24T09:00:00.000Z",
       "steps": [
         {
@@ -50,10 +79,11 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         }
       ]
     },
@@ -94,28 +124,32 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "check",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "deleted",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000,
+          "offerSignIn": true
         }
       ]
     },
@@ -154,28 +188,32 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-23T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "check",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-23T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "deleted",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-23T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000,
+          "offerSignIn": true
         }
       ]
     },
@@ -208,19 +246,21 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "check",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         }
       ]
     },
@@ -322,25 +362,28 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "check",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "sign-in",
           "memo": {
             "deleteAfter": "2026-12-30T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
           "paused": true,
           "resumeInMs": 518400000
@@ -382,28 +425,31 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "check",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "sign-in",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         }
       ]
     },
@@ -587,7 +633,8 @@
             "readOnly": false
           },
           "paused": false,
-          "resumeInMs": 0
+          "resumeInMs": 0,
+          "offerSignIn": true
         }
       ]
     },
@@ -627,16 +674,18 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": null,
           "memo": {
             "deleteAfter": "2026-12-30T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
           "paused": true,
           "resumeInMs": 518400000
@@ -645,7 +694,8 @@
           "kind": "sign-in",
           "memo": {
             "deleteAfter": "2026-12-30T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
           "paused": true,
           "resumeInMs": 518400000
@@ -686,10 +736,11 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": null,
@@ -742,19 +793,21 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         },
         {
           "kind": "wrong-password",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-24T09:30:00.000Z"
           },
-          "paused": false,
-          "resumeInMs": 0
+          "paused": true,
+          "resumeInMs": 1800000
         }
       ]
     },
@@ -814,7 +867,7 @@
     },
     {
       "name": "423_without_a_date",
-      "about": "a 423 with no readable date: read-only, but nothing is paused on a date that cannot be read",
+      "about": "a 423 with no readable date: read-only, held RECHECK_MS (not tried on every edit)",
       "now": "2026-12-10T09:00:00.000Z",
       "steps": [
         {
@@ -833,10 +886,71 @@
           "kind": "deleting",
           "memo": {
             "deleteAfter": null,
-            "readOnly": true
+            "readOnly": true,
+            "heldUntil": "2026-12-10T09:30:00.000Z"
+          },
+          "paused": true,
+          "resumeInMs": 1800000
+        }
+      ]
+    },
+    {
+      "name": "dead_token_past_the_date",
+      "about": "the shop still exists but this device's token died past a remembered date: the check GET is refused with the same token, so it READS as deleted, and the screen offers signing in again first",
+      "now": "2026-12-24T09:00:00.000Z",
+      "steps": [
+        {
+          "status": {
+            "pending": true,
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "canCancel": true
+          }
+        },
+        {
+          "answer": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
+        },
+        {
+          "check": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "kind": null,
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": false
           },
           "paused": false,
           "resumeInMs": 0
+        },
+        {
+          "kind": "check",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "deleted",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0,
+          "offerSignIn": true
         }
       ]
     }

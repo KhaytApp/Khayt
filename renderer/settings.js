@@ -1863,6 +1863,8 @@ function openCloudSignInAgain(c) {
       if (String(lr.shopId) !== String(c.shopId)) return say(t('cloud.signin_other_shop'));
       settings.cloud = Object.assign({}, settings.cloud, { token: lr.token, verified: !!lr.verified, role: lr.role || settings.cloud.role });
       saveAll();
+      // Signed in to THIS shop: it is there, so nothing remembered about its deletion stands (#3193).
+      if (window.KhaytCloudShopData) window.KhaytCloudShopData.forget(c);
       const rt = await window.hubAPI.cloudRetoken({ url: c.url, shopId: c.shopId, token: lr.token });
       if (rt && rt.ok) {
         if (window.KhaytCloudSync) await KhaytCloudSync.signedInAgain();
@@ -3697,7 +3699,7 @@ function renderCloudSettings() {
   });
 
   el.querySelector('#btnCloudSignInAgain')?.addEventListener('click', () => openCloudSignInAgain(c));
-  if (connected && window.KhaytCloudShopData) window.KhaytCloudShopData.wire(el, c, renderCloudSettings, { signOut: signOutOfCloud });
+  if (connected && window.KhaytCloudShopData) window.KhaytCloudShopData.wire(el, c, renderCloudSettings, { signOut: signOutOfCloud, signIn: () => openCloudSignInAgain(c) });
   // A forgotten sync passphrase: the recovery key opens the data and a new passphrase is set
   // (Figma page 225:151, frames B, B2 and C).
   el.querySelector('#btnCloudRecover')?.addEventListener('click', () => openCloudRecovery(c));

@@ -4190,7 +4190,7 @@
   "cloud.del.readonly": "Esta oficina está aguardando a exclusão, por isso está somente leitura.",
   "cloud.del.readonly_help": "As alterações feitas aqui esperam neste computador.",
   "cloud.del.check_again": "Verificar novamente",
-  "cloud.del.deleted": "Esta oficina foi excluída do Khayt Cloud. Seu livro continua neste computador.",
+  "cloud.del.deleted": "Parece que esta oficina foi excluída do Khayt Cloud. Seu livro continua neste computador. Se ela não foi excluída, entre novamente.",
   "cloud.del.disconnect": "Desconectar do Khayt Cloud",
   "cloud.del.err.name": "Digite o nome da oficina e repita para confirmar.",
   "cloud.del.err.password": "Senha incorreta.",

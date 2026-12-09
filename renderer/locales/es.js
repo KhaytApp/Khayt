@@ -4189,7 +4189,7 @@
   "cloud.del.readonly": "Este taller está a la espera de ser eliminado, así que es de solo lectura.",
   "cloud.del.readonly_help": "Los cambios hechos aquí esperan en este ordenador.",
   "cloud.del.check_again": "Comprobar de nuevo",
-  "cloud.del.deleted": "Este taller se eliminó de Khayt Cloud. Tu libro sigue en este ordenador.",
+  "cloud.del.deleted": "Parece que este taller se eliminó de Khayt Cloud. Tu libro sigue en este ordenador. Si no se eliminó, vuelve a iniciar sesión.",
   "cloud.del.disconnect": "Desconectar de Khayt Cloud",
   "cloud.del.err.name": "Escribe el nombre del taller y otra vez para confirmar.",
   "cloud.del.err.password": "Contraseña incorrecta.",

@@ -108,7 +108,12 @@
     const D = Del();
     if (D && (status === 401 || status === 423)) {
       const r = D.classify(memoNow(), { status, body: { reason: res && res.reason, deleteAfter: res && res.deleteAfter } }, { now: Date.now() });
-      if (r.kind === 'deleting') { keepMemo(r.memo); pausedNow(); return SHOP_DELETING; }
+      if (r.kind === 'deleting') {
+        keepMemo(r.memo); pausedNow();
+        // Refused at or after its own date (a #276 hold): held RECHECK_MS, and the date it is held to asked.
+        if (r.memo.heldUntil) askStatus().then((g) => { if (g && g.ok && g.status === 200 && g.body) shopDeletionStatus(g.body); });
+        return SHOP_DELETING;
+      }
       if (r.kind === 'check') {
         const g = await askStatus();
         const after = D.afterCheck(memoNow(), g && g.ok ? { status: g.status, body: g.body } : { status: 0 }, { now: Date.now() });
@@ -206,6 +211,8 @@
   /** Signed in again (a new token in main): sending resumes, starting with what waited. */
   function signedInAgain() {
     signInNeeded = false;
+    // Signed in: the shop is there, whatever a dead token made it look like (#3193 re-check).
+    if (shopDeleted || memoNow().deleteAfter) { shopDeleted = false; clearResume(); if (Del()) keepMemo(Del().blank()); }
     return deps ? flush() : Promise.resolve({ ok: false, error: 'off' });
   }
 

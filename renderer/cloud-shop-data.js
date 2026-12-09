@@ -58,8 +58,11 @@
     const exportBtn = `<button type="button" id="btnCloudExport" class="btn small">${esc(tr('cloud.export.btn'))}</button>`;
     let body = '';
     if (s.kind === 'deleted') {
+      // "Seems": the check GET used the same token, so a token that died on its own looks the same as a
+      // deleted shop. Signing in again comes first (Website's words, #3193 re-check).
       body = line(tr('cloud.del.deleted'), 'danger')
-        + `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="btnCloudDeletedDisconnect" class="btn small">${esc(tr('cloud.del.disconnect'))}</button></div>`;
+        + `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="btnCloudDeletedSignIn" class="btn primary small">${esc(tr('cloud.signin_again'))}</button>`
+        + `<button type="button" id="btnCloudDeletedDisconnect" class="btn small">${esc(tr('cloud.del.disconnect'))}</button></div>`;
     } else if (s.kind === 'pending') {
       body = line(tr('cloud.del.pending', { date: day(s.date) }))
         + `<div style="display:flex;gap:8px;flex-wrap:wrap;">${s.canCancel && isOwner(c) ? `<button type="button" id="btnCloudDeleteCancel" class="btn small">${esc(tr('cloud.del.cancel_btn'))}</button>` : ''}${exportBtn}</div>`
@@ -189,6 +192,7 @@
       } finally { b.disabled = false; }
     });
     el.querySelector('#btnCloudDeleteCheck')?.addEventListener('click', () => refreshStatus(c, rerender));
+    el.querySelector('#btnCloudDeletedSignIn')?.addEventListener('click', () => { if (typeof o.signIn === 'function') o.signIn(); });
     el.querySelector('#btnCloudDeletedDisconnect')?.addEventListener('click', async () => {
       // Its own action, no confirm: the panel's Sign out asks "the cloud copy is kept", untrue here.
       // Nothing on this computer is removed (#3193 review 3).
@@ -198,7 +202,13 @@
     if (lastKey !== keyFor(c)) { lastKey = keyFor(c); refreshStatus(c, rerender); }
   }
 
-  const api = { html, wire, memoStore, stateOf, refreshStatus };
+  /** Signed in again: forget the deletion on this device (the shop answered, so it is there). */
+  function forget(c) {
+    memoStore(() => c).set(null);
+    if (lastStatus && lastStatus.key === keyFor(c)) lastStatus = null;
+  }
+
+  const api = { html, wire, memoStore, stateOf, refreshStatus, forget };
   global.KhaytCloudShopData = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

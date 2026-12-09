@@ -4189,7 +4189,7 @@
   "cloud.del.readonly": "Bu atölye silinmeyi bekliyor, bu yüzden salt okunur.",
   "cloud.del.readonly_help": "Burada yapılan değişiklikler bu bilgisayarda bekler.",
   "cloud.del.check_again": "Yeniden denetle",
-  "cloud.del.deleted": "Bu atölye Khayt Cloud'dan silindi. Defteriniz hâlâ bu bilgisayarda.",
+  "cloud.del.deleted": "Bu atölye Khayt Cloud'dan silinmiş görünüyor. Defteriniz hâlâ bu bilgisayarda. Silinmediyse yeniden oturum açın.",
   "cloud.del.disconnect": "Khayt Cloud bağlantısını kes",
   "cloud.del.err.name": "Atölyenin adını yazın, onaylamak için bir kez daha.",
   "cloud.del.err.password": "Yanlış parola.",
