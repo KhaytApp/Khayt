@@ -4775,6 +4775,7 @@
   "applyGiftCard": "تطبيق بطاقة الهدية",
   "giftCardAppliedAmount": "تم تطبيق بطاقة الهدية — خُصم {amt}",
   "giftCardExpired": "بطاقة الهدية منتهية الصلاحية",
+  "giftCardNoRate": "هذا الطلب بعملة أخرى بلا سعر صرف. حدّد سعر الصرف أولاً.",
   "giftCardInvalid": "بطاقة الهدية غير صالحة أو مستنفدة",
   "giftCardEmpty": "لا توجد بطاقات هدايا صادرة بعد.",
   "giftCardIssued": "تم إصدار بطاقة الهدية!",

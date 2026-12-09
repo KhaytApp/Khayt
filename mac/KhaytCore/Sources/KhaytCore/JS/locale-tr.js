@@ -4768,6 +4768,7 @@
   "applyGiftCard": "Hediye Kartını Uygula",
   "giftCardAppliedAmount": "Hediye kartı uygulandı — {amt} düşüldü",
   "giftCardExpired": "Hediye kartının süresi dolmuş",
+  "giftCardNoRate": "Bu iş, döviz kuru olmayan başka bir para biriminde. Önce kuru ayarlayın.",
   "giftCardInvalid": "Geçersiz veya tükenmiş hediye kartı",
   "giftCardEmpty": "Henüz hediye kartı oluşturulmadı.",
   "giftCardIssued": "Hediye kartı oluşturuldu!",

@@ -4768,6 +4768,7 @@
   "applyGiftCard": "ギフトカードを適用",
   "giftCardAppliedAmount": "ギフトカードを適用しました — {amt} を差し引きました",
   "giftCardExpired": "ギフトカードの有効期限が切れています",
+  "giftCardNoRate": "このジョブは為替レートのない別の通貨です。先にレートを設定してください。",
   "giftCardInvalid": "無効または残高不足のギフトカードです",
   "giftCardEmpty": "まだギフトカードが発行されていません。",
   "giftCardIssued": "ギフトカードを発行しました！",
