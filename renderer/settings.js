@@ -2458,11 +2458,18 @@ function cloudSyncDeps() {
     // would be a change, and would push again.
     // A merge from another device: a job paid above its bill after a price cut there is kept owed back
     // and the shop is asked (lib/order-payment.js settleAboveBill, #120).
-    afterMerge: () => {
+    // Only the jobs the merge applied (#3213 review), plus ONE first pass over the whole book per device
+    // (a cut that arrived before this settle existed).
+    afterMerge: (merged) => {
       const P = window.KhaytOrderPayment;
       if (!P || typeof P.settleAboveBill !== 'function' || typeof printLog === 'undefined') return;
       const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: printLog, now: Date.now() };
-      for (const o of printLog) P.settleAboveBill(o, ctx);
+      const sweptKey = 'khayt.aboveBillSweep.v1';
+      let swept = false;
+      try { swept = localStorage.getItem(sweptKey) === '1'; } catch (e) { /* private mode */ }
+      const ids = new Set(((merged && merged.touched) || []).filter((x) => x && x.collection === 'printLog').map((x) => String(x.id)));
+      for (const o of printLog) if (!swept || ids.has(String(o && o.id))) P.settleAboveBill(o, ctx);
+      if (!swept) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
     },
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,

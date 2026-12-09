@@ -132,11 +132,16 @@
     // A PRICE CUT FROM ANOTHER DEVICE left this job paid above its bill (#120, Figma 263:151 A2): the excess
     // is already kept as owed back; the shop is asked once what to do with it. Shown INSTEAD of the
     // owed-back card until answered (then the card is as any other: frame A3).
-    const ask = !reversed && o.aboveBillAsk && +o.aboveBillAsk.amount > 0 && owedBack > 0 ? o.aboveBillAsk : null;
+    // A payment plan holding the money (#3213 review 1): nothing was kept, so there is nothing to refund
+    // here; the shop is told the plan's rows are what to correct, and can only dismiss it.
+    const planHeld = !reversed && o.aboveBillAsk && o.aboveBillAsk.planHeld === true && +o.aboveBillAsk.amount > 0;
+    const ask = !reversed && !planHeld && o.aboveBillAsk && +o.aboveBillAsk.amount > 0 && owedBack > 0 ? o.aboveBillAsk : null;
     const askAmount = ask ? money(o, Math.min(+ask.amount, owedBack)) : '';
-    const askHtml = ask ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_ask', { amount: askAmount, date: day(ask.at) || '' }))}</span>
+    const planHtml = planHeld ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_plan_held', { amount: money(o, +o.aboveBillAsk.amount) }))}</span>
+        ${mayEditInvoicing() ? `<div class="jp-actions"><button type="button" class="btn small" data-jp="above-keep">${escapeHtml(t('common.close'))}</button></div>` : ''}</div>` : '';
+    const askHtml = planHtml || (ask ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_ask', { amount: askAmount, date: day(ask.at) || '' }))}</span>
         ${mayEditInvoicing() ? `<div class="jp-actions"><button type="button" class="btn primary small" data-jp="above-refund">${escapeHtml(t('jp.above_refund', { amount: askAmount }))}</button>
-        <button type="button" class="btn small" data-jp="above-keep">${escapeHtml(t('jp.above_keep'))}</button></div>` : ''}</div>` : '';
+        <button type="button" class="btn small" data-jp="above-keep">${escapeHtml(t('jp.above_keep'))}</button></div>` : ''}</div>` : '');
     const pavCard = (owedBack > 0 || excess > 0) && lines.length ? `<div class="jp-pav" role="alert">
         ${lines.map((l) => `<b>${escapeHtml(l)}</b>`).join('')}
         ${owedBack > 0 ? `<span>${escapeHtml(t(reversed ? 'jp.pav_sub' : 'jp.overpaid_sub'))}</span>` : ''}

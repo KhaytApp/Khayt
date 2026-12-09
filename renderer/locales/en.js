@@ -2662,6 +2662,7 @@
   "jp.above_ask": "{amount} was paid above the bill after a price change on another device ({date}). It's kept as owed back for now.",
   "jp.above_refund": "Refund {amount}…",
   "jp.above_keep": "Keep as owed back",
+  "jp.above_plan_held": "This job's payment plan records {amount} more than its new bill. Correct the plan's instalments to settle it.",
   "jp.overpaid_line_many": "{amount} came in above the bill over {n} payments (latest {date}).",
   "jp.overpaid_online": "online payment",
   "jp.overpaid_sub": "It's owed back to the customer: refund it, or carry it to another job.",

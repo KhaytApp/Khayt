@@ -2661,6 +2661,7 @@
   "jp.above_ask": "{amount} wurde nach einer Preisänderung auf einem anderen Gerät über den Rechnungsbetrag hinaus bezahlt ({date}). Der Betrag wird vorerst als Guthaben des Kunden geführt.",
   "jp.above_refund": "{amount} erstatten…",
   "jp.above_keep": "Als Guthaben behalten",
+  "jp.above_plan_held": "Der Zahlungsplan dieses Auftrags verbucht {amount} mehr als die neue Rechnung. Korrigiere die Raten des Plans, um es auszugleichen.",
   "jp.overpaid_line_many": "{amount} kamen über den Rechnungsbetrag hinaus in {n} Zahlungen herein (zuletzt {date}).",
   "jp.overpaid_online": "Online-Zahlung",
   "jp.overpaid_sub": "Das schulden Sie dem Kunden: erstatten oder auf einen anderen Auftrag übertragen.",

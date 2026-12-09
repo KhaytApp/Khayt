@@ -959,7 +959,9 @@
     // `recorded`: tombstones this merge added, raised or trimmed. They change
     // the book without applying or removing a record, so a host that skips
     // saving a merge that changed nothing has to count them (cloud-sync.js).
-    const result = { applied: 0, skipped: 0, removed: 0, recorded: 0, conflicts: [] };
+    const result = { applied: 0, skipped: 0, removed: 0, recorded: 0, conflicts: [], touched: [] };
+    // Which records were applied (#3213 review): a host that settles after a merge reads only these.
+    const touch = (coll, rec) => { if (rec && rec.id != null) result.touched.push({ collection: coll, id: String(rec.id) }); };
     // Settle equal-rev ties by stamping (see the tie branch). Off unless the host knows every
     // device in the shop stamps; off, the result and the book are exactly what they were.
     const stampTies = opts.stampTies === true;
@@ -1064,7 +1066,7 @@
           result.skipped++;
           continue;
         }
-        arr.push(incoming); pushed(arr); result.applied++; noteSynced(coll, incoming, scope); continue;
+        arr.push(incoming); pushed(arr); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope); continue;
       }
       if (appendOnly.has(coll)) { result.skipped++; continue; }
       const curRev = revOf(arr[i]);
@@ -1097,7 +1099,7 @@
             discarded: arr[i], tookIncoming: true,
           });
         }
-        arr[i] = keepSecrets(arr[i], incoming); result.applied++;
+        arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming);
         noteSynced(coll, incoming, scope);
       }
       else if (inRev < curRev) { result.skipped++; }
@@ -1141,11 +1143,11 @@
             // takes an old client attaching, which is the mixed case anyway), and not closed here.
             const kept = takeIncoming ? keepSecrets(arr[i], incoming) : arr[i];
             const stamped = Object.assign({}, kept, { rev: inRev + 1 });
-            arr[i] = stamped; result.applied++;
+            arr[i] = stamped; result.applied++; touch(coll, stamped);
             noteStamped(coll, stamped, takeIncoming ? inRev + 1 : inRev, scope);
             result.stamped.push({ collection: coll, id: incoming.id, rev: inRev + 1, baseRev: inRev, kept: takeIncoming ? 'incoming' : 'local' });
           }
-          else if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope); }
+          else if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope); }
           else { result.skipped++; }
           // A tie that TOOK the incoming copy cost this device its own edit: say so, with the copy
           // (kind tie_over_local_edit, `discarded`), like remote_over_local_edit. It used to carry
@@ -1159,7 +1161,7 @@
           // The same content, read by a later reader (or, read alike, the one
           // every device picks): take it quietly. Not a conflict and not a
           // loss, since neither copy holds an edit the other lacks.
-          arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope);
+          arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope);
         } else {
           result.skipped++;   // identical content — not a conflict, just a re-send
         }

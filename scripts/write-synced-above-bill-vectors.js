@@ -55,7 +55,8 @@ function read(book, settings) {
     kept: (op.receipts || []).map((x) => ({ key: x.key, amount: r3(x.amount) })),
     refunded: r3((op.refunds || []).reduce((s, x) => s + (+x.amount || 0), 0)),
     owedBack: r3(Pay.owedBackOf(a, book, { settings, clients: [] })),
-    ask: a.aboveBillAsk ? { key: a.aboveBillAsk.key, amount: r3(a.aboveBillAsk.amount), at: a.aboveBillAsk.at } : null,
+    ask: a.aboveBillAsk ? Object.assign({ key: a.aboveBillAsk.key, amount: r3(a.aboveBillAsk.amount), at: a.aboveBillAsk.at },
+      a.aboveBillAsk.planHeld ? { planHeld: true } : {}, a.aboveBillAsk.repeated ? { repeated: true } : {}) : null,
     loweringRows: (a.paymentLog || []).filter((e) => e.amount < 0).map((e) => ({ at: e.at, amount: r3(e.amount), why: e.why || null, key: e.key || null })),
     ar: acct(rows, 'Accounts Receivable'),
     customerCredit: acct(rows, 'Customer Credit'),
@@ -117,6 +118,27 @@ const CASES = [
     book: [job()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }], expect: { owedBack: 150, askAmount: null, journalCash: 1150 } },
   { name: 'answer_refund', about: 'the shop answers Refund now: 150 refunded on the day, nothing owed back, cash 1000',
     book: [job()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }], expect: { owedBack: 0, refunded: 150, askAmount: null, journalCash: 1000, ar: 0 } },
+  // #3213 review 1: a payment plan's floor holds. 3 × 500 with two rows recorded (floor 1000), cut to 800:
+  // paid is NOT lowered, nothing is kept, the job is marked planHeld (the question says correct the plan).
+  { name: 'plan_floor_holds', heldAbove: true, about: 'a plan of 3 × 500 with two rows recorded (floor 1000), the price cut to 800 elsewhere: paid stays 1000, nothing kept, the job marked planHeld',
+    book: [job({ price: 800, paidAmount: 1000, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-01', paid: true, recorded: true }, { id: 'r2', amount: 500, dueDate: '2026-11-01', paid: true, recorded: true },
+      { id: 'r3', amount: 500, dueDate: '2026-12-01' }] })],
+    steps: [{ step: 'settle' }], expect: { paid: 1000, receipts: 0, askAmount: 200 } },
+  { name: 'plan_floor_refund_refused', heldAbove: true, about: 'the same, answered Refund: refused (plan_recorded), nothing changes',
+    book: [job({ price: 800, paidAmount: 1000, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-01', paid: true, recorded: true }, { id: 'r2', amount: 500, dueDate: '2026-11-01', paid: true, recorded: true },
+      { id: 'r3', amount: 500, dueDate: '2026-12-01' }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }], expect: { paid: 1000, receipts: 0, refunded: 0 } },
+  // #3213 review 2: only on the shop's own settings.
+  { name: 'no_settings_no_settle', untouched: true, about: 'settings empty (a book whose settings are not loaded): nothing settled, no question (a tax-on-top job would read as paid above its bill)',
+    settings: {}, book: [job()], steps: [{ step: 'settle' }], expect: { paid: 1150, receipts: 0, askAmount: null } },
+  { name: 'counters_only_no_settle', untouched: true, about: 'settings with the numbering counters alone: nothing settled',
+    settings: { invNumNext: 4, invNumYear: 2026 }, book: [job()], steps: [{ step: 'settle' }], expect: { paid: 1150, receipts: 0, askAmount: null } },
+  // #3213 review: a key already kept, the job still above its bill: asked anyway.
+  { name: 'repeated_key_still_asks', heldAbove: true, about: 'the conflict\'s key already kept (an earlier merge), yet paid is above the bill again: nothing kept twice, the question still asked',
+    book: [Object.assign(job(), { overpaid: { receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }], refunds: [] } })],
+    steps: [{ step: 'settle' }], expect: { paid: 1150, receipts: 1, askAmount: 150 } },
   { name: 'raise_after_settle', about: 'settled, then the price raised here to 1100: paid stays 1000 (a raise never lowers paid, r7); 100 now owed by the customer and 150 owed back to them, both stated (netting them is the shop\'s answer)',
     book: [job()], steps: [{ step: 'settle' }, { step: 'edit', change: { price: 1100 } }], expect: { paid: 1000, owedBack: 150, ar: 100 } },
 ];
@@ -132,8 +154,12 @@ function build() {
     }
     // A job the rule leaves alone (a quote, a cancelled or voided job) keeps whatever the books said before:
     // stated as untouched, not checked against the settle's invariant.
-    if (!c.untouched) for (const s of after) if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: cash flow ${s.cashFlowTotal} ≠ journal cash ${s.journalCash}`);
-    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
+    // HELD ABOVE (#3213 review): the rule acts but deliberately leaves the job paid above its bill (a
+    // plan's floor holds it; a key already kept). The cash flow caps paid at the bill, so the two differ
+    // until the shop answers; the job is asked instead, which these cases check.
+    if (!c.untouched && !c.heldAbove) for (const s of after) if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: cash flow ${s.cashFlowTotal} ≠ journal cash ${s.journalCash}`);
+    if (c.heldAbove) for (const s of after) if (!(s.ask || (s.said && s.said.refused))) throw new Error(`${c.name}: held above its bill with no question`);
+    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
   });
   return {
     about: 'A PRICE CUT FROM ANOTHER DEVICE left paid above the bill (#120). Written by scripts/write-synced-above-bill-vectors.js from lib/order-payment.js '
@@ -141,7 +167,7 @@ function build() {
       + 'answer (keep | refund), edit (a price edit here), twin (another device settles the same incoming record: `said.identical`). All at 2026-12-09T10:00Z. '
       + '`after` is job A after each step: paid, kept receipts {key, amount} (the settle\'s key is synced:<price>:<paid before> at the job\'s places), refunded, '
       + 'owedBack, the question (aboveBillAsk), the lowering log rows {at, amount, why, key}, and for the whole book the journal\'s A/R, Customer Credit and '
-      + 'Cash / Bank, and the cash flow total (the journal\'s cash, except in an `untouched` case: a job the rule never settles keeps what its books said).',
+      + 'Cash / Bank, and the cash flow total (the journal\'s cash, except in an `untouched` case: a job the rule never settles keeps what its books said; and a `heldAbove` case: the rule leaves the job paid above its bill on purpose, a payment plan\'s floor or a key already kept, and asks instead).',
     vectors,
   };
 }

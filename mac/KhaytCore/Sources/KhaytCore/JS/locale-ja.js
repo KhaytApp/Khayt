@@ -2661,6 +2661,7 @@
   "jp.above_ask": "別のデバイスで価格が変更された後、請求額を {amount} 上回って支払われています（{date}）。今のところ顧客への返金額として保持しています。",
   "jp.above_refund": "{amount} を返金…",
   "jp.above_keep": "返金額として保持",
+  "jp.above_plan_held": "このジョブの支払いプランは新しい請求額より {amount} 多く記録しています。精算するにはプランの分割払いを修正してください。",
   "jp.overpaid_line_many": "請求額を {amount} 超えて {n} 回で入金されました（最新 {date}）。",
   "jp.overpaid_online": "オンライン支払い",
   "jp.overpaid_sub": "お客様への返金分です：返金するか、別のジョブに繰り越してください。",

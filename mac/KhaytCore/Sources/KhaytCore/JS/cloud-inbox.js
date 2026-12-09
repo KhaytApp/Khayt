@@ -105,6 +105,8 @@
       conflicts: report.conflicts || [],
       // Ties settled by stamping (stampTies only): each is a local change to push.
       stamped: report.stamped || [],
+      // The records the merge applied, for a host that acts on them (#3213 review).
+      touched: report.touched || [],
     };
   }
 
