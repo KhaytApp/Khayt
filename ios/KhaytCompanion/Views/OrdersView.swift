@@ -62,6 +62,11 @@ struct OrdersView: View {
     @State private var moveNotes: [String] = []
     @State private var openOrder: QueueOrder?
     @State private var showIntake = false
+    /// Portfolio (signed frame 289:3 · A), from History's toolbar.
+    @State private var showPortfolio = false
+    #if DEBUG
+    private static var portfolioShown = false
+    #endif
     @State private var showNewOrder = false
     @State private var machines: [MachineInfo] = []
     @State private var loadGeneration = 0
@@ -195,8 +200,15 @@ struct OrdersView: View {
                     Button { showNewOrder = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel(L10n.tr("order.new.title"))
                 }
+                if segment == .history, api.holdsBook {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showPortfolio = true } label: { Image(systemName: "square.grid.3x3") }
+                            .accessibilityLabel(L10n.tr("portfolio.title"))
+                    }
+                }
             }
         }
+        .navigationDestination(isPresented: $showPortfolio) { PortfolioView() }
         .sheet(isPresented: $showIntake) { IntakeView() }
         .sheet(isPresented: $showNewOrder) {
             NewOrderSheet(machines: machines) { Task { await load() } }
@@ -209,7 +221,26 @@ struct OrdersView: View {
         .onChange(of: simpleBoard) { _, _ in chip = .all }
         .watchesPrinters(when: segment == .active
                          && queue.contains { $0.status == "printing" && $0.machineId != nil })
-        .onAppear { applyExternalFilters() }
+        .onAppear {
+            applyExternalFilters()
+            #if DEBUG
+            // `-KhaytPortfolio grid|open|history`: History, and the portfolio, for screenshots.
+            if let v = UserDefaults.standard.string(forKey: "KhaytPortfolio"), !Self.portfolioShown {
+                segment = .history
+                // After the first frame, as a tap is, and only by a view that
+                // is still on screen: the tab switch rebuilds this view, and a
+                // push from the first one was lost.
+                if v == "history" { Self.portfolioShown = true } else {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(900))
+                        guard !Self.portfolioShown else { return }
+                        Self.portfolioShown = true
+                        showPortfolio = true
+                    }
+                }
+            }
+            #endif
+        }
         .onChange(of: ordersNav.pendingStatusFilter) { _, _ in applyExternalFilters() }
         .onChange(of: ordersNav.ordersTabRequest) { _, _ in applyExternalFilters() }
     }

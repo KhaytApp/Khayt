@@ -1809,6 +1809,19 @@
 "move.unconfirmed.unknown" = "Le Mac n’a pas répondu à temps. Le changement a peut-être été enregistré ; tirez pour actualiser et vérifier.";
 "move.already_on_mac" = "Le Mac avait déjà déplacé ce travail : rien de plus n’a été retiré du stock.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolio";
+"portfolio.partial" = "Ce téléphone détient les commandes terminées les plus récentes. Les photos des travaux plus anciens sont sur le Mac.";
+"portfolio.empty.title" = "Pas encore de photos";
+"portfolio.empty.body" = "Ajoutez-en une depuis la page d’une commande terminée, ou laissez l’imprimante en prendre une à la fin d’une impression.";
+"portfolio.no_match" = "Aucune photo de commande correspondant à « %@ ».";
+"portfolio.search" = "Rechercher commandes et clients";
+"portfolio.search.jobs" = "Rechercher des commandes";
+"portfolio.source.printer" = "Prise par l’imprimante à la fin de l’impression";
+"portfolio.source.shop" = "Ajoutée à l’atelier";
+"portfolio.source.phone" = "Prise avec un téléphone";
+"portfolio.open_job" = "Ouvrir la commande";
+"portfolio.finished" = "terminée %@";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "Note de crédit…";
 "reversal.credit.title" = "Note de crédit";
