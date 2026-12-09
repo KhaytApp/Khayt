@@ -1,0 +1,1 @@
+- **(Maintainers) CI: the iPhone job no longer holds `actions: write`.** The step that deletes main's older iPhone DerivedData caches is now its own job, on GitHub's Ubuntu runner and only on a push to main. The job that runs pull-request and merge-queue code keeps `contents: read`. Required check names are unchanged. From the Dec 2 release review (LOW-2), taken from #2908.
