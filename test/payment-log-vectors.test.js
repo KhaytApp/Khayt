@@ -71,3 +71,50 @@ test('the statement says "Payment cleared" for a clearing (words in all 9 langua
   assert.match(sd, /if \(amt < 0\) line\.lowered = e\.why === 'cleared' \? 'cleared' : 'lowered';/);
   assert.match(sd, /'cl\.stmt_line_payment_' \+ l\.lowered/);
 });
+
+test('review 1: a price edit that cuts below paid logs the lowering on the edit day; June and September stay', () => {
+  require('../lib/order-edit.js');
+  const OE = globalThis.KhaytOrderEdit;
+  const o = { id: 'E', price: 1000, status: 'completed', date: '2026-06-01' };
+  P.recordPayment(o, { amount: 400, paidAt: '2026-06-10' }, { settings, today: '2026-06-10' });
+  P.recordPayment(o, { amount: 1000, paidAt: '2026-09-02' }, { settings, today: '2026-09-02' });
+  OE.applyEdit(o, { price: 700 }, { settings, now: new Date(2026, 9, 15, 12).getTime(), id: 'e1' });
+  assert.equal(o.paidAmount, 700);
+  assert.deepEqual(o.paymentLog.map((e) => [e.at, e.amount, e.why || null]), [['2026-06-10', 400, null], ['2026-09-02', 600, null], ['2026-10-15', -300, 'price_cut']]);
+  const pays = journalRowsFor(o, { orders: [o], settings, currency: 'SAR' }).filter((r) => r[2] === 'Payment' && r[4] === 'Cash / Bank');
+  assert.deepEqual(pays.map((r) => [r[0], r[5] || '-' + r[6]]), [['2026-06-10', '400.00'], ['2026-09-02', '600.00'], ['2026-10-15', '-300.00']]);
+});
+
+test('review 1: undoing a portal payment logs the lowering and reverses its owed-back receipt, never deleting either', () => {
+  const PO = require('../lib/portal-owner.js');
+  const o = { id: 'PU', price: 100, status: 'completed', date: '2026-06-01', paidGross: true, paidAmount: 100, paidAt: '2026-06-10',
+    paymentLog: [{ at: '2026-06-10', amount: 100, method: 'portal' }],
+    overpaid: { receipts: [{ key: 'pp:1', at: '2026-06-10', amount: 20, method: 'portal' }], refunds: [] },
+    portalPayments: [{ key: 'pp:1', outcome: 'overpaid', recorded: 100, added: 100, overpaid: 20 }] };
+  const r = PO.undoPortalPayment(o, 'pp:1', { settings, orders: [o], clients: [], now: new Date(2026, 6, 8, 12).toISOString() });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(o.paymentLog.map((e) => [e.at, e.amount]), [['2026-06-10', 100], ['2026-07-08', -100]]);
+  assert.equal(o.overpaid.receipts[0].amount, 0, 'the receipt stays, reversed');
+  assert.deepEqual(o.overpaid.reversals.map((x) => [x.at, x.amount, x.why]), [['2026-07-08', 20, 'taken_back']]);
+  const june = journalRowsFor(o, { orders: [o], settings, currency: 'SAR' }).filter((x) => x[0] === '2026-06-10');
+  assert.ok(june.some((x) => x[2] === 'Overpaid'), 'June keeps its receipt row');
+});
+
+test('review 2: a void after a cleared payment leaves the cash flow\'s months as they were', () => {
+  const o = { id: 'VC', price: 250, status: 'completed', date: '2026-06-01' };
+  P.recordPayment(o, { amount: 250, paidAt: '2026-06-10' }, { settings, today: '2026-06-10' });
+  P.clearPayment(o, { settings, today: '2026-06-25', orders: [o], clients: [] });
+  const flow = () => cashFlow({ orders: [o], expenses: [], endMonth: '2026-07', months: 2, settings }, { revenueOf: (x) => +x.price, countsForBusiness: () => true, toBase: (n) => n })
+    .rows.map((m) => [m.month, m.collected, m.paidOut]);
+  const before = flow();
+  assert.deepEqual(before[0], ['2026-06', 250, 250]);
+  o.voidedAt = '2026-07-08'; o.paidAtVoid = 0;
+  assert.deepEqual(flow(), before);
+});
+
+test('review 3: a dinar log written to the cent before the fils rule still dates its payments', () => {
+  const o = { id: 'K', currency: 'KWD', price: 40.127, paidAmount: 40.127, paymentLog: [{ at: '2026-06-03', amount: 20 }, { at: '2026-08-03', amount: 20.13 }] };
+  assert.deepEqual(P.paymentLogFor(o).map((e) => [e.at, e.amount]), [['2026-06-03', 20], ['2026-08-03', 20.13]]);
+  o.paymentLog[1].amount = 20.14;
+  assert.equal(P.paymentLogFor(o), null, 'more than half a cent off is not the story');
+});
