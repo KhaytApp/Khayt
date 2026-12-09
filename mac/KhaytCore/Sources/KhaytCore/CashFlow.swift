@@ -256,9 +256,21 @@ public enum CashFlow {
                       billed[index] > 0 else { return price }
                 return billed[index]
             }()
+            // CREDITED IN FULL: its money is counted above, by the void path,
+            // as the journal counts it (#3191 review 1); here it would be
+            // counted twice, or divided by a float's 2e-13 of the price.
+            guard !JSSemantics.truthy(o["creditedAt"]) else { continue }
             let paid = Swift.min(num(o["paidAmount"]), gross)
             guard paid > 0 else { continue }
-            let share = price > 0 ? paid / price : 0
+            // Against the price AFTER its credit notes, as `revenueOf` is
+            // (money fuzz r2: 500 paid on 1000 less a 300 note read as 350),
+            // in thousandths, never as a float difference (#3191 review 1).
+            var credited = 0.0
+            if case .array(let notes)? = o["creditNotes"] {
+                for n in notes { if case .object(let cn) = n { credited += num(cn["amount"]) } }
+            }
+            let earnedOn = Swift.max(0, ((price - credited) * 1000).rounded() / 1000)
+            let share = earnedOn > 0 ? paid / earnedOn : 0
             let amount = (index < revenues.count ? revenues[index] : 0) * share
 
             guard JSSemantics.truthy(o["paidAt"]) else { undated += amount; continue }

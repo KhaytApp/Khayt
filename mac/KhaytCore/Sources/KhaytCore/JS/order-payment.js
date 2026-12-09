@@ -679,13 +679,22 @@
   function keepAboveBill(order, ctx, key) {
     if (!order || typeof order !== 'object' || order.voidedAt || order.creditedAt) return 0;
     const c = ctx || {};
-    const due = numberOf(cashDueRaw(order, c).cash);
+    // A carry-in is tendered FIRST, at what was carried (#3191 review 2): the cash is what is kept above
+    // the bill. Read at its effective value the carry would shrink to fit the cash, hand the difference
+    // back to the voided job, and leave the journal (which books the whole carry) with this job's A/R in
+    // credit. With paid lowered here, the effective carry is the whole carry again: one answer everywhere.
+    const due0 = cashDueRaw(order, c);
+    const carriedIn = carryStands(order) ? milli(numberOf(order.carriedFrom.amount)) : 0;
+    const due = Math.max(0, numberOf(due0.gross) - numberOf(due0.credited) - numberOf(due0.giftCard) - carriedIn);
     const paid = numberOf(order.paidAmount);
-    const half = 0.5 / Math.pow(10, minorDigitsOf(order, c));
-    const excess = milli(paid - due);
-    if (!(excess >= half)) return 0;
+    const unit = Math.pow(10, minorDigitsOf(order, c));
+    // Paid lands on the job's own places (half away from zero), and the remainder is the kept money, so
+    // the two add to exactly what came in (#3191 review 3: JPY 7705.5 + 3300.5 read as 11007 of 11006).
+    const due2 = Math.sign(due) * Math.round(Math.abs(due) * unit + 1e-9) / unit;
+    const excess = milli(paid - due2);
+    if (!(excess >= 0.5 / unit)) return 0;
     const day = correctionDay(c);
-    lowerPaid(order, milli(due), c, 'price_cut');
+    lowerPaid(order, milli(due2), c, 'price_cut');
     addOverpaid(order, { key: String(key || 'credit'), at: day, amount: excess, method: order.paymentMethod || null });
     order.paymentStatus = statusOf(order, c);
     return excess;

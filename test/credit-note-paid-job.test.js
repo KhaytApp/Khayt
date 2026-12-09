@@ -17,6 +17,11 @@ const flowTotal = (o) => cashFlow({ orders: [o], expenses: [], endMonth: '2026-1
   .rows.reduce((s, m) => s + m.collected - m.paidOut, 0);
 const acct = (o, name) => journalRowsFor(o, { orders: [o], settings, currency: 'SAR' }).filter((r) => r[4] === name).reduce((s, r) => s + (+r[5] || 0) - (+r[6] || 0), 0);
 
+test('the shared vectors are what the rules say (regenerate with scripts/write-credit-note-paid-vectors.js)', { timeout: 60000 }, () => {
+  require('node:child_process').execFileSync(process.execPath, [require('node:path').join(__dirname, '..', 'scripts', 'write-credit-note-paid-vectors.js'), '--check'],
+    { stdio: 'pipe', env: Object.assign({}, process.env, { TZ: 'UTC' }) });
+});
+
 test('(a) cash flow counts what was paid, not paid scaled by the credited share', () => {
   const o = job('A', 1000, 500);
   note(o, 300, '2026-11-10');

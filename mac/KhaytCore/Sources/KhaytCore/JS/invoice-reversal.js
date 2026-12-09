@@ -195,10 +195,11 @@
     // becomes an owed-back receipt on the note's day, beside the payment's lowering, as a price cut
     // answered "keep" does (lib/order-payment.js keepAboveBill): refundable, nothing lost, no cash moved.
     // Only with the shop's own settings: without them a tax-on-top bill reads as the bare price, and its
-    // tax would be taken for money paid above it.
+    // tax would be taken for money paid above it. With the whole book (`orders`, `clients`, #3191 review
+    // 2): a carry-in is tendered, never cash, and a customer's currency sets the places.
     if (!fullyCredited && settingsAreTheShops(o.settings)) {
       const Pay = global.KhaytOrderPayment || (typeof require === 'function' ? (() => { try { return require('./order-payment.js'); } catch (e) { return null; } })() : null);
-      if (Pay && typeof Pay.keepAboveBill === 'function') Pay.keepAboveBill(order, { settings: o.settings || {}, now: o.now }, 'credit:' + note.id);
+      if (Pay && typeof Pay.keepAboveBill === 'function') Pay.keepAboveBill(order, { settings: o.settings || {}, now: o.now, orders: o.orders, clients: o.clients }, 'credit:' + note.id);
     }
     // A credit note lowers what is owed: the customer's page and its `due` must say so.
     return { ok: true, order, note, effects: [{ type: 'republish_portal' }] };

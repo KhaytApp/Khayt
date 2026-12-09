@@ -1,0 +1,1170 @@
+{
+  "about": "A CREDIT NOTE ON A PAID JOB (money fuzz r2, #3191). Written by scripts/write-credit-note-paid-vectors.js from lib/invoice-reversal.js, lib/order-payment.js, lib/journal-rows.js and lib/cash-flow.js; do not edit by hand. Each case is a story of steps (note, refund, void) on a small book; `after` is job A after each step: paid, keptIn (order.overpaid receipts) and keptKeys, keptRefunded, owedBack, creditedInFull, voided, and for the whole book the journal's A/R, Customer Credit and Cash / Bank, and the cash flow per month and in total (always the journal's cash). A note step with amount \"room\" credits what is left (creditRoom); `void` voids job A, or `job`; `carry` carries `amount` from the voided job `from` onto A. Notes are issued at <at>T09:00:00.000Z, with the case's settings (null: none), the book, the clients and the job's currency places (`digits`), as the desktop issues them.",
+  "vectors": [
+    {
+      "name": "below_paid",
+      "about": "paid 1000 in full, a 300 note: paid 700, 300 kept and owed back, refundable; cash does not move",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 300,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -300,
+          "journalCash": 1000,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "equal_paid",
+      "about": "paid 700 of 1000, a 300 note: what is due equals what was paid, nothing kept",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 700,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 700,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 0,
+          "keptKeys": [],
+          "keptRefunded": 0,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": 0,
+          "journalCash": 700,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 700
+            }
+          ],
+          "cashFlowTotal": 700
+        }
+      ]
+    },
+    {
+      "name": "above_paid",
+      "about": "paid 500 of 1000, a 300 note: 200 still owed, nothing kept; cash flow is the 500 paid (it read 350)",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 500,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 500,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 500,
+          "keptIn": 0,
+          "keptKeys": [],
+          "keptRefunded": 0,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 200,
+          "customerCredit": 0,
+          "journalCash": 500,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 500
+            }
+          ],
+          "cashFlowTotal": 500
+        }
+      ]
+    },
+    {
+      "name": "tax_on_top",
+      "about": "VAT 15% on top: 1150 paid, a 300 note (net): 345 above the bill is kept",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 805,
+          "keptIn": 345,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 345,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -345,
+          "journalCash": 1150,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1150
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "no_settings",
+      "about": "issued without the shop's own settings: nothing is moved (a tax-on-top bill cannot be told)",
+      "settings": null,
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 1000,
+          "keptIn": 0,
+          "keptKeys": [],
+          "keptRefunded": 0,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": -300,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            }
+          ],
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "two_notes_to_full",
+      "about": "two notes 1038.81 + the rest (351.84) on 1390.65 paid: credited in full; cash flow = journal cash (it read 1742.49)",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1390.65,
+          "paidAmount": 1390.65,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1390.65,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 1038.81,
+          "at": "2026-11-10",
+          "id": "CN1"
+        },
+        {
+          "step": "note",
+          "amount": "room",
+          "at": "2026-11-11",
+          "id": "CN2"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 351.84,
+          "keptIn": 1038.81,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 1038.81,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -1038.81,
+          "journalCash": 1390.65,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1390.65
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1390.65
+        },
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 351.84,
+          "keptIn": 1038.81,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 1390.65,
+          "creditedInFull": true,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -1390.65,
+          "journalCash": 1390.65,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1390.65
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1390.65
+        }
+      ]
+    },
+    {
+      "name": "carry_in",
+      "about": "a 400 carry from voided job V + 600 cash on 1000, a 300 note: the carry is tendered first, the 300 cash above is kept on A; V owes nothing back",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 400,
+          "paidAmount": 400,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 400,
+              "method": "cash"
+            }
+          ]
+        },
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 600,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 600,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "void",
+          "job": "V",
+          "at": "2026-10-06"
+        },
+        {
+          "step": "carry",
+          "from": "V",
+          "amount": 400,
+          "at": "2026-10-06",
+          "id": "c1"
+        },
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "void",
+          "ok": true,
+          "refused": null,
+          "paid": 600,
+          "keptIn": 0,
+          "keptKeys": [],
+          "keptRefunded": 0,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 400,
+          "customerCredit": -400,
+          "journalCash": 1000,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            }
+          ],
+          "cashFlowTotal": 1000
+        },
+        {
+          "step": "carry",
+          "ok": true,
+          "refused": null,
+          "paid": 600,
+          "keptIn": 0,
+          "keptKeys": [],
+          "keptRefunded": 0,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            }
+          ],
+          "cashFlowTotal": 1000
+        },
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 300,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 300,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -300,
+          "journalCash": 1000,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "gift_card_only",
+      "about": "paid by gift card alone, a 300 note: no cash to keep; A/R is left in credit by the card (left to r6, stated as it is today)",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 0,
+          "paidGross": true,
+          "paymentMethod": "cash",
+          "giftCardDiscount": 1000
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 0,
+          "keptIn": 0,
+          "keptKeys": [],
+          "keptRefunded": 0,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": -300,
+          "customerCredit": 0,
+          "journalCash": 0,
+          "cashFlowByMonth": [],
+          "cashFlowTotal": 0
+        }
+      ]
+    },
+    {
+      "name": "kwd",
+      "about": "KWD (3 places): 100.125 paid, a 30.25 note: paid 69.875 to the fils, 30.25 kept (a note itself is in cents today, and the journal invoice row rounds a KWD price to 2 places, so its A/R shows 0.003: both #3122, not this rule)",
+      "settings": {
+        "currency": "KWD",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 100.125,
+          "paidAmount": 100.125,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 100.125,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 30.25,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 69.875,
+          "keptIn": 30.25,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 30.25,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0.003,
+          "customerCredit": -30.25,
+          "journalCash": 100.125,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 100.125
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 100.125
+        }
+      ]
+    },
+    {
+      "name": "jpy_on_top",
+      "about": "JPY (0 places), 10% on top: 11006 received, a 3000.5 note: paid and kept land on whole yen and add to 11006",
+      "settings": {
+        "currency": "JPY",
+        "shopName": "S",
+        "tax": {
+          "name": "Tax",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "t",
+              "label": "Tax",
+              "percent": 10
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 10005,
+          "paidAmount": 11006,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 11006,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 3000.5,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 7705,
+          "keptIn": 3301,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 3301,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -3301,
+          "journalCash": 11006,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 11006
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 11006
+        }
+      ]
+    },
+    {
+      "name": "customer_currency",
+      "about": "a SAR shop, a customer billed in KWD (3 places): the job's places are the customer's, paid 69.875",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [
+        {
+          "id": "c1",
+          "name": "C",
+          "currency": "KWD"
+        }
+      ],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 100.125,
+          "paidAmount": 100.125,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "clientId": "c1",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 100.125,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 30.25,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 69.875,
+          "keptIn": 30.25,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 30.25,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0.003,
+          "customerCredit": -30.25,
+          "journalCash": 100.125,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 100.125
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 100.125
+        }
+      ]
+    },
+    {
+      "name": "existing_kept",
+      "about": "already 50 kept above the bill (manual), then a 300 note: both receipts stand, 350 owed back",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ],
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "manual:m1",
+                "at": "2026-10-05",
+                "amount": 50,
+                "method": "cash"
+              }
+            ],
+            "refunds": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 350,
+          "keptKeys": [
+            "manual:m1",
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 350,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -350,
+          "journalCash": 1050,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1050
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1050
+        }
+      ]
+    },
+    {
+      "name": "refund_then_void",
+      "about": "below_paid, the 300 refunded, then the invoice voided: 700 owed back, cash 700 in the journal and the cash flow",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        },
+        {
+          "step": "refund",
+          "amount": 300,
+          "at": "2026-11-11"
+        },
+        {
+          "step": "void",
+          "at": "2026-11-12"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 300,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -300,
+          "journalCash": 1000,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1000
+        },
+        {
+          "step": "refund",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 300,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": 0,
+          "journalCash": 700,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": -300
+            }
+          ],
+          "cashFlowTotal": 700
+        },
+        {
+          "step": "void",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 300,
+          "owedBack": 700,
+          "creditedInFull": false,
+          "voided": true,
+          "ar": 0,
+          "customerCredit": -700,
+          "journalCash": 700,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": -300
+            }
+          ],
+          "cashFlowTotal": 700
+        }
+      ]
+    },
+    {
+      "name": "refund_then_full_credit",
+      "about": "below_paid, the 300 refunded, then the rest credited: credited in full, 700 owed back, cash 700",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 300,
+          "at": "2026-11-10",
+          "id": "CN1"
+        },
+        {
+          "step": "refund",
+          "amount": 300,
+          "at": "2026-11-11"
+        },
+        {
+          "step": "note",
+          "amount": "room",
+          "at": "2026-11-12",
+          "id": "CN2"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 300,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -300,
+          "journalCash": 1000,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 1000
+        },
+        {
+          "step": "refund",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 300,
+          "owedBack": 0,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": 0,
+          "journalCash": 700,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": -300
+            }
+          ],
+          "cashFlowTotal": 700
+        },
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 700,
+          "keptIn": 300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 300,
+          "owedBack": 700,
+          "creditedInFull": true,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -700,
+          "journalCash": 700,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 1000
+            },
+            {
+              "month": "2026-11",
+              "net": -300
+            }
+          ],
+          "cashFlowTotal": 700
+        }
+      ]
+    }
+  ]
+}
