@@ -1166,6 +1166,7 @@
  "mac.dup_refused": "Nichts wurde geändert ({why}).",
  "mac.dup_undo_until": "Widerrufen geht 10 Minuten lang oder bis du Khayt beendest.",
  "mac.dup_listing_stayed": "Das MakerRun-Angebot wurde nach dem Zusammenführen geändert und bleibt daher bei der behaltenen Kopie.",
+ "mac.dup_already_undone": "Diese Zusammenführung wurde bereits rückgängig gemacht, daher hat sich nichts geändert.",
  "mac.dup_outside_title": "Kopien außerhalb der Bibliothek entfernen?",
  "mac.dup_outside_yes": "Aus der Bibliothek entfernen",
  "mac.dup_no_vault": "Eine Kopie im Khayt Vault kann nicht zusammengeführt werden. Nimm sie zuerst aus dem Vault.",

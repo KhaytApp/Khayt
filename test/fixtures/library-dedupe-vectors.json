@@ -1790,7 +1790,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -2183,7 +2184,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -2544,7 +2546,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -2928,7 +2931,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -3332,7 +3336,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -3726,7 +3731,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -4116,7 +4122,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -4502,7 +4509,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -4880,7 +4888,8 @@
       "timesPrinted": 1
      },
      "locatedHere": [],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -5040,6 +5049,1963 @@
    "expect": {
     "ok": false,
     "code": "keep_is_deleted"
+   }
+  },
+  {
+   "name": "the kept copy superseded by the deleted one (for its restore)",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "B",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox"
+      ],
+      "notes": "Keep dry",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 2,
+      "supersededBy": "B"
+     },
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "B"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "B",
+        "setupId": "sB",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "B",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "B"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "choice": {
+    "keepId": "A",
+    "deleteIds": [
+     "B"
+    ]
+   },
+   "ctx": null,
+   "expect": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": "B",
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 2
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   }
+  },
+  {
+   "name": "an archived copy merges like any other; an archived model elsewhere is untouched",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "B",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox"
+      ],
+      "notes": "Keep dry",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 2
+     },
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      },
+      "archived": true,
+      "archivedAt": "2026-11-01"
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "B",
+      "archived": true
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "B",
+        "setupId": "sB",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "B",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "B"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "choice": {
+    "keepId": "A",
+    "deleteIds": [
+     "B"
+    ]
+   },
+   "ctx": null,
+   "expect": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A",
+       "archived": true
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      },
+      "archived": true,
+      "archivedAt": "2026-11-01"
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "archived": true,
+       "archivedAt": "2026-11-01"
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   }
+  },
+  {
+   "name": "products priced in a customer currency keep their price and currency",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "B",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox"
+      ],
+      "notes": "Keep dry",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 2
+     },
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "B"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "B",
+        "setupId": "sB",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "B",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "B",
+        "unitPrice": 12.125
+       }
+      ],
+      "price": 45.5,
+      "currency": "KWD"
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "choice": {
+    "keepId": "A",
+    "deleteIds": [
+     "B"
+    ]
+   },
+   "ctx": null,
+   "expect": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A",
+         "unitPrice": 12.125
+        }
+       ],
+       "price": 45.5,
+       "currency": "KWD"
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{\"unitPrice\":12.125}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   }
+  },
+  {
+   "name": "the journal names its book",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "B",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox"
+      ],
+      "notes": "Keep dry",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 2
+     },
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "B"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "B",
+        "setupId": "sB",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "B",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "B"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "choice": {
+    "keepId": "A",
+    "deleteIds": [
+     "B"
+    ]
+   },
+   "ctx": {
+    "bookId": "book-1"
+   },
+   "expect": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": "book-1"
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   }
+  },
+  {
+   "name": "a listing with two keys (for key order)",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "B",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox"
+      ],
+      "notes": "Keep dry",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 2
+     },
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear",
+       "id": "L1"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "B"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "B",
+        "setupId": "sB",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "B",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "B"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "choice": {
+    "keepId": "A",
+    "deleteIds": [
+     "B"
+    ]
+   },
+   "ctx": null,
+   "expect": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear",
+        "id": "L1"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear",
+       "id": "L1"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear",
+        "id": "L1"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear",
+        "id": "L1"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
    }
   }
  ],
@@ -5385,7 +7351,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -5416,6 +7383,7 @@
     }
    },
    "ids": {},
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -5470,13 +7438,15 @@
        "lastPrinted": "2026-12-02",
        "makerrunListing": {
         "slug": "gear"
-       }
+       },
+       "restoredFrom": "B"
       },
       {
        "id": "C",
        "name": "gear-housing-final.3mf",
        "contentHash": "h1",
-       "addedAt": "2026-06-08"
+       "addedAt": "2026-06-08",
+       "restoredFrom": "C"
       }
      ],
      "printLog": [
@@ -5885,7 +7855,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -5917,6 +7888,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -5977,7 +7949,8 @@
        "lastPrinted": "2026-12-02",
        "makerrunListing": {
         "slug": "gear"
-       }
+       },
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -6382,7 +8355,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -6414,6 +8388,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -6479,7 +8454,8 @@
        "lastPrinted": "2026-12-02",
        "makerrunListing": {
         "slug": "gear"
-       }
+       },
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -6876,7 +8852,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -6908,6 +8885,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -6968,7 +8946,8 @@
        "lastPrinted": "2026-12-02",
        "makerrunListing": {
         "slug": "gear"
-       }
+       },
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -7364,7 +9343,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -7396,6 +9376,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -7456,7 +9437,8 @@
        "lastPrinted": "2026-12-02",
        "makerrunListing": {
         "slug": "gear"
-       }
+       },
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -7856,7 +9838,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -7888,6 +9871,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -7948,7 +9932,8 @@
        "lastPrinted": "2026-12-02",
        "makerrunListing": {
         "slug": "gear"
-       }
+       },
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -8366,7 +10351,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -8398,6 +10384,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -8461,7 +10448,8 @@
        "category": "Mechanical",
        "printNextAt": "2026-12-01",
        "timesPrinted": 1,
-       "lastPrinted": "2026-12-02"
+       "lastPrinted": "2026-12-02",
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -8878,7 +10866,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -8910,6 +10899,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -8973,7 +10963,8 @@
        },
        "makerrun": {
         "status": "draft"
-       }
+       },
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -9380,7 +11371,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -9412,6 +11404,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -9475,7 +11468,8 @@
        "makerrunListing": {
         "slug": "gear"
        },
-       "printNextFor": "J1"
+       "printNextFor": "J1",
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -9603,7 +11597,8 @@
       "lastPrinted": "2026-12-02",
       "makerrunListing": {
        "slug": "gear"
-      }
+      },
+      "restoredFrom": "B"
      }
     ],
     "printLog": [
@@ -9891,7 +11886,8 @@
      "locatedHere": [
       "B"
      ],
-     "listingFrom": "B"
+     "listingFrom": "B",
+     "bookId": null
     },
     "plan": {
      "ok": true,
@@ -9923,6 +11919,7 @@
    "ids": {
     "B": "B2"
    },
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -9949,7 +11946,7 @@
         }
        ],
        "addedAt": "2026-03-12",
-       "timesPrinted": 1
+       "timesPrinted": 2
       },
       {
        "id": "C",
@@ -9980,7 +11977,11 @@
        "category": "Mechanical",
        "printNextAt": "2026-12-01",
        "timesPrinted": 1,
-       "lastPrinted": "2026-12-02"
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
       }
      ],
      "printLog": [
@@ -10041,10 +12042,9 @@
       }
      ]
     },
-    "ids": {
-     "B": "B2"
-    },
-    "listingStayed": false
+    "ids": {},
+    "listingStayed": false,
+    "alreadyUndone": true
    }
   },
   {
@@ -10171,6 +12171,7 @@
    },
    "applied": null,
    "ids": {},
+   "opts": null,
    "expect": {
     "store": {
      "settings": {
@@ -10293,6 +12294,4499 @@
      ]
     },
     "ids": {}
+   }
+  },
+  {
+   "name": "three copies: B and C come back under new ids, every link names them",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Keep dry\nClient: Najd",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 3,
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "A"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "A",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "A",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "A"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B",
+      "C"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B2",
+    "C": "C2"
+   },
+   "opts": null,
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
+      },
+      {
+       "id": "C2",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08",
+       "restoredFrom": "C"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {
+     "B": "B2",
+     "C": "C2"
+    },
+    "listingStayed": false
+   }
+  },
+  {
+   "name": "Undo pressed again with fresh ids: nothing changes (no phantom copy, counters once)",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X",
+       "B2"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox"
+      ],
+      "notes": "Keep dry",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 2
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "B2"
+     },
+     {
+      "id": "B2",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      },
+      "restoredFrom": "B"
+     },
+     {
+      "id": "C2",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08",
+      "restoredFrom": "C"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "B2",
+        "plate": 1,
+        "setupId": "sB"
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "B2",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "B2"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B",
+      "C"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B3",
+    "C": "C3"
+   },
+   "opts": null,
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
+      },
+      {
+       "id": "C2",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08",
+       "restoredFrom": "C"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {},
+    "listingStayed": false,
+    "alreadyUndone": true
+   }
+  },
+  {
+   "name": "half restored (one back, one not): nothing changes, never half a restore",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X",
+       "B2"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox"
+      ],
+      "notes": "Keep dry",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 2
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "B2"
+     },
+     {
+      "id": "B2",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      },
+      "restoredFrom": "B"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "B2",
+        "plate": 1,
+        "setupId": "sB"
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "B2",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "B2"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B",
+      "C"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B4",
+    "C": "C4"
+   },
+   "opts": null,
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {},
+    "listingStayed": false,
+    "alreadyUndone": true
+   }
+  },
+  {
+   "name": "the kept copy gets back the supersededBy the merge cleared, naming the new id",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Keep dry\nClient: Najd",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 3,
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "A"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "A",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "A",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "A"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": "B",
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 2
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B2"
+   },
+   "opts": null,
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2,
+       "supersededBy": "B2"
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {
+     "B": "B2"
+    },
+    "listingStayed": false
+   }
+  },
+  {
+   "name": "customer-currency prices are left as they are",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Keep dry\nClient: Najd",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 3,
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "A"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "A",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "A",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "A",
+        "unitPrice": 12.125
+       }
+      ],
+      "price": 45.5,
+      "currency": "KWD"
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A",
+         "unitPrice": 12.125
+        }
+       ],
+       "price": 45.5,
+       "currency": "KWD"
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{\"unitPrice\":12.125}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B2"
+   },
+   "opts": null,
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "unitPrice": 12.125
+        }
+       ],
+       "price": 45.5,
+       "currency": "KWD"
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {
+     "B": "B2"
+    },
+    "listingStayed": false
+   }
+  },
+  {
+   "name": "in the book the journal names",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Keep dry\nClient: Najd",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 3,
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "A"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "A",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "A",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "A"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": "book-1"
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B2"
+   },
+   "opts": {
+    "bookId": "book-1"
+   },
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {
+     "B": "B2"
+    },
+    "listingStayed": false
+   }
+  },
+  {
+   "name": "in another book: refused, nothing changes",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Keep dry\nClient: Najd",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 3,
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "A"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "A",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "A",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "A"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": "book-1"
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B2"
+   },
+   "opts": {
+    "bookId": "book-2"
+   },
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {},
+    "listingStayed": false,
+    "refused": "other_book"
+   }
+  },
+  {
+   "name": "a journal with no book, asked with one: restores",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Keep dry\nClient: Najd",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 3,
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "A"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "A",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "A",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "A"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B2"
+   },
+   "opts": {
+    "bookId": "book-1"
+   },
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear"
+       },
+       "restoredFrom": "B"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {
+     "B": "B2"
+    },
+    "listingStayed": false
+   }
+  },
+  {
+   "name": "a value rewritten with its keys in another order is still as the merge left it",
+   "store": {
+    "settings": {
+     "printLibrary": {
+      "locatedHere": [
+       "A",
+       "X"
+      ]
+     }
+    },
+    "printFiles": [
+     {
+      "id": "A",
+      "name": "Gear_housing_v3.3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Keep dry\nClient: Najd",
+      "setups": [
+       {
+        "id": "sA"
+       }
+      ],
+      "addedAt": "2026-03-12",
+      "timesPrinted": 3,
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "id": "L1",
+       "slug": "gear"
+      }
+     },
+     {
+      "id": "C",
+      "name": "gear-housing-final.3mf",
+      "contentHash": "h1",
+      "addedAt": "2026-06-08"
+     },
+     {
+      "id": "X",
+      "name": "Other.stl",
+      "supersededBy": "A"
+     }
+    ],
+    "printLog": [
+     {
+      "id": "J1",
+      "status": "completed",
+      "parts": [
+       {
+        "printFileId": "A",
+        "plate": 1
+       },
+       {
+        "printFileId": "X"
+       }
+      ]
+     },
+     {
+      "id": "Q1",
+      "status": "quote",
+      "quoteFile": {
+       "printFileId": "A",
+       "name": "Gear_housing_v3 (1).3mf"
+      },
+      "parts": [
+       {
+        "printFileId": "A",
+        "setupId": "sA"
+       }
+      ]
+     },
+     {
+      "id": "J2",
+      "status": "pending",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ],
+    "products": [
+     {
+      "id": "P1",
+      "parts": [
+       {
+        "printFileId": "A"
+       }
+      ]
+     },
+     {
+      "id": "P2",
+      "parts": [
+       {
+        "printFileId": "X"
+       }
+      ]
+     }
+    ]
+   },
+   "applied": {
+    "ok": true,
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Keep dry\nClient: Najd",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 3,
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear",
+        "id": "L1"
+       }
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "A"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "A",
+         "plate": 1
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "A",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "A"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "removed": [
+     {
+      "id": "B",
+      "name": "Gear_housing_v3 (1).3mf",
+      "contentHash": "h1",
+      "tags": [
+       "gearbox",
+       "PETG"
+      ],
+      "notes": "Client: Najd",
+      "setups": [
+       {
+        "id": "sB"
+       }
+      ],
+      "group": "Downloads",
+      "category": "Mechanical",
+      "printNextAt": "2026-12-01",
+      "timesPrinted": 1,
+      "lastPrinted": "2026-12-02",
+      "makerrunListing": {
+       "slug": "gear",
+       "id": "L1"
+      }
+     }
+    ],
+    "journal": {
+     "keepId": "A",
+     "removed": [
+      {
+       "id": "B",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear",
+        "id": "L1"
+       }
+      }
+     ],
+     "links": [
+      {
+       "coll": "printLog",
+       "id": "J1",
+       "part": null,
+       "index": 0,
+       "count": 2,
+       "sig": "{\"plate\":1}",
+       "from": "B",
+       "setupId": "sB"
+      },
+      {
+       "coll": "printLog",
+       "id": "Q1",
+       "quoteFile": true,
+       "from": "B"
+      },
+      {
+       "coll": "products",
+       "id": "P1",
+       "part": null,
+       "index": 0,
+       "count": 1,
+       "sig": "{}",
+       "from": "B"
+      }
+     ],
+     "superseded": [
+      {
+       "id": "X",
+       "from": "B"
+      }
+     ],
+     "keptSuperseded": null,
+     "keptSet": {
+      "group": [
+       null,
+       "Downloads"
+      ],
+      "category": [
+       null,
+       "Mechanical"
+      ],
+      "printNextAt": [
+       null,
+       "2026-12-01"
+      ],
+      "lastPrinted": [
+       null,
+       "2026-12-02"
+      ],
+      "makerrunListing": [
+       null,
+       {
+        "slug": "gear",
+        "id": "L1"
+       }
+      ]
+     },
+     "tagsAdded": [
+      "PETG"
+     ],
+     "notesAdded": [
+      "Client: Najd"
+     ],
+     "counters": {
+      "timesPrinted": 1
+     },
+     "locatedHere": [
+      "B"
+     ],
+     "listingFrom": "B",
+     "bookId": null
+    },
+    "plan": {
+     "ok": true,
+     "keepId": "A",
+     "deleteIds": [
+      "B"
+     ],
+     "bringAcross": true,
+     "relinks": {
+      "jobs": 2,
+      "parts": 1,
+      "quoteFiles": 1,
+      "products": 1,
+      "superseded": 1
+     },
+     "carried": {
+      "tags": [
+       "PETG"
+      ],
+      "notes": 1,
+      "group": true,
+      "category": true,
+      "printNext": true,
+      "makerrun": true
+     },
+     "conflicts": []
+    }
+   },
+   "ids": {
+    "B": "B2"
+   },
+   "opts": null,
+   "expect": {
+    "store": {
+     "settings": {
+      "printLibrary": {
+       "locatedHere": [
+        "A",
+        "X",
+        "B2"
+       ]
+      }
+     },
+     "printFiles": [
+      {
+       "id": "A",
+       "name": "Gear_housing_v3.3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox"
+       ],
+       "notes": "Keep dry",
+       "setups": [
+        {
+         "id": "sA"
+        }
+       ],
+       "addedAt": "2026-03-12",
+       "timesPrinted": 2
+      },
+      {
+       "id": "C",
+       "name": "gear-housing-final.3mf",
+       "contentHash": "h1",
+       "addedAt": "2026-06-08"
+      },
+      {
+       "id": "X",
+       "name": "Other.stl",
+       "supersededBy": "B2"
+      },
+      {
+       "id": "B2",
+       "name": "Gear_housing_v3 (1).3mf",
+       "contentHash": "h1",
+       "tags": [
+        "gearbox",
+        "PETG"
+       ],
+       "notes": "Client: Najd",
+       "setups": [
+        {
+         "id": "sB"
+        }
+       ],
+       "group": "Downloads",
+       "category": "Mechanical",
+       "printNextAt": "2026-12-01",
+       "timesPrinted": 1,
+       "lastPrinted": "2026-12-02",
+       "makerrunListing": {
+        "slug": "gear",
+        "id": "L1"
+       },
+       "restoredFrom": "B"
+      }
+     ],
+     "printLog": [
+      {
+       "id": "J1",
+       "status": "completed",
+       "parts": [
+        {
+         "printFileId": "B2",
+         "plate": 1,
+         "setupId": "sB"
+        },
+        {
+         "printFileId": "X"
+        }
+       ]
+      },
+      {
+       "id": "Q1",
+       "status": "quote",
+       "quoteFile": {
+        "printFileId": "B2",
+        "name": "Gear_housing_v3 (1).3mf"
+       },
+       "parts": [
+        {
+         "printFileId": "A",
+         "setupId": "sA"
+        }
+       ]
+      },
+      {
+       "id": "J2",
+       "status": "pending",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ],
+     "products": [
+      {
+       "id": "P1",
+       "parts": [
+        {
+         "printFileId": "B2"
+        }
+       ]
+      },
+      {
+       "id": "P2",
+       "parts": [
+        {
+         "printFileId": "X"
+        }
+       ]
+      }
+     ]
+    },
+    "ids": {
+     "B": "B2"
+    },
+    "listingStayed": false
    }
   }
  ],

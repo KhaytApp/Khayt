@@ -1162,7 +1162,11 @@ final class Shop {
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
         let sourceChanged = source != next
-        if sourceChanged { lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem() }
+        if sourceChanged {
+            lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem()
+            // A merge's Undo belongs to its book (#2952 review).
+            lastLibraryMerge = nil
+        }
         source = next
         problem = nil
         skipped = []

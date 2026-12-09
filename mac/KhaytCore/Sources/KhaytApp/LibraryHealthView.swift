@@ -109,7 +109,7 @@ struct LibraryHealthView: View {
         // revision (not observed itself) tells one load from the next.
         .task(id: "\(shop.files.count)|\(shop.filesRevision)") { await shop.checkLibraryHealth() }
         // Online deletes a merge could not finish, tried again.
-        .task { await shop.retryOwedOnlineDeletes() }
+        .task { shop.dropOwedOnlineDeletes() }
         // And when a drive, share or card comes or goes: a model on it is
         // unreachable while it is away and back where it was once it returns.
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in

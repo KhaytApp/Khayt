@@ -1166,6 +1166,7 @@
  "mac.dup_refused": "何も変更されていません（{why}）。",
  "mac.dup_undo_until": "取り消しは 10 分間、または Khayt を終了するまで可能です。",
  "mac.dup_listing_stayed": "統合後に MakerRun の掲載が変更されたため、残したコピーに掲載したままにします。",
+ "mac.dup_already_undone": "この統合はすでに取り消されているため、何も変わりませんでした。",
  "mac.dup_outside_title": "ライブラリ外のコピーを外しますか？",
  "mac.dup_outside_yes": "ライブラリから外す",
  "mac.dup_no_vault": "Khayt Vault にあるコピーは統合できません。先に Vault から外してください。",

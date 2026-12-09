@@ -7,6 +7,8 @@ import os
 /// entries this Mac added, and where each deleted copy's folder went in the
 /// Trash.
 struct LibraryMerge: Sendable {
+    /// The book the merge was made in (its file): Undo runs only there (#2952 review).
+    let book: String
     let keepId: String
     let deleted: [String]
     let applied: JSONValue
@@ -41,9 +43,10 @@ struct LibraryMerge: Sendable {
 ///     member of a ZIP: NEVER touched (an archive holds other models). The
 ///     path goes on `notAdopted`, so the next scan does not take it in again,
 ///     and only after a second, explicit yes (`confirmedOutside`);
-///   * online: the copies go FIRST, as Delete completely does them, and a
-///     copy whose online copy would not go is not merged. A copy that is ONLY
-///     online is refused: Undo could not bring it back.
+///   * online backups: NEVER deleted by a merge (#2952 review, Dev Hub). They
+///     stay where they are, and ordinary backup pruning handles them. A copy
+///     that is ONLY online is refused: with no file here, Undo could not bring
+///     it back.
 extension Shop {
 
     nonisolated static let dedupeLog = Logger(subsystem: "app.khayt.mac", category: "library-dedupe")
@@ -95,23 +98,17 @@ extension Shop {
         let roots = libraryRoots?.roots ?? []
         let remembering = roots + linkedFolders
 
-        // Online deletes still owed from an earlier merge go first.
-        await retryOwedOnlineDeletes()
-
-        // The online copies are PLANNED now (asking, deleting nothing) and
-        // deleted only AFTER the book is written (#2952 second read): a write
-        // that fails must leave every backup there. A copy that is only
-        // online is refused: Undo could not bring it back.
+        // A copy that is only online is refused: Undo could not bring it back.
+        // The plan only ASKS; a merge deletes no online backup (#2952 review).
         let r = await deleteRemotes()
-        var online: LibraryDeletePlan?
         if r.remote != nil || r.bucket != nil {
             let mine = chosen.filter { own.contains($0.id) }
             let plan = await Self.planDelete(mine, roots: roots, remote: r.remote, prefix: r.prefix,
                                              remoteTag: r.tag, engine: engine, fetch: CloudLibrary.fetch,
                                              modelFile: { [roots] in Shop.modelFile(for: $0, roots: roots) })
             if !plan.cloudOnly.isEmpty { return MergeRefused(code: "online_only", ids: plan.cloudOnly) }
-            online = plan
         }
+        let bookPath = build.storeURL.path
 
         var applied: JSONValue = .null
         var addedNotAdopted: [String] = []
@@ -124,7 +121,8 @@ extension Shop {
                     book[key] = root[key] ?? (key == "settings" ? .object([:]) : .array([]))
                 }
                 let out = try KhaytEngine.libraryDedupeApply(store: book, keepId: keep, deleteIds: delete,
-                                                              bringAcross: bringAcross, linkedElsewhere: elsewhere)
+                                                              bringAcross: bringAcross, linkedElsewhere: elsewhere,
+                                                              bookId: bookPath)
                 guard case .object(let o) = out, o["ok"] == .bool(true), case .object(let next)? = o["store"] else {
                     throw Self.refusal(out)
                 }
@@ -179,42 +177,23 @@ extension Shop {
             }
             return (trashed, left)
         }
-        lastLibraryMerge = LibraryMerge(keepId: keep, deleted: removed, applied: applied, trashed: moved.trashed,
+        lastLibraryMerge = LibraryMerge(book: bookPath, keepId: keep, deleted: removed, applied: applied, trashed: moved.trashed,
                                         notAdopted: addedNotAdopted, leftBehind: moved.left, at: Date())
         if moved.left > 0 { importProblem = words.callIt("plib.delete_partial") }
 
-        // The deleted copies' online backups, now that the book no longer
-        // names them. Their OLD ids are dead whatever Undo does (a restored
-        // copy comes back under a new id), so this never takes anything Undo
-        // needs. One that would not go is owed, and tried again (M6).
-        if let plan = online {
-            let gone = Set(removed)
-            let ids = plan.ids.filter { gone.contains($0) && !(plan.online[$0] ?? []).isEmpty }
-            if !ids.isEmpty {
-                // Owed BEFORE it is tried (#2952 third read): Khayt quitting
-                // between the book and the delete leaves it owed, never an
-                // orphaned backup a later scan would take in. Cleared as each
-                // one goes.
-                oweOnlineDeletes(ids.map { OwedOnlineDelete(id: $0, keys: plan.online[$0] ?? [],
-                                                            markerBuckets: plan.markerBuckets) })
-                let failed = await deleteOnline(ids: ids, online: plan.online, markerBuckets: plan.markerBuckets)
-                forgetOwedOnlineDeletes(Set(ids).subtracting(failed))
-                if !failed.isEmpty {
-                    importProblem = words.callIt("mac.delete_online_failed", ["n": .number(Double(failed.count))])
-                }
-            }
-        }
         return nil
     }
 
-    /// An online copy a merge could not delete, kept to try again.
+    /// An online delete an EARLIER build of this Mac owed (before #2952's
+    /// review). Read only so it can be dropped: a merge no longer deletes
+    /// online backups, so nothing on such a list is ever deleted now.
     struct OwedOnlineDelete: Codable, Equatable, Sendable {
         let id: String
         let keys: [String]
         let markerBuckets: [String: String]
     }
 
-    /// Per book: one shop's owed deletes are never tried against another's.
+    /// Per book: one shop's list is never mixed with another's.
     private var owedOnlineKey: String? {
         source.build.map { "library.dedupeOnlineOwed." + $0.storeURL.path }
     }
@@ -224,62 +203,12 @@ extension Shop {
         return (try? JSONDecoder().decode([OwedOnlineDelete].self, from: data)) ?? []
     }
 
-    private func oweOnlineDeletes(_ list: [OwedOnlineDelete], replacingWith base: [OwedOnlineDelete]? = nil) {
-        // lock: system — remembers this Mac's own unfinished online deletes in its preferences; the book is untouched
+    /// Drop an owed list an earlier build left, deleting NOTHING (#2952
+    /// review: online backups stay, and backup pruning handles them).
+    func dropOwedOnlineDeletes() {
+        // lock: system — forgets this Mac's own preference entry; the book and every backup are untouched
         guard let key = owedOnlineKey else { return }
-        var all = (base ?? owedOnlineDeletes()).filter { o in !list.contains { $0.id == o.id } } + list
-        all = Array(all.suffix(500))
-        if all.isEmpty { UserDefaults.standard.removeObject(forKey: key) }
-        else if let data = try? JSONEncoder().encode(all) { UserDefaults.standard.set(data, forKey: key) }
-    }
-
-    private func forgetOwedOnlineDeletes(_ ids: Set<String>) {
-        // lock: system — forgets this Mac's own finished online deletes in its preferences; the book is untouched
-        guard !ids.isEmpty else { return }
-        let rest = owedOnlineDeletes().filter { !ids.contains($0.id) }
-        oweOnlineDeletes([], replacingWith: rest)
-    }
-
-    /// Try the owed online deletes again: before every merge, and when Library
-    /// Health opens. What goes is forgotten; what does not stays owed.
-    func retryOwedOnlineDeletes() async {
-        let owed = owedOnlineDeletes()
-        guard !owed.isEmpty, let key = owedOnlineKey else { return }
-        // Online backup switched off since: there is nowhere to delete from,
-        // so nothing is owed — cleared, never left to fill the list.
-        let r = await deleteRemotes()
-        if r.remote == nil, r.bucket == nil {
-            UserDefaults.standard.removeObject(forKey: key)
-            return
-        }
-        var online: [String: [String]] = [:]
-        var buckets: [String: String] = [:]
-        for o in owed {
-            online[o.id] = o.keys
-            buckets.merge(o.markerBuckets) { a, _ in a }
-        }
-        let failed = Set(await deleteOnline(ids: owed.map(\.id), online: online, markerBuckets: buckets))
-        let still = owed.filter { failed.contains($0.id) }
-        if still.isEmpty { UserDefaults.standard.removeObject(forKey: key) }
-        else if let data = try? JSONEncoder().encode(still) { UserDefaults.standard.set(data, forKey: key) }
-    }
-
-    /// Delete these models' online copies, as Delete completely does. The ids
-    /// that failed.
-    private func deleteOnline(ids: [String], online: [String: [String]],
-                              markerBuckets: [String: String]) async -> [String] {
-        // lock: callers — mergeDuplicates, retryOwedOnlineDeletes
-        let r = await deleteRemotes()
-        guard r.remote != nil || r.bucket != nil else { return ids }
-        let roots = libraryRoots?.roots ?? []
-        let keptFor = await PinWork.run { [chosen = Set(ids.map(LibraryLocation.itemDirName))] in
-            Shop.keysNamedOnDisk(roots: roots, except: chosen)
-        }
-        let plan = LibraryDeletePlan(ids: ids, online: online, markerBuckets: markerBuckets)
-        let result = await Self.deleteOnlineCopies(plan, ids: ids, remote: r.remote, bucket: r.bucket,
-                                                   remoteTag: r.tag, keptFor: keptFor, prefix: r.prefix,
-                                                   fetch: CloudLibrary.fetch)
-        return result.failed.keys.sorted()
+        UserDefaults.standard.removeObject(forKey: key)
     }
 
     nonisolated static func refusal(_ out: JSONValue) -> MergeRefused {
@@ -303,22 +232,35 @@ extension Shop {
     /// and Library Health shows that model as missing.
     @discardableResult
     func undoLibraryMerge(now: Date = Date()) async -> Bool {
-        guard let merge = lastLibraryMerge, let build = source.build, let engine else { return false }
+        guard let merge = lastLibraryMerge, let build = source.build, engine != nil else { return false }
         guard permitted("inventory", "delete") else { return false }
         guard merge.undoable(at: now) else { lastLibraryMerge = nil; return false }
+        // Only in the book it was made in (#2952 review): a book switch clears it
+        // too, but an Undo must never write one book's copies into another.
+        guard merge.book == build.storeURL.path else { lastLibraryMerge = nil; return false }
+        // TAKEN before the write is awaited (#2952 review): a second press finds
+        // nothing to replay. It comes back only if the write fails, so the shop
+        // can try again.
+        lastLibraryMerge = nil
         var fresh: [String: String] = [:]
         for id in merge.deleted { fresh[id] = StoreWriter.freshId(like: id) }
         let ids = fresh
         let dropNotAdopted = Set(merge.notAdopted)
         var listingStayed = false
+        var alreadyUndone = false
         do {
             try await StoreWriter.updateAsync(build) { root in
                 var book: [String: JSONValue] = [:]
                 for key in KhaytEngine.libraryDedupeKeys {
                     book[key] = root[key] ?? (key == "settings" ? .object([:]) : .array([]))
                 }
-                guard case .object(let o) = try KhaytEngine.libraryDedupeRestore(store: book, applied: merge.applied, ids: ids),
+                guard case .object(let o) = try KhaytEngine.libraryDedupeRestore(store: book, applied: merge.applied, ids: ids,
+                                                                                    bookId: merge.book),
                       case .object(let next)? = o["store"] else { throw MergeRefused(code: "restore_failed") }
+                if case .string(let why)? = o["refused"] { throw MergeRefused(code: why) }
+                // Undone already (another device's Undo has synced): nothing to
+                // write, and no folder comes out of the Trash.
+                if o["alreadyUndone"] == .bool(true) { alreadyUndone = true; return }
                 listingStayed = o["listingStayed"] == .bool(true)
                 for key in KhaytEngine.libraryDedupeKeys { if let v = next[key] { root[key] = v } }
                 // Only the entries THIS merge added; anything else on the list stays.
@@ -332,10 +274,16 @@ extension Shop {
             }
         } catch {
             importProblem = said(error)
+            // Given back so the shop can try again, unless something newer took its place.
+            if lastLibraryMerge == nil, source.build?.storeURL.path == merge.book { lastLibraryMerge = merge }
             await load(source)
             return false
         }
-        lastLibraryMerge = nil
+        if alreadyUndone {
+            importNote = words.callIt("mac.dup_already_undone")
+            await load(source)
+            return false
+        }
         let missed = await BookWork.run { () -> Int in
             // lock: callers — undoLibraryMerge
             var missed = 0

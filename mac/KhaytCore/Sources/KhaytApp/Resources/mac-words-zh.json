@@ -1166,6 +1166,7 @@
  "mac.dup_refused": "未做任何更改（{why}）。",
  "mac.dup_undo_until": "可在 10 分钟内或退出 Khayt 之前撤销。",
  "mac.dup_listing_stayed": "合并后 MakerRun 上架信息已更改，因此保留在保留的副本上。",
+ "mac.dup_already_undone": "此合并已撤销，因此没有任何更改。",
  "mac.dup_outside_title": "移除库外保存的副本？",
  "mac.dup_outside_yes": "从库中移除",
  "mac.dup_no_vault": "Khayt Vault 中的副本无法合并。请先将其移出 Vault。",

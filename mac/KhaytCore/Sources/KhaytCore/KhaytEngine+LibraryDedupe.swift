@@ -13,18 +13,20 @@ extension KhaytEngine {
     /// `{ ok:true, store, removed, journal, plan }` or `{ ok:false, code, ids?, conflicts? }`.
     /// Native since the port (`LibraryDedupe`, held to library-dedupe-vectors.json).
     public static func libraryDedupeApply(store: [String: JSONValue], keepId: String, deleteIds: [String],
-                                   bringAcross: Bool, linkedElsewhere: [String]) throws -> JSONValue {
-        LibraryDedupe.apply(store, choice: .object(["keepId": .string(keepId), "deleteIds": .array(deleteIds.map(JSONValue.string)),
-                                                    "bringAcross": .bool(bringAcross)]),
-                            ctx: .object(["linkedElsewhere": .array(linkedElsewhere.map(JSONValue.string))]))
+                                   bringAcross: Bool, linkedElsewhere: [String], bookId: String? = nil) throws -> JSONValue {
+        var ctx: [String: JSONValue] = ["linkedElsewhere": .array(linkedElsewhere.map(JSONValue.string))]
+        if let bookId { ctx["bookId"] = .string(bookId) }
+        return LibraryDedupe.apply(store, choice: .object(["keepId": .string(keepId), "deleteIds": .array(deleteIds.map(JSONValue.string)),
+                                                           "bringAcross": .bool(bringAcross)]),
+                                   ctx: .object(ctx))
     }
 
     /// `restore(store, applied, ids)`: the book with ONLY what the merge
     /// changed put back, each deleted copy under the id `ids` gives it.
     /// `{ store, ids, listingStayed }`.
     public static func libraryDedupeRestore(store: [String: JSONValue], applied: JSONValue,
-                                     ids: [String: String]) throws -> JSONValue {
-        LibraryDedupe.restore(store, applied: applied, ids: ids)
+                                     ids: [String: String], bookId: String? = nil) throws -> JSONValue {
+        LibraryDedupe.restore(store, applied: applied, ids: ids, bookId: bookId)
     }
 
     /// The suggested choice for a group: Same file keeps the most used copy;

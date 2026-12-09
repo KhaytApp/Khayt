@@ -79,8 +79,9 @@ test('Undo puts every model and every link back as it was, and keeps what the bo
   const { store: back, ids } = D.restore(later, applied, {});
   assert.deepEqual(ids, { B: 'B', C: 'C' });
   // Compared as values: key order, and the order of locatedHere, are not the book.
+  // A restored copy also names the copy it was (`restoredFrom`, #2952 review: Undo runs once only).
   const strip = (s) => ({ ...s, printLog: s.printLog.filter((j) => j.id !== 'J9'),
-    printFiles: [...s.printFiles].sort((x, y) => (x.id < y.id ? -1 : 1)),
+    printFiles: [...s.printFiles].map(({ restoredFrom, ...f }) => f).sort((x, y) => (x.id < y.id ? -1 : 1)),
     settings: { printLibrary: { locatedHere: [...s.settings.printLibrary.locatedHere].sort() } } });
   assert.deepEqual(strip(back), strip(before), 'Undo did not put the book back');
   assert.equal(back.printLog.find((j) => j.id === 'J9').parts[0].printFileId, 'A',
@@ -98,7 +99,10 @@ test('Undo under new ids: the copies come back renamed and every link they get b
   assert.equal(back.products.find((p) => p.id === 'P1').parts[0].printFileId, 'B2');
   assert.equal(back.printFiles.find((f) => f.id === 'X').supersededBy, 'B2');
   assert.ok(back.settings.printLibrary.locatedHere.includes('B2'));
-  assert.ok(!/"B"/.test(JSON.stringify(back)), 'something still names the deleted id');
+  // Nothing LINKS to the deleted id any more; only the restored copy's own restoredFrom names it.
+  assert.equal(back.printFiles.find((f) => f.id === 'B2').restoredFrom, 'B');
+  const unmarked = { ...back, printFiles: back.printFiles.map(({ restoredFrom, ...f }) => f) };
+  assert.ok(!/"B"/.test(JSON.stringify(unmarked)), 'something still names the deleted id');
 });
 
 test('Undo reverses only what the merge changed: an edit made since is kept (#2952 read, H2)', () => {
@@ -230,4 +234,50 @@ test('paired fields go back together or not at all: printNextAt with printNextFo
   const a = D.restore(later, applied, { B: 'B2' }).store.printFiles.find((f) => f.id === 'A');
   assert.equal(a.printNextAt, '2026-12-01', 'half a pair was put back');
   assert.equal(a.printNextFor, 'J2');
+});
+
+// #2952 review: Undo runs once only, wherever it is pressed.
+test('Undo pressed twice, each time with fresh ids: the second changes nothing (no phantom copy, counters once)', () => {
+  const applied = D.apply(book(), { keepId: 'A', deleteIds: ['B', 'C'] }); const store = applied.store;
+  const first = D.restore(store, applied, { B: 'B2', C: 'C2' });
+  const second = D.restore(first.store, applied, { B: 'B3', C: 'C3' });
+  assert.equal(second.alreadyUndone, true);
+  assert.deepEqual(second.ids, {});
+  assert.deepEqual(second.store, first.store, 'the second Undo changed the book');
+  assert.equal(first.store.printFiles.filter((f) => f.restoredFrom === 'B').length, 1);
+  assert.equal(second.store.printFiles.find((f) => f.id === 'A').timesPrinted, 2, "the kept copy's count came down twice");
+});
+
+test('half restored (one copy back, one not) is a no-op: never half a restore', () => {
+  const applied = D.apply(book(), { keepId: 'A', deleteIds: ['B', 'C'] }); const store = applied.store;
+  const first = D.restore(store, applied, { B: 'B2', C: 'C2' });
+  const partial = JSON.parse(JSON.stringify(first.store));
+  partial.printFiles = partial.printFiles.filter((f) => f.id !== 'C2');
+  const again = D.restore(partial, applied, { B: 'B4', C: 'C4' });
+  assert.equal(again.alreadyUndone, true);
+  assert.deepEqual(again.store, partial);
+});
+
+test('a journal is bound to its book: Undo in another book is refused and changes nothing', () => {
+  const applied = D.apply(book(), { keepId: 'A', deleteIds: ['B'] }, { bookId: 'book-1' });
+  assert.equal(applied.journal.bookId, 'book-1');
+  const other = D.restore(applied.store, applied, { B: 'B2' }, { bookId: 'book-2' });
+  assert.equal(other.refused, 'other_book');
+  assert.deepEqual(other.store, applied.store);
+  const here = D.restore(applied.store, applied, { B: 'B2' }, { bookId: 'book-1' });
+  assert.ok(here.store.printFiles.some((f) => f.id === 'B2'));
+});
+
+test('same() and the part signature ignore key order, at every level', () => {
+  // A listing with TWO keys, so reordering them is a real change of written order.
+  const b = book();
+  b.printFiles[1].makerrunListing = { slug: 'gear', id: 'L1' };
+  const applied = D.apply(b, { keepId: 'A', deleteIds: ['B'] });
+  const later = JSON.parse(JSON.stringify(applied.store));
+  later.printFiles.find((f) => f.id === 'A').makerrunListing = { id: 'L1', slug: 'gear' };
+  const back = D.restore(later, applied, { B: 'B2' });
+  // Still "as the merge left it", so it goes back with its model, not left on the kept copy.
+  assert.equal(back.store.printFiles.find((f) => f.id === 'A').makerrunListing, undefined, 'key order read as a change');
+  assert.deepEqual(back.store.printFiles.find((f) => f.id === 'B2').makerrunListing, { slug: 'gear', id: 'L1' });
+  assert.equal(back.listingStayed, false);
 });

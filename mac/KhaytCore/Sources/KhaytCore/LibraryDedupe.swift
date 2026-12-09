@@ -11,10 +11,12 @@ import Foundation
 ///
 /// JAVASCRIPT'S READING, ON PURPOSE: `String(x)` for ids (`undefined`, `null` and numbers as JS writes
 /// them), truthiness for "has one", `+x || 0` for counters, UTF-16 order for "later" and for the sort.
-/// One difference, kept narrow: an id-less part is matched on Undo by a signature of its other fields,
-/// written here with every level's keys sorted. JavaScript keeps a nested object's keys in the order
-/// they were written, so a part holding a nested object whose keys were reordered since the merge is
-/// matched here and not there. Flat parts, which is what the book holds, read the same.
+/// Comparisons are key-order free on both sides: lib's `same()` and part signature sort every level's
+/// keys (#2952 review), as this twin's do, so no record reads differently by which app wrote it last.
+///
+/// Undo runs ONCE (#2952 review): a restored copy carries `restoredFrom`, and a restore that finds any
+/// deleted copy already back changes nothing (`alreadyUndone`). A journal names its book (`bookId`),
+/// and a restore asked in another book is refused (`other_book`).
 public enum LibraryDedupe {
 
     public typealias Book = [String: JSONValue]
@@ -73,6 +75,7 @@ public enum LibraryDedupe {
         let deleteIds: [String]
         let bringAcross: Bool
         let elsewhere: Set<String>
+        let bookId: JSONValue
 
         init(_ choice: JSONValue?, _ ctx: JSONValue?) {
             let c = obj(choice) ?? [:]
@@ -85,6 +88,8 @@ public enum LibraryDedupe {
             deleteIds = ids
             bringAcross = c["bringAcross"] != .bool(false)
             elsewhere = Set((arr(obj(ctx)?["linkedElsewhere"]) ?? []).map { str($0) })
+            let b = obj(ctx)?["bookId"]
+            bookId = absent(b) ? .null : .string(str(b))
         }
     }
 
@@ -301,20 +306,35 @@ public enum LibraryDedupe {
             "keepId": .string(keepId), "removed": .array(removed), "links": .array(links),
             "superseded": .array(supersededJ), "keptSuperseded": keptSuperseded, "keptSet": .object(keptSet),
             "tagsAdded": .array(tagsAdded), "notesAdded": .array(notesAdded), "counters": .object(counters),
-            "locatedHere": .array(locatedHere), "listingFrom": listingFrom,
+            "locatedHere": .array(locatedHere), "listingFrom": listingFrom, "bookId": c.bookId,
         ])
         return .object(["ok": .bool(true), "store": .object(out), "removed": .array(removed), "journal": journal, "plan": p])
     }
 
     // MARK: - restore
 
-    /// `restore(store, applied, ids)`: put a merge back, only what it changed and only where the book
-    /// still holds what the merge wrote; each deleted copy under the id `ids` gives it.
-    public static func restore(_ store: Book, applied: JSONValue?, ids: [String: String]) -> JSONValue {
+    /// `restore(store, applied, ids, opts)`: put a merge back, only what it changed and only where the
+    /// book still holds what the merge wrote; each deleted copy under the id `ids` gives it. Once only,
+    /// and only in the book the journal names (`bookId`).
+    public static func restore(_ store: Book, applied: JSONValue?, ids: [String: String], bookId: String? = nil) -> JSONValue {
         let a = obj(applied)
         let j = obj(truthy(a?["journal"]) ? a?["journal"] : applied)
         guard let j, let removedList = arr(j["removed"]) else {
             return .object(["store": .object(store), "ids": .object([:])])
+        }
+        if !absent(j["bookId"]), let bookId, !eq(bookId, str(j["bookId"])) {
+            return .object(["store": .object(store), "ids": .object([:]), "listingStayed": .bool(false), "refused": .string("other_book")])
+        }
+        do {
+            var there = Set<String>()
+            for r in list(store, "printFiles") {
+                guard let o = obj(r) else { continue }
+                there.insert(idOf(r))
+                if !absent(o["restoredFrom"]) { there.insert(str(o["restoredFrom"])) }
+            }
+            if removedList.contains(where: { there.contains(idOf($0)) }) {
+                return .object(["store": .object(store), "ids": .object([:]), "listingStayed": .bool(false), "alreadyUndone": .bool(true)])
+            }
         }
         var out = store
         var map: [String: String] = [:]
@@ -326,10 +346,10 @@ public enum LibraryDedupe {
         let keepId = str(j["keepId"])
 
         var files = list(out, "printFiles")
-        let present = Set(files.map { idOf($0) })
-        let back: [JSONValue] = removedList.filter { !present.contains(now(idOf($0))) }.map { r in
+        let back: [JSONValue] = removedList.map { r in
             var c = obj(r) ?? [:]
             c["id"] = .string(now(idOf(r)))
+            c["restoredFrom"] = .string(idOf(r))
             if !absent(c["supersededBy"]), let m = map[str(c["supersededBy"])], !m.isEmpty { c["supersededBy"] = .string(m) }
             return .object(c)
         }

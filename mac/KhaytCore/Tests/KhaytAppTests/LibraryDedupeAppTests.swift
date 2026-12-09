@@ -238,8 +238,8 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("owed online deletes are cleared, not kept, when the shop has no online backup (#2952 third read)")
-    @MainActor func owedClearedWithoutBackup() async throws {
+    @Test("an owed online-delete list an earlier build left is dropped, and nothing is deleted (#2952 review)")
+    @MainActor func owedListDropped() async throws {
         try await withPerfBook(Self.dedupeBook()) { shop, _ in
             let build = try #require(shop.source.build)
             let key = "library.dedupeOnlineOwed." + build.storeURL.path
@@ -247,8 +247,44 @@ extension LibraryEditPerfTests {
             let owed = [Shop.OwedOnlineDelete(id: "M-old", keys: ["bucket:print-files/M-old/x.3mf"], markerBuckets: [:])]
             UserDefaults.standard.set(try JSONEncoder().encode(owed), forKey: key)
             #expect(shop.owedOnlineDeletes() == owed)
-            await shop.retryOwedOnlineDeletes()
-            #expect(shop.owedOnlineDeletes().isEmpty, "the list would stick at its cap with nothing to delete from")
+            shop.dropOwedOnlineDeletes()
+            #expect(shop.owedOnlineDeletes().isEmpty)
+        }
+    }
+
+    /// #2952 review, blocker 1: Undo pressed twice made a phantom second copy
+    /// and took the kept copy's count down twice.
+    @Test("Undo runs once: a second press changes nothing")
+    @MainActor func undoOnce() async throws {
+        try await withPerfBook(Self.dedupeBook()) { shop, url in
+            #expect(await shop.mergeDuplicates(keep: "M-A", delete: ["M-B"]) == nil)
+            let merge = try #require(shop.lastLibraryMerge)
+            #expect(merge.book == shop.source.build?.storeURL.path)
+            #expect(await shop.undoLibraryMerge())
+            let once = try Self.dedupeRead(url)
+            #expect(await shop.undoLibraryMerge() == false, "the journal was still there to replay")
+            // Replayed by hand (a second device's journal, say): the rule itself refuses.
+            shop.lastLibraryMerge = merge
+            #expect(await shop.undoLibraryMerge() == false)
+            #expect(try Self.dedupeRead(url)["printFiles"] == once["printFiles"], "a second Undo changed the book")
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2952 review, blocker 2: Undo was not bound to its book.
+    @Test("Undo made in one book is refused in another, and writes nothing")
+    @MainActor func undoBoundToItsBook() async throws {
+        try await withPerfBook(Self.dedupeBook()) { shop, url in
+            #expect(await shop.mergeDuplicates(keep: "M-A", delete: ["M-B"]) == nil)
+            let merge = try #require(shop.lastLibraryMerge)
+            let bytes = try Data(contentsOf: url)
+            shop.lastLibraryMerge = LibraryMerge(book: "/elsewhere/khayt-store.json", keepId: merge.keepId, deleted: merge.deleted,
+                                                 applied: merge.applied, trashed: merge.trashed, notAdopted: merge.notAdopted,
+                                                 leftBehind: merge.leftBehind, at: merge.at)
+            #expect(await shop.undoLibraryMerge() == false)
+            #expect(try Data(contentsOf: url) == bytes, "another book's Undo wrote into this one")
+            #expect(shop.lastLibraryMerge == nil)
+            await shop.settleLibraryWrites()
         }
     }
 

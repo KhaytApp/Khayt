@@ -52,12 +52,13 @@ struct LibraryDedupeVectorTests {
     @Test("restore: Undo puts back only what the merge changed, under the ids given")
     func restores() throws {
         let cases = Self.list(try Self.vectors()["restores"])
-        #expect(cases.count >= 11)
+        #expect(cases.count >= 20)
         for c in cases {
             let o = Self.obj(c)
             var ids: [String: String] = [:]
             for (k, v) in Self.obj(o["ids"]) { ids[k] = JSSemantics.text(v) }
-            let got = LibraryDedupe.restore(Self.obj(o["store"]), applied: o["applied"], ids: ids)
+            let book: String? = { if case .string(let b)? = Self.obj(o["opts"])["bookId"] { return b }; return nil }()
+            let got = LibraryDedupe.restore(Self.obj(o["store"]), applied: o["applied"], ids: ids, bookId: book)
             #expect(Self.normal(got) == Self.normal(o["expect"]), Self.name(o))
         }
     }
