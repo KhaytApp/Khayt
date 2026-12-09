@@ -2262,7 +2262,9 @@ function openDuplicateNumbers() {
       undo: async () => {
         if (viaMain) {
           try {
-            const r = await numbersFromMain({ op: 'undoRenumber', order: JSON.parse(JSON.stringify(order)), before, after });
+            // Done in main's write on the saved job (#3178 re-check 1); this window's change saved first.
+            if (typeof flushSave === 'function') await flushSave();
+            const r = await numbersFromMain({ op: 'undoRenumber', orderId: order.id, before, after });
             // Every field renumber may change, back as it was (#3178 review 4): null is one the job did
             // not have (its number was its jobNumber), so it goes.
             for (const [k, v] of Object.entries(r.fields || {})) { if (v === null) delete order[k]; else order[k] = v; }

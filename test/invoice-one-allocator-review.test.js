@@ -82,12 +82,18 @@ test('review 4: undoing a renumber of a job whose number was its jobNumber gives
   assert.equal(re.ok, true, JSON.stringify(re));
   const renumbered = Object.assign({}, job, re.fields);
   assert.notEqual(renumbered.jobNumber, job.jobNumber);
-  const un = numbersOp(book, { op: 'undoRenumber', order: renumbered, before: re.before, after: re.after }).result;
+  // The renumber saved; the undo runs in MAIN's write on that saved job (#3178 re-check 1).
+  const saved = { settings: Object.assign({}, book.settings, re.counters), printLog: [renumbered, book.printLog[1]] };
+  const unOut = numbersOp(saved, { op: 'undoRenumber', orderId: 'X', before: re.before, after: re.after });
+  const un = unOut.result;
   const back = Object.assign({}, renumbered);
   for (const [k, v] of Object.entries(un.fields)) { if (v === null) delete back[k]; else back[k] = v; }
   assert.equal(back.jobNumber, `INV-${YEAR}-0005`);
   assert.equal(back.invoiceNumber, undefined, 'the number renumber gave is gone');
   assert.equal(back.renumberedFrom, undefined);
+  const onDisk = unOut.book.printLog[0];
+  assert.equal(onDisk.jobNumber, `INV-${YEAR}-0005`, 'and so on disk: a later window save cannot bring it back');
+  assert.equal(onDisk.invoiceNumber, undefined);
 });
 
 test('review 5 + 6: one job per press; a failed number is asked again and swept at launch (source)', () => {
@@ -96,6 +102,8 @@ test('review 5 + 6: one job per press; a failed number is asked again and swept 
   const inv = read('renderer/invoicing.js');
   assert.match(inv, /for \(let attempt = 0; attempt < 3 && !r; attempt\+\+\)/);
   assert.match(inv, /async function sweepUnnumbered\(\)/);
+  assert.match(inv, /\.filter\(\(o\) => o && o\.id != null && o\.pendingNumber === true\)/, 'the sweep takes only marked jobs');
+  assert.match(inv, /if \(o && !o\.pendingNumber\) \{ o\.pendingNumber = true; saveAll\(\); \}/);
   assert.match(read('renderer/app-boot.js'), /sweepUnnumbered\(\)\.catch/);
 });
 
@@ -105,4 +113,24 @@ test('review 7: a new number is in main\'s year whatever year the window sends; 
   const batch = numbersOp({ settings: { invNumNext: 4, invNumYear: YEAR }, printLog: [] }, { op: 'invoices', count: 3 });
   assert.deepEqual(batch.result.numbers.map((x) => x.seq4), ['0004', '0005', '0006']);
   assert.equal(batch.book.settings.invNumNext, 7);
+});
+
+test('re-check: ensure unmarks a pendingNumber job it numbers; a restored quote takes no number it did not have; a yearless format keeps the higher count', async () => {
+  const marked = { settings: { invNumNext: 3, invNumYear: YEAR }, printLog: [{ id: 'P', status: 'pending', price: 10, date: `${YEAR}-03-01`, quoteAcceptedAt: `${YEAR}-03-01`, statusHistory: [{ status: 'quote' }], pendingNumber: true }] };
+  const e = numbersOp(marked, { op: 'ensure', orderId: 'P' });
+  assert.ok(e.result.number);
+  assert.equal(e.book.printLog[0].pendingNumber, undefined);
+  // The backup holds Q as a quote; the replaced book had numbered it. The restore keeps it a quote, unnumbered.
+  const w = world({ settings: { invNumNext: 9, invNumYear: YEAR }, printLog: [{ id: 'Q', status: 'pending', price: 10, invoiceNumber: `INV-${YEAR}-0008`, invoiceNum: `INV-${YEAR}-0008` }] });
+  try {
+    await w.io.restoreSnapshotToDisk({ settings: { invNumNext: 9, invNumYear: YEAR }, printLog: [{ id: 'Q', status: 'quote', price: 10 }], clients: [], inventory: [] });
+    const q = w.disk().printLog.find((o) => o.id === 'Q');
+    assert.equal(q.invoiceNumber, undefined, 'no number the backup\'s quote did not have');
+  } finally { w.done(); }
+  // No {year} in the format: last year's backup at 900 onto this year's fresh install at 1 keeps 900.
+  const y = world({ settings: { invNumNext: 1, invNumYear: YEAR, invNumFormat: '{prefix}-{seq4}' }, printLog: [] });
+  try {
+    await y.io.restoreSnapshotToDisk({ settings: { invNumNext: 900, invNumYear: YEAR - 1, invNumFormat: '{prefix}-{seq4}' }, printLog: [], clients: [], inventory: [] });
+    assert.equal(y.disk().settings.invNumNext, 900);
+  } finally { y.done(); }
 });

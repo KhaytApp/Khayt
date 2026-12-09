@@ -64,15 +64,15 @@ async function allocateForNewJob(asQuote) {
  */
 const _ensuring = new Map();
 /**
- * AT LAUNCH (and after a failed ask): every job the rule says is owed an invoice number and has none
- * (lib/order-new.js invoiceNumberOwed: a quote that became an order) is numbered by main, once each.
+ * AT LAUNCH: every job whose ask for a number failed (marked `pendingNumber`) is asked again, once each.
  */
 async function sweepUnnumbered() {
   if (!hasMainNumbers()) return 0;
   const N = OrderNew();
   if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
-  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null
-    && !(o.invoiceNumber || o.invoiceNum) && N.invoiceNumberOwed(o, settings));
+  // ONLY jobs a failed ask marked (pendingNumber), never every job the rule calls owed: the Mac does not
+  // number old jobs on open either (Shop+Jobs.swift), and a 2024 job must not take a number from today.
+  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
   let n = 0;
   for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
   return n;
@@ -91,8 +91,15 @@ function ensureNumberOnDisk(orderId) {
         if (attempt) await new Promise((res) => setTimeout(res, 400 * attempt));
         try { r = await numbersFromMain({ op: 'ensure', orderId: key }); } catch (e) { lastErr = e; }
       }
-      if (!r) throw lastErr || new Error('numbers_failed');
+      if (!r) {
+        // Still failing: MARKED, so the launch sweep numbers this job, and only jobs so marked (#3178
+        // re-check 2: a sweep of every job "owed" one gave today's numbers to old and archived jobs).
+        const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && String(x.id) === key);
+        if (o && !o.pendingNumber) { o.pendingNumber = true; saveAll(); }
+        throw lastErr || new Error('numbers_failed');
+      }
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
+      if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
       if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
         for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
         order.invoiceNum = r.number;
