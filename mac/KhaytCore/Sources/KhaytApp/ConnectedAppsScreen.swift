@@ -52,9 +52,9 @@ struct ConnectedAppsScreen: View {
         VStack(alignment: .leading, spacing: 20) {
             header
             AcceptSlicersCard(shop: shop)
-            // Not before v1.1 (`LanConnectorPairing.pricesFeature`): plugin
-            // v0.1.0 shows no prices, so the switch would have nothing behind it.
-            // And not in the website's 16:10 cut (switch and slicers only).
+            // Shipped in v1.1 (Orca #7); `LanConnectorPairing.pricesFeature`
+            // is the line it shipped behind. Not in the website's 16:10 cut
+            // (switch and slicers only).
             if LanConnectorPairing.pricesFeature, !switchAndSlicersOnly { prices }
             slicers
             if !switchAndSlicersOnly {

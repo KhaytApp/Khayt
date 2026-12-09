@@ -1,0 +1,1 @@
+- iPhone: a job's print photos and the catalogue's pictures are decoded once instead of on every redraw (the Portfolio grid spun the CPU for the same reason). The sample shop opened in Arabic now has Arabic job and customer names.

@@ -1,0 +1,1 @@
+- Mac: Clear payment on a job that kept money above its bill keeps the receipt on its own day and records the correction on the day it was made, as the desktop does; the cash flow shows each correction (made on the Mac or on the desktop) in its own month, so a month already exported never changes.

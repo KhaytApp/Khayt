@@ -612,10 +612,15 @@ public enum StoreWriter {
     ///
     /// Writes that FOLD another copy in pass `recordingDeletes: false`. What a
     /// merge removes it removes because of a tombstone it already carries.
+    /// The stock ledger's collections (item 14, rev 5 §3): append-only and never deleted. A record
+    /// missing from a save is a device that dropped it, never a delete, so no tombstone is written:
+    /// one would erase it everywhere. The twin of `lib/sync.js NEVER_DELETED` (Phase 0.2).
+    public static let neverDeleted: Set<String> = ["stockMoves", "stockSuperseded"]
+
     public static func recordDeletions(before: [String: JSONValue], after: inout [String: JSONValue],
                                        now: Date = Date()) {
         var gone: [(collection: String, id: String, rev: Double)] = []
-        for (collection, value) in before where collection != "tombstones" {
+        for (collection, value) in before where collection != "tombstones" && !neverDeleted.contains(collection) {
             guard case .array(let was) = value else { continue }
             var kept = Set<String>()
             if case .array(let now)? = after[collection] {

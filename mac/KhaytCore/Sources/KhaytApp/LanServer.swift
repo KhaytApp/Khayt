@@ -2822,14 +2822,20 @@ final class LanServer {
             return nil
         }
         let deltas = sentDeltas.filter { named($0).map(Self.phoneWritable.contains) ?? false }
-        let tombstones = sentTombstones.filter { named($0).map(Self.phoneWritable.contains) ?? false }
-        let dropped = (sentDeltas.count - deltas.count) + (sentTombstones.count - tombstones.count)
+        // A ledger record is never deleted (StoreWriter.neverDeleted): its tombstone is IGNORED, and
+        // answered as delivered, not dropped. A phone marks nothing synced while anything is dropped
+        // (KhaytAPIClient), so one ledger tombstone would hold its whole outbox for ever.
+        let ledgerTombstones = sentTombstones.filter { named($0).map(StoreWriter.neverDeleted.contains) ?? false }.count
+        let tombstones = sentTombstones.filter {
+            named($0).map { Self.phoneWritable.contains($0) && !StoreWriter.neverDeleted.contains($0) } ?? false
+        }
+        let dropped = (sentDeltas.count - deltas.count) + (sentTombstones.count - tombstones.count - ledgerTombstones)
         var allowed: [String: JSONValue] = payload
         allowed["deltas"] = JSONValue.array(deltas)
         allowed["tombstones"] = JSONValue.array(tombstones)
         guard !deltas.isEmpty || !tombstones.isEmpty else {
-            if dropped > 0 {
-                return .json(200, #"{"applied":0,"skipped":\#(dropped),"removed":0,"dropped":\#(dropped)}"#)
+            if dropped + ledgerTombstones > 0 {
+                return .json(200, #"{"applied":0,"skipped":\#(dropped + ledgerTombstones),"removed":0,"dropped":\#(dropped)}"#)
             }
             // Nothing to do, and worth answering rather than writing the book
             // to say so: a write with no change still rewrites the file and
@@ -2838,7 +2844,7 @@ final class LanServer {
         }
         do {
             let folded = try await fold(allowed)
-            return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+            return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped + ledgerTombstones),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
         } catch let refused as Shop.RefusedPhoneWrite {
             // An expense the filed-return rules refuse: nothing was applied.
             // The phone undoes those keys and says why; never rebases them.
@@ -2919,9 +2925,14 @@ final class LanServer {
     /// The test read only direct root assignments, so it missed that write, the Mac
     /// dropped it with a 200, and the phone's outbox never drained (iPhone
     /// sync audit H2, Dec 2).
+    /// `stockMoves` and `stockSuperseded` (stock ledger Phase 0.2, Fable blocker 5): no phone writes
+    /// them yet, but one will in Phase 1, and an older Mac that dropped them with a 200 would let the
+    /// phone count its batch delivered while the records never landed. Carried from now; the
+    /// winner fold is 0.3, and their tombstones are dropped (above).
     nonisolated static let phoneWritable: Set<String> = [
         "printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients", "suppliers",
         "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables",
+        "stockMoves", "stockSuperseded",
     ]
 
     nonisolated static let storefrontHookPath = "/api/webhook/"
@@ -4501,6 +4512,7 @@ extension Shop {
             for delta in deltas {
                 guard case .object(let d) = delta, let base = d["baseRev"], base != .null,
                       case .string(let collection)? = d["collection"], !collection.isEmpty,
+                      !StoreWriter.neverDeleted.contains(collection),
                       case .object(let rec)? = d["record"], case .string(let id)? = rec["id"], !id.isEmpty else { continue }
                 if let r = check(collection, id, base, goneIsStale: true) { out.append(r) }
             }
@@ -4512,6 +4524,7 @@ extension Shop {
                 // the two apps answer alike (#3017 review).
                 guard case .object(let t) = tomb, let base = t["baseRev"], base != .null,
                       case .string(let collection)? = t["collection"], !collection.isEmpty,
+                      !StoreWriter.neverDeleted.contains(collection),
                       case .string(let id)? = t["id"] else { continue }
                 if let r = check(collection, id, base, goneIsStale: false) { out.append(r) }
             }

@@ -1171,6 +1171,8 @@ function renderCashFlowChart() {
     endMonth: localMonthStr(today),
     months: months.length,
     settings,   // a tax-added shop collected the tax too
+    // A job in its customer's currency is converted at that currency (money fuzz r5, the Mac's #3188).
+    clients: typeof clients !== 'undefined' ? clients : [],
   }, { revenueOf: orderNetRevenueBase, countsForBusiness: _countsForBusiness });
   const revByMonth = {};
   const expByMonth = {};
