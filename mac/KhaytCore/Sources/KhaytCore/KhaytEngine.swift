@@ -8051,7 +8051,9 @@ public actor KhaytEngine {
             // `before`: money paid before a void (`paidBeforeVoidOf`, Turki,
             // Dec 4), in the shop's currency — cash in on its own day.
             var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? o.paidAfterVoid : null;
-            var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
+            // `ctx` carries the clients: a job priced in its customer's currency (a KWD client) converts at
+            // that rate, not 1:1 in the shop's (money fuzz r5, as #3164 did for revenue).
+            var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, ctx)); return isFinite(b) ? b : 0; };
             var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
               : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
             var P = globalThis.KhaytOrderPayment;
