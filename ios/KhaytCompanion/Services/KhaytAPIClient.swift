@@ -2226,6 +2226,12 @@ final class KhaytAPIClient: ObservableObject {
         refreshHoldsBook()
         // Spotlight, the feed, the widgets, delivered alerts, shared papers.
         ShopTraces.forget()
+        // What the session kept in memory, and the MakerRun link: nothing of
+        // this shop survives Sign out (security review, Dec 9, LOW 6).
+        thumbs.removeAllObjects()
+        ThumbnailCache.clear()
+        MakerRunCover.forget()
+        Task { await PhoneMakerRun.client.unlink() }
         floorTracesForgotten = false
         pendingCount = 0
         historyWindow = nil
