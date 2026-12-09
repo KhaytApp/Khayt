@@ -1,0 +1,2 @@
+- Mac: the Khayt Cloud export is private to your account from the moment it is written, and exporting, deleting or cancelling a deletion asks the staff lock like every other Khayt Cloud change.
+- Mac: signing in to a server that is not Khayt Cloud now names that server before your email and password are sent to it.

@@ -26,6 +26,9 @@ extension Shop {
     /// cancelled the save panel; otherwise what went wrong, in the shop's words. The file is plain JSON
     /// with buyers' emails: written once, where asked, never cached or logged.
     func exportCloudData() async -> String? {
+        // The staff lock (Mac audit M2, Dec 9): the export holds every buyer's email; whoever is at this
+        // Mac must be allowed to edit Khayt Cloud, as for every other cloud action here.
+        guard permitted("cloud", "edit") else { return moveProblem ?? words.callIt("mac.lock_not_allowed") }
         guard let (connection, token) = await vaultSession() else { return words.callIt("mac.cloud_err_not_connected") }
         let export: CloudShopDeletion.Export
         do { export = try await CloudShopDeletion.export(connection, token: token, fetch: Self.deletionFetch) }
@@ -40,20 +43,53 @@ extension Shop {
         return nil
     }
 
-    /// Owner-only (0600): the export is unencrypted and holds buyers' email addresses. A file that
-    /// cannot be made private is not left behind readable by every account on this Mac.
+    /// Owner-only (0600) FROM ITS FIRST BYTE (Mac audit M1, Dec 9): the export is unencrypted and holds
+    /// buyers' email addresses. It was written 0644 and then chmodded, so for a moment every account on
+    /// this Mac could open it. Now a fresh temporary file is created beside the destination with
+    /// O_CREAT|O_EXCL at 0600 (never an existing file, never a link followed), written and synced, then
+    /// renamed over the destination: the name the shop picked only ever points at a private, whole file.
+    /// Anything that fails removes the temporary file; the destination is left as it was.
     nonisolated static func writePrivately(_ data: Data, to url: URL) throws {
-        // lock: system — writes the cloud's export to the file the person just picked in a save panel;
-        // never the book, and Khayt Cloud itself decides what this sign-in may export
-        try data.write(to: url, options: [.atomic])
-        do { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
-        catch { try? FileManager.default.removeItem(at: url); throw error }
+        // lock: callers — exportCloudData
+        let dir = url.deletingLastPathComponent()
+        let temp = dir.appending(path: ".\(url.lastPathComponent).\(UUID().uuidString).part")
+        let fd = Darwin.open(temp.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        var isOpen = true
+        do {
+            // The umask can only take bits away, never add them: still, say 0600 outright.
+            guard fchmod(fd, 0o600) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            try data.withUnsafeBytes { raw in
+                var offset = 0
+                while offset < raw.count {
+                    let n = Darwin.write(fd, raw.baseAddress! + offset, raw.count - offset)
+                    if n < 0 {
+                        if errno == EINTR { continue }
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                    offset += n
+                }
+            }
+            guard fsync(fd) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            isOpen = false
+            guard Darwin.close(fd) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            guard Darwin.rename(temp.path, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        } catch {
+            // Closed once only: a second close could close a descriptor opened elsewhere since.
+            if isOpen { Darwin.close(fd) }
+            Darwin.unlink(temp.path)
+            throw error
+        }
     }
 
     /// Ask for the shop to be deleted in 14 days. The answer, or the refusal in the shop's words.
     func requestCloudDeletion(password: String, shopName: String, confirmShopName: String) async
         -> Result<CloudShopDeletion.Requested, DeletionRefused> {
         guard cloudIsOwner else { return .failure(DeletionRefused(words.callIt("mac.cdel_err_owner_only"))) }
+        // The staff lock as well as the cloud's owner check (Mac audit M2).
+        guard permitted("cloud", "edit") else {
+            return .failure(DeletionRefused(moveProblem ?? words.callIt("mac.lock_not_allowed")))
+        }
         guard let (connection, token) = await vaultSession() else {
             return .failure(DeletionRefused(words.callIt("mac.cloud_err_not_connected")))
         }
@@ -74,6 +110,8 @@ extension Shop {
     /// Cancel a waiting deletion. Nil when cancelled; otherwise why not.
     func cancelCloudDeletion() async -> String? {
         guard cloudIsOwner else { return words.callIt("mac.cdel_err_owner_only") }
+        // The staff lock as well as the cloud's owner check (Mac audit M2).
+        guard permitted("cloud", "edit") else { return moveProblem ?? words.callIt("mac.lock_not_allowed") }
         guard let (connection, token) = await vaultSession() else { return words.callIt("mac.cloud_err_not_connected") }
         do {
             try await CloudShopDeletion.cancel(connection, token: token, fetch: Self.deletionFetch)
