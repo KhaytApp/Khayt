@@ -162,7 +162,7 @@ struct DuplicateCompareView: View {
         switch key {
         case "mac.dup_row_where": return file.externalPath.map { ($0 as NSString).deletingLastPathComponent } ?? (file.group ?? file.folder ?? "—")
         case "mac.dup_row_size": return file.sourceFile?.size.map { Format.bytes($0) } ?? "—"
-        case "mac.dup_row_added": return file.createdAt?.date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—"
+        case "mac.dup_row_added": return file.createdAt?.date.map { w.say($0, Date.FormatStyle(date: .abbreviated, time: .omitted)) } ?? "—"
         case "mac.dup_row_shape": return file.geometryKey ?? "—"
         case "mac.dup_row_printed": return w.numeral(facts.prints)
         case "mac.dup_row_last": return facts.lastPrinted ?? "—"

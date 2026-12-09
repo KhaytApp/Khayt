@@ -162,11 +162,15 @@ struct PhonePairingUITests {
         var slicer = LanDevices.Listed(id: "orca", name: "Orca", createdAt: Date(), lastSeenAt: Date())
         slicer.kind = LanDevices.kindConnector
 
-        // The switch off: only whoever may change settings, as it was.
+        // The switch off (a developer's NO, since it is on by default from
+        // Dec 7): only whoever may change settings, as it was.
+        let key = "phonePairingByCode", had = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(false, forKey: key)
         PhonePairingUI.forcedOn = false
         shop.lockNow()
         #expect(await shop.signIn("OP-m", pin: "2222") == .ok)
         #expect(await shop.mayRemovePhone(try phone("Viewer phone")) == false)
+        if let had { UserDefaults.standard.set(had, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
 
         PhonePairingUI.forcedOn = true
         // A manager: a phone a manager could have paired, and nothing else.

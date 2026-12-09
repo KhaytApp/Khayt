@@ -187,6 +187,20 @@ extension Shop {
         return true
     }
 
+    /// Several stacks at once — an import's version groups — as ONE write and
+    /// one undo step (#3016 review: each set was its own). Each set of two or
+    /// more becomes its own stack, its first on top.
+    @discardableResult
+    func stackModelSets(_ sets: [[LibraryFile.ID]]) -> Bool {
+        var patches: [String: LibraryStacks.Patch] = [:]
+        let members = stackMembers()
+        for ids in sets where ids.count >= 2 {
+            let newId = "ST-" + UUID().uuidString.prefix(8).lowercased()
+            for (k, v) in LibraryStacks.stacking(ids, cover: ids.first, all: members, newId: newId) ?? [:] { patches[k] = v }
+        }
+        return writeStacks(patches.isEmpty ? nil : patches, named: "mac.stk_stack")
+    }
+
     /// Model ▸ Stack: the visible selection, the first selected on top.
     func stackSelection() {
         let chosen = selectedFiles

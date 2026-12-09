@@ -57,6 +57,9 @@ struct LanServerTests {
         let switchCalls = PrinterCalls()
         /// What reached the expense hook: the body's size, once per call.
         let expenseCalls = PrinterCalls()
+        /// "Import once": the sidecar the routes keep, in memory, through the
+        /// app's own pure rules (`ImportRequests.accept` / `decision` / `cleared`).
+        let imports = ImportSidecar()
         /// Files a slicer plugin announced again while the same bytes waited
         /// in the inbox: what the shop is told (`slicerDuplicateSeen`).
         let slicerDuplicates = PrinterCalls()
@@ -77,7 +80,10 @@ struct LanServerTests {
              slicerRoot: URL? = nil, slicerMaxBytes: Int = LanServer.maxInflate,
              connectorsEnabled: Bool = true, slicersAccepting: Bool = true,
              connectorPrices: Bool = false, priceContext: JSONValue? = nil,
-             phoneCodePairing: Bool = false, keepAliveIdle: TimeInterval = LanServer.keepAliveIdle) async throws {
+             phoneCodePairing: Bool = false, keepAliveIdle: TimeInterval = LanServer.keepAliveIdle,
+             pinPhonesUntil: String? = nil,
+             onPinPhone: (@MainActor (String, String?) -> Void)? = nil,
+             onSignedPhone: (@MainActor (String) -> Void)? = nil) async throws {
             let shop = Shop()
             await shop.load(.sample)
             let engine = try #require(shop.engine)
@@ -117,6 +123,9 @@ struct LanServerTests {
                                                    flavor: .phone)
             self.phonePairing = phonePairing
             host.phonePairing = phonePairing
+            host.pinPhonesUntil = pinPhonesUntil
+            host.pinPhoneSeen = onPinPhone
+            host.signedPhoneSeen = onSignedPhone
             self.connectorPairing = connectorPairing
             host.connectorPairing = connectorPairing
             host.library = { [shop] q, folder, offset, limit, filter in
@@ -179,6 +188,9 @@ struct LanServerTests {
                 let calls = self.foldCalls
                 host.fold = { payload in
                     calls.n += 1
+                    // The app's own check, called as `Shop.foldFromPhone` calls it
+                    // (StalePhoneWriteTests drives the real foldFromPhone too).
+                    try Shop.refuseIfStale(payload, root: book.value)
                     let folded = try await engine.foldDeltas(base: book.value, deltas: [payload])
                     book.value = folded.store
                     return folded
@@ -229,6 +241,19 @@ struct LanServerTests {
             host.addJobPhoto = { id, data in
                 photoCalls.calls.append("\(id) \(data.count)")
                 return (201, #"{"ok":true,"index":0}"#)
+            }
+            let imports = self.imports
+            host.importRequest = { device, body in
+                let out = ImportRequests.accept(imports.file, device: device, body: body, now: Bench.start)
+                imports.file = out.file
+                imports.posts += 1
+                return (out.status, out.body)
+            }
+            host.importDecision = { device, id in ImportRequests.decision(imports.file, device: device, id: id) }
+            host.importCleared = { device, id in
+                let out = ImportRequests.cleared(imports.file, device: device, id: id)
+                imports.file = out.file
+                return (out.status, out.body)
             }
             let expenseCalls = self.expenseCalls
             host.addExpense = { body in
@@ -712,6 +737,32 @@ struct LanServerTests {
         #expect(LanServer.advertisedName(["settings": .object(["shopName": .string(long)])]).count == 63)
     }
 
+    /// iPhone sync audit H2 (Dec 2): a job the phone finishes takes its
+    /// consumables off the shelf. The Mac used to drop that row while still
+    /// answering 200, so the phone marked it synced and never sent it again:
+    /// the deduction was lost for good, not merely late.
+    @Test("a finished job's consumables from the phone are folded in, not dropped")
+    func foldsConsumables() async throws {
+        let bench = try await Bench(foldsDeltas: true)
+        defer { bench.stop() }
+        // `stock`: the count a consumable holds (lib/consumable-edit.js), what the
+        // phone's finish takes down — not `qty`, which no consumable has.
+        bench.book.value["consumables"] = .array([
+            .object(["id": .string("CON-1"), "name": .string("Box S"), "stock": .number(40), "rev": .number(1)]),
+        ])
+        let outbox = #"""
+        {"deltas":[{"collection":"consumables","record":{"id":"CON-1","name":"Box S","stock":39,"rev":2}}],
+         "tombstones":[],"cursor":null}
+        """#
+        let reply = try await bench.post("/api/store/deltas", json: outbox, headers: ["x-khayt-pin": "24682468"])
+        #expect(reply.status == 200 && reply.text.contains("\"applied\":1") && reply.text.contains("\"dropped\":0"),
+                Comment(rawValue: reply.text))
+        guard case .array(let rows)? = bench.book.value["consumables"], case .object(let row)? = rows.first else {
+            Issue.record("consumables went missing"); return
+        }
+        #expect(row["stock"] == .number(39), "the phone's deduction did not land")
+    }
+
     @Test("a phone's changes are folded into the book, and a stale one cannot undo desk work")
     func foldFromPhone() async throws {
         let bench = try await Bench(foldsDeltas: true)
@@ -1032,12 +1083,23 @@ struct LanServerTests {
         bench.advance(seconds: 61)
         let after = try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"])
         #expect(after.status == 200, Comment(rawValue: after.text))
-        // And a success clears the count: nine more wrong ones do not lock.
+        // The expired lockout started a fresh count: nine more wrong ones do not lock.
         for _ in 1...9 {
             _ = try await bench.get("/api/queue", headers: ["x-khayt-pin": "no"])
         }
         let still = try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"])
         #expect(still.status == 200)
+    }
+
+    @Test("a right PIN does not reset the count: a genuine phone on the same prefix cannot keep a guesser going")
+    func rightPinDoesNotReset() async throws {
+        let bench = try await Bench()
+        defer { bench.stop() }
+        for i in 1...6 { _ = try await bench.get("/api/queue", headers: ["x-khayt-pin": "wrong\(i)"]) }
+        #expect(try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"]).status == 200)
+        for i in 7...10 { _ = try await bench.get("/api/queue", headers: ["x-khayt-pin": "wrong\(i)"]) }
+        let locked = try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"])
+        #expect(locked.status == 429, "the six before the right PIN still count")
     }
 
     @Test("with no PIN configured the owner routes say so rather than opening")
@@ -1987,4 +2049,11 @@ struct LanServerTests {
         #expect(!address.hasPrefix("127."), Comment(rawValue: address))
         #expect(address.split(separator: ".").count == 4, Comment(rawValue: address))
     }
+}
+
+
+/// The import sidecar a bench keeps in memory.
+@MainActor final class ImportSidecar {
+    var file = ImportRequests.File()
+    var posts = 0
 }

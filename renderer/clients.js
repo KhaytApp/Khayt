@@ -5,6 +5,11 @@ let clientSearchTerm = '';
 let clientSortCol = 'name';   // 'name' | 'orders' | 'revenue' | 'last' | 'outstanding'
 let clientSortDir = 'asc';    // 'asc' | 'desc'
 let clientDisplayLimit = 50;  // rows shown before "show more"
+// "Owes money" (Dec 3 review, item 17; Figma 221:151): only customers with an unpaid balance, by the
+// table's own Outstanding figure (orderOwedBase: credit notes off, voided and fully credited jobs 0).
+let clientOwesOnly = false;
+// The customers ticked for a bulk Tag…; kept across redraws, cleared by Clear.
+const selectedClients = new Set();
 
 (function (global) {
 /* ============================================================
@@ -50,6 +55,80 @@ function getClientStats(clientId) {
   };
 }
 
+/** The Owes money chip: on or off (the list starts again from its first page). */
+function toggleClientOwes(on) {
+  clientOwesOnly = typeof on === 'boolean' ? on : !clientOwesOnly;
+  clientDisplayLimit = 50;
+  renderClients();
+}
+
+/** Tick or untick customers; `ids` null with `on` false clears every tick. */
+function selectClients(ids, on) {
+  if (ids == null && !on) selectedClients.clear();
+  for (const id of ids || []) { if (on) selectedClients.add(id); else selectedClients.delete(id); }
+  renderClientBulkBar();
+}
+
+/** "N selected · Tag… · Clear" over the table, while any customer is ticked. */
+function renderClientBulkBar() {
+  const bar = document.getElementById('clientBulkBar');
+  if (!bar) return;
+  for (const id of [...selectedClients]) if (!clients.some((c) => c.id === id)) selectedClients.delete(id);
+  bar.hidden = selectedClients.size === 0;
+  const n = bar.querySelector('[data-cl-bulk-count]');
+  if (n) n.textContent = t('cl.selected_n', { n: selectedClients.size });
+}
+
+/**
+ * Add a tag to, or take one off, every ticked customer. Tags are `client.tags`, the list campaigns
+ * filter on; matched without regard to case, so "VIP" and "vip" are one tag.
+ */
+function applyClientTag(tag, mode) {
+  const name = String(tag || '').trim();
+  if (!name) return 0;
+  const key = name.toLowerCase();
+  let changed = 0;
+  for (const c of clients) {
+    if (!selectedClients.has(c.id)) continue;
+    const tags = Array.isArray(c.tags) ? c.tags.slice() : [];
+    const has = tags.some((x) => String(x).toLowerCase() === key);
+    if (mode === 'remove') {
+      if (!has) continue;
+      c.tags = tags.filter((x) => String(x).toLowerCase() !== key);
+    } else {
+      if (has) continue;
+      c.tags = tags.concat([name]);
+    }
+    changed++;
+  }
+  return changed;
+}
+
+function openClientTagDialog() {
+  if (!selectedClients.size) return;
+  openFormModal({
+    title: t('cl.tag_title', { n: selectedClients.size }),
+    saveLabel: t('common.save'),
+    bodyHtml: `
+      <label for="clTagName">${escapeHtml(t('cl.tag_name'))}</label>
+      <input type="text" id="clTagName" maxlength="40" autocomplete="off">
+      <div class="row gap8" style="margin-top:10px;">
+        <label><input type="radio" name="clTagMode" value="add" checked> ${escapeHtml(t('cl.tag_add'))}</label>
+        <label><input type="radio" name="clTagMode" value="remove"> ${escapeHtml(t('cl.tag_remove'))}</label>
+      </div>`,
+    onSave(modal) {
+      const tag = modal.querySelector('#clTagName').value;
+      if (!String(tag).trim()) { toast(t('cl.tag_empty'), 'warning'); return false; }
+      const mode = modal.querySelector('input[name="clTagMode"]:checked')?.value || 'add';
+      const n = applyClientTag(tag, mode);
+      if (n) saveAll();
+      renderClients();
+      toast(t(mode === 'remove' ? 'cl.tag_removed' : 'cl.tag_added', { n, tag: String(tag).trim() }), 'success');
+      return true;
+    },
+  });
+}
+
 function renderClients() {
   const tbody = $('#clientsTable tbody');
   const term = (clientSearchTerm || '').toLowerCase().trim();
@@ -64,11 +143,7 @@ function renderClients() {
     );
   }
   if (clients.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${escapeHtml(t('cl.empty'))}</td></tr>`;
-    return;
-  }
-  if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${escapeHtml(t('cl.empty_search'))}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${escapeHtml(t('cl.empty'))}</td></tr>`;
     return;
   }
   // Precompute all per-client aggregates in a single O(n) pass to avoid O(n²) scans
@@ -94,6 +169,20 @@ function renderClients() {
       const outstanding = orderOwedBase(o);
       if (outstanding > 0) clientBalanceMap.set(o.clientId, (clientBalanceMap.get(o.clientId) || 0) + outstanding);
     }
+  }
+  // Owes money: the chip says how many, whatever the search; the filter narrows the list.
+  const owingCount = clients.reduce((n, c) => n + ((clientBalanceMap.get(c.id) || 0) > 0 ? 1 : 0), 0);
+  const chip = document.getElementById('clientOwesChip');
+  if (chip) {
+    chip.textContent = t('cl.owes_chip', { n: owingCount });
+    chip.classList.toggle('is-on', clientOwesOnly);
+    chip.setAttribute('aria-pressed', String(clientOwesOnly));
+  }
+  if (clientOwesOnly) filtered = filtered.filter((c) => (clientBalanceMap.get(c.id) || 0) > 0);
+  renderClientBulkBar();
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${escapeHtml(t(clientOwesOnly && !term ? 'cl.owes_none' : 'cl.empty_search'))}</td></tr>`;
+    return;
   }
   // Precompute loyalty tiers in one pass (getClientTier itself iterates printLog)
   const clientTierMap = new Map();
@@ -156,11 +245,12 @@ function renderClients() {
   const totalRows = filtered.length;
   const page = filtered.slice(0, clientDisplayLimit);
   const moreRow = totalRows > clientDisplayLimit
-    ? `<tr><td colspan="7" style="text-align:center;padding:12px;">
+    ? `<tr><td colspan="8" style="text-align:center;padding:12px;">
          <button class="btn small ghost" data-act="cl-show-more">${escapeHtml(t('cl.show_more', { n: totalRows - clientDisplayLimit }))}</button>
        </td></tr>`
     : '';
 
+  const ordersOf = clientOrdersIndex();   // once for the list, not a scan of the book per row
   tbody.innerHTML = page.map(c => {
     const stats = clientStatsMap.get(c.id) || { count: 0, completedCount: 0, revenue: 0, lastDate: null };
     const displayName = localName(c);
@@ -172,7 +262,7 @@ function renderClients() {
     // Feature 8 (new 8-pack): Loyalty tier badge
     const tier = clientTierMap.get(c.id) || null;
     const tierHtml = tier ? `<span class="loyalty-tier-badge tier-${escapeHtml(tier.name.toLowerCase().replace(/\s+/g,''))}">${escapeHtml(tier.name)}</span>` : '';
-    const loyaltyPts = clientLoyaltyAvailable(c.id);
+    const loyaltyPts = clientLoyaltyAvailable(c.id, ordersOf);
     const loyaltyHtml = loyaltyPts > 0 ? `<span class="loyalty-tier-badge" title="${escapeHtml(t('loyalty.points') || 'Loyalty points')}">⭐ ${loyaltyPts}</span>` : '';
     // Survey rating from completed orders (pre-computed above)
     const sv = clientSurveyMap.get(c.id);
@@ -191,6 +281,7 @@ function renderClients() {
       : '';
     return `
       <tr>
+        <td class="cl-sel"><input type="checkbox" data-cl-sel="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('cl.select_one', { name: displayName || c.id }))}"${selectedClients.has(c.id) ? ' checked' : ''}></td>
         <td>
           <div style="display:flex; align-items:center; gap:10px;">
             <span class="avatar">${escapeHtml(initials(displayName))}</span>
@@ -551,6 +642,13 @@ async function deleteClient(clientId) {
   // Full erase: the holder comes off a SPENT gift card, and the link off the
   // customer's loyalty-ledger rows. A card with a balance keeps its name — it is
   // money the shop owes (lib/privacy.js planClientErasure).
+  // An open "looks like" that names this customer goes with it (its madeAs
+  // holds the requester's contact): lib/privacy.js clearSuggestionOrderIds.
+  const priorSuggestions = [];
+  const clearIds = new Set((plan && plan.clearSuggestionOrderIds) || []);
+  for (const o of printLog) {
+    if (o && clearIds.has(o.id) && o.contactSuggestion) { priorSuggestions.push([o, o.contactSuggestion]); delete o.contactSuggestion; }
+  }
   const priorCards = [], priorLedger = [];
   if (fullErase && plan) {
     const spent = new Set(plan.unlinkGiftCardIds || []);
@@ -590,6 +688,7 @@ async function deleteClient(clientId) {
       }
       for (const [g, to, name] of priorCards) { g.issuedTo = to; g.issuedToName = name; }
       for (const r of priorLedger) r.clientId = clientId;
+      for (const [o, sug] of priorSuggestions) o.contactSuggestion = sug;
       // Tracking pages are NOT put back: a page may already be gone, and one
       // still pending is finished off. The owner can publish again once it is.
       if (removedIntake.length) waitingList = waitingList.concat(removedIntake);
@@ -1120,6 +1219,16 @@ function openClientEditor(clientId = null) {
         toast(t('ce.need_name'), 'error');
         return false;
       }
+      // Under ZATCA a customer's VAT number prints on their invoices only when it is a Saudi one
+      // (15 digits, the first and the last a 3: lib/invoice-document.js isValidSaudiVat). Any other
+      // (a UAE TRN, a GCC number, an old typo) is KEPT on the record and the customer saved, with a
+      // warning that it will not print: refusing it blocked every edit to that customer (#2930 read).
+      const vatTyped = String(draft.vat || '').trim();
+      draft.vat = vatTyped;
+      if (settings.enableZatca && vatTyped && typeof KhaytInvoiceDocument !== 'undefined'
+          && KhaytInvoiceDocument.isValidSaudiVat && !KhaytInvoiceDocument.isValidSaudiVat(vatTyped)) {
+        toast(t('ce.vat_not_saudi'), 'warning', 7000);
+      }
       draft.defaultDiscount = Math.min(100, Math.max(0, num(draft.defaultDiscount, 0)));
       draft.recurring = {
         enabled:  modal.querySelector('#recEnabled').checked,
@@ -1301,7 +1410,7 @@ function checkSubscriptionBilling() {
         const invoiceNum = invoice.number;
         const jobNumber = `${settings.invPrefix || 'INV'}-${nowD.getFullYear()}-${invoice.seq4}`;
         const client = clients.find(c => c.id === sub.clientId);
-        printLog.unshift(stampJobCurrency({
+        const subJob = stampJobCurrency({
           id: ON.mintOrderId(jobNumber, crypto.getRandomValues(new Uint8Array(4))),
           jobNumber,
           invoiceNum, invoiceNumber: invoiceNum,
@@ -1316,7 +1425,11 @@ function checkSubscriptionBilling() {
           subscriptionId: sub.id, recurringCycle: cycle,
           // The amount was typed in the shop's currency (the plan's own, if
           // it has one), not the customer's.
-        }, sub.currency));
+        }, sub.currency);
+        // Issued here (its number given): the buyer, the kind, and the tax and seller it was issued
+        // with (lib/invoice-document.js stampInvoiceParty, #3120 review).
+        if (window.KhaytInvoiceDocument && KhaytInvoiceDocument.stampInvoiceParty) KhaytInvoiceDocument.stampInvoiceParty(subJob, client || null, settings);
+        printLog.unshift(subJob);
         created++;
       }
       // Advance one cycle (calendar-safe).
@@ -1386,6 +1499,7 @@ function openSubscriptionsModal() {
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
       s.status = s.status === 'active' ? 'paused' : 'active'; saveAll(); render(modal);
     }));
+        if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(printLog[0]);   // issued: stamped
     modal.querySelectorAll('.subEnd').forEach(b => b.addEventListener('click', async () => {
       if (!(await confirmModal(t('subs.end_q') || 'End this subscription? It will stop billing.', { danger: true }))) return;
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
@@ -1461,11 +1575,26 @@ function hideClientSuggestions() {
  * app can show a customer's points at all: this window was the only place they
  * existed, while the programme was accruing them for both.
  */
-function clientLoyaltyPoints(clientId) {
+/**
+ * Each customer's own jobs, from one pass over the book (board speed, Dec 3 review): → Map(clientId
+ * → jobs). The loyalty rules read only a customer's own jobs, so handing them this list gives the
+ * same answer as the whole book, without scanning every job once per row.
+ */
+function clientOrdersIndex() {
+  const out = new Map();
+  for (const o of (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [])) {
+    if (!o || !o.clientId) continue;
+    if (!out.has(o.clientId)) out.set(o.clientId, []);
+    out.get(o.clientId).push(o);
+  }
+  return out;
+}
+
+function clientLoyaltyPoints(clientId, index) {
   if (typeof KhaytLoyalty === 'undefined') return 0;
-  const tier = getClientTier(clientId);
+  const tier = getClientTier(clientId, index);
   return KhaytLoyalty.earnedBy({
-    orders: printLog,
+    orders: index instanceof Map ? (index.get(clientId) || []) : printLog,
     clientId,
     settings,
     // Guarded: the money rule reads it only for a customer's own currency, and
@@ -1497,8 +1626,8 @@ function clientsOverRedeemed() {
 }
 
 /** Spendable points = earned − already-redeemed (never negative). */
-function clientLoyaltyAvailable(clientId) {
-  return Math.max(0, clientLoyaltyPoints(clientId) - clientLoyaltyRedeemed(clientId));
+function clientLoyaltyAvailable(clientId, index) {
+  return Math.max(0, clientLoyaltyPoints(clientId, index) - clientLoyaltyRedeemed(clientId));
 }
 
 /**
@@ -1539,10 +1668,10 @@ function redeemLoyaltyPoints(clientId) {
  * customer has earned, so an app that could not work out the tier would
  * under-count every balance rather than fail.
  */
-function getClientTier(clientId) {
+function getClientTier(clientId, index) {
   if (typeof KhaytLoyalty === 'undefined') return null;
   return KhaytLoyalty.tierFor({
-    orders: printLog,
+    orders: index instanceof Map ? (index.get(clientId) || []) : printLog,
     clientId,
     settings,
     clients: (typeof clients !== 'undefined' && Array.isArray(clients)) ? clients : [],
@@ -1552,6 +1681,9 @@ function getClientTier(clientId) {
 function exportClientsCsv() {
   // Build stats map (same as renderClients uses)
   const clientStatsMap = new Map();
+  // Outstanding, in the same pass and by clientOutstandingBalance's own rule (unpaid, not a quote):
+  // it used to be asked once per customer, a scan of the whole book each (Dec 3 review, item 9).
+  const owedMap = new Map();
   for (const o of printLog) {
     if (!o.clientId) continue;
     let s = clientStatsMap.get(o.clientId);
@@ -1559,6 +1691,7 @@ function exportClientsCsv() {
     s.count++;
     if (KhaytOrderStatus.isFinished(o)) s.revenue += orderNetRevenueBase(o);
     if (!s.lastDate || o.date > s.lastDate) s.lastDate = o.date;
+    if (o.status !== 'quote' && payStatus(o) !== 'paid') owedMap.set(o.clientId, (owedMap.get(o.clientId) || 0) + orderOwedBase(o));
   }
 
   const headers = [
@@ -1571,7 +1704,7 @@ function exportClientsCsv() {
     headers.map(csvEsc).join(','),
     ...clients.map(c => {
       const stats = clientStatsMap.get(c.id) || { count: 0, revenue: 0, lastDate: null };
-      const outstanding = clientOutstandingBalance(c.id);
+      const outstanding = owedMap.get(c.id) || 0;
       return [
         c.id,
         c.nameEn || '',
@@ -1880,6 +2013,11 @@ function openCampaignModal() {
 }
 
   const api = {
+    renderClientBulkBar,
+    toggleClientOwes,
+    selectClients,
+    applyClientTag,
+    openClientTagDialog,
     getClientStats,
     renderClients,
     quoteForClient,
@@ -1899,6 +2037,7 @@ function openCampaignModal() {
     clientLoyaltyRedeemed,
     clientsOverRedeemed,
     clientLoyaltyAvailable,
+    clientOrdersIndex,
     redeemLoyaltyPoints,
     exportClientsCsv,
     exportClientPortal,

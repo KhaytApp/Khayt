@@ -11,6 +11,36 @@ import KhaytCore
 /// a few with an inline photo, a 700 KB logo and a 360 KB library block in
 /// settings — because a fixture of small records times a different program.
 enum PerfBook {
+    /// Every field in a machine that says how to REACH it — its connection,
+    /// its camera, anything named like an address or a credential — as
+    /// `machines[i].path`. Empty for a book a harness may open.
+    static func reachableMachineFields(_ root: [String: JSONValue]) -> [String] {
+        let whole: Set<String> = ["printerapi", "webcam", "feed"]
+        let hints = ["host", "url", "address", "port", "token", "apikey", "accesscode", "password",
+                     "secret", "serial", "stream", "snapshot", "mqtt", "relay"]
+        var found: [String] = []
+        func walk(_ value: JSONValue, _ path: String) {
+            switch value {
+            case .object(let fields):
+                for (key, inner) in fields {
+                    let k = key.lowercased()
+                    if whole.contains(k) || hints.contains(where: k.contains) {
+                        if inner != .null { found.append(path + "." + key) }
+                    } else {
+                        walk(inner, path + "." + key)
+                    }
+                }
+            case .array(let items):
+                for item in items { walk(item, path + "[]") }
+            default: break
+            }
+        }
+        if case .array(let machines)? = root["machines"] {
+            for (i, machine) in machines.enumerated() { walk(machine, "machines[\(i)]") }
+        }
+        return found.sorted()
+    }
+
     static func synthesize(models count: Int = 10_000) -> [String: JSONValue] {
         var rows: [JSONValue] = []
         rows.reserveCapacity(count)
@@ -130,11 +160,32 @@ func ms(_ d: Duration) -> Double {
 @MainActor
 func withPerfBook(_ root: [String: JSONValue],
                   _ body: (Shop, URL) async throws -> Void) async throws {
+    // A HARNESS BOOK REACHES NOTHING (Dec 4). A perf run on a copy of a real
+    // book once kept the printers' addresses and polled them while the
+    // owner's own app was running. A book that still says how to reach a
+    // printer or a camera is refused before it is opened.
+    let reachable = PerfBook.reachableMachineFields(root)
+    guard reachable.isEmpty else {
+        Issue.record("refused: the perf book still says how to reach a machine: \(reachable)")
+        return
+    }
     let support = try PerfBook.install(root)
     // Never into this Mac's own Spotlight from a test.
     let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
     UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
     let shop = Shop()
+    // Never a real wake that would call the real senders (#2926 read, 5):
+    // a test that wants the wakes records them itself.
+    shop.owedWakeScheduler = { _, _ in }
+    // And nothing started by the load reaches outside the process: no
+    // printer, camera, publisher, watcher, cloud key or backup.
+    shop.reachesOutOnLoad = false
+    // Nor the login Keychain, whatever asks (`Secrets.keySource`: a test
+    // that reaches it puts a dialog on the owner's screen).
+    let keySource = Secrets.keySource, keyMaker = Secrets.keyMaker
+    Secrets.keySource = { _ in nil }
+    Secrets.keyMaker = { _ in nil }
+    defer { Secrets.keySource = keySource; Secrets.keyMaker = keyMaker }
     do {
         await shop.load(.store(.shipped))
         try await body(shop, StoreReader.Build.shipped.storeURL)

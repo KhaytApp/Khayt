@@ -41,6 +41,9 @@ public enum CashFlow {
         /// shows, and adding an unplaceable figure to them would make the
         /// columns disagree with the total printed under them.
         public let undated: Double
+        /// Refunds of money paid after a void recorded with no day: money out
+        /// no month can hold, counted apart as `undated` is (#2960).
+        public var undatedOut: Double = 0
     }
 
     public struct Report: Sendable, Equatable {
@@ -51,6 +54,36 @@ public enum CashFlow {
     static func num(_ value: JSONValue?) -> Double {
         let n = JSSemantics.number(value)
         return n.isFinite ? n : 0
+    }
+
+    /// `KhaytOrderPayment.paidBeforeVoidOf`, in the job's own currency: what
+    /// was paid when the invoice was voided (`paidAtVoid`), or on an older
+    /// record what was paid less what came in after the void. Used when the
+    /// host hands no converted figure (`beforeIn`); the engine always does.
+    static func paidBeforeVoid(_ o: [String: JSONValue]) -> Double {
+        guard JSSemantics.truthy(o["voidedAt"]) || JSSemantics.truthy(o["creditedAt"]) else { return 0 }
+        let cents = { (v: Double) in (v * 100).rounded() / 100 }
+        if let at = o["paidAtVoid"], at != .null { return max(0, cents(num(at))) }
+        var after = 0.0
+        if case .object(let pav)? = o["paidAfterVoid"] { after = num(pav["amount"]) }
+        return max(0, cents(num(o["paidAmount"]) - after))
+    }
+
+    /// `KhaytOrderPayment.overpaidReceipts`: the receipts of money received
+    /// above the bill that count, one per key, in the order written. A receipt
+    /// written twice (two devices, one payment) counts once; one with no key
+    /// always counts.
+    public static func overpaidReceipts(_ o: [String: JSONValue]) -> [[String: JSONValue]] {
+        guard case .object(let op)? = o["overpaid"], case .array(let list)? = op["receipts"] else { return [] }
+        var out: [[String: JSONValue]] = [], seen = Set<String>()
+        for case .object(let r) in list {
+            guard num(r["amount"]) > 0 else { continue }
+            let key: String = { switch r["key"] { case .none, .null?: return ""; default: return JSSemantics.text(r["key"]) } }()
+            if !key.isEmpty, seen.contains(key) { continue }
+            if !key.isEmpty { seen.insert(key) }
+            out.append(r)
+        }
+        return out
     }
 
     /// The `YYYY-MM` a stored date falls in — the first seven UTF-16 units of
@@ -93,6 +126,11 @@ public enum CashFlow {
     /// and every untaxed shop.
     public static func report(orders: [JSONValue], revenues: [Double],
                               billed: [Double]? = nil,
+                              receiptsIn: [[Double]]? = nil,
+                              refundsOut: [[Double]]? = nil,
+                              beforeIn: [Double]? = nil,
+                              overpaidIn: [[Double]]? = nil,
+                              overpaidOut: [[Double]]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
                               countsForBusiness: (JSONValue) -> Bool = {
@@ -108,6 +146,93 @@ public enum CashFlow {
         // is the one thing that must not happen: a shop paid thirty times would
         // read "collected nothing" and believe it.
         var undated = 0.0
+        var undatedOut = 0.0
+
+        // MONEY RECEIVED AFTER A VOID (`paidAfterVoid`, #2960): real cash in,
+        // though owed back. The loop below skips a voided job and a credited
+        // one earns nothing, so it is counted here, in the month it came in,
+        // in the shop's currency (`receiptsIn`/`refundsOut`, the host's
+        // `toBase` per entry; the amount as stored when none is given) —
+        // lib/cash-flow.js, exactly.
+        func given(_ list: [[Double]]?, _ index: Int, _ k: Int) -> Double? {
+            guard let list, index < list.count, k < list[index].count, list[index][k].isFinite else { return nil }
+            return list[index][k]
+        }
+        for (index, order) in orders.enumerated() {
+            guard case .object(let o) = order, countsForBusiness(order) else { continue }
+            // MONEY PAID BEFORE THE VOID (Turki, Dec 4: owed back too) really
+            // was collected: cash in on the day it came in (`paidAtVoidAt`,
+            // kept by the void; on an older record `paidAt`, unless a receipt
+            // after the void has moved it). The main loop skips a voided job
+            // and nets a credited one to nothing, so without this a refund of
+            // it read as cash out of money that never came in. lib/cash-flow.js.
+            if JSSemantics.truthy(o["voidedAt"]) || JSSemantics.truthy(o["creditedAt"]) {
+                let before = (beforeIn.flatMap { index < $0.count && $0[index].isFinite ? $0[index] : nil })
+                    ?? paidBeforeVoid(o)
+                if before > 0 {
+                    var movedByReceipt = false
+                    if case .object(let p0)? = o["paidAfterVoid"], num(p0["amount"]) > 0 { movedByReceipt = true }
+                    let at: JSONValue? = JSSemantics.truthy(o["paidAtVoidAt"]) ? o["paidAtVoidAt"]
+                        : (movedByReceipt ? nil : o["paidAt"])
+                    if let at, JSSemantics.truthy(at) {
+                        let month = monthOf(at)
+                        if collected[month] != nil { collected[month]! += before }
+                    } else {
+                        undated += before
+                    }
+                }
+            }
+            // MONEY RECEIVED ABOVE THE BILL (`order.overpaid`, #3055): real cash
+            // in, owed back, on each receipt's day (one per key); each refund of
+            // it is money out on its day. Not in paidAmount, so the main loop
+            // never counts it. lib/cash-flow.js, exactly.
+            for (k, rc) in overpaidReceipts(o).enumerated() {
+                let base = given(overpaidIn, index, k) ?? num(rc["amount"])
+                guard base > 0 else { continue }
+                guard JSSemantics.truthy(rc["at"]) else { undated += base; continue }
+                let month = monthOf(rc["at"])
+                if collected[month] != nil { collected[month]! += base }
+            }
+            if case .object(let op)? = o["overpaid"], case .array(let refunds)? = op["refunds"] {
+                for (k, refund) in refunds.enumerated() {
+                    guard case .object(let rf) = refund else { continue }
+                    let base = given(overpaidOut, index, k) ?? num(rf["amount"])
+                    guard base > 0 else { continue }
+                    guard JSSemantics.truthy(rf["at"]) else { undatedOut += base; continue }
+                    let month = monthOf(rf["at"])
+                    if paidOut[month] != nil { paidOut[month]! += base }
+                }
+            }
+            guard case .object(let pav)? = o["paidAfterVoid"] else { continue }
+            // EACH RECEIPT in its own month; a record from before receipts is
+            // its one receipt ({ at, amount }).
+            let receipts: [JSONValue] = {
+                if case .array(let list)? = pav["receipts"] { return list }
+                guard num(pav["amount"]) > 0 else { return [] }
+                return [.object(["at": pav["at"] ?? .null, "amount": pav["amount"] ?? .null])]
+            }()
+            for (k, receipt) in receipts.enumerated() {
+                guard case .object(let rc) = receipt else { continue }
+                let base = given(receiptsIn, index, k) ?? num(rc["amount"])
+                guard base > 0 else { continue }
+                guard JSSemantics.truthy(rc["at"]) else { undated += base; continue }
+                let month = monthOf(rc["at"])
+                if collected[month] != nil { collected[month]! += base }
+            }
+            // Each refund the shop recorded of it is money OUT, in its own
+            // month; an undated one is counted apart (`undatedOut`). One
+            // CARRIED onto the job's new invoice is a transfer: neither.
+            if case .array(let refunds)? = pav["refunds"] {
+                for (k, refund) in refunds.enumerated() {
+                    guard case .object(let rf) = refund, rf["kind"] != .string("carried") else { continue }
+                    let base = given(refundsOut, index, k) ?? num(rf["amount"])
+                    guard base > 0 else { continue }
+                    guard JSSemantics.truthy(rf["at"]) else { undatedOut += base; continue }
+                    let month = monthOf(rf["at"])
+                    if paidOut[month] != nil { paidOut[month]! += base }
+                }
+            }
+        }
 
         for (index, order) in orders.enumerated() {
             guard JSSemantics.truthy(order), case .object(let o) = order,
@@ -158,6 +283,27 @@ public enum CashFlow {
             paidOut: rows.reduce(0) { $0 + $1.paidOut },
             net: rows.reduce(0) { $0 + $1.net },
             anyMovement: rows.contains { $0.collected != 0 || $0.paidOut != 0 },
-            undated: undated))
+            undated: undated, undatedOut: undatedOut))
+    }
+}
+
+/// `undatedOut` arrived with #2960, so a report written before it (a cached
+/// one, the JS rule's, a test's fixture) has no such key. The synthesized
+/// decoder requires every stored property even when it has a default, so
+/// this one reads it if present and otherwise takes 0 — an older payload
+/// never fails to decode. In an extension, so the memberwise init stays.
+extension KhaytEngine.CashFlow.Totals {
+    private enum CodingKeys: String, CodingKey {
+        case collected, paidOut, net, anyMovement, undated, undatedOut
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(collected: try c.decode(Double.self, forKey: .collected),
+                  paidOut: try c.decode(Double.self, forKey: .paidOut),
+                  net: try c.decode(Double.self, forKey: .net),
+                  anyMovement: try c.decode(Bool.self, forKey: .anyMovement),
+                  undated: try c.decode(Double.self, forKey: .undated),
+                  undatedOut: try c.decodeIfPresent(Double.self, forKey: .undatedOut) ?? 0)
     }
 }

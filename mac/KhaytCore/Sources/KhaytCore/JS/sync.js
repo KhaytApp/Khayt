@@ -203,6 +203,9 @@
         // merge had just established about each record.
         const was = prior && prior.get(key);
         const e = { fp: fingerprint(rec, coll), rev: revOf(rec) };
+        // `at`: the record's updatedAt as loaded, the PARENT's time for the next edit (an editor
+        // may overwrite updatedAt before stampChanges runs; see nextUpdatedAt).
+        if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
         if (was && typeof was.syncedRev === 'number') e.syncedRev = was.syncedRev;
         idx.set(key, e);
       }
@@ -276,7 +279,24 @@
     const key = coll + ':' + rec.id;
     const e = idx.get(key) || { fp: fingerprint(rec, coll), rev: revOf(rec) };
     e.syncedRev = revOf(rec);
+    if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;   // the copy now held: the next edit's parent
     idx.set(key, e);
+  }
+
+  /**
+   * A record the tie-break STAMPED (below): the change index learns its new content and rev, so the
+   * next stampChanges sees no change (it would otherwise compare with the content held BEFORE the
+   * merge and bump the rev a second time). `syncedRev` is the baseline a later overwrite is judged
+   * against (remote_over_local_edit): the stamped rev when the incoming copy won (nothing of ours
+   * is in it, so overwriting it loses nothing), the incoming rev when ours won (our edit is in it
+   * and not yet sent, so overwriting it IS a loss worth reporting).
+   */
+  function noteStamped(coll, rec, syncedRev, scope) {
+    const idx = indexFor(scope);
+    if (!idx || !rec || typeof rec.id !== 'string') return;
+    const e = { fp: fingerprint(rec, coll), rev: revOf(rec), syncedRev };
+    if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
+    idx.set(coll + ':' + rec.id, e);
   }
 
   /**
@@ -299,6 +319,47 @@
   }
 
   /**
+   * The updatedAt an edit stamps (design C of the tie stamp, Dec 2026): `now`, unless the copy
+   * it was made from says a later time (or the same), and then one millisecond after that. So an
+   * edit is LATER than its parent whatever this device's clock says, and a device whose clock
+   * runs behind no longer loses an equal-rev tie to the very copy it edited (the tie-break
+   * compares updatedAt as strings).
+   *
+   * `prev` counts only in the EXACT toISOString form (UTC, milliseconds, Z): the form every app
+   * writes (Swift's StoreWriter.iso too), and the only one whose string order is its time order,
+   * which is what the tie-break compares. Anything else (no Z, which Date.parse reads as LOCAL
+   * time; an offset; no milliseconds; "2099"; a number) is ignored, and the edit stamps now.
+   *
+   * CAPPED at UPDATED_AT_AHEAD_MS (24 h): a parent stamped further ahead than that came from a
+   * broken clock, and carrying it would drag every later edit (and the readers that take
+   * updatedAt as a date) to that year. Then the edit stamps now, as before this rule, and the
+   * record heals on that edit. What that gives up: a device more than 24 h BEHIND still loses an
+   * equal-rev tie to its own parent, as before, and the loss is reported as a conflict.
+   * Any result that is not a finite time also stamps now. Pure; the answer is toISOString form.
+   */
+  const ISO_MS_Z = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  const UPDATED_AT_AHEAD_MS = 24 * 3600 * 1000;
+  /** The later of two updatedAt values for the index's `at`: an exact ISO form beats any other, and
+   *  two exact forms compare as strings (= as times); undefined when neither is a string. */
+  function laterAt(a, b) {
+    const okA = typeof a === 'string' && ISO_MS_Z.test(a), okB = typeof b === 'string' && ISO_MS_Z.test(b);
+    if (okA && okB) return a > b ? a : b;
+    if (okA) return a;
+    if (okB) return b;
+    return typeof b === 'string' ? b : (typeof a === 'string' ? a : undefined);
+  }
+  function nextUpdatedAt(prev, now) {
+    const n = Date.parse(now);
+    if (!Number.isFinite(n)) return now;
+    const nowIso = new Date(n).toISOString();
+    if (typeof prev !== 'string' || !ISO_MS_Z.test(prev)) return nowIso;
+    const p = Date.parse(prev);
+    if (!Number.isFinite(p) || p < n || p > n + UPDATED_AT_AHEAD_MS) return nowIso;
+    const d = new Date(p + 1);
+    return Number.isFinite(d.getTime()) ? d.toISOString() : nowIso;
+  }
+
+  /**
    * Stamp content changes at save time. Mutates records in place: new/changed
    * records get a bumped `rev` + fresh `updatedAt`; disappeared records become
    * tombstones (pushed into snapshot.tombstones when present). Returns a summary
@@ -317,19 +378,30 @@
         const key = coll + ':' + rec.id;
         const fp = fingerprint(rec, coll);
         const prev = lastIndex.get(key);
+        let stampedNow = false;
         if (prev === undefined) {
           rec.rev = (typeof rec.rev === 'number' ? rec.rev : 0) + 1;
-          rec.updatedAt = now;
+          rec.updatedAt = nextUpdatedAt(rec.updatedAt, now);
+          stampedNow = true;
           summary.created.push({ collection: coll, id: rec.id });
         } else if (prev.fp !== fp) {
           rec.rev = (typeof rec.rev === 'number' ? rec.rev : 0) + 1;
-          rec.updatedAt = now;
+          // The parent's time as the index last saw it, not the edited record's: some editors
+          // write updatedAt themselves before this runs, and that would hide the parent's.
+          rec.updatedAt = nextUpdatedAt(typeof prev.at === 'string' ? prev.at : rec.updatedAt, now);
+          stampedNow = true;
           summary.changed.push({ collection: coll, id: rec.id });
         }
         // Carry the synced baseline across the rebuild. stampChanges runs on EVERY
         // save, so dropping it here would erase the baseline the moment the shop
         // made the very local edit we want to be able to report as lost.
         const e = { fp, rev: revOf(rec) }; // fp excludes reserved fields — stable post-stamp
+        // `at`: the time this save stamped; for a record it left alone, the LATER of what the index
+        // held and what the record says, so an editor that writes a slow time without changing
+        // the content cannot lower the next edit's parent time (exact ISO forms compare as times).
+        if (stampedNow) e.at = rec.updatedAt;
+        else e.at = laterAt(prev && prev.at, rec.updatedAt);
+        if (e.at === undefined) delete e.at;
         if (prev && typeof prev.syncedRev === 'number') e.syncedRev = prev.syncedRev;
         next.set(key, e);
       }
@@ -527,6 +599,352 @@
     return rec.id + '~' + originOf(rec).toString(36);
   }
 
+  /**
+   * WHICH OF A PHONE'S WHOLE-RECORD WRITES ARE STALE (Dev Hub, Dec 4; the reference rule).
+   *
+   * The phone puts `baseRev` on each delta of a record it edited: the record's rev when it pulled
+   * (ios BookReader.annotated). If the book has moved on since (a payment recorded on the computer
+   * between the phone's pull and its write), applying the phone's whole record would undo it:
+   * equal revs settle by updatedAt, and a phone clock running ahead wins. So a write whose
+   * baseRev is not the record's rev NOW is stale, and the route refuses the WHOLE batch
+   * (409 { error: 'stale', stale: [...] }, nothing applied) for the phone to pull and redo.
+   *
+   * Pure: reads, never writes. Returns [{ collection, id, baseRev, rev }]: the deltas first, then
+   * the tombstones, each in payload order.
+   *   - a delta with no (or a null) baseRev: never stale;
+   *   - the record is in the book: stale when its rev (revOf: a positive number, else 0) is not
+   *     baseRev (a number or numeric string; anything else is stale and echoed as null);
+   *   - the record is NOT in the book (deleted since the pull, tombstoned or not): stale, rev null;
+   *   - a TOMBSTONE whose baseRev is not the record's rev now: stale (its own `rev` is not read);
+   *     a record already gone, or a tombstone with no (or a null) baseRev, is not.
+   * The first row with an id is the record, as applyDeltas finds it.
+   *
+   * The desktop routes no whole-record phone writes (its phones use the field routes,
+   * lib/lan-rest.js); this is the rule the Mac's foldFromPhone implements in Swift and proves
+   * against test/fixtures/sync-baserev-vectors.json (generated from here: scripts/
+   * write-sync-baserev-vectors.js).
+   */
+  function staleDeltas(snapshot, payload) {
+    const out = [];
+    // baseRev as the phone sent it: a number, or a numeric string. Anything else is unknowable.
+    const base = (v) => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null; };
+    const current = (coll, id) => {
+      const arr = snapshot && Array.isArray(snapshot[coll]) ? snapshot[coll] : [];
+      return arr.find((r) => r && r.id === id) || null;   // the FIRST row with that id, as applyDeltas finds it
+    };
+    for (const d of (payload && Array.isArray(payload.deltas) ? payload.deltas : [])) {
+      if (!d || d.baseRev === undefined || d.baseRev === null) continue;
+      const coll = d.collection;
+      const id = d.record && typeof d.record.id === 'string' ? d.record.id : null;
+      if (!coll || !id) continue;
+      const baseRev = base(d.baseRev);
+      const cur = current(coll, id);
+      if (!cur) { out.push({ collection: coll, id, baseRev, rev: null }); continue; }
+      const rev = revOf(cur);                                // the book side, as everywhere: "7", negative, missing → 0
+      if (baseRev === null || rev !== baseRev) out.push({ collection: coll, id, baseRev, rev });
+    }
+    // DELETES (#3014 read): applyDeltas lets a tombstone win unconditionally, so a phone's delete
+    // made at rev 7 would remove a job the computer has since paid to rev 8. The phone puts
+    // `baseRev` on each tombstone (the rev it held, else the rev it deleted from; iPhone #3013),
+    // the same field as on a delta; THAT is checked, never the tombstone's own `rev`. A tombstone
+    // with no baseRev (an older phone) is never stale. A record already gone is not stale either:
+    // the delete agrees with the book.
+    for (const t of (payload && Array.isArray(payload.tombstones) ? payload.tombstones : [])) {
+      if (!t || !t.collection || typeof t.id !== 'string') continue;
+      if (t.baseRev === undefined || t.baseRev === null) continue;
+      const baseRev = base(t.baseRev);
+      const cur = current(t.collection, t.id);
+      if (!cur) continue;
+      const rev = revOf(cur);
+      if (baseRev === null || rev !== baseRev) out.push({ collection: t.collection, id: t.id, baseRev, rev });
+    }
+    return out;
+  }
+
+
+  /* ── STALE AND FILED ON PULL: THE BOOK'S AUTHORITY KEEPS ITS COPY (#88) ─────────────────────
+   *
+   * ~/Khayt-proposals/sync-stale-on-pull.md, with Dev Hub's review, the filed-period amendment,
+   * Amendment 3 and the #3085 Fable review (Dec 6). The cloud pull folds other devices' changes by
+   * rev. On the device that HOLDS the shop's book (the authority), two kinds must not win:
+   *   - STALE: a payload saying `handlesStale: true` carries the rev each record had when its device
+   *     pulled (`baseRev`); the authority's record has moved since. staleDeltas' test, against the
+   *     book as it was BEFORE this pull.
+   *   - FILED: an expense added, changed (its RAW stored date, amount, VAT, category or deleted flag)
+   *     or deleted where the OLD or NEW date is in a VAT return already filed. A date that is not a
+   *     readable day, in a shop that has filed returns, is `bad_date`: never "not filed".
+   * Both return nothing unless `opts.authority === true`: a follower folds exactly as before.
+   *
+   * What is never judged (Fable review): a name that is not a record collection (settings,
+   * tombstones, constructor: isRecordCollection), a LEDGER (`opts.appendOnly`, the list the merge
+   * uses: cloud-inbox APPEND_ONLY), a job whose incoming copy is ANOTHER job sharing the id (it is
+   * filed beside, under a collision id; nothing here was replaced), and a rev that is not a whole
+   * number below 2^53 on either side (no bump can be computed on it; the fold decides as today).
+   *
+   * IDEMPOTENT: a change the authority already answered judges as nothing. An incoming rev BELOW
+   * the authority's is never flagged (rev-wins drops it on every device, as any older copy; it is
+   * also what a replayed, already-answered change looks like), and a change to a record the
+   * authority has deleted at a rev at or above the incoming one is answered already.
+   *
+   * One entry per key: the incoming change of the highest rev; at an equal rev a tombstone, then the
+   * greater fingerprint, so the result never depends on payload order.
+   */
+  const keyOfPull = (coll, id) => coll + '\u0000' + id;
+  function firstById(snapshot, coll, id) {
+    const arr = snapshot && Array.isArray(snapshot[coll]) ? snapshot[coll] : [];
+    return arr.find((r) => r && r.id === id) || null;
+  }
+  /** A rev the bump can be computed on: a whole number, 0 to 2^53 - 1. Anything else: null. */
+  function safeRev(v) {
+    const n = v === undefined || v === null ? 0 : v;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  }
+  function tombRevOf(snapshot, coll, id) {
+    let top = null;
+    for (const t of (snapshot && Array.isArray(snapshot.tombstones) ? snapshot.tombstones : [])) {
+      if (t && t.collection === coll && t.id === id) top = Math.max(top === null ? 0 : top, revOf(t));
+    }
+    return top;
+  }
+  const incomingFp = (e) => (e.incoming.kind === 'tombstone' ? '' : fingerprint(e.incoming.record, e.collection));
+  /** Keep, per key, the highest incoming rev; at an equal rev a tombstone, then the greater fingerprint. */
+  function keepHighest(map, entry) {
+    const k = keyOfPull(entry.collection, entry.id);
+    const was = map.get(k);
+    if (!was) { map.set(k, entry); return; }
+    if (entry.incomingRev !== was.incomingRev) { if (entry.incomingRev > was.incomingRev) map.set(k, entry); return; }
+    const et = entry.incoming.kind === 'tombstone', wt = was.incoming.kind === 'tombstone';
+    if (et !== wt) { if (et) map.set(k, entry); return; }
+    if (!et && incomingFp(entry) > incomingFp(was)) map.set(k, entry);
+  }
+  const sortedPull = (map) => Array.from(map.values())
+    .sort((a, b) => (a.collection < b.collection ? -1 : a.collection > b.collection ? 1 : (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+
+  /** May this incoming change be judged at all (see the block above)? */
+  function judgeable(local, coll, id, incomingRec, incomingRev, appendOnly) {
+    if (!isRecordCollection(local || {}, coll) || appendOnly.has(coll) || typeof id !== 'string') return false;
+    if (safeRev(incomingRev) === null) return false;
+    const cur = firstById(local, coll, id);
+    if (cur) {
+      if (safeRev(cur.rev) === null) return false;
+      // An older EDIT, or one already answered. Never a delete: a tombstone wins whatever its rev, so
+      // a delete at a lower rev still takes the record, and its loss is still recorded (delete_stood).
+      if (incomingRec && incomingRev < revOf(cur)) return false;
+      if (incomingRec && ORIGIN_KEYED.has(coll) && differentOrigin(cur, incomingRec)) return false;
+    } else {
+      const tr = tombRevOf(local, coll, id);
+      if (tr !== null && tr >= incomingRev) return false;                  // deleted here at or above it
+    }
+    if (incomingRec && typeof incomingRec.collidedId === 'string') return false;
+    return true;
+  }
+  const appendOnlyOf = (opts) => new Set(Array.isArray(opts && opts.appendOnly) ? opts.appendOnly : []);
+
+  /**
+   * → [{ collection, id, baseRev, rev, incomingRev, incoming: { kind: 'delta', record } |
+   *   { kind: 'tombstone', tombstone } }], sorted by collection then id. `rev` is the authority's
+   * record's rev before the pull (null when it is gone); `baseRev` as staleDeltas echoes it.
+   */
+  function staleOnPull(local, payloads, opts) {
+    if (!opts || opts.authority !== true) return [];
+    const appendOnly = appendOnlyOf(opts);
+    const found = new Map();
+    for (const p of (Array.isArray(payloads) ? payloads : [])) {
+      if (!p || p.handlesStale !== true) continue;           // a pusher older than #3053: untouched
+      for (const d of (Array.isArray(p.deltas) ? p.deltas : [])) {
+        if (!d || !d.record || !judgeable(local, d.collection, d.record.id, d.record, d.record.rev === undefined ? 0 : d.record.rev, appendOnly)) continue;
+        const s = staleDeltas(local, { deltas: [d] })[0];
+        if (s) keepHighest(found, { ...s, incomingRev: revOf(d.record), incoming: { kind: 'delta', record: d.record } });
+      }
+      for (const t of (Array.isArray(p.tombstones) ? p.tombstones : [])) {
+        if (!t || !judgeable(local, t.collection, t.id, null, t.rev === undefined ? 0 : t.rev, appendOnly)) continue;
+        const s = staleDeltas(local, { tombstones: [t] })[0];
+        if (s) keepHighest(found, { ...s, incomingRev: revOf(t), incoming: { kind: 'tombstone', tombstone: t } });
+      }
+    }
+    return sortedPull(found);
+  }
+
+  /** lib/expense-book.js, where it is loaded (the window's global, or required in Node). */
+  function expenseBookModule() {
+    if (global.KhaytExpenseBook && typeof global.KhaytExpenseBook.heldByFiled === 'function') return global.KhaytExpenseBook;
+    if (typeof require === 'function') { try { return require('./expense-book.js'); } catch (e) { return null; } }
+    return null;
+  }
+  /** A stored category as the filed return reads it: missing, blank and `other` are one bucket. */
+  function rawCategory(EB, v) {
+    if (v === undefined || v === null || v === '') return 'other';
+    const n = typeof v === 'string' ? EB.normaliseCategory(v) : v;
+    return n === '' ? 'other' : n;
+  }
+  /** Absent is absent (undefined and null alike); anything else must be the same value AND type. */
+  const sameRaw = (a, b) => ((a === undefined || a === null) ? (b === undefined || b === null) : a === b);
+  /** Do two stored expenses differ in what a filed VAT return holds? Raw values, never a form merge. */
+  function moneyMovedRaw(EB, a, b) {
+    return !sameRaw(a.date, b.date) || !sameRaw(a.amount, b.amount) || !sameRaw(a.vatAmount, b.vatAmount)
+      || rawCategory(EB, a.category) !== rawCategory(EB, b.category) || !!a.deleted !== !!b.deleted;
+  }
+
+  /**
+   * → [{ collection: 'expenses', id, reason: 'filed_period' | 'bad_date', period?, rev, incomingRev,
+   * incoming }], as staleOnPull. Authority only; and nothing when the authority cannot read which
+   * returns are filed (no settings, no lib/vat-periods.js, or settings lost: settingsLostAt), since
+   * it would then bump its own copies over every device's on a guess. No handlesStale gate: a pull
+   * answers nobody, and an older pusher simply takes the authority's copy back on its next pull.
+   *   - a NEW expense (none in the book) dated in a filed return;
+   *   - a CHANGED one whose old or new date is in a filed return, when its raw money fields moved;
+   *   - a DELETED one whose date is in a filed return.
+   * Where the shop HAS filed returns, a date that is not a readable YYYY-MM-DD day (a number, an
+   * instant the raw read does not place, nothing at all on a new expense) is `bad_date`: where it
+   * belongs cannot be told, so it is never taken as "not filed".
+   */
+  function filedOnPull(local, payloads, opts) {
+    const o = opts || {};
+    if (o.authority !== true) return [];
+    const settings = o.settings;
+    const EB = expenseBookModule();
+    if (!EB || !settings || typeof settings !== 'object' || settings.settingsLostAt) return [];
+    if (!isRecordCollection(local || {}, 'expenses') || appendOnlyOf(o).has('expenses')) return [];
+    const anyFiled = typeof EB.hasFiledPeriods === 'function' ? EB.hasFiledPeriods(settings) : false;
+    // A filed mark, BAD when the shop has filed returns and the date cannot be placed, or null.
+    const BAD = { bad: true };
+    const placeOf = (raw, required) => {
+      if (typeof raw === 'string') {
+        const mark = EB.heldByFiled(settings, raw);
+        if (mark) return mark;
+        return (anyFiled && raw !== '' && !EB.isExpenseDay(raw)) ? BAD : null;
+      }
+      if (raw === undefined || raw === null) return (anyFiled && required) ? BAD : null;
+      return anyFiled ? BAD : null;                       // a number, an object: not a day
+    };
+    const found = new Map();
+    const flag = (id, mark, cur, incomingRev, incoming) => keepHighest(found, Object.assign({
+      collection: 'expenses', id, rev: cur ? revOf(cur) : null, incomingRev, incoming,
+    }, mark === BAD ? { reason: 'bad_date' } : { reason: 'filed_period', period: mark.period }));
+    const ao = appendOnlyOf(o);
+    for (const p of (Array.isArray(payloads) ? payloads : [])) {
+      if (!p) continue;
+      for (const d of (Array.isArray(p.deltas) ? p.deltas : [])) {
+        if (!d || d.collection !== 'expenses' || !d.record || typeof d.record.id !== 'string') continue;
+        if (!judgeable(local, 'expenses', d.record.id, d.record, d.record.rev === undefined ? 0 : d.record.rev, ao)) continue;
+        const cur = firstById(local, 'expenses', d.record.id);
+        if (!cur) {
+          const mark = placeOf(d.record.date, true);
+          if (mark) flag(d.record.id, mark, null, revOf(d.record), { kind: 'delta', record: d.record });
+          continue;
+        }
+        if (!moneyMovedRaw(EB, cur, d.record)) continue;
+        const was = placeOf(cur.date, false);
+        const mark = (was && was !== BAD) ? was : (placeOf(d.record.date, false) || was);
+        if (mark) flag(d.record.id, mark, cur, revOf(d.record), { kind: 'delta', record: d.record });
+      }
+      for (const t of (Array.isArray(p.tombstones) ? p.tombstones : [])) {
+        if (!t || t.collection !== 'expenses' || typeof t.id !== 'string') continue;
+        if (!judgeable(local, 'expenses', t.id, null, t.rev === undefined ? 0 : t.rev, ao)) continue;
+        const cur = firstById(local, 'expenses', t.id);
+        const mark = cur && placeOf(cur.date, false);
+        if (mark) flag(t.id, mark, cur, revOf(t), { kind: 'tombstone', tombstone: t });
+      }
+    }
+    return sortedPull(found);
+  }
+
+  /**
+   * KEEP THE AUTHORITY'S COPY, after the pull's fold. `before`: the book before the pull; `after`:
+   * the same book with the pull folded in (MUTATED here); `flagged`: staleOnPull's and filedOnPull's
+   * lists together. Per key (a filed or bad_date reason over a stale one when both name it):
+   *   - a TOMBSTONE for the key, here before the pull or arriving in it, always wins: the delete
+   *     stands everywhere (a tombstone elsewhere refuses any re-add, whatever its rev). When the
+   *     authority had the record it keeps it whole as a loss (`delete_stood`, `record`) for the owner
+   *     to add again; the key is not in `replaced`. Lifting a tombstone from a payload waits until a
+   *     receiver can verify the payload came from the server-recorded bookAuthority.
+   *   - the authority had the record, and the change is an EDIT: its own copy goes back, re-stamped
+   *     `rev = max(local, incoming) + 1` (the incoming rev is at or above its own: judgeable) and
+   *     `updatedAt = nextUpdatedAt(its own, now)`. Its own copy keeps its own secrets.
+   *   - the authority did not have it (deleted here, or a new expense into a filed return): the
+   *     record is removed and a tombstone written at `max(any tombstone, incoming) + 1`.
+   * → { losses: [{ kind: 'replaced', collection, id, reason, period?, incomingRev, incoming } |
+   *   { kind: 'delete_stood', ..., record }], replaced: [{ collection, id, rev }] (the incoming revs
+   *   beaten, for the authority's next push to carry; a pushing device DISPLAYS them only, never acts
+   *   on them: nothing authenticates them yet) }.
+   */
+  function keepOnPull(before, after, flagged, opts) {
+    const now = (opts && opts.now) || nowIso();
+    const byKey = new Map();
+    const rank = (r) => (r === 'filed_period' ? 2 : r === 'bad_date' ? 1 : 0);
+    for (const f of (Array.isArray(flagged) ? flagged : [])) {
+      if (!f || typeof f.id !== 'string' || !isRecordCollection(before || {}, f.collection) || !isRecordCollection(after || {}, f.collection)) continue;
+      if (!f.incoming || (f.incoming.kind !== 'delta' && f.incoming.kind !== 'tombstone') || safeRev(f.incomingRev) === null) continue;
+      const reason = (f.reason === 'filed_period' || f.reason === 'bad_date') ? f.reason : 'stale';
+      const entry = { ...f, reason };
+      const k = keyOfPull(f.collection, f.id);
+      const was = byKey.get(k);
+      if (!was) { byKey.set(k, entry); continue; }
+      const m = new Map(); m.set(k, was); keepHighest(m, entry);
+      const pick = m.get(k);
+      const top = rank(was.reason) >= rank(reason) ? was : entry;
+      byKey.set(k, { ...pick, reason: top.reason, period: top.period });
+    }
+    const out = { losses: [], replaced: [] };
+    if (!Array.isArray(after.tombstones)) after.tombstones = [];
+    for (const f of sortedPull(byKey)) {
+      const coll = f.collection, id = f.id;
+      const mine = firstById(before, coll, id);
+      const incRev = f.incomingRev;
+      if (!Array.isArray(after[coll])) after[coll] = [];
+      const arr = after[coll];
+      const tombBefore = tombRevOf(before, coll, id), tombAfter = tombRevOf(after, coll, id);
+      const tombed = f.incoming.kind === 'tombstone' || tombBefore !== null || tombAfter !== null;
+      const withPeriod = (loss) => { if (f.reason === 'filed_period' && f.period) loss.period = f.period; return loss; };
+      if (mine && tombed) {
+        // The delete stands (Amendment 3); the record is kept as a loss. When what was judged is an EDIT
+        // above the tombstone (a delete and a later stale edit in one pull), the tombstone goes above that
+        // edit too (review 2), so the delete reaches devices that took the edit, and a replay is answered.
+        const tombTop = Math.max(tombBefore === null ? 0 : tombBefore, tombAfter === null ? 0 : tombAfter);
+        if (f.incoming.kind === 'delta' && incRev >= tombTop) {
+          after.tombstones = after.tombstones.filter((t) => !(t && t.collection === coll && t.id === id));
+          after.tombstones.push({ id, collection: coll, rev: incRev + 1, deletedAt: now });
+          for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && arr[i].id === id) arr.splice(i, 1);
+        }
+        out.losses.push(withPeriod({ kind: 'delete_stood', collection: coll, id, reason: f.reason, incomingRev: incRev,
+          incoming: f.incoming, record: JSON.parse(JSON.stringify(mine)) }));
+        continue;
+      }
+      if (mine) {
+        const kept = JSON.parse(JSON.stringify(mine));
+        kept.rev = Math.max(revOf(mine), incRev) + 1;
+        kept.updatedAt = nextUpdatedAt(mine.updatedAt, now);
+        const at = arr.findIndex((r) => r && r.id === id);
+        if (at === -1) arr.push(kept); else arr[at] = kept;
+      } else {
+        for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && arr[i].id === id) arr.splice(i, 1);
+        const top = Math.max(tombBefore === null ? 0 : tombBefore, tombAfter === null ? 0 : tombAfter, incRev) + 1;
+        after.tombstones = after.tombstones.filter((t) => !(t && t.collection === coll && t.id === id));
+        after.tombstones.push({ id, collection: coll, rev: top, deletedAt: now });
+      }
+      out.losses.push(withPeriod({ kind: 'replaced', collection: coll, id, reason: f.reason, incomingRev: incRev, incoming: f.incoming }));
+      out.replaced.push({ collection: coll, id, rev: incRev });
+    }
+    return out;
+  }
+
+  /**
+   * THE PUSHING DEVICE'S NOTICE (Dev Hub review 3): "your change to X was replaced" only when an
+   * authority's payload names, in its `replaced` envelope, EXACTLY a rev this device pushed. A
+   * later edit on the authority (a higher rev, a different copy, no envelope) is never a notice.
+   * `pushed`: [{ collection, id, rev }] this device sent. → the matches, in pushed order.
+   */
+  function replacedNotices(pushed, payloads) {
+    const named = new Set();
+    for (const p of (Array.isArray(payloads) ? payloads : [])) {
+      for (const r of (p && Array.isArray(p.replaced) ? p.replaced : [])) {
+        if (r && r.collection && typeof r.id === 'string') named.add(keyOfPull(r.collection, r.id) + '\u0000' + revOf(r));
+      }
+    }
+    return (Array.isArray(pushed) ? pushed : [])
+      .filter((x) => x && named.has(keyOfPull(x.collection, x.id) + '\u0000' + revOf(x)));
+  }
+
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
     const appendOnly = new Set(opts.appendOnly || []);
@@ -535,6 +953,13 @@
     // the book without applying or removing a record, so a host that skips
     // saving a merge that changed nothing has to count them (cloud-sync.js).
     const result = { applied: 0, skipped: 0, removed: 0, recorded: 0, conflicts: [] };
+    // Settle equal-rev ties by stamping (see the tie branch). Off unless the host knows every
+    // device in the shop stamps; off, the result and the book are exactly what they were.
+    const stampTies = opts.stampTies === true;
+    // {"collection:id": rev}: what the host's retained server copy held, for records the index has no
+    // baseline for (see remote_over_local_edit). Absent: as before.
+    const baseRevs = opts && opts.baseRevs && typeof opts.baseRevs === 'object' ? opts.baseRevs : null;
+    if (stampTies) result.stamped = [];
 
     // Deletes this side already knows about. The tombstone rule below ("a delete
     // must not be undone by a stale delta re-adding the record") only ever
@@ -622,6 +1047,9 @@
             result.conflicts.push({
               collection: coll, id: incoming.id, kind: 'delete_over_edit',
               tombRev: revOf(tomb), localRev: revOf(incoming), discarded: incoming,
+              // The record discarded is the OTHER device's edit, refused by a delete made here
+              // (#3071 review f): not a record of this book removed.
+              discardedSide: 'incoming',
             });
           }
           result.skipped++;
@@ -646,7 +1074,13 @@
         // has moved past it, this record holds work the incoming version cannot
         // contain. Same outcome, but the discarded copy is handed to the host so
         // someone can be told. An unknown baseline says nothing: see syncedRevOf.
-        const base = syncedRevOf(coll, incoming.id, scope);
+        // The in-memory baseline, or, when this process has none (the first pull after a relaunch:
+        // the index is rebuilt by seedIndex from the book, which holds no syncedRev), the rev the
+        // host's own retained copy of the server held for it (opts.baseRevs: lib/cloud-backend.js
+        // pull, from its persisted server view). Without either, an unsent edit made before a
+        // quit was overwritten unreported (#3069-era audit, item 2).
+        let base = syncedRevOf(coll, incoming.id, scope);
+        if (base === null && baseRevs && typeof baseRevs[coll + ':' + incoming.id] === 'number') base = baseRevs[coll + ':' + incoming.id];
         if (base !== null && curRev > base && fingerprint(incoming, coll) !== fingerprint(arr[i], coll)) {
           result.conflicts.push({
             collection: coll, id: incoming.id, kind: 'remote_over_local_edit',
@@ -675,9 +1109,43 @@
           const takeIncoming = inT !== curT
             ? inT > curT
             : fingerprint(incoming, coll) > fingerprint(arr[i], coll);
-          if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope); }
+          const before = arr[i];   // this device's copy, kept for the report if the tie takes the other
+          if (stampTies) {
+            // SETTLING A TIE IS AN EDIT MADE ON TOP OF THE INCOMING COPY (opts.stampTies, Dec 2026).
+            // Whichever copy wins, the content this device now holds differs from one side's at
+            // the SAME rev, which is two holes: a phone that pulled that rev passes the baseRev
+            // check (staleDeltas) against content it never saw, and a copy that wins LOCALLY never
+            // leaves this device (the outbox sends only a higher rev), so the devices stay apart
+            // for good. So the kept copy gets rev = inRev + 1 and keeps the winner's updatedAt, on
+            // BOTH sides of the tie. Every device picks the same winner and stamps the same rev,
+            // so when two stamps meet it is a re-send (a skip); anyone else applies a stamp as an
+            // ordinary higher rev, never a tie, so it is never stamped again.
+            //
+            // GATED, default off (= the rule without it, byte for byte). A device on an older lib
+            // that wins a tie locally does not stamp and does not send, so a newer device's stamp
+            // at the rev it is about to edit at would strand that edit: a payment kept on one
+            // machine and later erased with nothing said. The host turns this on only when every
+            // device in the shop stamps (the cloud's `tieStamp` on the reply that brought the tie).
+            // Turning it OFF is not free either: a stamp still in the chain then meets devices that
+            // no longer stamp, so one that edited at that rev and wins the tie locally strands the
+            // edit the same way, until every device has pulled past the stamp. Low-probability (it
+            // takes an old client attaching, which is the mixed case anyway), and not closed here.
+            const kept = takeIncoming ? keepSecrets(arr[i], incoming) : arr[i];
+            const stamped = Object.assign({}, kept, { rev: inRev + 1 });
+            arr[i] = stamped; result.applied++;
+            noteStamped(coll, stamped, takeIncoming ? inRev + 1 : inRev, scope);
+            result.stamped.push({ collection: coll, id: incoming.id, rev: inRev + 1, baseRev: inRev, kept: takeIncoming ? 'incoming' : 'local' });
+          }
+          else if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope); }
           else { result.skipped++; }
-          result.conflicts.push({ collection: coll, id: incoming.id, rev: inRev, tookIncoming: takeIncoming });
+          // A tie that TOOK the incoming copy cost this device its own edit: say so, with the copy
+          // (kind tie_over_local_edit, `discarded`), like remote_over_local_edit. It used to carry
+          // no kind, so the reporters, which go by kind, said nothing (audit item 1). A tie this
+          // device won costs nothing here: the other device reports it when it takes this copy.
+          result.conflicts.push(takeIncoming
+            ? { collection: coll, id: incoming.id, rev: inRev, tookIncoming: true, kind: 'tie_over_local_edit',
+                localRev: inRev, incomingRev: inRev, discarded: before }
+            : { collection: coll, id: incoming.id, rev: inRev, tookIncoming: false });
         } else if (derivedWins(coll, incoming, arr[i])) {
           // The same content, read by a later reader (or, read alike, the one
           // every device picks): take it quietly. Not a conflict and not a
@@ -691,6 +1159,10 @@
 
     for (const t of (payload && payload.tombstones) || []) {
       if (!t || !t.collection || !t.id) continue;
+      // A tombstone names a list of records, never `settings` or a prototype key (audit item 5):
+      // the same guard the deltas above pass, or one could be recorded against, and splice, a
+      // collection that is not one.
+      if (typeof t.id !== 'string' || !isRecordCollection(snapshot, t.collection)) { result.skipped++; continue; }
 
       // Keep the tombstone, not just its effect.
       //
@@ -800,11 +1272,42 @@
    * @returns {{count:number, firstName:string}} count 0 means nothing to show.
    */
   function summarizeOverwrittenEdits(conflicts) {
-    const lost = (conflicts || []).filter((c) => c && c.kind === 'remote_over_local_edit');
+    const lost = (conflicts || []).filter((c) => c && (c.kind === 'remote_over_local_edit' || c.kind === 'tie_over_local_edit'));
     if (!lost.length) return { count: 0, firstName: '' };
     const r = lost[0].discarded || {};
     const firstName = String(r.project || r.name || r.title || lost[0].id || '').slice(0, 40);
     return { count: lost.length, firstName };
+  }
+
+  /**
+   * What a merge TOOK from this book, as named losses the host keeps (the Mac's
+   * SyncLosses file shape: { kind, collection, recordId, record, replacedBy }):
+   * an edit overwritten by a higher rev or by an equal-rev tie ('replaced', with
+   * what replaced it, read from `after`), and a local edit a delete removed
+   * ('removed'). `after`: the book once merged.
+   */
+  function lossesFromConflicts(conflicts, after) {
+    const now = new Map();
+    for (const coll of arrayCollections(after || {})) {
+      for (const r of after[coll]) if (r && typeof r.id === 'string') now.set(coll + ':' + r.id, r);
+    }
+    const out = [];
+    const seen = new Set();
+    for (const c of conflicts || []) {
+      if (!c || typeof c.collection !== 'string' || typeof c.id !== 'string' || !c.discarded) continue;
+      const key = c.collection + ':' + c.id;
+      if (seen.has(key)) continue;
+      if (c.kind === 'remote_over_local_edit' || c.kind === 'tie_over_local_edit') {
+        out.push({ kind: 'replaced', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: now.get(key) || null });
+      } else if (c.kind === 'delete_over_edit' && c.discardedSide === 'incoming' && !now.has(key)) {
+        // Another device's edit, refused because the record was deleted here (#3071 review f).
+        out.push({ kind: 'edit_refused', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: null });
+      } else if (c.kind === 'delete_over_edit' && !now.has(key)) {
+        out.push({ kind: 'removed', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: null });
+      } else continue;
+      seen.add(key);
+    }
+    return out;
   }
 
   /**
@@ -870,8 +1373,18 @@
     stampChanges,
     extractDeltas,
     applyDeltas,
+    staleDeltas,
+    staleOnPull,
+    filedOnPull,
+    keepOnPull,
+    replacedNotices,
+    nextUpdatedAt,
+    UPDATED_AT_AHEAD_MS,
+    // This lib can settle ties by stamping (applyDeltas opts.stampTies). A host announces it to the
+    // cloud (X-Tie-Stamp) from this fact, the way X-Delta-Capable follows the delta engine.
+    STAMPS_TIES: true,
     markSynced,
-    summarizeOverwrittenEdits,
+    summarizeOverwrittenEdits, lossesFromConflicts,
     syncedRevOf,
     summarizeDiscardedEdits,
     maxCursor,

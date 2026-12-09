@@ -89,8 +89,24 @@ enum DeviceKey {
     }
 
     static func canonical(method: String, target: String, time: Int, nonce: String, body: Data?) -> String {
-        let hash = SHA256.hash(data: body ?? Data()).map { String(format: "%02x", $0) }.joined()
-        return ["khayt-req-v1", method.uppercased(), target, String(time), nonce, hash].joined(separator: "\n")
+        ["khayt-req-v1", method.uppercased(), target, String(time), nonce, sha256Hex(body ?? Data())].joined(separator: "\n")
+    }
+
+    static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The body's hash in the request's head (#3103), the same name connector
+    /// uploads use (`LanServer+Connector.connectorHashHeader`). The Mac checks
+    /// the MAC at the head with it (the hash is already the signed string's
+    /// last line, so a changed header fails the MAC) and refuses a body whose
+    /// digest differs before reading it as JSON or a photo. Signed requests
+    /// with a body only; never a GET or an empty body.
+    static let contentHashHeader = "x-khayt-content-sha256"
+
+    static func contentHash(_ body: Data?) -> String? {
+        guard let body, !body.isEmpty else { return nil }
+        return sha256Hex(body)
     }
 
     static func mac(key: String, canonical: String) -> String? {

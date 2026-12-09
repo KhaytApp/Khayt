@@ -10,6 +10,7 @@ extension KhaytAPIError: LocalizedError {
         case .invalidURL: return L10n.tr("error.invalid_url")
         case .unauthorized: return L10n.tr("error.unauthorized")
         case .pinTooShort: return L10n.tr("pair.pin.too_short")
+        case .pairByNumberRequired: return L10n.tr("pair.by_number.title")
         case .server(let msg): return msg
         case .transport(let err): return err.localizedDescription
         }

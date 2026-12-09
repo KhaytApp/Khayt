@@ -161,6 +161,62 @@ struct ShopSetupTests {
         #expect(Shop.plainNumber(settings["vatRate"]) == 5)
     }
 
+    // MARK: - Tax: asked, not assumed (desktop #2958)
+
+    @Test("a Saudi shop that says it is VAT-registered gets ZATCA invoices and 15% VAT")
+    func saudiRegistered() async throws {
+        let engine = try KhaytEngine()
+        var root: [String: JSONValue] = ["settings": .object(["enableZatca": .bool(false)])]
+        var setup = ShopSetup()
+        setup.currency = "SAR"
+        setup.vatRegisteredSA = true
+        try await ShopSetup.apply(setup, to: &root, engine: engine, presetName: "Shop rates")
+        let s = Shop.settings(root)
+        #expect(s["enableZatca"] == .bool(true))
+        #expect(s["enableVat"] == .bool(true))
+        #expect(Shop.plainNumber(s["vatRate"]) == 15)
+    }
+
+    @Test("a Saudi shop that leaves it unticked gets no ZATCA — even on an older book read as on")
+    func saudiNotRegistered() async throws {
+        let engine = try KhaytEngine()
+        // No key: an older book, which both apps read as ZATCA on.
+        var root: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")])]
+        var setup = ShopSetup()
+        setup.currency = "SAR"
+        setup.vatRegisteredSA = false
+        #expect(setup.writesAnything(currentCurrency: "SAR", currentlyChargesVat: false, currentVatRate: 15,
+                                     currentlyZatca: true))
+        try await ShopSetup.apply(setup, to: &root, engine: engine, presetName: "Shop rates")
+        let s = Shop.settings(root)
+        #expect(s["enableZatca"] == .bool(false))
+        #expect(s["enableVat"] != .bool(true), "VAT was turned on for an unregistered shop")
+    }
+
+    @Test("a shop in another currency never keeps ZATCA; a new book needs no write to stay off")
+    func otherCurrencyNoZatca() async throws {
+        let engine = try KhaytEngine()
+        var older: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")])]
+        var setup = ShopSetup()
+        setup.currency = "AED"
+        setup.chargesVat = true
+        setup.vatRate = 5
+        try await ShopSetup.apply(setup, to: &older, engine: engine, presetName: "Shop rates")
+        #expect(Shop.settings(older)["enableZatca"] == .bool(false))
+        // Unticked on a new book (already off): nothing about ZATCA is written.
+        var fresh = ShopSetup()
+        fresh.currency = "SAR"
+        fresh.vatRegisteredSA = false
+        #expect(fresh.settingsForm(currentCurrency: "SAR", currentlyChargesVat: false, currentVatRate: 15,
+                                   currentlyZatca: false) == nil)
+    }
+
+    @Test("the setup's tax words are the desktop's, borrowed")
+    @MainActor func taxWordsBorrowed() {
+        #expect(Words.borrowed.contains("wiz.vat_registered"))
+        #expect(Words.borrowed.contains("wiz.vat_registered_desc"))
+    }
+
     @Test("the electricity tariff becomes the shop's own (settings.elecRate) — no preset is made")
     func electricityTariff() async throws {
         let engine = try KhaytEngine()
@@ -275,7 +331,11 @@ struct ShopSetupTests {
         let url = dir.appending(path: "Khayt/khayt-store.json")
 
         try Shop.startEmptyBook(at: url)
-        #expect(try Data(contentsOf: url) == Data("{}".utf8))
+        // ZATCA off, said out loud: a book with no key reads as an older one
+        // that was on, in both apps (desktop #2958).
+        #expect(try Data(contentsOf: url) == Data(#"{"settings":{"enableZatca":false}}"#.utf8))
+        let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+        #expect(!ShopSetup.zatcaReading(Shop.settings(root)), "a new Mac book is a ZATCA shop")
 
         // Never over a book that is there…
         try Data(#"{"machines":[{"id":"M1"}]}"#.utf8).write(to: url)

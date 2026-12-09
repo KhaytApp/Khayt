@@ -42,13 +42,36 @@ const SENTRY_DSN = process.env.SENTRY_DSN
   || 'https://7b05dbab160d7a1825f5b2fceab06122@o4511599597977600.ingest.de.sentry.io/4511599624126544';
 let sentry = null;
 const SentryConsent = require('./lib/main/sentry-consent.js');
+/*
+ * THE BOOK, READ ONCE BEFORE THE WINDOW (Dec 3 review, item 9: "startup reads the book
+ * synchronously twice", main.js:46,272). Two startup questions read khayt-store.json before
+ * hub:load-store does: is crash reporting opted in, and is the shop offline. Each read the
+ * whole file (up to 50 MB) and the offline one ran TWICE (Sentry's check and the outbound
+ * gate). Now the offline answer is worked out once and reused, and both questions read through
+ * an fs whose readFileSync keeps the book's text for as long as startup needs it, then lets it go.
+ */
+const STARTUP_BOOK = path.join(app.getPath('userData'), 'khayt-store.json');
+let _startupBookText = null;
+const startupFs = Object.assign(Object.create(fs), {
+  readFileSync(p, enc) {
+    if (p === STARTUP_BOOK && enc === 'utf8') {
+      if (_startupBookText === null) _startupBookText = fs.readFileSync(p, enc);
+      return _startupBookText;
+    }
+    return fs.readFileSync(p, enc);
+  },
+});
+const STARTUP_OFFLINE = (() => {
+  try {
+    return require('./lib/main/outbound-fetch.js').offlineAtStartup(startupFs, STARTUP_BOOK,
+      path.join(app.getPath('userData'), 'network-local.json'));
+  } catch (_) { return true; }
+})();
 if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
-    && SentryConsent.crashConsentAtStartup(require('fs'), require('path').join(app.getPath('userData'), 'khayt-store.json'))
+    && SentryConsent.crashConsentAtStartup(startupFs, STARTUP_BOOK)
     // And not while the shop (or this computer) makes no internet calls (P8):
     // read from disk here too, since the book is not in memory yet.
-    && !require('./lib/main/outbound-fetch.js').offlineAtStartup(require('fs'),
-      require('path').join(app.getPath('userData'), 'khayt-store.json'),
-      require('path').join(app.getPath('userData'), 'network-local.json'))) {
+    && !STARTUP_OFFLINE) {
   try {
     // outbound: crash-reports (started only with consent and online; beforeSend asks again)
     sentry = require('@sentry/electron/main');
@@ -107,6 +130,9 @@ if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
     });
   } catch (e) { console.error('Sentry init:', e && e.message); sentry = null; }
 }
+// Both startup questions are answered: the book's text is not kept (hub:load-store reads it
+// properly, with recovery, when the window asks).
+_startupBookText = null;
 
 const crypto = require('crypto');
 const QRCode = require('qrcode');
@@ -131,6 +157,7 @@ const SafeFilePath = require('./lib/safe-file-path');
 const { normalizeStoreSnapshot, STORE_VERSION } = require('./lib/store-validate');
 const upgradeBackup = require('./lib/upgrade-backup');
 const safeNames = require('./lib/safe-names');
+const { writePrivateSync } = require('./lib/private-file');
 const { createStoreIo, MAX_STORE_BYTES } = require('./lib/store-io');
 const webhookSend = require('./lib/webhook-send');
 const pluginSend = require('./lib/main/plugin-send');
@@ -269,7 +296,8 @@ const outboundGate = require('./lib/main/outbound-fetch.js').createOutboundGate(
   readInstallCountOff: () => readActiveCount().off === true,
   lookup: (host) => require('dns').promises.lookup(host, { all: true, verbatim: true }),
   // What the switch read as the app started, for the belt until the book loads.
-  startupOffline: (() => { try { return require('./lib/main/outbound-fetch.js').offlineAtStartup(fs, path.join(app.getPath('userData'), 'khayt-store.json'), path.join(app.getPath('userData'), 'network-local.json')); } catch (_) { return true; } })(),
+  // Worked out once at the top of this file, from the one startup read of the book.
+  startupOffline: STARTUP_OFFLINE,
 });
 // THE RUNTIME BELT (design §2.2): what the source test missed fails loudly
 // here instead of leaking. While this computer is offline, a global fetch to
@@ -358,6 +386,9 @@ const {
   atomicWriteStoreWith,
   reconcileMainOwned,
   recoverStoreRaw,
+  diskRoom,
+  isGoodBackupCopy,
+  writeFileAtomic,
   syncLanServerStoreFromDisk,
   migrateLanApiSecrets,
   ensureLanIntakeToken,
@@ -661,6 +692,26 @@ ipcMain.handle('hub:delete-product-image', async (_e, filename) => {
   return true;
 });
 ipcMain.handle('hub:reveal-products-folder', async () => shell.openPath(productsDir()));
+
+/**
+ * "Open firewall settings" (Phone can't connect?, Figma 217:151, signed off by Dev Hub Dec 3):
+ * Windows' own Allowed apps panel. WINDOWS ONLY, and a FIXED command: nothing the window sends
+ * reaches the arguments, and it only OPENS the panel. Khayt never changes a firewall rule (no
+ * netsh); the shop ticks Private itself.
+ */
+const FIREWALL_PANEL = Object.freeze(['/name', 'Microsoft.WindowsFirewall', '/page', 'pageConfigureApps']);
+ipcMain.handle('hub:open-firewall-settings', async () => {
+  if (process.platform !== 'win32') return { ok: false, error: 'not_windows' };
+  try {
+    const { spawn } = require('node:child_process');
+    const child = spawn('control.exe', [...FIREWALL_PANEL], { detached: true, stdio: 'ignore', shell: false });
+    child.on('error', () => { /* said below only if it throws now; a late failure has no window to tell */ });
+    child.unref();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'spawn_failed' };
+  }
+});
 
 // --- Order print photos (new in 1.3) ---
 /* ── Fitting an image under an upload limit ─────────────────────────────────
@@ -1167,21 +1218,39 @@ function guardedSnapshot(parsed) {
   } catch (_) { return null; }
 }
 
-ipcMain.handle('hub:write-backup', async (event, jsonString) => {
+ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   if (!jsonString || typeof jsonString !== 'string' || jsonString.length > MAX_STORE_BYTES) {
     return { ok: false, error: 'Backup data too large or invalid' };
   }
   // The LOCAL day — the one the renderer compares against. Named by the UTC day,
   // a shop in UTC+3 rewrote yesterday's backup on every call from midnight to
   // 03:00 (lib/safe-names.js).
-  const filename = `${safeNames.localDayName()}.json`;
+  // `opts.kind`: 'daily' (the automatic backup, and the default) keeps the day's first good copy;
+  // any other kind ('manual', before a restore / import / upgrade) ALWAYS writes a new
+  // time-stamped file (lib/safe-names.js backupFileFor).
+  const kind = opts && typeof opts === 'object' && typeof opts.kind === 'string' ? opts.kind : 'daily';
+  const target = safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  const filename = target.filename;
   const fullPath = path.join(backupsDir(), filename);
+  // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
+  // the one taken before the day's edits, and rewriting it would carry a bad edit into the only
+  // copy of the day.
+  // GOOD means a book that reads and decrypts (lib/store-io.js isGoodBackupCopy): a 0-byte,
+  // short or unreadable file is never kept, it is written over. Kept is SAID ({ kept: true }), so
+  // nothing reads a kept day as "this payload was written" (#2956 e2e, Dec 3).
+  if (target.keepIfGood && isGoodBackupCopy(fullPath)) return { ok: true, kept: true, path: fullPath };
+  // A disk nearly full skips the backup (the book's own save still runs) and says why.
+  const room = diskRoom(Buffer.byteLength(jsonString, 'utf8'));
+  if (room.low) return { ok: false, error: 'disk_low', freeBytes: room.free };
   let parsed;
   try { parsed = safeJsonParse(jsonString); } catch (e) { return { ok: false, error: 'Invalid JSON in backup data' }; }
   parsed = guardedSnapshot(parsed);
   if (!parsed) return { ok: false, error: 'Invalid JSON in backup data' };
   const encrypted = JSON.stringify(encryptForDisk(parsed));
-  await fs.promises.writeFile(fullPath, encrypted, 'utf8');
+  // Atomic, as the book is: a temp, fsync'd, then renamed over. A full disk or a crash mid-write
+  // left a truncated backup that looked like a good one until the day it was needed.
+  const wrote = await writeFileAtomic(fullPath, encrypted);
+  if (!wrote.ok) return wrote;
   // Keep only the most recent 30 backups
   // Rotation keeps the 30 most recent DAILY backups. Pre-upgrade backups are
   // excluded from both the count and the deletion: a shop that opens the app on
@@ -1238,7 +1307,21 @@ function restoreAllowed() {
   return require('./lib/api-tokens.js').mayManageTokens(disk);
 }
 
-async function restoreSnapshotForWindow(parsed, event, label) {
+/**
+ * A copy of the book about to be replaced, kept in Backups BEFORE a restore or import replaces it
+ * (desktop audit item 4: the 'before a restore' backup kind had no caller). Written as a backup is,
+ * private to this user. `book` is the decrypted book; a missing book (a fresh install) needs no
+ * copy. Returns the file name, or null when there was nothing to keep. Throws when it cannot write:
+ * the caller then replaces nothing.
+ */
+function writePreRestoreCopy(book) {
+  if (!book || typeof book !== 'object' || !book.settings) return null;
+  const target = safeNames.backupFileFor('before-restore', new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  writePrivateSync(fs, path.join(backupsDir(), target.filename), JSON.stringify(encryptForDisk(book)));
+  return target.filename;
+}
+
+async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   let refused = [];
   if (typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION) {
     console.error(`${label}: the store on disk is from a newer ${FLAVOR_NAME}; not restoring over it`);
@@ -1273,7 +1356,13 @@ async function restoreSnapshotForWindow(parsed, event, label) {
   } catch (e) { console.error(`${label}: role guard failed:`, e && e.message); return null; }
   // Decrypting the backup and sealing it again are both keychain work. Explain once first.
   await maybeShowKeychainExplanation(BrowserWindow.fromWebContents(event.sender));
-  const r = await restoreSnapshotToDisk(parsed);
+  // The book being replaced is copied to Backups first, inside the same write slot as the restore,
+  // so the copy is exactly what it replaces; a copy that cannot be written stops the restore.
+  let keptAs = null;
+  let r;
+  try {
+    r = await restoreSnapshotToDisk(parsed, { beforeReplace: (book) => { keptAs = writePreRestoreCopy(book); } });
+  } catch (e) { why.code = 'no_copy'; console.error(`${label}: no copy of the current book could be kept, so nothing was restored:`, e && e.message); return null; }
   if (!r.ok) { console.error(`${label}:`, r.error); return null; }
   machineSecrets.forget();          // a printer's key may have changed with it
   _diskStoreVersion = typeof r.masked.version === 'number' ? r.masked.version : _diskStoreVersion;
@@ -1286,8 +1375,37 @@ async function restoreSnapshotForWindow(parsed, event, label) {
   const extra = {};
   if (refused.length) extra.__refused = refused;
   if (Array.isArray(r.reenter) && r.reenter.length) extra.__reenter = r.reenter;
+  if (keptAs) extra.__keptAs = keptAs;
   return JSON.stringify(Object.keys(extra).length ? Object.assign({}, r.masked, extra) : r.masked);
 }
+
+// What a backup holds, counted before it replaces the book (lib/book-summary.js): the lists'
+// lengths only, so nothing is decrypted.
+ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
+  const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
+  if (!fs.existsSync(safe)) return null;
+  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  catch (e) { return null; }
+});
+
+// A restore point, counted the same way before it replaces the book.
+ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
+  const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
+  if (!fs.existsSync(safe)) return null;
+  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  catch (e) { return null; }
+});
+
+// A book the WINDOW holds (an import, a Khayt Cloud copy or snapshot) is restored here, in main's
+// write chain, exactly as a backup is: the role guard, the current book kept in Backups first, then
+// the write (#3078 review: these used to replace the book in the window and save it from there).
+// → { ok: true, json } | { ok: false, code: 'no_copy' | 'refused' }.
+ipcMain.handle('hub:restore-snapshot', async (event, snapshot) => {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return { ok: false, code: 'refused' };
+  const why = {};
+  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', why);
+  return json ? { ok: true, json } : { ok: false, code: why.code || 'refused' };
+});
 
 ipcMain.handle('hub:restore-backup', async (event, backupPath) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
@@ -1318,7 +1436,8 @@ ipcMain.handle('hub:create-restore-point', async (_e, { json, label } = {}) => {
   const safeLabel = sanitizeRpLabel(label);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const filename = `${stamp}__${safeLabel.replace(/\s+/g, '_')}.json`;
-  await fs.promises.writeFile(path.join(restorePointsDir(), filename), JSON.stringify(encryptForDisk(parsed)), 'utf8');
+  // A whole copy of the book: only this user may read it (lib/private-file.js, as the book is 0600).
+  writePrivateSync(fs, path.join(restorePointsDir(), filename), JSON.stringify(encryptForDisk(parsed)));
   // Keep the most recent 50 restore points.
   const all = (await fs.promises.readdir(restorePointsDir())).filter(f => f.endsWith('.json')).sort();
   for (const f of all.slice(0, Math.max(0, all.length - 50))) {
@@ -2465,7 +2584,9 @@ ipcMain.handle('hub:load-store', async (event) => {
     catch (e) { console.error('hub:load-store: pre-upgrade backup failed:', e && e.message || e); }
     try { writeAppVersionBackup(rec.data); }
     catch (e) { console.error('hub:load-store: app-version backup failed:', e && e.message || e); }
-    syncLanServerStoreFromDisk();
+    // The bytes just read, not a second read of the file (board speed, Dec 3 review); a book
+    // recovered from .prev is also the one main now holds, as the window does.
+    syncLanServerStoreFromDisk(rec.data);
     // A lock older than roleKey: its translated admin becomes the owner, once,
     // on disk and in what the window gets (#2592 data review, MED-3).
     try { await migrateLegacyOwnerOnDisk(); } catch (e) { console.error('hub:load-store: owner migration failed:', e && e.message); }
@@ -2719,6 +2840,8 @@ require('./lib/main/offsite-backup.js').registerOffsiteBackup({
   app, ipcMain, dialog, BrowserWindow,
   getDek: () => (cloudBackend ? cloudDek : null),
   readBookBytes: () => { try { return fs.readFileSync(dataFilePath()); } catch (_) { return null; } },
+  // Counted before it replaces the book (lib/book-summary.js): the lists' lengths, nothing else.
+  summarize: (bytes) => require('./lib/book-summary.js').summarize(safeJsonParse(Buffer.from(bytes).toString('utf8'))),
   // Only reached by hub:offsite-restore: restored on disk here, masked for the window.
   decryptForWindow: async (bytes, event) => {
     const parsed = safeJsonParse(Buffer.from(bytes).toString('utf8'));
@@ -2851,7 +2974,7 @@ function enqueueTelemetry(kind, rawPayload) {
     let q = readTelemetryQueue();
     q.push({ kind, payload, at: new Date().toISOString() });
     q = Scrub.dedupeCrashes(Scrub.boundQueue(q, 200));
-    fs.writeFileSync(TELEMETRY_QUEUE_FILE(), JSON.stringify(q), 'utf8');
+    writePrivateSync(fs, TELEMETRY_QUEUE_FILE(), JSON.stringify(q));   // scrubbed, and still only this user's
   } catch (_) { /* telemetry must never break or crash the app */ }
 }
 
@@ -3195,7 +3318,9 @@ ipcMain.handle('hub:save-store', async (event, data) => {
     // never moved away any more; atomicWriteStore links .prev beside it), and
     // there is no reason to start one. Refusing costs nothing (the snapshot is
     // identical).
-    if (_flushedForQuit) return { ok: true, skipped: 'quit-flush-already-completed' };
+    // NOT ok (#3091 review): nothing was written, and a caller that waits for its save to land
+    // (the cloud's commitView) must not be told it did. The window says nothing about it.
+    if (_flushedForQuit) return { ok: false, skipped: 'quit-flush-already-completed' };
 
     const { normalized, errors } = normalizeStoreSnapshot(data);
     if (!normalized) {
@@ -3228,11 +3353,13 @@ ipcMain.handle('hub:save-store', async (event, data) => {
     // writes) is taken again from the newest book at write time, so a phone's move written
     // while this save waited is not overwritten with the older copy read above.
     let tooLarge = false;
+    let written = 0;
     try {
-      // Atomic + durable: fsync'd temp swap, with a one-generation .prev rollback.
+      // Atomic + durable: fsync'd temp swap, with .prev and older rollbacks (lib/store-io.js).
       await atomicWriteStoreWith(() => {
         reconcileMainOwned(merged);
         const serialized = JSON.stringify(encryptForDisk(merged));
+        written = Buffer.byteLength(serialized, 'utf8');   // bytes on disk: Arabic is multi-byte
         // Write-side guard: mirror the 50 MB read-side limit from hub:load-store.
         // Prevents runaway data-URL or blob embedding from silently bloating the store.
         if (serialized.length > MAX_STORE_BYTES) { tooLarge = true; throw new Error('Store too large'); }
@@ -3246,7 +3373,12 @@ ipcMain.handle('hub:save-store', async (event, data) => {
       throw e;
     }
     try { outboundGate.observe({ fromSave: true }); } catch (_) { /* the switch's last sync: see lib/main/outbound-fetch.js */ }
-    return guarded.refused && guarded.refused.length ? { ok: true, refused: guarded.refused } : { ok: true };
+    const out = guarded.refused && guarded.refused.length ? { ok: true, refused: guarded.refused } : { ok: true };
+    // The save always runs; a disk nearly full is SAID (once a session, by the window), and the
+    // daily backup skips itself (Dec 3 review, item 16).
+    const room = diskRoom(written);
+    if (room.low) { out.diskLow = true; out.freeBytes = room.free; }
+    return out;
   } catch (e) {
     console.error('hub:save-store error:', e);
     return { ok: false, error: String(e) };
@@ -5131,6 +5263,31 @@ ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 
+/* What a library file says about how it prints (lib/mf-jobs printFacts → lib/print-facts.js),
+ * for the Edit print file dialog's "How it prints". Same confinement as the mesh above. A file
+ * tiered off to cloud storage is NOT fetched for this: reading the zip would download the model
+ * just to show a few lines (the Mac's rule, Shop+Library loadPrintFacts); it says nothing. */
+ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
+  const safe = path.resolve(String(fullPath || ''));
+  if (!printLibContains(safe)) return { ok: false };
+  if (!/\.3mf$/i.test(safe)) return { ok: true, facts: null };
+  try {
+    const stat = await fs.promises.stat(safe);
+    if (stat.size > 200_000_000) return { ok: true, facts: null };
+    // Read once per version of the file (lib/main/print-facts-cache.js): reopening the dialog
+    // read up to 200 MB and built the whole mesh in the shared worker every time.
+    return await printFactsCache().get(safe, stat);
+  } catch (e) { return { ok: true, facts: null, notHere: true }; }
+});
+let _printFactsCache = null;
+function printFactsCache() {
+  if (!_printFactsCache) {
+    const { createPrintFactsCache } = require('./lib/main/print-facts-cache.js');
+    _printFactsCache = createPrintFactsCache({ run: (src) => mfRun('printFacts', { src, maxBytes: 200_000_000 }) });
+  }
+  return _printFactsCache;
+}
+
 // ── 3MF converter (multi-printer) ───────────────────────────────────────────
 // Reading is confined to the app's own folders + any source the user explicitly
 // picked through our own open dialog (approved for this session).
@@ -5933,10 +6090,11 @@ registerLanServer({
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
   // A phone's "Printed outside Khayt" (page 29, frame 6): the same two reads as the window's sheet.
   printedOutsideReads: (machine) => printedOutsideReads(machine),
-  // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). OFF
-  // until the phone ships it, as on the Mac: on only for a developer who
-  // starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=1. Read here, in main, so
-  // nothing the window sends can switch it on.
+  // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). ON
+  // (item 48, Option B: phones pair by code and PIN pairing for phones is
+  // retired), unless a developer starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=0,
+  // which also brings PIN pairing back. Read here, in main, so nothing the
+  // window sends can switch it.
   // POST /api/network/switch: an owner's phone flipping "Make no internet
   // calls" (the Mac's route; lib/main/phone-network-switch.js). The same write,
   // stamp and "tell my other computers" as the window's own change. The
@@ -5953,8 +6111,20 @@ registerLanServer({
     highestSeen: () => { try { return networkSwitchSync.state().highestSeen || null; } catch (_) { return null; } },
     notify: (network) => BrowserWindow.getAllWindows().forEach((w) => { try { w.webContents.send('hub:network-applied', network); } catch (_) { /* gone */ } }),
   }),
+  // This computer's own copy of the PIN-phone grace date (item 67), outside the book: a book restored
+  // without the date gets this one back, never a new "now + 7 days" (lib/pin-phone-grace.js).
+  pinPhonesLocal: {
+    read: () => { try { const v = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'pin-phones-until.json'), 'utf8')); return v && typeof v.pinPhonesUntil === 'string' ? v.pinPhonesUntil : null; } catch (_) { return null; } },
+    write: (iso) => { fs.writeFileSync(path.join(app.getPath('userData'), 'pin-phones-until.json'), JSON.stringify({ pinPhonesUntil: iso })); },
+  },
+  // The owner's list of phones still on the PIN, kept between runs (at most 50 rows, none older than
+  // seven days: lib/pin-phone-grace.js keepRows decides on read and on write).
+  pinPhonesSeenLocal: {
+    read: () => { try { const v = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'pin-phones-seen.json'), 'utf8')); return v && Array.isArray(v.phones) ? v.phones : []; } catch (_) { return []; } },
+    write: (rows) => { fs.writeFileSync(path.join(app.getPath('userData'), 'pin-phones-seen.json'), JSON.stringify({ phones: rows })); },
+  },
   phonePairing: require('./lib/main/phone-pairing').createPhonePairing({
-    enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE === '1',
+    enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE !== '0',
   }),
   // Pairing a slicer plugin (Khayt for OrcaSlicer) and its /api/connectors/*
   // routes (lib/main/connector-pairing.js, connector-routes.js). ON since the
@@ -8326,11 +8496,15 @@ ipcMain.handle('hub:cloud-verify-email', async (_e, { url, email, code } = {}) =
 });
 
 // Customer portal: publish/unpublish an owner-curated (plaintext) item; list actions.
-ipcMain.handle('hub:cloud-publish', async (_e, { url, shopId, token, pubToken, kind, payload, customerEmail, intakeId } = {}) => {
+ipcMain.handle('hub:cloud-publish', async (_e, { url, shopId, token, pubToken, kind, payload, customerEmail, intakeId, due } = {}) => {
   try {
     token = cloudToken(token, url);
-    return { ok: true, ...(await cloudClient.publishPortal(url, shopId, token, pubToken, kind, payload, customerEmail, intakeId)) };
-  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+    return { ok: true, ...(await cloudClient.publishPortal(url, shopId, token, pubToken, kind, payload, customerEmail, intakeId, due)) };
+  } catch (e) {
+    const out = { ok: false, error: String(e && e.message || e) };
+    if (e && Number.isInteger(e.status)) out.status = e.status;
+    return out;
+  }
 });
 
 ipcMain.handle('hub:cloud-unpublish', async (_e, { url, shopId, token, pubToken } = {}) => {
@@ -8354,10 +8528,24 @@ ipcMain.handle('hub:cloud-intake-list', async (_e, { url, shopId, token } = {}) 
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-intake-delete', async (_e, { url, shopId, token, id } = {}) => {
+// One computer takes a request before importing it (lib/cloud-client.js claimIntake).
+ipcMain.handle('hub:cloud-intake-claim', async (_e, { url, shopId, token, id, device } = {}) => {
   try {
     token = cloudToken(token, url);
-    return { ok: true, ...(await cloudClient.deleteIntake(url, shopId, token, id)) };
+    return await cloudClient.claimIntake(url, shopId, token, id, device);
+  } catch (e) { return { ok: false, reason: 'error', error: String(e && e.message || e) }; }
+});
+ipcMain.handle('hub:cloud-intake-release', async (_e, { url, shopId, token, id, device } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.releaseIntakeClaim(url, shopId, token, id, device);
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
+ipcMain.handle('hub:cloud-intake-delete', async (_e, { url, shopId, token, id, fileLevel } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.deleteIntake(url, shopId, token, id, fileLevel === 4 ? 4 : 3)) };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
@@ -8371,10 +8559,10 @@ ipcMain.handle('hub:cloud-intake-take-file', async (_e, { url, shopId, token, id
     const r = await cloudClient.downloadIntakeFile(url, shopId, token, id, file || {});
     if (r.gone) return { ok: true, gone: true };
     const originalName = path.basename(String((file && file.name) || 'model')).slice(0, 200) || 'model';
-    const ext = (path.extname(originalName).slice(1).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin').slice(0, 10);
-    const safeId = path.basename(String(orderId || '')).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `${safeId}-${Date.now().toString(36)}.${ext}`;
-    await fs.promises.writeFile(path.join(orderFilesDir(), filename), r.bytes);
+    // A random tag keeps the files of one request apart (lib/safe-names.js intakeFileName), and
+    // 'wx' refuses to write over any file already there: a clash is an error, never a lost model.
+    const filename = safeNames.intakeFileName(orderId, originalName, Date.now(), crypto.randomBytes(4));
+    await fs.promises.writeFile(path.join(orderFilesDir(), filename), r.bytes, { flag: 'wx' });
     return { ok: true, gone: false, attached: { filename, originalName, size: r.bytes.length } };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
@@ -8442,33 +8630,80 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
   try {
     token = cloudToken(token, url);
     const dek = cloudClient.unlockWithPassphrase(String(passphrase || ''), keyset);
-    cloudDek = dek;
-    cloudSessionInfo = { url, shopId, token };
-    cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
-      // Warm launch: let this session start from the server view the last one
-      // left behind, so the first pull asks for a slice instead of the base and
-      // the whole chain. docs/KHAYT-CLOUD-DELTA-SYNC.md §7.
-      cacheDir: ensureDir('cloud-cache'),
-      // The highest revision this device has seen per cloud and shop, so a
-      // cloud that goes backwards is refused (lib/cloud-revision-memory.js).
-      revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
-      // The store as it is ON DISK, which is what the cached view was last
-      // reconciled against. Unsaved renderer edits only make local NEWER than
-      // disk, and the check refuses on local being OLDER — so reading the file
-      // here errs toward a cold pull, never toward adopting a view it should not.
-      getLocalSnapshot: () => {
-        try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
-      },
-    });
-    // This computer's printers, to the phone away from the shop (a new unlock
-    // forgets what the last session learned, a 401 included).
-    livePrinterPublisher.stop();
-    livePrinterPublisher.start();
-    // The key exists now: hear the switch at once, then every 15 minutes.
-    networkSwitchSync.start();
+    startCloudSession(url, shopId, token, dek);
     return { ok: true };
   } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
 });
+
+/**
+ * A forgotten sync passphrase (Dev Hub, Dec 6: the recovery key was shown once and nothing could use
+ * it). The RECOVERY KEY opens the data key, a NEW passphrase wraps it again (lib/sync-crypto.js
+ * recoverWithKey: the data key does not change, so the cloud copy stays readable, and the recovery
+ * key keeps working), the new keyset goes to the server FIRST, and only then is the session opened.
+ * A key that does not open it, or a server that does not take the new keyset, changes nothing.
+ * → { ok, keyset } | { ok: false, error: 'wrong_key' | 'too_short' | 'not_saved' }.
+ */
+ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, recoveryKey, newPassphrase } = {}) => {
+  // Re-wrapped from the SERVER's keyset, not this computer's copy (another computer may have added a
+  // slot, an organisation's), and written back only if it has not changed since it was read: If-Match
+  // with the version the GET gave (#3080 review). A 412 is read again and re-wrapped, once. A server
+  // that gives no version is written as before. → { ok, keyset } | { ok: false, error }:
+  // 'wrong_key' | 'too_short' | 'no_recovery' | 'owner_only' | 'changed' | 'not_saved'.
+  try { token = cloudToken(token, url); } catch (e) { return { ok: false, error: 'not_saved' }; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let got;
+    try { got = await cloudClient.getKeysetVersioned(url, shopId, token); }
+    catch (e) { return { ok: false, error: e && e.status === 403 ? 'owner_only' : 'not_saved' }; }
+    let next;
+    try {
+      next = cloudClient.recoverWithKey(got.keyset || keyset, String(recoveryKey || ''), String(newPassphrase || ''));
+    } catch (e) {
+      if (e && e.code === 'no_recovery') return { ok: false, error: 'no_recovery' };
+      return { ok: false, error: /too short/.test(String(e && e.message)) ? 'too_short' : 'wrong_key' };
+    }
+    try {
+      await cloudClient.putKeyset(url, shopId, token, next.keyset, { ifMatch: got.version });
+    } catch (e) {
+      if (e && e.status === 412 && attempt === 0) continue;          // changed meanwhile: read it again
+      if (e && e.status === 412) return { ok: false, error: 'changed' };
+      if (e && e.status === 403) return { ok: false, error: 'owner_only' };
+      return { ok: false, error: 'not_saved' };
+    }
+    try {
+      startCloudSession(url, shopId, token, next.dek);
+    } catch (e) { return { ok: false, error: 'not_saved' }; }
+    return { ok: true, keyset: next.keyset };
+  }
+  return { ok: false, error: 'changed' };
+});
+
+/** Open this session's cloud backend with the data key (a passphrase or a recovery key opened it). */
+function startCloudSession(url, shopId, token, dek) {
+  cloudDek = dek;
+  cloudSessionInfo = { url, shopId, token };
+  cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
+    // Warm launch: let this session start from the server view the last one
+    // left behind, so the first pull asks for a slice instead of the base and
+    // the whole chain. docs/KHAYT-CLOUD-DELTA-SYNC.md §7.
+    cacheDir: ensureDir('cloud-cache'),
+    // The highest revision this device has seen per cloud and shop, so a
+    // cloud that goes backwards is refused (lib/cloud-revision-memory.js).
+    revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
+    // The store as it is ON DISK, which is what the cached view was last
+    // reconciled against. Unsaved renderer edits only make local NEWER than
+    // disk, and the check refuses on local being OLDER — so reading the file
+    // here errs toward a cold pull, never toward adopting a view it should not.
+    getLocalSnapshot: () => {
+      try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
+    },
+  });
+  // This computer's printers, to the phone away from the shop (a new unlock
+  // forgets what the last session learned, a 401 included).
+  livePrinterPublisher.stop();
+  livePrinterPublisher.start();
+  // The key exists now: hear the switch at once, then every 15 minutes.
+  networkSwitchSync.start();
+}
 
 /* ── Organisations (multi-shop) ───────────────────────────────────────────────
  *
@@ -8632,6 +8867,37 @@ ipcMain.handle('hub:org-members', async (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+/**
+ * Signed in again after Khayt Cloud refused this device's token (401; a password reset replaces it,
+ * khayt-cloud #256). The session keeps its data key: the backend is rebuilt with the NEW token, the
+ * same shop and the same key, so the person is not asked for the sync passphrase again, and the live
+ * printers and the network switch pick the new token up. The window has already checked the shop is
+ * the same one. → { ok } | { ok: false, error: 'locked' } (no key in this session: unlock instead).
+ */
+ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
+  if (!cloudDek || !cloudSessionInfo) return { ok: false, error: 'locked' };
+  if (String(shopId || '') !== String(cloudSessionInfo.shopId) || String(url || '') !== String(cloudSessionInfo.url)) {
+    return { ok: false, error: 'different_shop' };
+  }
+  try {
+    const dek = cloudDek;
+    token = cloudToken(token, url);
+    cloudSessionInfo = { url, shopId, token };
+    cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
+      // The same options as hub:cloud-unlock (fold into one helper once #3080's startCloudSession lands).
+      cacheDir: ensureDir('cloud-cache'),
+      revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
+      getLocalSnapshot: () => {
+        try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
+      },
+    });
+    livePrinterPublisher.stop();
+    livePrinterPublisher.start();
+    networkSwitchSync.start();
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
 ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
@@ -8639,6 +8905,29 @@ ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
   try { return { ok: true, ...(await outboundGate.lastPush(() => cloudBackend.push(snapshot))) }; }
   catch (e) { return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null }; }
+});
+
+// What a cloud merge took from this book (lib/sync.js lossesFromConflicts), kept as named losses in
+// sync-conflicts/ beside the book, one sealed file per merge, as the Mac keeps them (lib/sync-losses.js).
+ipcMain.handle('hub:sync-keep-losses', async (_e, losses) => {
+  // The whole body sealed with the OS keychain key (safeStorage), not encryptForDisk, which seals
+  // only the store's secret fields (#3071 review). Without a keychain: private (0600) and marked so.
+  return require('./lib/sync-losses').keepLosses(ensureDir('sync-conflicts'), losses, {
+    fs, path, writePrivateSync,
+    seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
+  });
+});
+
+// The window has SAVED the book a pull was merged into: the pulled view may be kept on disk now
+// (lib/cloud-backend.js commitView, #3071 review a).
+ipcMain.handle('hub:cloud-commit-view', (_e, pullId) => {
+  if (!cloudBackend || typeof cloudBackend.commitView !== 'function') return { ok: false };
+  try { return { ok: true, kept: cloudBackend.commitView(pullId) }; } catch (e) { return { ok: false }; }
+});
+// The book did not take that pull (a cancelled Restore, a failed save): forget it (discardPull).
+ipcMain.handle('hub:cloud-discard-pull', (_e, pullId) => {
+  if (!cloudBackend || typeof cloudBackend.discardPull !== 'function') return { ok: false };
+  try { return { ok: true, discarded: cloudBackend.discardPull(pullId) }; } catch (e) { return { ok: false }; }
 });
 
 ipcMain.handle('hub:cloud-pull', async () => {
@@ -8719,22 +9008,71 @@ ipcMain.handle('hub:plugin-reviewed', async (_e, manifests) => {
   }
   return out;
 });
-ipcMain.handle('hub:plugin-send', async (_e, req) => {
-  if (!CONNECTORS_ON) return { ok: false, refused: 'off' };
+// THIS COMPUTER'S confirmation before a connector's first send (v1.1, gap 3): kept in userData,
+// never the book, per SHOP and per connector (lib/plugin-manifest.js connectorShopKey), keeping
+// the grant it said yes to; it holds while the connector asks for no more (grantWithin), as on
+// the Mac. The handlers decide with what is ON DISK (lib/main/connector-ipc.js), so nothing the
+// window says can stand in for the shop's yes, and nothing leaves this computer until it has
+// confirmed (Dev Hub (a)).
+const ConnectorConfirmations = require('./lib/main/connector-confirmations');
+const connectorConfirmations = ConnectorConfirmations.createConfirmations({
+  file: path.join(app.getPath('userData'), 'connector-confirmations.json'),
+});
+const BOOK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const connectorIpc = require('./lib/main/connector-ipc').createConnectorIpc({
+  on: CONNECTORS_ON,
+  readDisk: () => readStoreDecryptedFromDisk(),
+  updateStoreOnDisk: (mutate) => updateStoreOnDisk(mutate),
+  confirmations: connectorConfirmations,
+  pluginSend,
+  isAllowedExternalUrl: (url) => isAllowedExternalUrl(url),
+  // outbound-exempt: browser — hands the address to the person's own browser
+  openExternal: (url) => shell.openExternal(url),
+  newId: () => require('crypto').randomUUID(),
+});
+
+/** Which installed connectors this computer has confirmed: { [id]: true|false }. */
+ipcMain.handle('hub:connector-confirmed', async () => connectorIpc.confirmed());
+/** Send / Confirm on this computer: { id, grant } — the grant the sheet showed. */
+ipcMain.handle('hub:connector-confirm', async (_e, req) => connectorIpc.confirm(req));
+ipcMain.handle('hub:plugin-send', async (_e, req) => connectorIpc.send(req));
+
+/**
+ * The window REPLACED the book (an import, a restore it ran, a reset): the book on disk gets the
+ * id that book came with when it has a valid one, else a fresh one, written by MAIN. A window
+ * save never changes a valid id on disk (lib/store-io.js keepBookIdFromDisk), so this is the one
+ * way it changes, and only when the book itself was replaced. Returns the id now on disk.
+ *
+ * Any valid UUID the window passes is taken, unchecked against the snapshot it came from (main
+ * does not hold that snapshot). Under the connector threat model (lib/main/connector-ipc.js) the
+ * window is trusted: one that is not could name another shop's id and inherit that shop's yeses
+ * on this computer, but it could equally confirm any connector outright, so checking here would
+ * close nothing. Main still decides every send from the disk.
+ *
+ * If the write fails, main CLEARS the id instead (the safe direction: the book's connectors ask
+ * again), so a failed replace never leaves the previous shop's id on the new book.
+ */
+ipcMain.handle('hub:replace-book-id', async (_e, candidate) => {
   try {
-    const r = req && typeof req === 'object' ? req : {};
-    const disk = readStoreDecryptedFromDisk();
-    const entry = ((disk && disk.settings && disk.settings.plugins) || []).find((p) => p && p.id === r.id);
-    const trigger = r.action ? { action: String(r.action) } : { event: String(r.event || '') };
-    const out = await pluginSend.send({ entry, trigger, records: r.records || {}, delivery: r.delivery, settings: disk && disk.settings });
-    if (out.ok && out.method === 'OPEN') {
-      if (!isAllowedExternalUrl(out.url)) return { ok: false, refused: 'url' };
-      // outbound-exempt: browser — hands the address to the person's own browser
-      await shell.openExternal(out.url);
-    }
-    return out;
+    const id = typeof candidate === 'string' && BOOK_ID_RE.test(candidate) ? candidate.toLowerCase() : require('crypto').randomUUID();
+    const next = await updateStoreOnDisk((cur) => {
+      const st = (cur && cur.settings) || {};
+      if (st.bookId === id) return cur;
+      return { ...cur, settings: { ...st, bookId: id } };
+    });
+    return { ok: true, bookId: (next && next.settings && next.settings.bookId) || id };
   } catch (e) {
-    return { ok: false, error: String((e && e.message) || e) };
+    let cleared = false;
+    try {
+      await updateStoreOnDisk((cur) => {
+        const st = (cur && cur.settings) || {};
+        if (st.bookId === undefined) return cur;
+        const { bookId: _gone, ...rest } = st;
+        return { ...cur, settings: rest };
+      });
+      cleared = true;
+    } catch (_) { /* the window's save clears it too: it sends bookId null */ }
+    return { ok: false, cleared, error: String((e && e.message) || e) };
   }
 });
 
@@ -9268,10 +9606,15 @@ app.whenReady().then(() => {
   // colour hex picker, print plans. Reading the clipboard is still denied: the
   // app never pastes on the user's behalf, and clipboard-read is the half that
   // could exfiltrate whatever else the user has copied.
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    const allowed = ['media', 'camera', 'clipboard-sanitized-write'];
-    callback(allowed.includes(permission));
+  // The camera (QR and spool scans) and the clipboard, for the app's own pages only; never the
+  // microphone (lib/main/media-permission.js, desktop audit item 7). The CHECK handler answers the
+  // same rule before a page may even see that a device exists.
+  const MediaPermission = require('./lib/main/media-permission');
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    callback(MediaPermission.allowRequest(permission, details));
   });
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission, origin, details) =>
+    MediaPermission.allowCheck(permission, origin, details));
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

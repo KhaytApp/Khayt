@@ -228,7 +228,7 @@ final class SyncDiagnosticsTests: XCTestCase {
         XCTAssertTrue(body.contains("KhaytAPIClient.macSettingsAtKey"))
         let clientSrc = try String(contentsOf: services.appending(path: "KhaytAPIClient.swift"), encoding: .utf8)
         let cStart = try XCTUnwrap(clientSrc.range(of: "    func unpair() {"))
-        let cBody = clientSrc[cStart.lowerBound...].prefix(800)
+        let cBody = clientSrc[cStart.lowerBound...].prefix(1600)
         XCTAssertTrue(cBody.contains("settings.unpair()"))
         XCTAssertTrue(cBody.contains("macSettingsAt = nil"))
     }

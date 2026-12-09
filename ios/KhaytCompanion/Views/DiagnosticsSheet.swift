@@ -141,6 +141,7 @@ struct DiagnosticsSheet: View {
         case .skipped(.notConfigured): return L10n.tr("diag.outcome.skipped_not_configured")
         case .skipped(.sampleShop): return L10n.tr("diag.outcome.skipped_sample")
         case .skipped(.noBook): return L10n.tr("diag.outcome.skipped_no_book")
+        case .skipped(.otherShop): return L10n.tr("diag.outcome.skipped_other_shop")
         }
     }
 }

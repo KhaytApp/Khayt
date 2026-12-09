@@ -138,3 +138,40 @@ public struct BnplResult: Codable, Sendable, Equatable {
         (try? JSONValue.decode(JSONValue.self, from: JSONEncoder().encode(self))) ?? .object(["ok": .bool(ok)])
     }
 }
+
+/// The pay-later links a job holds for review (#3141): recorded with NO money
+/// moved because the job was already paid, waiting for the shop to Apply them
+/// or say "It was the same payment". Native ports of lib/bnpl-confirm.js
+/// `unappliedLinks` and `dismissUnapplied` (no money is worked out in either);
+/// applying one is money, and goes through the engine (`bnplApplyHeld`).
+public enum BnplHeld {
+    /// `unappliedLinks(order)`: `unapplied === true`, not dismissed, not applied.
+    public static func links(_ order: JSONValue?) -> [[String: JSONValue]] {
+        guard case .object(let o)? = order, case .array(let list)? = o["bnplLinks"] else { return [] }
+        return list.compactMap { v -> [String: JSONValue]? in
+            guard case .object(let l) = v, l["unapplied"] == .bool(true) else { return nil }
+            if let d = l["dismissedAt"], d != .null { return nil }
+            if let a = l["appliedAt"], a != .null { return nil }
+            return l
+        }
+    }
+
+    /// `dismissUnapplied(order, linkId, now)`: "It was the same payment". The
+    /// held link is stamped `dismissedAt`; no money moves. Nil when there is no
+    /// such held link (already applied or dismissed: nothing changes).
+    public static func dismiss(_ order: JSONValue, linkId: String, now: String) -> JSONValue? {
+        guard case .object(var o) = order, case .array(var list)? = o["bnplLinks"],
+              links(order).contains(where: { JSSemantics.text($0["id"]) == linkId }) else { return nil }
+        for (i, v) in list.enumerated() {
+            guard case .object(var l) = v, JSSemantics.text(l["id"]) == linkId, l["unapplied"] == .bool(true) else { continue }
+            if let d = l["dismissedAt"], d != .null { continue }
+            if let a = l["appliedAt"], a != .null { continue }
+            l["dismissedAt"] = .string(now)
+            list[i] = .object(l)
+            o["bnplLinks"] = .array(list)
+            return .object(o)
+        }
+        return nil
+    }
+}
+

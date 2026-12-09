@@ -12,7 +12,7 @@ extension Shop {
     /// list reaches the waste screen as a value it cannot name.
     static let failureTypes = ["bed_adhesion", "nozzle_jam", "warping", "stringing",
                                "operator_error", "design_issue", "power_failure",
-                               "material_quality", "other"]
+                               "material_quality", "layer_shift", "other"]
 
     /// Record a QC failure and send the job back to be printed again.
     ///
@@ -1960,7 +1960,8 @@ extension Shop {
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let numbered = try await engine.ensureInvoiceNumber(
                     order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: Date()), orders: orders)
+                    year: Calendar.book.component(.year, from: Date()), orders: orders,
+                    clients: Self.rows(root, "clients"))
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -2091,6 +2092,8 @@ extension Shop {
         pendingHold = nil
         pendingCompletion = nil
         pendingPayment = nil
+        pendingRefundAfterVoid = nil
+        pendingCarry = nil
         pendingBnpl = nil
         pendingShipment = nil
         pendingSend = nil
@@ -2444,9 +2447,19 @@ extension Shop {
     /// finished and the book says so. But a stale page is the failure mode this
     /// whole refusal existed to prevent — a customer reading "Printing" about a
     /// job that was collected yesterday — so it is said out loud.
+    ///
+    /// The outcome is KEPT on the job (`PortalRepublish`, the lib's rules): a
+    /// failure is owed again on a growing wait, five refusals running stop it
+    /// and mark the job, a success clears it all. Before this a failed
+    /// republish was said once and lost (#85). `quiet`: a retry from the
+    /// portal look, which says nothing per try (the job page says a give-up).
+    /// `keepsFailure`: false for a send whose failures another ladder already
+    /// counts (the owed-message drain, `lanOwed`): one failure, one count
+    /// (#3067 review 5). A success still settles the page's own fields.
     @discardableResult
-    func refresh(_ portal: PortalRefresh) async -> Bool {
+    func refresh(_ portal: PortalRefresh, quiet: Bool = false, keepsFailure: Bool = true) async -> Bool {
         guard let engine else { return false }
+        var status: Int?
         do {
             var cloud: [String: JSONValue] = [:]
             if case .object(let c)? = settingsDict["cloud"] { cloud = c }
@@ -2461,17 +2474,57 @@ extension Shop {
                 baseUrl: Self.plainString(cloud["url"]) ?? "",
                 shopId: Self.plainString(cloud["shopId"]) ?? "",
                 token: token, engine: engine)
-            moveNotices.append(words.callIt("mac.portal_refreshed"))
+            if !quiet { moveNotices.append(words.callIt("mac.portal_refreshed")) }
+            await keepRepublish(portal.pubToken, PortalRepublish.settled)
             return true
         } catch let failure as PortalClient.Failure {
-            moveProblem = words.callIt("mac.portal_failed") + " "
-                + (failure.errorDescription ?? String(describing: failure))
+            if case .refused(let code, _) = failure { status = code }
+            if !quiet {
+                moveProblem = words.callIt("mac.portal_failed") + " "
+                    + (failure.errorDescription ?? String(describing: failure))
+            }
         } catch let locked as Secrets.Failure {
-            moveProblem = words.callIt("mac.portal_failed") + " " + locked.description
+            if !quiet { moveProblem = words.callIt("mac.portal_failed") + " " + locked.description }
         } catch {
-            moveProblem = words.callIt("mac.portal_failed") + " " + self.said(error)
+            if !quiet { moveProblem = words.callIt("mac.portal_failed") + " " + self.said(error) }
         }
+        if keepsFailure { await keepRepublishFailed(portal.pubToken, status: status) }
         return false
+    }
+
+    /// A failed republish onto its job, worked out from the record AS IT IS
+    /// ON DISK inside the write (#3067 review 5): the tries and refusals
+    /// another failure just wrote are counted, never a stale copy's.
+    func keepRepublishFailed(_ pubToken: String, status: Int?) async {
+        let nowMs = Date().timeIntervalSince1970 * 1000
+        await keepRepublish(pubToken) { PortalRepublish.failed($0, status: status, nowMs: nowMs) }
+    }
+
+    /// Fixed fields onto the job published under `pubToken`.
+    func keepRepublish(_ pubToken: String, _ fields: PortalRepublish.Fields) async {
+        await keepRepublish(pubToken) { _ in fields }
+    }
+
+    /// The republish fields onto the job published under `pubToken`, decided
+    /// from the record inside the write and written only when they change it
+    /// (a settled job with nothing owed is not touched, so a plain republish
+    /// does not bump its rev). Only on a book this Mac owns.
+    func keepRepublish(_ pubToken: String,
+                       _ fields: @escaping @Sendable ([String: JSONValue]) -> PortalRepublish.Fields) async {
+        guard let build = source.build, StoreLock.weOwnIt(build), !pubToken.isEmpty,
+              let id = orderRows.lazy.compactMap({ r -> String? in
+                  if case .object(let o) = r, o["trackingToken"] == .string(pubToken) { return Self.recordId(r) }
+                  return nil
+              }).first else { return }
+        // lock: system — what the cloud answered a page, kept so it is tried again.
+        let wrote = (try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
+            guard r["trackingToken"] == .string(pubToken) else { return false }
+            let f = fields(r)
+            guard f.changes(r) else { return false }
+            f.apply(to: &r)
+            return true
+        }) ?? false
+        if wrote { await load(source) }
     }
 
     @discardableResult
@@ -2767,7 +2820,8 @@ extension Shop {
            stage != .quote, stage != .cancelled {
             let numbered = try await engine.ensureInvoiceNumber(
                 order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"))
+                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"))
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o
@@ -2777,11 +2831,19 @@ extension Shop {
                 // and leaves the number on the job — the counter has no gap,
                 // and approving again (`invoiceNumberOwed` is false now) takes
                 // no second number. Written into the before-copy here, so the
-                // field-by-field undo sees no change on these two fields.
+                // field-by-field undo sees no change on these fields — the
+                // buyer and kind stamped with the number included, or an undo
+                // would drop them and nothing would stamp them again. The same
+                // for `invoiceTax`, the tax and seller the invoice was issued
+                // with (lib/invoice-document.js stampInvoiceTax, #3120): an undo
+                // that dropped it would leave a numbered job with no stamp, and
+                // what it owes would follow the live rate from then on.
+                // And `invoiceTaxHeld` (#3135 holds a stamp when the settings were lost; an undo must not drop the hold).
                 if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
                    case .object(var before) = ordersAsFound[at] {
-                    before["invoiceNum"] = o["invoiceNum"]
-                    before["invoiceNumber"] = o["invoiceNumber"]
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld"] where o[key] != nil {
+                        before[key] = o[key]
+                    }
                     ordersAsFound[at] = .object(before)
                 }
             }
@@ -2852,6 +2914,7 @@ extension Shop {
                 words.callIt("track.done", fallback: "Done"),
                 words.callIt("track.ready", fallback: "Ready for pickup"),
             ],
+            orders: Shop.rows(root, "printLog"), today: Shop.localDay(),
             now: Date())
 
         var mail = try? await engine.orderEmail(
@@ -3089,6 +3152,12 @@ extension Shop {
                     self.moveNotices = [partial]
                 }
                 await self.load(self.source)
+                // An undo puts a job's figures back: a void, a credit note, a
+                // carry, a price. Its customer's page and `due` follow, as the
+                // edit's own republish did (#85). `requestFor` decides: a job
+                // that was never published is left alone.
+                let jobs = Set(snapshot.filter { $0.collection == "printLog" }.map(\.id))
+                for id in jobs.sorted() { await self.republishPortalIfPublished(id) }
                 return outcome.redo
             } catch {
                 self.moveProblem = self.said(error)

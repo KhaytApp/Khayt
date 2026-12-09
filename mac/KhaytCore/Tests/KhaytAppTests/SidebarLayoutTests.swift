@@ -141,7 +141,7 @@ struct SidebarLayoutTests {
     func theCloudLineIsShort() {
         // Under thirty characters at caption size fits the column's 190pt
         // minimum. This began as one string — the sentence that wrapped was
-        // forty-eight — and is now seven, one per state sync can be in. Each of
+        // forty-eight — and is now eight, one per state sync can be in. Each of
         // them lands in exactly the same label, so each of them has to fit;
         // checking only the one that was long once is how the next long one
         // ships.
@@ -155,7 +155,7 @@ struct SidebarLayoutTests {
         }
         // The tooltip is deliberately excluded above; everything else here is a
         // label. If this count drops, a state stopped being checked.
-        #expect(labels.count == 7)
+        #expect(labels.count == 8)
         for line in labels {
             guard let english = line.split(separator: "\"").dropFirst(3).first else {
                 Issue.record("could not read the string in: \(line)"); continue

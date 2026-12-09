@@ -72,6 +72,23 @@ public enum StoreWriter {
     /// against a copy of a real store in a temp directory, because a write path
     /// whose only trial run was on a shop's live book has not been tested, it
     /// has been risked.
+    /// `settings.bookId` — which shop this book is, for each device's yes to a
+    /// connector (`ConnectorOutbox.connectorShopKey`, #3020) — is written ONCE
+    /// and never replaced. Whatever a write did to settings (a lib rule that
+    /// rebuilt them, a phone's or the cloud's merge, a save from a window), a
+    /// valid id the book had going in is the id it has coming out. A book
+    /// with none, or with one that is not a UUID, may be given one. A RESTORE
+    /// does not come through here: it takes the backup's id, as the desktop's
+    /// does, so another shop's id is never carried into a different book.
+    public static func keepBookId(before: [String: JSONValue], after: inout [String: JSONValue]) {
+        guard case .object(let was)? = before["settings"], case .string(let id)? = was["bookId"],
+              id.range(of: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                       options: .regularExpression) != nil,
+              case .object(var now)? = after["settings"], now["bookId"] != .string(id) else { return }
+        now["bookId"] = .string(id)
+        after["settings"] = .object(now)
+    }
+
     public static func update(storeURL url: URL,
                        owns: () -> Bool,
                        whoHasIt: () -> String?,
@@ -111,6 +128,8 @@ public enum StoreWriter {
         try mutate(&root)
         // A secret's stray copy never survives a write (`StoreScrub`).
         StoreScrub.dropStrays(&root)
+        // Nor does a writer lose or change the shop's id (`keepBookId`).
+        keepBookId(before: before, after: &root)
         if recordingDeletes {
             reviveUnderNewIds(before: before, after: &root)
             recordDeletions(before: before, after: &root)
@@ -247,6 +266,7 @@ public enum StoreWriter {
             let next = try await offMain { () throws -> Data in
                 var root = changed
                 StoreScrub.dropStrays(&root)
+                keepBookId(before: decoded, after: &root)
                 if recordingDeletes {
                     reviveUnderNewIds(before: decoded, after: &root)
                     recordDeletions(before: decoded, after: &root)
@@ -478,6 +498,34 @@ public enum StoreWriter {
     /// `announce: false` is for a write nothing on another machine needs (a
     /// derived field read from a file, written unstamped): it does not tell
     /// `didWrite`, so it starts no sync. Every other write announces.
+    /// A small file of this Mac's own beside the book — the LAN server's
+    /// replay memory, its webhook signatures seen — written OWNER-ONLY and
+    /// whole: a 0600 temp (O_EXCL), fsync, rename(2). `Data.write(.atomic)`
+    /// made them 0644, readable by every account on the Mac, and they hold
+    /// what the book holds (a job's answer: customer, phone, price). No
+    /// `.prev` and no sync announcement: they are not the book.
+    public static func writePrivate(_ data: Data, to url: URL) throws {
+        let tmp = url.deletingLastPathComponent()
+            .appending(path: ".\(url.lastPathComponent).tmp.\(ProcessInfo.processInfo.processIdentifier).\(UUID().uuidString)")
+        let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do {
+            try handle.write(contentsOf: data)
+            try handle.synchronize()
+            try handle.close()
+        } catch {
+            try? handle.close()
+            try? FileManager.default.removeItem(at: tmp)
+            throw error
+        }
+        if rename(tmp.path, url.path) != 0 {
+            let code = POSIXErrorCode(rawValue: errno) ?? .EIO
+            try? FileManager.default.removeItem(at: tmp)
+            throw POSIXError(code)
+        }
+    }
+
     public static func atomicWrite(_ data: Data, to url: URL, keepingRollback: Bool = false,
                                    announce: Bool = true) throws {
         let tmp = url.deletingLastPathComponent()

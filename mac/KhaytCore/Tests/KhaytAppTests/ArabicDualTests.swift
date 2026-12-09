@@ -38,7 +38,8 @@ struct ArabicDualTests {
         let ar = try await Self.words("ar")
         #expect(ar.counting(1, "mac.days_word") == "1 يوم")
         #expect(ar.counting(3, "mac.days_word") == "3 أيام")
-        #expect(ar.counting(37, "mac.days_word") == "37 أيام")
+        // 11 and over counts with the accusative singular (Arabic review, 6 Dec).
+        #expect(ar.counting(37, "mac.days_word") == "37 يومًا")
     }
 
     @Test("English is untouched, including at two")

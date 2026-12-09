@@ -1027,6 +1027,7 @@ function wireEvents() {
   }
   $('#expRangeFilter')?.addEventListener('change', (e) => {
     expRangeFilter = e.target.value;
+    resetExpensePages();   // a new range starts from its first page
     const cr = $('#expCustomRange');
     if (cr) cr.style.display = expRangeFilter === 'custom' ? 'inline-flex' : 'none';
     renderExpenses();
@@ -1036,6 +1037,9 @@ function wireEvents() {
   $('#expenseTable')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-act="del-exp"]');
     if (btn) { deleteExpense(btn.dataset.id); return; }
+    const editBtn = e.target.closest('[data-act="edit-exp"]');
+    if (editBtn) { openExpenseEditor(editBtn.dataset.id); return; }
+    if (e.target.closest('[data-act="exp-show-more"]')) { showMoreExpenses(); return; }
     const receiptBtn = e.target.closest('[data-act="open-receipt"]');
     if (receiptBtn && window.hubAPI?.openFile) {
       const p = receiptBtn.dataset.path;
@@ -1240,6 +1244,8 @@ function wireEvents() {
     const wo   = e.target.closest('[data-act="wo-log"]');
     const pay  = e.target.closest('[data-act="pay"]');
     const unp  = e.target.closest('[data-act="unpay"]');
+    const suggest = e.target.closest('[data-act="contact-suggest"]');
+    if (suggest) { if (typeof openContactSuggestion === 'function') openContactSuggestion(suggest.dataset.id); return; }
     const timeline = e.target.closest('[data-act="order-timeline"]');
     if (timeline) { openOrderTimeline(timeline.dataset.id); return; }
     const edit    = e.target.closest('[data-act="edit-log"]');
@@ -1729,6 +1735,8 @@ function wireEvents() {
     if (!btn) return;
     if (btn.dataset.act === 'maint-log') openMaintLog(btn.dataset.id);
     if (btn.dataset.act === 'edit-mach') openMachineEditor(btn.dataset.id);
+    if (btn.dataset.act === 'cam-found-on') turnOnFoundCamera(btn.dataset.id);
+    if (btn.dataset.act === 'cam-found-not-now') notNowFoundCamera(btn.dataset.id);
     if (btn.dataset.act === 'del-mach') deleteMachine(btn.dataset.id);
     if (btn.dataset.act === 'unretire-mach') unretireMachine(btn.dataset.id);
     if (btn.dataset.act === 'log-nozzle-change') logNozzleChange(btn.dataset.id);
@@ -1975,7 +1983,33 @@ function wireEvents() {
   $('#btnShoppingList')?.addEventListener('click', () => { if (typeof openShoppingList === 'function') openShoppingList(); });
   $('#btnAddClient')?.addEventListener('click', () => openClientEditor(null));
   $('#btnBlankIntakeForm')?.addEventListener('click', () => generateIntakeForm(null));
-  $('#clientSearch')?.addEventListener('input', (e) => { clientSearchTerm = e.target.value; clientDisplayLimit = 50; renderClients(); });
+  // Debounced (Dec 3 review, item 9): each keystroke re-totalled every customer; the list redraws
+  // once typing pauses for 150 ms.
+  let clientSearchTimer = null;
+  $('#clientSearch')?.addEventListener('input', (e) => {
+    clientSearchTerm = e.target.value;
+    clientDisplayLimit = 50;
+    clearTimeout(clientSearchTimer);
+    clientSearchTimer = setTimeout(() => { clientSearchTimer = null; renderClients(); }, 150);
+  });
+  // Owes money, the tick column and the bulk Tag… (Dec 3 review, item 17; Figma 221:151).
+  $('#clientOwesChip')?.addEventListener('click', () => toggleClientOwes());
+  $('#clientsTable')?.addEventListener('change', (e) => {
+    const one = e.target.closest('[data-cl-sel]');
+    if (one) { selectClients([one.dataset.clSel], one.checked); return; }
+    if (e.target.id === 'clientSelectAll') {
+      const shown = [...document.querySelectorAll('#clientsTable tbody [data-cl-sel]')];
+      shown.forEach((b) => { b.checked = e.target.checked; });
+      selectClients(shown.map((b) => b.dataset.clSel), e.target.checked);
+    }
+  });
+  $('#btnClientTag')?.addEventListener('click', () => openClientTagDialog());
+  $('#btnClientSelClear')?.addEventListener('click', () => {
+    selectClients(null, false);
+    const all = document.getElementById('clientSelectAll');
+    if (all) all.checked = false;
+    renderClients();
+  });
   // Sortable client table headers (mirrors the orders-log pattern)
   $('#clientsTable thead')?.addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');
@@ -2306,6 +2340,11 @@ function wireEvents() {
             return false;
           }
 
+          // The cost is an expense dated today. Today inside a FILED VAT return: the receipt is
+          // refused whole (stock, order and expense are written together or not at all), and
+          // says why, rather than booking into a return already sent.
+          // Fails closed if the guard is missing outside Bed Ready (expenseGuardRefused).
+          if (done.expense && expenseGuardRefused(done.expense.date, 'po.receive_filed')) return false;
           Object.assign(po, done.po);
           if (done.consumable && cons) { Object.assign(cons, done.consumable); renderConsumables(); }
           if (done.item && invItem) { Object.assign(invItem, done.item); renderInventory(); }

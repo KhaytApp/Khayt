@@ -135,6 +135,16 @@ final class LanServer {
         /// the book cannot be written, which the customer is told is OUR
         /// failure, not theirs.
         var record: (JSONValue) async throws -> Void = { _ in throw CocoaError(.fileWriteUnknown) }
+        /// A phone sent the owner PIN on a request (item 67): its address and
+        /// the app build its User-Agent named, for the owner's list.
+        var pinPhoneSeen: (@MainActor (_ address: String, _ build: String?) -> Void)? = nil
+        /// The date phones on the PIN must pair by number by, as the Shop
+        /// stamped it at start (#3106 review 3): never a live book read, so a
+        /// settings save or a sync between starts cannot move it.
+        var pinPhonesUntil: String? = nil
+        /// A signed request was answered from this address: a phone there has
+        /// paired by number, and leaves the list.
+        var signedPhoneSeen: (@MainActor (_ address: String) -> Void)? = nil
         /// The id an entry is minted with — the Node server's `uniqueLanId`.
         var mintId: () -> String = { LanServer.uniqueId("intake") }
         /// Random bytes for a session token, hex. Injectable for a test.
@@ -197,6 +207,11 @@ final class LanServer {
         /// (tests). This Mac's own file beside the book, never in the book:
         /// what one machine has received is not something to sync.
         var replayFile: URL?
+        /// Where a money write's `Idempotency-Key` answers are kept, so a
+        /// phone's retry after a Mac restart still replays (LanServer+
+        /// Idempotency). This Mac's own file beside the book; nil (tests)
+        /// keeps them in memory only.
+        var idempotencyFile: URL?
         /// What a customer's upload is priced from — `Shop.pricingBook`:
         /// settings, presets, the shelf and the log. Separate from `store`,
         /// which is the phone's book and has no presets or shelf in it.
@@ -237,6 +252,13 @@ final class LanServer {
         var addJobPhoto: (@MainActor (_ jobId: String, _ data: Data) async -> (Int, String))? = nil
         /// A phone's expense, receipt and all (`Shop.phoneAddExpense`).
         var addExpense: (@MainActor (_ body: Data) async -> (Int, String))? = nil
+        /// "Import once" (item 12): a phone hands the owner the edits it made
+        /// before it lost `book:write` (`Shop.phoneImportRequest`), and reads
+        /// the owner's decision back (`Shop.phoneImportDecision`). By the
+        /// SIGNED device id: only the phone that sent a request reads it.
+        var importRequest: (@MainActor (_ device: String, _ body: Data) async -> (Int, String))? = nil
+        var importDecision: (@MainActor (_ device: String, _ id: String) async -> (Int, String))? = nil
+        var importCleared: (@MainActor (_ device: String, _ id: String) async -> (Int, String))? = nil
         /// Put a carrier's event on the book, INSIDE the write. Returns the job
         /// it moved, or nil when the book as it is now had nothing to move.
         var carrierEvent: (_ event: JSONValue, _ at: String) async throws -> JSONValue?
@@ -312,6 +334,9 @@ final class LanServer {
         /// An API token was presented, verified, and holds the scope this
         /// route needs (`LanServer+Rest`). Set by the server, never the wire.
         var tokenScoped = false
+        /// The verified token's own name (and id), for the audit actor when
+        /// `tokenScoped`. Set by the server, never the wire.
+        var tokenName: String? = nil
         /// A connector's file upload, judged and verified at its head
         /// (`LanServer+Connector`): the SHA-256 of the bytes actually spooled.
         /// Set by the server, never the wire.
@@ -361,6 +386,27 @@ final class LanServer {
     private var submits: [String: KhaytEngine.LanFailures] = [:]
     private var surveys: [String: KhaytEngine.LanFailures] = [:]
     private var estimates: [String: KhaytEngine.LanFailures] = [:]
+    /// A device id, FROM ONE ADDRESS, whose signature failed on a large body
+    /// after its head passed without one (LAN audit, Dec 6, item 5; review
+    /// HIGH-1): the large-upload head checks only that the id is enrolled, so
+    /// a sniffed id could send big bodies that fail only once read.
+    ///
+    /// Keyed by the id AND the full address (`headStrikeKey`), so a stranger
+    /// forging the owner's id strikes only their own address, never the
+    /// phone's. Counted only for a body over `maxBody`, which can reach the
+    /// full check only through a passed head, never for a bare request that
+    /// failed for want of headers. Cleared when that id from that address
+    /// verifies in full. Two in ten minutes and that pair's large heads are
+    /// answered 429 (`device-busy`). The phone does not retry it by itself:
+    /// it shows the refusal and the person tries again. What matters is that
+    /// it is never `device-auth`, which the phone reads as "pair again".
+    var headStrikes: [String: (count: Int, since: Date)] = [:]
+    nonisolated static let headStrikeLimit = 2
+    /// A random key drawn once per launch, signed under when a webhook has no
+    /// secret, so a refusal costs the same either way. Never accepted.
+    nonisolated static let launchKey: String = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+    nonisolated static func headStrikeKey(_ id: String, _ remote: String) -> String { id + "|" + remote }
+    nonisolated static let headStrikeWindow: TimeInterval = 600
     /// Wrong slicer API keys, by visitor — their own bucket, so a slicer with
     /// a stale key cannot lock the owner's phone out of the PIN.
     var slicerFailures: [String: KhaytEngine.LanFailures] = [:]
@@ -478,6 +524,24 @@ final class LanServer {
     /// that size is far under this.
     nonisolated static let maxInflate = 1 << 30
 
+    nonisolated static let importRequestPath = "/api/store/import-request"
+
+    /// `POST /api/store/import-request`, judged from the request line.
+    nonisolated static func isImportRequest(method: String, target: String) -> Bool {
+        guard method.uppercased() == "POST" else { return false }
+        var path = String(target.split(separator: "?", maxSplits: 1).first ?? "")
+        if path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        return path == importRequestPath
+    }
+
+    /// The request id of `GET /api/store/import-request/<id>`, or nil.
+    nonisolated static func importDecisionId(_ path: String) -> String? {
+        let prefix = importRequestPath + "/"
+        guard path.hasPrefix(prefix) else { return nil }
+        let id = String(path.dropFirst(prefix.count))
+        return ImportRequests.plausibleId(id) ? id : nil
+    }
+
     /// Paths a body over `maxBody` may be sent to — the estimate route under
     /// both of its names.
     nonisolated static func takesLargeBody(method: String, target: String) -> Bool {
@@ -530,7 +594,11 @@ final class LanServer {
     /// Per-server, it is not shared and there is nothing to restore.
     var readTimeout: TimeInterval { host.readTimeout }
 
-    init(host: Host) { self.host = host }
+    init(host: Host) {
+        self.host = host
+        idempotency.file = host.idempotencyFile
+        idempotency.load(now: host.now())
+    }
 
     /// What a phone sees in the list.
     ///
@@ -891,7 +959,21 @@ final class LanServer {
             return try await readSlicerUpload(connection, on: queue, requestLine: requestLine, headers: headers,
                                               start: body, length: length, remote: remote, slot: slot)
         }
-        if length > Self.maxBody, Self.isExpenseUpload(method: requestLine[0], target: requestLine[1]) {
+        if length > Self.maxBody, Self.isImportRequest(method: requestLine[0], target: requestLine[1]) {
+            // A phone's refused edits, split by the phone at 2,000 records or
+            // 4 MB: the expense's terms — signed, judged from the head, the
+            // shared slots.
+            guard length <= ImportRequests.maxBody else { throw ReadRefusal.tooLarge }
+            guard LanDevices.isSigned(headers) else {
+                throw ReadRefusal.refused(.json(403, #"{"ok":false,"reason":"device-key-required"}"#))
+            }
+            let probe = Request(method: "POST", path: Self.importRequestPath, query: [:],
+                                headers: headers, body: Data(), remote: remote)
+            if let refused = await pinGate(probe, headOnly: true) { throw ReadRefusal.refused(refused) }
+            guard largeBodies < Self.maxLargeBodies else { throw ReadRefusal.busy }
+            largeBodies += 1
+            slot.held = true
+        } else if length > Self.maxBody, Self.isExpenseUpload(method: requestLine[0], target: requestLine[1]) {
             // A phone's expense with its receipt: the same terms as its photo
             // of a job, below — signed, judged from the head, sharing the slots.
             guard length <= ExpenseReceipt.maxBody else { throw ReadRefusal.tooLarge }
@@ -1149,7 +1231,7 @@ final class LanServer {
     private func write(_ response: Response, method: String, to connection: NWConnection,
                        keepAlive: Bool = false) async throws {
         var lines = ["HTTP/1.1 \(response.status) \(Self.reason(response.status))"]
-        var headers = Self.connectionHeaders(response.headers, keepAlive: keepAlive)
+        var headers = Self.connectionHeaders(Self.cachePolicy(response.headers), keepAlive: keepAlive)
         headers["Content-Length"] = String(response.body.count)
         for (name, value) in headers.sorted(by: { $0.key < $1.key }) { lines.append("\(name): \(value)") }
         var data = Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
@@ -1159,6 +1241,20 @@ final class LanServer {
                 if let error { cont.resume(throwing: error) } else { cont.resume() }
             })
         }
+    }
+
+    /// JSON from this Mac carries the shop's data — the whole book on
+    /// `/api/store` — so it is never kept by whatever asked for it: a phone's
+    /// URLCache wrote these to disk (iPhone #3029). `no-store` on every JSON
+    /// answer that says nothing of its own; a route that sets its own policy
+    /// keeps it, and pictures and pages are not JSON.
+    nonisolated static func cachePolicy(_ headers: [String: String]) -> [String: String] {
+        guard !headers.keys.contains(where: { $0.caseInsensitiveCompare("Cache-Control") == .orderedSame }),
+              let type = headers.first(where: { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame })?.value,
+              type.lowercased().hasPrefix("application/json") else { return headers }
+        var out = headers
+        out["Cache-Control"] = "no-store"
+        return out
     }
 
     /// `Connection` (and `Keep-Alive`) as this answer leaves the connection.
@@ -1214,6 +1310,13 @@ final class LanServer {
 
     func respond(to request: Request) async -> Response {
         var response = await route(request)
+        // ── PHONES STILL ON THE PIN (item 67) ──────────────────────────
+        //
+        // Every answer to a PIN-only phone says by when it must pair by
+        // number, success or refusal, during the grace and after it.
+        if PinPhoneGrace.isPinOnlyPhone(request.headers), pinPairingRetired, let until = pinPhonesUntil {
+            response.headers[PinPhoneGrace.header] = until
+        }
         // Set for every response, JSON included, whatever the route did.
         let security = (try? await host.engine.lanSecurityHeaders()) ?? [:]
         for (name, value) in security where response.headers[name] == nil { response.headers[name] = value }
@@ -1318,6 +1421,14 @@ final class LanServer {
             guard Self.hostIsLocal(request.headers["host"]) else {
                 return .json(421, #"{"error":"host-not-local"}"#)
             }
+            // ── PHONES PAIR BY NUMBER: THE PIN PATH IS RETIRED (item 48 B) ──
+            //
+            // Answered before the window, the PIN, or any count is looked at:
+            // the same 410 for a right PIN, a wrong one, none, or a locked-out
+            // address, so it says nothing about the PIN, and nothing is enrolled.
+            // test/fixtures/pin-pairing-retired-vectors.json, shared with the
+            // desktop and read by the phone.
+            if pinPairingRetired { return .json(410, Self.pinPairingRetiredBody) }
             guard host.pairing?.isOpen() == true else { return .json(403, LanPairingWindow.closedBody) }
             if let refused = await pinGate(request) { return refused }
             // Re-asked: another phone may have paired, or the clock run out,
@@ -1478,6 +1589,15 @@ final class LanServer {
                 return .json(500, #"{"error":"The book could not be prepared to send"}"#)
             }
             let whole = request.query["scope"] == "whole"
+            // ── THE WHOLE BOOK IS THE OWNER'S (Dec 3, #2934 read) ─────────
+            // `book:read` (a manager) opens the working-set cut, which leaves
+            // staff hours and pay behind. `?scope=whole` sent everything —
+            // the time log included — to any device holding `book:read`; the
+            // app never asks for it, but a manager's key could. The owner PIN
+            // or an owner's phone only; anyone else is told what it lacked.
+            if whole, await restActor(request).ownerRole != true {
+                return signedForPhone(.json(403, #"{"reason":"role-scope","required":"owner"}"#), request)
+            }
             // OFF THE MAIN ACTOR. Cutting the book and encoding it ran right
             // here, on the main actor — and `?scope=whole` on a 15 MB book is
             // seconds of JSON with the window frozen, repeatable by any paired
@@ -1527,13 +1647,55 @@ final class LanServer {
         // with. Neither end has a private theory about what a change is, and
         // that is the only reason a phone may write to a shop's book at all.
         //
-        // What protects the book is not this route. It is `applyDeltas`'s
-        // higher-rev rule — a record the Mac has at an equal or newer revision
-        // is skipped, so a phone carrying a stale copy cannot undo desk work —
-        // and the host's own writer, which reads inside the write and swaps
+        // What protects the book is not this route. It is the host's fold:
+        // `Shop.refuseIfStale` (a phone that sends `handlesStale: true` and
+        // edited an older copy than the book holds gets 409 {error:'stale'},
+        // nothing applied), then `applyDeltas`'s higher-rev rule, inside the
+        // host's own writer, which reads inside the write and swaps
         // atomically. This route's job is to check the PIN, refuse nonsense,
         // and say what happened.
         //
+        // ── IMPORT ONCE: A PHONE HANDS THE OWNER ITS REFUSED EDITS (item 12) ──
+        //
+        // Signed phones only (never an API token): the request is the phone's
+        // whole records, kept for the owner in a private sidecar, and the
+        // decision is read back by THAT device alone. The role check
+        // (`import:write`) is `pinGate`'s, as for every route. A retry with
+        // the same Idempotency-Key replays; the same request id with the same
+        // digests is the same answer anyway (`ImportRequests.accept`).
+        case (Self.importRequestPath, false) where request.method == "POST" && host.importRequest != nil:
+            guard Self.isJSON(request.headers["content-type"]) else {
+                return .json(415, #"{"error":"Content-Type must be application/json"}"#)
+            }
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            return await once(request, path: path) {
+                let (status, body) = await host.importRequest!(device, request.body)
+                return .json(status, body)
+            }
+
+        case (_, true) where host.importDecision != nil && Self.importDecisionId(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.importDecision!(device, Self.importDecisionId(path)!)
+            return .json(status, body)
+
+        case (_, false) where request.method == "DELETE" && host.importCleared != nil
+                && Self.importDecisionId(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.importCleared!(device, Self.importDecisionId(path)!)
+            return status == 204 ? Response(status: 204, headers: [:], body: Data()) : .json(status, body)
+
         // OFF BY DEFAULT: `host.fold` is nil unless the app sets it.
         case ("/api/store/deltas", false) where request.method == "POST":
             // JSON only. A cross-origin page can send a "simple" POST (form or
@@ -1719,7 +1881,13 @@ final class LanServer {
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
-            return signedForPhone(await printedOutsideKeep(request, orderId: Self.printedOutsidePath(path)!), request)
+            // Through `once`, after the gate: the phone sends an Idempotency-Key
+            // with it (iPhone L15), and a retry replays the first answer.
+            let orderId = Self.printedOutsidePath(path)!
+            let answer = await once(request, path: Self.routePath(request.path)) {
+                await printedOutsideKeep(request, orderId: orderId)
+            }
+            return signedForPhone(answer, request)
 
         // ── A PHONE TELLS A PRINTER WHAT TO DO ───────────────────────────
         //
@@ -1764,7 +1932,12 @@ final class LanServer {
             }
             return await once(request, path: path) {
                 let (status, body) = await host.addExpense!(request.body)
-                return .json(status, body)
+                var answer = Response.json(status, body)
+                // A refusal (a filed return, a lost setting) is NOT kept against the
+                // key: the phone keeps its key, and a kept 409 would answer the same
+                // draft for 48 h after the owner fixed the cause (#3006 read).
+                if status == 409 { answer.headers[Self.notKeptHeader] = "1" }
+                return answer
             }
 
         case (_, true) where host.libraryThumb != nil && Self.libraryPath(path)?.action == "thumb":
@@ -1916,7 +2089,9 @@ final class LanServer {
             let escaped = (try? String(decoding: JSONEncoder().encode(error), as: UTF8.self)) ?? "\"Invalid request\""
             return .open(Int(outcome.status ?? 400), "{\"error\":\(escaped)}")
         }
-        do { try await host.record(entry) } catch {
+        do { try await host.record(entry) } catch is IntakeFull {
+            return .open(503, #"{"error":"The shop is not taking new requests right now. Please try again later."}"#)
+        } catch {
             return .open(500, #"{"error":"The shop could not record your request right now. Please try again shortly."}"#)
         }
         return .open(200, #"{"ok":true}"#)
@@ -1955,11 +2130,34 @@ final class LanServer {
         if probe.headers["x-khayt-pin"] != nil || LanDevices.isSigned(probe.headers) {
             return await pinGate(probe, headOnly: true).map(Self.openToAnyOrigin)
         }
-        if hasIntakeToken(probe) { return nil }
         let limits = try? await host.engine.lanIntakeLimits()
-        return hasSession(probe, now: host.now(), sessionMs: limits?.SESSION_MS ?? 14_400_000)
-            ? nil : .open(401, #"{"error":"Unauthorized"}"#)
+        guard hasIntakeToken(probe) || hasSession(probe, now: host.now(), sessionMs: limits?.SESSION_MS ?? 14_400_000) else {
+            return .open(401, #"{"error":"Unauthorized"}"#)
+        }
+        // The visitor's hourly allowance, LOOKED AT from the head and not
+        // spent (the route spends it): a visitor already at the limit is
+        // refused before 32 MB is read (LAN audit, Dec 6, item 5).
+        if estimatesSpent(probe, now: host.now()) { return .open(429, #"{"error":"Too many estimates — try again later"}"#) }
+        return nil
     }
+
+    /// `POST /api/devices` once phones pair by number: the shared fixture's body.
+    nonisolated static let pinPairingRetiredBody =
+        #"{"reason":"pin-pairing-retired","error":"This computer pairs phones by number only."}"#
+
+    /// Pairing a phone with the PIN is retired whenever pairing by number is
+    /// on for this server: one switch, so a developer who turns the code
+    /// path off gets the PIN path back rather than no way to pair at all.
+    /// A server with no code-pairing window wired cannot pair by number, so
+    /// it keeps the PIN path too.
+    var pinPairingRetired: Bool {
+        guard let window = host.phonePairing else { return false }
+        return window.enabledHere ?? LanConnectorPairing.phoneCodeEnabled
+    }
+
+    /// The date phones on the PIN must pair by number by: the Shop's stamp,
+    /// held for this server's life (#3106 review 3).
+    var pinPhonesUntil: String? { host.pinPhonesUntil }
 
     /// An owner route's refusal, readable by the intake page's origin like
     /// every other intake answer.
@@ -1975,10 +2173,72 @@ final class LanServer {
         return !provided.isEmpty && Self.constantTimeEqual(provided, host.intakeToken)
     }
 
+    /// The most intake sessions held at once.
+    nonisolated static let maxIntakeSessions = 500
+    /// The most intake sessions one visitor (`throttleKey`, its full on-link
+    /// address) holds at once. Loopback is exempt (see `grantSession`).
+    nonisolated static let maxSessionsPerVisitor = 20
+
+    /// The sessions with room made for one more from `ip` (see `grantSession`).
+    nonisolated static func makingRoom(_ sessions: [String: (created: Date, ip: String)], for ip: String,
+                                       onLink: [LanOnLink.Prefix] = LanOnLink.prefixes())
+        -> [String: (created: Date, ip: String)] {
+        var out = sessions
+        // Per visitor first: one address keeps at most `maxSessionsPerVisitor`,
+        // its own oldest going, so it cannot push everyone else's out.
+        //
+        // By its FULL on-link address (`throttleKey`), not its /64 (#3103
+        // re-check): every phone on the shop's Wi-Fi shares fe80::/64, so a
+        // /64 cap made all of them one visitor that one device could empty.
+        // Loopback has no per-visitor cap at all: a tunnel or proxy on this
+        // Mac brings every customer in from 127.0.0.1 or ::1, so it is not one
+        // visitor; only the global cap bounds it. The interfaces are read once
+        // (`onLink`), not once per stored session.
+        if !isLoopback(ip) {
+            let visitor = throttleKey(ip, onLink: onLink)
+            let mine = out.filter { throttleKey($0.value.ip, onLink: onLink) == visitor }
+            if mine.count >= maxSessionsPerVisitor,
+               let oldest = mine.min(by: { $0.value.created < $1.value.created })?.key {
+                out.removeValue(forKey: oldest)
+            }
+        }
+        // At the global cap, the oldest session of the /64 holding the most
+        // goes: a stranger minting addresses fills only its own prefix.
+        if out.count >= maxIntakeSessions {
+            let byVisitor = Dictionary(grouping: out, by: { guessKey($0.value.ip) })
+            if let biggest = byVisitor.max(by: { $0.value.count < $1.value.count })?.value,
+               let oldest = biggest.min(by: { $0.value.created < $1.value.created })?.key {
+                out.removeValue(forKey: oldest)
+            }
+        }
+        return out
+    }
+
+
+    /// The most intake-form requests waiting at once; past it the form is
+    /// refused (503) until the shop works through them (LAN audit, Dec 6).
+    nonisolated static let maxWaitingFromIntake = 500
+
+    /// Requests the intake form left in the waiting list and nobody has
+    /// taken yet (`lib/lan-intake.js`: `source: 'intake_form'`, `status: 'active'`).
+    nonisolated static func waitingFromIntake(_ list: [JSONValue]) -> Int {
+        list.reduce(0) { n, row in
+            guard case .object(let o) = row, o["source"] == .string("intake_form"), o["status"] == .string("active") else { return n }
+            return n + 1
+        }
+    }
+
+    /// The intake form is full: refused, nothing written.
+    struct IntakeFull: Error {}
+
     private func grantSession(ip: String, now: Date, sessionMs: Double) -> String {
         // Sessions only ever expired when their own token came back; sweep on
         // grant, as the Node server learned to.
         sessions = sessions.filter { now.timeIntervalSince($0.value.created) * 1000 <= sessionMs }
+        // Capped (LAN audit, Dec 6): a visitor rotating addresses could
+        // otherwise grow the map without bound inside one session lifetime.
+        // The oldest go first.
+        sessions = Self.makingRoom(sessions, for: ip)
         let token = host.token()
         sessions[token] = (created: now, ip: ip)
         return token
@@ -2217,6 +2477,25 @@ final class LanServer {
     /// `readRequest`, which asks the off switch and the session from the head
     /// before it reads (it did not, until the Oct 2026 review); a body under a
     /// megabyte is read first, as every route's is, and refused here.
+    /// The shop's own ceiling on estimates per visitor per hour.
+    func estimatesPerHour() -> Int {
+        var perHour = 12
+        if case .object(let settings)? = host.store()["settings"],
+           case .object(let lan)? = settings["lanApi"], case .object(let cfg)? = lan["intakeQuote"],
+           let typed = Shop.plainNumber(cfg["hourlyLimit"]), typed >= 1 {
+            // Clamped as a Double first: `Int(1e20)` traps, and this runs on a
+            // request anyone on the shop's Wi-Fi can make.
+            perHour = typed.isFinite ? Int(min(10_000, typed)) : 10_000
+        }
+        return perHour
+    }
+
+    /// This visitor has used its hourly allowance: looked at, not spent.
+    func estimatesSpent(_ request: Request, now: Date) -> Bool {
+        guard let rec = estimates[Self.throttleKey(request.remote)] else { return false }
+        return rec.resetAt > now.timeIntervalSince1970 * 1000 && rec.count >= Double(estimatesPerHour())
+    }
+
     private func estimate(_ request: Request, store: JSONValue) async -> Response {
         let engine = host.engine
         let now = host.now()
@@ -2232,15 +2511,7 @@ final class LanServer {
         guard owner || hasSession(request, now: now, sessionMs: limits?.SESSION_MS ?? 14_400_000) || hasIntakeToken(request) else {
             return .open(401, #"{"error":"Unauthorized"}"#)
         }
-        // The shop's own ceiling on estimates per visitor per hour.
-        var perHour = 12
-        if case .object(let settings)? = host.store()["settings"],
-           case .object(let lan)? = settings["lanApi"], case .object(let cfg)? = lan["intakeQuote"],
-           let typed = Shop.plainNumber(cfg["hourlyLimit"]), typed >= 1 {
-            // Clamped as a Double first: `Int(1e20)` traps, and this runs on a
-            // request anyone on the shop's Wi-Fi can make.
-            perHour = typed.isFinite ? Int(min(10_000, typed)) : 10_000
-        }
+        let perHour = estimatesPerHour()
         // The owner's own phone is not a visitor: its quotes do not spend a
         // customer's hourly allowance. The PIN lockout and `maxMeasuring`
         // still bound it.
@@ -2539,7 +2810,8 @@ final class LanServer {
         // operator with no PIN and the `owner` role, promote one, strip a PIN
         // by sending the record without it, or tombstone a staff member: on a
         // desktop with the operator lock on, owner rights from a phone. The
-        // companion writes these seven and nothing else (BookWriter.swift), so
+        // companion writes the collections in `phoneWritable` and nothing else
+        // (BookWriter.swift; PhoneWritableContractTests keeps the two equal), so
         // anything else is dropped and counted as skipped — and, since Nov
         // 2026, as `dropped` on its own, so a phone can tell "refused, will
         // never land" from "the Mac had a newer copy". Dropped, not
@@ -2567,6 +2839,14 @@ final class LanServer {
         do {
             let folded = try await fold(allowed)
             return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+        } catch let refused as Shop.RefusedPhoneWrite {
+            // An expense the filed-return rules refuse: nothing was applied.
+            // The phone undoes those keys and says why; never rebases them.
+            return .json(409, refused.body)
+        } catch let stale as Shop.StalePhoneWrite {
+            // Made from a copy the Mac has since changed: nothing was applied.
+            // The phone pulls again and redoes the edit on the Mac's copy.
+            return .json(409, stale.body)
         } catch {
             // The book was not written. The phone keeps its changes and tries
             // again — which is why it must not read this as "delivered".
@@ -2634,9 +2914,14 @@ final class LanServer {
     /// Not needed, Nov 2026, #2288), and `waitingListHistory` an enquiry the
     /// phone declines — the same mistake again until a test
     /// (`PhoneWritableContractTests`) read the phone's own writer.
+    /// `consumables`: a job the phone finishes takes its packaging and other
+    /// consumables off the shelf in the same write (`BookWriter` `putBack`).
+    /// The test read only direct root assignments, so it missed that write, the Mac
+    /// dropped it with a 200, and the phone's outbox never drained (iPhone
+    /// sync audit H2, Dec 2).
     nonisolated static let phoneWritable: Set<String> = [
         "printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients", "suppliers",
-        "machMaintTasks", "machMaintLog", "waitingListHistory",
+        "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables",
     ]
 
     nonisolated static let storefrontHookPath = "/api/webhook/"
@@ -2654,7 +2939,7 @@ final class LanServer {
     /// `lib/storefront-webhook.js`, the rule the Node server runs.
     private func storefrontHook(_ request: Request, source: String) async -> Response {
         let now = host.now()
-        let key = Self.throttleKey(request.remote) + ":wh:" + source
+        let key = Self.guessKey(request.remote) + ":wh:" + source
         let record = webhookFailures[key]
         // THE SIGNATURE IS JUDGED BEFORE THE LOCKOUT. A storefront or a carrier
         // reaches this Mac through a proxy or tunnel the shop runs, so every
@@ -2665,14 +2950,17 @@ final class LanServer {
         // passes whatever the lockout says; only a request that FAILS it is
         // throttled and counted.
         let lockedOut = (try? await host.engine.lanIsLockedOut(record, now: now)) == true
-        guard let secret = host.storefrontSecrets[source], !secret.isEmpty else {
-            if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
-            let name = source == "salla" ? "Salla" : "Zid"
-            return .json(403, #"{"error":"\#(name) webhook secret not configured in LAN settings"}"#)
-        }
+        // No secret set answers as a wrong signature, and is counted as one
+        // (LAN audit, Dec 6, item 6): before auth a stranger learns nothing
+        // of what this shop set up. Never an HMAC under an empty key.
+        let secret = host.storefrontSecrets[source] ?? ""
+        // Unset: an HMAC under this launch's own random key, then refused, so
+        // the time taken does not say whether a secret is set (review item 5).
+        let signingKey = secret.isEmpty ? Self.launchKey : secret
         let header = source == "salla" ? "x-salla-signature" : "x-zid-signature"
         let provided = request.headers[header] ?? ""
-        guard Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: secret)) else {
+        let signed = Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: signingKey))
+        guard signed, !secret.isEmpty else {
             if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) {
                 webhookFailures[key] = bumped
@@ -2734,7 +3022,7 @@ final class LanServer {
     /// `lib/carrier-webhook.js`.
     private func carrierHook(_ request: Request, carrier: String) async -> Response {
         let now = host.now()
-        let key = Self.throttleKey(request.remote) + ":wh:" + carrier
+        let key = Self.guessKey(request.remote) + ":wh:" + carrier
         let record = webhookFailures[key]
         // THE SIGNATURE IS JUDGED BEFORE THE LOCKOUT. A storefront or a carrier
         // reaches this Mac through a proxy or tunnel the shop runs, so every
@@ -2745,12 +3033,12 @@ final class LanServer {
         // passes whatever the lockout says; only a request that FAILS it is
         // throttled and counted.
         let lockedOut = (try? await host.engine.lanIsLockedOut(record, now: now)) == true
-        guard let secret = host.carrierSecrets[carrier], !secret.isEmpty else {
-            if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
-            return .json(403, #"{"error":"Carrier webhook secret not configured in Shipping settings"}"#)
-        }
+        // No secret set answers as a wrong signature (LAN audit, Dec 6, item 6).
+        let secret = host.carrierSecrets[carrier] ?? ""
+        let signingKey = secret.isEmpty ? Self.launchKey : secret
         let provided = request.headers["x-khayt-signature"] ?? request.headers["x-signature"] ?? ""
-        guard Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: secret)) else {
+        let signed = Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: signingKey))
+        guard signed, !secret.isEmpty else {
             if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) {
                 webhookFailures[key] = bumped
@@ -2845,8 +3133,9 @@ final class LanServer {
         let rows = seenSignatures.map { SeenEntry(k: $0.signature, u: $0.until.timeIntervalSince1970) }
         guard let data = try? JSONEncoder().encode(rows) else { return }
         // Not fatal: a Mac that cannot write here still refuses replays in
-        // memory, as it always did.
-        try? data.write(to: file, options: .atomic)
+        // memory, as it always did. Owner-only (0600), as every file of this
+        // Mac's beside the book: `.atomic` made it 0644.
+        try? StoreWriter.writePrivate(data, to: file)
     }
 
     func sweepWebhookFailures(now: Date) {
@@ -3071,7 +3360,7 @@ final class LanServer {
             } catch .closed {
                 return .json(403, LanConnectorPairing.closedBody)
             } catch .busy {
-                return .json(409, LanConnectorPairing.busyBody)
+                return .json(409, LanConnectorPairing.phoneBusyBody)
             } catch {
                 return .json(400, #"{"error":"commit"}"#)
             }
@@ -3169,11 +3458,30 @@ final class LanServer {
         }
         if let refused = connectorRefusal(request.headers, path: Self.routePath(request.path)) { return refused }
         if formPin == nil, LanDevices.isSigned(request.headers) {
+            if headOnly, let id = request.headers["x-khayt-device"],
+               let s = headStrikes[Self.headStrikeKey(id, request.remote)],
+               host.now().timeIntervalSince(s.since) < Self.headStrikeWindow, s.count >= Self.headStrikeLimit {
+                return .json(429, #"{"reason":"device-busy","error":"Too many failed uploads from here — try again later"}"#)
+            }
             let verdict = host.devices.verify(headers: request.headers, method: request.method,
                                               target: request.target.isEmpty ? request.path : request.target,
                                               body: request.body, pin: host.pin,
                                               now: host.now(), headOnly: headOnly)
             guard verdict == .pass else {
+                if !headOnly, request.body.count > Self.maxBody, verdict == .refused("device-auth", now: nil),
+                   let id = request.headers["x-khayt-device"], host.devices.rulesRecord(id) != nil {
+                    // An enrolled id whose signature is wrong on a body that
+                    // came in through a head check: a strike for that address.
+                    let now = host.now()
+                    let key = Self.headStrikeKey(id, request.remote)
+                    var s = headStrikes[key] ?? (0, now)
+                    if now.timeIntervalSince(s.since) >= Self.headStrikeWindow { s = (0, now) }
+                    s.count += 1
+                    headStrikes[key] = s
+                    if headStrikes.count > 1000 {
+                        headStrikes = headStrikes.filter { now.timeIntervalSince($0.value.since) < Self.headStrikeWindow }
+                    }
+                }
                 var refusal = Response.json(401, LanDevices.body(verdict))
                 // ── "YOU ARE SIGNED OUT" IS SIGNED ───────────────────────
                 //
@@ -3193,12 +3501,27 @@ final class LanServer {
                 }
                 return refusal
             }
+            // Verified in full: this id from this address has no strikes.
+            if !headOnly, let id = request.headers["x-khayt-device"] {
+                headStrikes.removeValue(forKey: Self.headStrikeKey(id, request.remote))
+            }
             // The key is good: now what this PHONE's role opens (C9). On a
             // large-upload HEAD the MAC was not checked (there is no body
             // yet), so a refusal is NOT signed: a sniffed device id must not
             // get answers signed for a nonce of its choosing (whole-server
             // audit MED-1, Dec 2). The route signs once the body verifies.
+            if !headOnly { let remote = request.remote; await MainActor.run { host.signedPhoneSeen?(remote) } }
             return await roleRefusal(request, sign: !headOnly)
+        }
+        // After the grace (item 67), a phone still sending the PIN is told to
+        // pair by number BEFORE the PIN is read or counted: the same 401
+        // whatever PIN it sent, and nothing added to any lockout.
+        if formPin == nil, pinPairingRetired,
+           case .refuse(let pairBy) = PinPhoneGrace.verdict(headers: request.headers, now: host.now(),
+                                                           until: pinPhonesUntil) {
+            var refused = Response.json(401, PinPhoneGrace.body(pairBy: pairBy))
+            refused.headers[PinPhoneGrace.header] = pairBy
+            return refused
         }
         let provided = (formPin ?? Self.pinProvided(request)).trimmingCharacters(in: .whitespaces)
         // Under the counter lock: see `lockCounters`.
@@ -3240,7 +3563,7 @@ final class LanServer {
                 sweepFailures(now: now)
                 return .json(401, #"{"error":"Unauthorized"}"#)
             }
-            failures.removeValue(forKey: key)
+            // A right PIN does NOT clear the count (see below).
             return nil
         }
         if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
@@ -3268,8 +3591,17 @@ final class LanServer {
             sweepFailures(now: now)
             return .json(401, #"{"error":"Unauthorized"}"#)
         }
-        failures.removeValue(forKey: key)
+        // A right PIN does NOT clear its /64's count (#3103 follow-up, Dev Hub
+        // Dec 7): the PIN is the lowest-entropy secret, and with guesses counted
+        // per /64 a genuine phone's right PIN on the same prefix would keep
+        // resetting a guesser's count. The count only expires; an owner who
+        // mistyped twice carries those two for a minute.
         throttleTrips = 0
+        if formPin == nil, PinPhoneGrace.isPinOnlyPhone(request.headers) {
+            let remote = request.remote
+            let build = PinPhoneGrace.build(fromUserAgent: request.headers["user-agent"])
+            await MainActor.run { host.pinPhoneSeen?(remote, build) }
+        }
         return nil
     }
 
@@ -3497,7 +3829,18 @@ final class LanServer {
     /// `throttleKey`. A phone owns its whole /64 of SLAAC addresses and can
     /// mint link-local ones, so on the PIN path a full address is not one
     /// guesser. The owner's own phones sign and never reach this count.
-    nonisolated static func pinThrottleKey(_ remote: String) -> String {
+    nonisolated static func pinThrottleKey(_ remote: String) -> String { guessKey(remote) }
+
+    /// The key every count of WRONG GUESSES at a secret is kept under — the
+    /// PIN, an API token, a webhook signature, the printer webhook's token,
+    /// the slicer key: the address, and for ANY IPv6 address its /64, on-link
+    /// included (LAN audit, Dec 6). A device owns its whole /64 and can mint
+    /// link-local addresses, so a full address let a guesser rotate into a
+    /// fresh budget. A genuine device never fails these, so sharing a /64
+    /// costs nobody anything. The connection cap and the intake budgets stay
+    /// on `throttleKey`, where a shared /64 would throttle the shop's own
+    /// phones together (Oct 2026); they have whole-server caps beside them.
+    nonisolated static func guessKey(_ remote: String) -> String {
         let bare = String(remote.split(separator: "%", maxSplits: 1).first ?? "")
         guard bare.contains(":"), let v6 = IPv6Address(bare) else { return bare }
         if let v4 = v6.asIPv4 { return "\(v4)" }
@@ -3674,6 +4017,9 @@ extension Shop {
 
     /// The address a phone is told, while the server is up.
     var lanURL: String? {
+        #if DEBUG
+        if let pretend = Self.pretendLanURL { return pretend }
+        #endif
         guard let server = lanServer, server.running, let running = lanRunning else { return nil }
         let host = running.bindLan ? (LanServer.lanIPv4() ?? "127.0.0.1") : "127.0.0.1"
         return "http://\(host):\(server.port)/"
@@ -3682,6 +4028,13 @@ extension Shop {
     /// What the snapshot runner shows instead of asking a server that is not
     /// running there (the website's screenshots). Nil in the app, always.
     nonisolated(unsafe) static var pretendSlicerAddresses: [String]?
+
+    #if DEBUG
+    /// The help screenshots' address for "Pair a phone" (`SnapshotHelp`):
+    /// a TEST-NET documentation address (RFC 5737), never a real one. DEBUG
+    /// only, and nil except while that one slot is photographed.
+    nonisolated(unsafe) static var pretendLanURL: String?
+    #endif
 
     /// The addresses a SLICER is given, best first, while the server is on
     /// the network: this Mac's Bonjour name (`Workshop-Mac.local`), which a
@@ -3711,6 +4064,9 @@ extension Shop {
     }
 
     func startLanServer() async {
+        // The date phones on the PIN must pair by number by (item 67): set
+        // once, never moved later, before the server answers anyone.
+        await stampPinPhonesUntil()
         // A restart (a settings save) keeps an open pairing window; a start
         // that fails, or comes up on loopback, closes it below.
         stopLanServer(keepPairing: true)
@@ -3729,6 +4085,9 @@ extension Shop {
         host.pairing = lanPairing
         host.connectorPairing = lanConnectorPairing
         host.phonePairing = lanPhonePairing
+        host.pinPhoneSeen = { [weak self] address, build in self?.notePinPhone(address, build: build) }
+        host.signedPhoneSeen = { [weak self] address in self?.forgetPinPhone(address) }
+        host.pinPhonesUntil = pinPhonesStamp
         // "Show prices in OrcaSlicer": this Mac's, beside "Pair a slicer".
         host.connectorPrices = { LanConnectorPairing.pricesOn }
         host.slicePriceContext = { [weak self] in self?.slicePriceContext ?? .object([:]) }
@@ -3777,6 +4136,15 @@ extension Shop {
         host.addExpense = { [weak self] body in
             await self?.phoneAddExpense(body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
+        host.importRequest = { [weak self] device, body in
+            await self?.phoneImportRequest(device: device, body: body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.importDecision = { [weak self] device, id in
+            await self?.phoneImportDecision(device: device, id: id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.importCleared = { [weak self] device, id in
+            await self?.phoneImportCleared(device: device, id: id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
         host.failed = { [weak self] said in
             guard let self else { return }
             self.lanPairing.serverStopped()
@@ -3790,6 +4158,8 @@ extension Shop {
         host.carrierSecrets = carrierSecrets
         host.replayFile = source.build?.storeURL.deletingLastPathComponent()
             .appending(path: "khayt-mac-webhook-seen.json")
+        host.idempotencyFile = source.build?.storeURL.deletingLastPathComponent()
+            .appending(path: "khayt-mac-idempotency.json")
         host.carrierEvent = { [weak self] event, at in
             guard let self else { throw CocoaError(.fileWriteUnknown) }
             return try await self.recordCarrierEvent(event, at: at)
@@ -3910,6 +4280,286 @@ extension Shop {
     /// A customer's request, into the book's waiting list — the entry the
     /// shared rule built, appended inside the write, then the window reloads
     /// from the file so the request is on the Waiting screen at once.
+    /// A phone's write made from a copy the Mac has since changed (#2854
+    /// money review).
+    ///
+    /// The phone sends `baseRev` on each delta and tombstone of a record it
+    /// edited: the rev it read before editing (`BookReader.annotated`). A
+    /// whole-job write — a void, a credit — folded by "the later one wins"
+    /// replaced a payment the Mac recorded after the phone's pull, whenever
+    /// the phone's clock ran ahead. So, from a phone that says it can take the
+    /// answer (`handlesStale: true`, #3013 onwards), a batch with any stale
+    /// entry is refused WHOLE — nothing is written — and the phone pulls again
+    /// and redoes its edit on the Mac's copy. A phone that does not say so
+    /// folds as before: refusing it would stop every LAN edit it sends, since
+    /// it cannot read the reply (#3017 review).
+    struct StalePhoneWrite: Error, Equatable {
+        /// `rev` is nil when the record is gone from the book (deleted since
+        /// the phone's pull): stale, and said as `"rev": null`.
+        struct Record: Equatable { let collection: String; let id: String; let baseRev: JSONValue; let rev: Double? }
+        let records: [Record]
+        /// `409 {error:'stale', stale:[{collection,id,baseRev,rev}]}` — deltas
+        /// in payload order, then tombstones in payload order, the shape
+        /// `lib/sync.js staleDeltas` gives. Every number in it is finite (a
+        /// non-finite baseRev is echoed as null), so it always encodes.
+        var body: String {
+            let list = records.map { r -> JSONValue in
+                .object(["collection": .string(r.collection), "id": .string(r.id),
+                         "baseRev": r.baseRev, "rev": r.rev.map(JSONValue.number) ?? .null])
+            }
+            let v: JSONValue = .object(["error": .string("stale"), "stale": .array(list)])
+            return (try? String(decoding: JSONEncoder().encode(v), as: UTF8.self)) ?? #"{"error":"stale","stale":[]}"#
+        }
+    }
+
+    /// The batch carries the capability: its phone can read a 409 stale.
+    nonisolated static func handlesStale(_ payload: [String: JSONValue]) -> Bool {
+        payload["handlesStale"] == .bool(true)
+    }
+
+    // ── AN EXPENSE INSIDE A FILED VAT RETURN, FROM A PHONE (#87) ─────────
+    //
+    // The phone checks its own expenses before it sends (KhaytCore
+    // `ExpenseRefusals`, the same rules as here), but only against the
+    // settings of its last pull: the owner may have filed the quarter since.
+    // So the Mac asks the rules again, inside the write, on the book as it is:
+    // a NEW expense is an add (`refuseIfStale` never sees it: no baseRev), an
+    // edit is judged against the Mac's own copy, a tombstone is a delete.
+    // A phone that says `handlesRefused` is answered 409, nothing of the batch
+    // applied, with every refused key named (and `stale` beside it when that
+    // applies too); a phone that does not is folded as before, and what the
+    // book held is kept and the fact logged, so the owner sees it.
+
+    /// One expense the rules refuse: its key, why, and the filed period when that is why.
+    struct RefusedExpense: Equatable, Sendable {
+        let id: String
+        let reason: String
+        let period: String?
+        var json: JSONValue {
+            var o: [String: JSONValue] = ["collection": .string("expenses"), "id": .string(id), "reason": .string(reason)]
+            if let period { o["period"] = .string(period) }
+            return .object(o)
+        }
+    }
+
+    /// The reasons a phone's expense is refused for: the filed-return rules
+    /// only. A malformed record is the fold's business, as before.
+    nonisolated static let expenseRefusalReasons: Set<String> = ["filed_period", "bad_date", "settings_lost", "no_settings"]
+
+    /// The batch carries the capability: its phone can read a 409 refused.
+    nonisolated static func handlesRefused(_ payload: [String: JSONValue]) -> Bool {
+        payload["handlesRefused"] == .bool(true)
+    }
+
+    /// Every expense in the batch the rules refuse, deltas in payload order
+    /// then tombstones, judged against `root` (the book inside the write).
+    nonisolated static func refusedExpenses(_ payload: [String: JSONValue], root: [String: JSONValue]) -> [RefusedExpense] {
+        var held: [String: JSONValue] = [:]
+        var all: [JSONValue] = []
+        if case .array(let rows)? = root["expenses"] {
+            all = rows
+            for row in rows { if case .object(let o) = row, case .string(let id)? = o["id"], held[id] == nil { held[id] = row } }
+        }
+        let settings = root["settings"]
+        var out: [RefusedExpense] = []
+        func take(_ id: String, _ r: ExpenseRefusals.Refusal?) {
+            guard let r, expenseRefusalReasons.contains(r.refused) else { return }
+            out.append(RefusedExpense(id: id, reason: r.refused, period: r.period))
+        }
+        if case .array(let deltas)? = payload["deltas"] {
+            for case .object(let d) in deltas where d["collection"] == .string("expenses") {
+                guard case .object(let rec)? = d["record"], case .string(let id)? = rec["id"], !id.isEmpty else { continue }
+                if let mine = held[id] {
+                    if let r = rawEditRefusal(mine: mine, rec: rec, settings: settings, all: all) {
+                        out.append(RefusedExpense(id: id, reason: r.refused, period: r.period))
+                    }
+                } else {
+                    take(id, ExpenseRefusals.add(day: rec["date"], settings: settings))
+                }
+            }
+        }
+        if case .array(let tombs)? = payload["tombstones"] {
+            for case .object(let t) in tombs where t["collection"] == .string("expenses") {
+                guard case .string(let id)? = t["id"], let mine = held[id] else { continue }
+                take(id, ExpenseRefusals.delete(expense: mine, settings: settings))
+            }
+        }
+        return out
+    }
+
+    /// A phone's EDIT of an expense, judged on the record the fold will STORE
+    /// (#3061 review 1): `applyDeltas` keeps the phone's record verbatim and the
+    /// VAT return reads its raw `date`, `amount` and `vatAmount`, so a form-merge
+    /// judgement (`ExpenseRefusals.edit`, which parses and fills gaps) let a
+    /// blank date, a zero or a "115 then 9999" through.
+    ///
+    /// - The Mac's copy in a filed return: ANY raw difference in date, amount,
+    ///   vatAmount or category (exact values, a blank category kept as blank or
+    ///   `other`) is `filed_period`, and so is any reason the edit rule gives.
+    /// - Otherwise: a raw incoming date inside a filed return is `filed_period`
+    ///   (moved INTO it); then the edit rule, as before.
+    nonisolated static func rawEditRefusal(mine: JSONValue, rec: [String: JSONValue], settings: JSONValue?,
+                                           all: [JSONValue]) -> ExpenseRefusals.Refusal? {
+        guard case .object(let old) = mine else { return nil }
+        let s: [String: JSONValue] = { if case .object(let o)? = settings { return o }; return [:] }()
+        func filedMark(_ v: JSONValue?) -> ExpenseRefusals.Mark? {
+            ExpenseRefusals.coveringMark(s, v) ?? ExpenseRefusals.rawFiledMark(s, v)
+        }
+        let rule = ExpenseRefusals.edit(expense: mine, input: .object(rec), settings: settings,
+                                        settingsLoaded: nil, expenses: all)
+        if let mark = filedMark(old["date"]) {
+            func blank(_ v: JSONValue?) -> Bool {
+                switch v { case .none, .null?: return true; case .string(let x)?: return x.isEmpty; default: return false }
+            }
+            let categorySame = old["category"] == rec["category"]
+                || (blank(old["category"]) && (blank(rec["category"]) || rec["category"] == .string("other")))
+            let moved = old["date"] != rec["date"] || old["amount"] != rec["amount"]
+                || old["vatAmount"] != rec["vatAmount"] || !categorySame
+            if moved || rule != nil { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+            return nil
+        }
+        if let mark = filedMark(rec["date"]) { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+        guard let rule, expenseRefusalReasons.contains(rule.refused) else { return nil }
+        return rule
+    }
+
+    /// `409 {error:'refused', refused:[…], stale?:[…]}`: nothing of the batch applied.
+    struct RefusedPhoneWrite: Error, Equatable {
+        let refused: [RefusedExpense]
+        let stale: [StalePhoneWrite.Record]
+        var body: String {
+            var o: [String: JSONValue] = ["error": .string("refused"), "refused": .array(refused.map(\.json))]
+            if !stale.isEmpty {
+                o["stale"] = .array(stale.map { r in
+                    .object(["collection": .string(r.collection), "id": .string(r.id),
+                             "baseRev": r.baseRev, "rev": r.rev.map(JSONValue.number) ?? .null])
+                })
+            }
+            let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+            return (try? String(decoding: enc.encode(JSONValue.object(o)), as: UTF8.self)) ?? #"{"error":"refused","refused":[]}"#
+        }
+    }
+
+    /// The one check before a phone's batch is folded: a refusal the phone can
+    /// read (refused, with stale beside it), else a stale batch, else nothing.
+    nonisolated static func refuseIfRefusedOrStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
+        let refused = handlesRefused(payload) ? refusedExpenses(payload, root: root) : []
+        if !refused.isEmpty {
+            throw RefusedPhoneWrite(refused: refused, stale: handlesStale(payload) ? staleWrites(payload, root: root) : [])
+        }
+        try refuseIfStale(payload, root: root)
+    }
+
+    /// The one check, for `foldFromPhone` and for anything standing in for it:
+    /// throws when a phone that handles the answer sent a stale batch.
+    nonisolated static func refuseIfStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
+        guard handlesStale(payload) else { return }
+        let stale = staleWrites(payload, root: root)
+        if !stale.isEmpty { throw StalePhoneWrite(records: stale) }
+    }
+
+    /// The writes in a phone's batch made from an older copy than the book
+    /// holds — `lib/sync.js staleDeltas`, in Swift (no engine call), held to
+    /// `test/fixtures/sync-baserev-vectors.json`:
+    /// - only an entry WITH a `baseRev` (not null) is checked: a record the
+    ///   phone created, or an older phone, folds as before;
+    /// - an entry with an empty collection is skipped, and a DELTA with an
+    ///   empty id (a tombstone is judged whatever its string id, as in JS);
+    /// - the book's rev is `revOf`: a positive number, anything else 0; the
+    ///   FIRST row with an id is the one read;
+    /// - a phone `baseRev` that is not a finite number is stale, echoed as null;
+    /// - a DELTA whose record is gone from the book is stale, rev nil; a
+    ///   TOMBSTONE whose record is gone is not — the delete already happened;
+    /// - deltas in payload order, then tombstones in payload order.
+    nonisolated static func staleWrites(_ payload: [String: JSONValue], root: [String: JSONValue]) -> [StalePhoneWrite.Record] {
+        // One id map per collection, built when first asked, first row wins
+        // (#3017 review: a scan per entry).
+        var maps: [String: [String: [String: JSONValue]]] = [:]
+        func held(_ collection: String, _ id: String) -> [String: JSONValue]? {
+            if maps[collection] == nil {
+                var m: [String: [String: JSONValue]] = [:]
+                if case .array(let rows)? = root[collection] {
+                    for row in rows {
+                        if case .object(let o) = row, case .string(let rid)? = o["id"], m[rid] == nil { m[rid] = o }
+                    }
+                }
+                maps[collection] = m
+            }
+            return maps[collection]?[id]
+        }
+        func check(_ collection: String, _ id: String, _ base: JSONValue, goneIsStale: Bool) -> StalePhoneWrite.Record? {
+            let asked = jsNumber(base)
+            let echoed: JSONValue = asked.isNaN ? .null : .number(asked)
+            guard let current = held(collection, id) else {
+                return goneIsStale ? .init(collection: collection, id: id, baseRev: echoed, rev: nil) : nil
+            }
+            let rev = revOf(current["rev"])
+            return (asked.isNaN || rev != asked) ? .init(collection: collection, id: id, baseRev: echoed, rev: rev) : nil
+        }
+        var out: [StalePhoneWrite.Record] = []
+        if case .array(let deltas)? = payload["deltas"] {
+            for delta in deltas {
+                guard case .object(let d) = delta, let base = d["baseRev"], base != .null,
+                      case .string(let collection)? = d["collection"], !collection.isEmpty,
+                      case .object(let rec)? = d["record"], case .string(let id)? = rec["id"], !id.isEmpty else { continue }
+                if let r = check(collection, id, base, goneIsStale: true) { out.append(r) }
+            }
+        }
+        if case .array(let tombstones)? = payload["tombstones"] {
+            for tomb in tombstones {
+                // A tombstone needs a string id, not a non-empty one — lib/sync.js
+                // checks `typeof id === 'string'` here and `!id` for a delta, and
+                // the two apps answer alike (#3017 review).
+                guard case .object(let t) = tomb, let base = t["baseRev"], base != .null,
+                      case .string(let collection)? = t["collection"], !collection.isEmpty,
+                      case .string(let id)? = t["id"] else { continue }
+                if let r = check(collection, id, base, goneIsStale: false) { out.append(r) }
+            }
+        }
+        return out
+    }
+
+    /// `revOf` in lib/sync.js: a record's rev when it is a positive number,
+    /// otherwise 0.
+    nonisolated static func revOf(_ v: JSONValue?) -> Double {
+        if case .number(let n)? = v, n > 0, n.isFinite { return n }
+        return 0
+    }
+
+    /// JavaScript's whitespace for `trim()`: Unicode spaces (Zs), the line
+    /// ends, tab, VT, FF and U+FEFF — not U+0085, and not U+200B.
+    nonisolated static let jsSpace = CharacterSet.whitespaces
+        .union(CharacterSet(charactersIn: "\n\r\u{0B}\u{0C}\u{2028}\u{2029}\u{FEFF}"))
+        .subtracting(CharacterSet(charactersIn: "\u{0085}\u{200B}"))
+
+    /// A phone's baseRev as `lib/sync.js` reads it (`base()`): a number when it
+    /// is a finite number or a string `Number()` reads as one (decimal,
+    /// exponent, `0x`/`0o`/`0b`, JS whitespace trimmed); NaN for anything
+    /// else — a bool, an empty or blank string, junk, or a non-finite value
+    /// (#3017 review). NaN is stale, and echoed as null.
+    nonisolated static func jsNumber(_ v: JSONValue) -> Double {
+        switch v {
+        case .number(let n): return n.isFinite ? n : .nan
+        case .string(let s):
+            let t = s.trimmingCharacters(in: jsSpace)
+            if t.isEmpty { return .nan }
+            let n: Double?
+            if t.range(of: #"^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#, options: .regularExpression) != nil {
+                n = Double(t)
+            } else if let r = [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)].first(where: { t.hasPrefix($0.0) }),
+                      case let digits = t.dropFirst(2), !digits.isEmpty, digits.allSatisfy({ $0.isHexDigit && Int(String($0), radix: r.1) != nil }) {
+                // Digits only after the prefix: `UInt64(_:radix:)` takes a
+                // leading "+" ("0x+8" → 8), where JS gives NaN (#3017 review).
+                n = UInt64(digits, radix: r.1).map { Double($0) }
+            } else {
+                n = nil
+            }
+            guard let n, n.isFinite else { return .nan }
+            return n
+        default: return .nan   // null is never asked (skipped before), a bool, an object, an array
+        }
+    }
+
     /// Fold a phone's outbox into the book, inside the write.
     ///
     /// The same shape as `recordIntake` beside it, and for the same reasons:
@@ -3918,11 +4568,10 @@ extension Shop {
     /// its screens show what was actually written rather than what it believes
     /// it wrote.
     ///
-    /// The fold itself is `KhaytSync.applyDeltas`, which is what protects the
-    /// book: a record this Mac already holds at an equal or newer revision is
-    /// skipped, so a phone carrying a stale copy cannot undo work done at the
-    /// desk. Nothing here re-decides that — it would be a second opinion about
-    /// a rule the shop already has.
+    /// Two things protect the book. `refuseIfStale` first: a phone that
+    /// handles the answer is refused, whole, when it edited an older copy than
+    /// the book holds. Then `KhaytSync.applyDeltas`: a record this Mac already
+    /// holds at an equal or newer revision is skipped.
     func foldFromPhone(_ payload: [String: JSONValue]) async throws -> KhaytEngine.Folded {
         guard let build = source.build else { throw CocoaError(.fileWriteNoPermission) }
         guard let engine else { throw CocoaError(.fileWriteUnknown) }
@@ -3936,6 +4585,13 @@ extension Shop {
             whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) },
             recordingDeletes: false
         ) { root in
+            // Read against the book AS IT IS INSIDE THE WRITE: a payment
+            // recorded a moment ago is in `root` here. Throwing writes nothing.
+            try Self.refuseIfRefusedOrStale(payload, root: root)
+            // A phone that cannot read the refusal (no `handlesRefused`): folded
+            // as before, but what it changed against the filed return is kept
+            // and logged — never silently (#87).
+            let unheard = Self.handlesRefused(payload) ? [] : Self.refusedExpenses(payload, root: root)
             let guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
             let before = root
             let folded = try await engine.foldDeltas(base: root, deltas: [guarded])
@@ -3949,8 +4605,27 @@ extension Shop {
                 .filter { $0.kind == .replaced }
             losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
+            var after = folded.store
+            if !unheard.isEmpty {
+                let seen = Set(losses.map { $0.collection + ":" + $0.recordId })
+                // Only what the fold actually changed: a delta the Mac's newer
+                // copy outranked was skipped, and is neither a loss nor news.
+                let changed = unheard.filter { r in
+                    Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id })
+                        != Self.rows(after, "expenses").first(where: { Self.recordId($0) == r.id })
+                }
+                for r in changed where !seen.contains("expenses:" + r.id) {
+                    guard let mine = Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id }) else { continue }
+                    losses.append(SyncLoss(kind: .replaced, collection: "expenses", recordId: r.id, record: mine,
+                                           replacedBy: Self.rows(after, "expenses").first { Self.recordId($0) == r.id }))
+                }
+                for r in changed {
+                    Self.appendActivity(&after, text: Self.unheardExpenseLine(r), ref: r.id, root: after,
+                                        action: "expense", actor: nil)
+                }
+            }
             try SyncLosses.keep(losses, at: keepAt)
-            root = folded.store
+            root = after
             result = folded
         }
         announceSyncLosses(losses, file: keepAt)
@@ -4018,6 +4693,7 @@ extension Shop {
         try await StoreWriter.updateOffMain(build) { root in
             var list: [JSONValue] = []
             if case .array(let had)? = root["waitingList"] { list = had }
+            if LanServer.waitingFromIntake(list) >= LanServer.maxWaitingFromIntake { throw LanServer.IntakeFull() }
             list.append(entry)
             root["waitingList"] = .array(list)
         }
@@ -4397,9 +5073,19 @@ extension Shop {
     ///
     /// `opened` is the pane's own `lanForm` of what it opened with, so the
     /// fields nobody touched are kept as the book holds them (`RoundTrip`).
+    /// The printer webhook token in the book, opened; nil when there is none
+    /// or it cannot be opened (#104).
+    func openPrinterWebhookToken() async -> String? {
+        let lan = SettingsReader(settings: SettingsReader(settings: settingsDict).object("lanApi"))
+        let sealed = lan.text("webhookToken")
+        guard !sealed.isEmpty, let opened = try? await Secrets.open(sealed, for: source), !opened.isEmpty else { return nil }
+        return opened
+    }
+
     func saveLanSettings(enabled: Bool, port: Int, pin typed: String, bindLan: Bool,
                          intakeQuote: [String: JSONValue]? = nil,
                          storefrontSecrets typedSecrets: [String: String] = [:],
+                         printerWebhookToken typedToken: String = "",
                          opened: [String: JSONValue]?) async {
         var lan = Self.lanForm(enabled: enabled, port: port, bindLan: bindLan, intakeQuote: intakeQuote)
         let trimmed = typed.trimmingCharacters(in: .whitespaces)
@@ -4415,6 +5101,18 @@ extension Shop {
                   let field = LanServer.storefrontSecretField[platform] else { continue }
             do { lan[field] = .string(try await Secrets.seal(secret, for: build)) }
             catch { settingsProblem = ErrorText.plain(error); return }
+        }
+        // The printer webhook token (#104): the same key the desktop writes,
+        // sealed. Blank keeps what is stored; a short one is never written.
+        let token = typedToken.trimmingCharacters(in: .whitespaces)
+        if !token.isEmpty {
+            guard token.count >= LanServer.webhookTokenMinimum else {
+                settingsProblem = words.callIt("mac.ph_too_short"); return
+            }
+            if let build = source.build {
+                do { lan["webhookToken"] = .string(try await Secrets.seal(token, for: build)) }
+                catch { settingsProblem = ErrorText.plain(error); return }
+            }
         }
         await saveSettings(["lanApi": .object(lan)], opened: opened.map { ["lanApi": .object($0)] })
         // NOW, not on the next tick. The publisher runs ninety seconds after

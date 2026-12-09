@@ -119,7 +119,10 @@ final class ConnectionSettings: ObservableObject {
             // A new PIN may be a new Mac: pin its key again from there. Not
             // when the PIN is let go BECAUSE the phone enrolled — see
             // `dropPinAfterEnrolment`.
-            if pin != oldValue, !droppingPin { macIdentityKey = ""; device = nil }
+            // Never while a move waits on its proof (#3149 Fable, 1): letting
+            // the key and device go would clear `moveUnproven` and let the
+            // next poll pin an impostor's key and send it this PIN.
+            if pin != oldValue, !droppingPin, !moveUnproven { macIdentityKey = ""; device = nil }
             if !pin.isEmpty { signedOutByMac = false; needsPairAgain = false }
         }
     }
@@ -158,6 +161,8 @@ final class ConnectionSettings: ObservableObject {
     @Published var device: DeviceKey.Credential? {
         didSet {
             guard device != oldValue else { return }
+            // A new enrolment (or none) is not the kept one the move waits on.
+            if moveUnproven { moveUnproven = false }
             // A role is the Mac's grant to THIS enrolment: gone with it.
             if device == nil, deviceRole != nil { deviceRole = nil }
             if let device, let json = try? JSONEncoder().encode(device) {
@@ -252,16 +257,16 @@ final class ConnectionSettings: ObservableObject {
         }
     }
     @Published var notifyQueueChanges: Bool {
-        didSet { UserDefaults.standard.set(notifyQueueChanges, forKey: Keys.notifyQueue) }
+        didSet { UserDefaults.standard.set(notifyQueueChanges, forKey: Keys.notifyQueue); mirrorNotifySwitches() }
     }
     @Published var notifyConnection: Bool {
         didSet { UserDefaults.standard.set(notifyConnection, forKey: Keys.notifyConnection) }
     }
     @Published var notifyOverdue: Bool {
-        didSet { UserDefaults.standard.set(notifyOverdue, forKey: Keys.notifyOverdue) }
+        didSet { UserDefaults.standard.set(notifyOverdue, forKey: Keys.notifyOverdue); mirrorNotifySwitches() }
     }
     @Published var notifyLowStock: Bool {
-        didSet { UserDefaults.standard.set(notifyLowStock, forKey: Keys.notifyLowStock) }
+        didSet { UserDefaults.standard.set(notifyLowStock, forKey: Keys.notifyLowStock); mirrorNotifySwitches() }
     }
     /// This phone is showing the built-in sample shop (`SampleShop`), not a
     /// real one: nothing is sent anywhere, and the connection strip says so.
@@ -269,7 +274,7 @@ final class ConnectionSettings: ObservableObject {
         didSet { UserDefaults.standard.set(isSampleShop, forKey: Keys.sampleShop) }
     }
     @Published var notifyPrintDone: Bool {
-        didSet { UserDefaults.standard.set(notifyPrintDone, forKey: Keys.notifyPrintDone) }
+        didSet { UserDefaults.standard.set(notifyPrintDone, forKey: Keys.notifyPrintDone); mirrorNotifySwitches() }
     }
     /// Prints in progress as Live Activities (Lock Screen, Dynamic Island).
     /// The anonymous once-a-day install count (`ActiveCountSender`). On by
@@ -334,6 +339,9 @@ final class ConnectionSettings: ObservableObject {
         countInstall = defaults.object(forKey: Keys.countInstall) as? Bool ?? true
         isSampleShop = defaults.bool(forKey: Keys.sampleShop)
         L10n.setLanguage(appLanguage)
+        // didSet does not run in init: the extension and the cloud learn the
+        // switches as they are at launch too.
+        NotifySwitches.write(notifyOff)
     }
 
     /// Human-readable endpoint for errors (e.g. `http://192.168.1.42:3219`).
@@ -383,7 +391,49 @@ final class ConnectionSettings: ObservableObject {
     /// A phone set up from Khayt Cloud keeps that sign-in, which the Mac's
     /// sign-out does not reach, and stays on its shop; one paired with the
     /// Mac alone has no shop left and goes back to pairing.
+    /// The kinds of push switched off here, for the alerts extension (App
+    /// Group) and khayt-cloud (`notifyOff` with the push token).
+    var notifyOff: [String] {
+        NotifySwitches.off(printDone: notifyPrintDone, queue: notifyQueueChanges,
+                           lowStock: notifyLowStock, overdue: notifyOverdue)
+    }
+
+    func mirrorNotifySwitches() {
+        NotifySwitches.write(notifyOff)
+        NotificationCenter.default.post(name: .khaytNotifySwitchesChanged, object: nil)
+    }
+
+    /// Set when a Mac is paired: nothing is sent until a pull from it has
+    /// shown whose book it keeps (sync audit P1b). Kept across launches.
+    @Published var pullBeforeSend: Bool = UserDefaults.standard.bool(forKey: "khayt.pullBeforeSend") {
+        didSet { UserDefaults.standard.set(pullBeforeSend, forKey: "khayt.pullBeforeSend") }
+    }
+    /// The Mac (`macIdentityKey`) the book was last pulled from. A phone
+    /// paired again with that same Mac may send without a new pull (a floor
+    /// phone cannot pull at all).
+    @Published var bookMacIdentity: String = UserDefaults.standard.string(forKey: "khayt.bookMacIdentity") ?? "" {
+        didSet { UserDefaults.standard.set(bookMacIdentity, forKey: "khayt.bookMacIdentity") }
+    }
+    /// Moved by hand to an address that has not proved it holds the pinned
+    /// Mac key (#3149 Fable, 1): nothing signed and nothing from the outbox
+    /// goes there until `/api/proof` passes at it. A plain 200 proves nothing
+    /// on the LAN's http. Cleared by that proof, or by any new enrolment.
+    @Published var moveUnproven: Bool = UserDefaults.standard.bool(forKey: "khayt.moveUnproven") {
+        didSet { UserDefaults.standard.set(moveUnproven, forKey: "khayt.moveUnproven") }
+    }
+
+    /// Whether a send may go to the Mac paired now (sync audit P1b).
+    var maySendToThisMac: Bool {
+        !moveUnproven && (!pullBeforeSend || (!macIdentityKey.isEmpty && macIdentityKey == bookMacIdentity))
+    }
+
     func forgetMac(keepShop: Bool) {
+        // A manager's unanswered route actions were this Mac's.
+        PendingRoutes.clearAll()
+        // The Mac's signed word ended this pairing, and what it said about
+        // pairing with it: a cloud phone kept paired (`keepShop`) must not stay
+        // held to it when it pairs another Mac (review of #3104, D).
+        forgetPinPairingRetired()
         pin = ""
         macIdentityKey = ""
         device = nil
@@ -394,6 +444,11 @@ final class ConnectionSettings: ObservableObject {
     }
 
     func unpair() {
+        PendingRoutes.clearAll()
+        forgetPinPairingRetired()
+        // The book goes: where it came from, and the wait for a first pull, with it.
+        pullBeforeSend = false
+        bookMacIdentity = ""
         isPaired = false
         isSampleShop = false
         serviceName = ""
@@ -405,6 +460,10 @@ final class ConnectionSettings: ObservableObject {
         signedOutByMac = false
         needsPairAgain = false
         KeychainHelper.delete(Keys.pinKeychain)
+        // By hand too, not only through `device = nil`: that does nothing when
+        // the credential was never read (stored by another build, or not
+        // decodable), and the item alone still reads as paired (#3029 review).
+        KeychainHelper.delete(Keys.deviceKeychain)
         // The offline cache holds the shop's client list, orders and inventory.
         // Dropping the PIN while leaving that on disk would mean "unpaired" only
         // stops new reads, and everything already fetched stays readable.
@@ -505,6 +564,14 @@ enum KeychainHelper {
     /// at Unpair. Returns how many went.
     @discardableResult
     static func deleteAll(prefix: String) -> Int {
+        let found = accounts(prefix: prefix)
+        found.forEach(delete)
+        return found.count
+    }
+
+    /// The names of every item whose account starts with `prefix`. Names
+    /// only: no value is read.
+    static func accounts(prefix: String) -> [String] {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -513,13 +580,16 @@ enum KeychainHelper {
         ]
         var items: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess,
-              let rows = items as? [[String: Any]] else { return 0 }
-        var removed = 0
-        for row in rows {
-            guard let account = row[kSecAttrAccount as String] as? String, account.hasPrefix(prefix) else { continue }
-            delete(account)
-            removed += 1
+              let rows = items as? [[String: Any]] else { return [] }
+        return rows.compactMap { row in
+            guard let account = row[kSecAttrAccount as String] as? String, account.hasPrefix(prefix) else { return nil }
+            return account
         }
-        return removed
     }
+}
+
+extension Notification.Name {
+    /// A Notifications switch changed: the push token is registered again
+    /// with what is switched off (`notifyOff`).
+    static let khaytNotifySwitchesChanged = Notification.Name("khayt.notifySwitchesChanged")
 }

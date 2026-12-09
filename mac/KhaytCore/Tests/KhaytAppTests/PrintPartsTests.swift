@@ -20,11 +20,11 @@ struct PrintPartsTests {
     }
 
     static func read(files: [JSONValue]? = nil, source: JSONValue? = nil) async throws
-        -> KhaytEngine.PrintParts {
+        -> PrintFileParts.Summary {
         var rec: [String: JSONValue] = ["id": .string("F1"), "name": .string("Spiderman")]
         if let files { rec["files"] = .array(files) }
         if let source { rec["sourceFile"] = source }
-        return try await KhaytEngine().printParts(.object(rec))
+        return PrintFileParts.summary(.object(rec))
     }
 
     @Test("a print of one file is not a kit")

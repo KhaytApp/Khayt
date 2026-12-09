@@ -97,7 +97,7 @@ struct PortalOwnerTests {
         // The publish path PortalOwner takes: `engine.portalPayload`, then `PortalClient.publish`.
         let request = try #require(try await engine.portalPayload(
             order: order, settings: ["lang": .string("en")], clients: [], shopName: "Shop", shopAddress: "",
-            stages: ["Received", "Printing", "Finishing", "Done", "Ready"]))
+            stages: ["Received", "Printing", "Finishing", "Done", "Ready"], orders: [], today: ""))
         let want: JSONValue = .object([
             "carrier": .string("Aramex"), "status": .string("out_for_delivery"),
             "trackingNumber": .string("AWB 42"),
@@ -116,7 +116,7 @@ struct PortalOwnerTests {
         // An order with nothing shipped publishes no card at all.
         let plain = try #require(try await engine.portalPayload(
             order: .object(["id": .string("J8"), "status": .string("printing"), "trackingToken": .string("t2")]),
-            settings: [:], clients: [], shopName: "Shop", shopAddress: "", stages: []))
+            settings: [:], clients: [], shopName: "Shop", shopAddress: "", stages: [], orders: [], today: ""))
         guard case .object(let p2) = plain.payload else { Issue.record("payload is not an object"); return }
         #expect(p2["shipping"] == nil)
     }

@@ -214,7 +214,7 @@
       const okBtn = overlay.querySelector('[data-act="ok"]');
       const sync = () => { okBtn.disabled = input.value.trim() !== phrase; };
       input.addEventListener('input', sync);
-      setTimeout(() => input.focus(), 40);
+      focusUnlessMoved(input.closest('.modal-backdrop, [role="dialog"]') || document.body, input, 40);
       const cleanup = (val) => { overlay.remove(); resolve(val); };
       okBtn.addEventListener('click', () => { if (!okBtn.disabled) cleanup(true); });
       overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => cleanup(false));
@@ -249,7 +249,7 @@
           btn.addEventListener('click', () => { mode = btn.dataset.mode; render(); });
         });
         const input = overlay.querySelector('#secVerifyInput');
-        setTimeout(() => input?.focus(), 30);
+        focusUnlessMoved(input && (input.closest('.modal-backdrop, [role="dialog"]') || document.body), input, 30);
         overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => { overlay.remove(); resolve(false); });
         overlay.addEventListener('click', (e) => { if (e.target === overlay) { overlay.remove(); resolve(false); } });
         overlay.querySelector('[data-act="ok"]').addEventListener('click', async () => {

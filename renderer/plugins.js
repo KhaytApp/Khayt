@@ -63,6 +63,7 @@ function renderPluginSettings() {
   if (card) card.hidden = !pluginsOn;
   renderPluginNavBadge();
   if (!el || !PluginHost() || !pluginsOn) return;
+  if (!_pluginConfirmedLoaded) { refreshPluginConfirmed().then(() => renderPluginSettings()); }
   const list = Array.isArray(settings.plugins) ? settings.plugins : [];
   const stateWord = (s) => t('plg.state_' + s);
   el.innerHTML = `
@@ -115,6 +116,11 @@ function renderPluginSettings() {
           <input type="password" autocomplete="off" data-plugin-secret="${escapeHtml(s.name)}"
             value="${escapeHtml((entry.secrets || {})[s.name] || '')}" placeholder="${escapeHtml(t('plg.secret_ph'))}">`).join('')}
         ${missing.length && state === 'on' ? `<p style="font-size:11.5px;color:var(--warning,#b45309);margin:6px 0 0;">${escapeHtml(t('plg.keys_missing'))}</p>` : ''}
+        ${state === 'on' && _pluginConfirmedLoaded && pluginConfirmedHere[entry.id] !== true ? `
+        <div class="plg-hold" data-plugin-hold="${escapeHtml(entry.id)}" style="display:flex;align-items:center;gap:10px;background:var(--surface-2,rgba(0,0,0,.04));border-radius:8px;padding:8px 10px;margin-top:8px;">
+          <span style="font-size:12px;flex:1;">${escapeHtml(t('plg.hold_row'))}</span>
+          <button class="btn primary small" type="button" data-plugin-act="confirm-here">${escapeHtml(t('plg.hold_confirm'))}</button>
+        </div>` : ''}
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           ${(m.settings || []).length ? `<button class="btn small" type="button" data-plugin-act="save-config">${escapeHtml(t('common.save'))}</button>` : ''}
           ${(m.secrets || []).length ? `<button class="btn small" type="button" data-plugin-act="save-keys">${escapeHtml(t('plg.save_keys'))}</button>` : ''}
@@ -188,6 +194,7 @@ function renderPluginSettings() {
       if (await pluginConsent(entry.manifest)) {
         settings.plugins = PluginHost().withEntry(settings.plugins, PluginHost().consentedEntry(entry, entry.manifest));
         saveAll();
+        await confirmPluginHere(settings.plugins.find((p) => p && p.id === id));
       }
     } else if (act === 'toggle') {
       const rev = pluginUpdateState(id).revoked;
@@ -205,6 +212,9 @@ function renderPluginSettings() {
     } else if (act === 'revert') {
       const prev = pluginUpdateState(id).previous;
       if (await pluginUpdateOp({ op: 'revert', id })) toast(t('plg.upd_reverted', { v: prev ? prev.version : '' }), 'success');
+    } else if (act === 'confirm-here') {
+      if (await pluginFirstSend(entry, 'confirm')) await confirmPluginHere(entry);
+      return;
     } else if (act === 'details') {
       await pluginConsent(entry.manifest, { readOnly: true });
       return;
@@ -239,7 +249,7 @@ function pluginFailedHtml() {
     return `
       <div class="plg-failed-row" style="border-top:1px solid var(--border-soft);padding:8px 0;">
         <div style="font-size:12.5px;"><strong>${escapeHtml(name)}</strong>${job ? ` · ${escapeHtml(job)}` : ''} · <span style="color:var(--text-muted);">${escapeHtml(item.event || '')}${when ? ' · ' + escapeHtml(when) : ''}</span></div>
-        <div style="font-size:12px;margin:4px 0 6px;">${escapeHtml(item.failed.message || t('plg.failed_nomsg'))}</div>
+        <div style="font-size:12px;margin:4px 0 6px;">${escapeHtml(item.failed.message === 'not_confirmed' ? t('plg.not_confirmed_failed') : (item.failed.message || t('plg.failed_nomsg')))}</div>
         <div style="display:flex;gap:8px;">
           <button class="btn small" type="button" data-plugin-failed="${d}" data-act="retry">${escapeHtml(t('plg.failed_retry'))}</button>
           <button class="btn ghost small" type="button" data-plugin-failed="${d}" data-act="dismiss">${escapeHtml(t('plg.failed_dismiss'))}</button>
@@ -269,6 +279,8 @@ async function installPluginManifest(manifest) {
   if (!(await pluginConsent(manifest, { replacing: prev && (prev.version || (prev.manifest && prev.manifest.version)) }))) return false;
   settings.plugins = PluginHost().withEntry(settings.plugins, PluginHost().consentedEntry(prev, manifest));
   saveAll();
+  // Installing here, after the consent sheet, is this computer's yes, given there and then.
+  await confirmPluginHere(settings.plugins.find((p) => p && p.id === manifest.id));
   await refreshPluginReviewed();
   renderPluginSettings();
   toast(t('plg.installed', { name: pluginLabel(manifest.name) }), 'success');
@@ -471,6 +483,7 @@ function wirePluginEditor(modal, attach, getRecords) {
  */
 function pluginRefusalText(entry, why) {
   const m = entry && entry.manifest;
+  if (why === 'not_confirmed') return t('plg.not_confirmed_failed');
   const set = /^setting (\S+) is not set$/.exec(String(why || ''));
   if (set && m) {
     const s = (m.settings || []).find((x) => x.key === set[1]);
@@ -492,6 +505,12 @@ function pluginRefusalText(entry, why) {
 async function runPluginAction(id, actionId, attach, recs) {
   const entry = (settings.plugins || []).find((p) => p && p.id === id);
   if (!entry || !window.hubAPI?.pluginSend) return null;
+  // Not yet confirmed on this computer: the first-send sheet, and only a Send goes on.
+  if (!_pluginConfirmedLoaded) await refreshPluginConfirmed();
+  if (pluginConfirmedHere[id] !== true) {
+    if (!(await pluginFirstSend(entry, 'send'))) return null;
+    if (!(await confirmPluginHere(entry, { mode: 'send' }))) return null;
+  }
   // The main process reads the entry, and its keys, from disk.
   if (typeof flushSave === 'function') { try { await flushSave(); } catch (_) {} }
   const r = await window.hubAPI.pluginSend({ id, action: actionId, delivery: pluginDeliveryId(),
@@ -530,6 +549,130 @@ async function runPluginAction(id, actionId, attach, recs) {
   return r;
 }
 
+/* ── This computer's confirmation (v1.1, gap 3; Figma page 35 B-desktop / E-desktop) ── */
+
+// Main keeps it (lib/main/connector-confirmations.js), per book and per connector, as the grant's
+// canonical form, and refuses a send this computer has not confirmed ('not_confirmed'). This
+// window only mirrors the answer to draw the sheet and the row; it never decides.
+let pluginConfirmedHere = {};
+let _pluginConfirmedLoaded = false;
+let _pluginConfirmedAsking = null;
+/** Asks main once at a time (main decrypts the book to answer): callers that arrive meanwhile share it. */
+function refreshPluginConfirmed() {
+  if (_pluginConfirmedAsking) return _pluginConfirmedAsking;
+  _pluginConfirmedAsking = (async () => {
+    try { pluginConfirmedHere = (window.hubAPI?.connectorConfirmed && await window.hubAPI.connectorConfirmed()) || {}; }
+    catch (_) { pluginConfirmedHere = {}; }
+    _pluginConfirmedLoaded = true;
+  })().finally(() => { _pluginConfirmedAsking = null; });
+  return _pluginConfirmedAsking;
+}
+
+/** The key NAMES (never values) a connector sends to each host, from its grant's routes. */
+function pluginKeysByHost(entry) {
+  const M = PluginManifest();
+  const g = entry.granted && typeof entry.granted === 'object' ? entry.granted : null;
+  const secrets = Array.isArray(entry.manifest.secrets) ? entry.manifest.secrets : [];
+  // The grant's routes as every device reads them (lib/plugin-manifest.js grantRouteList): a
+  // grant from before routes were kept covers every key to every host it lists ("host secret:*").
+  const routes = g ? M.grantRouteList(g) : (M ? M.routesOf(entry.manifest) : []);
+  const byHost = new Map();
+  for (const r of routes) {
+    const m = /^(\S+) secret:(.+)$/.exec(String(r));
+    if (!m) continue;
+    const named = m[2] === '*' ? secrets.map((x) => x && x.name).filter(Boolean) : [m[2]];
+    for (const nm of named) {
+      const s = secrets.find((x) => x && x.name === nm);
+      const name = s ? (pluginLabel(s.label) || s.name) : nm;
+      if (!byHost.has(m[1])) byHost.set(m[1], []);
+      if (!byHost.get(m[1]).includes(name)) byHost.get(m[1]).push(name);
+    }
+  }
+  return Array.from(byHost.entries()).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
+/**
+ * Before this computer's FIRST send for a connector (and again when its grant widens): what it
+ * sends and where, the names of the keys it sends, what else it may do, how often it checks on
+ * its own, and the maker's policies. `mode` 'send' (a button) or 'confirm' (the row's Confirm…).
+ * Resolves true on Send / Confirm.
+ */
+function pluginFirstSend(entry, mode) {
+  const M = PluginManifest();
+  const m = entry.manifest;
+  const name = pluginLabel(m.name);
+  const rows = M.consentRows(m);
+  const scopes = M.permissionsOf(m).scopes;
+  const fieldName = (key) => pluginFieldName(m, key);
+  const refresh = M.refreshConsent ? M.refreshConsent(m, settings.lang) : null;
+  const links = M.policyLinks ? M.policyLinks(m) : { given: false };
+  const keys = pluginKeysByHost(entry);
+  const agreedAt = entry.ext && typeof entry.ext.grantedAt === 'string' ? new Date(entry.ext.grantedAt) : null;
+  const agreed = agreedAt && !isNaN(agreedAt)
+    ? t('plg.agreed_on', { date: agreedAt.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' }), version: entry.version || m.version || '' })
+    : '';
+  const link = (url, label) => `<a href="#" class="plg-policy-link" data-url="${escapeHtml(url)}" style="font-size:12.5px;">${escapeHtml(label)} ↗</a>`;
+  return new Promise((resolve) => {
+    const overlay = appendStackedModal(`
+      <div class="modal plg-first-send" role="dialog" aria-modal="true" aria-labelledby="plgFirstTitle" style="max-width:520px;">
+        <h3 id="plgFirstTitle">${escapeHtml(t('plg.first_title', { name }))}</h3>
+        <p style="font-size:12.5px;margin:0 0 10px;">${escapeHtml(t('plg.first_lead', { name }))}</p>
+        ${rows.map((r) => `
+          <div class="plg-consent-host" data-host="${escapeHtml(r.host)}" style="border:1px solid var(--border-soft);border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+            <div style="font-family:var(--font-mono,monospace);font-size:12.5px;font-weight:600;" dir="ltr">${escapeHtml(r.host)}</div>
+            ${r.fields.length ? `<p style="font-size:12px;margin:4px 0 0;">${r.fields.map((f) => escapeHtml(fieldName(f.key))).join(' · ')}</p>`
+              : `<p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('plg.consent_link_only'))}</p>`}
+          </div>`).join('')}
+        ${keys.map(([host, names]) => `<p class="plg-first-keys" data-host="${escapeHtml(host)}" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.first_keys', { names: names.join(', '), host }))}</p>`).join('')}
+        ${scopes.length ? `<p class="plg-first-scopes" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.consent_scopes'))}: ${scopes.map((sc) => escapeHtml(t('plg.scope.' + sc))).join(', ')}</p>` : ''}
+        ${refresh ? `<p class="plg-first-refresh" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.consent_refresh', { n: String(refresh.every), host: refresh.host, field: refresh.fieldLabel }))}</p>` : ''}
+        ${links.given ? `<p class="plg-first-links" style="display:flex;gap:14px;margin:10px 0 0;">${links.privacy ? link(links.privacy, t('plg.policy_privacy')) : ''}${links.terms ? link(links.terms, t('plg.policy_terms')) : ''}</p>` : ''}
+        <p style="font-size:11.5px;color:var(--text-muted);margin:10px 0 0;">${escapeHtml(t('plg.first_once', { name }))}${agreed ? ' ' + escapeHtml(agreed) : ''}</p>
+        <div class="btn-row">
+          <button class="btn ghost" data-act="cancel">${escapeHtml(t('common.cancel'))}</button>
+          <button class="btn primary" data-act="ok">${escapeHtml(t(mode === 'send' ? 'plg.first_send' : 'plg.first_confirm'))}</button>
+        </div>
+      </div>`);
+    const done = (v) => { overlay.remove(); resolve(v); };
+    overlay.querySelectorAll('.plg-policy-link').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); window.hubAPI?.openExternal?.(a.dataset.url); }));
+    overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => done(false));
+    overlay.querySelector('[data-act="ok"]').addEventListener('click', () => done(true));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) done(false); });
+    overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } });
+  });
+}
+
+/**
+ * This computer says yes to what the connector sends now. Main confirms the grant it reads from
+ * DISK, so what the window has not saved goes first. Then any events held for it go out.
+ */
+async function confirmPluginHere(entry, opts) {
+  if (!entry || !window.hubAPI?.connectorConfirm) return false;
+  if (typeof flushSave === 'function') { try { await flushSave(); } catch (_) {} }
+  // The grant the sheet SHOWED goes with the id: main confirms only if the grant on disk asks for
+  // no more. When it changed in between (a connector update applied by main), the sheet is shown
+  // again for what is really on disk, once.
+  const r = await window.hubAPI.connectorConfirm(entry.id, entry.granted);
+  if (r && r.refused === 'changed' && !(opts && opts.again) && r.manifest && r.granted) {
+    const fresh = Object.assign({}, entry, { manifest: r.manifest, granted: r.granted, version: r.version || entry.version });
+    if (!(await pluginFirstSend(fresh, (opts && opts.mode) || 'confirm'))) return false;
+    return confirmPluginHere(fresh, { again: true, mode: opts && opts.mode });
+  }
+  // The book's id, if main just gave it one: this window's next save carries it.
+  if (r && typeof r.bookId === 'string' && r.bookId) settings.bookId = r.bookId;
+  await refreshPluginConfirmed();
+  if (!r || !r.ok || pluginConfirmedHere[entry.id] !== true) return false;
+  // What waited for this yes is due now (lib/plugin-host.js withHeldDue), and goes.
+  const H = PluginHost();
+  const before = settings.pluginOutbox;
+  settings.pluginOutbox = H.withHeldDue(settings.pluginOutbox, entry.id, new Date().toISOString());
+  const due = (settings.pluginOutbox || []).filter((p, i) => p && p.id === entry.id && p.held && !p.failed && before[i] !== p);
+  if (due.length) saveAll();
+  for (const item of due) deliverPluginEvent(item);
+  if (typeof renderPluginSettings === 'function') renderPluginSettings();
+  return true;
+}
+
 /* ── Events ─────────────────────────────────────────────────────────── */
 
 /**
@@ -549,7 +692,27 @@ function firePluginEvent(eventName, orderId) {
   } catch (_) { /* a connector must never break the action */ }
 }
 
+/**
+ * One delivery at a time, and only while the outbox still holds it AS SCHEDULED. A scheduled
+ * retry (an item that carries nextAttemptAt, i.e. taken from the outbox) is dropped when the
+ * outbox no longer has it (dismissed, sent), has it failed, or has re-scheduled it: so a hold's
+ * 48 h timer that outlives a confirm (which made it due now and sent it) sends nothing a second
+ * time, and a dismissed event never comes back. A fresh event (no nextAttemptAt) always goes.
+ * The Mac's connectorInFlight is the same guard.
+ */
+const _pluginInFlight = new Set();
 async function deliverPluginEvent(item) {
+  if (!item || !item.delivery) return;
+  if (item.nextAttemptAt !== undefined) {
+    const cur = (settings.pluginOutbox || []).find((p) => p && p.delivery === item.delivery);
+    if (!cur || (cur.failed && typeof cur.failed === 'object') || cur.nextAttemptAt !== item.nextAttemptAt) return;
+  }
+  if (_pluginInFlight.has(item.delivery)) return;
+  _pluginInFlight.add(item.delivery);
+  try { await deliverPluginEventNow(item); } finally { _pluginInFlight.delete(item.delivery); }
+}
+
+async function deliverPluginEventNow(item) {
   const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
   const order = (printLog || []).find((o) => o && o.id === item.orderId);
   if (!order || !window.hubAPI?.pluginSend) { clearPluginOutbox(item.delivery); return; }
@@ -558,6 +721,23 @@ async function deliverPluginEvent(item) {
     r = await window.hubAPI.pluginSend({ id: item.id, event: item.event, delivery: item.delivery,
       records: { order, customer: customerOfOrder(order) } });
   } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
+  if (r && r.refused === 'not_confirmed') {
+    // Not confirmed on this computer: kept, no try spent, due again only when the hold runs out
+    // (nextAttemptAt = since + HOLD_MS) or this computer says yes (withHeldDue); then it shows as
+    // failed `not_confirmed` with Retry (lib/plugin-host.js withHeld). Never dropped, never sent.
+    const H = PluginHost();
+    const held = H.withHeld(settings.pluginOutbox, item, Date.now());
+    settings.pluginOutbox = held.list;
+    saveAll();
+    pluginConfirmedHere[item.id] = false;
+    if (typeof renderPluginSettings === 'function') renderPluginSettings();
+    if (!held.expired) {
+      const again = held.list.find((p) => p && p.delivery === item.delivery) || item;
+      const wait = Math.max(0, Date.parse(again.nextAttemptAt || '') - Date.now()) || 0;
+      setTimeout(() => deliverPluginEvent(again), Math.min(wait, 2_147_000_000));
+    }
+    return;
+  }
   if (r && r.ok) {
     // A 2xx the service turned down is not transient: the same request would
     // be turned down again. Kept as failed with its words and a manual Retry
@@ -580,15 +760,19 @@ async function deliverPluginEvent(item) {
   if (!again) { clearPluginOutbox(item.delivery); return; }
   const next = Object.assign({}, item, { attempt: item.attempt + 1 });
   const delay = Bus ? Bus.backoffDelayMs(next.attempt) : 30000;
-  persistPluginOutbox(next, delay);
-  setTimeout(() => deliverPluginEvent(next), delay);
+  // The timer carries the outbox's OWN copy (with its nextAttemptAt), so the guard above can tell
+  // a dismissed or re-scheduled retry from the one this timer was armed for.
+  const stored = persistPluginOutbox(next, delay);
+  setTimeout(() => deliverPluginEvent(stored), delay);
 }
 
 function persistPluginOutbox(item, delayMs) {
   const list = (settings.pluginOutbox || []).filter((p) => p && p.delivery !== item.delivery);
-  list.push(Object.assign({}, item, { nextAttemptAt: new Date(Date.now() + (delayMs || 0)).toISOString() }));
+  const stored = Object.assign({}, item, { nextAttemptAt: new Date(Date.now() + (delayMs || 0)).toISOString() });
+  list.push(stored);
   settings.pluginOutbox = list.slice(-200);
   saveAll();
+  return stored;
 }
 
 function clearPluginOutbox(delivery) {
@@ -601,6 +785,7 @@ function clearPluginOutbox(delivery) {
 async function resumePluginOutbox() {
   if (!(await loadPluginsEnabled())) return;
   await refreshPluginReviewed();
+  await refreshPluginConfirmed();
   checkConnectorUpdates();
   const list = Array.isArray(settings.pluginOutbox) ? settings.pluginOutbox.slice() : [];
   for (const item of list) {
@@ -758,6 +943,8 @@ async function openConnectorUpdateSheet(id) {
   });
   if (!agreeNow) return false;
   if (!(await pluginUpdateOp({ op: 'agree', id }))) return false;
+  // Agreeing to the wider grant on this computer is this computer's yes to it.
+  await confirmPluginHere((settings.plugins || []).find((p) => p && p.id === id));
   toast(t('plg.upd_updated', { name: pluginLabel(manifest.name), v: sheet.to }), 'success');
   await refreshPluginReviewed();
   renderPluginSettings();

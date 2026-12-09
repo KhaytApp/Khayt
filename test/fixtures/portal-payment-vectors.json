@@ -1,0 +1,1735 @@
+{
+  "about": "lib/portal-owner.js portalPaymentQuestion + recordPortalPayment (with { another: true }). Written by scripts/write-portal-payment-vectors.js from the JavaScript; do not edit by hand. A payment's `at` is ms, read as a day in UTC (TZ=UTC). MATCH_DAYS is 3; amounts within ONE HALALA are the same, compared as whole halalas (Math.round(x*100)), never as floats. `another` is honoured only when it is the boolean true. `expect.note` is the entry appended to order.portalPayments, or null.",
+  "matchDays": 3,
+  "vectors": [
+    {
+      "name": "recorded: nothing typed in, a deposit paid through the portal",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "record"
+        },
+        "outcome": "recorded",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 300,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "recorded",
+          "amount": 300,
+          "recorded": 300,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "already: this payment's key is on the job",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "portalPayments": [
+          {
+            "key": "ref:moyasar:pay_1",
+            "outcome": "recorded",
+            "amount": 300,
+            "recorded": 300,
+            "day": "2026-11-03"
+          }
+        ]
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "already"
+        },
+        "outcome": "already",
+        "amount": 0,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 0,
+          "paymentStatus": "unpaid"
+        },
+        "note": null
+      }
+    },
+    {
+      "name": "settled: the job owes nothing more",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 1150,
+        "paymentStatus": "paid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-10-01",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "record"
+        },
+        "outcome": "settled",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 1150,
+          "paidAt": "2026-10-01",
+          "paymentStatus": "paid"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "settled",
+          "amount": 300,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "no_amount: neither the provider nor the link says how much",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "no_amount"
+        },
+        "outcome": "no_amount",
+        "amount": 0,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 0,
+          "paymentStatus": "unpaid"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "no_amount",
+          "amount": 0,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "clamped: more than is owed, only what is owed is added",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 900,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-10-01",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "record"
+        },
+        "outcome": "recorded",
+        "amount": 100,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 1000,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "paid"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "recorded",
+          "amount": 300,
+          "recorded": 100,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "matched-same: the same figure typed in by hand a day apart; the question applies",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "matched",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 300,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "matched",
+          "amount": 300,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "another: the same, a person said it is another payment: recorded on top",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04",
+        "another": true
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "recorded",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 600,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "recorded",
+          "amount": 300,
+          "recorded": 300,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1",
+          "another": true
+        }
+      }
+    },
+    {
+      "name": "matched-same by the deposit figure (paid differs, deposit is the same)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 500,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true,
+        "depositAmount": 300
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "matched",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 500,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "matched",
+          "amount": 300,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "exactly MATCH_DAYS (3) apart: still the question",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-10-31",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-10-31"
+        },
+        "outcome": "matched",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 300,
+          "paidAt": "2026-10-31",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "matched",
+          "amount": 300,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "4 days apart: a different payment, recorded without asking",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-10-30",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "record"
+        },
+        "outcome": "recorded",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 600,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "recorded",
+          "amount": 300,
+          "recorded": 300,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "a figure 0.02 off: not the same, recorded without asking",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300.02",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "record"
+        },
+        "outcome": "recorded",
+        "amount": 300.02,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 600.02,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "recorded",
+          "amount": 300.02,
+          "recorded": 300.02,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "a figure 0.01 off: the same (one halala), the question",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300.01",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300.01,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "matched",
+        "amount": 300.01,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 300,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "matched",
+          "amount": 300.01,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "one halala off where floats disagree (250.10 typed, 250.11 paid): the same",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 250.1,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "250.11",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 250.11,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "matched",
+        "amount": 250.11,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 250.1,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "matched",
+          "amount": 250.11,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "another, capped: 900 paid on a 1150 bill, 300 more: records the 250 owed",
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "ctx": {
+        "today": "2026-11-04",
+        "another": true
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 900,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true,
+        "depositAmount": 300
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "recorded",
+        "amount": 250,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 1150,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "paid"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "recorded",
+          "amount": 300,
+          "recorded": 250,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1",
+          "another": true
+        }
+      }
+    },
+    {
+      "name": "another on a voided invoice already paid in full: recorded all the same (never dropped as settled), flagged paidAfterVoid",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04",
+        "another": true
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paymentStatus": "paid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true,
+        "depositAmount": 300,
+        "voidedAt": "2026-11-03T12:00:00.000Z"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "recorded",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 1300,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "voided",
+          "paidAfterVoid": {
+            "receipts": [
+              {
+                "at": "2026-11-03",
+                "amount": 300
+              }
+            ],
+            "amount": 300,
+            "at": "2026-11-03"
+          }
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "recorded",
+          "amount": 300,
+          "recorded": 300,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1",
+          "another": true
+        }
+      }
+    },
+    {
+      "name": "another, but this payment is already on the job: already (once per key)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04",
+        "another": true
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true,
+        "portalPayments": [
+          {
+            "key": "ref:moyasar:pay_1",
+            "outcome": "matched",
+            "amount": 300,
+            "recorded": 0,
+            "day": "2026-11-03"
+          }
+        ]
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "already"
+        },
+        "outcome": "already",
+        "amount": 0,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 300,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": null
+      }
+    },
+    {
+      "name": "another, but the job is settled: settled here (these vectors call it WITHOUT overpaidWrites, as the Mac does; the desktop's overpaid is in overpaid-vectors.json)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04",
+        "another": true
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 1150,
+        "paymentStatus": "paid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true,
+        "depositAmount": 300
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "settled",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 1150,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "paid"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "settled",
+          "amount": 300,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "another is only the boolean true: \"yes\" is ignored, matched",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04",
+        "another": "yes"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-03",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-03",
+          "recordedOn": "2026-11-03"
+        },
+        "outcome": "matched",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 300,
+          "paidAt": "2026-11-03",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "matched",
+          "amount": 300,
+          "recorded": 0,
+          "day": "2026-11-03",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "no time on the payment: its day is ctx.today",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "paidAt": "2026-11-04",
+        "paidGross": true
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 0
+      },
+      "expect": {
+        "question": {
+          "ask": true,
+          "amount": 300,
+          "day": "2026-11-04",
+          "recordedOn": "2026-11-04"
+        },
+        "outcome": "matched",
+        "amount": 300,
+        "key": "ref:moyasar:pay_1",
+        "order": {
+          "paidAmount": 300,
+          "paidAt": "2026-11-04",
+          "paymentStatus": "partial"
+        },
+        "note": {
+          "key": "ref:moyasar:pay_1",
+          "outcome": "matched",
+          "amount": 300,
+          "recorded": 0,
+          "day": "2026-11-04",
+          "currency": "SAR",
+          "ref": "moyasar:pay_1"
+        }
+      }
+    },
+    {
+      "name": "not paid: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "ctx": {
+        "today": "2026-11-04"
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "pending",
+        "amount": "300"
+      },
+      "expect": {
+        "question": {
+          "ask": false,
+          "outcome": "none"
+        },
+        "outcome": "none",
+        "amount": 0,
+        "key": "",
+        "order": {
+          "paidAmount": 0,
+          "paymentStatus": "unpaid"
+        },
+        "note": null
+      }
+    }
+  ],
+  "noteSame": [
+    {
+      "name": "same, where the live rule would now RECORD it (the paid figure moved since the question): matched, no money added; a later look says already",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 300,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "step": "record",
+          "outcome": "already",
+          "amount": 0,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a job already noted under this key: refused already, nothing changed",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "paymentStatus": "partial",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "portalPayments": [
+          {
+            "key": "ref:moyasar:pay_1",
+            "outcome": "recorded",
+            "amount": 300,
+            "recorded": 300,
+            "day": "2026-11-03"
+          }
+        ]
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "already",
+          "amount": null,
+          "after": {
+            "paidAmount": 300,
+            "paymentStatus": "partial"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "recorded",
+              "amount": 300,
+              "recorded": 300,
+              "day": "2026-11-03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same over a currency mismatch note: the mismatch does not consume the key, so it is noted matched",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1",
+        "portalPayments": [
+          {
+            "key": "ref:moyasar:pay_1",
+            "outcome": "currency_mismatch",
+            "amount": 300,
+            "recorded": 0,
+            "day": "2026-11-03",
+            "paidIn": "USD"
+          }
+        ]
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 300,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "currency_mismatch",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "paidIn": "USD"
+            },
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a payment not paid: refused not_paid",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "pending",
+        "amount": "300",
+        "ref": "moyasar:pay_1"
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "not_paid",
+          "amount": null,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": []
+        }
+      ]
+    },
+    {
+      "name": "same with no amount anywhere: refused no_amount",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "no_amount",
+          "amount": null,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": []
+        }
+      ]
+    },
+    {
+      "name": "same, then UNDO: the note comes off (no money moves), and the next look records it",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 300,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "step": "undo",
+          "outcome": "unmatched",
+          "amount": 0,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": []
+        },
+        {
+          "step": "record",
+          "outcome": "recorded",
+          "amount": 300,
+          "after": {
+            "paidAmount": 300,
+            "paymentStatus": "partial"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "recorded",
+              "amount": 300,
+              "recorded": 300,
+              "day": "2026-11-03",
+              "currency": "SAR",
+              "ref": "moyasar:pay_1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same under ANOTHER payment's key: refused bad_key (the key must be this payment's, as paymentKey gives it), nothing written",
+      "key": "ref:moyasar:pay_OTHER",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "bad_key",
+          "amount": null,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": []
+        }
+      ]
+    },
+    {
+      "name": "same on a payment with no reference: its key is at:<token>:<ms> (the job's trackingToken), matched",
+      "key": "at:tok1:1793700000000",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 300,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "at:tok1:1793700000000",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a payment with no reference under ANOTHER page's at: key: refused bad_key (the token is part of the key)",
+      "key": "at:tokOTHER:1793700000000",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "bad_key",
+          "amount": null,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": []
+        }
+      ]
+    },
+    {
+      "name": "same twice: the second is refused already",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 300,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "step": "same",
+          "outcome": "already",
+          "amount": null,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a KWD job: the amount to the fils (12.3456 → 12.346)",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 20,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1",
+        "currency": "KWD"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "12.3456",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 12.346,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 12.346,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a JPY job: no minor unit (1500.6 → 1501)",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 3000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1",
+        "currency": "JPY"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "1500.6",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 1501,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 1501,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a job with NO currency of its own whose customer is in KWD: the customer's currency (12.3456 → 12.346)",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 20,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1",
+        "clientId": "C-KW"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "12.3456",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "clients": [
+        {
+          "id": "C-KW",
+          "name": "Kuwait customer",
+          "currency": "KWD"
+        }
+      ],
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 12.346,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 12.346,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

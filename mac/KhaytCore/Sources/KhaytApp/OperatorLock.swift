@@ -203,6 +203,17 @@ extension Shop {
     /// `SheetsDismissOnLockTests` reads the sources and fails if one is added
     /// without being put here.
     func dismissEverySheet() {
+        // The import review: put away AS A CANCEL, so the import waiting on it
+        // ends with nothing written (`answerImportReview(nil)`) rather than
+        // waiting on a sheet nobody can see.
+        if pendingImportReview != nil { answerImportReview(nil) }
+        pendingImportReview = nil
+        // The portal payment questions: put away, never answered. Each stays
+        // held in its sidecar, asked again after the next sign-in.
+        reviewingPortalQuestions = false
+        // The phone's import request: put away, never applied. It stays
+        // pending in its sidecar, asked again after the next sign-in.
+        reviewingImport = nil; reviewingImportKept = false
         sharingByLink = nil; showingVaultLinks = false
         showingVaultProducts = false; makingProduct = nil
         addingConsumable = false; addingExpense = false; addingMachine = false; addingSpool = false
@@ -227,6 +238,7 @@ extension Shop {
         pendingJobDelete = nil; pendingCustomerDelete = nil; pendingMachineAsk = nil; erasingCustomer = nil
         pendingQcFail = nil; pendingSend = nil; pendingShipment = nil
         pendingDetails = nil; pendingVoid = nil; pendingCredit = nil; creditPaper = nil
+        pendingRefundAfterVoid = nil; pendingCarry = nil
         pendingRma = nil; pendingReprint = nil; pendingHistory = nil; showingIntake = false
         importingCsv = nil; namingFilter = false
         pendingConvert = nil; pendingBatchConvert = nil

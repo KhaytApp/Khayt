@@ -150,6 +150,8 @@ public struct DashboardFacts: Decodable, Sendable {
     public struct Attention: Decodable, Sendable {
         public let count: Int
         public let items: [Item]
+
+        public init(count: Int, items: [Item]) { self.count = count; self.items = items }
     }
 
     /// One thing that needs looking at. `kind` is `order`, `machine`, `nozzle`
@@ -173,8 +175,16 @@ public struct DashboardFacts: Decodable, Sendable {
         public let grams: Double?
         /// The gram figure the nozzle was measured against.
         public let threshold: Double?
-        /// The shop's own name for a spool's colour.
-        public let variant: String?
+        /// The shop's own name for a spool's colour; on a row this app adds
+        /// (`bnpl_unapplied`), the desktop's sentence for it.
+        public var variant: String?
+
+        /// An item this app adds beside the rule's (a customer page the cloud
+        /// refused, `kind: portal`): the fields of other kinds left nil.
+        public init(severity: String, kind: String, id: String, name: String?) {
+            self.severity = severity; self.kind = kind; self.id = id; self.name = name
+            dueDate = nil; daysLate = nil; state = nil; grams = nil; threshold = nil; variant = nil
+        }
     }
 }
 
@@ -384,6 +394,38 @@ public struct PaymentRecorded: Decodable, Sendable {
     public var refusedKey: String? = nil
     /// The lowest total the rule would take, when the refusal is a floor.
     public var floor: Double? = nil
+    /// The most a payment typed by hand may make the job paid (`over_owed`,
+    /// #3055): what was paid plus what is still owed, in the job's currency.
+    public var cap: Double? = nil
+    /// A price cut below what was paid (`paid_above_bill`, #3138): what the job
+    /// was paid, the most it can take now, and what the save would have
+    /// dropped, in the job's currency; `plan` when a payment plan's recorded
+    /// rows set the floor (the rule then says `pay.paid_above_bill_plan`).
+    public var paid: Double? = nil
+    public var bill: Double? = nil
+    public var excess: Double? = nil
+    public var plan: Bool? = nil
+    /// Money already received was recorded on a voided or credited invoice,
+    /// and the job flagged `paidAfterVoid`: the shop refunds or re-invoices.
+    public var paidAfterVoid: Bool? = nil
+    /// The currency the rule worked the job in (`orderCurrency`: the job's,
+    /// else its customer's, else the shop's). Nil from a bridge that did not say.
+    public var currency: String? = nil
+    /// lib/bnpl-confirm.js recordPaid (#3141): money kept as owed back.
+    public var overpaid: Double? = nil
+    /// The link moved no money: the job was already paid (held for review).
+    public var unapplied: Bool? = nil
+    /// The link had been recorded before: nothing changed.
+    public var `repeat`: Bool? = nil
+    /// Item 80 B: the rule ASKS rather than refuses (`paid_above_bill`, with
+    /// `paid`, `bill` and `excess`); nothing was changed. Only with askOverCap.
+    /// An answer's result: the difference kept owed back, more kept from
+    /// keep-excess, and the refund "Refund now" names (exactly the
+    /// difference). A repeated answer says `repeat`.
+    public var ask: String? = nil
+    public var kept: Double? = nil
+    public var keptExtra: Double? = nil
+    public var refund: Double? = nil
 }
 
 /// A job handed over, or a job that was not ready to be.
@@ -396,6 +438,10 @@ public struct Handover: Decodable, Sendable {
 public struct JobEdited: Decodable, Sendable {
     public let order: JSONValue
     public let changed: Bool
+    /// The rule asked for the customer's page to be republished
+    /// (`republish_portal`): what the job is billed or owes moved. Nil from an
+    /// older bridge that did not say.
+    public let republish: Bool?
 }
 
 /// A job given another customer — `lib/order-edit.js changeCustomer`.
@@ -485,13 +531,20 @@ public struct PortalRefresh: Decodable, Sendable, Equatable {
     /// beside the payload so the server can email the customer their link
     /// once. Nil for a job that did not come from a request.
     public let intakeId: String?
+    /// What the customer is asked to pay now (`lib/portal-refresh.js dueFor`):
+    /// `{kind, minor, code}`, sent TOP LEVEL beside `customerEmail`, never in
+    /// the public payload. Nil when nothing is asked. The cloud CLEARS a `due`
+    /// a publish leaves out (#245), so a bridge that dropped it switched off
+    /// the shop's payment matching on every Mac publish (#85).
+    public let due: JSONValue?
 
     /// Spelled out for the reason `OrderEmail`'s is: the implicit memberwise
     /// initialiser of a public struct is internal, and `PortalClient`'s tests
     /// build one to prove a refresh that cannot be addressed is reported.
     public init(kind: String, pubToken: String, payload: JSONValue, customerEmail: String,
-                intakeId: String? = nil) {
+                intakeId: String? = nil, due: JSONValue? = nil) {
         self.intakeId = intakeId
+        self.due = due
         self.kind = kind
         self.pubToken = pubToken
         self.payload = payload
@@ -771,6 +824,8 @@ public struct InvoiceDocument: Decodable, Sendable {
     public let arabicNumerals: Bool
     /// The elements that pass applies to.
     public let selector: String
+    /// A credit note's paper, when its facts were asked for (#3119).
+    public var creditNote: CreditNotePrint? = nil
 
     /// Memberwise, so a test can hand `page` a document without running the
     /// whole rule set to get one — the wrapping is its own question.

@@ -108,15 +108,18 @@ function markupFromMargin(marginPct) {
 function buildComparables(printLog, opts) {
   opts = opts || {};
   const fam = materialFamily(opts.material);
-  // The shop's own tax position, resolved ONCE for the whole history rather
-  // than per order: it is a property of the shop, not of the job.
+  // EACH JOB's own tax (#3123 follow-up): an issued invoice keeps the tax it was issued with
+  // (lib/tax.js profileForOrder), so a rate change never re-nets the margins of the jobs before it;
+  // today's settings only for a job with no stamp.
   const T = (typeof globalThis !== 'undefined' && globalThis.KhaytTax) || null;
-  const profile = (T && opts.settings && typeof T.profileFromSettings === 'function')
-    ? T.profileFromSettings(opts.settings)
-    : null;
+  const profileOf = (o) => {
+    if (!T || !opts.settings) return null;
+    if (typeof T.profileForOrder === 'function') return T.profileForOrder(o, opts.settings);
+    return typeof T.profileFromSettings === 'function' ? T.profileFromSettings(opts.settings) : null;
+  };
   const priced = (Array.isArray(printLog) ? printLog : [])
-    .filter((o) => o && DONE.has(o.status) && realizedMargin(o, profile) != null)
-    .map((o) => ({ o, margin: realizedMargin(o, profile), fams: orderFamilies(o) }));
+    .filter((o) => o && DONE.has(o.status) && realizedMargin(o, profileOf(o)) != null)
+    .map((o) => ({ o, margin: realizedMargin(o, profileOf(o)), fams: orderFamilies(o) }));
 
   let basis = 'material';
   let rows = fam ? priced.filter((r) => r.fams.has(fam)) : [];

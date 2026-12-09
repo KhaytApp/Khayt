@@ -167,9 +167,10 @@
 
   const LIMITS = { domains: 10, secrets: 5, fields: 20, actions: 10, events: 10, send: 30, label: 80, description: 300, url: 500, settings: 10, settingValue: 500 };
   const TOP_KEYS = ['khayt', 'id', 'name', 'publisher', 'version', 'description', 'homepage',
-    'domains', 'secrets', 'settings', 'fields', 'actions', 'events', 'refresh', 'scopes', 'signature'];
+    'privacy', 'terms', 'domains', 'secrets', 'settings', 'fields', 'actions', 'events', 'refresh', 'scopes', 'signature'];
 
   const ID_RE = /^[a-z0-9]+(\.[a-z0-9][a-z0-9-]*)+$/;
+  const POLICY_URL_RE = /^https:\/\/[^\s]{4,300}$/;
   const KEY_RE = /^[a-z][a-zA-Z0-9_]{0,31}$/;
   const SEMVER_RE = /^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,5})$/;
   const HOST_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -350,6 +351,13 @@
     if (typeof m.publisher !== 'string' || !m.publisher.trim() || m.publisher.length > LIMITS.label) errors.push('publisher: who made it, up to 80 characters');
     if (typeof m.version !== 'string' || !SEMVER_RE.test(m.version)) errors.push('version: major.minor.patch');
     if (m.homepage !== undefined && !/^https:\/\/[^\s]{4,300}$/.test(String(m.homepage))) errors.push('homepage: an https URL');
+    // The maker's own privacy policy and terms (v1.1, the Nov 8/10 design):
+    // the consent sheet links them above what is sent. Optional HERE, so a
+    // manifest signed before they existed still verifies and runs (it says the
+    // maker gave none); required for every NEW review (`reviewProblems`).
+    for (const k of ['privacy', 'terms']) {
+      if (m[k] !== undefined && !POLICY_URL_RE.test(String(m[k]))) errors.push(`${k}: an https URL`);
+    }
     if (m.signature !== undefined && (typeof m.signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(m.signature))) errors.push('signature: base64 ed25519 (64 bytes)');
 
     const domains = checkArray(errors, m, 'domains', LIMITS.domains);
@@ -760,6 +768,142 @@
       && entry.granted.scopes.includes('fields.write') && !checkEntry(entry).paused;
   }
 
+  /**
+   * The maker's own privacy policy and terms, for the consent sheet and the
+   * "What it sends" view: each an https URL, or null when the manifest gives
+   * none (one signed before v1.1). `given` says whether to show the links or
+   * the line that the maker has given none.
+   */
+  function policyLinks(m) {
+    const ok = (v) => (typeof v === 'string' && POLICY_URL_RE.test(v) ? v : null);
+    const privacy = ok(m && m.privacy);
+    const terms = ok(m && m.terms);
+    return { privacy, terms, given: !!(privacy || terms) };
+  }
+
+  /**
+   * What Khayt will not sign: a valid manifest that a NEW review still needs.
+   * Both policy links, so every connector reviewed from v1.1 on links the
+   * maker's own privacy policy and terms at consent. Used by
+   * scripts/sign-connector.js; the apps never refuse on this (an older signed
+   * manifest keeps running).
+   */
+  function reviewProblems(m) {
+    const out = [];
+    for (const k of ['privacy', 'terms']) {
+      if (!(m && typeof m[k] === 'string' && POLICY_URL_RE.test(m[k]))) out.push(`${k}: required for review — the maker's own ${k === 'privacy' ? 'privacy policy' : 'terms'}, an https URL`);
+    }
+    return out;
+  }
+
+  /**
+   * A grant reduced to what each DEVICE asks again for before its own first
+   * send (v1.1): its version, fields, domains, scopes and routes (each list
+   * sorted by UTF-16 code unit, non-strings dropped) and its refresh. The Mac,
+   * the desktop and the iPhone ask on the same, so one connector widens on
+   * every device at once. Pure: a device keeps the string (or its hash) as its
+   * confirmation. '' for no grant, which no confirmation ever matches.
+   *
+   * Form 'g2' (#3020 review): a netstring list — each part as its UTF-16
+   * length, ':', the part — of ['g2', version, n, ...fields, n, ...domains,
+   * n, ...scopes, n, ...routes, refresh]. Nothing to escape, so no two grants
+   * read the same whatever a stored value holds (',' and '|' included), and
+   * routes ("host secret:NAME") and refresh are part of what is confirmed.
+   * The v1 `v=…|f=…|d=…|s=…` form dropped both; every device asks once more.
+   * refresh counts only as a safe whole number; anything else reads as 0.
+   */
+  function grantCanonical(granted) {
+    if (!isObj(granted)) return '';
+    const list = (k) => (Array.isArray(granted[k]) ? granted[k] : [])
+      .filter((v) => typeof v === 'string').slice().sort();
+    const parts = ['g2', typeof granted.version === 'string' ? granted.version : ''];
+    for (const k of ['fields', 'domains', 'scopes']) {
+      const l = list(k);
+      parts.push(String(l.length), ...l);
+    }
+    // Routes as the grant means them: a grant with no routes list sends every
+    // field and every key to every domain (grantedRoutes), the WIDEST grant —
+    // never the same string as an explicit empty list.
+    const r = grantRouteList(granted).slice().sort();
+    parts.push(String(r.length), ...r);
+    parts.push(Number.isSafeInteger(granted.refresh) ? String(granted.refresh) : '0');
+    return parts.map((p) => p.length + ':' + p).join('');
+  }
+
+  /**
+   * A grant's routes as it means them, strings only: its `routes` list when it
+   * has one, else what `grantedRoutes` reads a route-less grant as — each
+   * field to each domain, and 'host secret:*' per domain. (grantedRoutes keeps
+   * non-strings and coerces numbers; this list is what a device confirms, so
+   * it keeps strings only, which another language can match exactly.)
+   */
+  function grantRouteList(g) {
+    if (!isObj(g)) return [];
+    const strings = (a) => (Array.isArray(a) ? a : []).filter((v) => typeof v === 'string');
+    if (Array.isArray(g.routes)) return strings(g.routes);
+    const out = [];
+    for (const h of strings(g.domains)) {
+      for (const f of strings(g.fields)) out.push(h + ' ' + f);
+      out.push(h + ' secret:*');
+    }
+    return [...new Set(out)];
+  }
+
+  /**
+   * Which SHOP a device's yes to a connector belongs to (#3020 re-review;
+   * Dev Hub's rule, the same on every device): 'cloud:<origin>|<shopId>' for a
+   * book signed in to Khayt Cloud, else 'book:<settings.bookId>' (a UUID,
+   * lowercased), else ''
+   * (none yet: the first yes writes `settings.bookId` once, a lowercase UUID,
+   * and nothing ever replaces it). <origin> is the http(s) URL's scheme and
+   * host lowercased, with its port unless it is the scheme's default — for an
+   * ASCII URL with no spaces only, so every language reads it the same.
+   */
+  function connectorShopKey(settings) {
+    const s = isObj(settings) ? settings : {};
+    const c = isObj(s.cloud) ? s.cloud : {};
+    if (typeof c.shopId === 'string' && c.shopId && typeof c.url === 'string' && /^https?:\/\/[\x21-\x7e]+$/i.test(c.url)) {
+      let origin = '';
+      try {
+        const u = new URL(c.url);
+        if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname && !u.hostname.startsWith('[')) origin = u.origin.toLowerCase();
+      } catch (_) { origin = ''; }
+      if (origin) return 'cloud:' + origin + '|' + c.shopId;
+    }
+    // A UUID only (8-4-4-4-12 hex, read lowercase): what the desktop keeps from
+    // disk across a window save, so a hand-edited or junk id is no shop on any
+    // device, rather than a shop on one and none on another.
+    if (typeof s.bookId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.bookId)) return 'book:' + s.bookId.toLowerCase();
+    return '';
+  }
+
+  /**
+   * Whether grant `next` asks for NO MORE than grant `confirmed` (#3020 review
+   * 5): every field, domain, scope and route of `next` is in `confirmed`, and
+   * it refreshes no more often (no refresh, or every as many minutes or
+   * more; a refresh where `confirmed` had none is more). The version is not
+   * compared: an update that narrows (grantAfterAuto) keeps a device's yes,
+   * one that widens asks again. Non-strings in a list are ignored; refresh
+   * counts only as a safe whole number above 0. False when either is no grant.
+   */
+  function grantWithin(next, confirmed) {
+    if (!isObj(next) || !isObj(confirmed)) return false;
+    const list = (g, k) => (Array.isArray(g[k]) ? g[k] : []).filter((v) => typeof v === 'string');
+    for (const k of ['fields', 'domains', 'scopes']) {
+      const have = new Set(list(confirmed, k));
+      if (!list(next, k).every((v) => have.has(v))) return false;
+    }
+    // Routes as each grant MEANS them (#3020 re-review): one with no routes
+    // list sends every field and 'secret:*' to every domain. Compared as whole
+    // "host what" pairs, so a key or field re-pointed to another host is
+    // wider, and 'secret:*' is covered only by an equal 'secret:*'.
+    const haveRoutes = new Set(grantRouteList(confirmed));
+    if (!grantRouteList(next).every((v) => haveRoutes.has(v))) return false;
+    const every = (g) => (Number.isSafeInteger(g.refresh) && g.refresh > 0 ? g.refresh : 0);
+    if (every(next) > 0 && (every(confirmed) === 0 || every(next) < every(confirmed))) return false;
+    return true;
+  }
+
   /** Sorted keys, no whitespace, `signature` left out: the bytes that are signed. */
   function canonicalJSON(m) {
     const walk = (v) => {
@@ -810,6 +954,8 @@
         publisher: { type: 'string', minLength: 1, maxLength: LIMITS.label },
         version: { type: 'string', pattern: SEMVER_RE.source },
         homepage: { type: 'string', pattern: '^https://' },
+        privacy: { type: 'string', pattern: POLICY_URL_RE.source },
+        terms: { type: 'string', pattern: POLICY_URL_RE.source },
         signature: { type: 'string', pattern: '^[A-Za-z0-9+/]{86}==$' },
         domains: { type: 'array', maxItems: LIMITS.domains, uniqueItems: true, items: { type: 'string', pattern: HOST_RE.source } },
         settings: { type: 'array', maxItems: LIMITS.settings, items: { type: 'object', additionalProperties: false,
@@ -846,7 +992,7 @@
     FIELD_TYPES, FIELD_ATTACH, SETTING_TYPES, SETTING_KINDS, ACTION_KINDS, SECRET_KINDS, SCOPES, RESERVED_SCOPES, EVENTS, BODY_FORMATS, LIMITS, TOP_KEYS,
     REFRESH, REFRESH_METHODS, NOW_MAX_DAYS, AUTH_ENCODINGS, nowDays,
     validateManifest, permissionsOf, routesOf, diffPermissions, grantFor, consentRows, refreshConsent, refreshEvery, categoryOf, checkEntry, mayWriteFields,
-    canonicalJSON, manifestJsonSchema, isAllowedHost, placeholders,
+    canonicalJSON, manifestJsonSchema, isAllowedHost, placeholders, policyLinks, reviewProblems, grantCanonical, grantWithin, grantRouteList, connectorShopKey,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') globalThis.KhaytPluginManifest = api;

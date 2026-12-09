@@ -10,6 +10,32 @@ import KhaytCore
 /// was on a live book has not been tested, it has been risked.
 struct StoreWriterTests {
 
+    // MARK: - this Mac's own side files
+
+    /// #2987 read: the LAN server's replay memory and webhook signatures were
+    /// written with `.atomic`, 0644 — and they hold what the book holds.
+    @Test("a side file is written owner-only, stays so when replaced, and leaves no .prev or temp")
+    func writePrivate() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-private-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }   // scratch
+        let url = dir.appending(path: "khayt-mac-idempotency.json")
+        let mode = { try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int }
+
+        try StoreWriter.writePrivate(Data("[1]".utf8), to: url)
+        #expect(try mode() == 0o600)
+        #expect(try Data(contentsOf: url) == Data("[1]".utf8))
+
+        // An older file left world-readable is replaced by a private one.
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        try StoreWriter.writePrivate(Data("[2]".utf8), to: url)
+        #expect(try mode() == 0o600, "a replaced side file kept the old 0644")
+        #expect(try Data(contentsOf: url) == Data("[2]".utf8))
+
+        let left = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(left == ["khayt-mac-idempotency.json"], "left behind: \(left)")
+    }
+
     // MARK: - a store to work on
 
     static func freshCopy() throws -> URL {

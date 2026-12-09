@@ -319,6 +319,10 @@ final class Activator: NSObject, NSApplicationDelegate {
         // Yesterday's feedback reports — a masked book and a picture of the
         // window each — out of the temporary directory. See `Feedback`.
         DispatchQueue.global(qos: .utility).async { Feedback.sweepOldDrafts() }
+        // Archive scratch folders an import left behind when the app quit
+        // mid-way (`ArchiveImport.sweepStaleScratch`; an import that ends
+        // clears its own).
+        DispatchQueue.global(qos: .utility).async { ArchiveImport.sweepStaleScratch() }
         // ⌘→, ⌘← and ⌘⌫ go to the text being typed before the menu bar can
         // take them (`TypingKeys`).
         TypingKeys.install()
@@ -798,6 +802,17 @@ final class Activator: NSObject, NSApplicationDelegate {
             for window in NSApp.windows { window.appearance = NSAppearance(named: want) }
             startWatchdog()
             resizeIfAsked()
+            #if DEBUG
+            // Only the help articles' Mac screenshots (`SnapshotHelp.swift`),
+            // on the sample, in memory, and BEFORE the detached renders so the
+            // folder holds nothing but the help pictures and their manifest.
+            if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_HELP"] == "1" {
+                try? await Task.sleep(for: .seconds(2))
+                if let shop = subject { await captureHelp(shop, into: dir) }
+                NSApp.terminate(nil)
+                return
+            }
+            #endif
             captureDetached(into: dir)
             // The window has to have laid out and drawn once. Two seconds is
             // generous; capturing an unlaid-out window yields a blank sheet.

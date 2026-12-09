@@ -105,7 +105,7 @@ extension BookReader {
             KhaytEngine.PaperInputs(settings: settings, clients: clients, machines: rows("machines"),
                                     inventory: rows("inventory"), currencies: currencies,
                                     language: language, shopName: shopName,
-                                    today: BookWriter.localDay(now), docs: docs)
+                                    today: BookWriter.localDay(now), docs: docs, orders: orders)
         }
 
         switch subject {

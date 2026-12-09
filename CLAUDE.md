@@ -108,7 +108,7 @@ as passing. The relevant paths are `ios/`, `mac/KhaytCore/`, `lib/lan-server.js`
 ### PRs run the Mac and iPhone jobs only with `full-ci` or a risky path (since Dec 1 2026, #2857)
 
 On a **pull request**, "Mac app tests" and the iPhone job run only when the PR has the `full-ci`
-label or touches a risky path: KhaytCore sources (not the synced `JS/` copies on their own),
+label or touches a risky path: KhaytCore sources (the synced `JS/` copies count too, since #3097),
 `ios/`, the workflows, the Swift package files, or a `lib/` file whose synced Mac copy was not
 updated. Otherwise both show *skipped*, which passes, and the **merge queue is the real gate**
 (it always runs them). Run `swift test` before queueing anything under `mac/`, and add `full-ci`
@@ -193,6 +193,11 @@ with different rules; nothing in this file applies to them.
   still edited directly for a `### Before you update` item, and at the cut.
   Checks still take 8–12 minutes and a busy day moves `main` faster than that,
   so prefer one larger PR over several small ones.
+- **Put new CSS in `renderer/css/<feature>.css`, not at the end of `renderer/styles.css`.**
+  Every PR appended there, so any two in the queue collided and one was dropped as
+  CONFLICTING. Link the file in the alphabetical `features css` block of `renderer/index.html`
+  (and `bedready.html` if Bed Ready shows it); `test/css-folder.test.js` holds `styles.css` to
+  a ceiling. See `renderer/css/README.md`.
 - **`lib/` is shared by four of the five.** A change there reaches the desktop,
   Bed Ready, the LAN API and — through `/api/store` — the phone. `lib/store-secret-paths.js`
   is the sharpest example: it decides what is masked before a book is handed to

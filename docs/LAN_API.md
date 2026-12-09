@@ -40,6 +40,19 @@ Authorization: Bearer khayt_<random>
   `inventory:read`, `inventory:write`, `machines:read`.
 * Using a token outside its scopes returns **403** `{"error":"insufficient_scope","required":"orders:write"}` —
   never a silent no-op. A read token can never write.
+* **What no token can do**, whatever its scopes: the manager phone's routes
+  (`POST /api/orders/:id/payment`, `/shared`, `/ship`, `/shipped`) need `orders:manage`, and no token can change
+  a quote's status by `PATCH /api/orders/:id`: into or out of `quote`, or on from a quote held On hold that the
+  customer has not accepted, needs `quotes:write`. Neither scope can be granted to a token: they are a paired
+  phone's, checked against its role (a manager's `quote:write`). Both answer **403** `insufficient_scope` with
+  the scope named, like `machines:write` for printer commands. A customer's yes goes only through
+  `POST /api/orders/:id/approve` (`orders:write`), which records the acceptance (`quoteAcceptedAt`) and gives the
+  invoice its number in the same write.
+* **No token writes machines.** A write under `/v1/machines/…` (marking care done or deferred, any
+  `POST`/`PATCH`/`PUT`/`DELETE`) needs `machines:write`, which is not in the list above and cannot be
+  granted, so every token is refused with `403 {"error":"insufficient_scope","required":"machines:write"}`.
+  Both servers answer from the same rule (`lib/api-token-scopes.js`,
+  `test/fixtures/api-token-scopes-vectors.json`).
 * An unknown or revoked token returns **401** `{"error":"invalid_token"}`. Revocation takes
   effect immediately (the hash is deleted; nothing is cached).
 * Repeated bad tokens hit the same per-IP lockout as bad PINs (10/min → **429**).
@@ -81,6 +94,10 @@ Authorization: Bearer khayt_<random>
 - `GET /api/status`
 - `GET /order/:id` (customer portal)
 - Quote approval, intake (separate intake PIN/token), webhooks, static PWA assets
+- **Desktop (Dec 2026):** these customer pages answer an order that does not exist exactly as they
+  answer a wrong link: `/order/:id`, `/order/:id/quote` and `POST /order/:id/approve` give the same
+  **403** "invalid link" page either way, so nobody on the network can tell which ids exist. A quote
+  reached at `/order/:id` is redirected to its page only with its own link (`?token=`, carried along).
 - **Mac only (Oct 2026):** `POST /api/intake/estimate` also accepts the
   **owner PIN** (`x-khayt-pin`), so the shop's own phone can price a file a
   customer sent it. Without a PIN it is decided exactly as before (intake
@@ -135,6 +152,27 @@ The LAN is plain http, so a PIN sent on every request can be read by anything
 on the same Wi-Fi. A phone that has paired with the PIN enrols once and then
 **signs** each request with a key of its own instead. Nothing it sends after
 that can be replayed or turned back into the PIN.
+
+**Retired for phones while pairing by code is on** (item 48, Option B; **both apps**, release-gated
+until the iPhone build that understands it ships): `POST /api/devices` answers
+**410** `{"reason":"pin-pairing-retired","error":"This computer pairs phones by number only."}` and enrols
+nothing. It is answered before the PIN is read, checked or counted, so a right PIN, a wrong one, none,
+or one sent while locked out all get the same 410 (shared vectors:
+[`test/fixtures/pin-pairing-retired-vectors.json`](../test/fixtures/pin-pairing-retired-vectors.json)).
+Phones already paired on the PIN keep signing; a PIN change still signs them out, and they come back by
+code. The PIN for the browser pages, API tokens and connectors is unchanged. With pairing by code switched
+off (a developer only), PIN enrolment works as below.
+
+**Phones still sending the PIN on every request: seven days' grace** (item 67, both apps, held with the
+switch above). A request carrying `x-khayt-pin`, no `x-khayt-device`, and a `User-Agent` starting
+`KhaytCompanion/` (case-sensitive) is a PIN-only phone request. Once pairing by code is on, each app
+stamps `settings.lanApi.pinPhonesUntil` once (ISO UTC, now + 7 days; never moved later, the earlier of two
+wins, and each computer keeps its own copy so a restored book never gets a new date). Until then every
+answer to such a request carries `x-khayt-pair-by: <date>`; from then on it is answered **401**
+`{"reason":"pair-by-number-required","pairBy":"<date>","error":"Pair this phone again by number."}` before
+the PIN is read or counted. Scripts without that User-Agent, browser pages, signed phones and API tokens
+are untouched. Shared vectors:
+[`test/fixtures/pin-phone-grace-vectors.json`](../test/fixtures/pin-phone-grace-vectors.json).
 
 **Enrolment** — `POST /api/devices` (owner PIN, the last time it is sent):
 
@@ -254,11 +292,11 @@ A paired phone carries a **role**: owner, manager, operator or viewer. The role 
 
 Signed by a paired device. Answers `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`, signed. A request with the owner PIN and no device signature is 403 `{"reason":"device-auth"}`.
 
-#### `POST /api/devices/pair` (pairing by code; **off** until the phone ships it)
+#### `POST /api/devices/pair` (pairing by code; **on**, and PIN pairing for phones retired)
 
 The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`, below) with the phone's own prefixes: `khayt-phone-commit-v1`, `khayt-enrol-phone-v1` and `khayt-phone-check-v1`. No PIN is sent. Shared vectors: [`phone-pair.vectors.json`](phone-pair.vectors.json).
 
-- **404** `{"error":"not_found"}` while pairing by code is off. On the Mac it is the `phonePairingByCode` defaults switch; on Windows/Linux, main reads `KHAYT_PHONE_PAIRING_BY_CODE=1` from the environment at launch (nothing the window sends can switch it on).
+- **404** `{"error":"not_found"}` while pairing by code is off, which only a developer does: on the Mac the `phonePairingByCode` defaults switch set to NO; on Windows/Linux, `KHAYT_PHONE_PAIRING_BY_CODE=0` in the environment at launch (nothing the window sends can switch it). Off, PIN enrolment (`POST /api/devices`) works again.
 - **421** `{"error":"host-not-local"}` for a `Host` that is not this computer. On the desktop a request through the tunnel is refused too.
 - `POST /api/devices/pair` with `{v:2, commit, name, app, version}` → **200** `{pairId, pollSecret, deviceId, publicKey, sig, identity}`. Only while a person has opened the window (120 s on a monotonic clock, at most 3 offers): **403** `{"reason":"pairing-closed",…}` outside it, **409** `{"reason":"pairing-busy",…}` while another request waits, **400** `{"error":"commit"}` for a body without `"v":2` and a 32-byte `commit` (spends no offer).
 - `POST /api/devices/pair/<pairId>/reveal` with `{publicKey, nonce}` and `x-khayt-poll` → **200** `{"state":"waiting"}`. A mismatch (constant time), a nonce under 16 bytes, an unusable or all-zero key, or a reveal later than 30 s → **403** `{"state":"expired","reason":"bad-reveal"}`; no number is ever worked out for it. A second reveal **409** `{"reason":"already-revealed"}`; the wrong secret **404** `{"state":"unknown"}` and spends nothing.
@@ -897,8 +935,9 @@ Record an expense, with an optional photographed receipt. **Requires owner PIN.*
 The only endpoint that accepts binary, so most of its behaviour is what it
 refuses.
 
-**Body:** `amount` (**required**, > 0), plus optional `category`, `note`,
-`orderId`, `locationId`, and `receiptBase64` — a base64 JPEG, PNG or PDF.
+**Body:** `amount` (**required**, > 0), plus optional `date` (the receipt's day,
+`YYYY-MM-DD`), `category`, `note`, `orderId`, `locationId`, and `receiptBase64` — a
+base64 JPEG, PNG or PDF.
 
 **The image is identified by its own first bytes**, never by a declared type or
 filename. A caller can claim anything; a file header is harder to fake, and this
@@ -917,11 +956,20 @@ get **413**.
 **The receipt is written before the expense record**, so a failed write leaves no
 row pointing at a file that does not exist.
 
-**The `date` is set by the desktop** using the shop's calendar day, as everywhere
-else.
+**The `date` is the receipt's** when the phone sends one (a receipt scanned a month later
+belongs to the day it was paid, and to that day's VAT period, as the Mac files it); the shop's
+calendar day only when none is sent (absent, null or empty).
+
+**Never into a filed VAT return** (`lib/expense-book.js addRefusal`, Dec 2026). The
+expense's day is judged against the settings on disk, inside the same write: a date that is not a
+real `YYYY-MM-DD` day is refused (`bad_date`, never quietly moved to today); an
+expense the shop's filed return already covers, or one while the settings are defaults that
+replaced lost ones, is refused and nothing is saved (a receipt already written is removed).
 
 **Response 201:** `{ "ok": true, "entry": { ... } }`
 **Response 400/413/415:** no amount / too large / not an accepted file type.
+**Response 409:** `{ "error": "expense_refused", "reason": "filed_period" | "bad_date" | "settings_lost" | "no_settings", "period": "2026-Q4" | null }`.
+On the desktop only, for now; the Mac's route follows (it calls the same rule).
 
 An open desktop is notified over `lan-expense-added`.
 
@@ -1201,7 +1249,7 @@ When the shop signs a phone out, that phone's next signed request is answered `4
 - **A large upload is refused from its headers alone, before its body is read, and that refusal is unsigned** (a receipt or job photo over 1 MB, a large estimate file): the phone's MAC covers the body, so the Mac cannot yet tell that the request is the phone's own. A phone that gets an unsigned `device-revoked` there should ask something small and signed, such as `GET /api/devices/self`, and act on that answer.
 - **When no signed one ever comes** (signed out by an older Mac, or longer ago than the Mac remembers) every request keeps answering an unsigned 401. The phone should not wipe on that; it should stop showing the book as live and ask the person to pair again. What it does with the copy it holds is the phone's decision (iPhone #2641).
 
-#### `POST /api/devices/pair` (pairing by code; **off** until the phone ships it)
+#### `POST /api/devices/pair` (pairing by code; **on**, and PIN pairing for phones retired)
 
 The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`) with the phone's own prefixes: `khayt-phone-commit-v1` (the commitment), `khayt-enrol-phone-v1` (what the Mac's identity signs in its offer) and `khayt-phone-check-v1` (the 6-digit check number). A commitment, an offer or a number made for one kind can never stand for the other. No PIN is sent.
 
@@ -1591,7 +1639,7 @@ A Klipper printer's own recent prints, read by the computer for the phone (Figma
 |---|---|
 | 404 | `{"error":"Machine not found"}`: no machine in use with that id (a retired printer is not one) |
 | 409 | `{"error":"This printer does not keep a history Khayt can read. …","code":"no-history"}`: not a Klipper (Moonraker) printer, or under service |
-| 502 | `{"error":"Could not read the printer's history: …","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`) |
+| 502 | `{"error":"Could not read the printer's history.","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`). One fixed sentence; the printer's own error stays in this computer's log |
 
 ### `POST /api/orders/{id}/printed-outside`
 
@@ -1659,9 +1707,11 @@ instead.
 - **Signature:** `X-Salla-Signature` / `X-Zid-Signature`, `sha256=` + the hex
   HMAC-SHA256 of the raw body, keyed with `settings.lanApi.sallaWebhookSecret`
   / `zidWebhookSecret` (set in either app's Online / LAN settings).
-- **Answers, in order:** 429 locked out (ten bad signatures from one address,
-  per platform — its own bucket, so it never locks the owner's PIN); 403 no
-  secret configured; 401 bad signature; 409 a byte-identical replay within ten
+- **Answers, in order:** a right signature always passes; a wrong one is 429
+  once locked out (ten bad signatures from one /64, per platform — its own
+  bucket, so it never locks the owner's PIN), otherwise 401 bad signature. With
+  no secret set the answer is the same 401/429: it never says whether a secret
+  is set (both apps). 409 a byte-identical replay within ten
   minutes; 200 `{ "ok": true, "duplicate": true }` for an order the book
   already holds (by the platform's own order id, so a retry is never a second
   order); otherwise 200 `{ "ok": true }`.

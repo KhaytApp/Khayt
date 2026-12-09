@@ -23,10 +23,41 @@ struct LibraryHealthView: View {
     @State private var opened: Set<LibraryHealth.Kind> = []
     /// The duplicate group open side by side (`DuplicateCompareView`).
     @State private var comparing: DuplicateCompare?
+    /// "Show N dismissed look-alikes" opened (frame 1b).
+    @State private var showDismissed = false
 
     static let shown = 5
 
     private var w: Words { shop.words }
+
+    /// Frame 1b: what the shop said are not duplicates, and the way back.
+    @ViewBuilder private var dismissedLookAlikes: some View {
+        let sets = shop.libraryHealthDismissed
+        if !sets.isEmpty {
+            let titles = Dictionary(shop.files.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
+            Button(w.counting(sets.count, showDismissed ? "mac.lh_hide_dismissed" : "mac.lh_show_dismissed")) {
+                showDismissed.toggle()
+            }
+            .buttonStyle(.link).font(.callout)
+            if showDismissed {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(set.map { titles[$0] ?? $0 }.joined(separator: "  \u{2194}  "))
+                                    .font(.callout).lineLimit(2)
+                                Text(w.callIt("mac.lh_said_not_dups")).font(.caption).foregroundStyle(Khayt.attention)
+                            }
+                            Spacer(minLength: 8)
+                            Button(w.callIt("mac.lh_dups_after_all")) { Task { await shop.markNotDuplicates(set, undo: true) } }
+                                .controlSize(.small)
+                                .disabled(!shop.canWrite)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -89,6 +120,7 @@ struct LibraryHealthView: View {
         }
         .sheet(item: $comparing) { compare in
             DuplicateCompareView(shop: shop, compare: compare) { comparing = nil }
+                .environment(\.locale, shop.words.locale)
         }
         .confirmationDialog(w.callIt("mac.measure_online_q"), isPresented: $askMeasureOnline) {
             Button(w.callIt("mac.measure_online")) { Task { await shop.measureOnlineFromHealth() } }
@@ -193,10 +225,17 @@ struct LibraryHealthView: View {
                         }
                         .controlSize(.small)
                         .disabled(!shop.canWrite)
+                        if group.kind == .looksSame {
+                            // Frame 1b: looked at, and not the same (item 17).
+                            Button(w.callIt("mac.lh_not_dups")) { Task { await shop.markNotDuplicates(set) } }
+                                .controlSize(.small)
+                                .disabled(!shop.canWrite)
+                        }
                     }
                 }
             }
             more(group, total: group.clusters.count)
+            if group.kind == .looksSame { dismissedLookAlikes }
         default:
             // A missing COMPRESSED FILE is one line, however many models it
             // held — its Locate finds the archive and moves them all.

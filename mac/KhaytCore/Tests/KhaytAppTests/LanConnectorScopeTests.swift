@@ -158,6 +158,27 @@ struct LanConnectorScopeTests {
         #expect(outcomes == ["403": 40], "\(outcomes)")
     }
 
+    /// The same race for the 413 (#2969, the desktop's): a body past the cap on
+    /// a route that takes no large body is refused from its head while the
+    /// phone is still sending it. The phone must read the 413, never a reset.
+    @Test("an oversized body is answered 413 every time, never a reset")
+    func tooLargeSurvivesTheBodyStillArriving() async throws {
+        let bench = try await LanServerTests.Bench(pin: Self.pin)
+        defer { bench.stop() }
+        let body = Data(repeating: 0x41, count: LanServer.maxBody + 512 * 1024)
+        var outcomes: [String: Int] = [:]
+        for _ in 0..<40 {
+            do {
+                let reply = try await bench.send("POST", "/api/orders", body: body,
+                                                 headers: ["x-khayt-pin": Self.pin], timeout: 300)
+                outcomes["\(reply.status)", default: 0] += 1
+            } catch let error as URLError {
+                outcomes["URLError \(error.code.rawValue)", default: 0] += 1
+            }
+        }
+        #expect(outcomes == ["413": 40], "\(outcomes)")
+    }
+
     @Test("every refusal decided from the head lingers before the connection closes")
     func everyHeadRefusalLingers() {
         let server = EmptyStateTests.source("LanServer.swift")

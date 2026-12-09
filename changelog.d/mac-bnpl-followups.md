@@ -1,0 +1,2 @@
+- Mac: a customer-portal payment above what the job owes, in the job's own currency, is no longer cut to the bill. The job gets what it owes and the rest is kept as owed back to the customer, as with Tabby and Tamara. A portal payment in another currency is handled as before.
+- Mac: a held Tabby or Tamara payment shows its amount in the job's currency digits (a dinar keeps its third digit). Applying one sends the customer's receipt, as confirming one does, and a refused Apply says why in its own words.

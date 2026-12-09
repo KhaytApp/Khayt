@@ -45,7 +45,7 @@ final class UnpairLeavesNothingTests: XCTestCase {
             .appending(path: "KhaytCompanion/Services/KhaytAPIClient.swift")
         let text = try String(contentsOf: src, encoding: .utf8)
         let start = try XCTUnwrap(text.range(of: "    func unpair() {"))
-        let body = text[start.lowerBound...].prefix(800)
+        let body = text[start.lowerBound...].prefix(2000)
         XCTAssertTrue(body.contains("ShopTraces.forget()"))
     }
 }

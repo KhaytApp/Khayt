@@ -24,7 +24,7 @@ test('generateProformaInvoice asks the document for a proforma and patches nothi
 
 test('a proforma draws no ZATCA QR, is not auto-submitted, and reaches the document', () => {
   const body = fn(read('renderer/invoicing.js'), 'async function renderInvoiceForOrder(');
-  assert.match(body, /settings\.enableZatca && !proforma/);
+  assert.match(body, /S\.enableZatca && !proforma/);
   assert.match(body, /if \(!proforma\) maybeAutoSubmitZatca\(order\)/);
   assert.match(body, /renderInvoice\(order, \{[^}]*\bproforma(, milestone)? \}\)/);
   assert.match(body, /proforma \? String\(order\.id\) : invoiceDocNumber\(order\)/);

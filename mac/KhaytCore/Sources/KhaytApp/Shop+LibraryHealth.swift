@@ -164,15 +164,93 @@ extension Shop {
         // the grouping alone held it 173 ms on a 15,930-model book, measured
         // by `libraryHealthPhases`). Only the answer is put up here.
         let machines = healthMachines, products = Self.healthProducts(productRows)
-        let groups = await PinWork.run {
+        let rows = fileRows
+        let (groups, dismissed) = await PinWork.run {
             let presence = pretend ?? Shop.healthPresence(files, roots: roots, online: online, linkedRoots: linkedRoots,
                                                           indexPending: indexPending, located: located,
                                                           linkedOnline: linkedOnline)
-            let models = files.map { Shop.healthModel($0, presence: presence[$0.id] ?? .here) }
-            return LibraryHealth.groups(models: models, machines: machines, products: products)
+            // What the shop said is NOT a duplicate (item 17), from the records.
+            let marks = Shop.notDuplicateMarks(rows)
+            let models = files.map { f -> LibraryHealth.Model in
+                var m = Shop.healthModel(f, presence: presence[f.id] ?? .here)
+                m.notDuplicateOf = marks[f.id] ?? []
+                return m
+            }
+            return (LibraryHealth.groups(models: models, machines: machines, products: products),
+                    LibraryHealth.duplicates(models.filter { !$0.archived }).dismissed)
         }
         if groups != libraryHealthGroups { libraryHealthGroups = groups }
+        if dismissed != libraryHealthDismissed { libraryHealthDismissed = dismissed }
         await countOnlineUnmeasured()
+    }
+
+    /// Each library record's `notDuplicateOf`, by id — only where it has one.
+    nonisolated static func notDuplicateMarks(_ rows: [JSONValue]) -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for case .object(let rec) in rows {
+            guard case .string(let id)? = rec["id"], case .array(let list)? = rec["notDuplicateOf"] else { continue }
+            let ids = list.compactMap { if case .string(let s) = $0, !s.isEmpty { return s }; return nil }
+            if !ids.isEmpty { out[id] = ids }
+        }
+        return out
+    }
+
+    /// "Not duplicates" (item 17, frame 1b): the shop looked at a "Looks the
+    /// same" cluster and its models are not the same — a left and a right.
+    /// Kept on each member's record (`notDuplicateOf`), so it travels wherever
+    /// the records do, Khayt Cloud included. `undo`: "They are duplicates
+    /// after all". One write; a mark naming a model the library no longer has
+    /// is dropped while the record is written. Nothing is written when
+    /// nothing would change. Sync is last-writer-wins per record, so a mark
+    /// or its undo can be lost to a concurrent edit of the same model on
+    /// another computer — rare, visible, and the shop can say it again.
+    func markNotDuplicates(_ ids: [String], undo: Bool = false) async {
+        // lock: callers — LibraryHealthView
+        guard permitted("inventory", "edit") else { return }
+        guard let build = source.build, Set(ids).count > 1 || undo else { return }
+        // Nothing to say: the book is not touched at all (no write, no rev, no sync).
+        guard !Self.notDuplicateEdits(fileRows, ids, undo: undo).isEmpty else { return }
+        do {
+            try await StoreWriter.updateOffMain(build) { root -> Bool in
+                guard case .array(var rows)? = root["printFiles"] else { return false }
+                // Worked out again from the book as it is now, inside the write.
+                for (i, value) in Shop.notDuplicateEdits(rows, ids, undo: undo) {
+                    guard case .object(var rec) = rows[i] else { continue }
+                    rec["notDuplicateOf"] = value
+                    rows[i] = .object(rec)
+                }
+                root["printFiles"] = .array(rows)
+                return true
+            }
+            writeProblem = nil
+            await load(source)
+            await checkLibraryHealth()
+        } catch {
+            writeProblem = self.said(error)
+        }
+    }
+
+    /// What marking (or unmarking) `ids` changes in `rows`: the row index and
+    /// its new `notDuplicateOf` (nil to remove it), only for rows that change.
+    /// A mark naming a model the library no longer has is dropped.
+    nonisolated static func notDuplicateEdits(_ rows: [JSONValue], _ ids: [String], undo: Bool) -> [(Int, JSONValue?)] {
+        var known = Set<String>(), at: [String: Int] = [:]
+        for (i, row) in rows.enumerated() {
+            guard case .object(let rec) = row, case .string(let id)? = rec["id"] else { continue }
+            known.insert(id)
+            if at[id] == nil { at[id] = i }
+        }
+        let current = notDuplicateMarks(rows).mapValues { $0.filter(known.contains) }
+        let next = undo ? LibraryHealth.unmarkNotDuplicates(current, ids)
+                        : LibraryHealth.markNotDuplicates(current, ids.filter(known.contains))
+        var out: [(Int, JSONValue?)] = []
+        for (id, list) in next.sorted(by: { $0.key < $1.key }) {
+            guard let i = at[id], case .object(let rec) = rows[i] else { continue }
+            let kept = list.filter(known.contains)
+            let value: JSONValue? = kept.isEmpty ? nil : .array(kept.map(JSONValue.string))
+            if rec["notDuplicateOf"] != value { out.append((i, value)) }
+        }
+        return out
     }
 
     /// The page, over the library's grid. Nothing is written by opening it.

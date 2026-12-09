@@ -1,0 +1,1 @@
+- LAN API: an API token can no longer move a job into or out of quote, or move on a quote held On hold that the customer has not accepted; the manager phone routes refuse tokens. A customer's yes goes through `POST /api/orders/:id/approve`, which now numbers the invoice in the same write on the desktop as it already did on the Mac.
