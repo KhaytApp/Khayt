@@ -40,6 +40,15 @@ public enum JSSemantics {
     /// `1` or `0`. A rule that reads `Number(g.triangleCount)` gets all of
     /// that, so a port that only accepts a JSON number silently changes what
     /// the rule accepts.
+    /// ECMAScript's WhiteSpace and LineTerminator: TAB, VT, FF, SP, NBSP,
+    /// ZWNBSP (the BOM), every Zs space, LF, CR, LS and PS.
+    static let jsWhitespace: CharacterSet = {
+        var set = CharacterSet(charactersIn: "\u{0009}\u{000B}\u{000C}\u{0020}\u{00A0}\u{FEFF}\u{000A}\u{000D}\u{2028}\u{2029}")
+        set.insert(charactersIn: "\u{1680}\u{202F}\u{205F}\u{3000}")
+        set.insert(charactersIn: Unicode.Scalar(0x2000)!...Unicode.Scalar(0x200A)!)
+        return set
+    }()
+
     public static func number(_ value: JSONValue?) -> Double {
         guard let value else { return .nan }
         switch value {
@@ -47,16 +56,27 @@ public enum JSSemantics {
         case .bool(let b): return b ? 1 : 0
         case .null: return 0
         case .string(let s):
-            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            // JavaScript's StrWhiteSpaceChar, not Swift's White_Space: a BOM
+            // (U+FEFF) is trimmed and NEL (U+0085) is not (#3182 review).
+            let t = s.trimmingCharacters(in: jsWhitespace)
             if t.isEmpty { return 0 }
-            if t.hasPrefix("0x") || t.hasPrefix("0X") {
-                // `.map(Double.init)` here resolved to `Double(bitPattern:)`,
+            // `0x`, `0b` and `0o` (either case), unsigned only, as Number() reads them.
+            for (prefix, radix) in [("0x", 16), ("0X", 16), ("0b", 2), ("0B", 2), ("0o", 8), ("0O", 8)] where t.hasPrefix(prefix) {
+                // `.map(Double.init)` once resolved to `Double(bitPattern:)`,
                 // so `"0x10"` came back as 8e-323 instead of 16 — a denormal
                 // that rounds to zero and looks like a perfectly ordinary
                 // dimension. The parity harness caught it; nothing else would
-                // have. The closure spells out which initialiser is meant.
-                guard let bits = UInt64(t.dropFirst(2), radix: 16) else { return .nan }
-                return Double(bits)
+                // have. The digits are summed into a Double, so a long one
+                // keeps its size as JavaScript's does instead of failing.
+                let digits = t.dropFirst(2)
+                guard !digits.isEmpty else { return .nan }
+                var value = 0.0
+                for ch in digits {
+                    // ASCII only: hexDigitValue also takes fullwidth digits, which Number() does not.
+                    guard ch.isASCII, let d = ch.hexDigitValue, d < radix else { return .nan }
+                    value = value * Double(radix) + Double(d)
+                }
+                return value
             }
             if t == "Infinity" || t == "+Infinity" { return .infinity }
             if t == "-Infinity" { return -.infinity }
