@@ -502,6 +502,7 @@
   "cal.prev_month": "前の月",
   "cal.next_month": "次の月",
   "common.copy_failed": "コピーに失敗しました",
+  "num.alloc_failed": "次の請求書番号を取得できませんでした。何も保存されていません。もう一度お試しください。",
   "common.error": "エラー",
   "common.more": "その他の操作",
   "dash.all_clear": "すべて対応済み",

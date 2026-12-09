@@ -1365,18 +1365,33 @@ function openClientEditorSimple(existing, draft) {
  * invoice counter) in place, which is why the one saveAll() here is enough
  * and also why it is required.
  */
-function checkRecurringOrders() {
-  if (typeof KhaytRecurringOrders === 'undefined') return;
+let _checkingRecurring = false;
+async function checkRecurringOrders() {
+  if (typeof KhaytRecurringOrders === 'undefined' || _checkingRecurring) return;
+  _checkingRecurring = true;
+  try {
   // A tracking token per job it could make — at most one per customer — so
   // each repeat order gets its own rather than the template's.
   const bytes = () => { const b = new Uint8Array(16); crypto.getRandomValues(b); return b; };
   const tokens = clients.map(() => ({ tracking: bytes() }));
-  const { created } = KhaytRecurringOrders.run(clients, printLog, { settings, now: new Date(), tokens, uid });
+  // Their invoice numbers from main's one allocator, all in one write, before any job is made (#3178
+  // review 1). `run` makes only as many as it was given; the rest stay due for the next check.
+  const now = new Date();
+  let allocated;
+  if (typeof hasMainNumbers === 'function' && hasMainNumbers() && typeof KhaytRecurringOrders.dueCount === 'function') {
+    const n = KhaytRecurringOrders.dueCount(clients, printLog, { now });
+    if (!n) return;
+    try { allocated = (await numbersFromMain({ op: 'invoices', count: n })).numbers; } catch (e) {
+      console.warn('[numbers] recurring orders:', e && e.message); return;
+    }
+  }
+  const { created } = KhaytRecurringOrders.run(clients, printLog, { settings, now, tokens, uid, allocated });
   if (created.length > 0) {
     saveAll();
     renderKanban(); renderLogs(); renderDashboard();
     toast(t('rec.created', { n: created.length }), 'success', 4500);
   }
+  } finally { _checkingRecurring = false; }
 }
 
 /* ============================================================
@@ -1387,8 +1402,11 @@ function checkRecurringOrders() {
 /** Materialize due subscription billings into invoices. Runs on boot; creates
  *  one invoice per due cycle (deduped by subscriptionId+cycle), advances the
  *  schedule. Safe + idempotent. */
-function checkSubscriptionBilling() {
-  if (typeof KhaytSubscriptions === 'undefined') return;
+let _billingSubscriptions = false;
+async function checkSubscriptionBilling() {
+  if (typeof KhaytSubscriptions === 'undefined' || _billingSubscriptions) return;
+  _billingSubscriptions = true;
+  try {
   const now = Date.now();
   let created = 0;
   for (const sub of subscriptions) {
@@ -1405,8 +1423,17 @@ function checkSubscriptionBilling() {
         // the counter reads the book, and the id carries a random tag so two
         // computers on one book can never give two jobs the same key.
         const ON = window.KhaytOrderNew;
-        const invoice = ON.allocateInvoice(settings, nowD.getFullYear(), printLog);
-        saveAll();
+        // From main's one allocator (#3178 review 1), one billing at a time: a failure stops here, the
+        // cycle not billed and its schedule not moved, so the next check bills it. Nothing half made.
+        let invoice;
+        if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+          try { const r = (await numbersFromMain({ op: 'invoices', count: 1 })).numbers[0]; invoice = { number: r.number, seq4: r.seq4 }; } catch (e) {
+            console.warn('[numbers] subscription billing:', e && e.message); break;
+          }
+        } else {
+          invoice = ON.allocateInvoice(settings, nowD.getFullYear(), printLog);
+          saveAll();
+        }
         const invoiceNum = invoice.number;
         const jobNumber = `${settings.invPrefix || 'INV'}-${nowD.getFullYear()}-${invoice.seq4}`;
         const client = clients.find(c => c.id === sub.clientId);
@@ -1445,6 +1472,7 @@ function checkSubscriptionBilling() {
     if (typeof renderDashboard === 'function') renderDashboard();
     toast((t('subs.billed', { n: created }) || `Billed ${created} subscription invoice(s)`), 'success', 4500);
   }
+  } finally { _billingSubscriptions = false; }
 }
 
 /** Manage subscriptions/retainers: list, add, pause/resume, end. Shows MRR. */

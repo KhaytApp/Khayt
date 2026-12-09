@@ -502,6 +502,7 @@
   "cal.prev_month": "Voriger Monat",
   "cal.next_month": "Nächster Monat",
   "common.copy_failed": "Kopieren fehlgeschlagen",
+  "num.alloc_failed": "Die nächste Rechnungsnummer konnte nicht vergeben werden. Es wurde nichts gespeichert; bitte erneut versuchen.",
   "common.error": "Fehler",
   "common.more": "Weitere Aktionen",
   "dash.all_clear": "Alles erledigt",

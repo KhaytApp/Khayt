@@ -85,7 +85,15 @@ function NewOrderRules() {
   return NewOrderRules.cached;
 }
 
-function logPrint(asQuote = false) {
+let _loggingPrint = false;
+async function logPrint(asQuote = false) {
+  // ONE AT A TIME (#3178 review 5): it awaits a number before it builds the job, so a double click
+  // would make two jobs. A second press while one is being made does nothing.
+  if (_loggingPrint) return;
+  _loggingPrint = true;
+  try { return await logPrintOnce(asQuote); } finally { _loggingPrint = false; }
+}
+async function logPrintOnce(asQuote = false) {
   // A part still in the form is in the total the shop is looking at, so it
   // goes in the job too. Only an EMPTY cart used to take it, and a part being
   // edited (taken out of the cart while it is in the form) was dropped.
@@ -107,6 +115,11 @@ function logPrint(asQuote = false) {
   if (typeof syncFixedCosts === 'function') syncFixedCosts();
   const bytes = (n) => { const b = new Uint8Array(n); crypto.getRandomValues(b); return b; };
   const N = NewOrderRules();
+  // Its number from main's one allocator, before the job exists (#3166 review).
+  let allocated = null;
+  try { allocated = typeof allocateForNewJob === 'function' ? await allocateForNewJob(asQuote) : null; } catch (e) {
+    toast(t('num.alloc_failed'), 'error', 9000); console.warn('[numbers]', e && e.message); return;
+  }
   const entry = N.newOrder({
     // `onceGroup` is the cart's own bookkeeping (build.js syncFixedCosts), not the job's.
     parts: currentBuild.map((p) => { if (!p || !p.onceGroup) return p; const { onceGroup, ...rest } = p; return rest; }),
@@ -144,6 +157,7 @@ function logPrint(asQuote = false) {
     clients: (typeof clients !== 'undefined' && Array.isArray(clients)) ? clients : [],
     now: new Date(),
     tokens: { tracking: bytes(N.TOKEN_BYTES), quoteApproval: bytes(N.TOKEN_BYTES), id: bytes(4) },
+    allocated,
   });
   const reprint = pendingReprintMeta;
   pendingReprintMeta = null;
@@ -3484,12 +3498,18 @@ async function splitOrderAcrossMachines(orderId) {
     costs: groupEntries.map(([, idxs]) => idxs.reduce((s, i) => s + (+order.parts[i].baseCost || 0), 0)),
   });
   const subOrderIds = [];
+  // EVERY PART'S NUMBER FIRST, in one write (#3178 review 3): a failure leaves the job unsplit, never
+  // half its parts made with the parent still whole.
+  let subNumbers;
+  try { subNumbers = await nextInvoiceNumbers(groupEntries.length); } catch (e) {
+    toast(t('num.alloc_failed'), 'error', 9000); return;
+  }
   for (let gi = 0; gi < groupEntries.length; gi++) {
     const [mid, partIndices] = groupEntries[gi];
     const parts = partIndices.map(i => ({ ...order.parts[i] }));
     const { price: subPrice, paidAmount: subPaid, credited: subCredit } = shares[gi];
     const subId = uid('SUB');
-    const subInvoiceNum = nextInvoiceNumber();
+    const subInvoiceNum = subNumbers[gi];
     const subOrder = {
       id: subId,
       parentOrderId: order.id,

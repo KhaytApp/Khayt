@@ -502,6 +502,7 @@
   "cal.prev_month": "Önceki ay",
   "cal.next_month": "Sonraki ay",
   "common.copy_failed": "Kopyalanamadı",
+  "num.alloc_failed": "Sonraki fatura numarası alınamadı. Hiçbir şey kaydedilmedi; tekrar deneyin.",
   "common.error": "Hata",
   "common.more": "Daha fazla",
   "dash.all_clear": "Her şey yolunda",

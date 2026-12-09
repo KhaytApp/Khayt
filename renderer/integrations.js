@@ -2718,7 +2718,7 @@ function trackShipment(trackingNumber, carrier) {
   function intakeRefusalText(r) {
     if (r && r.code === 'file') return t('intake.file_failed', { error: r.error || '' });
     if (r && r.code === 'missing-early') return t('intake.file_missing_early');
-    if (r && r.code === 'write') return t('intake.kept_not_saved');
+    if (r && (r.code === 'write' || r.code === 'number')) return t('intake.kept_not_saved');
     if (r && r.code === 'unconfirmed') return t('intake.save_unconfirmed');
     if (r && r.code === 'claimed') return t('intake.claimed_elsewhere');
     if (r && r.code === 'gone') return t('intake.gone_elsewhere');
@@ -2811,7 +2811,7 @@ function trackShipment(trackingNumber, carrier) {
     finally {
       if (reclaim) clearInterval(reclaim);
       // Let go only when NO quote was made (the file could not be taken).
-      if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early') && typeof api.cloudIntakeRelease === 'function') {
+      if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early' || r.code === 'number') && typeof api.cloudIntakeRelease === 'function') {
         try { await api.cloudIntakeRelease(ask); } catch { /* the hold runs out by itself */ }
       }
     }
@@ -2908,7 +2908,15 @@ function trackShipment(trackingNumber, carrier) {
     // again. The request only gets the delete it is still owed.
     if (wasImportedHere(it)) return { ok: true, already: true, jobId: null, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
     const now = new Date();
-    const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
+    // The quote's number is a write of main's (hub:numbers). One that did not land (a full or refusing
+    // disk, #3178 E2E) is a failed save: NO quote is made, nothing is counted in, the request is not
+    // deleted, and the hold is let go so it can be tried again (code 'number').
+    let seq;
+    try {
+      seq = (typeof nextQuoteSeq === 'function') ? await nextQuoteSeq() : String(now.getTime()).slice(-4);
+    } catch (e) {
+      return { ok: false, code: 'number', error: String((e && e.message) || e) };
+    }
     const prefix = (settings.quotePrefix || 'QUO');
     // A readable number plus a random tag (lib/order-new.js `mintOrderId`), so a
     // quote taken in here cannot share an id with one another computer made.

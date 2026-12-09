@@ -502,6 +502,7 @@
   "cal.prev_month": "Previous month",
   "cal.next_month": "Next month",
   "common.copy_failed": "Copy failed",
+  "num.alloc_failed": "Could not get the next invoice number. Nothing was saved; try again.",
   "common.error": "Error",
   "common.more": "More actions",
   "dash.all_clear": "All clear",
