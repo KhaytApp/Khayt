@@ -115,7 +115,7 @@ struct DeleteShopSheet: View {
             }
             .formStyle(.grouped)
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(.red)
+                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
