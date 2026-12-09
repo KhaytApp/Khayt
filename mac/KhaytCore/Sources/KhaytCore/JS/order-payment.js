@@ -308,7 +308,70 @@
         const owedNow2 = () => (bookHas(order, c) ? owedBackOf(order, c.orders, c) : -1);
         const moved = () => ({ refused: 'owed_back_moved', notices: [{ type: 'refused', key: 'pay.clear_owed_back_moved' }],
           effects: [{ type: 'toast_refused', key: 'pay.clear_owed_back_moved' }] });
-        if (T > cap + half) {
+        // ── THE DELTA RULE (money fuzz r1, Dev Hub Dec 9) ─────────────────────────────────────────────
+        //
+        // A sheet that says what it OPENED at (`payment.opening`: what is HELD, paid + kept less what was
+        // refunded of it) is read by its CHANGE, never by the figure alone. Reading the figure counted kept money
+        // twice after a price raise, and lowered paid when the box mixed paid with a portal's money.
+        //   no change   nothing, unless the date or method changed (an untouched save is a no-op);
+        //   more (d)    a new payment of d: paid up to the cap, the rest kept as owed back under the
+        //               sheet's own key (keepExcessAsOwedBack), refused without it (over_owed);
+        //   less (d)    a take-back: the sheet's own kept money first, then paid; never below the kept
+        //               money that is not the sheet's own (below_kept).
+        // Without `opening` (the Mac's sheet, the LAN, older callers) the figure rule below, unchanged.
+        let handled = false;
+        // An opening that is not a number is a caller's mistake: refused, never read as the figure rule
+        // (#3187 review 2).
+        if (p.opening !== undefined && p.opening !== null && !(typeof p.opening === 'number' && Number.isFinite(p.opening))) {
+          return { refused: 'bad_opening', notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+        }
+        if (typeof p.opening === 'number' && Number.isFinite(p.opening)) {
+          handled = true;
+          const delta = toUnit(T - toUnit(p.opening));
+          if (Math.abs(delta) < half) {
+            if (sameRecord()) return { notices: [], effects: [], overpaid: 0, repeat: true };
+            p = Object.assign({}, p, { amount: paidBefore });   // only the date or method
+          } else if (delta > 0) {
+            const toPaid = Math.min(delta, Math.max(0, toUnit(cap - paidBefore)));
+            const extra = toUnit(delta - toPaid);
+            if (extra >= half) {
+              if (c.keepExcessAsOwedBack !== true) {
+                return { refused: 'over_owed', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              }
+              const key = p.key == null ? '' : String(p.key);
+              if (!key.startsWith('manual:')) return { refused: 'no_key', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              const same = receipts.find((r) => String(r.key) === key);
+              if (same) {
+                if (typeof same.total === 'number' && Math.abs(same.total - T) < half) return { notices: [], effects: [], overpaid: 0, repeat: true };
+                return { refused: 'key_reused', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              }
+              if (keyHeld(order, key)) return { refused: 'key_reused', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              excess = extra; excessKey = key; excessTotal = T;
+              if (toPaid < half) {
+                addOverpaid(order, { key: excessKey, at: p.paidAt || c.today || null, amount: excess, method: p.method || null, total: excessTotal });
+                return quiet([{ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: excess }], { overpaid: excess });
+              }
+            }
+            p = Object.assign({}, p, { amount: toUnit(paidBefore + toPaid) });
+          } else {
+            const take = -delta;
+            // Only kept money STILL HELD can be taken back: a refunded receipt is already the customer's.
+            const keptMineHeld = Math.min(keptMine, Math.max(0, milli(kept - overpaidRefunded(order))));
+            if (take > toUnit(keptMineHeld + paidBefore) + half) {
+              return { refused: 'below_kept', cap, kept, keptMine,
+                notices: [{ type: 'refused', key: 'pay.below_kept_head', cap, kept }], effects: [] };
+            }
+            const fromMine = Math.min(take, keptMineHeld);
+            const fromPaid = Math.min(paidBefore, toUnit(take - fromMine));
+            if (fromMine >= half) {
+              if (owedNow2() + half < fromMine) return moved();
+              shrinkManual(order, milli(keptMine - fromMine), correctionDay(c), 'taken_back');
+              if (fromPaid < half && sameRecord()) return quiet([{ type: 'taken_back', key: 'pay.taken_back', amount: fromMine }], { takenBack: fromMine });
+            }
+            p = Object.assign({}, p, { amount: toUnit(paidBefore - fromPaid) });
+          }
+        }
+        if (!handled && T > cap + half) {
           const more = toUnit(T - cap - kept);
           if (more <= -half) {
             // Below the kept total. After a RAISE (paid is short of a cap that moved up, N4) the kept money
@@ -361,13 +424,15 @@
               return quiet([{ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: excess }], { overpaid: excess });
             }
           }
-        } else {
+        } else if (!handled) {
           // At the cap or below: recorded to the currency's unit and never above the cap (N3: 800.004 on
           // a cap of 800 is 800). The sheet's own kept money goes with it.
           const amt = Math.min(toUnit(T), cap);
           if (keptMine > 0) {
             if (owedNow2() + half < keptMine) return moved();
             takeBackManual(order, 'taken_back', correctionDay(c));
+            // Kept money moving onto paid is booked the day it moves, never on the old paidAt (r1 review).
+            if (amt > paidBefore + half) appliedFromKept = true;
             // Paid does not move (lowered exactly to it) and the record is the same: only the owed-back
             // money changed (N6).
             if (Math.abs(amt - paidBefore) < half && sameRecord()) return quiet([{ type: 'taken_back', key: 'pay.taken_back', amount: keptMine }], { takenBack: keptMine });
@@ -841,7 +906,7 @@
   }
 
   /** Shrink the sheet's kept money (`manual:` receipts) to `to`, the newest first. MUTATES. */
-  function shrinkManual(order, to, at) {
+  function shrinkManual(order, to, at, why) {
     const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
     if (!op || !Array.isArray(op.receipts)) return;
     let over = milli(op.receipts.filter((r) => r && String(r.key || '').startsWith('manual:'))
@@ -853,7 +918,7 @@
       if (!r || !String(r.key || '').startsWith('manual:') || !(numberOf(r.amount) > 0)) continue;
       const cut = Math.min(over, numberOf(r.amount));
       over = milli(over - cut);
-      reverseReceipt(receipts, reversals, i, cut, 'shrunk', at);
+      reverseReceipt(receipts, reversals, i, cut, why || 'shrunk', at);
     }
     withReversals(order, op, receipts, reversals);
   }

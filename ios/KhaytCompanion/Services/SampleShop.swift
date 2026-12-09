@@ -41,6 +41,45 @@ enum SampleShop {
         return settings.merging(["mode": .string(mode)]) { _, new in new }
     }
 
+    /// The sample's finished-print photos, drawn rather than shipped: a print
+    /// on a dark bed in its filament's colour, as a 240 px JPEG data URL the
+    /// way both apps keep a thumbnail inside the job (`printPhotos`). Without
+    /// them the portfolio of the sample shop was empty, and the job pages had
+    /// no photo to show (`sample-data-must-span-its-cases`).
+    static func samplePhotos(_ looks: [(hue: Double, shape: Int)], source: String) -> JSONValue {
+        .array(looks.compactMap { look in
+            let size = CGSize(width: 240, height: 240)
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                let g = ctx.cgContext
+                UIColor(white: 0.16, alpha: 1).setFill(); g.fill(CGRect(origin: .zero, size: size))
+                UIColor(white: 0.24, alpha: 1).setStroke(); g.setLineWidth(1)
+                for i in stride(from: 0.0, through: 240.0, by: 24.0) {
+                    g.move(to: CGPoint(x: i, y: 0)); g.addLine(to: CGPoint(x: i, y: 240))
+                    g.move(to: CGPoint(x: 0, y: i)); g.addLine(to: CGPoint(x: 240, y: i))
+                }
+                g.strokePath()
+                let body = UIColor(hue: look.hue, saturation: 0.55, brightness: 0.85, alpha: 1)
+                let shade = UIColor(hue: look.hue, saturation: 0.65, brightness: 0.55, alpha: 1)
+                let r: CGRect
+                let path: UIBezierPath
+                switch look.shape % 3 {
+                case 0: r = CGRect(x: 60, y: 50, width: 120, height: 140); path = UIBezierPath(roundedRect: r, cornerRadius: 26)
+                case 1: r = CGRect(x: 40, y: 70, width: 160, height: 100); path = UIBezierPath(ovalIn: r)
+                default: r = CGRect(x: 50, y: 60, width: 140, height: 120); path = UIBezierPath(roundedRect: r, cornerRadius: 10)
+                }
+                shade.setFill(); UIBezierPath(roundedRect: r.offsetBy(dx: 6, dy: 8), cornerRadius: 20).fill()
+                body.setFill(); path.fill()
+                UIColor(white: 1, alpha: 0.22).setStroke(); g.setLineWidth(2)
+                for k in 1..<6 { let y = r.minY + CGFloat(k) * r.height / 6; g.move(to: CGPoint(x: r.minX + 8, y: y)); g.addLine(to: CGPoint(x: r.maxX - 8, y: y)) }
+                g.strokePath()
+            }
+            guard let jpeg = image.jpegData(compressionQuality: 0.8) else { return nil }
+            return .object(["thumb": .string("data:image/jpeg;base64," + jpeg.base64EncodedString()),
+                            "source": .string(source)])
+        })
+    }
+
     /// The sample's job and customer names in Arabic. A sample shop opened
     /// in Arabic read «ورشة تجريبية» over English jobs ("Planter"), Dev Hub,
     /// Dec 9. Written in the language the app is in when the sample opens.
@@ -221,20 +260,24 @@ enum SampleShop {
                 // metered too little, which shows nothing.
                 order("S-1038", "completed", "Planter", "Maya Chen", "C-3", placed: 0, due: 0, price: 35, paid: 35, material: "PLA", qty: 1,
                       machine: mk4,
-                      extra: ["completedAt": .string(f.string(from: now) + "T08:30:00.000Z"),
+                      extra: ["printPhotos": samplePhotos([(0.33, 0), (0.30, 1)], source: "printer"),
+                              "completedAt": .string(f.string(from: now) + "T08:30:00.000Z"),
                               "actualPrintTime": .number(2.6),
                               "actualEnergyWh": .number(318.4),
                               "actualEnergy": energy(coveredS: 9_540, spanS: 9_540, samples: 160)]),
                 order("S-1036", "completed", "Gear housing", "Acme Robotics", "C-1", placed: -12, due: -5, price: 150, paid: 150, material: "Nylon", qty: 3,
                       machine: x1c,
-                      extra: ["actualPrintTime": .number(9.4),
+                      extra: ["printPhotos": samplePhotos([(0.58, 2)], source: "shop"),
+                              "actualPrintTime": .number(9.4),
                               "actualEnergyWh": .number(1_712.6),
                               "actualEnergy": energy(coveredS: 33_100, spanS: 34_480, samples: 552, gaps: 1)]),
                 order("S-1031", "completed", "Crown models", "Northside Dental", "C-2", placed: -20, due: -14, price: 310, paid: 310, material: "Resin", qty: 8,
                       machine: saturn,
-                      extra: ["actualEnergyWh": .number(96.2),
+                      extra: ["printPhotos": samplePhotos([(0.10, 3), (0.12, 4)], source: "phone"),
+                              "actualEnergyWh": .number(96.2),
                               "actualEnergy": energy(coveredS: 4_100, spanS: 10_800, samples: 70, gaps: 3)]),
-                order("S-1024", "completed", "Dice tower", "Tabletop Guild", "C-4", placed: -40, due: -33, price: 55, paid: 55, material: "PLA", qty: 1),
+                order("S-1024", "completed", "Dice tower", "Tabletop Guild", "C-4", placed: -40, due: -33, price: 55, paid: 55, material: "PLA", qty: 1,
+                      extra: ["printPhotos": samplePhotos([(0.75, 5)], source: "printer")]),
             ]),
             // Three low, each bought from someone else, so the shopping list
             // (`lib/reorder.js shoppingList`) has three suppliers: the PLA by

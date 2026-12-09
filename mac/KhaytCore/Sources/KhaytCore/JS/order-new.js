@@ -743,9 +743,16 @@
     const prefix = asQuote ? (settings.quotePrefix || 'QUO') : (settings.invPrefix || 'INV');
     // Only the real invoice counter advances for an order; a quote is not an
     // invoice and must not consume a number the tax authority will ask about.
-    const invoice = asQuote ? null : allocateInvoice(settings, year, orders);
+    // A number ALREADY ALLOCATED (`ctx.allocated`): the desktop's window takes its numbers from main's one
+    // allocator, inside the write chain (lib/main/invoice-numbers.js, #3166 review), and hands them in;
+    // nothing is allocated here then, and the window's settings are not touched. `{ invoice: { number,
+    // seq4 } }` for an order, `{ quoteSeq }` for a quote. Without it, as before: from `settings`.
+    const given = c.allocated && typeof c.allocated === 'object' ? c.allocated : null;
+    const givenInv = given && given.invoice && typeof given.invoice.number === 'string' && given.invoice.seq4 ? given.invoice : null;
+    const givenSeq = given && typeof given.quoteSeq === 'string' && given.quoteSeq ? given.quoteSeq : null;
+    const invoice = asQuote ? null : (givenInv || allocateInvoice(settings, year, orders));
     const invoiceNum = invoice ? invoice.number : null;
-    const seq = asQuote ? allocateQuoteSeq(settings, year, orders) : invoice.seq4;
+    const seq = asQuote ? (givenSeq || allocateQuoteSeq(settings, year, orders)) : invoice.seq4;
     const jobNumber = `${prefix}-${year}-${seq}`;
 
     const deposit = toJob(positive(i.depositAmount));
@@ -1030,7 +1037,7 @@
     costedShare, TOKEN_BYTES,
     allocateInvoice, allocateInvoiceNumber, allocateQuoteSeq, mintOrderId, jobRef, renumber, renumberSnapshot, undoRenumber, avgDailyWorkingHours,
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, inShopCurrency, overheadHours, isAgreed,
-    invoiceNumberOwed, stampIssued, ensureInvoiceNumber, beganAsQuote, awaitingApproval,
+    invoiceNumberOwed, stampIssued, ensureInvoiceNumber, beganAsQuote, awaitingApproval, RENUMBER_FIELDS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderNew = api;

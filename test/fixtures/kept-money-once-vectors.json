@@ -1,0 +1,846 @@
+{
+  "_about": "scripts/write-kept-money-vectors.js: Record payment's delta rule (money fuzz r1). The sheet opens at paid + all kept and passes it as payment.opening; each case is the job, the opening, the typed figure, and the result.",
+  "today": "2026-12-09",
+  "cases": [
+    {
+      "name": "paid 0 (cleared), portal 50 kept, the box opens at 1000 + 50, untouched",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 0,
+        "paidGross": true,
+        "paidAt": null,
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 50,
+      "typed": 1050,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 1000,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "paid 0 (cleared), portal 50 kept, the bill typed (1000 in all)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 0,
+        "paidGross": true,
+        "paidAt": null,
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 50,
+      "typed": 1000,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 950,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "paid == cap 1000, portal 50, untouched",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050,
+      "typed": 1050,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "nothing",
+      "after": {
+        "paid": 1000,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "paid == cap 1000, portal 50, lowered to 1000 in all",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050,
+      "typed": 1000,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 950,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "paid one unit short (999.99 of 1000), portal 50, untouched",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 999.99,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1049.99,
+      "typed": 1049.99,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "nothing",
+      "after": {
+        "paid": 999.99,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "paid one unit short, the last 0.01 paid (1050 in all)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 999.99,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1049.99,
+      "typed": 1050,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 1000,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "I7d: price raised to 1020, the cap typed (1020 in all)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1020,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050,
+      "typed": 1020,
+      "keepExcessAsOwedBack": false,
+      "cap": 1020,
+      "result": "saved",
+      "after": {
+        "paid": 970,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "box above the cap: price 1020, portal 50, untouched 1050",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1020,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050,
+      "typed": 1050,
+      "keepExcessAsOwedBack": false,
+      "cap": 1020,
+      "result": "nothing",
+      "after": {
+        "paid": 1000,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "box above the cap: the 20 owed paid (1070 in all)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1020,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050,
+      "typed": 1070,
+      "keepExcessAsOwedBack": false,
+      "cap": 1020,
+      "result": "saved",
+      "after": {
+        "paid": 1020,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "mixed manual 20 + portal 50 + price cut 30, price 1200, untouched",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "manual:s0:1020",
+              "at": "2026-11-20",
+              "amount": 20,
+              "method": "cash"
+            },
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            },
+            {
+              "key": "pricecut:manual:s:1",
+              "at": "2026-11-20",
+              "amount": 30,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1100,
+      "typed": 1100,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200,
+      "result": "nothing",
+      "after": {
+        "paid": 1000,
+        "kept": 100,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "mixed, a new 50 paid",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "manual:s0:1020",
+              "at": "2026-11-20",
+              "amount": 20,
+              "method": "cash"
+            },
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            },
+            {
+              "key": "pricecut:manual:s:1",
+              "at": "2026-11-20",
+              "amount": 30,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1100,
+      "typed": 1150,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200,
+      "result": "saved",
+      "after": {
+        "paid": 1050,
+        "kept": 100,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "mixed, 30 taken back (the sheet's 20 first, then 10 of paid)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "manual:s0:1020",
+              "at": "2026-11-20",
+              "amount": 20,
+              "method": "cash"
+            },
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            },
+            {
+              "key": "pricecut:manual:s:1",
+              "at": "2026-11-20",
+              "amount": 30,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1100,
+      "typed": 1070,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200,
+      "result": "saved",
+      "after": {
+        "paid": 990,
+        "kept": 80,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "mixed, below the kept money not the sheet's own (refused)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "manual:s0:1020",
+              "at": "2026-11-20",
+              "amount": 20,
+              "method": "cash"
+            },
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            },
+            {
+              "key": "pricecut:manual:s:1",
+              "at": "2026-11-20",
+              "amount": 30,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1100,
+      "typed": 70,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200,
+      "result": "refused:below_kept",
+      "after": {
+        "paid": 1000,
+        "kept": 100,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "paid to the bill, 60 more typed with keep-the-rest (kept under the sheet's key)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050,
+      "typed": 1110,
+      "keepExcessAsOwedBack": true,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 1000,
+        "kept": 110,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "paid to the bill, 60 more typed without keep-the-rest (refused over_owed)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050,
+      "typed": 1110,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "refused:over_owed",
+      "after": {
+        "paid": 1000,
+        "kept": 50,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "refunded kept money: portal 50 received and refunded, untouched (the box holds 1000)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": [
+            {
+              "amount": 50,
+              "at": "2026-11-25",
+              "method": "cash"
+            }
+          ]
+        }
+      },
+      "opening": 1000,
+      "typed": 1000,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200,
+      "result": "nothing",
+      "after": {
+        "paid": 1000,
+        "kept": 50,
+        "refunded": 50
+      }
+    },
+    {
+      "name": "refunded kept money: 100 more paid on top of what is held",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": [
+            {
+              "amount": 50,
+              "at": "2026-11-25",
+              "method": "cash"
+            }
+          ]
+        }
+      },
+      "opening": 1000,
+      "typed": 1100,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200,
+      "result": "saved",
+      "after": {
+        "paid": 1100,
+        "kept": 50,
+        "refunded": 50
+      }
+    },
+    {
+      "name": "refunded manual kept money: the sheet's 50 refunded, lowered 20 (from paid: nothing of the 50 is held)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "manual:s0:1050",
+              "at": "2026-11-20",
+              "amount": 50,
+              "method": "cash"
+            }
+          ],
+          "refunds": [
+            {
+              "amount": 50,
+              "at": "2026-11-25",
+              "method": "cash"
+            }
+          ]
+        }
+      },
+      "opening": 1000,
+      "typed": 980,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200,
+      "result": "saved",
+      "after": {
+        "paid": 980,
+        "kept": 50,
+        "refunded": 50
+      }
+    },
+    {
+      "name": "KWD: paid 1000.125, portal 50.005, untouched",
+      "currency": "KWD",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200.5,
+        "paidAmount": 1000.125,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "KWD",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50.005,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050.13,
+      "typed": 1050.13,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200.5,
+      "result": "nothing",
+      "after": {
+        "paid": 1000.125,
+        "kept": 50.005,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "KWD: 100.1 more paid",
+      "currency": "KWD",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1200.5,
+        "paidAmount": 1000.125,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "KWD",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 50.005,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 1050.13,
+      "typed": 1150.23,
+      "keepExcessAsOwedBack": false,
+      "cap": 1200.5,
+      "result": "saved",
+      "after": {
+        "paid": 1100.225,
+        "kept": 50.005,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "JPY: paid 100000, portal 5000, untouched",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 120000,
+        "paidAmount": 100000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 5000,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 105000,
+      "typed": 105000,
+      "keepExcessAsOwedBack": false,
+      "cap": 120000,
+      "result": "nothing",
+      "after": {
+        "paid": 100000,
+        "kept": 5000,
+        "refunded": 0
+      }
+    },
+    {
+      "name": "JPY: one yen more",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 120000,
+        "paidAmount": 100000,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:p1",
+              "at": "2026-11-20",
+              "amount": 5000,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
+      "opening": 105000,
+      "typed": 105001,
+      "keepExcessAsOwedBack": false,
+      "cap": 120000,
+      "result": "saved",
+      "after": {
+        "paid": 100001,
+        "kept": 5000,
+        "refunded": 0
+      }
+    }
+  ]
+}

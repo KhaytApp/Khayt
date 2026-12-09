@@ -1809,6 +1809,19 @@
 "move.unconfirmed.unknown" = "Le Mac n’a pas répondu à temps. Le changement a peut-être été enregistré ; tirez pour actualiser et vérifier.";
 "move.already_on_mac" = "Le Mac avait déjà déplacé ce travail : rien de plus n’a été retiré du stock.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolio";
+"portfolio.partial" = "Ce téléphone détient les commandes terminées les plus récentes. Les photos des travaux plus anciens sont sur le Mac.";
+"portfolio.empty.title" = "Pas encore de photos";
+"portfolio.empty.body" = "Ajoutez-en une depuis la page d’une commande terminée, ou laissez l’imprimante en prendre une à la fin d’une impression.";
+"portfolio.no_match" = "Aucune photo de commande correspondant à « %@ ».";
+"portfolio.search" = "Rechercher commandes et clients";
+"portfolio.search.jobs" = "Rechercher des commandes";
+"portfolio.source.printer" = "Prise par l’imprimante à la fin de l’impression";
+"portfolio.source.shop" = "Ajoutée à l’atelier";
+"portfolio.source.phone" = "Prise avec un téléphone";
+"portfolio.open_job" = "Ouvrir la commande";
+"portfolio.finished" = "terminée %@";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "Note de crédit…";
 "reversal.credit.title" = "Note de crédit";
@@ -2049,3 +2062,19 @@
 "pav.refund_date" = "Remboursé le";
 "pav.refund_method" = "Remboursé par";
 "pav.refund_save" = "Enregistrer";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Seul le propriétaire ou un responsable peut modifier le lien de paiement.";
+"paylink.remove_q" = "Supprimer le lien de paiement ?";
+"paylink.remove_msg" = "Les clients ne verront plus les boutons Payer sur leur page.";
+"paylink.failed" = "Khayt Cloud n’a pas accepté la modification. Réessayez.";
+"paylink.signed_out" = "Le lien de paiement est sur Khayt Cloud. Connectez-vous pour le voir ou le définir.";
+"paylink.sub" = "Boutons Payer sur la page de votre client";
+"paylink.title" = "Lien de paiement";
+"paylink.url" = "Lien";
+"paylink.label" = "Libellé (facultatif)";
+"paylink.note" = "Collez le lien https de votre prestataire de paiement. {amount} dans le lien est remplacé par le montant dû. La page du client affiche Payer l’acompte, Payer le solde ou Payer.";
+"paylink.saved" = "Enregistré.";
+"paylink.removed" = "Supprimé.";
+"paylink.remove" = "Supprimer";
+"paylink.save" = "Enregistrer";

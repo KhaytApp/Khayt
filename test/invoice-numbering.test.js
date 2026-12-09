@@ -34,43 +34,44 @@ beforeEach(() => {
   };
 });
 
-test('consecutive invoices never share a number', () => {
+test('consecutive invoices never share a number', async () => {
   const seen = new Set();
   for (let i = 0; i < 500; i++) {
-    const n = nextInvoiceNumber();
+    const n = (await nextInvoiceNumber());
     assert.ok(!seen.has(n), `duplicate invoice number ${n} at call ${i + 1}`);
     seen.add(n);
   }
   assert.equal(seen.size, 500);
 });
 
-test('the sequence is unbroken — no gaps', () => {
+test('the sequence is unbroken — no gaps', async () => {
   // A gap is as awkward to explain to an auditor as a duplicate.
-  const nums = Array.from({ length: 20 }, () => nextInvoiceNumber());
+  const nums = [];
+  for (let i = 0; i < 20; i++) nums.push(await nextInvoiceNumber());
   const seqs = nums.map((n) => Number(n.split('-').pop()));
   assert.deepEqual(seqs, Array.from({ length: 20 }, (_, i) => i + 1));
 });
 
-test('the sequence is padded to four digits', () => {
-  assert.equal(nextInvoiceNumber(), `INV-${YEAR}-0001`);
+test('the sequence is padded to four digits', async () => {
+  assert.equal((await nextInvoiceNumber()), `INV-${YEAR}-0001`);
   globalThis.settings.invNumNext = 42;
-  assert.equal(nextInvoiceNumber(), `INV-${YEAR}-0042`);
+  assert.equal((await nextInvoiceNumber()), `INV-${YEAR}-0042`);
   globalThis.settings.invNumNext = 1234;
-  assert.equal(nextInvoiceNumber(), `INV-${YEAR}-1234`);
+  assert.equal((await nextInvoiceNumber()), `INV-${YEAR}-1234`);
 });
 
-test('past four digits the number grows rather than truncating', () => {
+test('past four digits the number grows rather than truncating', async () => {
   // Truncating would wrap round to a number already issued.
   globalThis.settings.invNumNext = 10000;
-  assert.equal(nextInvoiceNumber(), `INV-${YEAR}-10000`);
+  assert.equal((await nextInvoiceNumber()), `INV-${YEAR}-10000`);
 });
 
-test('a new year restarts the sequence at one', () => {
+test('a new year restarts the sequence at one', async () => {
   globalThis.settings.invNumYear = YEAR - 1;
   globalThis.settings.invNumNext = 873;
-  assert.equal(nextInvoiceNumber(), `INV-${YEAR}-0001`, 'the counter resets with the year');
+  assert.equal((await nextInvoiceNumber()), `INV-${YEAR}-0001`, 'the counter resets with the year');
   assert.equal(globalThis.settings.invNumYear, YEAR, 'and the stored year moves with it');
-  assert.equal(nextInvoiceNumber(), `INV-${YEAR}-0002`);
+  assert.equal((await nextInvoiceNumber()), `INV-${YEAR}-0002`);
 });
 
 test('a format with no year in it never restarts: INV-0057 is followed by INV-0058 in January', () => {
@@ -110,57 +111,57 @@ test('a format WITH the year still restarts each January', () => {
     [{ invoiceNumber: 'INV-2026-0057', date: '2026-12-30' }]), 'INV-2027-0001');
 });
 
-test('the year comes from the local calendar, not UTC', () => {
+test('the year comes from the local calendar, not UTC', async () => {
   // Same class as the date fixes: on 31 December a shop east of London would
   // otherwise still be issuing last year's sequence for the first hours of the
   // new year — and the year is part of the invoice number.
-  const n = nextInvoiceNumber();
+  const n = (await nextInvoiceNumber());
   assert.ok(n.includes(String(new Date().getFullYear())),
     `expected the local year in ${n}`);
 });
 
-test('the shop\'s chosen prefix and format are honoured', () => {
+test('the shop\'s chosen prefix and format are honoured', async () => {
   globalThis.settings.invNumPrefix = 'KHT';
   globalThis.settings.invNumFormat = '{prefix}-{seq4}';
-  assert.equal(nextInvoiceNumber(), 'KHT-0001');
-  assert.equal(nextInvoiceNumber(), 'KHT-0002');
+  assert.equal((await nextInvoiceNumber()), 'KHT-0001');
+  assert.equal((await nextInvoiceNumber()), 'KHT-0002');
 });
 
-test('missing settings fall back rather than producing "undefined"', () => {
+test('missing settings fall back rather than producing "undefined"', async () => {
   // A store restored from an older version has none of these keys, and
   // "undefined-undefined-0001" would go out on a real invoice.
   globalThis.settings = {};
-  const n = nextInvoiceNumber();
+  const n = (await nextInvoiceNumber());
   assert.ok(!/undefined|NaN/.test(n), `unusable invoice number: ${n}`);
   assert.equal(n, `INV-${YEAR}-0001`);
 });
 
 // MARK: - quotes
 
-test('quotes have their own sequence and never collide', () => {
+test('quotes have their own sequence and never collide', async () => {
   const seen = new Set();
   for (let i = 0; i < 200; i++) {
-    const q = nextQuoteSeq();
+    const q = (await nextQuoteSeq());
     assert.ok(!seen.has(q), `duplicate quote sequence ${q}`);
     seen.add(q);
   }
 });
 
-test('issuing quotes does NOT consume invoice numbers', () => {
+test('issuing quotes does NOT consume invoice numbers', async () => {
   // A quote is not an invoice. Advancing the invoice counter for one would
   // leave gaps in the invoice sequence for documents that never existed.
   const before = globalThis.settings.invNumNext;
-  nextQuoteSeq(); nextQuoteSeq(); nextQuoteSeq();
+  (await nextQuoteSeq()); (await nextQuoteSeq()); (await nextQuoteSeq());
   assert.equal(globalThis.settings.invNumNext, before, 'the invoice counter must not move');
 });
 
-test('a new year restarts the quote sequence too', () => {
+test('a new year restarts the quote sequence too', async () => {
   globalThis.settings.quoteNumYear = YEAR - 1;
   globalThis.settings.quoteNumNext = 99;
-  assert.equal(Number(nextQuoteSeq()), 1);
+  assert.equal(Number((await nextQuoteSeq())), 1);
 });
 
-test('the desktop numbers with the shared rule, not a copy of it', () => {
+test('the desktop numbers with the shared rule, not a copy of it', async () => {
   // lib/order-new.js allocateInvoiceNumber is what the Mac and the recurring
   // orders use. Same settings in, same number out — and the same counter left.
   const N = require('../lib/order-new.js');
@@ -168,7 +169,7 @@ test('the desktop numbers with the shared rule, not a copy of it', () => {
     const a = { invNumPrefix: 'F', invNumNext: 41, invNumYear: YEAR - 1, invNumFormat: fmt };
     const b = { ...a };
     globalThis.settings = a;
-    const desk = nextInvoiceNumber();
+    const desk = (await nextInvoiceNumber());
     assert.equal(desk, N.allocateInvoiceNumber(b, YEAR), fmt);
     assert.deepEqual(a, b, `${fmt}: the counter is left the same`);
   }
