@@ -266,7 +266,7 @@ test('item 80 B: the desktop sheet asks with two buttons (Figma 257:151) and Ref
   assert.match(of, /keepExcessAsOwedBack: draft\.keepExcess === true \}\);\n\s+if \(res\.refused\)/, 'the sheet\'s ctx goes through');
   for (const k of ['changed', 'below_kept', 'would_lose']) assert.ok(of.includes(`${k}: t(`), k);
   const jp = read('renderer/job-page.js');
-  assert.match(jp, /function openRefundAfterVoid\(id, amount\)/);
+  assert.match(jp, /function openRefundAfterVoid\(id, amount(?:, afterRecorded)?\)/);
   assert.match(jp, /const prefill = typeof amount === 'number' && amount > 0 \? Math\.min\(amount, owed\) : owed;/);
   assert.match(jp, /openRecordRefund: openRefundAfterVoid/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

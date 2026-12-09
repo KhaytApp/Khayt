@@ -2456,6 +2456,14 @@ function cloudSyncDeps() {
     // When this computer last pushed its whole book: a deletion made after it has not reached the
     // cloud (hasUnsentChanges). Kept on this device only, never in the book: a value in the book
     // would be a change, and would push again.
+    // A merge from another device: a job paid above its bill after a price cut there is kept owed back
+    // and the shop is asked (lib/order-payment.js settleAboveBill, #120).
+    afterMerge: () => {
+      const P = window.KhaytOrderPayment;
+      if (!P || typeof P.settleAboveBill !== 'function' || typeof printLog === 'undefined') return;
+      const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: printLog, now: Date.now() };
+      for (const o of printLog) P.settleAboveBill(o, ctx);
+    },
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,
     // kept on this device only (renderer/cloud-shop-data.js), never in the book.
