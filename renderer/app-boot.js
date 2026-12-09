@@ -800,12 +800,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (payload.quoteApproved && payload.owed && typeof drainLanOwed === 'function') {
             drainLanOwed();
           } else if (payload.quoteApproved) {
-            if (!order.invoiceNum) {
-              order.invoiceNum = nextInvoiceNumber();
-              order.invoiceNumber = order.invoiceNum;
-              if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(order);
-              saveAll();
-            }
+            // NEVER numbered on this window's copy (#3166 review): main numbers the job on the book on
+            // disk, once. A re-read that failed above left this copy without the number main already
+            // gave; asking again returns THAT number, never a second, different one.
+            if (!order.invoiceNum && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(id);
             fireWebhook('quote_approved', { orderId: id, project: order.project, client: order.client });
           }
           renderLogs();
@@ -886,6 +884,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // What LAN moves still owe from while this window was closed, or from
   // before a quit (lib/lan-owed.js): every launch drains it.
   try { if (typeof drainLanOwed === 'function') drainLanOwed(); } catch (e) { console.error('drainLanOwed:', e); }
+  // A job owed an invoice number that a failed ask left without one is numbered by main now (#3178 review 6).
+  try { if (typeof sweepUnnumbered === 'function') sweepUnnumbered().catch((e) => console.error('sweepUnnumbered:', e)); } catch (e) { console.error('sweepUnnumbered:', e); }
   try { if (typeof resumePluginOutbox === 'function') resumePluginOutbox(); } catch (e) { console.error('resumePluginOutbox:', e); }
   try { if (typeof watchPluginInstallLinks === 'function') watchPluginInstallLinks(); } catch (e) { console.error('watchPluginInstallLinks:', e); }
   try { if (typeof retryFailedAccountingPushes === 'function') retryFailedAccountingPushes(); } catch (e) { console.error('retryFailedAccountingPushes:', e); }

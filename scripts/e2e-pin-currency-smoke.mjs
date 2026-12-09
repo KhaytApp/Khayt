@@ -66,13 +66,14 @@ try {
   ok(after.j3 === undefined, "another customer's job is not touched");
 
   // Subscriptions.
-  const subs = await window.evaluate(() => {
+  const subs = await window.evaluate(async () => {
     const due = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     subscriptions.push(
       { id: 'SUB-pc-b', planName: 'Retainer', clientId: 'CLI-pc-b', amount: 300, interval: 'monthly', nextRunAt: due, status: 'active', createdAt: due },
       { id: 'SUB-pc-0', planName: 'Walk-in', clientId: null, amount: 90, interval: 'monthly', nextRunAt: due, status: 'active', createdAt: due },
     );
-    checkSubscriptionBilling();
+    // Each bill's invoice number comes from main (#3178), so the billing is awaited.
+    await checkSubscriptionBilling();
     const of = (id) => printLog.find((o) => o.subscriptionId === id);
     return { b: of('SUB-pc-b'), z: of('SUB-pc-0'), bRead: orderCurrency(of('SUB-pc-b')) };
   });

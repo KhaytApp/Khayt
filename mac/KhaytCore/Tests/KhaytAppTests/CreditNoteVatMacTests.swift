@@ -178,7 +178,10 @@ extension LibraryEditPerfTests {
             #expect(note["vat"] == nil, "\(label): the note is not worked out in a 0% tax")
             #expect(o["invoiceTax"] == nil, "\(label): the invoice is never stamped from these settings")
             #expect(kept["vatNumber"] == nil && kept["shopAddress"] == nil, "\(label): no seller VAT kept on an untaxed note")
-            #expect(kept["zatcaQr"] == .string("0"), "\(label): issued without a QR, and reprints so")
+            // Not the shop's settings: whether its switch was on is not known,
+            // so the shared rule leaves the mark unset (#3172, as the desktop
+            // and the phone do). The Mac's own copy used to write "0" here.
+            #expect(kept["zatcaQr"] == nil, "\(label): no mark when the settings are not the shop's")
             if label == "lost" { #expect(o["invoiceTaxHeld"] == .bool(true), "lost: the invoice is held") }
         }
     }

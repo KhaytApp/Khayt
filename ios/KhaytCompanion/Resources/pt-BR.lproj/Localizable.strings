@@ -1809,6 +1809,19 @@
 "move.unconfirmed.unknown" = "O Mac não respondeu a tempo. A mudança pode ter sido salva; puxe para atualizar e conferir.";
 "move.already_on_mac" = "O Mac já tinha movido este trabalho, então nada mais foi retirado do estoque.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfólio";
+"portfolio.partial" = "Este iPhone tem os pedidos concluídos mais recentes. As fotos de trabalhos mais antigos estão no Mac.";
+"portfolio.empty.title" = "Ainda não há fotos";
+"portfolio.empty.body" = "Adicione uma na página de um pedido concluído, ou deixe a impressora tirar uma no fim da impressão.";
+"portfolio.no_match" = "Nenhuma foto de pedidos com “%@”.";
+"portfolio.search" = "Buscar pedidos e clientes";
+"portfolio.search.jobs" = "Buscar pedidos";
+"portfolio.source.printer" = "Tirada pela impressora no fim da impressão";
+"portfolio.source.shop" = "Adicionada na oficina";
+"portfolio.source.phone" = "Tirada com um iPhone";
+"portfolio.open_job" = "Abrir o pedido";
+"portfolio.finished" = "concluído %@";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "Nota de crédito…";
 "reversal.credit.title" = "Nota de crédito";
@@ -2085,3 +2098,18 @@
 "plan.line_done" = "{paid} de {total} pagos";
 "ppd.no_base_q" = "Este plano foi feito antes de o Khayt guardar seu ponto de partida. Definir em {amount} (o pago menos os pagamentos pagos) e seguir?";
 "ppd.no_base_ok" = "Definir e seguir";
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Só o dono ou um gerente pode alterar o link de pagamento.";
+"paylink.remove_q" = "Remover o link de pagamento?";
+"paylink.remove_msg" = "Os clientes não verão mais os botões de pagar na página deles.";
+"paylink.failed" = "O Khayt Cloud não aceitou a alteração. Tente de novo.";
+"paylink.signed_out" = "O link de pagamento fica no Khayt Cloud. Entre para vê-lo ou configurá-lo.";
+"paylink.sub" = "Botões de pagar na página do seu cliente";
+"paylink.title" = "Link de pagamento";
+"paylink.url" = "Link";
+"paylink.label" = "Rótulo (opcional)";
+"paylink.note" = "Cole o link https do seu provedor de pagamento. {amount} no link é substituído pelo valor devido. A página do cliente mostra Pagar sinal, Pagar saldo ou Pagar.";
+"paylink.saved" = "Salvo.";
+"paylink.removed" = "Removido.";
+"paylink.remove" = "Remover";
+"paylink.save" = "Salvar";

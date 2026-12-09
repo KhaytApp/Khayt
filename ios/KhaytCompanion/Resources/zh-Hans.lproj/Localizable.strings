@@ -1809,6 +1809,19 @@
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";
 "move.already_on_mac" = "Mac 已移动过此任务，因此没有再从库存中扣除。";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "作品集";
+"portfolio.partial" = "此 iPhone 保存最新完成的订单。更早作品的照片在 Mac 上。";
+"portfolio.empty.title" = "还没有照片";
+"portfolio.empty.body" = "在已完成订单的页面添加一张，或让打印机在打印结束时拍一张。";
+"portfolio.no_match" = "没有与“%@”匹配的订单照片。";
+"portfolio.search" = "搜索订单和客户";
+"portfolio.search.jobs" = "搜索订单";
+"portfolio.source.printer" = "打印结束时由打印机拍摄";
+"portfolio.source.shop" = "在工坊添加";
+"portfolio.source.phone" = "用手机拍摄";
+"portfolio.open_job" = "打开订单";
+"portfolio.finished" = "%@ 完成";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "贷项通知单…";
 "reversal.credit.title" = "贷项通知单";
@@ -2085,3 +2098,18 @@
 "plan.line_done" = "已付 {paid}/{total} 笔";
 "ppd.no_base_q" = "此计划创建于 Khayt 保存起点之前。将起点设为 {amount}（已付金额减去已付的各期）并继续吗？";
 "ppd.no_base_ok" = "设置并继续";
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "只有店主或经理可以更改付款链接。";
+"paylink.remove_q" = "移除付款链接？";
+"paylink.remove_msg" = "客户的页面将不再显示付款按钮。";
+"paylink.failed" = "Khayt Cloud 未接受此更改。请重试。";
+"paylink.signed_out" = "付款链接保存在 Khayt Cloud 上。登录后即可查看或设置。";
+"paylink.sub" = "客户页面上的付款按钮";
+"paylink.title" = "付款链接";
+"paylink.url" = "链接";
+"paylink.label" = "标签(可选)";
+"paylink.note" = "粘贴您的支付服务商的 https 链接。链接中的 {amount} 会替换为应付金额。客户页面会显示“支付定金”“支付余款”或“支付”。";
+"paylink.saved" = "已保存。";
+"paylink.removed" = "已移除。";
+"paylink.remove" = "移除";
+"paylink.save" = "存储";

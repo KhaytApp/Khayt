@@ -543,7 +543,10 @@
       for (const e of log) {
         const amt = base(e.amount);
         if (Math.abs(amt) < 0.005) continue;
-        lines.push({ date: dayOf(e.at) || dayOf(o.paidAt) || date, kind: 'payment', order: o, amount: -amt, combined: e.combined });
+        const line = { date: dayOf(e.at) || dayOf(o.paidAt) || date, kind: 'payment', order: o, amount: -amt, combined: e.combined };
+        // A lowering is its own line on its own day (#3108 phase 2): "Payment cleared", "Payment lowered".
+        if (amt < 0) line.lowered = e.why === 'cleared' ? 'cleared' : 'lowered';
+        lines.push(line);
       }
     } else if (paidRaw > 0.005) {
       // On a voided job, the day the money before the void came in (paidAtVoidAt, kept by the void),
@@ -696,7 +699,8 @@
     const td = 'padding:6px 8px; font-size:12px;';
     const what = (l) => (l.kind === 'invoice' ? (l.order.project || '')
       : l.kind === 'carry' ? t('cl.stmt_line_carry', { ref: l.from ? jobRef(l.from) : '' })
-      : t(l.kind === 'payment' && l.combined ? 'cl.stmt_line_payment_combined' : 'cl.stmt_line_' + l.kind));
+      : t(l.kind === 'payment' && l.lowered ? 'cl.stmt_line_payment_' + l.lowered
+        : l.kind === 'payment' && l.combined ? 'cl.stmt_line_payment_combined' : 'cl.stmt_line_' + l.kind));
 
     const rowsHtml = (L.from ? `<tr style="border-bottom:1px solid #eee; background:#f8f9fa;">
       <td style="${td} white-space:nowrap;">${escapeHtml(L.from)}</td>

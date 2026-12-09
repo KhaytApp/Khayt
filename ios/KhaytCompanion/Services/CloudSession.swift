@@ -70,6 +70,11 @@ struct CloudSession: Equatable, Sendable {
         return (true, defaults.string(forKey: Keys.role))
     }
 
+    /// A saved session with no role is treated as the least a role can do:
+    /// read only (#2855 review). Every owner-only door stays shut until the
+    /// cloud says who this sign-in is.
+    static let unknownRole = "viewer"
+
     /// The saved session, or nil when this phone is not signed in to the cloud.
     static func load(defaults: UserDefaults = Self.defaults) -> CloudSession? {
         guard let url = defaults.string(forKey: Keys.url), !url.isEmpty,
@@ -79,7 +84,7 @@ struct CloudSession: Equatable, Sendable {
               !dek.isEmpty else { return nil }
         let seen = defaults.object(forKey: Keys.seenRev) as? Int
         return CloudSession(url: url, shopId: shopId, token: token, dek: dek,
-                            role: defaults.string(forKey: Keys.role) ?? "owner", seenRev: seen,
+                            role: defaults.string(forKey: Keys.role) ?? Self.unknownRole, seenRev: seen,
                             adoptOtherShop: defaults.bool(forKey: Keys.adoptOtherShop))
     }
 

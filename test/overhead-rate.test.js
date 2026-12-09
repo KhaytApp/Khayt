@@ -349,7 +349,7 @@ test('the Electron calculator charges no overhead on a job taken from a catalogu
   assert.doesNotMatch(fromProduct.els.costBreakdown.innerHTML, /calc\.bd\.overhead/);
 });
 
-test('the Electron calculator\'s real logPrint hands the job the rate the screen showed', () => {
+test('the Electron calculator\'s real logPrint hands the job the rate the screen showed', async () => {
   const STOP = new Error('captured');
   let captured = null;
   const { ctx } = calculatorContext(SHOP({ mode: 'professional' }), FORM);
@@ -358,12 +358,15 @@ test('the Electron calculator\'s real logPrint hands the job the rate the screen
     addPart() {}, crypto: { getRandomValues: (b) => b },
     NewOrderRules: () => ({ TOKEN_BYTES: 16, newOrder: (input) => { captured = input; throw STOP; } }),
   });
-  vm.runInContext(fnSource('renderer/order-flows.js', 'logPrint'), ctx);
-  assert.throws(() => ctx.logPrint(false), (e) => e === STOP);
+  // logPrint takes its numbers from main first (#3166 review), so it is async.
+  // The body is logPrintOnce (logPrint is its one-at-a-time guard, #3178 review 5).
+  const src = fnSource('renderer/order-flows.js', 'logPrintOnce');
+  vm.runInContext((src.startsWith('async ') ? src : 'async ' + src) + '\nglobalThis.logPrint = logPrintOnce;', ctx);
+  await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
   assert.equal(captured.overheadPerHour, 4.2);
   // And 0 for a shop that has not turned it on.
   ctx.settings = { fixedCosts: COSTS, mode: 'professional' };
-  assert.throws(() => ctx.logPrint(false), (e) => e === STOP);
+  await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
   assert.equal(captured.overheadPerHour, 0);
 });
 
@@ -460,7 +463,7 @@ test('every save that changes the rate clears the calculator\'s copy', () => {
   assert.match(fnSource('renderer/settings.js', 'wireOverheadSettings'), /clearOverheadCache\(\);\n\s+saveAll\(\);/);
   // Every new job (the calculator's Log and the New Job sheet) is recorded by
   // recordNewJob, and logPrint goes through it.
-  assert.match(fnSource('renderer/order-flows.js', 'logPrint'), /recordNewJob\(entry, asQuote/);
+  assert.match(fnSource('renderer/order-flows.js', 'logPrintOnce'), /recordNewJob\(entry, asQuote/);
   assert.match(fnSource('renderer/order-flows.js', 'recordNewJob'),
     /printLog\.unshift\(entry\);\n[^\n]*\n\s+if \(typeof clearOverheadCache === 'function'\) clearOverheadCache\(\);/);
   assert.match(fnSource('renderer/machines.js', 'deleteMachine'), /clearOverheadCache\(\)/);

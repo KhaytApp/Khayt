@@ -175,6 +175,7 @@
     let excess = 0;        // kept as owed back (keepExcessAsOwedBack), written after every refusal has passed
     let excessKey = '';
     let excessTotal = 0;   // the box's figure it was kept from (a repeat is the same key AND the same total)
+    let appliedFromKept = false;
     const c = ctx || {};
     const billed = grossOf(order, c);
 
@@ -307,7 +308,70 @@
         const owedNow2 = () => (bookHas(order, c) ? owedBackOf(order, c.orders, c) : -1);
         const moved = () => ({ refused: 'owed_back_moved', notices: [{ type: 'refused', key: 'pay.clear_owed_back_moved' }],
           effects: [{ type: 'toast_refused', key: 'pay.clear_owed_back_moved' }] });
-        if (T > cap + half) {
+        // ── THE DELTA RULE (money fuzz r1, Dev Hub Dec 9) ─────────────────────────────────────────────
+        //
+        // A sheet that says what it OPENED at (`payment.opening`: what is HELD, paid + kept less what was
+        // refunded of it) is read by its CHANGE, never by the figure alone. Reading the figure counted kept money
+        // twice after a price raise, and lowered paid when the box mixed paid with a portal's money.
+        //   no change   nothing, unless the date or method changed (an untouched save is a no-op);
+        //   more (d)    a new payment of d: paid up to the cap, the rest kept as owed back under the
+        //               sheet's own key (keepExcessAsOwedBack), refused without it (over_owed);
+        //   less (d)    a take-back: the sheet's own kept money first, then paid; never below the kept
+        //               money that is not the sheet's own (below_kept).
+        // Without `opening` (the Mac's sheet, the LAN, older callers) the figure rule below, unchanged.
+        let handled = false;
+        // An opening that is not a number is a caller's mistake: refused, never read as the figure rule
+        // (#3187 review 2).
+        if (p.opening !== undefined && p.opening !== null && !(typeof p.opening === 'number' && Number.isFinite(p.opening))) {
+          return { refused: 'bad_opening', notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+        }
+        if (typeof p.opening === 'number' && Number.isFinite(p.opening)) {
+          handled = true;
+          const delta = toUnit(T - toUnit(p.opening));
+          if (Math.abs(delta) < half) {
+            if (sameRecord()) return { notices: [], effects: [], overpaid: 0, repeat: true };
+            p = Object.assign({}, p, { amount: paidBefore });   // only the date or method
+          } else if (delta > 0) {
+            const toPaid = Math.min(delta, Math.max(0, toUnit(cap - paidBefore)));
+            const extra = toUnit(delta - toPaid);
+            if (extra >= half) {
+              if (c.keepExcessAsOwedBack !== true) {
+                return { refused: 'over_owed', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              }
+              const key = p.key == null ? '' : String(p.key);
+              if (!key.startsWith('manual:')) return { refused: 'no_key', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              const same = receipts.find((r) => String(r.key) === key);
+              if (same) {
+                if (typeof same.total === 'number' && Math.abs(same.total - T) < half) return { notices: [], effects: [], overpaid: 0, repeat: true };
+                return { refused: 'key_reused', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              }
+              if (keyHeld(order, key)) return { refused: 'key_reused', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+              excess = extra; excessKey = key; excessTotal = T;
+              if (toPaid < half) {
+                addOverpaid(order, { key: excessKey, at: p.paidAt || c.today || null, amount: excess, method: p.method || null, total: excessTotal });
+                return quiet([{ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: excess }], { overpaid: excess });
+              }
+            }
+            p = Object.assign({}, p, { amount: toUnit(paidBefore + toPaid) });
+          } else {
+            const take = -delta;
+            // Only kept money STILL HELD can be taken back: a refunded receipt is already the customer's.
+            const keptMineHeld = Math.min(keptMine, Math.max(0, milli(kept - overpaidRefunded(order))));
+            if (take > toUnit(keptMineHeld + paidBefore) + half) {
+              return { refused: 'below_kept', cap, kept, keptMine,
+                notices: [{ type: 'refused', key: 'pay.below_kept_head', cap, kept }], effects: [] };
+            }
+            const fromMine = Math.min(take, keptMineHeld);
+            const fromPaid = Math.min(paidBefore, toUnit(take - fromMine));
+            if (fromMine >= half) {
+              if (owedNow2() + half < fromMine) return moved();
+              shrinkManual(order, milli(keptMine - fromMine), correctionDay(c), 'taken_back');
+              if (fromPaid < half && sameRecord()) return quiet([{ type: 'taken_back', key: 'pay.taken_back', amount: fromMine }], { takenBack: fromMine });
+            }
+            p = Object.assign({}, p, { amount: toUnit(paidBefore - fromPaid) });
+          }
+        }
+        if (!handled && T > cap + half) {
           const more = toUnit(T - cap - kept);
           if (more <= -half) {
             // Below the kept total. After a RAISE (paid is short of a cap that moved up, N4) the kept money
@@ -318,6 +382,9 @@
               const give = milli(keptMine - Math.max(0, newMine));
               if (owedNow2() + half < give) return moved();
               shrinkManual(order, Math.max(0, newMine), correctionDay(c));
+              // The rise paid from kept money is booked the day it is made, beside the shrink's reversal,
+              // so the two net to "no cash moved" on one day (#3108 phase 2).
+              appliedFromKept = true;
               p = Object.assign({}, p, { amount: cap });
             } else {
               return { refused: 'below_kept', cap, kept, keptMine,
@@ -357,13 +424,15 @@
               return quiet([{ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: excess }], { overpaid: excess });
             }
           }
-        } else {
+        } else if (!handled) {
           // At the cap or below: recorded to the currency's unit and never above the cap (N3: 800.004 on
           // a cap of 800 is 800). The sheet's own kept money goes with it.
           const amt = Math.min(toUnit(T), cap);
           if (keptMine > 0) {
             if (owedNow2() + half < keptMine) return moved();
             takeBackManual(order, 'taken_back', correctionDay(c));
+            // Kept money moving onto paid is booked the day it moves, never on the old paidAt (r1 review).
+            if (amt > paidBefore + half) appliedFromKept = true;
             // Paid does not move (lowered exactly to it) and the record is the same: only the owed-back
             // money changed (N6).
             if (Math.abs(amt - paidBefore) < half && sameRecord()) return quiet([{ type: 'taken_back', key: 'pay.taken_back', amount: keptMine }], { takenBack: keptMine });
@@ -388,7 +457,10 @@
     order.paidGross = true;
     order.paymentMethod = p.method || null;
     order.paidAt = p.paidAt || c.today || null;
-    if (!voided) logPaymentChange(order, paidBefore, order.paidAmount, order.paidAt, order.paymentMethod, paidAtBefore);
+    if (!voided) {
+      logPaymentChange(order, paidBefore, order.paidAmount, order.paidAt, order.paymentMethod, paidAtBefore,
+        { correctionAt: correctionDay(c), at: appliedFromKept ? correctionDay(c) : null, why: order.paidAmount < paidBefore ? 'lowered' : null });
+    }
     // The excess, after the payment itself is recorded. `false` from addOverpaid is the same save again.
     const overpaidAdded = excess > 0
       ? (addOverpaid(order, { key: excessKey, at: order.paidAt, amount: excess, method: order.paymentMethod, total: excessTotal }) ? excess : 0)
@@ -493,13 +565,18 @@
       }
       takeBackManual(order, 'cleared', correctionDay(ctx));
     }
+    // "Never received, or on the wrong job": a DATED REVERSAL (#3108 phase 2), on the day it is cleared.
+    // The log was emptied, so the payment's row left a period that may have been exported already;
+    // now the payment keeps its day and the clearing is its own entry.
+    const clearedFrom = numberOf(order.paidAmount);
+    if (clearedFrom > 0) {
+      logPaymentChange(order, clearedFrom, 0, correctionDay(ctx), null, order.paidAt, { correctionAt: correctionDay(ctx), why: 'cleared' });
+    }
     order.paidAmount = 0;
     order.paidGross = true;
     order.paymentMethod = null;
     order.paidAt = null;
     order.paymentStatus = 'unpaid';
-    // "Never received, or on the wrong job": nothing to date on a statement either.
-    if (Array.isArray(order.paymentLog)) order.paymentLog = [];
     // The plan's base is the cash the order held when the plan was made. That
     // is the cash being cleared, so it is cleared too — or the next collection
     // adds it back (`instalmentBase + collected`).
@@ -610,30 +687,71 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   };
 
-  function logPaymentChange(order, before, after, at, method, beforeAt) {
+  // PAYMENTS AS DATED FACTS (#3108 phase 2, #54): the journal and the cash flow book each entry on its
+  // own day, so an entry is never re-dated. A LOWERING (a payment cleared, taken back, cut with the
+  // price) is dated the day it is MADE (`opts.correctionAt`), never the payment's own day: lowering a
+  // November payment in December writes December, so an exported November is never restated. Every
+  // amount to the fils (three decimals hold every currency's minor unit).
+  function logPaymentChange(order, before, after, at, method, beforeAt, opts) {
     if (!order || typeof order !== 'object') return;
-    const delta = Math.round((numberOf(after) - numberOf(before)) * 100) / 100;
-    if (Math.abs(delta) < 0.005) return;
+    const o = opts || {};
+    const delta = milli(numberOf(after) - numberOf(before));
+    if (Math.abs(delta) < 0.0005) return;
     if (!Array.isArray(order.paymentLog)) {
-      order.paymentLog = numberOf(before) > 0.005
-        ? [{ at: dayOnly(beforeAt !== undefined ? beforeAt : order.paidAt) || dayOnly(order.date), amount: Math.round(numberOf(before) * 100) / 100, method: null, combined: true }]
-        : [];
+      const was = beforeAt !== undefined ? beforeAt : order.paidAt;
+      const first = { at: dayOnly(was) || dayOnly(order.date), amount: milli(numberOf(before)), method: null, combined: true };
+      // Money held with no day recorded stays undated in the cash flow (the journal books it on the
+      // job's day, as it always did).
+      if (!dayOnly(was)) first.noDate = true;
+      order.paymentLog = numberOf(before) > 0.0005 ? [first] : [];
     }
-    order.paymentLog.push({ at: dayOnly(at), amount: delta, method: method || null });
+    const when = (delta < 0 && o.correctionAt) || o.at || at;
+    const entry = { at: dayOnly(when), amount: delta, method: method || null };
+    if (o.why) entry.why = String(o.why);
+    order.paymentLog.push(entry);
   }
 
   /**
    * The job's payments as dated entries, or null when there is no log or it does not add up to
    * what the job holds (`paidAmount`, less money received after a void). Never a guess.
    */
+  /**
+   * Lower what a job holds to `to` (never raise it), LOGGED as a lowering on the day it is made (#3108
+   * phase 2 review 1): the writers that cut paidAmount directly (a price edit's clamp, a portal payment
+   * taken back) used to leave the log, so the job fell back to the paidAt rule and restated past days.
+   * `why`: 'price_cut' | 'lowered'. MUTATES; returns whether it lowered.
+   */
+  function lowerPaid(order, to, ctx, why) {
+    if (!order || typeof order !== 'object') return false;
+    const before = numberOf(order.paidAmount);
+    const after = Math.max(0, numberOf(to));
+    if (!(after < before)) return false;
+    order.paidAmount = after;
+    if (!(order.voidedAt || order.creditedAt)) {
+      const day = correctionDay(ctx);
+      logPaymentChange(order, before, after, day, order.paymentMethod, order.paidAt, { correctionAt: day, why: why || 'lowered' });
+    }
+    return true;
+  }
+
   function paymentLogFor(order) {
     const log = order && Array.isArray(order.paymentLog) ? order.paymentLog : null;
     if (!log || !log.length) return null;
     const afterVoid = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? numberOf(order.paidAfterVoid.amount) : 0;
     const held = Math.max(0, numberOf(order.paidAmount) - afterVoid);
     const sum = log.reduce((s, e) => s + numberOf(e && e.amount), 0);
-    if (Math.abs(sum - held) >= 0.005) return null;
-    return log.map((e) => ({ at: dayOnly(e.at), amount: numberOf(e.amount), combined: e.combined === true }));
+    // To the fils; or, for a log written before amounts were kept to the fils (rounded to cents, review 3:
+    // a dinar's 20 + 20.13 against 40.127 held), within half a cent.
+    const exact = Math.abs(milli(sum) - milli(held)) < 0.0005;
+    const legacy = !exact && log.every((e) => Math.abs(numberOf(e && e.amount) * 100 - Math.round(numberOf(e && e.amount) * 100)) < 1e-6)
+      && Math.abs(sum - held) < 0.005 + 1e-9;
+    if (!exact && !legacy) return null;
+    return log.map((e) => {
+      const out = { at: dayOnly(e.at), amount: numberOf(e.amount), combined: e.combined === true };
+      if (e && e.why) out.why = String(e.why);
+      if (e && e.noDate === true) out.noDate = true;
+      return out;
+    });
   }
 
   /**
@@ -749,6 +867,27 @@
     if (reversals.some((x) => x && String(x.key) === key)) return;
     reversals.push({ key, at: at || null, amount, of: r.key == null ? null : r.key, why });
   }
+  /**
+   * Take back what an owed-back receipt still keeps, under `key`, as a DATED REVERSAL on `at` (#3108
+   * phase 2 review): a portal payment undone. The receipt was deleted, so its row left a period already
+   * exported. MUTATES; returns the amount reversed.
+   */
+  function reverseKeptReceipt(order, key, at) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    if (!op || !Array.isArray(op.receipts)) return 0;
+    const receipts = op.receipts.slice();
+    const reversals = Array.isArray(op.reversals) ? op.reversals.slice() : [];
+    let taken = 0;
+    for (let i = 0; i < receipts.length; i++) {
+      const r = receipts[i];
+      if (!r || String(r.key) !== String(key) || !(numberOf(r.amount) > 0)) continue;
+      const amt = milli(numberOf(r.amount));
+      reverseReceipt(receipts, reversals, i, amt, 'taken_back', at);
+      taken = milli(taken + amt);
+    }
+    if (taken > 0) withReversals(order, op, receipts, reversals);
+    return taken;
+  }
   function withReversals(order, op, receipts, reversals) {
     const refunds = Array.isArray(op.refunds) ? op.refunds : [];
     order.overpaid = Object.assign({}, op, { receipts, refunds }, reversals.length ? { reversals } : {});
@@ -756,13 +895,18 @@
   /** The day a correction is made: the ctx's `today`, else this computer's day. */
   function correctionDay(c) {
     if (c && typeof c.today === 'string' && c.today) return dayOnly(c.today);
+    // A pure caller's clock (lib/order-edit.js ctx.now: milliseconds; lib/portal-owner.js: an ISO moment).
+    if (c && c.now != null && c.now !== '') {
+      const d = typeof c.now === 'number' ? new Date(c.now) : new Date(String(c.now));
+      if (!isNaN(d.getTime())) return dayOnly(d.toISOString());
+    }
     const d = new Date();
     const pad = (n) => (n < 10 ? '0' : '') + n;
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
 
   /** Shrink the sheet's kept money (`manual:` receipts) to `to`, the newest first. MUTATES. */
-  function shrinkManual(order, to, at) {
+  function shrinkManual(order, to, at, why) {
     const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
     if (!op || !Array.isArray(op.receipts)) return;
     let over = milli(op.receipts.filter((r) => r && String(r.key || '').startsWith('manual:'))
@@ -774,7 +918,7 @@
       if (!r || !String(r.key || '').startsWith('manual:') || !(numberOf(r.amount) > 0)) continue;
       const cut = Math.min(over, numberOf(r.amount));
       over = milli(over - cut);
-      reverseReceipt(receipts, reversals, i, cut, 'shrunk', at);
+      reverseReceipt(receipts, reversals, i, cut, why || 'shrunk', at);
     }
     withReversals(order, op, receipts, reversals);
   }
@@ -975,9 +1119,12 @@
     order.paidGross = true;
     order.paymentMethod = p.method || null;
     order.paidAt = p.paidAt || c.today || null;
-    logPaymentChange(order, paidBefore, bill, order.paidAt, order.paymentMethod, paidAtBefore);
+    logPaymentChange(order, paidBefore, bill, order.paidAt, order.paymentMethod, paidAtBefore,
+      { correctionAt: correctionDay(c), why: bill < paidBefore ? 'price_cut' : null });
     const excess = r(cut.excess);
-    addOverpaid(order, { key, amount: excess, at: order.paidAt, method: order.paymentMethod });
+    // On the day the price was cut (#3108 phase 2), beside the payment's lowering: the money moves from
+    // the invoice to what is owed back that day, and the month the customer paid in is never restated.
+    addOverpaid(order, { key, amount: excess, at: correctionDay(c), method: order.paymentMethod });
     if (extra >= half && p.key != null && String(p.key).startsWith('manual:')) {
       addOverpaid(order, { key: String(p.key), amount: extra, at: order.paidAt, method: order.paymentMethod, total: T });
     }
@@ -1244,7 +1391,7 @@
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
-    logPaymentChange, paymentLogFor, resolvePaidAboveBill };
+    logPaymentChange, paymentLogFor, lowerPaid, reverseKeptReceipt, correctionDay, resolvePaidAboveBill };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

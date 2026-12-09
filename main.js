@@ -2826,6 +2826,9 @@ registerPaymentLinks({ ipcMain, resolveStoreSecret });
 // leaves to the device — lib/main/quote-pay-link-sign.js. Signed from the book
 // on disk, which the window flushes before it asks.
 registerQuotePayLink({ ipcMain, crypto, readBook: () => readStoreDecryptedFromDisk(), updateStoreOnDisk });
+// One allocator for invoice and quote numbers, inside the write chain (#3166 review): lib/main/invoice-numbers.js.
+require('./lib/main/invoice-numbers.js').registerInvoiceNumbers({ ipcMain, updateStoreOnDisk,
+  bookExists: () => fs.existsSync(dataFilePath()) });
 // Pay link v2 (switched off unless KHAYT_PAYLINK_V2=1): this computer's own
 // Ed25519 key and the shop's keys on Khayt Cloud — lib/main/quote-link-keys-ipc.js.
 // The cloud address and token are read from the book here, never from the window.
@@ -8033,6 +8036,51 @@ ipcMain.handle('hub:cloud-member-remove', async (_e, { url, shopId, token, email
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// ── Export and delete the shop (khayt-cloud #267/#268). Each answers { ok, status, body } as the cloud
+// gave it; the window reads it with lib/cloud-shop-deletion.js. A transport failure is { ok:false, error }.
+
+// The export is plain JSON, NOT encrypted, with buyers' emails: written only where the person chooses,
+// private to this user (0600), never cached and never logged (not even its size).
+ipcMain.handle('hub:cloud-export', async (e, { url, shopId, token, title, message } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    const r = await cloudClient.exportAccount(url, shopId, token);
+    if (r.status !== 200 || !r.body || typeof r.body !== 'object') return { ok: true, saved: false, status: r.status, body: r.body && r.body.error ? { error: r.body.error, reason: r.body.reason } : null };
+    const scope = r.body.scope === 'account' ? 'account' : 'shop';
+    const day = new Date().toISOString().slice(0, 10);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const pick = await dialog.showSaveDialog(win, {
+      title: typeof title === 'string' ? title : undefined,
+      message: typeof message === 'string' ? message : undefined,   // macOS shows it: the "keep it safe" note
+      defaultPath: `khayt-cloud-${scope}-${day}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (pick.canceled || !pick.filePath) return { ok: true, saved: false, status: 200, cancelled: true };
+    fs.writeFileSync(pick.filePath, JSON.stringify(r.body, null, 2), { mode: 0o600 });
+    // mode applies only to a NEW file: an export saved over an older one is made private too.
+    try { fs.chmodSync(pick.filePath, 0o600); } catch (_) { /* a filesystem without modes (FAT, a share) */ }
+    return { ok: true, saved: true, status: 200 };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('hub:cloud-delete-shop', async (_e, { url, shopId, token, password, shopName, confirmShopName } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.requestShopDeletion(url, shopId, token, { password, shopName, confirmShopName })) };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('hub:cloud-delete-shop-status', async (_e, { url, shopId, token } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.shopDeletionStatus(url, shopId, token)) };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('hub:cloud-delete-shop-cancel', async (_e, { url, shopId, token } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.cancelShopDeletion(url, shopId, token)) };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
 /* ── Publishing when this shop could have a new order ready ─────────────────
  *
  * A storefront asks at basket time and has no credential, so the figure has to
@@ -8904,7 +8952,10 @@ ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPu
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
   try { return { ok: true, ...(await outboundGate.lastPush(() => cloudBackend.push(snapshot))) }; }
-  catch (e) { return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null }; }
+  catch (e) {
+    return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
+      reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };
+  }
 });
 
 // What a cloud merge took from this book (lib/sync.js lossesFromConflicts), kept as named losses in
@@ -8935,7 +8986,8 @@ ipcMain.handle('hub:cloud-pull', async () => {
   try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
   catch (e) {
     return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
-      code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null };
+      code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null,
+      reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };
   }
 });
 // The shop restored its cloud on purpose: trust the older copy the last pull

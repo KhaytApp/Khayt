@@ -197,8 +197,17 @@
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
-    if (paid > billed) order.paidAmount = billed;
     const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : undefined;
+    // A RAISE NEVER LOWERS PAID (money fuzz r7, Dec 9): a job already paid above its bill (a price cut on
+    // another device) and now raised, but still below what was paid, keeps every unit it was paid; the
+    // excess stays in paid, above the bill (it is not made owed back here: that belongs where the cut
+    // landed). Only a LOWERING is capped, and logged as one on the day of the edit (#3108 phase 2 review 1).
+    const was = optional(change && change.from);
+    const raised = was !== null && +order.price > was;
+    if (paid > billed && !raised) {
+      if (Pay && typeof Pay.lowerPaid === 'function') Pay.lowerPaid(order, billed, ctx, 'price_cut');
+      else order.paidAmount = billed;
+    }
     if (Pay && typeof Pay.statusOf === 'function') {
       order.paymentStatus = Pay.statusOf(order, settingsCtx);
     } else {
@@ -315,6 +324,7 @@
 
     // ── What the job was priced from ──
     const price = +order.price || 0;
+    const priceBefore = price;
     const agreed = Math.max(0, +order.agreedAmount || 0);
     const rushAmt = Math.max(0, +order.rushFeeAmount || +order.rushFee || 0);
     const typedSource = order.priceSource === 'override';
@@ -391,8 +401,12 @@
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
-    if ((order.paidAmount || 0) > billed) order.paidAmount = billed;
     const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : undefined;
+    // A raise never lowers paid (money fuzz r7); only a lowering is capped.
+    if ((order.paidAmount || 0) > billed && !(+order.price > priceBefore)) {
+      if (Pay && typeof Pay.lowerPaid === 'function') Pay.lowerPaid(order, billed, ctx, 'price_cut');
+      else order.paidAmount = billed;
+    }
     if (Pay && typeof Pay.statusOf === 'function') order.paymentStatus = Pay.statusOf(order, settingsCtx);
     return true;
   }

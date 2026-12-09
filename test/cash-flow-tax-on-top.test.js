@@ -41,7 +41,7 @@ test('the desktop passes settings to cash flow, caps the payment form by cashDue
   assert.match(f, /KhaytOrderPayment\.manualCap\(order, \{ settings, clients, orders: printLog \}\)/);
   // Off while over the cap, between the cap and the kept total (#3097), and when the save would drop
   // money already paid (#3109: lib/order-payment.js paidAboveBill).
-  assert.match(f, /if \(save\) save\.disabled = over \|\| between \|\| !!cut;/);
+  assert.match(f, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower;/);
   // The re-price on a discount / shipping / extras edit is lib/order-edit.js
   // `repriceTerms` now (the Mac's editor runs it too); the desktop hands it
   // the settings, and the rule caps by the billed gross and re-reads status.
@@ -49,7 +49,8 @@ test('the desktop passes settings to cash flow, caps the payment form by cashDue
   const e = fs.readFileSync(path.join(__dirname, '..', 'lib', 'order-edit.js'), 'utf8');
   const rt = e.slice(e.indexOf('function repriceTerms'));
   assert.match(rt, /Money\.orderGrossRaw\(order, settingsCtx\)/);
-  assert.match(rt, /if \(\(order\.paidAmount \|\| 0\) > billed\) order\.paidAmount = billed;/);
+  // Capped at the bill, and logged as a lowering since #3108 phase 2 (lowerPaid).
+  assert.match(rt, /if \(\(order\.paidAmount \|\| 0\) > billed && !\(\+order\.price > priceBefore\)\) \{\s*if \(Pay && typeof Pay\.lowerPaid === 'function'\) Pay\.lowerPaid\(order, billed, ctx, 'price_cut'\);\s*else order\.paidAmount = billed;/);
   assert.match(rt, /order\.paymentStatus = Pay\.statusOf\(order, settingsCtx\)/);
   assert.doesNotMatch(f, /draft\.paidAmount = Math\.min\(Math\.max\(0, rawVal\), \+order\.price \|\| 0\)/);
 });

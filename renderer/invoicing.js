@@ -13,13 +13,118 @@ const OrderNew = () => global.KhaytOrderNew
 /** Voiding and crediting — lib/invoice-reversal.js, which the Mac writes with too. */
 const Reversal = () => global.KhaytInvoiceReversal
   || (typeof require === 'function' ? require('../lib/invoice-reversal.js') : null);
-function nextInvoiceNumber() {
+/* ONE ALLOCATOR (#3166 review). Every invoice and quote number is given by MAIN, inside its write
+   chain, on the newest book (lib/main/invoice-numbers.js, `hub:numbers`): the same chain the API's
+   approve and the customer's link number in, so two invoices can never take one number. This window
+   only applies the answer: the number, the job fields and the counters as written (its own copy of the
+   counters is never the one a number is drawn from; lib/store-io.js keeps main's on every save).
+   With no main at all (a unit test's page), the shared rule runs on this window's copy, as before. */
+const NUMBER_COUNTERS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear', 'invNumPrefix', 'invNumFormat', 'cnNumNext', 'cnNumYear'];
+function hasMainNumbers() {
+  return typeof window !== 'undefined' && !!(window.hubAPI && typeof window.hubAPI.numbers === 'function');
+}
+async function numbersFromMain(req) {
+  let r = await window.hubAPI.numbers(req);
+  // NO BOOK YET (a fresh install, before this window's first save lands): the window's own copy is
+  // saved first, then asked once more, so the first job or split on a new computer is numbered (#3178
+  // E2E). Only then: a book that EXISTS but cannot be read (store_unreadable) is never saved over.
+  if (r && r.ok === false && r.error === 'no_book_yet' && typeof flushSave === 'function') {
+    await flushSave();
+    r = await window.hubAPI.numbers(req);
+  }
+  if (!r || !r.ok) throw new Error((r && r.error) || 'numbers_failed');
+  for (const k of NUMBER_COUNTERS) if (r.counters && r.counters[k] !== undefined) settings[k] = r.counters[k];
+  return r;
+}
+async function nextInvoiceNumber() {
+  if (hasMainNumbers()) return (await numbersFromMain({ op: 'invoice', year: new Date().getFullYear() })).number;
   // The book goes in so the counter moves past numbers another computer on
   // this book already issued — settings, where the counter lives, never sync.
   const result = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(),
     typeof printLog !== 'undefined' ? printLog : undefined);
   saveAll();
   return result;
+}
+/** `n` invoice numbers at once, in one write of main's (a split's parts, a batch of recurring orders). */
+async function nextInvoiceNumbers(n) {
+  const count = Math.max(0, Math.floor(Number(n) || 0));
+  if (!count) return [];
+  if (hasMainNumbers()) return (await numbersFromMain({ op: 'invoices', count })).numbers.map((x) => x.number);
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(await nextInvoiceNumber());
+  return out;
+}
+/** The numbers a NEW job is built from, taken from main before the job exists (lib/order-new.js
+ *  newOrder `ctx.allocated`). Null without main: newOrder then allocates as before. */
+async function allocateForNewJob(asQuote) {
+  if (!hasMainNumbers()) return null;
+  const year = new Date().getFullYear();
+  if (asQuote) return { quoteSeq: (await numbersFromMain({ op: 'quote', year })).seq };
+  const r = await numbersFromMain({ op: 'invoice', year });
+  return { invoice: { number: r.number, seq4: r.seq4 } };
+}
+/**
+ * THE JOB AS SAVED, NUMBERED ONCE, by main (lib/order-new.js ensureInvoiceNumber on the book on disk):
+ * after a quote becomes an order (moved on, approved here, by the customer's link or the API). This
+ * window's change is saved first, so main reads the job as it now is. Idempotent: a job that already
+ * has a number keeps it, so a re-read that failed, or two paths at once, never give it a second one.
+ */
+const _ensuring = new Map();
+/**
+ * AT LAUNCH: every job whose ask for a number failed (marked `pendingNumber`) is asked again, once each.
+ */
+async function sweepUnnumbered() {
+  if (!hasMainNumbers()) return 0;
+  const N = OrderNew();
+  if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
+  // ONLY jobs a failed ask marked (pendingNumber), never every job the rule calls owed: the Mac does not
+  // number old jobs on open either (Shop+Jobs.swift), and a 2024 job must not take a number from today.
+  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
+  let n = 0;
+  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  return n;
+}
+function ensureNumberOnDisk(orderId) {
+  if (!hasMainNumbers()) return Promise.resolve(null);
+  const key = String(orderId);
+  if (_ensuring.has(key)) return _ensuring.get(key);
+  const run = (async () => {
+    try {
+      if (typeof flushSave === 'function') await flushSave();
+      // A FAILED ASK IS ASKED AGAIN (#3178 review 6): three tries a moment apart; still failing, the job
+      // is left for the launch sweep (sweepUnnumbered), never silently unnumbered for good.
+      let r = null, lastErr = null;
+      for (let attempt = 0; attempt < 3 && !r; attempt++) {
+        if (attempt) await new Promise((res) => setTimeout(res, 400 * attempt));
+        try { r = await numbersFromMain({ op: 'ensure', orderId: key }); } catch (e) { lastErr = e; }
+      }
+      if (!r) {
+        // Still failing: MARKED, so the launch sweep numbers this job, and only jobs so marked (#3178
+        // re-check 2: a sweep of every job "owed" one gave today's numbers to old and archived jobs).
+        const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && String(x.id) === key);
+        if (o && !o.pendingNumber) { o.pendingNumber = true; saveAll(); }
+        throw lastErr || new Error('numbers_failed');
+      }
+      const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
+      if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
+      if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
+        for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
+        order.invoiceNum = r.number;
+        order.invoiceNumber = r.number;
+        saveAll();
+        if (typeof renderLogs === 'function') renderLogs();
+        if (typeof renderKanban === 'function') renderKanban();
+      }
+      return r.number || null;
+    } catch (e) {
+      console.warn('[numbers] could not number', key, e && e.message);
+      return null;
+    } finally {
+      _ensuring.delete(key);
+    }
+  })();
+  _ensuring.set(key, run);
+  return run;
 }
 /* A quote that leaves the quote column for anything but cancelled is an order,
    and an order's invoice carries a number. Only the Approve button and the LAN
@@ -45,7 +150,9 @@ function ensureOrderInvoiceNumber(order, newStatus) {
     order.invoiceNumber = had;
     return false;
   }
-  order.invoiceNum = nextInvoiceNumber();
+  // Numbered by main once this move is saved (ensureNumberOnDisk). Without main, here, as before.
+  if (hasMainNumbers()) { Promise.resolve().then(() => ensureNumberOnDisk(order.id)); return true; }
+  order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
   order.invoiceNumber = order.invoiceNum;
   stampIssuedInvoice(order);
   return true;
@@ -53,7 +160,8 @@ function ensureOrderInvoiceNumber(order, newStatus) {
 /* Separate quote sequence so two quotes never collide on id (Bug A).
    Quotes intentionally do NOT advance the invoice counter, but they still
    need their own monotonic number or back-to-back quotes share an id. */
-function nextQuoteSeq() {
+async function nextQuoteSeq() {
+  if (hasMainNumbers()) return (await numbersFromMain({ op: 'quote', year: new Date().getFullYear() })).seq;
   // lib/order-new.js `allocateQuoteSeq` — the rule the Mac numbers quotes with,
   // reading the book so a quote number another computer used is skipped.
   const seq4 = OrderNew().allocateQuoteSeq(settings, new Date().getFullYear(),
@@ -175,10 +283,14 @@ function approveQuote(orderId) {
   if (!order || order.status !== 'quote') return;
   order.status = 'pending';
   order.quoteAcceptedAt = localDateStr();
+  // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
   if (!order.invoiceNum) {
-    order.invoiceNum = nextInvoiceNumber();
-    order.invoiceNumber = order.invoiceNum;
-    stampIssuedInvoice(order);
+    if (hasMainNumbers()) Promise.resolve().then(() => ensureNumberOnDisk(order.id));
+    else {
+      order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
+      order.invoiceNumber = order.invoiceNum;
+      stampIssuedInvoice(order);
+    }
   }
   if (!order.statusHistory) order.statusHistory = [];
   order.statusHistory.push({ status: 'pending', at: new Date().toISOString() });
@@ -253,14 +365,20 @@ function renderInvoiceNumberingSection() {
 
   // lib/settings-edit.js `invoiceNumbering` / `invoiceNumberGaps`: the Mac's
   // numbering section sets and audits the counter through the same rules.
-  const numbering = (form) => {
+  // The counter is MAIN's (#3166 review): the form is applied inside its write chain, so a number main
+  // gives a moment later reads it, and this window only takes the result.
+  const numbering = async (form) => {
+    if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+      await numbersFromMain({ op: 'numbering', form, year: new Date().getFullYear() });
+      return;
+    }
     const next = KhaytSettingsEdit.invoiceNumbering(settings, form, { year: new Date().getFullYear() });
     for (const k of ['invNumPrefix', 'invNumNext', 'invNumFormat', 'invNumYear']) {
       if (next[k] !== undefined) settings[k] = next[k];
     }
   };
-  el.querySelector('#btnSaveInvNum').addEventListener('click', () => {
-    numbering({
+  el.querySelector('#btnSaveInvNum').addEventListener('click', async () => {
+    await numbering({
       prefix: el.querySelector('#invNumPrefix').value,
       next: el.querySelector('#invNumNext').value,
       format: el.querySelector('#invNumFormat').value,
@@ -268,8 +386,8 @@ function renderInvoiceNumberingSection() {
     saveAll();
     toast(t('set.saved'), 'success');
   });
-  el.querySelector('#btnInvNumReset').addEventListener('click', () => {
-    numbering({ reset: true });
+  el.querySelector('#btnInvNumReset').addEventListener('click', async () => {
+    await numbering({ reset: true });
     saveAll();
     el.querySelector('#invNumNext').value = '1';
     toast(t('set.inv_num_reset'), 'success');
@@ -1265,12 +1383,21 @@ async function generateCreditNote(order, creditAmount, reason) {
     vatNumber: String(S.vat || '').trim(),
     shopAddress: String(sellerField('addr') || '').trim(),
   };
+  // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), from main's one
+  // allocator (#3166 review), and only once the note can be issued, so a refused one uses no number.
+  const canIssue = R.creditRoom(order, digits) >= 1 / Math.pow(10, digits);
+  let cnNumber;
+  if (canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+    try { cnNumber = (await numbersFromMain({ op: 'creditNote', year: new Date().getFullYear() })).number; } catch (e) {
+      toast(t('num.alloc_failed'), 'error', 9000); return;
+    }
+  } else if (canIssue) {
+    cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
+  }
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits, settings,
-    // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), only once
-    // the note can be issued, so a refused one uses no number.
-    number: R.creditRoom(order, digits) >= 1 / Math.pow(10, digits) ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
+    number: cnNumber,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
@@ -1443,6 +1570,12 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     // of those calls was skipped by its typeof guard and the buyer was never stamped there (CI).
     stampIssuedInvoice,
     nextInvoiceNumber,
+    hasMainNumbers,
+    numbersFromMain,
+    nextInvoiceNumbers,
+    sweepUnnumbered,
+    allocateForNewJob,
+    ensureNumberOnDisk,
     ensureOrderInvoiceNumber,
     invoiceDocNumber,
     nextQuoteSeq,

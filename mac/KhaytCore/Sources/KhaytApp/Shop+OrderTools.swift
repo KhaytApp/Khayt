@@ -263,20 +263,14 @@ extension Shop {
                                               tax: tax, stampInvoice: true, liveTax: liveTax)
         guard out.ok else { throw MoveRefused(sentence: nothing) }
         if out.republish == true { republish?.on = true }
-        // Whether the paper was issued with its ZATCA QR, kept on the snapshot
-        // (`zatcaQr`, "1" or "0") so a reprint follows the paper given, not
-        // today's switch, as the phone keeps it.
-        var written = out.order
-        var note = out.note
-        if kept != nil, case .object(var job) = out.order, case .array(var list)? = job["creditNotes"],
-           case .object(var made)? = list.last, case .object(var snap)? = made["issued"] {
-            snap["zatcaQr"] = .string(live["enableZatca"] == .bool(true) && taxed ? "1" : "0")
-            made["issued"] = .object(snap)
-            list[list.count - 1] = .object(made)
-            job["creditNotes"] = .array(list)
-            written = .object(job)
-            note = .object(made)
-        }
+        // Whether the paper was issued with its ZATCA QR (`issued.zatcaQr`,
+        // "1" or "0") is written by the shared rule now (#3172,
+        // lib/invoice-reversal.js creditNote, handed the shop's settings in
+        // the engine's crossing), so a reprint follows the paper given. This
+        // used to be a Swift copy of the rule, which wrote a mark on LOST
+        // settings too, where the rule leaves it unset as the desktop does.
+        let written = out.order
+        let note = out.note
         var undo: [ChangedRecord] = []
         write(&root, "printLog", changed: [written], before: orders, into: &undo)
         // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note

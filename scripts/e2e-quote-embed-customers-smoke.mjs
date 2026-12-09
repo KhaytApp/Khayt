@@ -169,6 +169,11 @@ try {
       fs.renameSync(kept, book);
     }
     ok(await window.evaluate(async () => (await flushSave()) === true), 'the disk back: saves land again');
+    // Since the one allocator (#3178) a quote's number is a write in main, so with the disk refusing NO
+    // quote was made at all (a failed save counts nothing in): the request stayed on Khayt Cloud, its
+    // hold let go. With the disk back, the next pass takes it in, once.
+    ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 1), 'the disk back: the kept request comes in now');
+    ok(await window.evaluate(() => printLog.filter((x) => x.intakeId === 'q2').length === 1), 'Sam\'s request is one quote, not two');
   }
 
   // The suggestion, answered by hand: the badge on the job in Orders, then
@@ -187,7 +192,7 @@ try {
     await window.click('[data-act="save"]');
     const after = await window.evaluate((made) => { const o = printLog.find((x) => x.intakeId === 'q1'); return { client: o.clientId, pending: 'contactSuggestion' in o, made: clients.some((c) => c.id === made) }; }, q.client);
     ok(after.client === 'c1' && !after.pending && !after.made, 'Link: on Sara, the question gone, the made customer removed');
-    // Sam's request (made while the disk refused) looks like Sam: linked too,
+    // Sam's request (taken in once the disk came back) looks like Sam: linked too,
     // so the customer list below is the two it started with.
     ok(await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q2'); return !!(o && o.contactSuggestion && o.contactSuggestion.clientId === 'c2' && resolveContactSuggestion(o.id, true) && o.clientId === 'c2'); }), 'Sam\'s request, linked to Sam');
   }

@@ -87,7 +87,9 @@ test('approveQuote: only a quote is approved; a repeat on the same job changes n
   const stamped = [];
   const ctx = vm.createContext({
     printLog: [{ id: 'Q1', status: 'quote', statusHistory: [] }],
-    localDateStr: () => '2026-11-30', nextInvoiceNumber: () => 'INV-' + (++n),
+    localDateStr: () => '2026-11-30',
+    // No main (#3166 review): the approve numbers with the shared rule on this copy, as before.
+    hasMainNumbers: () => false, settings: {}, OrderNew: () => ({ allocateInvoiceNumber: () => 'INV-' + (++n) }),
     // #2930: an approval that gives the number stamps the buyer as issued (renderer/invoicing.js).
     stampIssuedInvoice: (o) => stamped.push(o.id),
     saveAll() {}, renderKanban() {}, renderLogs() {}, renderDashboard() {}, toast() {}, t: (k) => k, Date,
@@ -101,6 +103,24 @@ test('approveQuote: only a quote is approved; a repeat on the same job changes n
   assert.equal(o.invoiceNum, 'INV-1');
   assert.equal(n, 1, 'one number taken');
   assert.deepEqual(stamped, ['Q1'], 'stamped once, with the one number');
+});
+
+test('approveQuote with main: never numbered here; main numbers the saved job once (ensureNumberOnDisk)', async () => {
+  const src = read('renderer/invoicing.js');
+  const body = src.slice(src.indexOf('function approveQuote('), src.indexOf('async function rejectQuote('));
+  const asked = [];
+  const ctx = vm.createContext({
+    printLog: [{ id: 'Q1', status: 'quote', statusHistory: [] }],
+    localDateStr: () => '2026-11-30', hasMainNumbers: () => true, ensureNumberOnDisk: (id) => { asked.push(id); },
+    OrderNew: () => { throw new Error('no local allocation with main'); }, Promise,
+    stampIssuedInvoice() {}, saveAll() {}, renderKanban() {}, renderLogs() {}, renderDashboard() {}, toast() {}, t: (k) => k, Date,
+  });
+  vm.runInContext(body + '\nglobalThis.approveQuote = approveQuote;', ctx);
+  ctx.approveQuote('Q1');
+  ctx.approveQuote('Q1');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(ctx.printLog[0].invoiceNum, undefined, 'not numbered on this copy');
+  assert.deepEqual(asked, ['Q1'], 'main asked once');
 });
 
 test('the quotes list: a second Approve (or Reject) right after one is ignored, so it cannot land on the NEXT quote', () => {

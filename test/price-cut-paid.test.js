@@ -34,7 +34,7 @@ test('the sheet says so in every language, and changes nothing', () => {
   assert.match(s, /if \(out\.refused === 'paid_above_bill'\) \{\s*toast\(t\(out\.plan \? 'pay\.paid_above_bill_plan' : 'pay\.paid_above_bill', \{ paid: fmtPay\(out\.paid\), bill: fmtPay\(out\.bill\), excess: fmtPay\(out\.excess\) \}\), 'error', 15000\);\s*return false;/);
   // Said BEFORE Save too, by the same rule, and Save is off.
   assert.match(s, /const cut = live && P\.paidAboveBill \? P\.paidAboveBill\(order, draft\.paidAmount, \{ settings, clients, orders: printLog,\s*refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft\.keepExcess === true \}\) : null;/);
-  assert.match(s, /if \(save\) save\.disabled = over \|\| between \|\| !!cut;/);
+  assert.match(s, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower;/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
     for (const key of ['pay.paid_above_bill', 'pay.paid_above_bill_plan']) {

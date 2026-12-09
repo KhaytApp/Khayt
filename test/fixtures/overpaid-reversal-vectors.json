@@ -147,13 +147,13 @@
       "cashFlow": [
         {
           "month": "2026-11",
-          "collected": 150,
+          "collected": 1150,
           "paidOut": 0
         },
         {
           "month": "2026-12",
           "collected": 0,
-          "paidOut": 150
+          "paidOut": 1150
         }
       ]
     },
@@ -225,12 +225,12 @@
       "cashFlow": [
         {
           "month": "2026-11",
-          "collected": 150,
+          "collected": 1150,
           "paidOut": 0
         },
         {
           "month": "2026-12",
-          "collected": 1000,
+          "collected": 0,
           "paidOut": 0
         }
       ]

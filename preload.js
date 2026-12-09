@@ -331,6 +331,10 @@ const hubAPI = {
   cloudCustomers: (opts) => ipcRenderer.invoke('hub:cloud-customers', opts),
   cloudPayLink:    (opts) => ipcRenderer.invoke('hub:cloud-paylink', opts),
   cloudMemberRemove: (opts) => ipcRenderer.invoke('hub:cloud-member-remove', opts),
+  cloudExport: (opts) => ipcRenderer.invoke('hub:cloud-export', opts),
+  cloudDeleteShop: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop', opts),
+  cloudDeleteShopStatus: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop-status', opts),
+  cloudDeleteShopCancel: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop-cancel', opts),
   cloudCatalogPublish: (opts) => ipcRenderer.invoke('hub:cloud-catalog-publish', opts),
   cloudReviewSummary: (opts) => ipcRenderer.invoke('hub:cloud-review-summary', opts),
   cloudListReviews:   (opts) => ipcRenderer.invoke('hub:cloud-list-reviews', opts),
@@ -507,6 +511,8 @@ const hubAPI = {
   // What LAN moves still owe (lib/lan-owed.js): the window drains them.
   lanOwedList: () => ipcRenderer.invoke('hub:lan-owed-list'),
   lanOwedDone: (ids) => ipcRenderer.invoke('hub:lan-owed-done', { ids }),
+  // Every invoice and quote number is given by main, in its write chain (lib/main/invoice-numbers.js).
+  numbers: (req) => ipcRenderer.invoke('hub:numbers', req),
   lanOwedClaim: (id) => ipcRenderer.invoke('hub:lan-owed-claim', { id }),
   lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
   lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),

@@ -46,11 +46,9 @@
       case 'customer_update': return typeof sendOwedCustomerUpdate === 'function' ? sendOwedCustomerUpdate(order, before) : undefined;
       case 'quote_approved':
         // The invoice number the approval gives, then its webhook.
-        if (!order.invoiceNum && typeof nextInvoiceNumber === 'function') {
-          order.invoiceNum = nextInvoiceNumber();
-          order.invoiceNumber = order.invoiceNum;
-          if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(order);
-        }
+        // Main numbers the approval in its own write now (#3166 review); a job from an older main that
+        // left it unnumbered is numbered by main too, once, on the book on disk (ensureNumberOnDisk).
+        if (!order.invoiceNum && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(order.id);
         if (typeof fireWebhook === 'function') {
           await fireWebhook('quote_approved', { orderId: order.id, project: order.project, client: order.client }, { id: e.id });
         }

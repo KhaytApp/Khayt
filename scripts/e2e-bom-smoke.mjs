@@ -39,7 +39,7 @@ try {
   ok(carried.comps === 2, 'quote carried 2 components into the build');
 
   // Save the order (logPrint persists components + assemblyQty).
-  await window.evaluate(() => { document.querySelector('#clientInput').value = 'ASM client'; logPrint(false); });
+  await window.evaluate(() => { document.querySelector('#clientInput').value = 'ASM client'; return logPrint(false); });
   const order = await window.evaluate(() => printLog.find(o => (o.components || []).length === 2));
   ok(order && order.components.length === 2, 'order persisted components[]');
   ok(order.assemblyQty === 1, 'order assemblyQty defaulted to 1');
