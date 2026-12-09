@@ -4759,6 +4759,7 @@
   "applyGiftCard": "Appliquer la carte cadeau",
   "giftCardAppliedAmount": "Carte cadeau appliquée — {amt} déduit",
   "giftCardExpired": "La carte cadeau a expiré",
+  "giftCardNoRate": "Cette commande est dans une autre devise sans taux de change. Définissez d'abord le taux.",
   "giftCardInvalid": "Carte cadeau invalide ou épuisée",
   "giftCardEmpty": "Aucune carte cadeau émise pour l'instant.",
   "giftCardIssued": "Carte cadeau émise !",
