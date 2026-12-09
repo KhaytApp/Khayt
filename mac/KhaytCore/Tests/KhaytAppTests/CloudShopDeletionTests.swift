@@ -80,13 +80,22 @@ struct CloudShopDeletionTests {
         }
     }
 
+    /// A book connected to a made-up shop, so the memo has a key (server + shop id). Each test uses its
+    /// own shop id and forgets its memo after, so nothing crosses tests or reaches this Mac's real shops.
+    static func connected(_ shopId: String) -> [String: JSONValue] {
+        ["settings": .object(["cloud": .object([
+            "enabled": .bool(true), "url": .string("https://cloud.example.test"),
+            "email": .string("owner@example.test"), "shopId": .string(shopId), "verified": .bool(true),
+        ])])]
+    }
+
     /// The sync path, by the shared rule: a 423 pauses pushes and says read-only (not an error, not
-    /// sign-in); the pause holds until its date; anything accepted forgets it; the memo is this Mac's,
+    /// sign-in); the pause holds until its date; an accepted WRITE forgets it; the memo is this Mac's,
     /// in its preferences, never the book's.
-    @Test("a 423 pauses pushes until its date and says read-only; an accepted call forgets it")
+    @Test("a 423 pauses pushes until its date and says read-only; an accepted write forgets it")
     @MainActor func shopDeletingPauses() async throws {
-        try await withPerfBook([:]) { shop, _ in
-            defer { shop.cloudDeletionMemo = .blank }
+        try await withPerfBook(Self.connected("test-cdel-pause")) { shop, _ in
+            defer { shop.forgetDeletionMemo() }
             let now = Date(timeIntervalSince1970: 1_796_803_200)            // 9 Dec 2026
             let date = "2026-12-23T00:00:00.000Z"
             await shop.noteShopDeleting(deleteAfter: date, now: now)
@@ -96,6 +105,9 @@ struct CloudShopDeletionTests {
             shop.cloudProblem = nil
             #expect(await shop.cloudPushesPaused(now: now))
             #expect(shop.cloudProblem == shop.words.callIt("mac.cdel_read_only"))
+            // An accepted READ does not forget it: a shop waiting to be deleted still answers reads.
+            shop.noteCloudReadAccepted()
+            #expect(shop.cloudDeletionMemo.deleteAfter == date)
             // Past the date (no hold: it came before its date), pushes are tried again.
             #expect(!(await shop.cloudPushesPaused(now: now.addingTimeInterval(15 * 86_400))))
             shop.noteCloudAccepted()
@@ -106,8 +118,8 @@ struct CloudShopDeletionTests {
 
     @Test("a 401 is sign-in-again, and never 'deleted' without the check refusing past the date")
     @MainActor func refusedIsSignInUnlessChecked() async throws {
-        try await withPerfBook([:]) { shop, _ in
-            defer { shop.cloudDeletionMemo = .blank }
+        try await withPerfBook(Self.connected("test-cdel-401")) { shop, _ in
+            defer { shop.forgetDeletionMemo() }
             let now = Date(timeIntervalSince1970: 1_796_803_200)
             // Nothing remembered: plain sign-in-again.
             await shop.noteCloudRefused(now: now)
@@ -119,5 +131,56 @@ struct CloudShopDeletionTests {
             #expect(shop.cloudNeedsSignIn && !shop.cloudShopSeemsDeleted)
             #expect(shop.cloudDeletionMemo.deleteAfter == "2026-12-01T00:00:00.000Z")   // nothing local cleared
         }
+    }
+
+    @Test("the memo belongs to the cloud shop, not the book's path; sign-out forgets it")
+    @MainActor func memoKeyedByShop() async throws {
+        // Another shop at the same server, or the same shop on another server, is another key.
+        let a = Shop.deletionMemoKey(url: "https://Cloud.Example.test/", shopId: "s1")
+        #expect(a == Shop.deletionMemoKey(url: "https://cloud.example.test", shopId: "s1"))
+        #expect(a != Shop.deletionMemoKey(url: "https://cloud.example.test", shopId: "s2"))
+        #expect(a != Shop.deletionMemoKey(url: "https://own.example.test", shopId: "s1"))
+        #expect(!a.contains("/Users") && !a.contains(".json"))
+        // A book that is not connected remembers nothing.
+        try await withPerfBook([:]) { shop, _ in
+            shop.cloudDeletionMemo = .init(deleteAfter: "2026-12-23T00:00:00.000Z", readOnly: true)
+            #expect(shop.cloudDeletionMemo == .blank)
+        }
+        try await withPerfBook(Self.connected("test-cdel-key")) { shop, _ in
+            defer { shop.forgetDeletionMemo() }
+            shop.cloudDeletionMemo = .init(deleteAfter: "2026-12-23T00:00:00.000Z", readOnly: true)
+            #expect(shop.cloudShopReadOnly)
+            shop.forgetDeletionMemo()
+            #expect(shop.cloudDeletionMemo == .blank && !shop.cloudShopReadOnly && !shop.cloudShopSeemsDeleted)
+        }
+    }
+
+    @Test("the pane's GET remembers its date (rule 2); pending:false forgets everything")
+    @MainActor func paneStatusRemembered() async throws {
+        try await withPerfBook(Self.connected("test-cdel-get")) { shop, _ in
+            defer { shop.forgetDeletionMemo() }
+            let date = "2026-12-23T00:00:00.000Z"
+            shop.noteDeletionStatus(.init(pending: true, deleteAfter: date, canCancel: true))
+            // The date, but not read-only: only a refused write makes it read-only.
+            #expect(shop.cloudDeletionMemo == .init(deleteAfter: date, readOnly: false))
+            shop.noteDeletionStatus(.init(pending: false))
+            #expect(shop.cloudDeletionMemo == .blank)
+        }
+    }
+
+    @Test("the export file is the owner's alone (0600)")
+    func exportIsPrivate() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "cdel-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "khayt-cloud-export.json")
+        try Shop.writePrivately(Data("{}".utf8), to: url)
+        let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
+        #expect(mode?.int16Value == 0o600)
+        // Over an existing, world-readable file too.
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        try Shop.writePrivately(Data("{\"a\":1}".utf8), to: url)
+        let again = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
+        #expect(again?.int16Value == 0o600)
     }
 }

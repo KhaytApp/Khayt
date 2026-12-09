@@ -14,6 +14,14 @@ struct CloudDeletionSettings: View {
     @State private var note: String?
     @State private var problem: String?
     @State private var deleting = false
+    /// Snapshots only: the status to draw instead of asking the cloud (the sample book has no sign-in).
+    var preset: CloudShopDeletion.Status?
+
+    init(shop: Shop, preset: CloudShopDeletion.Status? = nil) {
+        self.shop = shop
+        self.preset = preset
+        _status = State(initialValue: preset)
+    }
 
     var body: some View {
         let w = shop.words
@@ -45,6 +53,15 @@ struct CloudDeletionSettings: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        // On this Section, which is always drawn: hung on an EmptyView the task
+        // never ran (#2835), so the status never loaded and the sheet never opened.
+        .task { await refresh() }
+        .shopSheet(isPresented: $deleting) {
+            DeleteShopSheet(shop: shop) { requested in
+                note = requested.deletesOn.map { w.callIt("mac.cdel_requested", ["date": .string(shop.deletionDay($0))]) }
+                Task { await refresh() }
+            }
+        }
         // A: only the owner deletes, and not while a deletion already waits.
         if shop.cloudIsOwner, status?.pending != true {
             Section(w.callIt("mac.cdel_delete_head")) {
@@ -55,18 +72,13 @@ struct CloudDeletionSettings: View {
                     .disabled(working)
             }
         }
-        EmptyView()
-            .task { await refresh() }
-            .shopSheet(isPresented: $deleting) {
-                DeleteShopSheet(shop: shop) { requested in
-                    note = requested.deletesOn.map { w.callIt("mac.cdel_requested", ["date": .string(shop.deletionDay($0))]) }
-                    Task { await refresh() }
-                }
-            }
     }
 
     private func refresh() async {
+        guard preset == nil else { return }
         status = await shop.cloudDeletionStatus()
+        // Contract rule 2: the pane's GET is a date this Mac remembers too.
+        if let status { shop.noteDeletionStatus(status) }
     }
 
     private func download() async {

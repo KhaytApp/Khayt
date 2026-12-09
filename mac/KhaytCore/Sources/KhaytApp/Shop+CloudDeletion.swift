@@ -35,9 +35,17 @@ extension Shop {
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        do { try export.data.write(to: url, options: [.atomic]) }
+        do { try Self.writePrivately(export.data, to: url) }
         catch { return ErrorText.plain(error) }
         return nil
+    }
+
+    /// Owner-only (0600): the export is unencrypted and holds buyers' email addresses. A file that
+    /// cannot be made private is not left behind readable by every account on this Mac.
+    nonisolated static func writePrivately(_ data: Data, to url: URL) throws {
+        try data.write(to: url, options: [.atomic])
+        do { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
+        catch { try? FileManager.default.removeItem(at: url); throw error }
     }
 
     /// Ask for the shop to be deleted in 14 days. The answer, or the refusal in the shop's words.
@@ -50,6 +58,10 @@ extension Shop {
         do {
             let r = try await CloudShopDeletion.request(connection, token: token, password: password, shopName: shopName,
                                                         confirmShopName: confirmShopName, fetch: Self.deletionFetch)
+            if let d = r.deleteAfter {
+                cloudDeletionMemo = CloudShopDeletionRule.fromStatus(cloudDeletionMemo,
+                                                                     body: ["pending": .bool(true), "deleteAfter": .string(d)])
+            }
             return .success(r)
         } catch {
             // A wrong password is a 401 with the reason "password": said here, never "sign in again".
@@ -61,7 +73,11 @@ extension Shop {
     func cancelCloudDeletion() async -> String? {
         guard cloudIsOwner else { return words.callIt("mac.cdel_err_owner_only") }
         guard let (connection, token) = await vaultSession() else { return words.callIt("mac.cloud_err_not_connected") }
-        do { try await CloudShopDeletion.cancel(connection, token: token, fetch: Self.deletionFetch); return nil }
+        do {
+            try await CloudShopDeletion.cancel(connection, token: token, fetch: Self.deletionFetch)
+            cloudDeletionMemo = .blank
+            return nil
+        }
         catch { return deletionProblem(error) }
     }
 
@@ -94,9 +110,18 @@ extension Shop {
 
     // MARK: - The sync path (lib/cloud-shop-deletion.js, natively: CloudShopDeletionRule)
 
-    /// Where this Mac remembers what it was told about a deletion: per book, in this Mac's
-    /// preferences. Never in the book: it describes this device's account, not the shop's records.
-    private var deletionMemoKey: String? { source.build.map { "cloud.shopDeletion." + $0.storeURL.path } }
+    /// Where this Mac remembers what it was told about a deletion: per cloud shop (its server and id),
+    /// in this Mac's preferences. Never in the book (it describes this device's account, not the shop's
+    /// records), and never by the book's path: a moved book kept its shop, and another book at that path
+    /// is another shop.
+    private var deletionMemoKey: String? {
+        guard let c = try? CloudReader.connection(settingsDict), !c.shopId.isEmpty else { return nil }
+        return Self.deletionMemoKey(url: c.url, shopId: c.shopId)
+    }
+    static func deletionMemoKey(url: String, shopId: String) -> String {
+        let host = URLComponents(string: url)?.host?.lowercased() ?? url.lowercased()
+        return "cloud.shopDeletion." + host + "|" + shopId
+    }
     private var deletionAskedKey: String? { deletionMemoKey.map { $0 + ".asked" } }
 
     var cloudDeletionMemo: CloudShopDeletionRule.Memo {
@@ -173,7 +198,28 @@ extension Shop {
         }
     }
 
-    /// A call the cloud accepted: nothing remembered about a deletion stands.
+    /// The pane's GET (contract rule 2): its date is remembered; pending:false forgets everything.
+    func noteDeletionStatus(_ status: CloudShopDeletion.Status) {
+        cloudDeletionMemo = CloudShopDeletionRule.fromStatus(cloudDeletionMemo, body: Self.statusBody(status))
+    }
+
+    /// A READ the cloud accepted: the token works, so "seems deleted" was wrong. The remembered date
+    /// stands: a shop waiting to be deleted still answers reads.
+    func noteCloudReadAccepted() {
+        cloudShopSeemsDeleted = false
+    }
+
+    /// Sign-out: what this Mac remembered about the shop's deletion goes with it.
+    func forgetDeletionMemo() {
+        if let key = deletionMemoKey {
+            UserDefaults.standard.removeObject(forKey: key)
+            UserDefaults.standard.removeObject(forKey: key + ".asked")
+        }
+        cloudShopReadOnly = false
+        cloudShopSeemsDeleted = false
+    }
+
+    /// A WRITE the cloud accepted: nothing remembered about a deletion stands.
     func noteCloudAccepted() {
         guard cloudDeletionMemo != .blank || cloudShopSeemsDeleted || cloudShopReadOnly else { return }
         cloudDeletionMemo = CloudShopDeletionRule.accepted(cloudDeletionMemo)
@@ -195,8 +241,6 @@ extension Shop {
     /// Disconnect from Khayt Cloud after the shop seems deleted: this Mac's cloud settings go, the book
     /// stays. No confirmation (the sign-out text, "the cloud copy stays", would not be true here).
     func disconnectDeletedCloud() async {
-        cloudShopSeemsDeleted = false
-        cloudDeletionMemo = .blank
         await signOutOfCloud()
     }
 }

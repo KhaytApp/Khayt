@@ -236,6 +236,8 @@ extension Shop {
     /// and the address and email are kept so signing in again is two fields.
     func signOutOfCloud() async {
         guard permitted("cloud", "edit") else { return }
+        // What this Mac remembered about the shop's deletion goes with the sign-in.
+        forgetDeletionMemo()
         forgetCloudKey()
         if let shopId = cloudShopId { WhatsAppReports.forget(shopId) }
         guard let build = source.build else { return }
@@ -578,7 +580,7 @@ extension Shop {
             // will not carry it.
             cloudSettingsStay = (try? await engine.changesToSend(local: mine, server: folded.store))?
                 .settingsDiffer ?? false
-            noteCloudAccepted()
+            noteCloudReadAccepted()
         } catch let failure as CloudReader.Failure {
             if case .unauthorised = failure { await noteCloudRefused() }
             else { cloudProblem = words.cloudFailure(failure) }
@@ -687,7 +689,7 @@ extension Shop {
 
             let collections = (try? await engine.storeCollections()) ?? []
             guard !outbox.isEmpty else {
-                noteCloudAccepted()
+                noteCloudReadAccepted()
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
                                   book: mine, cloud: folded.store, restored: restorePending)
                 // Nothing to do is not a failure. Show the fresh comparison so
@@ -898,7 +900,7 @@ extension Shop {
                 restoreHoldNote = words.callIt("mac.restore_hold_read_only")
             }
             cloudPulled = report
-            noteCloudAccepted()
+            noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
             await load(source)
 
