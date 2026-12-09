@@ -50,6 +50,28 @@ const STORIES = [
     Rev.voidInvoice(o, { reason: 'cancelled', now: NOW, today: '2026-10-10' });
     return { cards: [a, b], o };
   }],
+  ['two cards, one deleted since: only the card still there gets its share back, and the job records only that', () => {
+    const o = { id: 'D', status: 'completed', date: '2026-10-01', price: 1000 };
+    const a = card('GIFTA2', 300); const b = card('GIFTB2', 500);
+    redeem(a, o); redeem(b, o);
+    Rev.voidInvoice(o, { reason: 'cancelled', now: NOW, today: '2026-10-10' });
+    return { cards: [b], o };   // GIFTA2 deleted
+  }],
+  ['every card that paid deleted since: refused (cardGone), nothing changes', () => {
+    const o = { id: 'E', status: 'completed', date: '2026-10-01', price: 1000 };
+    const a = card('GIFTA3', 300); redeem(a, o);
+    Rev.voidInvoice(o, { reason: 'cancelled', now: NOW, today: '2026-10-10' });
+    return { cards: [card('OTHER', 100)], o };
+  }],
+  ['a credit note in full after a void: already restored at the void, nothing twice', () => {
+    const o = { id: 'V', status: 'completed', date: '2026-10-01', price: 300 };
+    const c = card('GIFTV', 500); redeem(c, o);
+    Rev.voidInvoice(o, { reason: 'cancelled', now: NOW, today: '2026-10-10' });
+    const r = GC.restoreOnReversal([c], o, { now: NOW });
+    Object.assign(c, r.cards[0]); Object.assign(o, r.order);
+    o.creditedAt = '2026-10-11T09:00:00.000Z';
+    return { cards: [c], o };
+  }],
   ['not voided or credited: nothing given back', () => {
     const o = { id: 'N', status: 'completed', date: '2026-10-01', price: 300 };
     const c = card('GIFTN', 500); redeem(c, o);
@@ -76,6 +98,7 @@ for (const v of vectors) {
   if (v.out.againReason !== 'alreadyRestored') throw new Error(`${v.name}: restored twice`);
   for (let i = 0; i < v.before.cards.length; i++) {
     const paid = v.before.cards[i].redeemedOrders.filter((e) => e.orderId === v.before.order.id).reduce((s, e) => s + e.amount, 0);
+    if (!(paid > 0)) continue;
     if (Math.abs(v.out.balances[i] - (v.before.cards[i].balance + paid)) > 0.0005) throw new Error(`${v.name}: card ${i} not given back exactly`);
   }
 }

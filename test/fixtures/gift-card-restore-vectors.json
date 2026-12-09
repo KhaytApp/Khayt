@@ -364,6 +364,206 @@
       }
     },
     {
+      "name": "two cards, one deleted since: only the card still there gets its share back, and the job records only that",
+      "now": "2026-10-10T09:00:00.000Z",
+      "before": {
+        "cards": [
+          {
+            "id": "GIFTB2",
+            "code": "GIFTB2",
+            "initialBalance": 500,
+            "balance": 0,
+            "issuedTo": null,
+            "issuedToName": "",
+            "issuedAt": "2026-10-01T09:00:00Z",
+            "expiresAt": null,
+            "redeemedOrders": [
+              {
+                "orderId": "D",
+                "amount": 500,
+                "at": "2026-10-02T09:00:00Z"
+              }
+            ]
+          }
+        ],
+        "order": {
+          "id": "D",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "giftCardCode": "GIFTB2",
+          "giftCardDiscount": 800,
+          "voidedAt": "2026-10-10T09:00:00.000Z",
+          "voidedReason": "cancelled",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-10-10T09:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "out": {
+        "ok": true,
+        "restored": [
+          {
+            "code": "GIFTB2",
+            "amount": 500
+          }
+        ],
+        "balances": [
+          500
+        ],
+        "giftCardRestored": 500,
+        "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+        "againReason": "alreadyRestored"
+      },
+      "after": {
+        "cards": [
+          {
+            "id": "GIFTB2",
+            "code": "GIFTB2",
+            "initialBalance": 500,
+            "balance": 500,
+            "issuedTo": null,
+            "issuedToName": "",
+            "issuedAt": "2026-10-01T09:00:00Z",
+            "expiresAt": null,
+            "redeemedOrders": [
+              {
+                "orderId": "D",
+                "amount": 500,
+                "at": "2026-10-02T09:00:00Z"
+              },
+              {
+                "orderId": "D",
+                "amount": -500,
+                "at": "2026-10-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ],
+        "order": {
+          "id": "D",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "giftCardCode": "GIFTB2",
+          "giftCardDiscount": 800,
+          "voidedAt": "2026-10-10T09:00:00.000Z",
+          "voidedReason": "cancelled",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-10-10T09:00:00.000Z"
+            }
+          ],
+          "giftCardRestored": 500,
+          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "every card that paid deleted since: refused (cardGone), nothing changes",
+      "now": "2026-10-10T09:00:00.000Z",
+      "before": {
+        "cards": [
+          {
+            "id": "OTHER",
+            "code": "OTHER",
+            "initialBalance": 100,
+            "balance": 100,
+            "issuedTo": null,
+            "issuedToName": "",
+            "issuedAt": "2026-10-01T09:00:00Z",
+            "expiresAt": null,
+            "redeemedOrders": []
+          }
+        ],
+        "order": {
+          "id": "E",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "giftCardCode": "GIFTA3",
+          "giftCardDiscount": 300,
+          "voidedAt": "2026-10-10T09:00:00.000Z",
+          "voidedReason": "cancelled",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-10-10T09:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "out": {
+        "ok": false,
+        "reason": "cardGone"
+      },
+      "after": null
+    },
+    {
+      "name": "a credit note in full after a void: already restored at the void, nothing twice",
+      "now": "2026-10-10T09:00:00.000Z",
+      "before": {
+        "cards": [
+          {
+            "id": "GIFTV",
+            "code": "GIFTV",
+            "initialBalance": 500,
+            "balance": 500,
+            "issuedTo": null,
+            "issuedToName": "",
+            "issuedAt": "2026-10-01T09:00:00Z",
+            "expiresAt": null,
+            "redeemedOrders": [
+              {
+                "orderId": "V",
+                "amount": 300,
+                "at": "2026-10-02T09:00:00Z"
+              },
+              {
+                "orderId": "V",
+                "amount": -300,
+                "at": "2026-10-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ],
+        "order": {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 300,
+          "giftCardCode": "GIFTV",
+          "giftCardDiscount": 300,
+          "voidedAt": "2026-10-10T09:00:00.000Z",
+          "voidedReason": "cancelled",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-10-10T09:00:00.000Z"
+            }
+          ],
+          "giftCardRestored": 300,
+          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+          "creditedAt": "2026-10-11T09:00:00.000Z"
+        }
+      },
+      "out": {
+        "ok": false,
+        "reason": "alreadyRestored"
+      },
+      "after": null
+    },
+    {
       "name": "not voided or credited: nothing given back",
       "now": "2026-10-10T09:00:00.000Z",
       "before": {

@@ -156,7 +156,11 @@ function redeem(card, order, ctx) {
  * gets back what it paid on this job (its redeemedOrders, less what was already given back), in its own
  * money, as a negative entry (`restored: true`); the job records what it gave back in its own currency
  * (`giftCardRestored`, `giftCardRestoredAt`), which the journal books on that day (lib/journal-rows.js).
- * Once: a job already restored, or one no card paid, changes nothing.
+ * Once: a job already restored (keyed on `giftCardRestoredAt`), or one no card paid, changes nothing.
+ * A CARD DELETED since it paid has nowhere to take its share: that share is not restored, and the job
+ * records only what did go back (each entry's `orderAmount` in the job's currency, else its `amount`),
+ * so the journal never books a return no card received. If every card that paid is gone, refused
+ * (`cardGone`): nothing changes.
  *
  * @returns {{ok: true, cards: object[], order: object, restored: {code, amount}[]}|{ok: false, reason}}
  */
@@ -167,11 +171,14 @@ function restoreOnReversal(cards, order, ctx) {
   if (!(num(order.giftCardDiscount) > 0)) return { ok: false, reason: 'noGiftCard' };
   const id = str(order.id);
   const restored = [];
+  let onJob = 0;   // what went back, in the job's currency
   const out = (Array.isArray(cards) ? cards : []).map((card) => {
     const entries = card && Array.isArray(card.redeemedOrders) ? card.redeemedOrders : [];
-    const net = entries.filter((e) => e && str(e.orderId) === id).reduce((s, e) => s + num(e.amount), 0);
+    const mine = entries.filter((e) => e && str(e.orderId) === id);
+    const net = mine.reduce((s, e) => s + num(e.amount), 0);
     const back = Math.round(net * 1000) / 1000;
     if (!(back > 0)) return card;
+    onJob += mine.reduce((s, e) => s + (e.restored ? 0 : num(e.orderAmount != null ? e.orderAmount : e.amount)), 0);
     restored.push({ code: card.code, amount: back });
     return {
       ...card,
@@ -179,11 +186,13 @@ function restoreOnReversal(cards, order, ctx) {
       redeemedOrders: entries.concat([{ orderId: id, amount: -back, at: str(c.now), restored: true }]),
     };
   });
+  if (!restored.length) return { ok: false, reason: 'cardGone' };
   return {
     ok: true,
     cards: out,
     restored,
-    order: { ...order, giftCardRestored: num(order.giftCardDiscount), giftCardRestoredAt: str(c.now) || str(order.voidedAt || order.creditedAt) },
+    order: { ...order, giftCardRestored: Math.min(num(order.giftCardDiscount), Math.round(onJob * 1000) / 1000),
+      giftCardRestoredAt: str(c.now) || str(order.voidedAt || order.creditedAt) },
   };
 }
 
