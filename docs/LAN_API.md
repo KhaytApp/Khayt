@@ -706,6 +706,32 @@ never "there are none". A collection the shop simply does not have comes back as
 not an empty book: a client that accepted `{}` would replace a shop it already had
 with nothing.
 
+**Signed and sealed (since Dec 2026, #3151).** The reference is
+[`lib/lan-store-seal.js`](../lib/lan-store-seal.js), the vectors are
+`test/fixtures/lan-store-seal-vectors.json`, and the Mac's and the iPhone's code is KhaytCore
+`LanStoreSeal`. It applies to this route and to `/api/store/settings`.
+
+- **Signed.** Every answer to a request whose **device signature** verified carries
+  `x-khayt-reply-mac` (the reply MAC, over the bytes on the wire) and `Cache-Control: no-store`.
+  This covers the 200, the 403, the 400 and the 500. A PIN-only or API-token caller is answered as
+  before, unsigned.
+- **Sealed, when asked.** A phone that can open a sealed answer requests `?seal=1`. The request MAC
+  already covers the target, query included, so the flag can't be stripped on the Wi-Fi: removing,
+  changing or reordering it fails the MAC, and the answer is **401 `device-auth`**. The 200 body is
+  then the envelope `{"v":1,"alg":"A256GCM","nonce":b64(12),"ct":b64(ciphertext‖tag)}` under
+  HKDF-SHA256(device key, empty salt, `khayt-seal-v1`), bound to the method, the raw target, the
+  request nonce and the status. `x-khayt-sealed: 1` is only a hint, covered by no MAC. Refusals are
+  signed, never sealed.
+- **The flag, raw.** The server takes every query parameter named exactly `seal` and compares its raw
+  value, with no decoding:
+  - none, or exactly one `seal=0`: plain;
+  - exactly one `seal=1`: sealed;
+  - anything else is **400 `{"reason":"bad-seal"}`**, with no book. That covers two `seal`s, `seal=`,
+    a bare `seal`, `seal=true` and `seal=%31`, and any `seal` from a caller with no device signature.
+- **`device-clock` is signed.** The 401 that carries the server's `now` is signed under the phone's
+  key. The request MAC is checked before the clock, so a request that couldn't prove its key gets
+  `device-auth`, unsigned, and nothing on the Wi-Fi can set a phone's clock.
+
 ### `GET /api/store/settings`
 
 The shop's settings on their own, for a client that refreshes its records
