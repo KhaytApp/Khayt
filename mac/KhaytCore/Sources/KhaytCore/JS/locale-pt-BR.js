@@ -955,6 +955,8 @@
   "pay.below_kept_sub_portal": "Digite {total} para mantê-lo. O valor recebido online acima da fatura é reembolsado ou transferido pela página do pedido.",
   "pay.taken_back": "{amount} não está mais guardado como valor a devolver.",
   "pay.kept_line": "Inclui {kept} guardado como valor a devolver.",
+  "pay.lowers_paid": "Isso reduz o valor pago em {amount}. {kept} guardado para o cliente continua guardado.",
+  "pay.lowers_paid_confirm": "Sim, reduzir o pago em {amount}",
   "pay.kept_owed_back": "{amount} guardado como valor a devolver. Reembolse ou transfira para outro pedido pela página do pedido.",
   "pay.clear_owed_back_moved": "Parte do valor a devolver deste pedido já foi reembolsada ou transferida. Desfaça isso primeiro e depois limpe o pagamento.",
   "pay.overpaid": "{amount} entrou acima da fatura. É devido ao cliente: reembolse ou transfira para outro trabalho.",

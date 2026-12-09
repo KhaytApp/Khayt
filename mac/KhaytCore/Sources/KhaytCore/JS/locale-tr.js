@@ -954,6 +954,8 @@
   "pay.below_kept_sub_portal": "Tutmak için {total} yazın. Faturanın üstünde çevrimiçi gelen para işin sayfasından iade edilir veya aktarılır.",
   "pay.taken_back": "{amount} artık müşteriye borç olarak tutulmuyor.",
   "pay.kept_line": "Müşteriye borç olarak tutulan {kept} dahildir.",
+  "pay.lowers_paid": "Bu, ödenen tutarı {amount} azaltır. Müşteri için tutulan {kept} tutulmaya devam eder.",
+  "pay.lowers_paid_confirm": "Evet, ödeneni {amount} azalt",
   "pay.kept_owed_back": "{amount} müşteriye borç olarak tutuldu. İşin sayfasından iade edin veya başka bir işe aktarın.",
   "pay.clear_owed_back_moved": "Bu işin müşteriye borç olarak tuttuğu tutarın bir kısmı zaten iade edildi veya aktarıldı. Önce bunu geri alın, sonra ödemeyi silin.",
   "pay.overpaid": "Faturanın üzerinde {amount} geldi. Müşteriye borçlusunuz: iade edin ya da başka bir işe aktarın.",
