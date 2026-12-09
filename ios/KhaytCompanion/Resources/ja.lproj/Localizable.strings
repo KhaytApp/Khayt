@@ -2083,3 +2083,5 @@
 "plan.locked" = "支払い済み・ロック";
 "plan.line" = "{total}回中{paid}回支払い済み · 次回 {date} に {amount}";
 "plan.line_done" = "{total}回中{paid}回支払い済み";
+"ppd.no_base_q" = "この計画は Khayt が開始点を保存する前に作られました。{amount}（支払済額から支払済の回を引いた額）に設定して続けますか？";
+"ppd.no_base_ok" = "設定して続ける";

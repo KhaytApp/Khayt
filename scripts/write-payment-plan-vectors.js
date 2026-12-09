@@ -91,6 +91,15 @@ const STORIES = [
   { name: 'a job split across machines takes no payment on its parent (nothing_owed)',
     order: job({ paidAmount: 0, status: 'split', splitInto: ['J1-a', 'J1-b'], instalmentBase: 0, instalments: [row('A', 100, '2027-01-09')] }),
     rows: [row('A', 100, '2027-01-09')] },
+  { name: 'a stored row of nothing cannot be recorded (bad_amount)',
+    order: job({ paidAmount: 0, instalmentBase: 0, instalments: [row('Z', 0, '2027-01-09'), row('A', 100, '2027-02-09')] }),
+    rows: [row('Z', 0, '2027-01-09'), row('A', 100, '2027-02-09')] },
+  { name: 'a row on a job that can take nothing more is over_billed',
+    order: job({ price: 1000, paidAmount: 1000, instalmentBase: 1000, instalments: [row('B', 100, '2027-01-18')] }),
+    rows: [row('B', 100, '2027-01-18')] },
+  { name: 'a total corrected below what the plan records: recordPayment refuses the next row (plan_recorded)',
+    order: job({ price: 2000, paidAmount: 100, instalmentBase: 380, instalments: [paid('A', 373.34, '2026-12-18'), row('B', 500, '2027-01-18')] }),
+    rows: [paid('A', 373.34, '2026-12-18'), row('B', 500, '2027-01-18')] },
   { name: 'a full ISO time on a due date counts by its day',
     order: job({ paidAmount: 380, instalmentBase: 380, instalments: [row('A', 560, '2027-01-18T10:00:00.000Z'), row('B', 560, '2027-02-18')] }),
     rows: [row('A', 560, '2027-01-18T10:00:00.000Z'), row('B', 560, '2027-02-18')] },
@@ -156,37 +165,44 @@ function vector(story) {
 
   const trim = PP.trimToOwed(clone(order), clone(rows), ctx());
 
-  // cover and record run on the SAVED plan, as the dialog saves first.
+  // cover and record, row by row: on the SAVED plan, as the dialog saves
+  // first, and on the job as STORED, which is how the rule's own refusals
+  // (no_base, bad_amount, over_billed, a payment the rule itself refuses) are
+  // reached at all (#3192 review).
   const saved = clone(order);
   const savedOk = PP.applyPlan(saved, clone(rows), ctx()).ok;
-  const perRow = [];
-  if (savedOk) {
-    const owedSaved = PP.owedNow(saved, ctx());
-    for (const r0 of (saved.instalments || [])) {
-      if (!r0 || r0.id == null) continue;
-      const c = clone(saved);
-      const cr = PP.coverRow(c, r0.id, ctx());
-      const cover = { ok: cr.ok, reason: cr.reason || null, row: cr.ok ? c.instalments.find((x) => x && x.id === r0.id) : null };
-      const p = clone(saved);
-      const before = p.paidAmount;
-      const rr = PP.recordRowPayment(p, r0.id, { method: 'mada', paidAt: TODAY }, Object.assign(ctx(), { orders: [], clients: [] }));
-      const prepReasons = ['voided', 'cancelled', 'quote', 'nothing_owed', 'missing', 'already_paid', 'bad_amount', 'no_base', 'use_recorded', 'over_billed'];
-      const record = rr.ok
-        ? { ok: true, stage: 'prep', pay: rr.paid, paidAmountAfter: p.paidAmount, orderPaidAt: p.paidAt || null,
-            row: p.instalments.find((x) => x && x.id === r0.id) }
-        : { ok: false, stage: prepReasons.includes(rr.reason) ? 'prep' : 'payment', reason: rr.reason || null, paidAmountAfter: before };
-      perRow.push({ id: r0.id, cover, record });
-    }
-    perRow.owedNow = owedSaved;
-  }
+  const perRow = savedOk ? rowsOf(saved) : [];
+  const perRowStored = rowsOf(clone(order));
   return {
     name: story.name, today: TODAY, order: story.order, rows: story.rows, owedNow,
     allocate, apply, trim,
     saved: savedOk ? { instalments: saved.instalments === undefined ? null : saved.instalments,
                        instalmentBase: saved.instalmentBase === undefined ? null : saved.instalmentBase,
                        owedNow: PP.owedNow(saved, ctx()) } : null,
-    perRow,
+    perRow, perRowStored,
   };
+}
+
+const PREP = ['voided', 'cancelled', 'quote', 'nothing_owed', 'missing', 'already_paid', 'bad_amount', 'no_base', 'use_recorded', 'over_billed'];
+
+/** coverRow and recordRowPayment for every row of `job`, each on its own copy. */
+function rowsOf(job) {
+  const out = [];
+  for (const r0 of (job.instalments || [])) {
+    if (!r0 || r0.id == null) continue;
+    const c = clone(job);
+    const cr = PP.coverRow(c, r0.id, ctx());
+    const cover = { ok: cr.ok, reason: cr.reason || null, row: cr.ok ? c.instalments.find((x) => x && x.id === r0.id) : null };
+    const p = clone(job);
+    const before = p.paidAmount;
+    const rr = PP.recordRowPayment(p, r0.id, { method: 'mada', paidAt: TODAY }, Object.assign(ctx(), { orders: [], clients: [] }));
+    const record = rr.ok
+      ? { ok: true, stage: 'prep', pay: rr.paid, paidAmountAfter: p.paidAmount, orderPaidAt: p.paidAt || null,
+          row: p.instalments.find((x) => x && x.id === r0.id) }
+      : { ok: false, stage: PREP.includes(rr.reason) ? 'prep' : 'payment', reason: rr.reason || null, paidAmountAfter: before };
+    out.push({ id: r0.id, cover, record });
+  }
+  return out;
 }
 
 const MONTHLY = [
@@ -202,8 +218,8 @@ function build() {
   for (const want of ['over_owed', 'paid_row_locked', 'paid_needs_payment', 'bad_amount', 'voided', 'cancelled']) {
     if (!reasons.has(want)) throw new Error(`no vector reaches applyPlan ${want}`);
   }
-  const recordReasons = new Set(vectors.flatMap((v) => v.perRow.map((p) => p.record.reason)).filter(Boolean));
-  for (const want of ['already_paid', 'use_recorded', 'quote', 'nothing_owed']) {
+  const recordReasons = new Set(vectors.flatMap((v) => v.perRow.concat(v.perRowStored).map((p) => p.record.reason)).filter(Boolean));
+  for (const want of ['already_paid', 'use_recorded', 'quote', 'nothing_owed', 'no_base', 'bad_amount', 'over_billed', 'plan_recorded']) {
     if (!recordReasons.has(want)) throw new Error(`no vector reaches recordRowPayment ${want}`);
   }
   return { about: 'lib/payment-plan.js S1 rule; regenerate with scripts/write-payment-plan-vectors.js', today: TODAY,

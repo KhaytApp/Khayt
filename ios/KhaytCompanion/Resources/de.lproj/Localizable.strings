@@ -2083,3 +2083,5 @@
 "plan.locked" = "Bezahlt, gesperrt";
 "plan.line" = "{paid} von {total} bezahlt · nächste {amount} am {date}";
 "plan.line_done" = "{paid} von {total} bezahlt";
+"ppd.no_base_q" = "Dieser Plan entstand, bevor Khayt seinen Startpunkt speicherte. Auf {amount} setzen (Bezahltes abzüglich bezahlter Raten) und fortfahren?";
+"ppd.no_base_ok" = "Setzen und fortfahren";

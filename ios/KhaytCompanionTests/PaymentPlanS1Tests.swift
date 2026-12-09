@@ -193,6 +193,25 @@ final class PaymentPlanS1Tests: XCTestCase {
                                              "paidAt": .string("2026-11-01")]))
     }
 
+    /// A plan from before the base was kept: the sheet says so (it asks
+    /// `ppd.no_base_q` before Mark paid or Record, as the desktop does), and
+    /// saving sets the base to what is paid less the plan's paid rows.
+    func testAPlanWithNoBaseIsAskedAboutAndSavingSetsIt() async throws {
+        var store = try book.read()
+        guard case .array(var jobs)? = store["printLog"], case .object(var j) = jobs[0] else { return XCTFail() }
+        j["instalments"] = .array([.object(["id": .string("A"), "amount": .number(45), "dueDate": .string("2027-01-01"),
+                                            "note": .string(""), "paid": .bool(false), "paidAt": .null])])
+        jobs[0] = .object(j); store["printLog"] = .array(jobs)
+        try book.replace(with: store, scope: nil)
+        let s = try await writer.planSheet(orderId: "J-1", engine: engine)
+        XCTAssertFalse(s.hasBase, "the sheet must ask before acting")
+        XCTAssertFalse(L10n.tr("ppd.no_base_q").isEmpty)
+        try await writer.savePlan(orderId: "J-1", rows: s.rows, engine: engine)
+        XCTAssertEqual(num(try job("J-1")["instalmentBase"]), 90, "what is paid, less the plan's paid rows (none)")
+        let after = try await writer.planSheet(orderId: "J-1", engine: engine)
+        XCTAssertTrue(after.hasBase)
+    }
+
     func testTheWordsAreInEveryLanguage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])

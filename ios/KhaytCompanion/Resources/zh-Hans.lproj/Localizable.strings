@@ -2083,3 +2083,5 @@
 "plan.locked" = "已付，已锁定";
 "plan.line" = "已付 {paid}/{total} 笔 · 下一笔 {date} {amount}";
 "plan.line_done" = "已付 {paid}/{total} 笔";
+"ppd.no_base_q" = "此计划创建于 Khayt 保存起点之前。将起点设为 {amount}（已付金额减去已付的各期）并继续吗？";
+"ppd.no_base_ok" = "设置并继续";

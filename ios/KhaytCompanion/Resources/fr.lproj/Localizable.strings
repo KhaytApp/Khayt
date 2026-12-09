@@ -2083,3 +2083,5 @@
 "plan.locked" = "Payé, verrouillé";
 "plan.line" = "{paid} sur {total} payés · prochain {amount} le {date}";
 "plan.line_done" = "{paid} sur {total} payés";
+"ppd.no_base_q" = "Cet échéancier date d’avant que Khayt garde son point de départ. Le fixer à {amount} (le payé moins les paiements payés) et continuer ?";
+"ppd.no_base_ok" = "Fixer et continuer";

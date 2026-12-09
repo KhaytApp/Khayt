@@ -2083,3 +2083,5 @@
 "plan.locked" = "Ödendi, kilitli";
 "plan.line" = "{total} ödemeden {paid} ödendi · sonraki {amount}, {date}";
 "plan.line_done" = "{total} ödemeden {paid} ödendi";
+"ppd.no_base_q" = "Bu plan, Khayt başlangıç noktasını tutmadan önce yapıldı. {amount} olarak ayarlanıp (ödenen eksi ödenmiş taksitler) devam edilsin mi?";
+"ppd.no_base_ok" = "Ayarla ve devam et";

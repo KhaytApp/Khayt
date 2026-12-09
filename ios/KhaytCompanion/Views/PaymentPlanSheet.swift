@@ -24,6 +24,15 @@ struct PaymentPlanSheet: View {
     @State private var editing: PlanRow?
     @State private var recording: PlanRow?
     @State private var refused: String?
+    /// A plan from before Khayt kept its starting point (`instalmentBase`):
+    /// asked first, as the desktop asks (`ppd.no_base_q`, #3192 review),
+    /// never set silently. The action waits on the answer.
+    @State private var baseAsk: BaseAsk?
+
+    private enum BaseAsk: Identifiable {
+        case cover(PlanRow), record(PlanRow)
+        var id: String { switch self { case .cover(let r): "c" + r.id; case .record(let r): "r" + r.id } }
+    }
 
     var body: some View {
         NavigationStack {
@@ -62,6 +71,18 @@ struct PaymentPlanSheet: View {
                 PlanRowRecorder(row: row, part: sheet?.state(of: row)?.part ?? 0, currency: sheet?.currency) { method, day in
                     await record(row, method: method, paidAt: day)
                 }
+            }
+            .confirmationDialog(baseQuestion, isPresented: Binding(get: { baseAsk != nil }, set: { if !$0 { baseAsk = nil } }),
+                                titleVisibility: .visible) {
+                Button(L10n.tr("ppd.no_base_ok")) {
+                    switch baseAsk {
+                    case .cover(let row)?: Task { await cover(row) }
+                    case .record(let row)?: recording = row
+                    case nil: break
+                    }
+                    baseAsk = nil
+                }
+                Button(L10n.tr("common.cancel"), role: .cancel) { baseAsk = nil }
             }
             .alert(L10n.tr("ppd.record"), isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } })) {
                 Button(L10n.tr("common.close"), role: .cancel) {}
@@ -139,9 +160,13 @@ struct PaymentPlanSheet: View {
                 if !locked {
                     HStack(spacing: 14) {
                         if covered {
-                            action(L10n.tr("ppd.cover")) { Task { await cover(row) } }
+                            action(L10n.tr("ppd.cover")) {
+                                if s.hasBase { Task { await cover(row) } } else { baseAsk = .cover(row) }
+                            }
                         } else {
-                            action(L10n.tr("ppd.record")) { recording = row }
+                            action(L10n.tr("ppd.record")) {
+                                if s.hasBase { recording = row } else { baseAsk = .record(row) }
+                            }
                         }
                         if !reopened {
                             action(L10n.tr("plan.edit")) { editing = row }
@@ -202,6 +227,14 @@ struct PaymentPlanSheet: View {
         }
         .buttonStyle(.plain)
         .disabled(busy)
+    }
+
+    /// The starting point the save will set (`applyPlan`): what is paid, less
+    /// the plan's paid rows, as the desktop names it.
+    private var baseQuestion: String {
+        let paidRows = rows.filter(\.paid).reduce(0) { $0 + $1.amount }
+        let base = PaymentPlanRules.round2(max(0, (sheet?.paidAmount ?? 0) - paidRows))
+        return Self.fill("ppd.no_base_q", ["amount": money(base)])
     }
 
     private func money(_ n: Double) -> String { Money.text(n, sheet?.currency) }

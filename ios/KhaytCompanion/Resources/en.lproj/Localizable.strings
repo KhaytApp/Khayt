@@ -2083,3 +2083,5 @@
 "plan.locked" = "Paid, locked";
 "plan.line" = "{paid} of {total} paid · next {amount} on {date}";
 "plan.line_done" = "{paid} of {total} paid";
+"ppd.no_base_q" = "This plan was made before Khayt kept its starting point. Set it to {amount} (what is paid, less the paid payments) and go on?";
+"ppd.no_base_ok" = "Set and go on";

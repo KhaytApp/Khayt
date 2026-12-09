@@ -281,7 +281,11 @@ extension BookWriter {
 
 extension KhaytAPIClient {
 
-    private func planWriter() async throws -> (BookWriter, KhaytEngine) {
+    /// `writes`: a plan's save, cover and record are the owner's, as Record
+    /// payment is (`requireBookWrite`, #3192 review); reading it is anyone's
+    /// who holds the book.
+    private func planWriter(writes: Bool = false) async throws -> (BookWriter, KhaytEngine) {
+        if writes { try requireBookWrite() }
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("reversal.needs_book")) }
         return (BookWriter(book: book), try await reader.sharedEngine())
     }
@@ -308,21 +312,21 @@ extension KhaytAPIClient {
     }
 
     func savePlan(orderId: String, rows: [PlanRow]) async throws {
-        let (w, e) = try await planWriter()
+        let (w, e) = try await planWriter(writes: true)
         try await w.savePlan(orderId: orderId, rows: rows, engine: e)
         await refreshPendingCount()
         await deliverPending()
     }
 
     func coverPlanRow(orderId: String, rows: [PlanRow], rowId: String) async throws {
-        let (w, e) = try await planWriter()
+        let (w, e) = try await planWriter(writes: true)
         try await w.coverPlanRow(orderId: orderId, rows: rows, rowId: rowId, engine: e)
         await refreshPendingCount()
         await deliverPending()
     }
 
     func recordPlanRow(orderId: String, rows: [PlanRow], rowId: String, method: String, paidAt: String) async throws {
-        let (w, e) = try await planWriter()
+        let (w, e) = try await planWriter(writes: true)
         try await w.recordPlanRow(orderId: orderId, rows: rows, rowId: rowId, method: method, paidAt: paidAt, engine: e)
         await refreshPendingCount()
         await deliverPending()

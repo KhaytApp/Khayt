@@ -73,51 +73,65 @@ struct PaymentPlanRulesVectorTests {
         }
     }
 
-    @Test func coverAndRecordMatchEveryRow() {
+    @Test func coverAndRecordMatchEveryRowOfTheSavedPlan() {
         for v in Self.vectors {
-            let name = Self.str(v["name"]) ?? "?"
             guard case .object(let saved)? = v["saved"] else { continue }
             var order = Self.obj(v["order"])
             order["instalments"] = saved["instalments"]
             order["instalmentBase"] = saved["instalmentBase"]
             if order["instalments"] == .null { order.removeValue(forKey: "instalments") }
             if order["instalmentBase"] == .null { order.removeValue(forKey: "instalmentBase") }
-            let owed = Self.num(saved["owedNow"]) ?? -1
-            let today = Self.str(v["today"]) ?? ""
-            for p in Self.arr(v["perRow"]).map({ Self.obj($0) }) {
-                let id = p["id"] ?? .null
-                let cover = Self.obj(p["cover"])
-                var c = order
-                let refused = R.cover(&c, rowId: id, today: today)
-                #expect(Self.same(refused.map(JSONValue.string), cover["reason"]), "\(name) \(id): cover")
-                if refused == nil {
-                    let row = Self.arr(c["instalments"]).first { Self.obj($0)["id"] == id }
-                    #expect(row == cover["row"], "\(name) \(id): covered row")
-                }
+            Self.rows(v, "perRow", order: order, owed: Self.num(saved["owedNow"]) ?? -1)
+        }
+    }
 
-                let record = Self.obj(p["record"])
-                let got = R.rowPayment(order, rowId: id, owedNow: owed)
-                if record["ok"] == .bool(true) {
-                    guard case .pay(let pay, let total) = got else {
-                        Issue.record("\(name) \(id): refused \(got), the rule recorded")
-                        continue
-                    }
-                    #expect(pay == Self.num(record["pay"]), "\(name) \(id): pay")
-                    #expect(total == Self.num(record["paidAmountAfter"]), "\(name) \(id): total")
-                    // What recordPayment leaves (its own vectors cover it): the
-                    // total and the day; then the row is stamped.
-                    var after = order
-                    after["paidAmount"] = .number(total)
-                    after["paidAt"] = record["orderPaidAt"] ?? .null
-                    R.stamp(&after, rowId: id, method: "mada", paidAt: today)
-                    let row = Self.arr(after["instalments"]).first { Self.obj($0)["id"] == id }
-                    #expect(row == record["row"], "\(name) \(id): stamped row")
-                } else if record["stage"] == .string("prep") {
-                    #expect(got == .refused(Self.str(record["reason"]) ?? "?"), "\(name) \(id): \(got)")
-                } else {
-                    // recordPayment refused it: the plan's part let it through.
-                    if case .refused(let r) = got { Issue.record("\(name) \(id): refused \(r) before the payment") }
+    /// On the job as stored: the rule's own refusals (no_base, bad_amount,
+    /// over_billed, and a payment recordPayment refuses) are reached only here.
+    @Test func coverAndRecordMatchEveryRowOfTheStoredJob() {
+        var reasons = Set<String>()
+        for v in Self.vectors {
+            Self.rows(v, "perRowStored", order: Self.obj(v["order"]), owed: Self.num(v["owedNow"]) ?? -1)
+            for p in Self.arr(v["perRowStored"]) { if let r = Self.str(Self.obj(Self.obj(p)["record"])["reason"]) { reasons.insert(r) } }
+        }
+        #expect(reasons.isSuperset(of: ["no_base", "bad_amount", "over_billed", "plan_recorded"]), "\(reasons)")
+    }
+
+    static func rows(_ v: [String: JSONValue], _ key: String, order: [String: JSONValue], owed: Double) {
+        let name = str(v["name"]) ?? "?"
+        let today = str(v["today"]) ?? ""
+        for p in arr(v[key]).map({ obj($0) }) {
+            let id = p["id"] ?? .null
+            let cover = obj(p["cover"])
+            var c = order
+            let refused = R.cover(&c, rowId: id, today: today)
+            #expect(same(refused.map(JSONValue.string), cover["reason"]), "\(name) \(key) \(id): cover")
+            if refused == nil {
+                let row = arr(c["instalments"]).first { obj($0)["id"] == id }
+                #expect(row == cover["row"], "\(name) \(key) \(id): covered row")
+            }
+
+            let record = obj(p["record"])
+            let got = R.rowPayment(order, rowId: id, owedNow: owed)
+            if record["ok"] == .bool(true) {
+                guard case .pay(let pay, let total) = got else {
+                    Issue.record("\(name) \(key) \(id): refused \(got), the rule recorded")
+                    continue
                 }
+                #expect(pay == num(record["pay"]), "\(name) \(key) \(id): pay")
+                #expect(total == num(record["paidAmountAfter"]), "\(name) \(key) \(id): total")
+                // What recordPayment leaves (its own vectors cover it): the
+                // total and the day; then the row is stamped.
+                var after = order
+                after["paidAmount"] = .number(total)
+                after["paidAt"] = record["orderPaidAt"] ?? .null
+                R.stamp(&after, rowId: id, method: "mada", paidAt: today)
+                let row = arr(after["instalments"]).first { obj($0)["id"] == id }
+                #expect(row == record["row"], "\(name) \(key) \(id): stamped row")
+            } else if record["stage"] == .string("prep") {
+                #expect(got == .refused(str(record["reason"]) ?? "?"), "\(name) \(key) \(id): \(got)")
+            } else {
+                // recordPayment refused it: the plan's part let it through to the payment.
+                if case .refused(let r) = got { Issue.record("\(name) \(key) \(id): refused \(r) before the payment") }
             }
         }
     }

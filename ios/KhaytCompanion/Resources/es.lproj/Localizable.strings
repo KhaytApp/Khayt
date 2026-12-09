@@ -2083,3 +2083,5 @@
 "plan.locked" = "Pagado, bloqueado";
 "plan.line" = "{paid} de {total} pagados · próximo {amount} el {date}";
 "plan.line_done" = "{paid} de {total} pagados";
+"ppd.no_base_q" = "Este plan se hizo antes de que Khayt guardara su punto de partida. ¿Fijarlo en {amount} (lo pagado menos los pagos pagados) y seguir?";
+"ppd.no_base_ok" = "Fijar y seguir";
