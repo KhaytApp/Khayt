@@ -1,0 +1,28 @@
+{
+  "_about": "Money fuzz r1 (Dec 9): Record payment's box is paid + ALL kept money (lib/order-payment.js recordPayment, overpaidWrites + refuseOverCap). A save at or below the bill records paid = box − the kept money that is NOT the sheet's own (portal, BNPL, price cut), never the whole box. Each story: the job, the box saved, and paid and kept after. test/kept-money-once.test.js runs them; the Mac runs the same lib, so a port of the keep-excess sheet answers the same.",
+  "settings": { "currency": "SAR" },
+  "today": "2026-12-09",
+  "stories": [
+    {
+      "name": "portal excess 50 on a paid 1000 job, price raised to 1200, Save untouched (box 1050)",
+      "job": { "id": "A", "status": "completed", "date": "2026-11-01", "price": 1200, "paidAmount": 1000, "paidGross": true, "paidAt": "2026-11-01", "paymentMethod": "cash",
+        "overpaid": { "receipts": [{ "key": "portal:pay_1", "at": "2026-11-20", "amount": 50, "method": "portal" }], "refunds": [] } },
+      "save": { "amount": 1050, "method": "cash", "paidAt": "2026-11-01", "key": "manual:s:1050" },
+      "after": { "paid": 1000, "kept": 50 }
+    },
+    {
+      "name": "price cut to 900 kept 100 as owed back, price back to 1000, Save untouched (box 1000)",
+      "job": { "id": "B", "status": "completed", "date": "2026-11-01", "price": 1000, "paidAmount": 900, "paidGross": true, "paidAt": "2026-11-01", "paymentMethod": "cash",
+        "overpaid": { "receipts": [{ "key": "pricecut:manual:s1:1000", "at": "2026-12-08", "amount": 100, "method": "cash" }], "refunds": [] } },
+      "save": { "amount": 1000, "method": "cash", "paidAt": "2026-11-01", "key": "manual:s2:1000" },
+      "after": { "paid": 900, "kept": 100 }
+    },
+    {
+      "name": "a real new payment through the same box: portal 50 kept, bill 1200, 1150 typed (100 more paid)",
+      "job": { "id": "C", "status": "completed", "date": "2026-11-01", "price": 1200, "paidAmount": 1000, "paidGross": true, "paidAt": "2026-11-01", "paymentMethod": "cash",
+        "overpaid": { "receipts": [{ "key": "portal:pay_1", "at": "2026-11-20", "amount": 50, "method": "portal" }], "refunds": [] } },
+      "save": { "amount": 1150, "method": "cash", "paidAt": "2026-12-09", "key": "manual:s:1150" },
+      "after": { "paid": 1100, "kept": 50 }
+    }
+  ]
+}

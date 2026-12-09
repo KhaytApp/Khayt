@@ -1,0 +1,1 @@
+- Fixed: when a job held money kept for the customer from an online payment, Tabby/Tamara or a price cut, and its price was raised, saving Record payment without changing it counted that money twice: once as paid and again as owed back. Each payment now counts once.

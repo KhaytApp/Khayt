@@ -364,7 +364,15 @@
         } else {
           // At the cap or below: recorded to the currency's unit and never above the cap (N3: 800.004 on
           // a cap of 800 is 800). The sheet's own kept money goes with it.
-          const amt = Math.min(toUnit(T), cap);
+          // THE BOX HOLDS ALL KEPT MONEY, AND ONLY THE SHEET'S OWN IS TAKEN BACK (money fuzz r1, Dec 9): what
+          // is kept for the portal, BNPL or a price cut stays kept, so it is not paid as well. Written whole,
+          // a re-save after a price raise counted it twice (paid 1000 + kept 50 opened at 1050, raised to
+          // 1200, saved untouched: paid 1050 AND 50 owed back).
+          // Only while the job still OWED (paid short of the cap, a price raised or a part payment): then
+          // the box mixes paid with kept money that is not part of the bill. A job paid to the bill keeps the
+          // cap rule (typing the cap or below is the payment: #3097 case 49).
+          const owedBefore = paidBefore < cap - half;
+          const amt = Math.min(toUnit(Math.max(0, T - (owedBefore ? portalKept : 0))), cap);
           if (keptMine > 0) {
             if (owedNow2() + half < keptMine) return moved();
             takeBackManual(order, 'taken_back', correctionDay(c));
