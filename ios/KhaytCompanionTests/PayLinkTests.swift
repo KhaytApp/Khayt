@@ -15,6 +15,24 @@ final class PayLinkTests: XCTestCase {
         XCTAssertEqual(KhaytAPIClient.payLinkWords(status: 500, reason: "", error: "boom"), L10n.tr("paylink.failed"))
     }
 
+    /// #2855 review: a 401 leads to Sign in again, never "Try again"; a
+    /// cloud address the phone can't reach reads in the phone's words.
+    func testASignInTheCloudNoLongerTakesAsksToSignInAgain() {
+        let gone = KhaytAPIClient.payLinkError(status: 401, reason: "", error: "")
+        XCTAssertTrue(gone is KhaytAPIClient.PayLinkSignInAgain)
+        XCTAssertEqual(KhaytAPIClient.say(gone), L10n.tr("cloud.signed_out"))
+        XCTAssertFalse(KhaytAPIClient.payLinkError(status: 403, reason: "role", error: "") is KhaytAPIClient.PayLinkSignInAgain)
+        XCTAssertEqual(KhaytAPIClient.say(KhaytAPIClient.payLinkError(status: 500, reason: "", error: "boom")),
+                       KhaytAPIClient.say(KhaytAPIError.server(L10n.tr("paylink.failed"))))
+    }
+
+    /// #2855 review: a saved session with no role is read only, never the owner.
+    func testASessionWithNoRoleIsReadOnly() {
+        XCTAssertEqual(CloudSession.unknownRole, "viewer")
+        XCTAssertNotEqual(CloudSession.unknownRole, "owner")
+        XCTAssertNotEqual(CloudSession.unknownRole, "manager")
+    }
+
     func testTheWordsAreInEveryLanguage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])

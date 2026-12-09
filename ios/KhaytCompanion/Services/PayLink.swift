@@ -27,8 +27,20 @@ extension KhaytAPIClient {
         do {
             return try await body(connection, cloud.token, { try await CloudReader.session.data(for: $0) })
         } catch let refusal as CloudPayLink.Refusal {
-            throw KhaytAPIError.server(Self.payLinkWords(status: refusal.status, reason: refusal.reason, error: refusal.error))
+            throw Self.payLinkError(status: refusal.status, reason: refusal.reason, error: refusal.error)
         }
+    }
+
+    /// The cloud no longer takes this phone's sign-in (401): signed out from
+    /// the shop's device list, most likely. "Try again" would never work, so
+    /// the page offers Sign in again (#2855 review).
+    struct PayLinkSignInAgain: LocalizedError, Equatable {
+        var errorDescription: String? { L10n.tr("cloud.signed_out") }
+    }
+
+    nonisolated static func payLinkError(status: Int, reason: String, error: String) -> Error {
+        if status == 401 { return PayLinkSignInAgain() }
+        return KhaytAPIError.server(payLinkWords(status: status, reason: reason, error: error))
     }
 
     /// The cloud's own sentence for a link it will not take; a role refusal

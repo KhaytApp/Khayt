@@ -17,6 +17,7 @@ struct SettingsPayLinkPage: View {
     @State private var note: String?
     @State private var confirmRemove = false
     @State private var signingIn = false
+    @State private var needsSignIn = false
 
     private var access: KhaytAPIClient.PayLinkAccess { api.payLinkAccess }
     private var mayWrite: Bool { access == .canEdit }
@@ -58,6 +59,14 @@ struct SettingsPayLinkPage: View {
                 SettingsPieces.foot(L10n.tr("paylink.note"))
                 if !mayWrite, loaded { SettingsPieces.foot(L10n.tr("paylink.role")) }
                 if let problem { V2Note(text: problem, tone: KhaytDesign.late).padding(.top, 8) }
+                if needsSignIn {
+                    Button { signingIn = true } label: {
+                        Text(L10n.tr("cloud.sign_in_again")).font(.khayt(15, .semibold, relativeTo: .body))
+                            .foregroundStyle(KhaytDesign.brand)
+                            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
                 else if let note { V2Note(text: note).padding(.top, 8) }
                 if mayWrite {
                     V2PrimaryButton(title: L10n.tr("paylink.save"), busy: busy,
@@ -83,6 +92,13 @@ struct SettingsPayLinkPage: View {
         .task(id: access) { await load() }
     }
 
+    /// In the phone's words (`say`), and Sign in again when the cloud no
+    /// longer takes this sign-in.
+    private func failed(_ error: Error) {
+        problem = KhaytAPIClient.say(error)
+        needsSignIn = error is KhaytAPIClient.PayLinkSignInAgain
+    }
+
     private func adopt(_ link: CloudPayLink.Link?) {
         saved = link
         url = link?.url ?? ""
@@ -92,19 +108,19 @@ struct SettingsPayLinkPage: View {
     private func load() async {
         defer { loaded = true }
         guard access != .signedOut else { return }
-        do { adopt(try await api.payLink()); problem = nil } catch { problem = error.localizedDescription }
+        do { adopt(try await api.payLink()); problem = nil; needsSignIn = false } catch { failed(error) }
     }
 
     private func save() async {
         guard !busy else { return }
         busy = true; defer { busy = false }
-        problem = nil; note = nil
+        problem = nil; note = nil; needsSignIn = false
         do {
             adopt(try await api.savePayLink(url: trimmedURL, label: label))
             note = L10n.tr("paylink.saved")
             CompanionHaptics.success()
         } catch {
-            problem = error.localizedDescription
+            failed(error)
             CompanionHaptics.warning()
         }
     }
@@ -112,13 +128,13 @@ struct SettingsPayLinkPage: View {
     private func remove() async {
         guard !busy else { return }
         busy = true; defer { busy = false }
-        problem = nil; note = nil
+        problem = nil; note = nil; needsSignIn = false
         do {
             try await api.removePayLink()
             adopt(nil)
             note = L10n.tr("paylink.removed")
         } catch {
-            problem = error.localizedDescription
+            failed(error)
         }
     }
 }
