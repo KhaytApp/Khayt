@@ -1880,6 +1880,8 @@
   "cl.stmt_line_credit": "Avoir",
   "cl.stmt_line_payment": "Paiement",
   "cl.stmt_line_payment_combined": "Paiement (paiements regroupés)",
+  "cl.stmt_line_payment_cleared": "Paiement annulé",
+  "cl.stmt_line_payment_lowered": "Paiement réduit",
   "cl.stmt_line_owed_back": "Payé avant l'annulation : à rembourser au client",
   "cl.stmt_line_carry": "Reporté depuis {ref}",
   "cl.stmt_line_void": "Facture annulée",

@@ -49,7 +49,8 @@ test('the desktop passes settings to cash flow, caps the payment form by cashDue
   const e = fs.readFileSync(path.join(__dirname, '..', 'lib', 'order-edit.js'), 'utf8');
   const rt = e.slice(e.indexOf('function repriceTerms'));
   assert.match(rt, /Money\.orderGrossRaw\(order, settingsCtx\)/);
-  assert.match(rt, /if \(\(order\.paidAmount \|\| 0\) > billed\) order\.paidAmount = billed;/);
+  // Capped at the bill, and logged as a lowering since #3108 phase 2 (lowerPaid).
+  assert.match(rt, /if \(\(order\.paidAmount \|\| 0\) > billed\) \{\s*if \(Pay && typeof Pay\.lowerPaid === 'function'\) Pay\.lowerPaid\(order, billed, ctx, 'price_cut'\);\s*else order\.paidAmount = billed;/);
   assert.match(rt, /order\.paymentStatus = Pay\.statusOf\(order, settingsCtx\)/);
   assert.doesNotMatch(f, /draft\.paidAmount = Math\.min\(Math\.max\(0, rawVal\), \+order\.price \|\| 0\)/);
 });

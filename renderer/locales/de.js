@@ -1880,6 +1880,8 @@
   "cl.stmt_line_credit": "Gutschrift",
   "cl.stmt_line_payment": "Zahlung",
   "cl.stmt_line_payment_combined": "Zahlung (Zahlungen zusammengefasst)",
+  "cl.stmt_line_payment_cleared": "Zahlung zurückgesetzt",
+  "cl.stmt_line_payment_lowered": "Zahlung verringert",
   "cl.stmt_line_owed_back": "Vor der Stornierung bezahlt: an den Kunden zurückzuzahlen",
   "cl.stmt_line_carry": "Übertragen von {ref}",
   "cl.stmt_line_void": "Rechnung storniert",

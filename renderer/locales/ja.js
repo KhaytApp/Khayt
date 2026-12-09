@@ -1880,6 +1880,8 @@
   "cl.stmt_line_credit": "クレジットノート",
   "cl.stmt_line_payment": "支払い",
   "cl.stmt_line_payment_combined": "支払い（複数の支払いを合算）",
+  "cl.stmt_line_payment_cleared": "支払いを取り消し",
+  "cl.stmt_line_payment_lowered": "支払いを減額",
   "cl.stmt_line_owed_back": "取り消し前の支払い: お客様へ返金予定",
   "cl.stmt_line_carry": "{ref} から移動",
   "cl.stmt_line_void": "請求書の取り消し",

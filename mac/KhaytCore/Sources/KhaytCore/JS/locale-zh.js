@@ -1880,6 +1880,8 @@
   "cl.stmt_line_credit": "贷记单",
   "cl.stmt_line_payment": "付款",
   "cl.stmt_line_payment_combined": "付款（多笔合并）",
+  "cl.stmt_line_payment_cleared": "付款已清除",
+  "cl.stmt_line_payment_lowered": "付款已减少",
   "cl.stmt_line_owed_back": "作废前已付：应退还给客户",
   "cl.stmt_line_carry": "从 {ref} 转入",
   "cl.stmt_line_void": "发票已作废",

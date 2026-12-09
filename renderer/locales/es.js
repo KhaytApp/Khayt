@@ -1880,6 +1880,8 @@
   "cl.stmt_line_credit": "Nota de crédito",
   "cl.stmt_line_payment": "Pago",
   "cl.stmt_line_payment_combined": "Pago (pagos combinados)",
+  "cl.stmt_line_payment_cleared": "Pago anulado",
+  "cl.stmt_line_payment_lowered": "Pago reducido",
   "cl.stmt_line_owed_back": "Pagado antes de anular: se debe devolver al cliente",
   "cl.stmt_line_carry": "Trasladado desde {ref}",
   "cl.stmt_line_void": "Factura anulada",
