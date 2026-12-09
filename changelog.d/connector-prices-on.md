@@ -1,0 +1,1 @@
+- The OrcaSlicer plugin can now show your shop's price. Turn on "Show prices in OrcaSlicer" in Connected apps, then choose for each paired slicer whether it sees the price or the price and cost. Both stay off until you turn them on. The price says whether it includes your tax.

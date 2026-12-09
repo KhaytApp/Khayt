@@ -94,6 +94,11 @@
         "total": 76.22,
         "rounded": false,
         "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 58.6299,
           "total": 58.63
@@ -136,6 +141,11 @@
         "total": 516.49,
         "rounded": false,
         "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 39.7299,
           "total": 397.3
@@ -178,6 +188,11 @@
         "total": 151.39,
         "rounded": false,
         "basis": "assumed",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 116.4562,
           "total": 116.46
@@ -226,6 +241,11 @@
         "total": 75.14,
         "rounded": false,
         "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 57.7983,
           "total": 57.8
@@ -341,6 +361,11 @@
         "total": 60.12,
         "rounded": false,
         "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 46.2483,
           "total": 46.25
@@ -521,6 +546,11 @@
         "total": 80,
         "rounded": true,
         "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 58.6299,
           "total": 58.63
@@ -568,6 +598,11 @@
         "total": 114.96,
         "rounded": false,
         "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 88.4299,
           "total": 88.43
@@ -676,6 +711,11 @@
         "total": 0.01,
         "rounded": false,
         "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
         "cost": {
           "unit": 0.0039,
           "total": 0
@@ -683,6 +723,125 @@
         "margin": {
           "pct": 61.28,
           "amount": 0.01
+        }
+      }
+    },
+    {
+      "why": "the first case in a shop with VAT 15% INCLUDED in its prices (enableVat, vatRate 15): the price is the same; tax says incl. VAT 15%",
+      "facts": {
+        "v": 1,
+        "qty": 1,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "ctx": {
+        "settings": {
+          "enableVat": true,
+          "vatRate": 15
+        }
+      },
+      "want": {
+        "currency": "SAR",
+        "qty": 1,
+        "unit": 76.22,
+        "total": 76.22,
+        "rounded": false,
+        "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 15,
+          "included": true
+        },
+        "cost": {
+          "unit": 58.6299,
+          "total": 58.63
+        },
+        "margin": {
+          "pct": 23.08,
+          "pctOnCost": 30,
+          "amount": 17.59
+        }
+      }
+    },
+    {
+      "why": "the first case in a shop whose tax is ON TOP (tax.mode exclusive, GST 5% + a compound 10%): percent is both together, 15.5; included is false",
+      "facts": {
+        "v": 1,
+        "qty": 1,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "ctx": {
+        "settings": {
+          "tax": {
+            "name": "GST",
+            "mode": "exclusive",
+            "rates": [
+              {
+                "id": "g",
+                "label": "GST",
+                "percent": 5
+              },
+              {
+                "id": "p",
+                "label": "PST",
+                "percent": 10,
+                "compound": true
+              }
+            ]
+          }
+        }
+      },
+      "want": {
+        "currency": "SAR",
+        "qty": 1,
+        "unit": 76.22,
+        "total": 76.22,
+        "rounded": false,
+        "basis": "measured",
+        "tax": {
+          "name": "GST",
+          "percent": 15.5,
+          "included": false
+        },
+        "cost": {
+          "unit": 58.6299,
+          "total": 58.63
+        },
+        "margin": {
+          "pct": 23.08,
+          "pctOnCost": 30,
+          "amount": 17.59
         }
       }
     }

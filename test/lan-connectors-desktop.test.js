@@ -527,26 +527,28 @@ test('POST /api/connectors/price: off by the switch or the grant; an allow-list 
     return opened(dev, 'POST', p, r);
   };
   assert.deepEqual(await ask(), { prices: 'off' }, 'the switch is off by default');
+  assert.equal((await ipc('hub:connector-prices-state')).on, false, 'shipped is not switched on');
   store.settings.operatorLockEnabled = false;
-  // NOT SHIPPED (Dec 1): the switch cannot be turned on, and a switch left on by an earlier
-  // beta prices nothing, grant or not, and the state says off.
+  // THE KILL SWITCH (KHAYT_CONNECTOR_PRICES=0): the switch cannot be turned on, and one left on
+  // prices nothing, grant or not, and the state says off.
+  process.env.KHAYT_CONNECTOR_PRICES = '0';
+  t.after(() => { delete process.env.KHAYT_CONNECTOR_PRICES; });
   assert.deepEqual(await ipc('hub:connector-prices-set', { on: true }), { ok: false, error: 'not_shipped' });
   connectorLocal.setPrices(true);
   assert.equal((await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: 'cost' })).ok, true);
-  assert.deepEqual(await ask(), { prices: 'off' }, 'an earlier beta\'s switch prices nothing');
+  assert.deepEqual(await ask(), { prices: 'off' }, 'killed: a switch left on prices nothing');
   assert.equal((await ipc('hub:connector-prices-state')).on, false);
   assert.deepEqual((await signed(dev, 'GET', '/api/connectors/self')).json.scopes, ['slices:send', 'queue:read'], 'no price scope');
   connectorLocal.setPrices(false);
   await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: null });
-  // Shipped (v1.1): the route as it will be.
-  process.env.KHAYT_CONNECTOR_PRICES = '1';
-  t.after(() => { delete process.env.KHAYT_CONNECTOR_PRICES; });
+  // SHIPPED (Orca #7, Dec 9): the default.
+  delete process.env.KHAYT_CONNECTOR_PRICES;
   assert.equal((await ipc('hub:connector-prices-set', { on: true })).on, true);
   assert.deepEqual(await ask(), { prices: 'off' }, 'on, but this device has no grant');
   assert.equal((await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: 'price' })).ok, true);
   const priced = ConnectorPrice.priceSlice(facts, { settings: store.settings, inventory: store.inventory, printers: store.printers, overheadPerHour: store.overheadPerHour });
   const price = await ask();
-  assert.deepEqual(Object.keys(price).sort(), ['basis', 'currency', 'prices', 'qty', 'rounded', 'total', 'unit', ...(priced.round ? ['round'] : [])].sort());
+  assert.deepEqual(Object.keys(price).sort(), ['basis', 'currency', 'prices', 'qty', 'rounded', 'tax', 'total', 'unit', ...(priced.round ? ['round'] : [])].sort());
   assert.equal(price.total, priced.total);
   assert.equal(price.cost, undefined, 'a price device never sees the cost');
   assert.deepEqual((await signed(dev, 'GET', '/api/connectors/self')).json.scopes, ['slices:send', 'queue:read', 'price:read']);
