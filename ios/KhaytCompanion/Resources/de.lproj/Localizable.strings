@@ -2063,6 +2063,41 @@
 "pav.refund_method" = "Erstattet per";
 "pav.refund_save" = "Erstattung erfassen";
 
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Zahlungsplan";
+"ppd.due" = "fällig {date}";
+"ppd.amount" = "Betrag";
+"ppd.due_date" = "Fälligkeitsdatum";
+"ppd.method" = "Bezahlt per";
+"ppd.date" = "Bezahlt am";
+"ppd.paid_recorded" = "Bezahlt {date} · {method}";
+"ppd.paid_legacy" = "Als bezahlt markiert {date} (keine Zahlung erfasst)";
+"ppd.not_paid" = "Noch nicht bezahlt";
+"ppd.record" = "Zahlung erfassen";
+"ppd.record_title" = "{amount} erfassen";
+"ppd.record_hint" = "Erfasst die Zahlung am Auftrag wie „Zahlung erfassen“ und markiert diese Zeile als bezahlt.";
+"ppd.empty" = "Noch keine Zahlungen geplant.";
+"ppd.adds_up" = "Die offenen Zahlungen ergeben {open}; offen sind {owed}.";
+"ppd.monthly" = "Drei Monatszahlungen";
+"ppd.add" = "Zahlung hinzufügen";
+"ppd.left" = "Noch einzuziehen";
+"ppd.reopened" = "War gedeckt, aber das Geld dahinter wurde korrigiert, daher wieder offen";
+"ppd.covered" = "Mit bereits erfasstem Geld bezahlt";
+"ppd.cover" = "Durch erfasste Zahlung gedeckt";
+"ppd.outside" = "{amount} wurden außerhalb des Plans erfasst und decken die ältesten Zahlungen zuerst.";
+"inst.replace_q" = "Aktuelle Raten ersetzen?";
+"inst.note" = "Notiz";
+"plan.menu" = "Zahlungsplan…";
+"plan.owed_line" = "{job} · {owed} offen";
+"plan.payments" = "Zahlungen";
+"plan.too_much" = "Zu viel";
+"plan.trim" = "Auf den offenen Betrag kürzen";
+"plan.edit" = "Bearbeiten";
+"plan.locked" = "Bezahlt, gesperrt";
+"plan.line" = "{paid} von {total} bezahlt · nächste {amount} am {date}";
+"plan.line_done" = "{paid} von {total} bezahlt";
+"ppd.no_base_q" = "Dieser Plan entstand, bevor Khayt seinen Startpunkt speicherte. Auf {amount} setzen (Bezahltes abzüglich bezahlter Raten) und fortfahren?";
+"ppd.no_base_ok" = "Setzen und fortfahren";
 /* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
 "paylink.role" = "Nur der Inhaber oder ein Manager kann den Zahlungslink ändern.";
 "paylink.remove_q" = "Zahlungslink entfernen?";

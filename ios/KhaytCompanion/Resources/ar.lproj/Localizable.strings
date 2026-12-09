@@ -2063,6 +2063,41 @@
 "pav.refund_method" = "طريقة الاسترداد";
 "pav.refund_save" = "تسجيل الاسترداد";
 
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "خطة الدفع";
+"ppd.due" = "تستحق {date}";
+"ppd.amount" = "المبلغ";
+"ppd.due_date" = "تاريخ الاستحقاق";
+"ppd.method" = "طريقة الدفع";
+"ppd.date" = "تاريخ الدفع";
+"ppd.paid_recorded" = "دُفعت {date} · {method}";
+"ppd.paid_legacy" = "عُلّمت مدفوعة {date} (لا دفعة مسجّلة)";
+"ppd.not_paid" = "لم تُدفع بعد";
+"ppd.record" = "تسجيل دفعة";
+"ppd.record_title" = "تسجيل {amount}";
+"ppd.record_hint" = "تُسجَّل الدفعة على الطلب كما في «تسجيل دفعة»، ويُعلَّم هذا الصف مدفوعًا.";
+"ppd.empty" = "لا دفعات مخطط لها بعد.";
+"ppd.adds_up" = "الدفعات غير المدفوعة مجموعها {open}؛ والمستحق {owed}.";
+"ppd.monthly" = "ثلاث دفعات شهرية";
+"ppd.add" = "إضافة دفعة";
+"ppd.left" = "المتبقي للتحصيل";
+"ppd.reopened" = "كانت مغطاة، لكن المال وراءها صُحّح، فعادت مستحقة";
+"ppd.covered" = "مدفوعة بمال مسجّل على الطلب";
+"ppd.cover" = "مغطاة بدفعة مسجّلة";
+"ppd.outside" = "سُجّل {amount} خارج الخطة؛ ويسدد أقدم الدفعات أولًا.";
+"inst.replace_q" = "استبدال الأقساط الحالية؟";
+"inst.note" = "ملاحظة";
+"plan.menu" = "خطة الدفع…";
+"plan.owed_line" = "{job} · المستحق {owed}";
+"plan.payments" = "الدفعات";
+"plan.too_much" = "أكثر من المستحق";
+"plan.trim" = "قلّصها إلى المستحق";
+"plan.edit" = "تعديل";
+"plan.locked" = "مدفوعة ومقفلة";
+"plan.line" = "دُفعت {paid} من {total} · التالية {amount} في {date}";
+"plan.line_done" = "دُفعت {paid} من {total}";
+"ppd.no_base_q" = "أُنشئت هذه الخطة قبل أن يحفظ خيط نقطة بدايتها. هل تضبطها على {amount} (المدفوع ناقص الدفعات المدفوعة) وتتابع؟";
+"ppd.no_base_ok" = "اضبط وتابع";
 /* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
 "paylink.role" = "لا يغيّر رابط الدفع إلا المالك أو المدير.";
 "paylink.remove_q" = "إزالة رابط الدفع؟";
