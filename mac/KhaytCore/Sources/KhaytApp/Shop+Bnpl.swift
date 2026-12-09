@@ -260,24 +260,13 @@ extension Shop {
             let moved = !unapplied && done.repeat != true
             // The same question `recordPayment` asks before keeping money —
             // only when money moved: a held link sends nothing.
-            if moved {
-                let reaches = (try? await engine.paymentOutbound(
-                    order: done.order, settings: settings, clients: clients)) ?? []
-                let cannotSend = await Self.channelsThisAppCannotSend(reaches, settings: settings, engine: engine)
-                if !cannotSend.isEmpty {
-                    throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend))
-                }
-            }
             // The provider has the customer's money: RECEIVED. On an invoice
             // voided since the link was made it is recorded and flagged, never
             // refused (#2960) — refusing would drop money already taken.
             afterVoid = done.paidAfterVoid == true
             try Self.throwIfRefused(done, words: self.words, settings: settings)
-            if moved { owed = await Self.bnplWebhooks(done, settings: settings, clients: clients, engine: engine) }
             if moved {
-                mail = await Self.paymentEmail(
-                    after: done, settings: settings, clients: clients, engine: engine,
-                    statusLabel: self.words.callIt("mac.payment_received_label"))
+                (owed, mail) = try await self.bnplMoneyEffects(done, settings: settings, clients: clients, engine: engine)
             }
             return OneOrderEdit(order: done.order)
         }
@@ -317,6 +306,7 @@ extension Shop {
         var overpaid = 0.0
         var currencyCode = currency
         var owed: [KhaytEngine.WebhookDelivery] = []
+        var mail: OrderEmail?
         let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.apply"),
                                           as: .person("invoicing", "edit")) { order, engine, root in
             let settings = Self.settings(root)
@@ -329,11 +319,14 @@ extension Shop {
             // still held, nothing changed. Gone: applied or dismissed already.
             guard out.outcome == "applied", let done = out.recorded else {
                 throw MoveRefused(sentence: self.words.callIt(
-                    out.outcome == "refused" ? "mac.bnpl_apply_refused" : "mac.bnpl_settled"))
+                    out.outcome == "refused" ? Self.bnplRefusalKey(out.recorded?.refused) : "mac.bnpl_settled"))
             }
+            // Applying moves money, as a confirmation does: the same question
+            // before keeping it, and the same receipt after (renderer/job-page.js
+            // settleUnapplied runs runPaymentEffects).
+            (owed, mail) = try await self.bnplMoneyEffects(done, settings: settings, clients: clients, engine: engine)
             overpaid = done.overpaid ?? 0
             if let c = done.currency, !c.isEmpty { currencyCode = c }
-            owed = await Self.bnplWebhooks(done, settings: settings, clients: clients, engine: engine)
             return OneOrderEdit(order: done.order)
         }
         guard wrote else { return }
@@ -341,8 +334,16 @@ extension Shop {
             ? words.callIt("pay.overpaid", ["amount": .string(Money.text(overpaid, currencyCode,
                                                                           digits: CurrencyDigits.minor(currencyCode)))])
             : words.callIt("bnpl.applied")]
+        if let mail { await post(mail) }
         if !owed.isEmpty { await fire(owed) }
         await republishPortalIfPublished(id)
+    }
+
+    /// The words for an Apply the rule refused, one per reason: `over_owed`
+    /// (more than the job owes, only without overpaidWrites) and `would_lower`
+    /// (recording it would lower what the job shows as paid).
+    nonisolated static func bnplRefusalKey(_ reason: String?) -> String {
+        reason == "over_owed" ? "mac.bnpl_apply_over_owed" : "mac.bnpl_apply_refused"
     }
 
     /// "It was the same payment": the held link is marked and NO money moves
@@ -358,6 +359,22 @@ extension Shop {
             return OneOrderEdit(order: out, republish: false)
         }
         if wrote { moveNotices = [words.callIt("bnpl.dismissed")] }
+    }
+
+    /// What a pay-later payment that MOVED money owes the world outside the
+    /// book, for a confirmation and for Apply alike: refused first when a
+    /// channel it reaches cannot be sent from this app (`recordPayment`'s own
+    /// question), then the webhooks and the customer's receipt.
+    func bnplMoneyEffects(_ done: PaymentRecorded, settings: [String: JSONValue], clients: [JSONValue],
+                          engine: KhaytEngine) async throws -> ([KhaytEngine.WebhookDelivery], OrderEmail?) {
+        let reaches = (try? await engine.paymentOutbound(
+            order: done.order, settings: settings, clients: clients)) ?? []
+        let cannotSend = await Self.channelsThisAppCannotSend(reaches, settings: settings, engine: engine)
+        if !cannotSend.isEmpty { throw MoveRefused(sentence: words.outboundRefusal(cannotSend)) }
+        let owed = await Self.bnplWebhooks(done, settings: settings, clients: clients, engine: engine)
+        let mail = await Self.paymentEmail(after: done, settings: settings, clients: clients, engine: engine,
+                                           statusLabel: words.callIt("mac.payment_received_label"))
+        return (owed, mail)
     }
 
     /// The webhooks a recorded pay-later payment owes (a check that moved

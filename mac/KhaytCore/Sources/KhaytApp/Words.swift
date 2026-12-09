@@ -870,6 +870,8 @@ final class Words {
                               "ar": "لم يعد هذا الطلب في الدفتر."],
         "mac.bnpl_settled": ["en": "This payment was already settled, here or on another computer. Nothing changed.",
                  "ar": "سُوّيت هذه الدفعة من قبل، هنا أو على جهاز آخر. لم يتغيّر شيء."],
+        "mac.bnpl_apply_over_owed": ["en": "Not applied: it is more than this job owes. Nothing changed.",
+                 "ar": "لم تُطبَّق: المبلغ أكثر مما على هذا الطلب. لم يتغيّر شيء."],
         "mac.bnpl_apply_refused": ["en": "Not applied: it would lower what this job shows as paid. Nothing changed.",
                  "ar": "لم تُطبَّق: كانت ستُنقص المبلغ المدفوع لهذا الطلب. لم يتغيّر شيء."],
         "mac.filament_returned": ["en": "Put {weight}g back on the shelf — the job is no longer finished, so its filament is not used yet.",

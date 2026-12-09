@@ -11926,12 +11926,24 @@ public actor KhaytEngine {
     public func portalRecordPayment(items: JSONValue, pubToken: String, order: JSONValue,
                                     today: String, settings: [String: JSONValue],
                                     clients: [JSONValue], another: Bool = false,
-                                    orders: [JSONValue] = [], overpaidWrites: Bool = false) throws -> PortalPayment {
+                                    orders: [JSONValue] = [], overpaidWrites: Bool = false,
+                                    overpaidSameCurrency: Bool = false) throws -> PortalPayment {
         try runtime.call2("""
             (function () {
               var order = ARG2;
               var ctx = { today: ARG3, settings: ARG4 || {}, clients: ARG5 || [], another: ARG6 === true,
                           orders: ARG7 || [], overpaidWrites: ARG8 === true };
+              // ABOVE THE BILL, IN THE JOB'S OWN CURRENCY (#3160 review, Dev Hub
+              // option A): money paid above what the job owes is kept as owed
+              // back — but only where the payment names no currency or the job's
+              // own. A payment in ANOTHER currency keeps today's behaviour until
+              // the mismatch screens ship (#90) and the whole flag turns on.
+              if (!ctx.overpaidWrites && ARG9 === true) {
+                var it = (Array.isArray(ARG0) ? ARG0 : []).filter(function (x) { return x && String(x.token) === String(ARG1 || ''); })[0];
+                var said = it && it.payment && typeof it.payment.currency === 'string' ? it.payment.currency.trim().toUpperCase() : '';
+                var code = String(KhaytOrderMoney.orderCurrency(order, ctx) || '').toUpperCase();
+                ctx.overpaidWrites = !said || (code !== '' && said === code);
+              }
               var r = KhaytPortalOwner.recordPortalPayment(ARG0, ARG1, order, ctx);
               var webhookEffects = [];
               (r.effects || []).forEach(function (e) {
@@ -11949,7 +11961,7 @@ public actor KhaytEngine {
             })()
             """,
             [items, .string(pubToken), order, .string(today), .object(settings), .array(clients), .bool(another),
-             .array(orders), .bool(overpaidWrites)],
+             .array(orders), .bool(overpaidWrites), .bool(overpaidSameCurrency)],
             as: PortalPayment.self)
     }
 

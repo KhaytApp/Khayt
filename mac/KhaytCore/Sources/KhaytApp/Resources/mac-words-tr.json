@@ -1693,6 +1693,7 @@
  "mac.move_folder": "Şuraya taşı…",
  "mac.move_gone": "Bu iş artık defterde değil.",
  "mac.bnpl_settled": "Bu ödeme burada ya da başka bir bilgisayarda zaten sonuçlandırıldı. Hiçbir şey değişmedi.",
+ "mac.bnpl_apply_over_owed": "Uygulanmadı: bu işin borcundan fazla. Hiçbir şey değişmedi.",
  "mac.bnpl_apply_refused": "Uygulanmadı: bu işin ödenmiş tutarını düşürürdü. Hiçbir şey değişmedi.",
  "mac.move_group_into_itself": "“{name}” kendi içine taşınamaz.",
  "mac.move_groups_already": "{name} zaten orada.",

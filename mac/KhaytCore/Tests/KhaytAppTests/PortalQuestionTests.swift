@@ -88,16 +88,18 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("Another on a job that owes nothing: not added, the refund said, the job's log keeps it")
+    // Since the #3160 follow-ups (Dev Hub option A), a same-currency portal payment above the bill
+    // keeps the excess as owed back (order.overpaid) instead of leaving it off the book.
+    @Test("Another on a job that owes nothing: not added to paid, kept as owed back and said so, the job's log keeps it")
     @MainActor func answerAnotherSettled() async throws {
         try await withPerfBook(Self.portalBook(price: 300, paid: 300)) { shop, url in
             await shop.recordPortalDeposit("J1", items: Self.portalItems(), token: "tok1", quiet: true)
             let q = try #require(shop.portalQuestions.first)
             let said = await shop.answerPortalQuestion(q, another: true)
-            #expect(said == shop.words.callIt("portalq.another_settled", ["amount": .string(Money.text(300, "SAR")),
-                                                                         "provider": .string("Moyasar")]))
+            #expect(said == shop.words.callIt("portalq.overpaid_recorded", ["amount": .string(Money.text(300, "SAR"))]))
             let j = try Self.job(url)
             #expect(j["paidAmount"] == .number(300))
+            #expect(j["overpaid"] != nil, "the excess is not kept as owed back")
             let (_, root) = try StoreWriter.readBook(url)
             guard case .array(let log)? = root["auditLog"] else { Issue.record("no log"); return }
             let logged = log.contains { if case .object(let o) = $0, case .string(let d)? = o["detail"] { return d.contains("J1") && d.contains(Money.text(300, "SAR")) }; return false }
