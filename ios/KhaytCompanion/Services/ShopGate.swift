@@ -1,4 +1,5 @@
 import Foundation
+import KhaytCore
 
 /// What stops a sync still in flight from writing the shop back after Sign out
 /// (#3029 review, blocker 1).
@@ -23,13 +24,19 @@ import Foundation
 /// The session the cloud sync and the live channel use: nothing kept on the
 /// phone beside the book (no HTTP cache, no cookies), so Sign out has nothing
 /// of theirs to find (#3029 review). `URLSession.shared` kept both.
+///
+/// It carries the cloud's `Authorization: Bearer` (the sign-in's token), so a
+/// redirect is followed only to the same scheme, host and port, as
+/// `CloudReader.session` does (`SameHostRedirects`): a 30x pointing elsewhere
+/// comes back as the answer instead of taking the token with it (security
+/// review, Dec 9, LOW 4).
 enum ShopHTTP {
     static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
-        return URLSession(configuration: config)
+        return URLSession(configuration: config, delegate: SameHostRedirects(), delegateQueue: nil)
     }()
 }
 
