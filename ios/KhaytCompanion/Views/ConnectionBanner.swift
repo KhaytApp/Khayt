@@ -258,7 +258,7 @@ struct ConnectionBanner: View {
         VStack(alignment: .leading, spacing: 6) {
             notKeptStrip(text) { api.notSavedOnMac = nil }
             if !api.notSavedDetails.isEmpty {
-                Button(L10n.tr("expense.not_saved.copy")) { UIPasteboard.general.string = api.notSavedDetails }
+                Button(L10n.tr("expense.not_saved.copy")) { LocalPasteboard.copy(api.notSavedDetails) }
                     .font(.khayt(12, .semibold, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.brand)
                     .padding(.horizontal, KhaytDesign.pad)
