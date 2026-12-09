@@ -954,6 +954,8 @@
   "pay.below_kept_sub_portal": "Type {total} to keep it. Money that came in online above the bill is refunded or carried from the job page.",
   "pay.taken_back": "{amount} is no longer kept as owed back.",
   "pay.kept_line": "Includes {kept} kept as owed back.",
+  "pay.lowers_paid": "This lowers what's paid by {amount}. {kept} kept for the customer stays kept.",
+  "pay.lowers_paid_confirm": "Yes, lower paid by {amount}",
   "pay.kept_owed_back": "{amount} kept as owed back. Refund it or carry it to another job from the job page.",
   "pay.clear_owed_back_moved": "Part of what this job kept as owed back was already refunded or carried. Undo that first, then clear the payment.",
   "pay.overpaid": "{amount} came in above the bill. It's owed back to the customer: refund it, or carry it to another job.",

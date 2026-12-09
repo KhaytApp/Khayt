@@ -51,3 +51,26 @@ test('the sheet passes what it opened at, and the box always holds every kept re
   assert.match(src, /key: `\$\{sheetKey\}:\$\{draft\.paidAmount\}`,\s*opening,/);
   assert.doesNotMatch(src, /keptBack > 0 && \+order\.paidAmount > 0/, 'no longer only when something was paid');
 });
+
+test('#3187 review 2: an opening that is not a number is refused, never read as the figure rule', () => {
+  for (const bad of ['1050', NaN, Infinity, {}]) {
+    const o = { id: 'X', status: 'completed', date: '2026-11-01', price: 1200, paidAmount: 1000, paidGross: true, paidAt: '2026-11-01', paymentMethod: 'cash' };
+    const out = P.recordPayment(o, { amount: 1100, opening: bad, method: 'cash', paidAt: '2026-11-01', key: 'manual:b:1100' }, sheet([o]));
+    assert.equal(out.refused, 'bad_opening', String(bad));
+    assert.equal(o.paidAmount, 1000, 'nothing written');
+  }
+});
+
+test('#3187 review 1 + 3: the preflight reads the same delta, and a take-back reaching paid is confirmed first (source)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
+  assert.match(src, /const delta = unitR\(draft\.paidAmount - opening\);/);
+  assert.match(src, /const rest = delta > 0 \? unitR\(m\.paidBefore \+ delta - m\.cap\) : 0;/);
+  assert.match(src, /const lowers = live && !between && delta < 0 \? unitR\(-delta - mineHeld\) : 0;/);
+  assert.match(src, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower;/);
+  assert.match(src, /draft\.lowerConfirmed = false;   \/\/ and a lowering confirmed again/);
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const loc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', lang + '.js'), 'utf8');
+    assert.match(loc, /"pay\.lowers_paid": "[^"]*\{amount\}[^"]*\{kept\}/, lang);
+    assert.match(loc, /"pay\.lowers_paid_confirm": "[^"]*\{amount\}/, lang);
+  }
+});

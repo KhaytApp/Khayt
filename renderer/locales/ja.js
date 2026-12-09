@@ -954,6 +954,8 @@
   "pay.below_kept_sub_portal": "残す場合は {total} を入力してください。オンラインで請求額を超えて受け取った分は、注文ページから返金または振替します。",
   "pay.taken_back": "{amount} は返金待ちではなくなりました。",
   "pay.kept_line": "返金待ちの {kept} を含みます。",
+  "pay.lowers_paid": "支払済み額が{amount}減ります。お客様のために保管中の{kept}はそのまま保管されます。",
+  "pay.lowers_paid_confirm": "はい、支払済みを{amount}減らす",
   "pay.kept_owed_back": "{amount} を返金待ちとして残しました。注文ページから返金するか、別の注文に振り替えてください。",
   "pay.clear_owed_back_moved": "この注文の返金待ちの一部はすでに返金または振替済みです。先にそれを取り消してから、支払いを消去してください。",
   "pay.overpaid": "請求額を超えて {amount} を受け取りました。お客様への返金対象です。返金するか、別のジョブへ移してください。",

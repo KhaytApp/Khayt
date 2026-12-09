@@ -41,7 +41,7 @@ test('the desktop passes settings to cash flow, caps the payment form by cashDue
   assert.match(f, /KhaytOrderPayment\.manualCap\(order, \{ settings, clients, orders: printLog \}\)/);
   // Off while over the cap, between the cap and the kept total (#3097), and when the save would drop
   // money already paid (#3109: lib/order-payment.js paidAboveBill).
-  assert.match(f, /if \(save\) save\.disabled = over \|\| between \|\| !!cut;/);
+  assert.match(f, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower;/);
   // The re-price on a discount / shipping / extras edit is lib/order-edit.js
   // `repriceTerms` now (the Mac's editor runs it too); the desktop hands it
   // the settings, and the rule caps by the billed gross and re-reads status.

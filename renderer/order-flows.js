@@ -1447,19 +1447,25 @@ function openPaymentModal(orderId) {
     const m = P.manualCap(order, { settings, clients, orders: printLog });
     const half = 0.5 / Math.pow(10, payDigits);
     const live = !order.voidedAt && !order.creditedAt;
-    // Above the cap AND above what is kept: new money over the bill (the keep button).
-    // Above the cap but below cap + kept: refused (below_kept): lower to the cap, or keep the total.
-    const rest = Math.round((draft.paidAmount - m.cap - keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
-    const over = live && draft.paidAmount > m.cap + half && rest >= half;
-    // After a RAISE (paid short of the cap) the sheet's kept money shrinks to what is above the new cap,
-    // so a figure there is allowed (the lib's rule, #3097 re-review N4).
-    const shrinks = m.paidBefore < m.cap - half && keptMine > 0 && draft.paidAmount - m.cap - (keptBack - keptMine) > -half;
-    const between = live && draft.paidAmount > m.cap + half && rest <= -half && !shrinks;
+    // THE SAME DELTA AS THE SAVE (lib/order-payment.js recordPayment `opening`, #3187 review 1): the change
+    // from what the sheet opened at, never the figure alone.
+    const unitR = (v) => Math.round(v * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+    const delta = unitR(draft.paidAmount - opening);
+    const mineHeld = Math.min(keptMine, keptBack);   // the sheet's own kept money still held
+    // More than the bill takes: new money above it (the keep button) is the rest.
+    const rest = delta > 0 ? unitR(m.paidBefore + delta - m.cap) : 0;
+    const over = live && rest >= half;
+    // Less than can be taken back (the sheet's own kept money and paid): refused (below_kept).
+    const between = live && delta < 0 && -delta > unitR(mineHeld + m.paidBefore) + half;
+    // A take-back that reaches PAID (#3187 review 3): said, with its figure, and confirmed before Save. Typing
+    // the bill when the box also holds money kept for the customer lowers what is paid, never silently.
+    const lowers = live && !between && delta < 0 ? unitR(-delta - mineHeld) : 0;
+    const confirmLower = lowers >= half && draft.lowerConfirmed !== true;
     // A save that would drop money already paid (a price cut or a carry below what was paid, #3109): said
     // BEFORE Save, by the rule the save refuses with (lib/order-payment.js paidAboveBill), and Save off.
     const cut = live && P.paidAboveBill ? P.paidAboveBill(order, draft.paidAmount, { settings, clients, orders: printLog,
       refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft.keepExcess === true }) : null;
-    box.hidden = !(over || between || cut);
+    box.hidden = !(over || between || cut || lowers >= half);
     if (cut && !cut.plan) {
       // The price is now below what was paid (item 80, Turki's decision B; Figma 257:151): ASKED, not
       // refused. Nothing changes until the shop picks. Both buttons go through the sheet's own Save.
@@ -1491,6 +1497,11 @@ function openPaymentModal(orderId) {
         draft.keepExcess = true;
         if (save) { save.disabled = false; save.click(); }
       });
+    } else if (lowers >= half && !between) {
+      box.innerHTML = `<b>${escapeHtml(t('pay.lowers_paid', { amount: fmtPay(lowers), kept: fmtPay(unitR(keptBack - mineHeld)) }))}</b>`
+        + (draft.lowerConfirmed === true ? ''
+          : `<button type="button" class="btn small" id="_payLowerOk" style="margin-top:8px;align-self:flex-start;">${escapeHtml(t('pay.lowers_paid_confirm', { amount: fmtPay(lowers) }))}</button>`);
+      box.querySelector('#_payLowerOk')?.addEventListener('click', () => { draft.lowerConfirmed = true; showOver(modal); });
     } else if (between) {
       box.innerHTML = `<b>${escapeHtml(t('pay.below_kept_head', { kept: fmtPay(keptBack) }))}</b>`
         // Only the sheet's own kept money is taken back by lowering; money that came in online above the
@@ -1499,7 +1510,7 @@ function openPaymentModal(orderId) {
           ? t('pay.below_kept_sub', { total: fmtPay(m.cap + keptBack), cap: fmtPay(m.cap) })
           : t('pay.below_kept_sub_portal', { total: fmtPay(m.cap + keptBack) }))}</span>`;
     }
-    if (save) save.disabled = over || between || !!cut;
+    if (save) save.disabled = over || between || !!cut || confirmLower;
   }
   // ONE key for this sheet: saving it twice keeps the excess once (the lib dedupes on it).
   const sheetKey = 'manual:' + ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -1519,6 +1530,7 @@ function openPaymentModal(orderId) {
             draft.paidAmount = Math.max(0, rawVal);
             draft.keepExcess = false;   // a new figure is asked about again
             draft.priceCutChoice = null;
+            draft.lowerConfirmed = false;   // and a lowering confirmed again
             showOver(modal);
           } else {
             draft[input.dataset.f] = rawVal;

@@ -954,6 +954,8 @@
   "pay.below_kept_sub_portal": "Saisissez {total} pour le garder. L’argent reçu en ligne au-delà de la facture se rembourse ou se reporte depuis la page de la commande.",
   "pay.taken_back": "{amount} n’est plus gardé comme dû au client.",
   "pay.kept_line": "Comprend {kept} gardé comme dû au client.",
+  "pay.lowers_paid": "Cela réduit le montant payé de {amount}. {kept} conservé pour le client reste conservé.",
+  "pay.lowers_paid_confirm": "Oui, réduire le payé de {amount}",
   "pay.kept_owed_back": "{amount} gardé comme dû au client. Remboursez-le ou reportez-le sur une autre commande depuis sa page.",
   "pay.clear_owed_back_moved": "Une partie de ce que cette commande devait au client a déjà été remboursée ou reportée. Annulez cela d’abord, puis effacez le paiement.",
   "pay.overpaid": "{amount} est arrivé au-delà de la facture. C'est dû au client : remboursez-le ou reportez-le sur un autre travail.",
