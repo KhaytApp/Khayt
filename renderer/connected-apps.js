@@ -151,13 +151,12 @@ function grantHtml(c, pr) {
 }
 
 /**
- * "Show prices in OrcaSlicer" is not offered at the plugin's launch: Khayt for OrcaSlicer
- * v0.1.0 shows no prices (the Khayt tab's prices are v1.1), so the card, each slicer's grant
- * and the price lines in its scope are hidden, as on the Mac (Dev Hub, Dec 1). Main is
- * unchanged: POST /api/connectors/price prices nothing unless the switch is on AND that
- * slicer has a grant, and the switch is off unless a shop turned it on.
+ * "Show prices in OrcaSlicer" is offered (Orca #7, Dec 9): the card, each slicer's grant and the
+ * price lines in its scope. Off until the owner turns it on, and a slicer prices nothing until it
+ * is granted price or cost: POST /api/connectors/price prices nothing unless the switch is on AND
+ * that slicer has a grant (main decides; this only shows it).
  */
-const PRICES_IN_PLUGIN = false;
+const PRICES_IN_PLUGIN = true;
 
 function slicerRowHtml(c, ctx) {
   const name = c.name || tr('ca.unnamed');
