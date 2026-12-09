@@ -41,3 +41,10 @@ test('the intake pass treats a number that could not be written as a failed save
   // Not "made here": the hold is not renewed for a quote that does not exist.
   assert.match(src, /const madeHere = r && \(\(r\.ok && r\.drained === false\) \|\| \(!r\.ok && \(r\.code === 'write' \|\| r\.code === 'unconfirmed'\)\)\);/);
 });
+
+test('the automatic pass does not give up on a number that could not be written: the disk coming back takes it in', () => {
+  const src = read('renderer/quote-form-auto-import.js');
+  assert.match(src, /if \(!\(r && r\.code === 'number'\)\) state\.gaveUp\.add\(it\.id\);/);
+  const smoke = read('scripts/e2e-quote-embed-customers-smoke.mjs');
+  assert.match(smoke, /\(await quoteFormAutoImportPass\(\)\) === 1\), 'the disk back: the kept request comes in now'/);
+});

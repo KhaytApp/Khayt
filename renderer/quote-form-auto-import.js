@@ -102,7 +102,10 @@
         // next pass finds it gone, free or answered.
         if (r && (r.code === 'claimed' || r.code === 'gone' || r.code === 'claim-error')) continue;
         if (!r || !r.ok) {
-          state.gaveUp.add(it.id);
+          // A number that could not be written (a refusing disk, #3178): NOTHING was made, so it is
+          // said on the card but tried again on the next pass, not given up: the disk coming back
+          // takes the request in by itself. Every other refusal is given up until pressed by hand.
+          if (!(r && r.code === 'number')) state.gaveUp.add(it.id);
           const said = typeof global.intakeRefusalText === 'function' ? global.intakeRefusalText(r) : '';
           state.problems = state.problems.filter((x) => x.id !== it.id).concat([{ id: it.id, title: titleOf(it), said }]).slice(-3);
           continue;
