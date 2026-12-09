@@ -688,13 +688,15 @@
     const due = Math.max(0, numberOf(due0.gross) - numberOf(due0.credited) - numberOf(due0.giftCard) - carriedIn);
     const paid = numberOf(order.paidAmount);
     const unit = Math.pow(10, minorDigitsOf(order, c));
-    // Paid lands on the job's own places (half away from zero), and the remainder is the kept money, so
-    // the two add to exactly what came in (#3191 review 3: JPY 7705.5 + 3300.5 read as 11007 of 11006).
-    const due2 = Math.sign(due) * Math.round(Math.abs(due) * unit + 1e-9) / unit;
-    const excess = milli(paid - due2);
+    // The LOWERING is in whole units of the job's places (half away from zero), and paid less it is what
+    // stays paid, so the two add to exactly what came in and the payment log's row is one the journal
+    // takes (#3191 review 3: JPY 7705.5 + 3300.5 read as 11007 of 11006; re-review: a paid that already
+    // holds a fraction, 11005.5, gave a −3299.5 row that journal-rows rounds and then refuses).
+    const gap = paid - due;
+    const excess = Math.sign(gap) * Math.round(Math.abs(gap) * unit + 1e-9) / unit;
     if (!(excess >= 0.5 / unit)) return 0;
     const day = correctionDay(c);
-    lowerPaid(order, milli(due2), c, 'price_cut');
+    lowerPaid(order, milli(paid - excess), c, 'price_cut');
     addOverpaid(order, { key: String(key || 'credit'), at: day, amount: excess, method: order.paymentMethod || null });
     order.paymentStatus = statusOf(order, c);
     return excess;

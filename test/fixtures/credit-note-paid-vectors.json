@@ -1,5 +1,5 @@
 {
-  "about": "A CREDIT NOTE ON A PAID JOB (money fuzz r2, #3191). Written by scripts/write-credit-note-paid-vectors.js from lib/invoice-reversal.js, lib/order-payment.js, lib/journal-rows.js and lib/cash-flow.js; do not edit by hand. Each case is a story of steps (note, refund, void) on a small book; `after` is job A after each step: paid, keptIn (order.overpaid receipts) and keptKeys, keptRefunded, owedBack, creditedInFull, voided, and for the whole book the journal's A/R, Customer Credit and Cash / Bank, and the cash flow per month and in total (always the journal's cash). A note step with amount \"room\" credits what is left (creditRoom); `void` voids job A, or `job`; `carry` carries `amount` from the voided job `from` onto A. Notes are issued at <at>T09:00:00.000Z, with the case's settings (null: none), the book, the clients and the job's currency places (`digits`), as the desktop issues them.",
+  "about": "A CREDIT NOTE ON A PAID JOB (money fuzz r2, #3191). Written by scripts/write-credit-note-paid-vectors.js from lib/invoice-reversal.js, lib/order-payment.js, lib/journal-rows.js and lib/cash-flow.js; do not edit by hand. Each case is a story of steps (note, refund, void) on a small book; `after` is job A after each step: paid, keptIn (order.overpaid receipts) and keptKeys, keptRefunded, owedBack, creditedInFull, voided, and for the whole book the journal's A/R, Customer Credit and Cash / Bank, and the cash flow per month and in total (always the journal's cash, less a case's stated cashGap). A note step with amount \"room\" credits what is left (creditRoom); `void` voids job A, or `job`; `carry` carries `amount` from the voided job `from` onto A. Notes are issued at <at>T09:00:00.000Z, with the case's settings (null: none), the book, the clients and the job's currency places (`digits`), as the desktop issues them.",
   "vectors": [
     {
       "name": "below_paid",
@@ -748,6 +748,84 @@
             }
           ],
           "cashFlowTotal": 11006
+        }
+      ]
+    },
+    {
+      "name": "jpy_fraction_paid",
+      "about": "JPY on top, a paid that already holds a fraction (11005.5 from the sheet), a 3000 note: the lowering is whole yen (3300, one log row the journal takes), paid stays 7705.5, October is not restated and November nets to 0. The half yen between the journal (11006) and the cash flow (11005.5) is there with no note at all: a 0-place currency holding a fraction (fuzz class I5d, its own fix), stated as cashGap",
+      "cashGap": 0.5,
+      "settings": {
+        "currency": "JPY",
+        "shopName": "S",
+        "tax": {
+          "name": "Tax",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "t",
+              "label": "Tax",
+              "percent": 10
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 10005,
+          "paidAmount": 11005.5,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 11005.5,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "note",
+          "amount": 3000,
+          "at": "2026-11-10",
+          "id": "CN1"
+        }
+      ],
+      "after": [
+        {
+          "step": "note",
+          "ok": true,
+          "refused": null,
+          "paid": 7705.5,
+          "keptIn": 3300,
+          "keptKeys": [
+            "credit:CN1"
+          ],
+          "keptRefunded": 0,
+          "owedBack": 3300,
+          "creditedInFull": false,
+          "voided": false,
+          "ar": 0,
+          "customerCredit": -3300,
+          "journalCash": 11006,
+          "cashFlowByMonth": [
+            {
+              "month": "2026-10",
+              "net": 11005.5
+            },
+            {
+              "month": "2026-11",
+              "net": 0
+            }
+          ],
+          "cashFlowTotal": 11005.5
         }
       ]
     },

@@ -137,6 +137,9 @@ const CASES = [
   { name: 'jpy_on_top', about: 'JPY (0 places), 10% on top: 11006 received, a 3000.5 note: paid and kept land on whole yen and add to 11006',
     settings: JPY_ON_TOP, book: [logged(job({ price: 10005, paidAmount: 11006 }))], steps: [{ step: 'note', amount: 3000.5, at: '2026-11-10', id: 'CN1' }],
     expect: { journalCash: 11006, sumPaidKept: 11006, wholePaid: true } },
+  { name: 'jpy_fraction_paid', about: 'JPY on top, a paid that already holds a fraction (11005.5 from the sheet), a 3000 note: the lowering is whole yen (3300, one log row the journal takes), paid stays 7705.5, October is not restated and November nets to 0. The half yen between the journal (11006) and the cash flow (11005.5) is there with no note at all: a 0-place currency holding a fraction (fuzz class I5d, its own fix), stated as cashGap',
+    settings: JPY_ON_TOP, book: [logged(job({ price: 10005, paidAmount: 11005.5 }))], steps: [{ step: 'note', amount: 3000, at: '2026-11-10', id: 'CN1' }],
+    cashGap: 0.5, expect: { paid: 7705.5, keptIn: 3300, journalCash: 11006, cashFlowTotal: 11005.5 } },
   { name: 'customer_currency', about: 'a SAR shop, a customer billed in KWD (3 places): the job\'s places are the customer\'s, paid 69.875',
     clients: [{ id: 'c1', name: 'C', currency: 'KWD' }], book: [logged(job({ clientId: 'c1', price: 100.125, paidAmount: 100.125 }))],
     steps: [{ step: 'note', amount: 30.25, at: '2026-11-10', id: 'CN1' }],
@@ -165,15 +168,15 @@ function build() {
     }
     // The journal's cash always equals the cash flow's, and Customer Credit is what is owed back (whole book).
     for (const s of after) {
-      if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: cash flow ${s.cashFlowTotal} ≠ journal cash ${s.journalCash}`);
+      if (Math.abs(s.journalCash - s.cashFlowTotal - (c.cashGap || 0)) > 0.0005) throw new Error(`${c.name}: cash flow ${s.cashFlowTotal} ≠ journal cash ${s.journalCash}`);
     }
-    return { name: c.name, about: c.about, settings: c.settings === null ? null : (c.settings || SAR), clients: c.clients || [], book: c.book, steps: c.steps, after };
+    return { name: c.name, about: c.about, ...(c.cashGap ? { cashGap: c.cashGap } : {}), settings: c.settings === null ? null : (c.settings || SAR), clients: c.clients || [], book: c.book, steps: c.steps, after };
   });
   return {
     about: 'A CREDIT NOTE ON A PAID JOB (money fuzz r2, #3191). Written by scripts/write-credit-note-paid-vectors.js from lib/invoice-reversal.js, '
       + 'lib/order-payment.js, lib/journal-rows.js and lib/cash-flow.js; do not edit by hand. Each case is a story of steps (note, refund, void) on a small book; '
       + '`after` is job A after each step: paid, keptIn (order.overpaid receipts) and keptKeys, keptRefunded, owedBack, creditedInFull, voided, '
-      + 'and for the whole book the journal\'s A/R, Customer Credit and Cash / Bank, and the cash flow per month and in total (always the journal\'s cash). '
+      + 'and for the whole book the journal\'s A/R, Customer Credit and Cash / Bank, and the cash flow per month and in total (always the journal\'s cash, less a case\'s stated cashGap). '
       + 'A note step with amount "room" credits what is left (creditRoom); `void` voids job A, or `job`; `carry` carries `amount` from the voided job `from` onto A. '
       + 'Notes are issued at <at>T09:00:00.000Z, with the case\'s settings (null: none), the book, the clients and the job\'s currency places (`digits`), as the desktop issues them.',
     vectors,
