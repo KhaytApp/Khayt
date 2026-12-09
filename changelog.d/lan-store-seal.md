@@ -1,0 +1,1 @@
+- Security: A paired phone's signed request can no longer be answered a second time after Khayt restarts (the requests already answered are remembered across a restart). The shared rule for signed, encrypted copies of the shop's book sent to the phone is written down with test cases the Mac and the iPhone check against.
