@@ -1,0 +1,178 @@
+{
+  "about": "The cash flow in a CUSTOMER's currency (money fuzz r5; the Mac's #3188 CashFlowCustomerCurrencyTests). Written by scripts/write-cash-flow-customer-currency-vectors.js from lib/cash-flow.js (handed `clients`), lib/invoice-reversal.js and lib/journal-rows.js; do not edit by hand. Settings {\"currency\":\"SAR\",\"exchangeRates\":{\"KWD\":12.2}}, clients [{\"id\":\"c1\",\"name\":\"Kuwait customer\",\"currency\":\"KWD\"}]. Steps: void (voidInvoice at <at>T09:00Z), creditAll (a credit note for the whole room). `out`: the cash flow's months and total in the shop's currency (endMonth 2026-12, 6 months), and the journal's cash for the job in its own currency and converted; the total always equals the converted journal cash.",
+  "settings": {
+    "currency": "SAR",
+    "exchangeRates": {
+      "KWD": 12.2
+    }
+  },
+  "clients": [
+    {
+      "id": "c1",
+      "name": "Kuwait customer",
+      "currency": "KWD"
+    }
+  ],
+  "vectors": [
+    {
+      "name": "voided_in_the_customers_currency",
+      "about": "the Mac's story: 500 KWD paid, then voided: the cash flow collects 6,100 SAR in October, not 500",
+      "book": [
+        {
+          "id": "K",
+          "clientId": "c1",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 500,
+          "paidAmount": 500,
+          "paidGross": true,
+          "paidAt": "2026-10-03"
+        }
+      ],
+      "steps": [
+        {
+          "step": "void",
+          "at": "2026-10-20"
+        }
+      ],
+      "out": {
+        "months": [
+          {
+            "month": "2026-10",
+            "collected": 6100,
+            "paidOut": 0
+          }
+        ],
+        "total": 6100,
+        "journalCashInJobCurrency": 500,
+        "journalCashInShopCurrency": 6100
+      }
+    },
+    {
+      "name": "shop_currency_unchanged",
+      "about": "a job priced in the shop's own currency is unchanged (500 SAR)",
+      "book": [
+        {
+          "id": "S",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 500,
+          "paidAmount": 500,
+          "paidGross": true,
+          "paidAt": "2026-10-03"
+        }
+      ],
+      "steps": [
+        {
+          "step": "void",
+          "at": "2026-10-20"
+        }
+      ],
+      "out": {
+        "months": [
+          {
+            "month": "2026-10",
+            "collected": 500,
+            "paidOut": 0
+          }
+        ],
+        "total": 500,
+        "journalCashInJobCurrency": 500,
+        "journalCashInShopCurrency": 500
+      }
+    },
+    {
+      "name": "live_job_in_the_customers_currency",
+      "about": "not voided: 200 KWD of 500 paid reads 2,440 SAR in October",
+      "book": [
+        {
+          "id": "K",
+          "clientId": "c1",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 500,
+          "paidAmount": 200,
+          "paidGross": true,
+          "paidAt": "2026-10-03"
+        }
+      ],
+      "steps": [],
+      "out": {
+        "months": [
+          {
+            "month": "2026-10",
+            "collected": 2440,
+            "paidOut": 0
+          }
+        ],
+        "total": 2440,
+        "journalCashInJobCurrency": 200,
+        "journalCashInShopCurrency": 2440
+      }
+    },
+    {
+      "name": "credited_in_full_in_the_customers_currency",
+      "about": "credited in full: the 500 KWD paid before reads 6,100 SAR",
+      "book": [
+        {
+          "id": "K",
+          "clientId": "c1",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 500,
+          "paidAmount": 500,
+          "paidGross": true,
+          "paidAt": "2026-10-03"
+        }
+      ],
+      "steps": [
+        {
+          "step": "creditAll",
+          "at": "2026-10-20"
+        }
+      ],
+      "out": {
+        "months": [
+          {
+            "month": "2026-10",
+            "collected": 6100,
+            "paidOut": 0
+          }
+        ],
+        "total": 6100,
+        "journalCashInJobCurrency": 500,
+        "journalCashInShopCurrency": 6100
+      }
+    },
+    {
+      "name": "own_currency_beats_the_customers",
+      "about": "a job with its own currency (USD, no rate set: read 1:1) is not converted at the customer's",
+      "book": [
+        {
+          "id": "K",
+          "clientId": "c1",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 500,
+          "paidAmount": 500,
+          "paidGross": true,
+          "paidAt": "2026-10-03",
+          "currency": "USD"
+        }
+      ],
+      "steps": [],
+      "out": {
+        "months": [
+          {
+            "month": "2026-10",
+            "collected": 500,
+            "paidOut": 0
+          }
+        ],
+        "total": 500,
+        "journalCashInJobCurrency": 500,
+        "journalCashInShopCurrency": 500
+      }
+    }
+  ]
+}
