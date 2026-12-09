@@ -23,7 +23,12 @@
     'rma_opened',
   ];
 
-  const MAX_ATTEMPTS = 5;
+  // How long a failed delivery is tried again: lib/send-retry.js, the one rule both apps use
+  // for every send they retry (Turki, Dec 1: 1 min, 5 min, 30 min, 2 h, then every 6 h; given
+  // up 48 h after the first failed try; a 4xx but 408/425/429 stops at once).
+  const SR = (typeof require === 'function') ? require('./send-retry.js') : globalThis.KhaytSendRetry;
+  // The tries the ladder makes inside 48 h: the give-up for a delivery that kept no first-try time.
+  const MAX_ATTEMPTS = SR.MAX_TRIES;
   const DELIVERY_LOG_CAP = 200;
 
   /**
@@ -142,23 +147,31 @@
     };
   }
 
-  /** Exponential-ish backoff: immediate, 30s, 2m, 10m, 1h. */
+  /**
+   * The wait before attempt `attempt` (1 = the first, at once): the shared ladder after the
+   * attempt-1 failed tries before it (lib/send-retry.js).
+   */
   function backoffDelayMs(attempt) {
-    const ladder = [0, 30_000, 120_000, 600_000, 3_600_000];
-    const i = Math.max(1, Math.min(MAX_ATTEMPTS, attempt || 1)) - 1;
-    return ladder[i];
+    const n = Math.max(1, Math.floor(Number(attempt) || 1));
+    return n <= 1 ? 0 : SR.retryDelayMs(n - 1);
   }
 
   /**
-   * Retry policy. 410 Gone is a permanent "stop sending" from the consumer — never retry
-   * (the caller also disables the subscription). 2xx is success. Everything else retries
-   * until MAX_ATTEMPTS.
+   * Retry policy (lib/send-retry.js). 2xx is success. A permanent answer stops at once: a 4xx
+   * but 408/425/429 (410 Gone among them; the caller also disables the subscription on 410).
+   * Anything else (no answer, 408/425/429, 5xx) retries while the NEXT try lands inside 48 h of the first failed one:
+   * `firstFailedAtMs` (the pending entry's firstAttemptAt) and `nowMs` when the caller has them;
+   * without them, until the tries the ladder makes in 48 h (MAX_ATTEMPTS).
    */
-  function shouldRetry(status, attempt) {
-    if (attempt >= MAX_ATTEMPTS) return false;
-    if (status === 410) return false;
+  function shouldRetry(status, attempt, firstFailedAtMs, nowMs) {
     if (typeof status === 'number' && status >= 200 && status < 300) return false;
-    return true;
+    if (SR.isPermanentStatus(status)) return false;
+    if (firstFailedAtMs != null && isFinite(Number(firstFailedAtMs))) {
+      const now = nowMs != null && isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+      // Retried only if the NEXT try still lands inside 48 h of the first failed one.
+      return !SR.givenUp(Number(firstFailedAtMs), now, Number(attempt) || 1);
+    }
+    return (Number(attempt) || 1) < MAX_ATTEMPTS;
   }
 
   function isGone(status) { return status === 410; }
@@ -184,18 +197,47 @@
   // the app quits is resumed on next launch instead of being silently lost.
   const PENDING_CAP = 500;
 
-  /** Queue (or re-queue) a delivery for a later attempt. */
+  /**
+   * Queue (or re-queue) a delivery for a later attempt. One entry per delivery id (a re-queue
+   * replaces it: never two). `firstAttemptAt` is when its first try failed, kept across
+   * re-queues: from the entry, else from the one already queued, else now (an entry queued
+   * before this rule had none: it starts its 48 h at its next re-queue, so none is cut short).
+   */
+  /**
+   * Is this delivery already saved as pending at this attempt (release review Dec 2, desktop
+   * MED-2)? A delivery held by "make no internet calls" is looked at again every minute; it is
+   * SAVED once. Saving it again each minute only moved its nextAttemptAt, and wrote the whole
+   * book, scheduled a sync and replaced .prev every minute, per queued webhook, for as long as
+   * the switch stayed on. Same id, same attempt and the same firstAttemptAt (or none): saved.
+   */
+  function alreadyPending(pending, id, attempt, firstAttemptAt) {
+    const all = Array.isArray(pending) ? pending : [];
+    const p = all.find((x) => x && x.id === id);
+    if (!p) return false;
+    const a = (x) => (typeof x === 'string' && x ? x : null);
+    return (p.attempt || 1) === (attempt || 1) && a(p.firstAttemptAt) === a(firstAttemptAt);
+  }
+
   function schedulePending(pending, entry, delayMs, nowMs) {
     const now = typeof nowMs === 'number' ? nowMs : Date.now();
-    const list = (Array.isArray(pending) ? pending : []).filter(p => p && p.id !== entry.id);
-    list.push({
+    const all = Array.isArray(pending) ? pending : [];
+    const prev = all.find(p => p && p.id === entry.id);
+    // `waitingOnGate`: held by the shop's "make no internet calls" switch, not failed. Its 48 h
+    // has not started, so none is invented here (one it already had is kept).
+    const firstAttemptAt = (entry && typeof entry.firstAttemptAt === 'string' && entry.firstAttemptAt)
+      || (prev && typeof prev.firstAttemptAt === 'string' && prev.firstAttemptAt)
+      || (entry && entry.waitingOnGate ? null : new Date(now).toISOString());
+    const list = all.filter(p => p && p.id !== entry.id);
+    const next = {
       id: entry.id,
       subscriptionId: entry.subscriptionId,
       event: entry.event,
       payload: entry.payload || {},
       attempt: entry.attempt || 1,
       nextAttemptAt: new Date(now + (delayMs || 0)).toISOString(),
-    });
+    };
+    if (firstAttemptAt) next.firstAttemptAt = firstAttemptAt;
+    list.push(next);
     return list.length > PENDING_CAP ? list.slice(list.length - PENDING_CAP) : list;
   }
 
@@ -520,7 +562,7 @@
 
   const api = {
     EVENTS, MAX_ATTEMPTS, DELIVERY_LOG_CAP, PENDING_CAP,
-    schedulePending, duePending, futurePending, removePending,
+    schedulePending, alreadyPending, duePending, futurePending, removePending,
     migrateLegacyWebhooks, matchSubscriptions, buildDeliveryBody,
     statusPayload, buildWireBody,
     subscriptionSecret, legacyEvents, isSubscriptionUrl, editSubscription, withSubscriptions,

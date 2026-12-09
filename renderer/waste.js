@@ -18,6 +18,9 @@ const WasteEntry = (typeof globalThis !== 'undefined' && globalThis.KhaytWasteEn
    ============================================================ */
 // The list is lib/waste-entry.js's, so both apps label a failure the same way.
 const WASTE_FAILURE_TYPES = WasteEntry.FAILURE_TYPES;
+/** A row's failure type as the one canonical key (the phone's older words mapped; lib/qc-failure.js). */
+const wasteFT = (w) => (typeof KhaytQcFailure !== 'undefined' && KhaytQcFailure.canonicalFailureType
+  ? KhaytQcFailure.canonicalFailureType(w && w.failureType) : ((w && w.failureType) || 'other'));
 
 /** lib/failed-print-cost.js, however this file is loaded. */
 const FailedCost = () => (typeof globalThis !== 'undefined' && globalThis.KhaytFailedPrintCost)
@@ -100,7 +103,7 @@ function renderWasteLog() {
 
   const wasteFiltered = wasteLog.filter(w => {
     if (wasteMaterialFilter && w.material !== wasteMaterialFilter) return false;
-    if (wasteFailureFilter && w.failureType !== wasteFailureFilter) return false;
+    if (wasteFailureFilter && wasteFT(w) !== wasteFailureFilter) return false;
     if (wasteSearchTerm) {
       const hay = [w.material || '', w.reason || '', w.failureType || ''].join(' ').toLowerCase();
       if (!hay.includes(wasteSearchTerm.toLowerCase())) return false;
@@ -116,7 +119,7 @@ function renderWasteLog() {
 
   // Failure type breakdown
   const ftCounts = {};
-  wasteLog.forEach(w => { const ft = w.failureType || 'other'; ftCounts[ft] = (ftCounts[ft] || 0) + 1; });
+  wasteLog.forEach(w => { const ft = wasteFT(w); ftCounts[ft] = (ftCounts[ft] || 0) + 1; });
 
   const statEl = $('#wasteStats');
   // QW9: Populate waste filter dropdowns
@@ -210,7 +213,7 @@ function renderWasteLog() {
   }
 
   tbody.innerHTML = sorted.map(w => {
-    const ftLabel = w.failureType ? `<span class="waste-ft-badge">${escapeHtml(t('waste.ft.' + w.failureType))}</span>` : '';
+    const ftLabel = w.failureType ? `<span class="waste-ft-badge">${escapeHtml(t('waste.ft.' + wasteFT(w)))}</span>` : '';
     return `
     <tr>
       <td>${escapeHtml(w.date || '')}</td>

@@ -74,14 +74,20 @@ async function autoSendEmailNotification(order, newStatus) {
       toast(t('notify.email_sent'), 'success', 2000);
     } else if (result?.fallback && result?.mailtoUrl) {
       // mailto fallback — no toast
+    } else if (result?.error === 'outbound.blocked') {
+      // Held by the shop's own "make no internet calls": not a failure to announce (the Internet
+      // use page says what waits). An owed one waits on the gate (lan-owed-drain.js).
     } else {
       const msg = result?.error || t('notify.email_failed') || 'Email notification failed';
       console.warn('autoSendEmailNotification:', msg);
       toast(msg, 'warning', 4000);
     }
+    // Returned: an owed message's drain reads the answer to retry a failed send (renderer/lan-owed-drain.js).
+    return result || { ok: false, error: 'no answer' };
   } catch (e) {
     console.warn('autoSendEmailNotification:', e);
     toast(t('notify.email_failed') || 'Email notification failed', 'warning', 4000);
+    return { ok: false, error: String(e) };
   }
 }
 
@@ -191,16 +197,71 @@ function disableWebhookSubscription(subId, reason) {
   toast(t('webhook.disabled', { reason }) || `Webhook disabled: ${reason}`, 'warning', 5000);
 }
 
+/** Deliveries held by "make no internet calls", by body id: the one minute timer each waits on. */
+const heldWebhookTimers = new Map();
+
+/**
+ * The subscription a later try goes to, AS IT IS NOW, or null when it no longer wants the event
+ * (#2921 read, Dec 3): gone or switched off, webhooks switched off for the shop, or no longer
+ * listening to this event. The legacy event webhook has its own switch and its own event names on
+ * the wire: it is listed only while that switch is on, and that is its test.
+ */
+function webhookStillWants(subId, event) {
+  return webhookDropReason(subId, event) ? null : liveWebhookSubscriptions().find((x) => x && x.id === subId);
+}
+
+/**
+ * Why a later try is no longer wanted, or null when it still is (#2936 read): 'webhooks off' (the
+ * shop's switch), 'subscription off' (gone or switched off) or 'event no longer wanted'. The legacy
+ * event webhook is derived only while its own switch is on, and has a switch per event
+ * (settings.eventWebhooks.events: created, status, paid); its bodies are named order.<switch>.
+ */
+function webhookDropReason(subId, event) {
+  const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
+  const live = liveWebhookSubscriptions().find((x) => x && x.id === subId);
+  const legacy = Bus && Bus.isEventWebhook && Bus.isEventWebhook(live || { id: subId });
+  if (!legacy && !(settings.webhooks && settings.webhooks.enabled)) return 'webhooks off';
+  if (!live || live.enabled === false) return 'subscription off';
+  if (legacy) {
+    const sw = String(event || '').replace(/^order\./, '');
+    const switches = (settings.eventWebhooks && settings.eventWebhooks.events) || {};
+    return sw && switches[sw] === false ? 'event no longer wanted' : null;
+  }
+  if (event && Array.isArray(live.events) && !live.events.includes(event)) return 'event no longer wanted';
+  return null;
+}
+
+/**
+ * A retry given up because nothing wants it any more: its last log line says so ('dropped' and the
+ * reason) rather than staying 'retrying' for ever, and it leaves the queue (#2936 read).
+ */
+function dropWebhookDelivery(entry, reason) {
+  const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
+  if (Bus) {
+    recordWebhookDelivery(Bus.deliveryRecord({
+      id: entry.id, subscriptionId: entry.subscriptionId, event: entry.event, at: new Date().toISOString(),
+      status: 'dropped', httpStatus: null, attempts: entry.attempts || 1, error: reason, payload: entry.payload || {},
+    }));
+  }
+  clearPendingWebhook(entry.id);
+}
+
 /** Deliver one body to one subscription, retrying per the bus policy. */
-async function deliverWebhook(sub, body, attempt = 1) {
+/**
+ * `firstAttemptAt`: when this delivery's first try failed (ISO), carried through every retry and
+ * restart so it is given up 48 h after it (lib/send-retry.js). The first attempt, or a retry
+ * queued before that was kept, counts from now.
+ */
+async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
   const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
   if (!Bus) return;
+  const startedAt = (typeof firstAttemptAt === 'string' && Number.isFinite(Date.parse(firstAttemptAt))) ? firstAttemptAt : null;
   // The event webhook's body IS its envelope (lib/webhooks.js), with no
   // `payload` inside: what is logged, retried and resent is the whole body,
   // or a retry after a restart would send an empty one.
   const isEnvelope = Bus.isEventWebhook ? Bus.isEventWebhook(sub) : String(sub.id || '').startsWith('event:');
   const kept = isEnvelope ? body : (body.payload || {});
-  let status, error;
+  let status, error, blocked = false;
   try {
     // A subscription with no secret of its own signs with the shop's one
     // signing secret (`KhaytWebhookBus.subscriptionSecret`) — the Mac stores
@@ -210,13 +271,44 @@ async function deliverWebhook(sub, body, attempt = 1) {
     const r = await window.hubAPI?.fireWebhook?.(sub.url, body.event, body, secret);
     status = r && r.status;
     if (r && r.ok === false) error = r.error || `HTTP ${status || '?'}`;
+    blocked = !!(r && r.ok === false && r.error === 'outbound.blocked');
   } catch (e) {
     error = String(e && e.message || e);
   }
   const okDelivered = !error;
+  // Refused by the shop's own "make no internet calls" switch: it WAITS (correctness review,
+  // Dec 1). No try is used and the 48 h clock does not start; it is looked at again in a
+  // minute, at the same attempt, as the Mac's queue holds it while the gate is shut.
+  // SAVED ONCE (release review Dec 2, MED-2): every minute after, it is looked at again from
+  // memory. Re-saving it moved only its nextAttemptAt, and wrote the whole book each minute.
+  // A launch re-arms it from what was saved (resumePendingWebhooks).
+  if (blocked) {
+    // Already held (Resend on a log row, or a move's fixed id queued again): its one timer stands,
+    // at the attempt it was held with. Saving this call's attempt first left memory and disk
+    // disagreeing, and a restart reset the tries (#2921 read).
+    if (heldWebhookTimers.has(body.id)) return;
+    const saved = typeof Bus.alreadyPending === 'function'
+      && Bus.alreadyPending((settings.webhooks || {}).pending, body.id, attempt, startedAt);
+    if (!saved) persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
+    // ONE minute-loop per delivery (#2894 follow-up): a second call for a delivery already held
+    // (Resend pressed twice while the switch is on) used to arm a second loop, and the consumer
+    // got it twice once the switch went off.
+    heldWebhookTimers.set(body.id, setTimeout(() => {
+      heldWebhookTimers.delete(body.id);
+      // The subscription as it is NOW: one switched off, deleted or edited while this waited is
+      // not sent the old one (it kept the `sub` it was held with).
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt, startedAt || undefined);
+    }, 60_000));
+    return;
+  }
+  // The first failed try starts the 48 h (a retry carries it; one queued before this rule starts now).
+  const firstAt = startedAt || new Date().toISOString();
+  const retry = !okDelivered && Bus.shouldRetry(status, attempt, Date.parse(firstAt), Date.now());
   recordWebhookDelivery(Bus.deliveryRecord({
     id: body.id, subscriptionId: sub.id, event: body.event, at: new Date().toISOString(),
-    status: okDelivered ? 'ok' : (Bus.shouldRetry(status, attempt) ? 'retrying' : 'failed'),
+    status: okDelivered ? 'ok' : (retry ? 'retrying' : 'failed'),
     httpStatus: status || null, attempts: attempt, error: error || null,
     // Kept so a resend sends what this attempt did (`resendWebhookDelivery`
     // reads it; nothing wrote it before).
@@ -225,11 +317,16 @@ async function deliverWebhook(sub, body, attempt = 1) {
   if (okDelivered) { clearPendingWebhook(body.id); return; }
   // A consumer answering 410 Gone is telling us to stop for good.
   if (Bus.isGone(status)) { clearPendingWebhook(body.id); disableWebhookSubscription(sub.id, 'gone'); return; }
-  if (Bus.shouldRetry(status, attempt)) {
+  if (retry) {
     const delay = Bus.backoffDelayMs(attempt + 1);
     // Persist the retry BEFORE arming the timer, so a quit mid-backoff resumes on launch.
-    persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt: attempt + 1 }, delay);
-    setTimeout(() => { deliverWebhook(sub, body, attempt + 1); }, delay);
+    persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt: attempt + 1, firstAttemptAt: firstAt }, delay);
+    setTimeout(() => {
+      // The subscription as it is when the retry fires, not as it was at the failure.
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt + 1, firstAt);
+    }, delay);
   } else {
     clearPendingWebhook(body.id);
     toast((t('webhook.failed') || 'Webhook failed') + `: ${body.event}`, 'warning', 4000);
@@ -268,10 +365,11 @@ function resumePendingWebhooks() {
   // survive a restart; they used to be dropped at boot for want of a match.
   const subById = new Map(liveWebhookSubscriptions().map(s => [s.id, s]));
   const fire = (p) => {
-    const sub = subById.get(p.subscriptionId);
-    if (!sub || sub.enabled === false) { clearPendingWebhook(p.id); return; }
-    if (Bus.isEventWebhook && Bus.isEventWebhook(sub)) { deliverWebhook(sub, p.payload || {}, p.attempt || 1); return; }
-    deliverWebhook(sub, { id: p.id, event: p.event, version: 1, timestamp: new Date().toISOString(), payload: p.payload || {} }, p.attempt || 1);
+    const why = subById.get(p.subscriptionId) ? webhookDropReason(p.subscriptionId, p.event) : 'subscription off';
+    if (why) { dropWebhookDelivery({ id: p.id, subscriptionId: p.subscriptionId, event: p.event, attempts: p.attempt, payload: p.payload }, why); return; }
+    const sub = webhookStillWants(p.subscriptionId, p.event);
+    if (Bus.isEventWebhook && Bus.isEventWebhook(sub)) { deliverWebhook(sub, p.payload || {}, p.attempt || 1, p.firstAttemptAt); return; }
+    deliverWebhook(sub, { id: p.id, event: p.event, version: 1, timestamp: new Date().toISOString(), payload: p.payload || {} }, p.attempt || 1, p.firstAttemptAt);
   };
   for (const p of Bus.duePending(pending)) fire(p);
   for (const p of Bus.futurePending(pending)) setTimeout(() => fire(p), Math.min(p.inMs, 2_147_000_000));
@@ -491,6 +589,8 @@ function openRecordSurveyModal(orderId) {
 async function openBnplModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
+  if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const buyer  = { name: client ? localName(client) : (order.client || ''), phone: client?.phone || '', email: client?.email || '' };
   // What the customer still OWES — the bill (price + tax on a tax-on-top shop)
@@ -628,11 +728,16 @@ function ensureLanNetworkAccess() {
   };
 }
 
-async function startLanServer() {
+async function startLanServer(opts) {
   syncLanApiFromFormIfPresent();
   ensureLanNetworkAccess();
   const lan = settings.lanApi || {};
   const bindLan = lan.bindLan || settings.onlineEnabled;
+  // Windows, once: say Windows is about to ask, and what to tick (renderer/connect-help.js, A).
+  // The start at launch passes { boot: true }: that server has opened before, so it is not said.
+  if (bindLan && typeof window !== 'undefined' && window.KhaytConnectHelp) {
+    try { await window.KhaytConnectHelp.beforeOpening(opts); } catch (_) { /* a notice never stops the server */ }
+  }
   // Main reads the book from disk and will not start on one without settings
   // (#2592: it used to write an empty book over one it could not read). A save
   // still waiting out saveAll's 300 ms would not be there yet, so write it now.
@@ -824,42 +929,18 @@ function exportAccountingCSV() {
   const rowCur = (o) => (typeof orderCurrency === 'function' ? orderCurrency(o) : currencySymbol());
   const cur = currencySymbol(); // base currency — used by the expense rows below
 
-  // Revenue entries (completed invoices)
+  // Each finished job's entries: lib/journal-rows.js (invoice, credit notes, cash, gift cards, the
+  // void, money after a void as the customer's credit, refunds of it, and a carry onto this job with
+  // its later adjustment), so every job balances and Customer Credit / A/R net to what the book says.
   printLog.filter(o => KhaytOrderStatus.isFinished(o)).forEach(o => {
-    // A journal must balance, so the split has to match how the shop prices:
-    // under exclusive pricing the debit to receivables is price + tax, not price.
-    const _t = KhaytTax.computeTax(+o.price || 0, KhaytTax.profileFromSettings(settings));
-    const subtotal = _t.subtotal;
-    const vat = _t.taxTotal;
-    // Debit Accounts Receivable
-    const oc = rowCur(o);
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Accounts Receivable', (+o.price||0).toFixed(2), '', vat.toFixed(2), oc]);
-    // Credit Revenue
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Revenue', '', subtotal.toFixed(2), '', oc]);
-    // Credit VAT Payable. The VAT column is left BLANK here: it is already carried on the
-    // A/R row above, and repeating it made a sum of that column double-count the VAT.
-    if (vat > 0) rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', 'VAT Payable', 'VAT Payable', '', vat.toFixed(2), '', oc]);
-    // Credit notes: a credited or voided invoice used to stay fully booked as revenue,
-    // with its A/R never clearing.
-    for (const cn of (o.creditNotes || [])) {
-      const amt = +cn.amount || 0;
-      if (!(amt > 0)) continue;
-      const cnDate = (cn.date || cn.at || o.date || '').slice(0, 10);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Revenue', amt.toFixed(2), '', '', oc]);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Accounts Receivable', '', amt.toFixed(2), '', oc]);
-    }
-    // Payment entries
-    if (o.paidAmount > 0) {
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Cash / Bank', (+o.paidAmount||0).toFixed(2), '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', (+o.paidAmount||0).toFixed(2), '', oc]);
-    }
-    if ((+o.giftCardDiscount || 0) > 0) {
-      // Clear the gift-card-settled portion from A/R against the gift-card liability,
-      // otherwise the exported ledger leaves that portion open forever.
-      const gd = (+o.giftCardDiscount).toFixed(2);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Gift Card Liability', gd, '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', gd, '', oc]);
-    }
+    // The job's own tax, as its invoice was issued (lib/tax.js profileForOrder, #3120): today's split
+    // booked 1000 + 15% as 1200 of receivable after a move to 20%, while 1150 is owed.
+    const profile = KhaytTax.profileForOrder(o, settings);
+    for (const r of KhaytJournalRows.journalRowsFor(o, {
+      orders: printLog, settings, clients, currency: rowCur(o), today: localDateStr(),
+      docText: escapeHtml, jobRef,
+      net: (p) => { const t = KhaytTax.computeTax(p, profile); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; },
+    })) rows.push(r);
   });
 
   // Expense entries
@@ -872,6 +953,8 @@ function exportAccountingCSV() {
   });
 
   downloadBlob(new Blob([rows.map(r => r.map(csvEsc).join(',')).join('\n')], { type: 'text/csv' }), 'khayt-accounting-journal.csv');
+  // Not inside the CSV (a free-text row breaks an accounting import): said once, as it downloads.
+  toast(t('an.accounting_reimport_note'), 'info', 9000);
   toast(t('notify.journal_exported'), 'success');
 }
 
@@ -1279,7 +1362,7 @@ async function aiDraftReply(orderId) {
  *  it reads, and the five timeline words. */
 function buildPortalPayload(order) {
   return KhaytPortalRefresh.payloadFor(order, {
-    settings, clients,
+    settings, clients, orders: printLog, today: localDateStr(),
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1295,9 +1378,16 @@ function buildPortalPayload(order) {
 /** Keep a published portal link current: re-publish when the order changes
  *  (e.g. status advances). No-op unless the order is published + cloud is on.
  *  Fire-and-forget; never blocks the caller. */
+/**
+ * Publish the job's portal page again, when it is published. → a promise of 'published' (the cloud
+ * answered 2xx), 'skipped' (nothing to publish: not published, cloud off, trial out, no job) or
+ * 'failed' (#3049 review). A FAILED republish marks the job `portalRepublishOwed` (saved), and the
+ * portal look (renderer/portal-watch.js) tries it again until it goes through: the page and the
+ * `due` the cloud matches payments against must not stay on an old figure because one PUT failed.
+ */
 function republishPortalIfPublished(orderId) {
   const order = printLog.find(o => o.id === orderId);
-  if (!order) return;
+  if (!order) return Promise.resolve('skipped');
   // The guards are `lib/portal-refresh.js`'s now — published at all, a token to
   // publish under, cloud on with a shop id, and a portal trial that has not run
   // out. They were written out here AND in `order-status.outboundFor`, which
@@ -1307,7 +1397,7 @@ function republishPortalIfPublished(orderId) {
   // Still silent on a no: this fires on every status change, and a toast per
   // kanban drag would be its own bug.
   const req = KhaytPortalRefresh.requestFor(order, {
-    settings, clients,
+    settings, clients, orders: printLog, today: localDateStr(),
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1319,13 +1409,37 @@ function republishPortalIfPublished(orderId) {
     ],
     now: Date.now(),
   });
-  if (!req) return;
+  // Assign a lib/portal-refresh.js answer onto the job (undefined = remove), and save when it moved.
+  const settle = (fields) => {
+    let moved = false;
+    for (const [k, v] of Object.entries(fields)) {
+      if (v === undefined) { if (k in order) { delete order[k]; moved = true; } }
+      else if (order[k] !== v) { order[k] = v; moved = true; }
+    }
+    if (moved) saveAll();
+  };
+  if (!req) {
+    // Nothing to publish now (unpublished, cloud off): nothing is owed either.
+    settle(KhaytPortalRefresh.republishSettled());
+    return Promise.resolve('skipped');
+  }
   const c = settings.cloud || {};
-  Promise.resolve(window.hubAPI.cloudPublish({
+  return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
-    customerEmail: req.customerEmail, intakeId: req.intakeId,
-  })).catch((e) => console.error('portal auto-refresh:', e));
+    customerEmail: req.customerEmail, intakeId: req.intakeId, due: req.due,
+  })).then((r) => (r && r.ok ? 'published' : Promise.reject(Object.assign(new Error((r && r.error) || 'publish failed'), { status: r && r.status }))))
+    .then(() => {
+      settle(KhaytPortalRefresh.republishSettled());
+      return 'published';
+    })
+    .catch((e) => {
+      console.error('portal auto-refresh:', e);
+      // Retried later with a growing wait; refused (4xx) five times running, it stops and the job
+      // page says the customer's page was not updated (lib/portal-refresh.js republishFailed).
+      settle(KhaytPortalRefresh.republishFailed(order, { status: e && e.status, now: Date.now() }));
+      return 'failed';
+    });
 }
 
 /** Owner view + reply for an order's portal message thread (cloud). */
@@ -1472,15 +1586,18 @@ async function publishOrderToCloudPortal(orderId) {
     return;
   }
 
-  const { kind, payload, customerEmail, intakeId } = buildPortalPayload(order);
+  const { kind, payload, customerEmail, intakeId, due } = buildPortalPayload(order);
   // The dialog below speaks of a quote or an order in several places; the
   // module already decided which this is, so read it from there rather than
   // testing the status a second time.
   const isQuote = kind === 'quote';
 
-  const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId });
+  const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
-  order.cloudPublished = true; saveAll(); // track so status changes auto-refresh the link
+  order.cloudPublished = true;
+  // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
+  for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
+  saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);
   let qrHtml = '';
@@ -1577,28 +1694,44 @@ function applyPortalResponse(order, items, pubToken, opts) {
 function recordPortalDepositFrom(items, pubToken, order) {
   if (typeof KhaytPortalOwner === 'undefined' || !KhaytPortalOwner.recordPortalPayment) return;
   const out = KhaytPortalOwner.recordPortalPayment(items, pubToken, order,
-    { today: localDateStr(), settings, clients });
+    // overpaidWrites: this app keeps money received above the bill as owed back (order.overpaid).
+    { today: localDateStr(), settings, clients, orders: printLog, overpaidWrites: true });
   if (out.outcome === 'none' || out.outcome === 'already') return;
+  if (out.outcome === 'currency_mismatch') {
+    // Nothing recorded, the payment left for the owner to sort out; said once, not on every look.
+    if (!out.repeat) { saveAll(); toast(t('pay.currency_mismatch', { paid: out.paidIn, job: out.currency || '?' }), 'warning', 15000); }
+    return;
+  }
   // In the job's own currency: the portal asked for the job's own figures.
   const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
     ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
   const amount = fmtMoneyIn(out.amount, code);
   if (out.outcome === 'recorded') {
     runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
+    if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
+    // More came in than the bill: the rest is owed back to the customer (lib/order-payment.js overpaid).
+    if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtMoneyIn(out.overpaid, code) }), 'warning', 12000);
     // Undo for the one case the rule cannot see: the same deposit typed in by
     // hand more than a few days apart. The note stays, marked undone, so no
     // later check records it again.
     toast(t('cloud.portal_deposit_recorded', { amount }), 'success', 10000, {
       undo: () => {
         const back = KhaytPortalOwner.undoPortalPayment(order, out.key,
-          { settings, clients, now: new Date().toISOString() });
-        if (!back.ok) return;
+          { settings, clients, orders: printLog, now: new Date().toISOString() });
+        if (!back.ok) {
+          if (back.refused === 'already_refunded') toast(t('pay.undo_refunded'), 'error', 9000);
+          return;
+        }
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
         toast(t('cloud.portal_deposit_undone', { amount }), 'info', 5000);
       },
     });
+  } else if (out.outcome === 'overpaid') {
+    // A confirmed second payment on a job that owed nothing: all of it is owed back.
+    runPaymentEffects(order, out.effects);
+    toast(t('pay.overpaid', { amount }), 'warning', 12000);
   } else {
     saveAll();
     const key = out.outcome === 'matched' ? 'cloud.portal_deposit_matched'
@@ -1709,8 +1842,11 @@ function sendTelegramForOrder(order, newStatus) {
   if (!TG) return;
   const out = TG.forStatus(order, newStatus, { settings, fmtPrice });
   if (!out) return;
-  window.hubAPI?.sendTelegram?.(out)
-    .catch(e => console.warn('Telegram notify failed:', e));
+  // Returned: an owed message's drain reads the answer to retry a failed send (renderer/lan-owed-drain.js).
+  const p = window.hubAPI?.sendTelegram?.(out);
+  if (!p) return;
+  return p.then((r) => { if (r && r.ok === false) console.warn('Telegram notify failed:', r.error || r.status); return r; })
+    .catch((e) => { console.warn('Telegram notify failed:', e); return { ok: false, error: String(e) }; });
 }
 
 /* ── Printer alerting ───────────────────────────────────────────
@@ -2190,6 +2326,8 @@ function trackShipment(trackingNumber, carrier) {
     const meta = [
       p.qty ? `× ${escapeHtml(p.qty)}` : '',
       p.material ? `🧵 ${escapeHtml(p.material)}` : '',
+      // Several files (khayt-cloud #237): how many came with it; each is listed below.
+      Array.isArray(p.files) && p.files.length > 1 ? `📎 ${escapeHtml(t('intake.file_count', { n: p.files.length }))}` : '',
       p.name ? `👤 ${escapeHtml(p.name)}` : '',
       p.contact ? `✉ ${escapeHtml(p.contact)}` : '',
     ].filter(Boolean).join('  ·  ');
@@ -2202,7 +2340,8 @@ function trackShipment(trackingNumber, carrier) {
       ${meta ? `<div style="font-size:12.5px;color:var(--text-muted);">${meta}</div>` : ''}
       ${p.link ? `<div style="font-size:12.5px;margin-top:4px;"><a href="#" data-intake-link="${escapeHtml(p.link)}" style="color:var(--primary);">${escapeHtml(p.link)}</a></div>` : ''}
       ${p.photo ? `<img src="${escapeHtml(p.photo)}" alt="" style="max-width:160px;border-radius:8px;margin-top:8px;border:1px solid var(--border-soft);">` : ''}
-      ${intakeFileLine(p.file)}
+      ${(Array.isArray(p.files) && p.files.length ? p.files : [p.file]).map(intakeFileLine).join('')}
+      ${intakeChoiceNotes(p).map((line) => `<div style="font-size:12.5px;margin-top:4px;color:var(--text-muted);">${escapeHtml(line)}</div>`).join('')}
       ${intakeShelfLine(p)}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t('intake.import'))}</button>
@@ -2239,9 +2378,23 @@ function trackShipment(trackingNumber, carrier) {
         modal.querySelectorAll('[data-intake-dismiss]').forEach(btn =>
           btn.addEventListener('click', async () => {
             const it = byId(btn.dataset.intakeDismiss);
-            const f = it && it.payload && it.payload.file;
-            if (f && !intakeFileExpired(f) && !(await confirmModal(t('intake.dismiss_file_q', { name: f.name || '' }), { danger: true }))) return;
-            await dismissIntake(btn.dataset.intakeDismiss, c);
+            const p = (it && it.payload) || {};
+            // EVERY listed file counts for the level, expired or not (#2948 read): the cloud counts its
+            // own list, so one expired file made this send 3 and get a 409.
+            const listed = (Array.isArray(p.files) && p.files.length ? p.files : [p.file]).filter(Boolean);
+            const files = listed.filter((f) => !intakeFileExpired(f));
+            // Several files (khayt-cloud #237): the confirm names every one still kept and says they
+            // are deleted from Khayt Cloud; only then is the delete sent at level 4 — the shop
+            // deliberately deleting its own request (Dev Hub, Dec 3). Enter never confirms; Cancel is first.
+            if (listed.length > 1) {
+              const names = files.map((f) => '• ' + (f.name || 'model')).join('\n');
+              if (!(await confirmModal(t('intake.dismiss_files_q', { n: files.length, names }), { danger: true }))) return;
+              await dismissIntake(btn.dataset.intakeDismiss, c, false, 4);
+            } else {
+              const f = files[0];
+              if (f && !(await confirmModal(t('intake.dismiss_file_q', { name: f.name || '' }), { danger: true }))) return;
+              await dismissIntake(btn.dataset.intakeDismiss, c);
+            }
             modal.querySelector(`[data-intake="${CSS.escape(btn.dataset.intakeDismiss)}"]`)?.remove();
           }));
       },
@@ -2249,23 +2402,123 @@ function trackShipment(trackingNumber, carrier) {
   }
 
   // Find-or-create a client from the request's name/contact.
+  // A STORE order goes on the customer whose email or phone it gave (phones
+  // compared with their country, `phoneKey`); anyone else is a new customer,
+  // filed as from online (lib/webstore-order.js `customerFor`, the Mac's rule
+  // too). A request somebody TYPED (the quote form, the order form) is never
+  // put on a customer already in the book: anybody can type Sara's email. It
+  // gets a customer of its own holding the contact it gave, and
+  // `contactSuggestionOf` says who it looks like, for the shop to Link or
+  // Keep separate (openContactSuggestion).
   function clientFromIntake(p) {
-    const name = (p.name || '').trim();
-    const contact = (p.contact || '').trim();
-    if (!name && !contact) return null;
-    const isEmail = /@/.test(contact);
-    if (contact) {
-      const ex = clients.find(c => isEmail
-        ? String(c.email || '').trim().toLowerCase() === contact.toLowerCase()
-        : String(c.phone || '').trim() === contact);
-      if (ex) return ex.id;
-    }
-    const created = {
-      id: uid('CLI'), nameEn: name || contact, nameAr: '',
-      phone: isEmail ? '' : contact, email: isEmail ? contact : '', source: 'online',
-    };
+    const W = webstoreApi();
+    const looksLike = W.contactSuggestionOf(p, clients);
+    const who = W.customerFor(p, looksLike ? [] : clients);
+    if (!who) return { clientId: null, suggestion: null };
+    if (who.clientId) return { clientId: who.clientId, suggestion: null };
+    // The same requester again while their first request still waits for the
+    // shop's answer: the customer made for that one, not one more duplicate.
+    // lib/webstore-order.js madeForPending, the Mac's rule too.
+    const again = looksLike ? W.madeForPending(p, { clients, printLog }) : null;
+    if (again) return { clientId: again.clientId, suggestion: { ...looksLike, madeClientId: again.clientId, madeAs: again.madeAs } };
+    const created = { id: uid('CLI'), ...who.create, source: 'online' };
+    // What it was made as, for madeCustomerUntouched when the shop Links.
+    const { id: _madeId, ...madeAs } = created;
     clients.push(created);
-    return created.id;
+    return { clientId: created.id, suggestion: looksLike ? { ...looksLike, madeClientId: created.id, madeAs } : null };
+  }
+
+  /** lib/webstore-order.js, however this file was loaded. */
+  function webstoreApi() {
+    return global.KhaytWebstoreOrder
+      || (() => { try { return require('../lib/webstore-order.js'); } catch (e) { return null; } })();
+  }
+
+  /**
+   * The job's pending "looks like" customer, when there still is one to ask
+   * about (lib/quote-followup.js contactSuggestionPending, the Mac's rule too).
+   */
+  function pendingSuggestion(order) {
+    const F = global.KhaytQuoteFollowUp
+      || (() => { try { return require('../lib/quote-followup.js'); } catch (e) { return null; } })();
+    if (!F || !F.contactSuggestionPending(order, clients)) return null;
+    const s = order.contactSuggestion;
+    return { ...s, target: clients.find((c) => c && c.id === s.clientId) };
+  }
+
+  /**
+   * "This looks like Sara, link?" — Link puts the quote on the customer the
+   * request looks like; Keep separate leaves it on its own. Closing it decides
+   * nothing: the badge stays on the job. Link is ticked first only when the
+   * request gave that customer's email AND phone, and is still the shop's to
+   * press. Nothing is linked without it.
+   */
+  function openContactSuggestion(orderId) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!s) return false;
+    const name = localName(s.target) || s.name || '';
+    const made = order.clientId ? clients.find((c) => c && c.id === order.clientId) : null;
+    const gave = [made && made.email, made && made.phone].filter(Boolean).join(' · ');
+    openFormModal({
+      title: t('intake.looks_like_title'),
+      sizeLg: false,
+      saveLabel: t('common.save'),
+      bodyHtml: `
+        <p style="margin-bottom:12px;">${escapeHtml(t('intake.looks_like_' + s.matched, { name }))}</p>
+        ${gave ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('intake.looks_like_gave', { contact: gave }))}</p>` : ''}
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;margin-bottom:8px;">
+          <input type="radio" name="contactSuggest" value="link" ${s.preselect ? 'checked' : ''} style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_link', { name }))}</span>
+        </label>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;">
+          <input type="radio" name="contactSuggest" value="keep" style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_keep'))}</span>
+        </label>`,
+      onSave(modal) {
+        const pick = modal.querySelector('input[name="contactSuggest"]:checked')?.value;
+        if (!pick) { toast(t('intake.looks_like_pick'), 'info'); return false; }
+        resolveContactSuggestion(orderId, pick === 'link');
+        return true;
+      },
+    });
+    return true;
+  }
+
+  /**
+   * The shop's answer. Link: the job goes on the customer it looked like, and
+   * the customer the import made for it is removed only when it is untouched
+   * and nothing else uses it; otherwise it stays, and the shop is told why.
+   * Keep separate: the job stays where it is. Either way the question is gone.
+   */
+  function resolveContactSuggestion(orderId, link) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!order || !order.contactSuggestion) return false;
+    if (link && s) {
+      const was = order.clientId;
+      order.clientId = s.target.id;
+      const made = s.madeClientId && s.madeClientId === was ? clients.find((c) => c && c.id === s.madeClientId) : null;
+      if (made) {
+        // lib/webstore-order.js madeClientRemovable: the Mac's decision too.
+        const book = {
+          clients, printLog,
+          waitingList: typeof waitingList !== 'undefined' ? waitingList : [],
+          waitingListHistory: typeof waitingListHistory !== 'undefined' ? waitingListHistory : [],
+          giftCards: typeof giftCards !== 'undefined' ? giftCards : [],
+          loyaltyLedger: typeof loyaltyLedger !== 'undefined' ? loyaltyLedger : [],
+        };
+        const verdict = webstoreApi().madeClientRemovable(book, order);
+        const name = localName(made) || made.email || made.phone || '';
+        if (verdict.ok) clients = clients.filter((c) => c.id !== made.id);
+        else if (verdict.reason === 'edited') toast(t('intake.looks_like_kept_edited', { name }), 'info', 8000);
+        else toast(t('intake.looks_like_kept_used', { name }), 'info', 8000);
+      }
+    }
+    delete order.contactSuggestion;
+    saveAll();
+    if (typeof renderLogs === 'function') renderLogs();
+    return true;
   }
 
   // The instant price the quote form showed the customer, signed by Khayt Cloud
@@ -2289,46 +2542,93 @@ function trackShipment(trackingNumber, carrier) {
   // material and printer preset (settings.lanApi.intakeQuote) when it has them,
   // so the quote opens at a real cost instead of 0. The price is not set from
   // the customer's figure: see intakeQuotePrice.
-  function intakeQuotePart(p) {
+  /**
+   * The spool a request's part is costed with. The customer's chosen material (khayt-cloud #237
+   * `choice.material.name`) where Inventory has it: the spool in their colour if there is one, else
+   * the dearest per kg of that material (Dev Hub, Dec 3: the form's own pricing rule, so the quote
+   * never opens below what a spool cost). Otherwise the quote sheet's filament, else its flat basis,
+   * else none (material at 0 for the shop to pick). Net of a reclaimed tax, as lib/public-quote.js.
+   */
+  function intakeSpool(choice) {
+    const cfg = (settings.lanApi && settings.lanApi.intakeQuote) || {};
+    const inv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [];
+    const T = global.KhaytTax, SE = global.KhaytSpoolEdit;
+    const reclaimsTax = !!(T && T.profileFromSettings && (T.profileFromSettings(settings).rates || []).length);
+    const costOf = (i) => ((SE && typeof SE.netCost === 'function' && i.cost != null) ? SE.netCost(i, reclaimsTax) : (+i.cost || 0));
+    const weightOf = (i) => +(i.spoolWeight ?? i.weight) || 1000;
+    const low = (s) => String(s || '').trim().toLowerCase();
+    let item = null;
+    if (choice && choice.material) {
+      // Only spools with filament left, and a spool's colour read as the form offered it
+      // (lib/quote-sheet.js colourOf: its name, else a name for its hex): `i.color` is a HEX, and
+      // compared with the customer's colour NAME it never matched (#2948 read).
+      const QS = global.KhaytQuoteSheet, CN = global.KhaytColourName;
+      const lang = (global.i18n && global.i18n.current) || 'en';
+      const colourOf = (i) => (QS && QS.colourOf ? QS.colourOf(i, { colourName: (hex) => (CN ? CN.colourName(hex, lang) : null) }) : String(i.colourVariant || ''));
+      const same = inv.filter((i) => i && low(i.material) === low(choice.material) && costOf(i) > 0 && +i.weight > 0);
+      item = (choice.color && !choice.colorOther && same.find((i) => low(colourOf(i)) === low(choice.color)))
+        || same.slice().sort((a, b) => costOf(b) / weightOf(b) - costOf(a) / weightOf(a))[0] || null;
+    }
+    if (!item && cfg.filamentId) item = inv.find((i) => i && i.id === cfg.filamentId) || null;
+    if (item) return { item, spoolCost: costOf(item), spoolWeight: weightOf(item) };
+    if (+cfg.spoolCost > 0) return { item: null, spoolCost: +cfg.spoolCost, spoolWeight: +cfg.spoolWeight || 1000 };
+    return { item: null, spoolCost: 0, spoolWeight: 1000 };
+  }
+
+  /**
+   * The request's parts: ONE PER FILE the cloud measured (khayt-cloud #237 `quote.files[]`, each its
+   * own grams and hours per piece; a file it could not price is still a part, at 0, for the shop to
+   * fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
+   * quote is not verified or carries nothing to cost.
+   */
+  function intakeQuoteParts(p) {
     const q = p && p.quote;
-    if (!q || q.verified !== true) return null;
-    const grams = +q.grams, hours = +q.hours;
-    if (!(grams > 0) || !(hours > 0) || !Number.isFinite(grams) || !Number.isFinite(hours)) return null;
+    if (!q || q.verified !== true) return [];
     const PR = global.KhaytPrintRates, CC = global.KhaytCalculatorCost;
-    if (!PR || !CC) return null;
+    if (!PR || !CC) return [];
+    const Q = global.KhaytQuoteFormIntake;
     const cfg = (settings.lanApi && settings.lanApi.intakeQuote) || {};
     const inv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [];
     const presets = (typeof printers !== 'undefined' && Array.isArray(printers)) ? printers : [];
-    // The material the quote sheet prices with: its spool, net of a reclaimed
-    // tax as lib/public-quote.js reads it, else its flat basis, else unknown
-    // (material at 0 for the shop to pick).
-    const T = global.KhaytTax, SE = global.KhaytSpoolEdit;
-    const reclaimsTax = !!(T && T.profileFromSettings && (T.profileFromSettings(settings).rates || []).length);
-    const item = cfg.filamentId ? inv.find((i) => i && i.id === cfg.filamentId) : null;
-    let spoolCost = 0, spoolWeight = 1000;
-    if (item) {
-      spoolCost = (SE && typeof SE.netCost === 'function' && item.cost != null) ? SE.netCost(item, reclaimsTax) : (+item.cost || 0);
-      spoolWeight = +(item.spoolWeight ?? item.weight) || 1000;
-    } else if (+cfg.spoolCost > 0) {
-      spoolCost = +cfg.spoolCost;
-      spoolWeight = +cfg.spoolWeight || 1000;
-    }
     const preset = cfg.presetId ? presets.find((x) => x && x.id === cfg.presetId) : null;
-    const part = PR.withRates({
-      id: uid('PRT'),
-      name: p.title || (p.file && p.file.name) || t('intake.requests'),
-      qty: Math.max(1, Math.round(+p.qty || +q.qty || 1)),
-      printWeight: grams, supportWeight: 0, printTime: hours,
-      spoolCost, spoolWeight,
-      filamentId: item ? item.id : '',
-      material: item ? (item.material || '') : '',
-      extraMaterials: [],
-      labourPerLine: true,   // a new part: prep once, post per piece
-    }, { settings, preset });
-    // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
-    part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
-    return part;
+    const spool = intakeSpool(Q && Q.choiceOf ? Q.choiceOf(p) : null);
+    const qty = Math.max(1, Math.round(+p.qty || +q.qty || 1));
+    const ok = (n) => Number.isFinite(+n) && +n > 0;
+    const make = (name, grams, hours) => {
+      const part = PR.withRates({
+        id: uid('PRT'), name, qty,
+        printWeight: ok(grams) ? +grams : 0, supportWeight: 0, printTime: ok(hours) ? +hours : 0,
+        spoolCost: spool.spoolCost, spoolWeight: spool.spoolWeight,
+        filamentId: spool.item ? spool.item.id : '',
+        material: spool.item ? (spool.item.material || '') : '',
+        extraMaterials: [],
+        labourPerLine: true,   // a new part: prep once, post per piece
+      }, { settings, preset });
+      // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
+      part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
+      return part;
+    };
+    const files = Array.isArray(q.files) ? q.files.filter((f) => f && typeof f === 'object') : [];
+    if (files.length) {
+      return files.slice(0, 20).map((f, i) => make(String(f.name || (p.files && p.files[i] && p.files[i].name) || `${t('intake.requests')} ${i + 1}`).slice(0, 120), f.grams, f.hours));
+    }
+    if (!ok(q.grams) || !ok(q.hours)) return [];
+    return [make(p.title || (p.file && p.file.name) || t('intake.requests'), q.grams, q.hours)];
   }
+
+  /** The customer's own words for what the offered list did not have: notes lines, or []. */
+  function intakeChoiceNotes(p) {
+    const Q = global.KhaytQuoteFormIntake;
+    const c = Q && Q.choiceOf ? Q.choiceOf(p) : null;
+    if (!c) return [];
+    return [
+      c.other && c.otherMaterial ? t('intake.other_material', { text: c.otherMaterial }) : '',
+      c.colorOther && c.color ? t('intake.other_colour', { text: c.color }) : '',
+    ].filter(Boolean);
+  }
+
+  /** The first part (a request from before had one), or null. */
+  function intakeQuotePart(p) { return intakeQuoteParts(p)[0] || null; }
 
   /* What the imported quote opens at: the part's cost plus the shop's default
    * margin (30 when unset), through the shared KhaytPricing.quoteTotal, with no
@@ -2393,8 +2693,220 @@ function trackShipment(trackingNumber, carrier) {
     return Object.assign(job, { reading });
   }
 
+  // Requests being imported right now, by the button or the automatic pass
+  // (renderer/quote-form-auto-import.js): one import of a request at a time.
+  const intakeInFlight = new Set();
+
+  /** The Import button: the quote, then a toast and the Orders tab. */
   async function importIntakeAsQuote(it, c) {
+    if (!it || intakeInFlight.has(it.id)) return false;
+    intakeInFlight.add(it.id);
+    try {
+      const r = await takeIntakeAsQuote(it, c, false);
+      if (!r.ok) { toast(intakeRefusalText(r), 'error', 8000); return false; }
+      if (r.already) toast(t('intake.already_recorded'), 'info');
+      else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
+      if (typeof switchTab === 'function') switchTab('logs-tab');
+      // The question is asked once the requests list has closed (it shares
+      // the one modal mount); unanswered, it waits as the job's badge.
+      if (r.suggested) setTimeout(() => openContactSuggestion(r.jobId), 0);
+      return true;
+    } finally { intakeInFlight.delete(it.id); }
+  }
+
+  /** Why a request stayed in Order requests, in the shop's words. */
+  function intakeRefusalText(r) {
+    if (r && r.code === 'file') return t('intake.file_failed', { error: r.error || '' });
+    if (r && r.code === 'missing-early') return t('intake.file_missing_early');
+    if (r && r.code === 'write') return t('intake.kept_not_saved');
+    if (r && r.code === 'unconfirmed') return t('intake.save_unconfirmed');
+    if (r && r.code === 'claimed') return t('intake.claimed_elsewhere');
+    if (r && r.code === 'gone') return t('intake.gone_elsewhere');
+    if (r && r.code === 'claim-error') return t('intake.claim_unanswered');
+    return t('intake.kept_not_saved');
+  }
+
+  /**
+   * A request off Khayt Cloud and into the book as a quote. The ORDER is the
+   * design (lib/quote-form-intake.js): the file downloaded and checked, the
+   * quote written AND ON DISK, and only then the request deleted — which
+   * deletes the customer's file on the cloud. Anything that fails first leaves
+   * the request, and its file, in the queue.
+   *
+   * `automatic` is the pass the shop switched on: it also leaves for a person a
+   * request whose file the cloud lost before its own expiry date.
+   *
+   * `{ ok: true, jobId, already?, soldFromShelf?, fileGone?, drained }` or
+   * `{ ok: false, code: 'file' | 'missing-early' | 'write' | 'unconfirmed', error? }`
+   * ('unconfirmed': automatic only — the quote is made, the save could not
+   * confirm it reached the disk, so the request is kept).
+   */
+  // This computer, as Khayt Cloud's intake claim knows it: a random id kept per
+  // computer (as the automatic import's switch is), never anything about it.
+  function intakeDevice() {
+    const KEY = 'khayt.intake.device';
+    try {
+      let d = global.localStorage.getItem(KEY);
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(d || '')) {
+        const b = crypto.getRandomValues(new Uint8Array(12));
+        d = 'pc-' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        global.localStorage.setItem(KEY, d);
+      }
+      return d;
+    } catch { return null; }
+  }
+
+  /**
+   * Import one request, held by this computer while it does: two of a shop's
+   * computers (or one's automatic import and another's button) never both make
+   * it a quote. Khayt Cloud says who holds it (POST /intake/{id}/claim); one
+   * from before claims answers `no-route`, and the import goes on as it always
+   * did. An import that made no quote (its file could not be taken) lets go at
+   * once, so another computer, or a person, need not wait out the hold.
+   */
+  async function takeIntakeAsQuote(it, c, automatic) {
+    const api = window.hubAPI || {};
+    const device = typeof api.cloudIntakeClaim === 'function' ? intakeDevice() : null;
+    const ask = { url: c.url, shopId: c.shopId, token: c.token, id: it.id, device };
+    let held = false;
+    if (device) {
+      let cl;
+      try { cl = await api.cloudIntakeClaim(ask); } catch (e) { cl = { ok: false, reason: 'error', error: String((e && e.message) || e) }; }
+      const reason = cl && cl.ok ? 'held' : (cl && cl.reason) || 'error';
+      if (reason !== 'error') claimErrorSince.delete(it.id);
+      if (reason === 'held') held = true;
+      else if (reason === 'claimed') return { ok: false, code: 'claimed' };
+      else if (reason === 'gone') return { ok: false, code: 'gone' };
+      else if (reason !== 'no-route') {
+        // The cloud did not say who holds it (a 5xx, 401/403, 429, a timeout,
+        // the outbound gate). Another computer may hold it, so this one waits,
+        // as for 'claimed'. Only a claim that has failed for this request for
+        // an hour gives way, so a broken claim endpoint cannot stall the shop's
+        // requests for good. Only `no-route` (a Khayt Cloud from before claims)
+        // imports unheld at once.
+        const now = Date.now();
+        if (!claimErrorSince.has(it.id)) claimErrorSince.set(it.id, now);
+        if (now - claimErrorSince.get(it.id) < CLAIM_ERROR_GRACE_MS) {
+          return { ok: false, code: 'claim-error', error: (cl && cl.error) || 'failed' };
+        }
+        console.warn('[intake] Khayt Cloud has not answered a claim on this request for an hour; importing it unheld', it.id, cl && cl.error);
+      }
+    }
+    // RE-CLAIMED WHILE IT RUNS (khayt-cloud #228): a hold lasts ten minutes, and a long download
+    // can outlast it. Every RECLAIM_DURING_MS the claim is posted again from this computer, which
+    // extends this computer's own hold. A re-claim answered 'claimed' (409: the hold ran out and
+    // another computer took it) stops the import before its next file and before any quote is
+    // made; an error is simply tried again next time.
+    const guard = { lost: false };
+    let reclaim = null;
+    if (held) {
+      reclaim = setInterval(async () => {
+        let cl;
+        try { cl = await api.cloudIntakeClaim(ask); } catch (_) { cl = null; }
+        if (cl && !cl.ok && cl.reason === 'claimed') guard.lost = true;
+      }, RECLAIM_DURING_MS);
+    }
+    let r;
+    try { r = await takeIntakeAsQuoteHeld(it, c, automatic, guard); }
+    finally {
+      if (reclaim) clearInterval(reclaim);
+      // Let go only when NO quote was made (the file could not be taken).
+      if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early') && typeof api.cloudIntakeRelease === 'function') {
+        try { await api.cloudIntakeRelease(ask); } catch { /* the hold runs out by itself */ }
+      }
+    }
+    // A quote made here whose request is not yet deleted on the cloud (its save
+    // or its delete did not go through): another computer cannot see this book
+    // yet, so the hold is renewed while Khayt is open, until the delete lands.
+    const madeHere = r && ((r.ok && r.drained === false) || (!r.ok && (r.code === 'write' || r.code === 'unconfirmed')));
+    if (held && madeHere) keepHolding(it.id, ask);
+    else if (r && r.ok) stopHolding(it.id);
+    return r;
+  }
+
+  // A request whose claim the cloud did not answer, since when (takeIntakeAsQuote).
+  const CLAIM_ERROR_GRACE_MS = 60 * 60 * 1000;
+  // How often a claim is posted again while its import is still running (well inside the
+  // ten-minute hold, as the Mac does).
+  const RECLAIM_DURING_MS = 3 * 60 * 1000;
+  const claimErrorSince = new Map();
+  // Requests made quotes here and not yet deleted on Khayt Cloud: their hold
+  // is renewed every few minutes, well inside its ten (claimIntake again from
+  // the same computer extends it).
+  const HOLD_RENEW_MS = 4 * 60 * 1000;
+  const heldMade = new Map(); // id -> the claim's ask
+  let holdTimer = null;
+  function keepHolding(id, ask) {
+    heldMade.set(id, ask);
+    if (!holdTimer) holdTimer = setInterval(() => { renewIntakeHolds(); }, HOLD_RENEW_MS);
+  }
+  function stopHolding(id) {
+    heldMade.delete(id);
+    if (!heldMade.size && holdTimer) { clearInterval(holdTimer); holdTimer = null; }
+  }
+  async function renewIntakeHolds() {
+    const api = window.hubAPI || {};
+    if (typeof api.cloudIntakeClaim !== 'function') return;
+    for (const [id, ask] of [...heldMade]) {
+      let cl;
+      try { cl = await api.cloudIntakeClaim(ask); } catch { cl = null; }
+      if (cl && cl.ok) continue;
+      // Deleted (by hand, or a later try here): nothing left to hold.
+      if (cl && (cl.reason === 'gone' || cl.reason === 'no-route')) stopHolding(id);
+      else if (cl && cl.reason === 'claimed') {
+        console.warn('[intake] the hold on a request made a quote here ran out and another computer took it', id);
+        stopHolding(id);
+      }
+      // An error: tried again next time.
+    }
+  }
+
+  // Requests this computer made a quote of (and saved), by id and filing time,
+  // kept per computer for 90 days. A request whose delete failed stays on
+  // Khayt Cloud; if the shop then deletes the quote, the book no longer shows
+  // it was imported, and without this the next look made it a quote again.
+  const IMPORTED_KEY = 'khayt.intake.imported';
+  const IMPORTED_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+  function importedKey(it) {
+    const Q = global.KhaytQuoteFormIntake;
+    return `${it.id}|${(Q && Q.filedAt(it)) || ''}`;
+  }
+  function importedList() {
+    try {
+      const v = JSON.parse(global.localStorage.getItem(IMPORTED_KEY) || '[]');
+      return Array.isArray(v) ? v.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) : [];
+    } catch { return []; }
+  }
+  function wasImportedHere(it) { return importedList().some((x) => x[0] === importedKey(it)); }
+  function rememberImported(it) {
+    const now = Date.now();
+    const keep = importedList().filter((x) => now - x[1] < IMPORTED_KEEP_MS && x[0] !== importedKey(it));
+    keep.push([importedKey(it), now]);
+    try { global.localStorage.setItem(IMPORTED_KEY, JSON.stringify(keep.slice(-1000))); } catch { /* storage refused: the book still knows */ }
+  }
+
+  async function takeIntakeAsQuoteHeld(it, c, automatic, guard) {
+    const lost = () => !!(guard && guard.lost);
+    const Q = global.KhaytQuoteFormIntake;
     const p = it.payload || {};
+    // Already in the book — an earlier import whose delete did not go through.
+    // The quote is not made twice; it is made sure of on disk, and the request
+    // that is still owed its delete gets it.
+    const had = Q ? Q.recorded(printLog, it) : null;
+    // A several-file request is deleted at level 4 (khayt-cloud #237) on EVERY path that deletes it.
+    const several = Q && Q.fileMetas ? Q.fileMetas(p).length > 1 : false;
+    if (had) {
+      // Deleted on a save that LANDED only (true): one that failed, or that
+      // cannot say, keeps the request.
+      const saved = await intakeSavedToDisk();
+      if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: had.id };
+      // Several files: level 4 here too (#2948 read). A retried import (the quote made, its delete
+      // refused or unconfirmed) sent 3, the cloud answered 409 needs 4, and the request stayed for ever.
+      return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
+    }
+    // Imported here before, and the quote since deleted by the shop: not made
+    // again. The request only gets the delete it is still owed.
+    if (wasImportedHere(it)) return { ok: true, already: true, jobId: null, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
     const now = new Date();
     const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
     const prefix = (settings.quotePrefix || 'QUO');
@@ -2411,25 +2923,55 @@ function trackShipment(trackingNumber, carrier) {
     let fileGone = false;
     // Asked even past `expiresAt`: the server, not this computer's clock, says
     // whether the file is gone.
-    if (p.file && p.file.name) {
+    // A file object with no name is still a file: skipping it would delete it
+    // with the request (lib/quote-form-intake.js `fileMeta`).
+    // EVERY file the customer sent (khayt-cloud #237: up to five), each by its id, each checked
+    // against its own size and hash; one that fails stops the import, so nothing is created and the
+    // request (with all its files) stays to try again.
+    const metas = Q && Q.fileMetas ? Q.fileMetas(p)
+      : (Q ? [Q.fileMeta(p)].filter(Boolean) : ((p.file && p.file.name) ? [{ name: p.file.name, bytes: p.file.bytes, sha256: p.file.sha256, id: '' }] : []));
+    const goneNames = [];
+    for (const meta of metas) {
       const r = await window.hubAPI.cloudIntakeTakeFile({
         url: c.url, shopId: c.shopId, token: c.token, id: it.id, orderId,
-        file: { name: p.file.name, bytes: p.file.bytes, sha256: p.file.sha256 },
+        file: { name: meta.name, bytes: meta.bytes >= 0 ? meta.bytes : undefined, sha256: meta.sha256, ...(meta.id ? { id: meta.id } : {}) },
       });
-      if (!r || !r.ok) { toast(t('intake.file_failed', { error: (r && r.error) || 'failed' }), 'error', 8000); return false; }
-      if (r.gone) fileGone = true; else attachedFiles.push(r.attached);
+      if (!r || !r.ok) { await discardTaken(attachedFiles); return { ok: false, code: 'file', error: (r && r.error) || 'failed' }; }
+      if (lost()) {
+        // Another computer took the request while this one downloaded: what was taken goes, no quote.
+        if (!r.gone && r.attached) attachedFiles.push({ ...r.attached, fromVisitor: true });
+        await discardTaken(attachedFiles);
+        return { ok: false, code: 'claimed' };
+      }
+      if (r.gone) {
+        // Gone well before the date the cloud gave for it: a storage fault,
+        // and the file may still turn up. Left for a person to decide.
+        if (automatic && Q && Q.goneEarly(meta, now.getTime())) { await discardTaken(attachedFiles); return { ok: false, code: 'missing-early' }; }
+        fileGone = true;
+        goneNames.push(meta.name);
+      } else {
+        // A stranger's file: Slice & print never offers it if it is a machine
+        // file (lib/quote-form-intake.js `offeredToPrinter`).
+        attachedFiles.push({ ...r.attached, fromVisitor: true });
+      }
     }
-    const clientId = clientFromIntake(p);
+    if (lost()) { await discardTaken(attachedFiles); return { ok: false, code: 'claimed' }; }
+    const meta = metas[0] || null;
+    const { clientId, suggestion } = clientFromIntake(p);
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
       p.material ? `Material: ${p.material}` : '',
       p.link ? `Model: ${p.link}` : '',
       p.contact ? `Contact: ${p.contact}` : '',
-      fileGone ? t('intake.file_gone_note', { name: p.file.name }) : '',
+      ...goneNames.map((name) => t('intake.file_gone_note', { name })),
+      // The customer's choice beyond the offered list (khayt-cloud #237): a colour or a material of
+      // their own words, which no part can carry.
+      ...intakeChoiceNotes(p),
       intakeQuoteNote(p.quote),
     ].filter(Boolean).join('\n');
-    const quotedPart = intakeQuotePart(p);
+    const quotedParts = intakeQuoteParts(p);
+    const quotedPart = quotedParts[0] || null;
     // NOT a quote-form request: read its lines with the one matching rule
     // (lib/shelf-sale.js — SKU, then exact name, else unmatched) and build the
     // matched products' parts the way a job from the catalogue does
@@ -2444,16 +2986,28 @@ function trackShipment(trackingNumber, carrier) {
       clientId: clientId || null,
       material: (quotedPart && quotedPart.material) || p.material || '',
       // Per piece, as lib/order-new.js sums a job's parts.
-      printTime: quotedPart ? +quotedPart.printTime.toFixed(1) : 0,
-      price: intakeQuotePrice(quotedPart),
+      printTime: quotedParts.length ? +quotedParts.reduce((s, x) => s + (+x.printTime || 0), 0).toFixed(1) : 0,
+      price: intakeQuotePrice(quotedParts.length ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
       status: 'quote',
       statusHistory: [{ status: 'quote', at: now.toISOString() }],
       paymentStatus: 'unpaid',
       paidAmount: 0,
       notes: notes,
-      internalNotes: `↳ ${t('intake.requests')}`,
+      internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      // On a customer of its own, though its email or phone is a customer
+      // already in the book: who it looks like, for the shop to Link or Keep
+      // separate (openContactSuggestion). Never linked by the import.
+      ...(suggestion ? { contactSuggestion: {
+        clientId: suggestion.clientId, name: suggestion.name, matched: suggestion.matched,
+        preselect: suggestion.preselect, madeClientId: suggestion.madeClientId, madeAs: suggestion.madeAs,
+      } } : {}),
+      // Which request this came from (and when the cloud filed it), as the Mac
+      // stamps it: a second pass finds it instead of making it again, and the
+      // customer's quote page links back to their request (portal-refresh).
+      intakeId: it.id,
+      ...((Q && Q.filedAt(it)) ? { intakeAt: Q.filedAt(it) } : {}),
       attachedFiles,
-      parts: quotedPart ? [quotedPart] : [],
+      parts: quotedParts,
       tags: ['portal'],
       quoteSentAt: null,
       quoteExpiresAt: null,
@@ -2511,18 +3065,49 @@ function trackShipment(trackingNumber, carrier) {
     // says so: unstamped, a customer who bills in EUR read it as EUR.
     stampJobCurrency(order);
     printLog.unshift(order);
-    await dismissIntake(it.id, c, true); // remove from the cloud inbox (best-effort)
-    saveAll();
-    toast(soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
-    if (typeof switchTab === 'function') switchTab('logs-tab');
-    return true;
+    // ON DISK before the request is deleted. This used to delete first and
+    // save 300 ms later: a crash or a failed write in between lost the request
+    // and the customer's file on the cloud with nothing in the book.
+    const saved = await intakeSavedToDisk();
+    // Deleted only on a save the store CONFIRMED (true), by the pass and the
+    // button alike. One that failed (false), or that cannot say (undefined: a
+    // Khayt without hubAPI.saveStore), keeps the request: the quote is made,
+    // and the request waits in the list, where Import finds the quote and only
+    // deletes.
+    if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
+    rememberImported(it);
+    // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
+    // several-file request at level 4, which only this path sends (khayt-cloud #237).
+    return { ok: true, jobId: order.id, soldFromShelf, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
   }
 
-  async function dismissIntake(id, c, silent) {
+  /**
+   * The files an import already saved, removed when a later one fails (#2948 read): nothing is
+   * created, so nothing refers to them, and each retry would otherwise leave another copy behind.
+   */
+  async function discardTaken(attached) {
+    for (const f of attached || []) {
+      try { if (f && f.filename && window.hubAPI && window.hubAPI.deleteOrderFile) await window.hubAPI.deleteOrderFile(f.filename); } catch (_) { /* best effort */ }
+    }
+  }
+
+  /** The pending save, written now: true (confirmed), false (failed) or undefined (this Khayt's save cannot say). */
+  async function intakeSavedToDisk() {
+    if (typeof flushSave === 'function') return flushSave();
+    if (typeof saveAll === 'function') saveAll();
+    return undefined;
+  }
+
+  /** True when Khayt Cloud deleted the request. */
+  async function dismissIntake(id, c, silent, fileLevel) {
     try {
-      const r = await window.hubAPI.cloudIntakeDelete({ url: c.url, shopId: c.shopId, token: c.token, id });
+      const r = await window.hubAPI.cloudIntakeDelete({ url: c.url, shopId: c.shopId, token: c.token, id, ...(fileLevel === 4 ? { fileLevel: 4 } : {}) });
       if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
-    } catch (e) { if (!silent) toast(e.message, 'error'); }
+      // A request the automatic pass could not delete is deleted now: its warning goes.
+      if (typeof global.quoteFormAutoImportDeleted === 'function') global.quoteFormAutoImportDeleted(id);
+      stopHolding(id);
+      return true;
+    } catch (e) { if (!silent) toast(e.message, 'error'); return false; }
   }
 
   /* A store order line nothing in the catalogue matched (lib/store-order-job.js
@@ -2573,6 +3158,12 @@ function trackShipment(trackingNumber, carrier) {
     openStoreLinesModal,
     openOrderRequestsModal,
     importIntakeAsQuote,
+    openContactSuggestion,
+    resolveContactSuggestion,
+    takeIntakeAsQuote,
+    renewIntakeHolds,
+    intakeRefusalText,
+    intakeInFlight,
     copyIntakeLink,
     autoSendEmailNotification,
     checkAndSendDigest,

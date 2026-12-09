@@ -11,13 +11,13 @@ import KhaytCore
 /// implementation would be a second chance to get that backwards.
 struct OrderInspector: View {
     let shop: Shop
-    @State private var split: TaxSplit?
+    @State private var split: Invoice.CardMoney?
 
     var body: some View {
         Group {
             if let job = shop.selected {
                 JobDetail(job: job, shop: shop, split: split)
-                    .task(id: job.id) { split = await shop.taxSplit(job.price) }
+                    .task(id: job.id) { split = await Invoice.cardSplit(for: job, shop: shop) }
             } else {
                 EmptyHere(title: shop.words.callIt("mac.no_job"), message: shop.words.callIt("mac.no_job_hint"), mark: .jobs)
             }
@@ -30,7 +30,7 @@ struct OrderInspector: View {
 struct JobDetail: View {
     let job: Order
     let shop: Shop
-    let split: TaxSplit?
+    let split: Invoice.CardMoney?
     /// Inside the job page: no header and no scroll view of its own.
     var embedded = false
     @State private var zatca: KhaytEngine.ZatcaReporting.Invoice?
@@ -372,18 +372,20 @@ struct JobDetail: View {
             // not billed: a job paid in full before tax on top was owed was
             // settled at its price, and read "Total 115, Paid 100, Owed 0".
             DetailLine(shop.words.callIt("common.total"), Money.text(job.figures?.due ?? job.price, job.currency))
-            if let split {
+            if let card = split {
                 // Only shown for a registered shop: an unregistered one has no
                 // split, and inventing a zero-rate line would imply otherwise.
-                DetailLine(shop.words.callIt("mac.shop_keeps"), Money.text(split.subtotal, job.currency), dim: true)
+                // An issued job's split, name and rule are its invoice's
+                // (`Invoice.cardSplit`, #3120); the shop's own otherwise.
+                DetailLine(shop.words.callIt("mac.shop_keeps"), Money.text(card.split.subtotal, job.currency), dim: true)
                 // The tax's name in the app's language (`Shop.nameTax`). This
                 // cut `taxSummary` at its first digit, which left the English
                 // "VAT" on an Arabic screen, and fell back to a literal "Tax".
-                DetailLine(shop.taxName ?? shop.words.callIt("mac.pnl_col_vat"),
-                     Money.text(split.taxTotal, job.currency), dim: true)
+                DetailLine(card.taxName ?? shop.taxName ?? shop.words.callIt("mac.pnl_col_vat"),
+                     Money.text(card.split.taxTotal, job.currency), dim: true)
                     // The whole rule — rate and whether it is in the price —
                     // on hover, in the app's words.
-                    .help(shop.taxSummary ?? "")
+                    .help(card.taxSummary ?? shop.taxSummary ?? "")
             }
             // A QUOTE OWES NOTHING YET (`order-money` owesAtAll, and the
             // next-step rule): "Paid 0.00, Owed 0.00" and a Record payment
@@ -400,7 +402,157 @@ struct JobDetail: View {
             // a 100 USD job as "Owed 375.00 USD".
             DetailLine(shop.words.callIt("flow.owed"), Money.text(job.owedInOwnCurrency, job.currency), strong: !job.isSettled)
             }
-            if shop.canMoveJobs {
+            // The customer's page the cloud refused five times running: the
+            // desktop's line, word for word (jp.portal_not_updated, Figma p31
+            // G 319:243). Cleared by a publish that goes through.
+            if shop.portalPageNotUpdated(job.id) {
+                Label(shop.words.callIt("jp.portal_not_updated"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // Money that came in after the invoice was voided or credited (a
+            // pay-later or portal payment already taken): recorded, never
+            // refused (#2960), and the shop told to refund or re-invoice it.
+            // The desktop's line and its actions (Figma 220:151 A, #2981): what
+            // came in and when; then refund it, carry it to a job, or invoice
+            // again — until nothing is owed back. Carried beyond what was owed
+            // back (two computers), it says so and offers Fix.
+            // Portal payments left UNRECORDED because they said another
+            // currency (#3055, Figma p38 B2): each said until it is recorded or
+            // the owner dismisses it ("I'll handle it in Moyasar").
+            // By the whole payment, not its key: two mismatches under one
+            // `tok:` key (stories 21, 27) shared an id, and Dismiss could
+            // stamp the other one (#3098 review).
+            ForEach(job.mismatches, id: \.self) { m in
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(shop.words.callIt("jp.mismatch_line", [
+                        "amount": .string(Self.jsNumber(m.amount)), "paid": .string(m.paidIn),
+                        "job": .string(m.currency.isEmpty ? "?" : m.currency),
+                    ]), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+                    if shop.canReverseInvoices {
+                        Button(shop.words.callIt("jp.mismatch_dismiss")) {
+                            Task { await shop.dismissMismatch(job.id, m) }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+            // Tabby/Tamara payments confirmed on a job that was already paid in
+            // full (#3141): NO money moved, so each stays here until the shop
+            // applies it or says it was the same payment. The desktop's line
+            // and buttons (renderer/job-page.js bnplHeld).
+            ForEach(job.heldBnpl, id: \.self) { l in
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(shop.words.callIt("bnpl.unapplied_line", [
+                        "service": .string(l.service),
+                        "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency))),
+                    ]), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+                    if shop.canReverseInvoices {
+                        HStack(spacing: 8) {
+                            Button(shop.words.callIt("bnpl.apply")) {
+                                Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                            }
+                            Button(shop.words.callIt("bnpl.same_payment")) {
+                                Task { await shop.dismissHeldBnpl(job.id, linkId: l.id) }
+                            }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+            // ONE block for everything owed back (Figma p38 A, the desktop's
+            // `moneyHtml`): after a void or credit note its lines; money paid
+            // ABOVE the bill (`overpaid`, #3055) its own line, on a live job or
+            // beside the void's. New invoice only after a void.
+            let reversed = job.voided || job.credited
+            let owedLines = (reversed ? Self.pavLines(job, words: shop.words) : [])
+                + [Self.overpaidLine(job, words: shop.words)].compactMap { $0 }
+            if job.paidAfterVoid != nil || job.carryExcess > 0.004, !owedLines.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    // Paid before the void, then what came in after it -
+                    // the desktop's order (jp.pav_before_line, Dec 4).
+                    let lines = owedLines
+                    Label(lines[0], systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Khayt.late)
+                    ForEach(lines.dropFirst(), id: \.self) { line in
+                        Text(line).font(.callout.weight(.semibold)).foregroundStyle(Khayt.late)
+                    }
+                    if let owedBack = job.paidAfterVoid {
+                        Text(shop.words.callIt(reversed ? "jp.pav_sub" : "jp.overpaid_sub"))
+                            .font(.caption).foregroundStyle(.secondary)
+                        // What is left to hand back, net of refunds and carries.
+                        DetailLine(shop.words.callIt("jp.owed_back"), Money.text(owedBack, job.currency), strong: true)
+                    }
+                    if job.carryExcess > 0.004 {
+                        Text(shop.words.callIt("pav.carry_excess",
+                                               ["amount": .string(Money.text(job.carryExcess, job.currency))]))
+                            .font(.caption).foregroundStyle(Khayt.attention)
+                    }
+                    HStack(spacing: 8) {
+                        // Moving or recording money is invoicing's (`permitted(
+                        // "invoicing", "edit")`): offered only to whoever may save
+                        // it, so an operator is not handed a sheet whose Save is refused.
+                        if job.paidAfterVoid != nil {
+                            if shop.canReverseInvoices {
+                                Button(shop.words.callIt("jp.pav_refund")) {
+                                    shop.pendingRefundAfterVoid = Shop.PendingHold(id: job.id, project: job.project)
+                                }
+                                Button(shop.words.callIt("pav.carry_btn")) {
+                                    shop.pendingCarry = Shop.PendingHold(id: job.id, project: job.project)
+                                }
+                            }
+                            if reversed, shop.canMoveJobs {
+                                Button(shop.words.callIt("jp.pav_new_invoice")) {
+                                    Task { await shop.reinvoiceAfterVoid(job.id) }
+                                }
+                            }
+                        }
+                        if job.carryExcess > 0.004, shop.canReverseInvoices {
+                            Button(shop.words.callIt("pav.carry_fix")) { Task { await shop.fixCarryExcess(job.id) } }
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            // On the job money was CARRIED ONTO: said, with its way back — and,
+            // when it counts for less than was carried (#2981 second read,
+            // `carryProblemOf`), why, in the desktop's words.
+            if job.carriedFromJob != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(shop.words.callIt("pav.carried_from", [
+                            "ref": .string(job.carriedFromJob.map { shop.reference(ofJob: $0) } ?? ""),
+                        ]))
+                        .font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(Money.text(job.carriedIn, job.currency)).monospacedDigit().foregroundStyle(.secondary)
+                        if shop.canReverseInvoices {
+                            Button(shop.words.callIt("pav.carry_remove")) { Task { await shop.removeCarry(job.id) } }
+                                .controlSize(.small)
+                        }
+                    }
+                    if let problem = job.carryProblem {
+                        Text(shop.words.callIt("pav.carry_cant_" + problem, [
+                            "amount": .string(Money.text(job.carriedAmount, job.currency)),
+                            "counts": .string(Money.text(job.carriedIn, job.currency)),
+                        ]))
+                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            // A voided invoice is owed nothing and offered nothing: no payment,
+            // checkout or reminder (Figma page 31, state C).
+            if shop.canMoveJobs, !job.voided {
                 // Where somebody is already reading what is owed. ⇧⌘P does the
                 // same thing from anywhere; this is the one place the question
                 // "has this been paid" is actually being asked.
@@ -432,23 +584,34 @@ struct JobDetail: View {
                     .buttonStyle(.link)
                     .font(.callout)
                 }
-                // A deposit the portal recorded, for the shop that had typed it
-                // in by hand already: taken back, and never recorded again.
-                if let key = shop.undoablePortalDeposit(job.id) {
-                    Button(shop.words.callIt("mac.undo_portal_deposit")) {
-                        Task { await shop.undoPortalDeposit(job.id, key: key) }
-                    }
-                    .buttonStyle(.link)
-                    .font(.callout)
+            }
+            // A portal payment a person has to answer: the same figure the shop
+            // typed in (Figma page 31, E). Asked here as on the banner's list.
+            PortalQuestionBlock(shop: shop, jobId: job.id)
+            // A deposit the portal recorded, for the shop that had typed it in
+            // by hand already: taken back, and never recorded again. Offered on
+            // a voided invoice too — taking a duplicate back is not a payment.
+            if shop.canMoveJobs, let key = shop.undoablePortalDeposit(job.id) {
+                Button(shop.words.callIt("mac.undo_portal_deposit")) {
+                    Task { await shop.undoPortalDeposit(job.id, key: key) }
                 }
+                .buttonStyle(.link)
+                .font(.callout)
             }
             // Beside the figures it states. Not behind `canMoveJobs`: showing
             // the document writes nothing, and the sample shop is the one book
             // most people will look at an invoice in first.
             // A quote's paper is a quotation, and the link says so.
-            Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
-                .buttonStyle(.link)
-                .font(.callout)
+            // An invoiced job's invoice, and what can be done with it, in a
+            // block of its own (`InvoiceBlock`, Figma page 31). A quote, and a
+            // job with no invoice yet, keep the plain link.
+            if job.status != "quote", Shop.hasInvoice(job) {
+                InvoiceBlock(shop: shop, job: job)
+            } else {
+                Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
+                    .buttonStyle(.link)
+                    .font(.callout)
+            }
             // Before the work is invoiced: the same paper as a request for
             // payment, which numbers nothing (`showProforma`).
             if Shop.offersProforma(job), !shop.professionalOnly("proforma") {
@@ -752,6 +915,61 @@ struct JobMachineLine: View {
         if let d = f.date(from: iso) { return d }
         f.formatOptions = [.withInternetDateTime]
         return f.date(from: iso)
+    }
+}
+
+extension JobDetail {
+    /// The money lines over the owed-back figure: paid before the void (when
+    /// anything was), then after it (when anything came in). Never empty.
+    @MainActor
+    static func pavLines(_ job: Order, words: Words) -> [String] {
+        var out: [String] = []
+        if job.paidBeforeVoid > 0.004 {
+            out.append(words.callIt("jp.pav_before_line",
+                                    ["amount": .string(Money.text(job.paidBeforeVoid, job.currency))]))
+        }
+        if job.paidAfterVoidReceived != nil || out.isEmpty { out.append(pavLine(job, words: words)) }
+        return out
+    }
+
+    /// What came in after the void, said truly — the desktop's `pavLine`
+    /// (#2960 final read): one receipt with its day; several as the total,
+    /// how many, and the LAST day.
+    @MainActor
+    static func pavLine(_ job: Order, words: Words) -> String {
+        let amount = Money.text(job.paidAfterVoidReceived ?? job.paidAfterVoid ?? 0, job.currency)
+        let day = JobPage.dayText(job.paidAfterVoidAt, words: words) ?? ""
+        if job.paidAfterVoidReceipts < 2 {
+            return words.callIt("jp.pav_line", ["amount": .string(amount), "date": .string(day)])
+        }
+        return words.callIt("jp.pav_line_many", ["amount": .string(amount),
+                                                 "n": .number(Double(job.paidAfterVoidReceipts)),
+                                                 "date": .string(day)])
+    }
+
+    /// Money that came in ABOVE the bill (`order.overpaid`, #3055), as the
+    /// desktop's `overpaidLine` says it (Figma p38 A): one receipt with its
+    /// day and how it was paid; several as the total, how many and the latest
+    /// day. Nil when none.
+    @MainActor
+    static func overpaidLine(_ job: Order, words: Words) -> String? {
+        guard job.overpaidReceipts > 0, job.overpaidIn > 0.0005 else { return nil }
+        let amount = Money.text(job.overpaidIn, job.currency)
+        let day = JobPage.dayText(job.overpaidLatestAt, words: words) ?? ""
+        if job.overpaidReceipts > 1 {
+            return words.callIt("jp.overpaid_line_many", ["amount": .string(amount),
+                                                          "n": .number(Double(job.overpaidReceipts)),
+                                                          "date": .string(day)])
+        }
+        let how = job.overpaidMethod.flatMap { $0 == "portal" ? nil : words.callIt("pay.method." + $0) }
+            ?? words.callIt("jp.overpaid_online")
+        return words.callIt("jp.overpaid_line", ["amount": .string(amount), "date": .string(day),
+                                                 "how": .string(how)])
+    }
+
+    /// JS `String(n)`, as the desktop writes a mismatched amount: 300, not 300.0.
+    static func jsNumber(_ n: Double) -> String {
+        n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(n)
     }
 }
 

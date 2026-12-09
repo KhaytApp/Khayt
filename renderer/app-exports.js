@@ -15,7 +15,14 @@ async function maybeAutoBackup() {
       // A backup that fails is worse than no backup, because the settings screen
       // goes on showing yesterday's date as though the net were still there.
       // Whatever the reason — too large, disk full, folder gone — say so.
-      const r = await window.hubAPI.writeBackup(localJson);
+      const r = await window.hubAPI.writeBackup(localJson, { kind: 'daily' });
+      if (r && r.ok === false && r.error === 'disk_low') {
+        // Skipped, not failed: the disk is nearly full (main.js hub:write-backup). Said once.
+        if (typeof warnDiskLowOnce === 'function') warnDiskLowOnce(r.freeBytes);
+        const el = $('#lastBackupDate');
+        if (el) { el.textContent = t('set.backup_skipped_disk'); el.style.color = 'var(--warning)'; }
+        return;
+      }
       if (r && r.ok === false) { reportBackupFailure(r.error); return; }
       updateLastBackupDisplay();
     }
@@ -316,8 +323,23 @@ function openMilestoneInvoices(orderId) {
           });
         });
         wrap.querySelectorAll('[data-mi-del]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            order.milestoneInvoices.splice(+btn.dataset['mi-del'] ?? +btn.getAttribute('data-mi-del'), 1);
+          btn.addEventListener('click', async () => {
+            const i = +btn.getAttribute('data-mi-del');
+            const m = order.milestoneInvoices[i];
+            if (!m) return;
+            // ASKED FIRST, as the phone and the Mac ask (#3096 Milestones.removal; lib/payment-reminder.js
+            // milestoneRemoval): "Remove “X”?" — and for a part whose proforma went out, a warning that
+            // names the day, with Cancel the default. It removed on the click, unasked.
+            const verdict = KhaytPaymentReminder.milestoneRemoval(m);
+            const name = m.label || '—';
+            const day = verdict.warn ? (typeof formatPrintDate === 'function' ? formatPrintDate(verdict.warn) : verdict.warn) : '';
+            const ok = await confirmModal(verdict.warn ? t('ms.remove_warn', { day }) : '', {
+              title: t('ms.remove_q', { name }), okText: t('ms.remove_confirm'), danger: true, focusCancel: !!verdict.warn,
+            });
+            if (!ok) return;
+            const at = order.milestoneInvoices.indexOf(m);
+            if (at < 0) return;
+            order.milestoneInvoices.splice(at, 1);
             saveAll(); refresh();
           });
         });

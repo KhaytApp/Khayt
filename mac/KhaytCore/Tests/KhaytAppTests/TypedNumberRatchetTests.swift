@@ -37,9 +37,10 @@ struct TypedNumberRatchetTests {
         "RowsByID.swift": (1, "a typed-number reader of its own, digits already made plain"),
         "LibrarySmartFolders.swift": (1, "a typed-number reader of its own, digits already made plain"),
         "CalculatorModel.swift": (1, "a typed-number reader of its own, digits already made plain"),
+        // A value off the wire, read as JavaScript's Number() reads it (#3017).
+        "LanServer.swift": (1, "a phone's baseRev, parsed like JS Number() to match lib staleWrites; not a typed field"),
         // A number the BOOK holds as a string (the desktop app writes some so).
         "Client.swift": (2, "a book value stored as a string"),
-        "Milestones.swift": (1, "a book value stored as a string"),
         "Operators.swift": (2, "a book value stored as a string"),
         "ProductSheet.swift": (1, "a book value stored as a string"),
         "Shop+Jobs.swift": (1, "a book value stored as a string"),

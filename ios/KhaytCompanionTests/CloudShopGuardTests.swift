@@ -79,7 +79,7 @@ final class CloudShopGuardTests: XCTestCase {
     }
 
     /// The Mac's book on the phone: book, baseline, scope and library copy.
-    private func macBook(shopId: String? = macShop, email: String? = "turki@gmail.com", orders: Int = 3) throws {
+    private func macBook(shopId: String? = macShop, email: String? = "someone@example.com", orders: Int = 3) throws {
         let taken = BookScope.take(from: shop(orders: orders, shopId: shopId, email: email))
         try book.replace(with: taken.store, scope: taken.taken)
         try book.replaceLibrary([.object(["id": .string("F-1"), "name": .string("Vase")])])
@@ -101,7 +101,7 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertEqual(before.values.filter { $0 != nil }.count, 4, "book, baseline, scope and library are all there")
 
         let (s, pulled) = try await sync().pull(session(Self.otherShop))
-        XCTAssertEqual(pulled, .refused(.wrongShop(macShop: Self.macShop, email: "t***@g***.com")))
+        XCTAssertEqual(pulled, .refused(.wrongShop(macShop: Self.macShop, email: "s***@e***.com")))
         XCTAssertNil(s.seenRev, "a fresh sign-in stays cold, so nothing can be pushed")
         XCTAssertEqual(onDisk(), before, "the refused pull touched the phone")
     }
@@ -141,8 +141,8 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertEqual(waiting, 1)
         try cloud.setBase(shop(orders: 0), rev: 1)
 
-        let (s, pushed) = try await sync().push(session(Self.otherShop))
-        XCTAssertEqual(pushed, .refused(.wrongShop(macShop: Self.macShop, email: "t***@g***.com")))
+        let (s, pushed) = try await sync().push(session(Self.otherShop), holdsAGrant: true)
+        XCTAssertEqual(pushed, .refused(.wrongShop(macShop: Self.macShop, email: "s***@e***.com")))
         XCTAssertNil(s.seenRev)
         XCTAssertFalse(cloud.requests.contains { $0.httpMethod != "GET" }, "something was sent to the other shop")
         XCTAssertTrue(cloud.chain.isEmpty)
@@ -222,9 +222,17 @@ final class CloudShopGuardTests: XCTestCase {
         try cloud.setBase(shop(orders: 2), rev: 6)
         var chosen = session(Self.otherShop)
         chosen.adoptOtherShop = true
-        let (s, pulled) = try await sync().pull(chosen)
+        // #2933 D3: the book is another shop's now — said as a switch, and
+        // nothing the old shop did not keep is reported against this one.
+        var switched = 0, reported = 0
+        var adopting = sync()
+        adopting.switchedShop = { switched += 1 }
+        adopting.notKept = { reported += $0.count }
+        let (s, pulled) = try await adopting.pull(chosen)
         guard case .whole = pulled else { return XCTFail("the override was ignored: \(pulled)") }
         XCTAssertFalse(s.adoptOtherShop, "the override outlived its pull")
+        XCTAssertEqual(switched, 1)
+        XCTAssertEqual(reported, 0)
 
         // The same choice is not there for the next sign-in's first pull.
         try macBook()
@@ -289,14 +297,14 @@ final class CloudShopGuardTests: XCTestCase {
         try macBook()
         let api = KhaytAPIClient(settings: ConnectionSettings(), protocols: [], book: book)
         XCTAssertEqual(api.signedInToAnotherShop(session(Self.otherShop)),
-                       .wrongShop(macShop: Self.macShop, email: "t***@g***.com"))
+                       .wrongShop(macShop: Self.macShop, email: "s***@e***.com"))
         XCTAssertNil(api.signedInToAnotherShop(session(Self.macShop)))
     }
 
     // MARK: Words
 
     func testTheEmailIsOnlyAHint() {
-        XCTAssertEqual(CloudSync.maskedEmail("turki@gmail.com"), "t***@g***.com")
+        XCTAssertEqual(CloudSync.maskedEmail("someone@example.com"), "s***@e***.com")
         XCTAssertEqual(CloudSync.maskedEmail("a.b@mail.example.co.uk"), "a***@m***.uk")
         XCTAssertEqual(CloudSync.maskedEmail("  x@y.io "), "x***@y***.io")
         XCTAssertNil(CloudSync.maskedEmail(nil))
@@ -319,9 +327,9 @@ final class CloudShopGuardTests: XCTestCase {
     }
 
     func testARefusalIsSaidWithTheAccountWhenThereIsOne() {
-        let named = KhaytAPIClient.refusalText(.wrongShop(macShop: Self.macShop, email: "t***@g***.com"))
-        XCTAssertEqual(named, L10n.format("cloud.wrong_shop.as", "t***@g***.com"))
-        XCTAssertTrue(named.contains("t***@g***.com"))
+        let named = KhaytAPIClient.refusalText(.wrongShop(macShop: Self.macShop, email: "s***@e***.com"))
+        XCTAssertEqual(named, L10n.format("cloud.wrong_shop.as", "s***@e***.com"))
+        XCTAssertTrue(named.contains("s***@e***.com"))
         XCTAssertFalse(named.contains(Self.macShop), "the shop id is not for the screen")
         XCTAssertEqual(KhaytAPIClient.refusalText(.wrongShop(macShop: Self.macShop, email: nil)),
                        L10n.tr("cloud.wrong_shop"))

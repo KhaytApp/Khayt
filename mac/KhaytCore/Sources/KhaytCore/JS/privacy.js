@@ -159,6 +159,14 @@
     const unlinkGiftCardIds = cards.filter(g => !cardHasBalance(g)).map(g => g.id).filter(Boolean);
     const keepGiftCardIds = cards.filter(cardHasBalance).map(g => g.id).filter(Boolean);
     const ledgerRows = full ? ledgerOf(clientId, c).length : 0;
+    // A typed request's open "looks like" names this customer — as the one
+    // the import made (its `madeAs` holds the requester's name, email and
+    // phone) or as the one it looked like. Either way it goes with the
+    // customer, in both modes: there is nobody left to link to or from.
+    const clearSuggestionOrderIds = (c.printLog || []).filter((o) => {
+      const s = o && o.contactSuggestion;
+      return !!(s && typeof s === 'object' && (s.madeClientId === clientId || s.clientId === clientId));
+    }).map((o) => o.id);
     return {
       mode: full ? 'full' : 'unlink',
       clientId,
@@ -178,6 +186,9 @@
       // And takes the customer's link off their loyalty-ledger rows
       // (`clientId` blank); the points and credit stay, for the shop's sums.
       unlinkLoyaltyLedger: full && ledgerRows > 0,
+      // Jobs whose open contact suggestion (lib/webstore-order.js) names this
+      // customer: the suggestion, and its snapshot `madeAs`, come off.
+      clearSuggestionOrderIds,
       counts: {
         orders: orders.length,
         keptNames: full ? keepNameOrderIds.length : 0,

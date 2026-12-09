@@ -163,6 +163,7 @@
           note: modal.querySelector('#smExpNote').value,
         }, { id: uid('EXP'), today: localDateStr() });
         if (made.refused) { toast(t('exp.amount_required'), 'error'); return false; }
+        if (expenseAddRefused(made.expense.date)) return false;   // not into a filed VAT return
         expenses.unshift(made.expense);
         saveAll();
         renderExpenses();

@@ -118,7 +118,7 @@ const SEAMS = [
   {
     what: 'the VAT return computes VAT',
     where: 'lib/vat-return.js',
-    needs: /Tax\.computeTax\(gross, taxProfile\)/,
+    needs: /Tax\.computeTax\(gross, orderProfile\)/,
     why: 'the return declares zero VAT due again',
   },
   {

@@ -40,6 +40,16 @@
   // updated, upgraded or signed back in gets moving without restarting.
   const REFUSALS = new Set([401, 403, 412, 413]);
   let refused = false;
+  // 401: Khayt Cloud no longer takes this device's sign-in (a password reset replaces the shop's
+  // token, khayt-cloud #256). Nothing is sent until the person signs in again (signedInAgain()):
+  // every edit used to send one more request the server could only refuse. Local data is untouched.
+  let signInNeeded = false;
+  const SIGN_IN_AGAIN = 'SIGN_IN_AGAIN';
+  /** The refusal's code: a 401 is "sign in again", and holds every push until then. */
+  function noteRefusal(status, code) {
+    if (status === 401) { signInNeeded = true; return SIGN_IN_AGAIN; }
+    return code || null;
+  }
 
   function clearRetry() { if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } }
 
@@ -74,6 +84,7 @@
   /** Turn auto-sync on with the live I/O deps (called after unlock). */
   function configure(d) {
     deps = d || null;
+    signInNeeded = false;
     if (deps) { setStatus('idle'); } else { setStatus('off'); }
   }
 
@@ -89,10 +100,17 @@
   function status() { return statusVal; }
   function error() { return lastError; }
   function refusalCode() { return lastCode; }
+  function needsSignIn() { return signInNeeded; }
+  /** Signed in again (a new token in main): sending resumes, starting with what waited. */
+  function signedInAgain() {
+    signInNeeded = false;
+    return deps ? flush() : Promise.resolve({ ok: false, error: 'off' });
+  }
 
   /** Debounced trigger — call on every save. Coalesces bursts into one push. */
   function scheduleSync() {
     if (!deps) return;
+    if (signInNeeded) return;   // held until the person signs in again; the edit stays local
     if (inFlight) { pendingAfter = true; return; }
     // A fresh edit supersedes any pending backoff retry and resets the backoff.
     clearRetry(); retryAttempt = 0;
@@ -115,12 +133,19 @@
    */
   async function syncNow() {
     if (!deps) return { ok: false, error: 'off' };
+    if (signInNeeded) {
+      setStatus('error', { error: lastError, refused: true, code: SIGN_IN_AGAIN });
+      return { ok: false, error: 'signin' };
+    }
     if (inFlight) { pendingAfter = true; return { ok: false, error: 'in-flight' }; }
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
     inFlight = true;
     refused = false;
     setStatus('syncing');
+    // Everything in the book at this moment is in what is pushed below; told to the host on success
+    // (deps.onSynced), so it can tell a deletion made since from one the cloud already has.
+    const startedAt = new Date().toISOString();
     try {
       let r = await deps.push(deps.buildSnapshot());
       if (r && r.conflict) {
@@ -129,7 +154,7 @@
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
           refused = REFUSALS.has(merged.status) || merged.code === 'CLOUD_WENT_BACKWARDS';
-          setStatus('error', { error: merged.error, refused, code: merged.code || null });
+          setStatus('error', { error: merged.error, refused, code: noteRefusal(merged.status, merged.code) });
           return merged;
         }
         r = await deps.push(deps.buildSnapshot()); // re-push the merged result
@@ -144,12 +169,13 @@
             global.KhaytSync.markSynced(deps.buildSnapshot());
           }
         } catch (e) { /* the baseline is an aid to reporting, never a reason to fail a push */ }
+        if (typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
         retryAttempt = 0; setStatus('synced', { rev: r.rev }); return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
       refused = !!(r && REFUSALS.has(r.status));
-      setStatus('error', { error: (r && r.error) || 'push failed', refused });
+      setStatus('error', { error: (r && r.error) || 'push failed', refused, code: noteRefusal(r && r.status, null) });
       return { ok: false, error: (r && r.error) || 'push failed' };
     } catch (e) {
       // Thrown = transport/offline failure: keep the local change and auto-retry
@@ -176,27 +202,81 @@
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null };
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
     const local = deps.buildSnapshot();
+    // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
+    // change would replace (lib/sync.js staleOnPull, filedOnPull, keepOnPull). Only when the host says
+    // this device IS that authority, which the desktop does not yet (it needs the server-recorded
+    // bookAuthority, Dev Hub Dec 6): until then this is skipped and the pull folds exactly as before.
+    const authorityBefore = (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length)
+      ? JSON.parse(JSON.stringify(local)) : null;
     // `lib/cloud-inbox.js`, so the native Mac app merges by the same rule
     // rather than by a second copy of these three lines. `deps.appendOnly` is
     // no longer consulted: the list is the module's, which is the only way two
     // hosts cannot disagree about which collections are ledgers.
-    const merged = global.KhaytCloudInbox.merge(local, r.store);
+    // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
+    const merged = global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true },
+      r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {}));
+    if (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length) {
+      const S = global.KhaytSync;
+      const appendOnly = global.KhaytCloudInbox.APPEND_ONLY.slice();   // the ledgers the merge never overwrites
+      const flagged = S.staleOnPull(authorityBefore, r.payloads, { authority: true, appendOnly })
+        .concat(S.filedOnPull(authorityBefore, r.payloads, { authority: true, settings: authorityBefore.settings, appendOnly }));
+      if (flagged.length) {
+        const kept = S.keepOnPull(authorityBefore, local, flagged);
+        merged.applied += kept.losses.length;                     // the book changed: saved and pushed
+        merged.conflicts = (merged.conflicts || []).concat(kept.losses);
+        if (typeof deps.noteReplaced === 'function') { try { deps.noteReplaced(kept.replaced); } catch (e) { /* the envelope is a courtesy */ } }
+      }
+    }
+    // What the merge took from this book, kept on disk as named losses (sync-conflicts/, the
+    // Mac's shape) before anything else is said about it.
+    if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
+      const losses = global.KhaytSync.lossesFromConflicts(merged.conflicts, local);
+      if (losses.length) {
+        try {
+          const kept = await deps.keepLosses(losses);
+          // More than one merge's file holds: counted, and said (#3071 review d).
+          if (kept && kept.more > 0 && typeof deps.onLossesOverflow === 'function') deps.onLossesOverflow(kept.more);
+        } catch (e) { /* kept best effort; the toast still says it */ }
+      }
+    }
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it
     // can tell the user; kept as an injected hook so this module stays UI-free.
     if (merged.conflicts && merged.conflicts.length && typeof deps.onConflicts === 'function') {
       try { deps.onConflicts(merged.conflicts); } catch (e) { /* surfacing must never break the sync */ }
     }
+    // NOTHING CHANGED, NOTHING WRITTEN (desktop hang plan C, Nov 30). A pull
+    // that applied, removed and recorded nothing leaves `local` exactly as it
+    // was built, and applying it, reseeding and saving it cost a full save
+    // (~0.2-0.5 s on a 16k-model library) for no change. Every caller pushes
+    // straight after (syncNow re-pushes; enableCloudAutoSync calls syncNow),
+    // so a server that is behind still gets this side's records.
+    // A tie settled by stamping (stampTies) is counted in `applied`, the side this device kept as
+    // well as the side it took, so a stamp is never "nothing changed": it is saved and re-pushed.
+    // Nothing changed: nothing to save, and nothing to commit (#3091 review). The pull stays
+    // pending until a later pull's commit or a push keeps the view.
+    if (!merged.applied && !merged.removed && !merged.recorded) return { ok: true, rev: r.rev, merged, unchanged: true };
     deps.applySnapshot(local);
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
     try { if (global.KhaytSync.seedIndex) global.KhaytSync.seedIndex(deps.buildSnapshot()); } catch (e) { /* non-fatal */ }
     deps.save();
+    await commitView(r.pullId);
     return { ok: true, rev: r.rev, merged };
   }
 
+  /**
+   * The pulled view may be kept on disk only once the book it was merged into is SAVED (#3071
+   * review a): deps.commitView writes the save now and, when it landed, tells main to keep the view.
+   * A host without it keeps the view in memory only, and the next launch pulls it again.
+   */
+  async function commitView(pullId) {
+    if (!deps || typeof deps.commitView !== 'function') return;
+    try { await deps.commitView(pullId); } catch (e) { /* the view stays unkept: a dearer pull next launch, never a wrong one */ }
+  }
+
   const api = {
-    configure, stop, isOn, status, error, refusalCode, onStatus,
+    configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain,
     scheduleSync, syncNow, pullMerge, flush,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };

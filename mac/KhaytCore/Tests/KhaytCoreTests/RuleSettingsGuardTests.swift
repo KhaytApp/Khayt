@@ -51,11 +51,11 @@ struct RuleSettingsGuardTests {
     ///   previewNewOrder      currency, exchangeRates, rushFeePct (lib/order-new.js
     ///                        previewTotal reads; it returns no settings)
     static let trimmed: Set<String> = [
-        "aiFeatures", "applyJobEdit", "billedAndPaidByOrder", "cashFlow", "catalogue", "chaseSwitches",
-        "contentLanguages", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
+        "aiFeatures", "applyJobEdit", "bnpl", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
+        "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderFigures", "orderNextSteps", "overhead",
-        "owedByOrder", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
+        "owedBackInBase", "owedByOrder", "recordRefundAfterVoid", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
         "tradeRevenue",
     ]
 
@@ -73,6 +73,10 @@ struct RuleSettingsGuardTests {
         "undoRenumber": "copies settings and returns the copy to save",
         "pnlByPeriod": "on every reload, but lib/pnl-report.js is large and was not read to the end",
         "profitPerHour": "on every reload, but reaches 22 modules (storefront, product pricing); not read to the end",
+        "lanOwedRecord": "lib/lan-owed.js record copies settings (copySettings) and returns the copy to save, with lanOwed grown",
+        "lanOwedMarkDone": "lib/lan-owed.js markDone copies settings (copySettings) and returns the copy to save, with lanOwed shrunk",
+        "lanOwedRecordFailures": "lib/lan-owed.js recordFailure copies settings (mapEffect → copySettings) and returns the copy to save, with an effect's retry/failed set",
+        "lanOwedNextDueAt": "lib/lan-owed.js nextDueAt walks settings.lanOwed (pending); answers a time, saves nothing",
     ]
 
     /// Handed the whole settings because nobody has read them for this yet.

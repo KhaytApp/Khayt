@@ -194,5 +194,275 @@
 			<string>%d kez engellendi</string>
 		</dict>
 	</dict>
+	<key>reports.jobs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d iş</string>
+			<key>other</key>
+			<string>%d iş</string>
+		</dict>
+	</dict>
+	<key>reports.cash.total</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d ay</string>
+			<key>other</key>
+			<string>%d ay</string>
+		</dict>
+	</dict>
+	<key>success.cancelled</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d iptal sayılmadı</string>
+			<key>other</key>
+			<string>%d iptal sayılmadı</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’daki 1 değişiklik henüz Mac’e ulaşmadı. Oturumu kapatmak onu siler. Göndermek için önce dükkânın Wi-Fi’sine bağlanın.</string>
+			<key>other</key>
+			<string>Bu iPhone’daki %d değişiklik henüz Mac’e ulaşmadı. Oturumu kapatmak bunları siler. Göndermek için önce dükkânın Wi-Fi’sine bağlanın.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Oturumu kapat ve 1 değişikliği sil</string>
+			<key>other</key>
+			<string>Oturumu kapat ve %d değişikliği sil</string>
+		</dict>
+	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’daki 1 değişiklik henüz Khayt Cloud’a ulaşmadı. Oturumu kapatmak onu siler. Göndermek için önce “Şimdi eşitle”ye dokunun.</string>
+			<key>other</key>
+			<string>Bu iPhone’daki %d değişiklik henüz Khayt Cloud’a ulaşmadı. Oturumu kapatmak bunları siler. Göndermek için önce “Şimdi eşitle”ye dokunun.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.held</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bunlardan 1 tanesi Mac’te sahibin kararını bekliyor.</string>
+			<key>other</key>
+			<string>Bunlardan %d tanesi Mac’te sahibin kararını bekliyor.</string>
+		</dict>
+	</dict>
+	<key>import.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 değişiklik Mac’te sahibini bekliyor</string>
+			<key>other</key>
+			<string>%d değişiklik Mac’te sahibini bekliyor</string>
+		</dict>
+	</dict>
+	<key>import.decided.all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Sahip değişikliğini tuttu. Bu iPhone artık Mac’teki kopyayı gösteriyor.</string>
+			<key>other</key>
+			<string>Sahip %d değişikliğini tuttu. Bu iPhone artık Mac’teki kopyayı gösteriyor.</string>
+		</dict>
+	</dict>
+	<key>import.could_not_apply</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 tanesi Mac’te uygulanamadı; senin sürümün orada sahibinde duruyor.</string>
+			<key>other</key>
+			<string>%d tanesi Mac’te uygulanamadı; senin sürümün orada sahibinde duruyor.</string>
+		</dict>
+	</dict>
+	<key>import.other_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 değişiklik başka bir Mac’i bekliyordu</string>
+			<key>other</key>
+			<string>%d değişiklik başka bir Mac’i bekliyordu</string>
+		</dict>
+	</dict>
+	<key>cloud.waiting_for_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 değişiklik Mac’i bekliyor</string>
+			<key>other</key>
+			<string>%d değişiklik Mac’i bekliyor</string>
+		</dict>
+	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’daki 1 değişiklik teslim edilmedi. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.</string>
+			<key>other</key>
+			<string>Bu iPhone’daki %d değişiklik teslim edilmedi. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Değiştir ve 1 değişikliği sil</string>
+			<key>other</key>
+			<string>Değiştir ve %d değişikliği sil</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’daki 1 değişiklik teslim edilmedi. Atölyeyi değiştirmek onu siler.</string>
+			<key>other</key>
+			<string>Bu iPhone’daki %d değişiklik teslim edilmedi. Atölyeyi değiştirmek bunları siler.</string>
+		</dict>
+	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 gider Mac’in kontrolünü bekliyor</string>
+			<key>other</key>
+			<string>%d gider Mac’in kontrolünü bekliyor</string>
+		</dict>
+	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>Bu iPhone’da Mac’i bekleyen %d değişiklik var.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

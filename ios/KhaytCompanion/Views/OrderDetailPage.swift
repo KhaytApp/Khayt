@@ -26,6 +26,7 @@ struct OrderDetailPage: View {
     @EnvironmentObject private var printers: LivePrinters
 
     @State private var order: QueueOrder
+    @State private var scanningLabel = false
     let facts: OrderFacts?
     /// The quote's own record, from the Quotes list: its price and last day.
     /// Read again after a revision moves its price.
@@ -46,14 +47,18 @@ struct OrderDetailPage: View {
     @State private var margin: BookWriter.JobMargin?
     @State private var currency: String?
     @State private var recordingPayment = false
+    /// Item 80 B: what the job keeps owed back to its customer, and its
+    /// Record refund… (Figma 403:3 · D).
+    @State private var owedBack: Double = 0
+    @State private var recordingRefund = false
+    #if DEBUG
+    static var priceCutShown = false
+    #endif
     /// The invoice and what has been taken back from it (iPhone parity phase 1).
     @State private var reversal: InvoiceReversalState?
     @State private var crediting = false
     @State private var voiding = false
     @State private var creditPaper: CreditPaperSubject?
-    /// The job's payment plan (iPhone parity phase 2).
-    @State private var plan: PaymentPlanState?
-    @State private var planning = false
     #if DEBUG
     private static var reversalShown = false
     #endif
@@ -70,6 +75,8 @@ struct OrderDetailPage: View {
     private var canAddPhoto: Bool { api.canAddJobPhoto && order.status != "quote" && order.status != "cancelled" }
     @State private var showingInvoice = false
     @State private var showingProforma = false
+    /// The job's milestones (parity 5a, frame 397:2).
+    @State private var showingMilestones = false
     /// The carriers to ship with, when this job is finished and not yet sent.
     @State private var shipChoices: [KhaytEngine.CarrierChoice]?
     @State private var shipping = false
@@ -110,7 +117,14 @@ struct OrderDetailPage: View {
         api.canAddJobPhoto && PrintedOutside.offered(status: order.status) && !order.voided
             && !PrintedOutside.printers(machines).isEmpty
     }
-    private var canRecordPayment: Bool { payment.map { $0.status != "paid" } ?? false }
+    /// Not on an operator's phone: a payment is the owner's book or a
+    /// manager's `invoicing:write` route (#2975 read).
+    private var canRecordPayment: Bool {
+        guard api.mayTakePayment, let payment else { return false }
+        // Item 80 B: paid above a price cut since, unanswered: the owner's
+        // sheet asks what happens to the difference (Figma 403:3 · D0).
+        return payment.status != "paid" || (api.mayWriteBook && payment.aboveBill > 0)
+    }
 
     /// The customer page link for this job, when there is one to send.
     private var customerLink: URL? {
@@ -200,22 +214,23 @@ struct OrderDetailPage: View {
                 await refresh(status: order.status, machineId: order.machineId, machine: order.machine)
             }
         }
+        .sheet(isPresented: $showingMilestones) {
+            MilestonesSheet(order: order, currency: currency)
+                .presentationDetents([.large])
+        }
         .sheet(isPresented: $crediting) {
             if let reversal {
-                CreditNoteSheet(order: order, state: reversal, currency: currency) { id in
+                CreditNoteSheet(order: order, state: reversal, currency: currency, onStuck: { said in
+                    errorMessage = said
+                    await loadPayment()
+                    await onChanged()
+                }) { id in
                     await loadPayment()
                     await onChanged()
                     if let id { creditPaper = CreditPaperSubject(noteId: id) }
                 }
                 .presentationDetents([.medium, .large])
             }
-        }
-        .sheet(isPresented: $planning) {
-            PaymentPlanSheet(order: order, currency: currency) {
-                await loadPayment()
-                await onChanged()
-            }
-            .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $voiding) {
             VoidInvoiceSheet(order: order) {
@@ -228,6 +243,14 @@ struct OrderDetailPage: View {
         .sheet(isPresented: $recordingPayment) {
             if let payment {
                 RecordPaymentSheet(orderId: order.id, state: payment, currency: currency) {
+                    await loadPayment()
+                    await onChanged()
+                }
+            }
+        }
+        .sheet(isPresented: $recordingRefund) {
+            if let payment, owedBack > 0 {
+                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, refundOnly: owedBack) {
                     await loadPayment()
                     await onChanged()
                 }
@@ -266,6 +289,8 @@ struct OrderDetailPage: View {
         .background(KhaytDesign.ground.ignoresSafeArea())
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
+            // Frame A: the label scanner from the job, as Home's +.
+            ToolbarItem(placement: .topBarTrailing) { ScanLabelToolbarButton(scanning: $scanningLabel) }
             ToolbarItem(placement: .primaryAction) {
                 if api.holdsBook, !settings.isFloorPhone, !isCancelled {
                     Button(L10n.tr("edit.title")) { Task { await startEditing() } }
@@ -273,6 +298,7 @@ struct OrderDetailPage: View {
                 }
             }
         }
+        .labelScanning(isPresented: $scanningLabel)
         .sheet(item: Binding(get: { editing.map(EditingJob.init) }, set: { if $0 == nil { editing = nil } })) { e in
             EditOrderSheet(orderId: order.id, start: e.state, currency: currency) {
                 // The price moved: the money card and its margin read again.
@@ -299,6 +325,14 @@ struct OrderDetailPage: View {
             if whatsApp != nil, UserDefaults.standard.bool(forKey: "KhaytWASheet") { writingWhatsApp = true }
             // `-KhaytInvoice YES` with `-KhaytOpen order:<id>`: the invoice, for screenshots.
             if UserDefaults.standard.bool(forKey: "KhaytInvoice") { showingInvoice = true }
+            // `-KhaytMilestones list|add|detail` with the sample shop and
+            // `-KhaytOpen order:<id>`: frame 397:2's screens, for screenshots.
+            if settings.isSampleShop, UserDefaults.standard.string(forKey: "KhaytMilestones") != nil, !Self.milestonesShown {
+                Self.milestonesShown = true
+                await api.seedMilestonesForScreenshots(orderId: order.id)
+                try? await Task.sleep(for: .milliseconds(1200))
+                showingMilestones = true
+            }
             // `-KhaytPaper packingSlip|deliveryNote|workOrder`: that paper, for screenshots.
             if let k = UserDefaults.standard.string(forKey: "KhaytPaper"), let kind = KhaytEngine.ShopPaper(rawValue: k) {
                 paper = .job(kind, orderId: order.id)
@@ -350,10 +384,10 @@ struct OrderDetailPage: View {
             JobMoneyCard(order: order, payment: payment, quote: isQuote ? quote : nil, currency: currency,
                          margin: margin,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
+                         owedBack: owedBack,
+                         onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
                          reversal: reversal,
-                         onCredit: { creditPaper = CreditPaperSubject(noteId: $0) },
-                         plan: plan,
-                         onPlan: offersPlan ? { planning = true } : nil)
+                         onCredit: { creditPaper = CreditPaperSubject(noteId: $0) })
                 .id("money")
         }
         if isQuote {
@@ -511,10 +545,14 @@ struct OrderDetailPage: View {
         }
         if BookReader.offersProforma(status: order.status), reversal?.voided != true {
             Button { showingProforma = true } label: { Label(L10n.tr("proforma.open"), systemImage: "doc.text.below.ecg") }
-        }
-        if offersPlan {
-            Button { planning = true } label: { Label(L10n.tr("plan.menu"), systemImage: "calendar.badge.clock") }
-                .disabled(isUpdating)
+            // Offered where a proforma is, as the Mac (`offersMilestones`):
+            // owner and manager, with the book on this phone.
+            if api.holdsBook, api.mayEditMilestones(settings) {
+                Button { showingMilestones = true } label: {
+                    Label(L10n.tr("milestones.menu"), systemImage: "chart.bar.doc.horizontal")
+                    Text(Self.milestonesLine(api.milestones(orderId: order.id).rows))
+                }
+            }
         }
         reversalItems
         if api.holdsBook, !isQuote, !isCancelled {
@@ -530,12 +568,14 @@ struct OrderDetailPage: View {
         }
     }
 
-    /// Payment plan… (signed frame 276:3 · C): a phone that may write the
-    /// book, on a job with an invoice that is not voided, owing or already
-    /// on a plan.
-    private var offersPlan: Bool {
-        api.mayReverseInvoices(settings) && api.holdsBook && reversal?.hasInvoice == true && reversal?.voided != true
-            && (payment != nil || plan?.rows.isEmpty == false)
+    #if DEBUG
+    static var milestonesShown = false
+    #endif
+
+    /// "3 parts · 2 asked for" under Milestones… (frame 397:2 · A).
+    static func milestonesLine(_ rows: [Milestone]) -> String {
+        rows.isEmpty ? L10n.tr("milestones.menu.none")
+            : L10n.format("milestones.menu.sub", rows.count, rows.filter { !($0.issuedAt ?? "").isEmpty }.count)
     }
 
     /// Credit note and Void invoice (signed frame 270:3 · A): once the job
@@ -598,9 +638,9 @@ struct OrderDetailPage: View {
     private func loadPayment() async {
         currency = await api.orderCurrency(orderId: order.id)
         payment = await api.paymentState(orderId: order.id)
+        owedBack = await api.owedBack(orderId: order.id)
         margin = await api.jobMargin(orderId: order.id)
         reversal = await api.reversalState(orderId: order.id)
-        plan = await api.paymentPlan(orderId: order.id)
         #if DEBUG
         // `-KhaytPaySheet YES` with `-KhaytOpen order:<id>`: the sheet, for screenshots.
         if payment != nil, UserDefaults.standard.bool(forKey: "KhaytPaySheet") { recordingPayment = true }
@@ -614,7 +654,7 @@ struct OrderDetailPage: View {
             case "credit": crediting = true
             case "void": voiding = true
             case "credited", "paper":
-                if let id = try? await api.issueCreditNote(orderId: order.id, amount: 40, reason: "One arm cracked in delivery") {
+                if let room = await api.reversalState(orderId: order.id)?.room, let id = try? await api.issueCreditNote(orderId: order.id, amount: 40, reason: "One arm cracked in delivery", seenRoom: room) {
                     await loadPayment()
                     if ask == "paper" { creditPaper = CreditPaperSubject(noteId: id) }
                 }
@@ -624,18 +664,25 @@ struct OrderDetailPage: View {
             default: break
             }
         }
-        // `-KhaytPlan sheet|made|paid`: frame 276:3's plan states, for screenshots.
-        if settings.isSampleShop, let ask = UserDefaults.standard.string(forKey: "KhaytPlan"), !Self.reversalShown {
-            Self.reversalShown = true
+        // `-KhaytPriceCut card|question|refund|kept` with the sample shop and
+        // `-KhaytOpen order:<id>`: Figma 403:3's states (D0, A, C, D). The
+        // sample job is paid 150 above its price first.
+        if settings.isSampleShop, let ask = UserDefaults.standard.string(forKey: "KhaytPriceCut"), !Self.priceCutShown,
+           let payment {
+            Self.priceCutShown = true
+            try? await api.debugPayAbovePrice(orderId: order.id, by: 150, price: payment.billed)
+            await loadPayment()
             try? await Task.sleep(for: .milliseconds(1200))
-            if ask != "sheet" {
-                try? await api.makePlan(orderId: order.id)
-                if ask == "paid", let first = await api.paymentPlan(orderId: order.id)?.rows.first {
-                    try? await api.collectInstalment(orderId: order.id, rowId: first.id, collected: true)
+            switch ask {
+            case "question", "refund": recordingPayment = true
+            case "kept":
+                if let p = self.payment {
+                    _ = try? await api.recordPayment(orderId: order.id, totalPaid: p.paid, method: "cash", sheetKey: "manual:debug",
+                                                     answer: .init(choice: .keep, excess: p.aboveBill))
+                    await loadPayment()
                 }
-                await loadPayment()
+            default: break
             }
-            if ask != "money" { planning = true }
         }
         #endif
     }
@@ -1037,14 +1084,18 @@ struct OrderDetailContent: View {
         VStack(alignment: .leading, spacing: 6) {
             LevelBar(fraction: Double(min(100, max(0, progress))) / 100, color: KhaytDesign.thread, height: 4)
                 .animation(.easeOut(duration: 0.45), value: progress)
-                .accessibilityLabel(L10n.tr("order.detail.print_progress"))
-                .accessibilityValue("\(progress)%")
+                .accessibilityHidden(true)
             Text(progressLine(live, progress))
                 .font(.khayt(12.5, .medium, relativeTo: .footnote).monospacedDigit())
                 .foregroundStyle(KhaytDesign.attention)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 4)
+        // One element, not a 4 pt bar of its own (the a11y audit's only
+        // hit-area flag): "Print progress", then the line it draws.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.tr("order.detail.print_progress"))
+        .accessibilityValue(progressLine(live, progress))
     }
 
     /// "On Bambu X1C · 28% · 2 h 8 m left · done at 14:20", or no estimate yet.
@@ -1194,13 +1245,14 @@ struct JobMoneyCard: View {
     var margin: BookWriter.JobMargin? = nil
     /// Record payment, when the job owes and the phone may write.
     var onRecord: (() -> Void)? = nil
+    /// Money the job keeps owed back to its customer (item 80 B), and the
+    /// way to record its refund on the owner's phone.
+    var owedBack: Double = 0
+    var onRefund: (() -> Void)? = nil
     /// The invoice's void and credit notes, from the book.
     var reversal: InvoiceReversalState? = nil
     /// Open a credit note's paper.
     var onCredit: ((String) -> Void)? = nil
-    /// The job's payment plan, and opening it (signed frame 276:3 · E).
-    var plan: PaymentPlanState? = nil
-    var onPlan: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1228,19 +1280,42 @@ struct JobMoneyCard: View {
                 markupLine
             } else if let payment {
                 let overdue = JobDue.owingIsOverdue(owed: payment.owed, due: order.dueDate)
-                line(L10n.tr("job.money.price")) { Text(Money.text(payment.billed, currency)).foregroundStyle(KhaytDesign.ink) }
+                line(L10n.tr("job.money.price")) { Text(payment.shown(payment.billed, currency)).foregroundStyle(KhaytDesign.ink) }
                 creditLines
                 line(L10n.tr("job.money.paid")) {
-                    Text(payment.paid > 0 ? "− " + Money.text(payment.paid, currency) : Money.text(0, currency))
+                    Text(payment.paid > 0 ? "− " + payment.shown(payment.paid, currency) : payment.shown(0, currency))
                         .foregroundStyle(payment.paid > 0 ? KhaytDesign.done : KhaytDesign.ink)
                 }
                 line(overdue ? L10n.tr("job.money.owing_overdue") : L10n.tr("job.money.owing")) {
-                    Text(Money.text(payment.owed, currency))
+                    Text(payment.shown(payment.owed, currency))
                         .fontWeight(.semibold)
                         .foregroundStyle(overdue ? KhaytDesign.late : KhaytDesign.ink)
                 }
+                // Item 80 B (Figma 403:3 · D0, D): paid above a price cut since,
+                // not answered yet; then what is kept owed back for the customer.
+                if payment.aboveBill > 0 {
+                    line(L10n.tr("pay.above_price"), sub: L10n.tr("pay.above_price_sub")) {
+                        Text(payment.shown(payment.aboveBill, currency)).foregroundStyle(KhaytDesign.attention)
+                    }
+                }
+                if owedBack > 0 {
+                    line(L10n.tr("pay.owed_back"), sub: L10n.tr("pay.owed_back_sub")) {
+                        Text(payment.shown(owedBack, currency)).fontWeight(.semibold).foregroundStyle(KhaytDesign.ink)
+                    }
+                }
                 markupLine
-                planLine
+                if let onRefund {
+                    Divider().overlay(KhaytDesign.hairline)
+                    Button(action: onRefund) {
+                        Text(L10n.tr("pay.record_refund"))
+                            .font(.khayt(14.5, .semibold, relativeTo: .subheadline))
+                            .foregroundStyle(KhaytDesign.brand)
+                            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
                 if let onRecord {
                     Divider().overlay(KhaytDesign.hairline)
                     Button(action: onRecord) {
@@ -1289,26 +1364,6 @@ struct JobMoneyCard: View {
                 .buttonStyle(.plain)
                 .disabled(onCredit == nil)
             }
-        }
-    }
-
-    /// "Payment plan · 1 of 3 paid · next 30.00 USD on 31 Dec", opening the plan.
-    @ViewBuilder
-    private var planLine: some View {
-        if let plan, !plan.rows.isEmpty {
-            let next = plan.next
-            let late = next.map { !$0.dueDate.isEmpty && $0.dueDate < BookWriter.localDay(Date()) } ?? false
-            let sub = [L10n.format("plan.count", plan.paidCount, plan.rows.count),
-                       next.map { L10n.format("plan.next", Money.text($0.amount, currency), DueDateParser.display($0.dueDate) ?? "—") }]
-                .compactMap { $0 }.joined(separator: " · ")
-            Button { onPlan?() } label: {
-                line(L10n.tr("plan.title"), sub: sub) {
-                    Image(systemName: "chevron.forward").foregroundStyle(late ? KhaytDesign.late : KhaytDesign.note)
-                        .accessibilityHidden(true)
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(onPlan == nil)
         }
     }
 
@@ -1446,16 +1501,57 @@ private struct StageStepper: View {
     let onPick: (OrderStatus) -> Void
 
     private var at: Int { current.flatMap { stages.firstIndex(of: $0) } ?? -1 }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
-                step(i, stage)
+        // Down the card at the accessibility text sizes: five across cut
+        // every name to "Pen… Pri… Pos…" (a11y audit, Dec 1 2026).
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
+                        row(i, stage)
+                    }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
+                        step(i, stage)
+                    }
+                }
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 6)
         .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+    }
+
+    /// One stage as a row, for the accessibility text sizes.
+    private func row(_ i: Int, _ stage: OrderStatus) -> some View {
+        let on = i == at
+        let passed = at >= 0 && i < at
+        let tone = JobStageLook.track((current ?? stage).rawValue)
+        return Button { onPick(stage) } label: {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(on || passed ? tone : KhaytDesign.surface)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(on || passed ? tone : KhaytDesign.note.opacity(0.6), lineWidth: 1.5))
+                Text(stage.localizedLabel)
+                    .font(.khayt(15, on ? .semibold : .medium, relativeTo: .body))
+                    .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled || on)
+        .accessibilityLabel(stage.localizedLabel)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityValue(passed ? L10n.tr("stage.a11y.done") : "")
     }
 
     private func step(_ i: Int, _ stage: OrderStatus) -> some View {
@@ -1478,10 +1574,16 @@ private struct StageStepper: View {
                         .background(Circle().fill(tone.opacity(on ? 0.25 : 0)).frame(width: 26, height: 26))
                 }
                 .frame(height: 26)
+                // One line, shrunk if need be. At the larger text sizes five
+                // labels filled their columns edge to edge and read as one
+                // ("Pending Printing Post-proc…"): there each keeps a gap and
+                // may shrink further. Two lines broke "Completed" mid-word.
                 Text(stage.localizedLabel)
                     .font(.khayt(11.5, on ? .semibold : .medium, relativeTo: .caption2))
                     .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                    .minimumScaleFactor(typeSize >= .xLarge ? 0.55 : 0.7)
+                    .padding(.horizontal, typeSize >= .xLarge ? 4 : 0)
             }
             .frame(maxWidth: .infinity, minHeight: 52)
             .contentShape(Rectangle())

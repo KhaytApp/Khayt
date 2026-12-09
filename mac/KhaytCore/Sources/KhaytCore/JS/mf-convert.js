@@ -32,6 +32,9 @@
   const printFit = (typeof require === 'function') ? require('./print-fit') : global.KhaytPrintFit;
   // Bambu/Orca → a PrusaSlicer project (ported from bedready.io). See prusaProjectBlock below.
   const prusaProject = (typeof require === 'function') ? require('./prusa-project') : global.KhaytPrusaProject;
+  // The U1's own machine G-code, limits and idle heads, for a convert with no slicer installed to
+  // read them from (the Mac's library Convert, in JavaScriptCore). See lib/u1-identity.js.
+  const u1Identity = (typeof require === 'function') ? require('./u1-identity') : global.KhaytU1Identity;
   let orcaDb = null; // installed Snapmaker Orca profile DB (main-process only; absent in the renderer/browser)
   try { if (typeof require === 'function') orcaDb = require('./orca-db'); } catch (_) { orcaDb = null; }
 
@@ -1659,6 +1662,12 @@
    * Returns `{ text }` or `{ buildBlock }`, or null when there is nothing to do
    * (single plate / same bed / no build block / no layout to read at all).
    */
+  /** Orca's column count for n plates (PartPlate.hpp compute_colum_count). */
+  function plateColumns(n) {
+    const v = Math.sqrt(n), r = Math.round(v);
+    return v > r ? r + 1 : r;
+  }
+
   function retilePlatesForBed(members, target, srcBed, report) {
     if (!target.bed || !srcBed) return null;
     const root = members.find((m) => /3D\/3dmodel\.model$/i.test(m.name));
@@ -1678,53 +1687,67 @@
     const buildMatch = rootTxt.match(/<build[\s\S]*?<\/build>/);
     if (!buildMatch) return null;
     const buildBlock = buildMatch[0];
-    const plates = msc.data.toString('utf8').match(/<plate>[\s\S]*?<\/plate>/g) || [];
-    if (plates.length < 2) return null; // single plate — nothing to re-tile
-    const objPlate = {};
-    plates.forEach((p, i) => { for (const m of p.matchAll(/object_id"\s+value="(\d+)"/g)) objPlate[m[1]] = i; });
-
-    // Per-plate centroid of the item translations (transform indices 9,10 = tx,ty).
-    const items = [];
-    for (const it of buildBlock.match(/<item[^>]*>/g) || []) {
-      const oid = (it.match(/objectid="(\d+)"/) || [])[1];
-      const tr = (it.match(/transform="([^"]+)"/) || [])[1];
-      if (!oid || !tr) continue;
-      const n = tr.trim().split(/\s+/).map(Number);
-      if (n.length >= 12) items.push({ oid, x: n[9], y: n[10] });
+    // ORCA'S OWN PLATE GRID (bedready.io #146, the BedReady lane; Turki's Business Card plate 4,
+    // "gcode path conflicts found between WipeTower and BCNFC (1).stl", Nov 30). Plate k (0-based,
+    // plater_id − 1) has its origin at (col × bed_w × 1.2, −row × bed_d × 1.2), in cols =
+    // compute_colum_count(plates) columns (Snapmaker/OrcaSlicer 2.4.1 PartPlate.cpp
+    // compute_shape_position / plate_stride_x,y, LOGICAL_PART_PLATE_GAP = 1/5; PartPlate.hpp
+    // compute_colum_count). An item's place ON its plate is its position minus that origin, so on a
+    // new bed each item moves by exactly how much its plate's origin moves; wipe_tower_x/y are
+    // plate-relative and stay right. This replaced a heuristic that clustered the items and kept the
+    // source's gap: 2.8 mm out per column on 256 -> 270, enough to put plate 4's parts into its tower.
+    // Items are matched per object INSTANCE: model_instance object_id + instance_id = the n-th
+    // <item> of that object in <build>.
+    const msText = msc.data.toString('utf8');
+    const plates = [];
+    for (let i = 0; ;) {
+      const a = msText.indexOf('<plate>', i);
+      if (a < 0) break;
+      const b = msText.indexOf('</plate>', a);
+      if (b < 0) break;
+      const block = msText.slice(a, b);
+      const idM = /key="plater_id"\s+value="(\d+)"/.exec(block);
+      const inst = [];
+      for (const m of block.matchAll(/<model_instance>([\s\S]*?)<\/model_instance>/g)) {
+        const o = /key="object_id"\s+value="(\d+)"/.exec(m[1]);
+        const n = /key="instance_id"\s+value="(\d+)"/.exec(m[1]);
+        if (o) inst.push(`${o[1]}#${n ? n[1] : '0'}`);
+      }
+      if (idM) plates.push({ id: parseInt(idM[1], 10), inst });
+      i = b + 8;
     }
-    const byPlate = {};
-    items.forEach((it) => { const pl = objPlate[it.oid]; if (pl == null) return; (byPlate[pl] = byPlate[pl] || []).push(it); });
-    const centroid = {};
-    Object.keys(byPlate).forEach((pl) => { const a = byPlate[pl]; centroid[pl] = { x: a.reduce((s, i) => s + i.x, 0) / a.length, y: a.reduce((s, i) => s + i.y, 0) / a.length }; });
-    if (!Object.keys(centroid).length) return null;
-
-    // Cluster centroids into grid columns (X) / rows (Y).
-    const cluster = (vals, tol) => {
-      const g = [];
-      [...vals].sort((a, b) => a - b).forEach((v) => { const f = g.find((q) => Math.abs(q.c - v) < tol); if (f) { f.items.push(v); f.c = f.items.reduce((s, x) => s + x, 0) / f.items.length; } else g.push({ c: v, items: [v] }); });
-      return g.map((q) => q.c);
-    };
-    const colCenters = cluster(Object.values(centroid).map((c) => c.x), 60).sort((a, b) => a - b);
-    const rowCenters = cluster(Object.values(centroid).map((c) => c.y), 60).sort((a, b) => b - a); // row 0 = top
-    const strideOf = (arr) => { if (arr.length < 2) return 0; let d = 0; for (let i = 1; i < arr.length; i++) d += Math.abs(arr[i] - arr[i - 1]); return d / (arr.length - 1); };
-    const gapX = Math.max(0, (strideOf([...colCenters]) || srcBed.x) - srcBed.x);
-    const gapY = Math.max(0, (strideOf(rowCenters) || srcBed.y) - srcBed.y);
-    const tSX = target.bed.x + gapX, tSY = target.bed.y + gapY, tCX = target.bed.x / 2, tCY = target.bed.y / 2;
-    const nearest = (centers, v) => { let bi = 0, bd = Infinity; centers.forEach((c, i) => { const d = Math.abs(c - v); if (d < bd) { bd = d; bi = i; } }); return bi; };
-
+    if (plates.length < 2) return null; // single plate — nothing to re-tile
+    const dst = { x: target.bed.x, y: target.bed.y };
+    if (Math.abs(dst.x - srcBed.x) < 1e-6 && Math.abs(dst.y - srcBed.y) < 1e-6) return null;
+    const cols = plateColumns(plates.length);
+    const shifts = new Map();
+    for (const pl of plates) {
+      const k = pl.id - 1;
+      if (!(k > 0)) continue;
+      const row = Math.floor(k / cols), col = k % cols;
+      const d = [col * 1.2 * (dst.x - srcBed.x), -row * 1.2 * (dst.y - srcBed.y)];
+      if (!d[0] && !d[1]) continue;
+      for (const key of pl.inst) shifts.set(key, d);
+    }
+    if (!shifts.size) return null;
+    const seen = new Map();
     let changed = 0;
-    const newBuild = buildBlock.replace(/<item[^>]*>/g, (it) => {
-      const oid = (it.match(/objectid="(\d+)"/) || [])[1];
-      const pl = oid != null ? objPlate[oid] : null;
-      const trM = it.match(/transform="([^"]+)"/);
-      if (pl == null || !centroid[pl] || !trM) return it;
-      const n = trM[1].trim().split(/\s+/).map(Number);
-      if (n.length < 12) return it;
-      const col = nearest(colCenters, centroid[pl].x), row = nearest(rowCenters, centroid[pl].y);
-      n[9] = tCX + col * tSX + (n[9] - colCenters[col]);   // preserve offset from plate centre
-      n[10] = tCY - row * tSY + (n[10] - rowCenters[row]);
-      changed++;
-      return it.replace(/transform="[^"]+"/, `transform="${n.join(' ')}"`);
+    const r6 = (x) => String(Math.round(x * 1e6) / 1e6);
+    const newBuild = buildBlock.replace(/<item\b[^>]*>/g, (it) => {
+      const idM = /\bobjectid="(\d+)"/.exec(it);
+      if (!idM) return it;
+      const nth = seen.get(idM[1]) || 0;
+      seen.set(idM[1], nth + 1);
+      const d = shifts.get(`${idM[1]}#${nth}`);
+      if (!d) return it;
+      return it.replace(/(\btransform=")([^"]+)(")/, (m, a, t, c) => {
+        const v = t.trim().split(/\s+/);
+        if (v.length < 12) return m;
+        v[9] = r6(parseFloat(v[9]) + d[0]);
+        v[10] = r6(parseFloat(v[10]) + d[1]);
+        changed++;
+        return `${a}${v.join(' ')}${c}`;
+      });
     });
     if (!changed) return null;
     if (report) { report.platesRetiled = changed; report.fieldsChanged.push('plate_layout'); }
@@ -1740,16 +1763,57 @@
    * breaks Full-Spectrum head selection. The mesh reader samples very large models to a preview budget,
    * but usage is a RELATIVE weight (most-used → physical head), so a representative sample is sufficient.
    */
+  /*
+   * USAGE IS PAINTED AREA, NOT A TRIANGLE COUNT (Dev Hub, Nov 30; the user's lightbox). A colour's
+   * share of the model is the area of the faces printed in it. Counting triangles inverted it for
+   * the shapes where it matters most: the lightbox's black body is 716 big triangles and
+   * 143,302 mm2, the dark-brown face 41,484 small ones and 47,833 mm2, so "merge the least used"
+   * merged the BODY into the face and let light through it. `usage.measure` says how it was
+   * measured: 'area' from the mesh, 'triangles' from the raw paint_color scan (no geometry, so the
+   * area is not knowable), the caller tells the shop when a merge could not use the area.
+   */
   function tallyPaintUsage(members, n) {
     const usage = new Array(n).fill(0);
     if (mfMesh && mfMesh.extractMeshFromMembers) {
       try {
         const mesh = mfMesh.extractMeshFromMembers(members);
         const fs = mesh && mesh.faceState;
+        const P = mesh && mesh.positions;
         if (fs && fs.length) {
-          for (let i = 0; i < fs.length; i++) { const s = fs[i]; if (s >= 1 && s <= n) usage[s - 1] += 1; }
+          const hasGeometry = P && P.length >= fs.length * 9;
+          for (let i = 0; i < fs.length; i++) {
+            const s = fs[i];
+            if (!(s >= 1 && s <= n)) continue;
+            if (!hasGeometry) { usage[s - 1] += 1; continue; }
+            const o = i * 9;
+            const ax = P[o + 3] - P[o], ay = P[o + 4] - P[o + 1], az = P[o + 5] - P[o + 2];
+            const bx = P[o + 6] - P[o], by = P[o + 7] - P[o + 1], bz = P[o + 8] - P[o + 2];
+            const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+            const a = 0.5 * Math.sqrt(cx * cx + cy * cy + cz * cz);
+            if (Number.isFinite(a)) usage[s - 1] += a;
+          }
+          // A file coloured per PART (no paint anywhere) is measured by VOLUME, as BedReady measures
+          // it (#156). Each face's signed tetrahedron goes to the colour that face prints in: summed
+          // over a closed part that is the part's volume, whatever the origin, so an object of many
+          // parts in several colours (the lightbox picture: 237 parts on 1-4) splits correctly. A
+          // painted file stays on area: paint covers surfaces, not volumes.
+          const painted = members.some((m) => /\.model$/i.test(m.name) && m.data != null && /(?:paint_color|mmu_segmentation)="/.test(m.data.toString('utf8')));
+          // Not on a SAMPLED mesh (over 4M triangles the reader keeps every k-th face): a sample of a
+          // closed surface is not closed, so its signed volume means nothing. Area scales with the sample.
+          if (hasGeometry && !painted && !mesh.sampled) {
+            const vol = new Array(n).fill(0);
+            for (let i = 0; i < fs.length; i++) {
+              const s = fs[i];
+              if (!(s >= 1 && s <= n)) continue;
+              const o = i * 9;
+              const v = (P[o] * (P[o + 4] * P[o + 8] - P[o + 5] * P[o + 7]) - P[o + 1] * (P[o + 3] * P[o + 8] - P[o + 5] * P[o + 6]) + P[o + 2] * (P[o + 3] * P[o + 7] - P[o + 4] * P[o + 6])) / 6;
+              if (Number.isFinite(v)) vol[s - 1] += v;
+            }
+            for (let k = 0; k < n; k++) vol[k] = Math.abs(vol[k]);
+            if (vol.some((x) => x > 0)) { vol.measure = 'volume'; return vol; }
+          }
           // Only trust the mesh tally if it actually saw painted/assigned faces; otherwise fall through.
-          if (usage.some((u) => u > 0)) return usage;
+          if (usage.some((u) => u > 0)) { usage.measure = hasGeometry ? 'area' : 'triangles'; return usage; }
         }
       } catch (_) { /* fall back to the raw scan below */ }
     }
@@ -1762,6 +1826,7 @@
         while ((mm = re.exec(text))) { const s = mfMesh.dominantState(mm[1]); if (s >= 1 && s <= n) usage[s - 1] += 1; }
       }
     }
+    usage.measure = usage.some((u) => u > 0) ? 'triangles' : 'none';
     return usage;
   }
 
@@ -1849,6 +1914,18 @@
   }
 
   /**
+   * How a merged colour is written in the warning: its everyday name and filament number
+   * ("Tan (filament 3)"), or the number alone when the colour sits between two names. Never the
+   * hex (Turki, Nov 27; lib/colour-name.js). Read at call time: the Mac bundles colour-name.
+   */
+  function mergeColourWords(hex, filament) {
+    const cn = (typeof require === 'function') ? require('./colour-name') : global.KhaytColourName;
+    let name = null;
+    try { name = cn && cn.colourName ? cn.colourName(hex, 'en') : null; } catch (_) { name = null; }
+    return name ? `${name} (filament ${filament})` : `filament ${filament}`;
+  }
+
+  /**
    * The merge plan for "Merge to the nearest {n} slots", or null when it does not apply: not
    * asked for, another colour plan or a manual slot map already owns the colours, the file fits,
    * a colour is unknown, or the file is not the Bambu/Orca JSON dialect this can reindex.
@@ -1911,7 +1988,13 @@
     // fans and material too. (It used to take the lowest-numbered member's settings, which is not
     // the colour it kept whenever a higher-numbered colour survived.)
     const slotSrc = r.reps.slice();
-    return { map, colors: slotSrc.map((i) => normHex(colors[i])), slotSrc };
+    // What was merged into what, for the shop to see (the convert sheet names it), and how the
+    // usage that chose it was measured.
+    // `fromFilament`/`intoFilament` are the source's 1-based filament numbers; the hexes are for a
+    // swatch, never for the words a shop reads (lib/colour-name.js).
+    const merges = colors.map((c, i) => (slotSrc.includes(i) ? null : { from: normHex(c), into: normHex(colors[slotSrc[map[i]]]),
+      fromFilament: i + 1, intoFilament: slotSrc[map[i]] + 1 })).filter(Boolean);
+    return { map, colors: slotSrc.map((i) => normHex(colors[i])), slotSrc, merges, measure: usage.measure || 'none' };
   }
 
   // ── SPOOL MATCH (lib/spool-match.js) ─────────────────────────────────────────────────
@@ -1946,6 +2029,10 @@
     obj.filament_colour = plan.colors.slice();
     if (report) {
       report.colorsMerged = { from: srcCount, to: plan.colors.length };
+      if (Array.isArray(plan.merges)) {
+        report.colorsMerged.merges = plan.merges.slice();
+        report.colorsMerged.measure = plan.measure;
+      }
       report.fieldsChanged.push('filament_colour');
     }
   }
@@ -2121,6 +2208,303 @@
     // and kept the source nozzle's widths.
     return proc && Object.keys(proc).length ? 'process' : 'machine';
   }
+
+  /** Is the target the Snapmaker U1 (the built-in profile, or a U1 picked from the slicer's catalogue)? */
+  function isU1Target(target) {
+    return !!target && (target.id === 'snapmaker-u1'
+      || /^Snapmaker U1\b/i.test(String(target.orcaMachine || target.printerSettingsId || '')));
+  }
+
+  /**
+   * THE CONVERTED FILE NAMES ITS NEW PRINTER, ALL THE WAY (ported from bedready.io #137 and #138,
+   * Nov 26; Turki's Business Card -> U1, Nov 30). After the re-profile and the installed slicer's
+   * overlay, on project_settings:
+   *
+   *   - print_compatible_printers: the PROCESS preset's list of printers it may run on. A Bambu
+   *     source names its own machines (X1C, X1, P1S, X1E), and Snapmaker Orca refuses to slice a
+   *     process not compatible with the printer: the 2.4.1 CLI stops with "process not compatible
+   *     with printer", exit 239. It names the target's own preset (the printer_settings_id just
+   *     written), or is dropped when there is none. upward_compatible_machine: the U1's own (empty
+   *     list), else dropped.
+   *   - For the U1 with no installed slicer overlaid (`native` false: the Mac's Convert, or a
+   *     computer without Snapmaker Orca): Snapmaker Orca 2.4.1's own machine G-code and limits
+   *     (lib/u1-identity.js). A Bambu file kept the X1's start G-code.
+   *   - For the U1, from a single-nozzle source: the U1's idle heads (ooze_prevention 1, standby
+   *     -150, idle 0). The source's 0 / -5 are its slicer's defaults, not a choice: they left three
+   *     parked heads hot, and 2.4.1's tool change relies on the preheat. A multi-nozzle source made
+   *     a real choice for its idle heads, so it is kept. idle_temperature follows the output's
+   *     filament count.
+   */
+  function applyPrinterIdentity(obj, target, native, sourceNozzles, report) {
+    const id = typeof obj.printer_settings_id === 'string' ? obj.printer_settings_id : '';
+    if (id) obj.print_compatible_printers = [id];
+    else delete obj.print_compatible_printers;
+    const u1 = isU1Target(target) && u1Identity && u1Identity.U1_IDENTITY;
+    const copy = (v) => JSON.parse(JSON.stringify(v));
+    if (u1) obj.upward_compatible_machine = copy(u1.upwardCompatibleMachine);
+    else delete obj.upward_compatible_machine;
+    if (report) report.fieldsChanged.push('print_compatible_printers');
+    if (!u1) return;
+    if (!native) {
+      for (const k of Object.keys(u1.machine)) obj[k] = copy(u1.machine[k]);
+      if (report) report.fieldsChanged.push('printer_gcode');
+    }
+    if (sourceNozzles <= 1) {
+      for (const k of Object.keys(u1.idle)) {
+        const ref = u1.idle[k], cur = obj[k];
+        obj[k] = Array.isArray(ref) && Array.isArray(cur) ? cur.map((_, i) => (ref[i] !== undefined ? ref[i] : ref[0])) : copy(ref);
+      }
+      if (report) report.fieldsChanged.push('idle_heads');
+    }
+    applyU1NozzleEnvelope(obj, report);
+  }
+
+  /*
+   * THE U1'S NOZZLE ENVELOPE, 190-300 °C (bedready.io #161): the lowest and highest over the U1
+   * reference and every Snapmaker U1 material preset (PA-CF's default is 290; PC goes to 290; the
+   * preset ranges reach 300). The converter KEEPS the creator's temperatures, so each slot declares
+   * the whole envelope as its range: a creator's 250 °C PLA or 290 °C PA-CF never sits outside its
+   * own declared range (the U1 identity's 190/240 is PLA's, the template's: it used to be written
+   * over every slot). A kept temperature above 300 is set to 300, the hottest the U1 runs, and said.
+   * The image tools write their own material range (PLA 190-240) and are not changed by this.
+   */
+  const U1_NOZZLE_LOW = 190, U1_NOZZLE_HIGH = 300;
+
+  function applyU1NozzleEnvelope(obj, report) {
+    const n = Array.isArray(obj.filament_colour) ? obj.filament_colour.length
+      : Array.isArray(obj.nozzle_temperature) ? obj.nozzle_temperature.length : 0;
+    if (!n) return;
+    obj.nozzle_temperature_range_low = new Array(n).fill(String(U1_NOZZLE_LOW));
+    obj.nozzle_temperature_range_high = new Array(n).fill(String(U1_NOZZLE_HIGH));
+    const capped = [];
+    for (const k of ['nozzle_temperature', 'nozzle_temperature_initial_layer']) {
+      if (!Array.isArray(obj[k])) continue;
+      obj[k] = obj[k].map((v, i) => {
+        const t = Number(v);
+        if (Number.isFinite(t) && t > U1_NOZZLE_HIGH) { capped.push(`filament ${i + 1}: ${t} °C`); return String(U1_NOZZLE_HIGH); }
+        return v;
+      });
+    }
+    if (report) {
+      report.fieldsChanged.push('nozzle_temperature_range');
+      if (capped.length) {
+        report.fieldsChanged.push('nozzle_temperature');
+        report.warnings.push(`Nozzle temperature set to ${U1_NOZZLE_HIGH} °C, the hottest the Snapmaker U1 runs (${[...new Set(capped)].join(', ')}). Check the filament can print at it.`);
+      }
+    }
+  }
+
+  // ── BAMBU TEXT STAYS EDITABLE IN ORCA ────────────────────────────────────────────────────────
+  // Bambu Studio keeps an editable text part as <text_info text font_name font_size thickness
+  // surface_type bold italic boldness skew style_name …/> inside its <part> in
+  // Metadata/model_settings.config. OrcaSlicer and Snapmaker Orca DISCARD text_info on import (the
+  // handler in src/libslic3r/Format/bbs_3mf.cpp is commented out, "TODO: Orca: support legacy text
+  // info", in Snapmaker Orca 2.4.1 and upstream main), so the text arrived as a plain mesh: Turki's
+  // Business Card, Nov 30. Orca's own pair, <slic3rpe:shape> + <slic3rpe:text>, is written in the
+  // same part right AFTER text_info (before it, Orca logs "Both text_info and text_configuration
+  // found"); text_info stays, for Bambu Studio. The shape's transform is Orca's create_fix: the
+  // centre of the part mesh's bounding box, in the mesh's own coordinates (identity instead makes
+  // the text jump when edited). Ported from bedready.io #145 (addOrcaEditableText); found by the
+  // BedReady lane, proved on the Snapmaker Orca 2.4.1 CLI (0 editable texts before, 18 after).
+  // Everything is found with indexOf over the file, never a regex over a whole file.
+  const ORCA_TEXT_TAG = 'slic3rpe:text';
+
+  /** Attributes of ONE small XML start tag (never a whole file). */
+  function tagAttrs(tag) {
+    const out = {};
+    const re = /([A-Za-z_:][\w:.-]*)\s*=\s*"([^"]*)"/g;
+    let m;
+    while ((m = re.exec(tag))) out[m[1]] = m[2];
+    return out;
+  }
+
+  /** The text from `<tag id="id"` to its `</tag>`, by indexOf. */
+  function elementById(xml, tag, id) {
+    for (const q of ['"', "'"]) {
+      const start = xml.indexOf(`<${tag} id=${q}${id}${q}`);
+      if (start < 0) continue;
+      const end = xml.indexOf(`</${tag}>`, start);
+      return xml.slice(start, end < 0 ? undefined : end);
+    }
+    return null;
+  }
+
+  /** Centre of a mesh's bounding box, scanning `<vertex x= y= z=` by indexOf. */
+  function meshCentre(objectXml) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    let i = 0, n = 0;
+    for (;;) {
+      i = objectXml.indexOf('<vertex', i);
+      if (i < 0) break;
+      const close = objectXml.indexOf('>', i);
+      if (close < 0) break;
+      const a = tagAttrs(objectXml.slice(i, close + 1));
+      const v = [parseFloat(a.x), parseFloat(a.y), parseFloat(a.z)];
+      if (v.every(Number.isFinite)) {
+        for (let k = 0; k < 3; k++) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; }
+        n++;
+      }
+      i = close + 1;
+    }
+    return n ? [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2) : null;
+  }
+
+  /** Where a model_settings object's part keeps its mesh: the component's object file, else the main model. */
+  function partMeshXml(textOf, mainXml, objectId, partId) {
+    const obj = elementById(mainXml, 'object', objectId);
+    let file = mainXml;
+    if (obj) {
+      const j = obj.indexOf(`objectid="${partId}"`);
+      if (j >= 0) {
+        const s0 = obj.lastIndexOf('<component', j), s1 = obj.indexOf('>', j);
+        const a = tagAttrs(obj.slice(s0, s1 + 1));
+        const path = (a['p:path'] || a.path || '').replace(/^\//, '');
+        if (path) { const t = textOf(path); if (t != null) file = t; }
+      }
+    }
+    return elementById(file, 'object', partId);
+  }
+
+  const fmt6 = (x) => String(Math.round(x * 1e6) / 1e6);
+
+  /** One part's Orca text pair, from its Bambu text_info attributes. */
+  function orcaTextPair(info, centre) {
+    const surface = parseInt(info.surface_type != null ? info.surface_type : (info.is_surface_text != null ? info.is_surface_text : '0'), 10) || 0;
+    const shape = ['<slic3rpe:shape scale="1"', `depth="${info.thickness != null ? info.thickness : '1'}"`,
+      surface ? 'use_surface="1"' : '', `transform="1 0 0 0 1 0 0 0 1 ${(centre || [0, 0, 0]).map(fmt6).join(' ')}"`, '/>']
+      .filter(Boolean).join(' ');
+    const font = info.font_name != null ? info.font_name : '';
+    const boldness = parseFloat(info.boldness != null ? info.boldness : '0'), skew = parseFloat(info.skew != null ? info.skew : '0');
+    const text = [
+      `<${ORCA_TEXT_TAG} text="${info.text != null ? info.text : ''}"`, // already XML-escaped in the source attribute
+      `style_name="${info.style_name != null ? info.style_name : ''}"`,
+      `font_descriptor="${font}" font_descriptor_type="undefined"`,
+      `line_height="${info.font_size != null ? info.font_size : '10'}"`,
+      Math.abs(boldness) > 1e-6 ? `boldness="${info.boldness}"` : '',
+      Math.abs(skew) > 1e-6 ? `skew="${info.skew}"` : '',
+      surface === 3 ? 'per_glyph="1"' : '', // Bambu's per-character surface text
+      'horizontal="center" vertical="middle"',
+      font ? `family="${font}"` : '',
+      info.italic === '1' ? 'style="italic"' : '',
+      info.bold === '1' ? 'weight="bold"' : '',
+      '/>',
+    ].filter(Boolean).join(' ');
+    return `${shape}\n      ${text}`;
+  }
+
+  /**
+   * Every Bambu text part in a model_settings.config gains Orca's editable-text pair. Parts that
+   * already carry slic3rpe:text are left alone. `textOf(path)`: a member's text, or null (a mesh
+   * passed by name: then the transform is the identity, and the text still becomes editable).
+   */
+  function addOrcaEditableText(settingsXml, textOf) {
+    if (settingsXml.indexOf('<text_info') < 0) return { xml: settingsXml, count: 0 };
+    const mainXml = textOf('3D/3dmodel.model') || '';
+    let out = '', i = 0, count = 0;
+    for (;;) {
+      const t = settingsXml.indexOf('<text_info', i);
+      if (t < 0) break;
+      const tEnd = settingsXml.indexOf('>', t);
+      if (tEnd < 0) break;
+      const partStart = settingsXml.lastIndexOf('<part ', t);
+      const objStart = settingsXml.lastIndexOf('<object ', t);
+      const partEnd = settingsXml.indexOf('</part>', t);
+      const partTag = partStart >= 0 ? settingsXml.slice(partStart, settingsXml.indexOf('>', partStart) + 1) : '';
+      const objectId = objStart >= 0 ? (tagAttrs(settingsXml.slice(objStart, settingsXml.indexOf('>', objStart) + 1)).id || '') : '';
+      const partId = tagAttrs(partTag).id || '';
+      const already = partEnd >= 0 && partStart >= 0 && settingsXml.slice(partStart, partEnd).indexOf(`<${ORCA_TEXT_TAG}`) >= 0;
+      out += settingsXml.slice(i, tEnd + 1);
+      if (!already && partId) {
+        const mesh = mainXml ? partMeshXml(textOf, mainXml, objectId, partId) : null;
+        out += '\n      ' + orcaTextPair(tagAttrs(settingsXml.slice(t, tEnd + 1)), mesh ? meshCentre(mesh) : null);
+        count++;
+      }
+      i = tEnd + 1;
+    }
+    return { xml: out + settingsXml.slice(i), count };
+  }
+
+  /**
+   * THE PURGE MATRIX IS EXACTLY n x n (bedready.io #147, #152; Nov 30). flush_volumes_matrix holds
+   * one purge volume per (from, to) pair of the file's n filaments, flush_volumes_vector 2n values.
+   *   - MISSING: Snapmaker Orca 2.4.1/2.4.2 SEGFAULT slicing a multi-filament project without one.
+   *   - WRONG SIZE: upstream OrcaSlicer 2.5.1 REFUSES the file ("Flush volumes matrix do not match
+   *     to the correct size!"); Snapmaker Orca tolerates it.
+   * So an Orca target always gets exactly n x n: 0 on the diagonal; the creator's own value for a
+   * pair the file's matrix already has (the earlier re-index put it in the output's filament
+   * order); for any other pair the U1 reference's (on the U1), else 280, what Orca writes for an
+   * untuned pair. A matrix with one n x n block per nozzle (Bambu's multi-nozzle machines) gives
+   * its first block. The vector keeps its own values and is filled to 2n (the U1's, else 140).
+   * Returns whether anything changed.
+   */
+  function fitFlushMatrix(obj, target, report) {
+    const cols = Array.isArray(obj.filament_colour) ? obj.filament_colour : (Array.isArray(obj.filament_type) ? obj.filament_type : null);
+    const n = cols ? cols.length : 0;
+    if (n < 1) return false;
+    const before = JSON.stringify([obj.flush_volumes_matrix, obj.flush_volumes_vector]);
+    const m = Array.isArray(obj.flush_volumes_matrix) ? obj.flush_volumes_matrix : [];
+    const vecOk = Array.isArray(obj.flush_volumes_vector) && obj.flush_volumes_vector.length === 2 * n;
+    if (m.length === n * n && vecOk) return false;      // already exactly right: kept, every value
+    let own = null;                                     // { k, get(i, j) } in the output's order
+    if (m.length && m.length % (n * n) === 0) own = { k: n, get: (i, j) => m[i * n + j] };
+    else if (m.length) {
+      const k = Math.round(Math.sqrt(m.length));
+      if (k * k === m.length) own = { k, get: (i, j) => m[i * k + j] };
+    }
+    const u1 = isU1Target(target) && TEMPLATE_FLUSH();
+    const ref = u1 && Array.isArray(u1.m) ? (() => { const k = Math.round(Math.sqrt(u1.m.length)); return k * k === u1.m.length ? { k, get: (i, j) => u1.m[i * k + j] } : null; })() : null;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (own && own.k === n) { out.push(String(own.get(i, j))); continue; }   // the right size: as it is
+        if (i === j) { out.push('0'); continue; }
+        if (own && i < own.k && j < own.k && own.get(i, j) != null) out.push(String(own.get(i, j)));
+        else if (ref && i < ref.k && j < ref.k) out.push(String(ref.get(i, j)));
+        else out.push('280');
+      }
+    }
+    obj.flush_volumes_matrix = out;
+    const v = Array.isArray(obj.flush_volumes_vector) ? obj.flush_volumes_vector.map(String) : [];
+    const refV = u1 && Array.isArray(u1.v) ? u1.v.map(String) : [];
+    obj.flush_volumes_vector = Array.from({ length: 2 * n }, (_, x) => (v[x] != null ? v[x] : (refV[x] != null ? refV[x] : '140')));
+    const changed = JSON.stringify([obj.flush_volumes_matrix, obj.flush_volumes_vector]) !== before;
+    if (changed && report) {
+      report.fieldsChanged.push('flush_volumes_matrix');
+      if (!m.length) report.flushMatrixDefaulted = n; else report.flushMatrixResized = { from: m.length, to: n * n };
+    }
+    return changed;
+  }
+  /**
+   * NEVER DECLARE THE U1'S MACHINE G-CODE AS THE USER'S OWN (Dev Hub, Nov 30; bedready.io #153).
+   * Orca rebuilds a project's system printer preset on import and re-applies only the keys listed
+   * in different_settings_to_system. Declared, the 2.4.2 start G-code would be kept by upstream
+   * OrcaSlicer 2.5.1, which cannot parse its Snapmaker-only chamber_cooling_mode ("Not a variable
+   * name"); undeclared, Snapmaker Orca rebuilds the same values from its own preset and upstream
+   * Orca uses its own bundled U1 sequence. The values are still written into the config. A
+   * source that declared its own start G-code (a customised Bambu printer) does not carry that
+   * through either. Returns whether anything was removed.
+   */
+  const U1_NEVER_DECLARED = ['machine_start_gcode', 'change_filament_gcode', 'nozzle_type', 'machine_end_gcode'];
+  function undeclareU1Machine(obj) {
+    const d = obj.different_settings_to_system;
+    if (!Array.isArray(d)) return false;
+    let removed = false;
+    obj.different_settings_to_system = d.map((entry) => {
+      const keys = String(entry == null ? '' : entry).split(';').filter(Boolean);
+      const kept = keys.filter((k) => U1_NEVER_DECLARED.indexOf(k) < 0);
+      if (kept.length !== keys.length) removed = true;
+      return kept.join(';');
+    });
+    return removed;
+  }
+
+  /** The U1 reference's purge matrix and vector (lib/u1-identity.js), or null. */
+  function TEMPLATE_FLUSH() {
+    const I = u1Identity && u1Identity.U1_IDENTITY;
+    return I && I.flush ? { m: I.flush.matrix, v: I.flush.vector } : null;
+  }
+  // Kept for the tests and the hosts that called it: the same rule.
+  const ensureFlushMatrix = (obj, report) => fitFlushMatrix(obj, null, report);
 
   // ── WHO WROTE THE FILE ───────────────────────────────────────────────────────────────────────
   // Snapmaker Orca, like mainline OrcaSlicer and Bambu Studio, imports a 3MF as a full project —
@@ -2723,6 +3107,8 @@
           if (obj) {
             // The source's own nozzle, read before the re-profile below overwrites it.
             const srcNozzle = nozzleNumber(obj.nozzle_diameter);
+            // And how many it has: the installed slicer's overlay replaces nozzle_diameter with the target's.
+            const srcNozzles = Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length : (obj.nozzle_diameter == null ? 0 : 1);
             // Re-profile fields (same-family only).
             if (reprofile) {
               if (target.printerModel) { obj.printer_model = target.printerModel; report.fieldsChanged.push('printer_model'); }
@@ -2746,6 +3132,10 @@
             // Overlay the real machine + process settings (from the installed slicer) so the printer
             // G-code and print settings are native — runs before Full Spectrum so mix keys win.
             const native = /project_settings\.config$/i.test(m.name) && target.flavour === 'orca' && applyOrcaNative(obj, opts, target, report);
+            // The process's printer list, the U1's own G-code and idle heads (bedready.io #137, #138).
+            if (reprofile && /project_settings\.config$/i.test(m.name) && (target.flavour === 'orca' || target.flavour === 'bambu')) {
+              applyPrinterIdentity(obj, target, !!native, srcNozzles, report);
+            }
             // Widths and layer heights follow a changed nozzle — unless the installed slicer's
             // process preset was just overlaid, which is already the target nozzle's own.
             if (reprofile && native !== 'process' && target.nozzle && /project_settings\.config$/i.test(m.name)) {
@@ -2907,7 +3297,15 @@
       } else if (mergePlan && mergePlan.spool) { // SPOOL MATCH
         report.warnings.push(`Matched ${n} colours to the spools loaded in ${mergePlan.colors.length} slot${mergePlan.colors.length === 1 ? '' : 's'} of ${target.name}. Check the colours in your slicer before printing.`);
       } else if (mergePlan) {
-        report.warnings.push(`Merged ${n} colours into the nearest ${mergePlan.colors.length} for ${target.name}: the least-used colours now print in the closest-looking slot. Check the colours in your slicer before printing.`);
+        // Named: which colour went into which, and how "least used" was measured (by printed area;
+        // by colour alone when the model could not be measured). The convert sheet shows the pairs.
+        const named = Array.isArray(mergePlan.merges) && mergePlan.merges.length
+          ? ` ${mergePlan.merges.map((x) => `${mergeColourWords(x.from, x.fromFilament)} now prints as ${mergeColourWords(x.into, x.intoFilament)}`).join('; ')}.` : '';
+        const how = mergePlan.measure === 'area' || mergePlan.measure === 'volume' ? `the colours used least, by printed ${mergePlan.measure}, print in the closest-looking colour kept`
+          : mergePlan.measure === 'triangles'
+            ? 'the colours used least, by how many triangles they cover (the model is too large to measure), print in the closest-looking colour kept'
+            : 'chosen by colour alone, because this app could not measure how much of the model each colour covers';
+        report.warnings.push(`Merged ${n} colours into ${mergePlan.colors.length} for ${target.name}: ${how}.${named} Check that a colour you need on its own was kept.`);
       } else if (target.maxColors && n > target.maxColors) {
         report.warnings.push(`Source uses ${n} colours but ${target.name} supports ${target.maxColors}. Extra colours will need manual mapping in your slicer.`);
       }
@@ -2941,6 +3339,34 @@
       const bounds = computeBounds(members);
       if (bounds) { report.bounds = bounds; for (const w of fitWarnings(bounds, target)) report.warnings.push(w); }
       report.fieldsChanged = [...new Set(report.fieldsChanged)];
+      // A purge matrix of exactly n x n (see fitFlushMatrix), and the U1's machine G-code never
+      // declared as the user's own (see undeclareU1Machine), on the final config.
+      if (target.flavour === 'orca') {
+        out = out.map((m) => {
+          if (!/(^|\/)project_settings\.config$/i.test(m.name) || m.data == null) return m;
+          const o = tryJson(typeof m.data === 'string' ? m.data : m.data.toString('utf8'));
+          if (!o) return m;
+          const fitted = fitFlushMatrix(o, target, report);
+          const undeclared = isU1Target(target) && undeclareU1Machine(o);
+          return fitted || undeclared ? { name: m.name, data: JSON.stringify(o) } : m;
+        });
+      }
+      // Bambu text editable in an Orca-family slicer (see addOrcaEditableText). After every other
+      // rewrite of model_settings.config, on the text it ends up with. Bambu targets read text_info.
+      if (flavour === 'bambu' && target.flavour === 'orca') {
+        const byName = new Map(out.map((m) => [String(m.name).replace(/^\//, '').toLowerCase(), m]));
+        const textOf = (name) => {
+          const m = byName.get(String(name).replace(/^\//, '').toLowerCase());
+          return m && m.data != null ? (typeof m.data === 'string' ? m.data : m.data.toString('utf8')) : null;
+        };
+        out = out.map((m) => {
+          if (!/(^|\/)model_settings\.config$/i.test(m.name) || m.data == null) return m;
+          const r = addOrcaEditableText(textOf(m.name), textOf);
+          if (!r.count) return m;
+          report.editableText = r.count;
+          return { name: m.name, data: r.xml };
+        });
+      }
     }
 
     return { ok: true, members: out, report };
@@ -3120,7 +3546,7 @@
     });
   }
 
-  const api = { analyze, analyzeMembers, convert, convertMembers, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings };
+  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -122,7 +122,7 @@ final class CloudSyncTests: XCTestCase {
         try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
         var (s, _) = try await sync().pull(session)
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
-        (s, _) = try await sync().push(s)
+        (s, _) = try await sync().push(s, holdsAGrant: true)
         XCTAssertFalse(cloud.requests.isEmpty)
         for r in cloud.requests {
             XCTAssertEqual(r.value(forHTTPHeaderField: "x-delta-capable"), "1", r.url?.absoluteString ?? "")
@@ -141,6 +141,35 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertNotNil(book.scope(), "the book says it is a slice")
         let waiting = try await pending()
         XCTAssertEqual(waiting, 0, "nothing the cloud sent is pending")
+    }
+
+    /// #2934 read: the staff time log (hours and pay) is kept only on an
+    /// OWNER's phone. A manager's sign-in opens the whole book too, but its
+    /// phone keeps none — neither from a whole pull nor folded from a change.
+    func testOnlyAnOwnersPhoneKeepsTheTimeLog() async throws {
+        var base = shop(orders: 1, finished: 0)
+        base["timeEntries"] = .array([.object(["id": .string("T-1"), "date": .string("2026-11-20"),
+                                               "hours": .number(2), "hourlyRate": .number(25), "rev": .number(1)])])
+        try cloud.setBase(base, rev: 3)
+        var manager = session!
+        manager.role = "manager"
+        let (warm, _) = try await sync().pull(manager)
+        XCTAssertNil(try book.read()["timeEntries"], "a manager's phone kept staff pay")
+        try cloud.append(["deltas": .array([.object(["collection": .string("timeEntries"),
+                                                      "record": .object(["id": .string("T-2"), "date": .string("2026-11-21"),
+                                                                         "hours": .number(1), "rev": .number(1)])])]),
+                          "tombstones": .array([])])
+        _ = try await sync().pull(warm)
+        XCTAssertNil(try book.read()["timeEntries"], "folded in from a change")
+        XCTAssertFalse(CloudSync.foldable(owner: false).contains("timeEntries"))
+        XCTAssertTrue(CloudSync.foldable(owner: true).contains("timeEntries"))
+
+        try FileManager.default.removeItem(at: dir)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        _ = try await sync().pull(session)
+        guard case .array(let kept)? = try book.read()["timeEntries"] else { return XCTFail("the owner's phone has none") }
+        XCTAssertFalse(kept.isEmpty)
     }
 
     func testAFirstPullKeepsWhatWasChangedHereAndNotSent() async throws {
@@ -174,6 +203,76 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertNotNil(try order("O-9"))
         let waiting = try await pending()
         XCTAssertEqual(waiting, 0, "what came from the cloud is not an edit made here")
+    }
+
+    // MARK: Edits the cloud's copy replaced (#2914 follow-up)
+
+    private final class Lost { var counts: [Int] = [] }
+
+    private func sync(_ lost: Lost) -> CloudSync {
+        var s = sync()
+        s.notKept = { lost.counts.append($0.count) }
+        return s
+    }
+
+    private func change(_ record: [String: JSONValue]) throws {
+        try cloud.append(["deltas": .array([.object(["collection": .string("printLog"), "record": .object(record)])]),
+                          "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
+    }
+
+    /// The Mac moved the same job first, through the cloud, at a newer rev:
+    /// the fold keeps the cloud's, and the phone is told one edit is gone.
+    func testAWarmPullSaysAnEditTheCloudsCopyReplaced() async throws {
+        try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
+        try change(["id": .string("O-0"), "status": .string("qc"), "rev": .number(9)])
+        let lost = Lost()
+        (s, _) = try await sync(lost).pull(s)
+        XCTAssertEqual(try order("O-0")?["status"], .string("qc"))
+        XCTAssertEqual(lost.counts, [1])
+    }
+
+    /// The cloud hands back this phone's own edit (it went up another way):
+    /// the same content is not "replaced", and nothing is said.
+    func testAWarmPullOfThePhonesOwnEditSaysNothing() async throws {
+        try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
+        try change(try XCTUnwrap(order("O-0")))
+        let lost = Lost()
+        (s, _) = try await sync(lost).pull(s)
+        XCTAssertEqual(lost.counts, [])
+        let waiting = try await pending()
+        XCTAssertEqual(waiting, 0)
+    }
+
+    /// A change to another job leaves this phone's edit alone: nothing said.
+    func testAWarmPullOfAnotherRecordSaysNothing() async throws {
+        try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
+        try change(["id": .string("O-1"), "status": .string("qc"), "rev": .number(9)])
+        let lost = Lost()
+        (s, _) = try await sync(lost).pull(s)
+        XCTAssertEqual(lost.counts, [])
+        XCTAssertEqual(try order("O-0")?["status"], .string("post"))
+    }
+
+    /// A cold phone's first cloud pull adopts the cloud's book: an offline
+    /// edit the cloud's newer copy outranks is counted, not discarded.
+    func testAFirstPullSaysAnEditTheCloudsCopyReplaced() async throws {
+        try book.replace(with: shop(orders: 2, finished: 0), scope: nil)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-1", to: "qc", engine: engine)
+        var newer = shop(orders: 2, finished: 0)
+        if case .array(var rows)? = newer["printLog"], case .object(var o) = rows[1] {
+            o["status"] = .string("post"); o["rev"] = .number(9); rows[1] = .object(o); newer["printLog"] = .array(rows)
+        }
+        try cloud.setBase(newer, rev: 3)
+        let lost = Lost()
+        _ = try await sync(lost).pull(session)
+        XCTAssertEqual(try order("O-1")?["status"], .string("post"))
+        XCTAssertEqual(lost.counts, [1])
     }
 
     /// The phone holds a working set. A change to anything else — an audit
@@ -230,7 +329,7 @@ final class CloudSyncTests: XCTestCase {
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
 
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await sync().push(s)
+        (s, pushed) = try await sync().push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .sent(count: 1, rev: 2))
         XCTAssertEqual(s.seenRev, 2)
         XCTAssertEqual(cloud.chain.count, 1)
@@ -251,13 +350,13 @@ final class CloudSyncTests: XCTestCase {
         try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
         var (s, _) = try await sync().pull(session)
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
-        (s, _) = try await sync().push(s)
+        (s, _) = try await sync().push(s, holdsAGrant: true)
         let arrived = try SyncCrypto.store(cloud.chain[0].blob, dek: cloud.dek)
         guard case .array(let deltas)? = arrived["deltas"], case .object(let d)? = deltas.first,
               case .object(let rec)? = d["record"] else { return XCTFail("\(arrived)") }
         XCTAssertEqual(d["baseRev"], .number(1))
         XCTAssertNil(rec["baseRev"], "on the delta, not in the record")
-        XCTAssertEqual(book.baseRevs(), [:], "taken upstream, so nothing is left noted")
+        XCTAssertEqual(try book.baseRevs(), [:], "taken upstream, so nothing is left noted")
     }
 
     /// Two different `baseRev`s, never mixed: the record's rides INSIDE the
@@ -269,7 +368,7 @@ final class CloudSyncTests: XCTestCase {
         var (s, _) = try await sync().pull(session)
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await sync().push(s)
+        (s, pushed) = try await sync().push(s, holdsAGrant: true)
         guard case .sent = pushed else { return XCTFail("\(pushed)") }
 
         let post = try XCTUnwrap(cloud.requests.last { $0.httpMethod == "POST" })
@@ -291,7 +390,7 @@ final class CloudSyncTests: XCTestCase {
         cloud.chainFull = true
 
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await sync().push(s)
+        (s, pushed) = try await sync().push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .needsTheMac)
         let waiting = try await pending()
         XCTAssertEqual(waiting, 1, "kept, not dropped")
@@ -315,7 +414,7 @@ final class CloudSyncTests: XCTestCase {
             return try fake.answer(request)
         }
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await during.push(s)
+        (s, pushed) = try await during.push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .sent(count: 1, rev: 2))
         XCTAssertEqual(try order("O-1")?["status"], .string("qc"))
         let waiting = try await pending()
@@ -331,7 +430,7 @@ final class CloudSyncTests: XCTestCase {
             "id": .string("O-1"), "status": .string("qc"), "rev": .number(2)])])]),
             "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
 
-        let (after, pushed) = try await sync().push(s)
+        let (after, pushed) = try await sync().push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .sent(count: 1, rev: 3))
         XCTAssertEqual(after.seenRev, 3)
         XCTAssertEqual(try order("O-1")?["status"], .string("qc"), "the other device's change came down too")
@@ -341,7 +440,7 @@ final class CloudSyncTests: XCTestCase {
         try cloud.setBase(shop(orders: 1, finished: 0), rev: 1)
         var viewer = session!
         viewer.role = "viewer"
-        let (_, pushed) = try await sync().push(viewer)
+        let (_, pushed) = try await sync().push(viewer, holdsAGrant: true)
         XCTAssertEqual(pushed, .readOnly)
         XCTAssertTrue(cloud.requests.isEmpty)
     }

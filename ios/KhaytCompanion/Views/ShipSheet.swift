@@ -19,6 +19,7 @@ struct ShipSheet: View {
     @State private var scanning = false
     @State private var saving = false
     @State private var problem: String?
+    @State private var pendingTry: PendingRoutes.Entry?
 
     private var language: String { L10n.contentLanguage }
     private var chosen: KhaytEngine.CarrierChoice? { carriers.first { $0.id == carrier } }
@@ -50,6 +51,20 @@ struct ShipSheet: View {
                     Text(problem ?? L10n.tr("ship.hint"))
                         .foregroundStyle(problem == nil ? KhaytDesign.note : KhaytDesign.late)
                 }
+                // A manager's last try, never answered (#2975 second read): it
+                // may already be on the Mac. Only the same parcel goes again,
+                // unless the person says it is there.
+                if let held = pendingTry {
+                    Section {
+                        Button(L10n.tr("route.discard")) {
+                            api.discardPendingRoute(form: held.form)
+                            pendingTry = nil
+                            problem = nil
+                        }
+                    } footer: {
+                        Text(L10n.tr("route.pending_note"))
+                    }
+                }
             }
             .editsShop()
             .navigationTitle(L10n.tr("ship.title"))
@@ -68,6 +83,7 @@ struct ShipSheet: View {
                 }
             }
             .onAppear {
+                pendingTry = api.mayWriteBook ? nil : api.pendingRoute(form: "ship:\(orderId)")
                 if !carriers.contains(where: { $0.id == carrier }), let first = carriers.last { carrier = first.id }
             }
         }
@@ -85,6 +101,7 @@ struct ShipSheet: View {
         } catch {
             problem = error.localizedDescription
             CompanionHaptics.warning()
+            pendingTry = api.mayWriteBook ? nil : api.pendingRoute(form: "ship:\(orderId)")
         }
     }
 }

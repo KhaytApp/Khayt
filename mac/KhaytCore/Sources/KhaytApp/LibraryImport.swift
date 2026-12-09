@@ -239,7 +239,7 @@ enum LibraryImport {
                                      inPlace: inPlace, group: group, documents: documents, title: title,
                                      tags: tags, photos: photos, analyseRisk: analyseRisk, online: online)
         do {
-            // lock: callers — convertModel, convertModelPlates, convertBatch, addModelToLibrary, addModelsToLibrary, addMany, importModelBundle
+            // lock: callers — convertModel, convertModelPlates, convertBatch, addModelToLibrary, addModelsToLibrary, addMany, importModelBundle, importCombined
             try await write([made], storeURL: storeURL, owns: owns, whoHasIt: whoHasIt)
         } catch {
             // The book refused it, so the copy has no record to belong to.
@@ -289,7 +289,7 @@ enum LibraryImport {
     static func write(_ made: [Prepared], storeURL: URL,
                       owns: @escaping @Sendable () -> Bool,
                       whoHasIt: @escaping @Sendable () -> String?) async throws {
-        // lock: callers — add, flush, writeHeld, downloadFromMakerRun
+        // lock: callers — add, flush, writeHeld, downloadFromMakerRun, importCombined
         guard !made.isEmpty else { return }
         let records = made.reversed().map { JSONValue.object($0.record) }
         try await StoreWriter.updateOffMain(storeURL: storeURL, owns: owns, whoHasIt: whoHasIt) { root in
@@ -328,7 +328,7 @@ enum LibraryImport {
                         online: Bool = false,
                         id fixedId: String? = nil,
                         archive: ArchiveRef? = nil) async throws -> Prepared {
-        // lock: callers — add, addMany, indexArchives, attachWebDownload, recordQuoteForm, downloadFromMakerRun
+        // lock: callers — add, addMany, indexArchives, attachWebDownload, recordQuoteForm, downloadFromMakerRun, importCombined
         let ext = source.pathExtension.lowercased()
         guard kinds.contains(ext) else { throw Failure.unknownKind(ext) }
 

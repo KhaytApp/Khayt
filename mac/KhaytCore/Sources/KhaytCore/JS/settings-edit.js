@@ -814,8 +814,43 @@
       if (has(g, 'secret')) next.secret = String(g.secret || '');
       out.accountingSync = next;
     }
-    // Preserved, in the shape their readers expect.
-    out.zatcaPhase2 = s.zatcaPhase2 || {};
+    // ZATCA Phase 2, through this rule like every other setting (Dec 3 review, item 10: the
+    // Phase 2 pane saved by writing the book directly, so its fields were lost to the Invoices
+    // pane's Save and vice versa). A form changes only what a person edits; the credentials,
+    // counter, hash and submissions are main's and are always kept.
+    const z2held = s.zatcaPhase2 || {};
+    if (has(f, 'zatcaPhase2') && f.zatcaPhase2 && typeof f.zatcaPhase2 === 'object') {
+      const g = f.zatcaPhase2;
+      const next = { ...z2held };
+      if (has(g, 'enabled')) next.enabled = !!g.enabled;
+      if (has(g, 'environment')) next.environment = ['sandbox', 'production'].indexOf(g.environment) !== -1 ? g.environment : (z2held.environment || 'sandbox');
+      for (const k of ['cn', 'org', 'city', 'industry']) {
+        if (has(g, k)) next[k] = String(g[k] == null ? '' : g[k]).trim().slice(0, 200);
+      }
+      if (has(g, 'autoSubmit')) next.autoSubmit = !!g.autoSubmit;
+      if (has(g, 'emailAfterSubmit')) next.emailAfterSubmit = !!g.emailAfterSubmit;
+      out.zatcaPhase2 = next;
+    } else {
+      out.zatcaPhase2 = z2held;
+    }
+    // Phase 2 submits only while ZATCA invoices are on (lib/zatca-submit.js): a form that turns
+    // ZATCA invoices off turns Phase 2 off with them, so the two never disagree silently — and
+    // REMEMBERS it was on (`wasEnabled`, #2958 read D3), so turning ZATCA invoices back on turns
+    // reporting back on: a production shop must not go on issuing invoices nobody reports.
+    // Only when the form carries those fields, so an unrelated save never rewrites a book.
+    const z2out = out.zatcaPhase2 && typeof out.zatcaPhase2 === 'object' ? out.zatcaPhase2 : null;
+    if (z2out && (has(f, 'enableZatca') || has(f, 'zatcaPhase2'))) {
+      if (out.enableZatca === false && z2out.enabled) {
+        out.zatcaPhase2 = { ...z2out, enabled: false, wasEnabled: true };
+      } else if (out.enableZatca === true && z2out.wasEnabled) {
+        // The shop's own tick in this same save wins; untouched, reporting comes back on.
+        const ticked = has(f, 'zatcaPhase2') && f.zatcaPhase2 && has(f.zatcaPhase2, 'enabled')
+          && !!f.zatcaPhase2.enabled !== !!z2held.enabled;
+        const next = { ...z2out, enabled: ticked ? !!f.zatcaPhase2.enabled : true };
+        delete next.wasEnabled;
+        out.zatcaPhase2 = next;
+      }
+    }
     // `settings.emailDigest`, the desktop's fields, when a form carries them:
     // the hour clamped to the day, the weekday to the week, the day of the
     // month to 1–28 (the desktop offers no later day, so a short month never

@@ -56,12 +56,22 @@ extension Shop {
     /// vault model not on disk while the sync index has not loaded yet, with
     /// online storage set up, is `.unknown`: it may well be online.
     nonisolated static func healthPresence(_ files: [LibraryFile], roots: [String]?, online: Set<String>,
-                                           linkedRoots: [String] = [], indexPending: Bool = false,
+                                           linkedRoots: [String]? = nil, indexPending: Bool = false,
+                                           located: Set<String> = [],
                                            linkedOnline: @Sendable (URL) -> Bool) -> [String: LibraryHealth.Presence] {
         var out: [String: LibraryHealth.Presence] = [:]
         // A compressed file is asked about ONCE, however many models it holds.
         var archives: [String: LibraryHealth.Presence] = [:]
-        var reach = HealthReach(linkedRoots: linkedRoots)
+        var reach = HealthReach(linkedRoots: linkedRoots ?? [])
+        // `linkedRoots` given (the app always gives it): a linked file outside
+        // every one of THIS Mac's linked folders is another computer's —
+        // `.elsewhere`, never asked of the disk, never missing (Dec 1). Nil is
+        // "not asked", as before, for callers about one folder.
+        // A model this Mac located (`locatedHere`) is this Mac's, file or no file.
+        func elsewhere(_ path: String, _ id: String) -> Bool {
+            guard let linkedRoots, !located.contains(id) else { return false }
+            return Shop.pathElsewhere(path, linked: linkedRoots)
+        }
         var vaultReachable: Bool?
         for file in files {
             if file.isWebOnly { out[file.id] = .web; continue }
@@ -79,6 +89,7 @@ extension Shop {
             if let path = file.archivePath {
                 // No library folder (the sample): nothing is known, as below.
                 guard let roots, !roots.isEmpty else { out[file.id] = .unknown; continue }
+                if elsewhere(path, file.id) { out[file.id] = .elsewhere; continue }
                 // A changed archive that no longer holds it: gone, on its own.
                 if file.archiveGone == true { out[file.id] = .missing; continue }
                 if let known = archives[path] { out[file.id] = known; continue }
@@ -90,6 +101,7 @@ extension Shop {
                 continue
             }
             if let path = file.externalPath, !path.isEmpty {
+                if elsewhere(path, file.id) { out[file.id] = .elsewhere; continue }
                 guard FileManager.default.fileExists(atPath: path) else {
                     out[file.id] = reach.isReachable(path) ? .missing : .unreachable; continue
                 }
@@ -146,16 +158,99 @@ extension Shop {
         let online = Set(files.lazy.filter { index?.state($0.id, remote: remote) == .online }.map(\.id))
         let pretend = pretendHealthPresence
         let linkedOnline = linkedIsOnline
-        let linkedRoots = linkedFolders
+        let linkedRoots = linkedFolders, located = locatedHere
         let indexPending = index == nil && remote != nil
-        let presence = await PinWork.run {
-            pretend ?? Shop.healthPresence(files, roots: roots, online: online, linkedRoots: linkedRoots,
-                                           indexPending: indexPending, linkedOnline: linkedOnline)
+        // The models and their grouping off the main thread too (hang plan B:
+        // the grouping alone held it 173 ms on a 15,930-model book, measured
+        // by `libraryHealthPhases`). Only the answer is put up here.
+        let machines = healthMachines, products = Self.healthProducts(productRows)
+        let rows = fileRows
+        let (groups, dismissed) = await PinWork.run {
+            let presence = pretend ?? Shop.healthPresence(files, roots: roots, online: online, linkedRoots: linkedRoots,
+                                                          indexPending: indexPending, located: located,
+                                                          linkedOnline: linkedOnline)
+            // What the shop said is NOT a duplicate (item 17), from the records.
+            let marks = Shop.notDuplicateMarks(rows)
+            let models = files.map { f -> LibraryHealth.Model in
+                var m = Shop.healthModel(f, presence: presence[f.id] ?? .here)
+                m.notDuplicateOf = marks[f.id] ?? []
+                return m
+            }
+            return (LibraryHealth.groups(models: models, machines: machines, products: products),
+                    LibraryHealth.duplicates(models.filter { !$0.archived }).dismissed)
         }
-        let models = files.map { Self.healthModel($0, presence: presence[$0.id] ?? .here) }
-        libraryHealthGroups = LibraryHealth.groups(models: models, machines: healthMachines,
-                                                   products: Self.healthProducts(productRows))
+        if groups != libraryHealthGroups { libraryHealthGroups = groups }
+        if dismissed != libraryHealthDismissed { libraryHealthDismissed = dismissed }
         await countOnlineUnmeasured()
+    }
+
+    /// Each library record's `notDuplicateOf`, by id — only where it has one.
+    nonisolated static func notDuplicateMarks(_ rows: [JSONValue]) -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for case .object(let rec) in rows {
+            guard case .string(let id)? = rec["id"], case .array(let list)? = rec["notDuplicateOf"] else { continue }
+            let ids = list.compactMap { if case .string(let s) = $0, !s.isEmpty { return s }; return nil }
+            if !ids.isEmpty { out[id] = ids }
+        }
+        return out
+    }
+
+    /// "Not duplicates" (item 17, frame 1b): the shop looked at a "Looks the
+    /// same" cluster and its models are not the same — a left and a right.
+    /// Kept on each member's record (`notDuplicateOf`), so it travels wherever
+    /// the records do, Khayt Cloud included. `undo`: "They are duplicates
+    /// after all". One write; a mark naming a model the library no longer has
+    /// is dropped while the record is written. Nothing is written when
+    /// nothing would change. Sync is last-writer-wins per record, so a mark
+    /// or its undo can be lost to a concurrent edit of the same model on
+    /// another computer — rare, visible, and the shop can say it again.
+    func markNotDuplicates(_ ids: [String], undo: Bool = false) async {
+        // lock: callers — LibraryHealthView
+        guard permitted("inventory", "edit") else { return }
+        guard let build = source.build, Set(ids).count > 1 || undo else { return }
+        // Nothing to say: the book is not touched at all (no write, no rev, no sync).
+        guard !Self.notDuplicateEdits(fileRows, ids, undo: undo).isEmpty else { return }
+        do {
+            try await StoreWriter.updateOffMain(build) { root -> Bool in
+                guard case .array(var rows)? = root["printFiles"] else { return false }
+                // Worked out again from the book as it is now, inside the write.
+                for (i, value) in Shop.notDuplicateEdits(rows, ids, undo: undo) {
+                    guard case .object(var rec) = rows[i] else { continue }
+                    rec["notDuplicateOf"] = value
+                    rows[i] = .object(rec)
+                }
+                root["printFiles"] = .array(rows)
+                return true
+            }
+            writeProblem = nil
+            await load(source)
+            await checkLibraryHealth()
+        } catch {
+            writeProblem = self.said(error)
+        }
+    }
+
+    /// What marking (or unmarking) `ids` changes in `rows`: the row index and
+    /// its new `notDuplicateOf` (nil to remove it), only for rows that change.
+    /// A mark naming a model the library no longer has is dropped.
+    nonisolated static func notDuplicateEdits(_ rows: [JSONValue], _ ids: [String], undo: Bool) -> [(Int, JSONValue?)] {
+        var known = Set<String>(), at: [String: Int] = [:]
+        for (i, row) in rows.enumerated() {
+            guard case .object(let rec) = row, case .string(let id)? = rec["id"] else { continue }
+            known.insert(id)
+            if at[id] == nil { at[id] = i }
+        }
+        let current = notDuplicateMarks(rows).mapValues { $0.filter(known.contains) }
+        let next = undo ? LibraryHealth.unmarkNotDuplicates(current, ids)
+                        : LibraryHealth.markNotDuplicates(current, ids.filter(known.contains))
+        var out: [(Int, JSONValue?)] = []
+        for (id, list) in next.sorted(by: { $0.key < $1.key }) {
+            guard let i = at[id], case .object(let rec) = rows[i] else { continue }
+            let kept = list.filter(known.contains)
+            let value: JSONValue? = kept.isEmpty ? nil : .array(kept.map(JSONValue.string))
+            if rec["notDuplicateOf"] != value { out.append((i, value)) }
+        }
+        return out
     }
 
     /// The page, over the library's grid. Nothing is written by opening it.
@@ -330,12 +425,14 @@ extension Shop {
                 record["externalPath"] = .string(path)
             }
             await settleLibraryWrites()
+            await rememberLocated(ids)
         } else if file.isLinked {
             let path = url.standardizedFileURL.path
             editFiles([file.id], named: words.callIt("mac.lh_locate")) { record in
                 record["externalPath"] = .string(path)
             }
             await settleLibraryWrites()
+            await rememberLocated([file.id])
         } else {
             let name = file.sourceFile?.filename.flatMap { $0.isEmpty ? nil : $0 } ?? url.lastPathComponent
             let dir = URL(fileURLWithPath: roots.primary).appending(path: LibraryLocation.itemDirName(file.id))

@@ -99,6 +99,25 @@ extension PrintedOutside {
         return nil
     }
 
+    /// What the person is shown for the server's refusal: its own words are
+    /// English and for the log, so each known one is said in the phone's
+    /// language, and anything else ("HTTP 500", "?") is one plain line.
+    /// The texts are `lib/lan-rest.js printedOutside` and `historyTarget`'s.
+    static func words(_ why: String) -> String {
+        let known: [String: String] = [
+            "Machine not found": "outside.why.no_machine",
+            "Order not found": "outside.why.no_job",
+            "no-history": "outside.why.no_history",
+            "not-for-this-job": "outside.why.not_for_job",
+            "not-in-history": "outside.why.not_in_history",
+        ]
+        if let key = known[why] { return L10n.tr(key) }
+        if why.hasPrefix("This printer does not keep a history") { return L10n.tr("outside.why.no_history") }
+        if why.hasPrefix("A quote, or a cancelled") { return L10n.tr("outside.why.not_for_job") }
+        if why.hasPrefix("That print is not in the printer") { return L10n.tr("outside.why.not_in_history") }
+        return L10n.tr("outside.why.other")
+    }
+
     /// The history route's answer, read.
     static func readHistory(status: Int, body: Data, signed: Bool) -> History {
         if status == 404 || status == 405 { return .notServed }
@@ -119,7 +138,11 @@ extension PrintedOutside {
         // 404 naming the job or the print is the server's answer.
         if status == 404 {
             let why = reason(body)
-            return (why == nil || why == "Not found") ? .notServed : .refused(why!)
+            if why == nil || why == "Not found" { return .notServed }
+            // Words on screen only from an answer the Mac signed: anything on
+            // the Wi-Fi can answer 404 with its own text (review Dec 2, L14).
+            guard signed else { return .unreachable }
+            return .refused(why!)
         }
         guard signed else { return .unreachable }
         guard (200...299).contains(status) else { return .refused(reason(body) ?? "HTTP \(status)") }
@@ -142,11 +165,19 @@ extension KhaytAPIClient {
     /// Keep this print with the job: one write on the server, then the book
     /// is pulled so the phone shows it.
     func keepPrintedOutside(orderId: String, machineId: String, historyId: String, finish: Bool) async -> PrintedOutside.Kept {
+        // One key per print kept on a job, the same on a retry after a lost
+        // answer: the Mac replays its first answer rather than asked to
+        // finish a job the first attempt already finished (review Dec 2, L15).
+        // Sorted keys: the same ask is the same bytes.
+        let slot = "printed-outside|\(orderId)|\(historyId)"
         guard let id = try? encodeOrderIdForPath(orderId),
-              let body = try? JSONSerialization.data(withJSONObject: ["machineId": machineId, "historyId": historyId, "finish": finish]),
-              let answer = await signedLanAnswer(path: "/api/orders/\(id)/printed-outside", method: "POST", body: body)
+              let body = try? JSONSerialization.data(withJSONObject: ["machineId": machineId, "historyId": historyId, "finish": finish],
+                                                     options: [.sortedKeys]),
+              let answer = await signedLanAnswer(path: "/api/orders/\(id)/printed-outside", method: "POST", body: body,
+                                                 headers: idempotency(form: slot, body: body))
         else { return .unreachable }
         let kept = PrintedOutside.readKept(status: answer.status, body: answer.body, signed: answer.signed)
+        if kept != .unreachable { forgetIdempotency(form: slot) }
         if kept == .kept, let book { _ = try? await pullBook(into: book) }
         return kept
     }
@@ -161,7 +192,9 @@ extension PrintedOutside.Print {
         case "cancelled": "outside.cancelled"
         default: "outside.stopped"
         }
-        let when = endedAt.map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)) } ?? "—"
+        // The book's calendar, not the phone's: a Saudi phone runs Umm al-Qura.
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: OwnerViews.bookCalendar).locale(L10n.locale)
+        let when = endedAt.map { $0.formatted(style) } ?? "—"
         let time = durationS.map { PrintedOutside.duration($0) } ?? "—"
         return L10n.format(key, PrintedOutside.isolated(when), PrintedOutside.isolated(time))
     }

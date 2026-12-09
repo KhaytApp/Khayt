@@ -1,4 +1,5 @@
 import Foundation
+import os
 import KhaytCore
 
 /// Integrations sent from this Mac: texts through the shop's SMS provider,
@@ -62,6 +63,7 @@ extension Shop {
     func runIntegrationsPass() async {
         guard let build = source.build, StoreLock.weOwnIt(build) else { return }
         await retryDueWebhooks()
+        await drainOwedMessages()
         await retryDueConnectorEvents()
         await refreshConnectors()
         await retryFailedAccountingPushes()
@@ -73,7 +75,7 @@ extension Shop {
     private func updateSettingsOnDisk(_ change: @escaping (inout [String: JSONValue]) async throws -> Void) async -> Bool {
         guard let build = source.build else { return false }
         do {
-            // lock: callers — recordWebhookAttempts, dropWebhookRetries, sendDigestIfDue
+            // lock: callers — recordWebhookAttempts, dropWebhookRetries, sendDigestIfDue, drainOwedMessages
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
@@ -98,7 +100,11 @@ extension Shop {
         let delivery: KhaytEngine.WebhookDelivery
         let status: Int?
         let error: String?
-        var ok: Bool { error == nil && status.map { (200..<300).contains($0) } == true }
+        /// Not sent: "Make no internet calls" refused it. Not a failure —
+        /// no try is used and its 48 h does not start (`recordWebhookAttempts`).
+        /// `error` then says the switch is on, for the resend and test buttons.
+        var blocked = false
+        var ok: Bool { !blocked && error == nil && status.map { (200..<300).contains($0) } == true }
     }
 
     func attemptWebhook(_ one: KhaytEngine.WebhookDelivery) async -> WebhookTry {
@@ -108,6 +114,13 @@ extension Shop {
         }
         guard !webhookInFlight.contains(one.deliveryId) else {
             return WebhookTry(delivery: one, status: nil, error: words.callIt("mac.hook_in_flight"))
+        }
+        // ASKED BEFORE SENDING (#2907 read): refused by the gate, `deliver`
+        // threw and the refusal was recorded as a failed try — a move made
+        // with the switch on started the 48 h at the move and used a try.
+        guard outboundGate.verdict(.webhooks).allowed else {
+            // The switch's own sentence, for the resend and test buttons.
+            return WebhookTry(delivery: one, status: nil, error: words.callIt("mac.net_row_on"), blocked: true)
         }
         webhookInFlight.insert(one.deliveryId)
         defer { webhookInFlight.remove(one.deliveryId) }
@@ -129,7 +142,24 @@ extension Shop {
     /// logged — a test ping is not a delivery, as on the desktop.
     func recordWebhookAttempts(_ tries: [WebhookTry]) async {
         // lock: system — the log of deliveries the shop's own action already made, and their retries
-        let logged = tries.filter { !($0.delivery.subscriptionId ?? "").isEmpty }
+        let subscribed = tries.filter { !($0.delivery.subscriptionId ?? "").isEmpty }
+        // A try the gate refused is not a try (the desktop's `blocked`): no
+        // log line, no attempt used, no 48 h started. One already on the
+        // queue — a move's owed copy — is left exactly as it is; one that is
+        // not is parked there with `waitingOnGate` (no firstAttemptAt), to be
+        // sent when the switch is off.
+        let held = subscribed.filter(\.blocked).map(\.delivery)
+        if !held.isEmpty, let engine {
+            let nowMs = Date().timeIntervalSince1970 * 1000
+            _ = await updateSettingsOnDisk() { settings in
+                let queued = Set(Self.pendingIds(settings["webhooks"]))
+                let fresh = held.filter { !queued.contains($0.deliveryId) }
+                guard !fresh.isEmpty else { return }
+                settings["webhooks"] = try await engine.webhookOwedPending(
+                    webhooks: settings["webhooks"] ?? .object([:]), deliveries: fresh, nowMs: nowMs, graceMs: 60_000)
+            }
+        }
+        let logged = subscribed.filter { !$0.blocked }
         guard !logged.isEmpty, let engine else { return }
         var soonest: Double?
         let at = ISO8601DateFormatter().string(from: Date())
@@ -154,9 +184,272 @@ extension Shop {
         }
     }
 
+    /// The ids on the retry queue (`settings.webhooks.pending`).
+    nonisolated static func pendingIds(_ webhooks: JSONValue?) -> [String] {
+        guard case .object(let wh)? = webhooks, case .array(let list)? = wh["pending"] else { return [] }
+        return list.compactMap { if case .object(let p) = $0 { return plainString(p["id"]) }; return nil }
+    }
+
     /// Send every queued retry whose time has come, including ones that came
     /// due while the app was closed. A retry for a subscription the shop has
     /// since removed or switched off is dropped, never sent.
+    // MARK: - Owed customer messages
+
+    /// One owed message, built and ready, for `drainOwedMessages`' sender.
+    enum OwedSend {
+        case telegram(TelegramMessage)
+        case email(OrderEmail)
+        case portal(PortalRefresh)
+        case whatsApp(before: JSONValue?, jobId: String)
+    }
+
+    /// Send what moves owe their customers (`settings.lanOwed`, recorded in
+    /// each move's own write by `applyMove`), and mark each done only once it
+    /// has gone: AT LEAST ONCE (Turki, Nov 30). After a move, at launch and
+    /// with every integrations pass, so a quit or a crash between a move and
+    /// its messages leaves them for the next drain, never lost.
+    ///
+    /// Each message is built again from the job as the book has it, by the
+    /// rules that built it at the move, from the kind and status recorded
+    /// (the book holds no copy of a message — see `applyMove`). A job since
+    /// deleted, or a message its settings no longer produce, is done with
+    /// nothing sent. A send that fails stays owed and is retried on the
+    /// shared ladder (`lib/lan-owed.js recordFailure`, as the desktop): 1 min,
+    /// 5 min, 30 min, 2 h, then every 6 h, given up 48 h after the first
+    /// failed try (delivery audit M4, Dec 3: the Mac gave up after five
+    /// passes, about 25 minutes). `send` is the tests' way in.
+    /// The owed effects this app delivers. Any other type is done unsent.
+    nonisolated static let owedTypesSent: Set<String> = ["telegram", "email", "republish_portal", "customer_update"]
+
+    func drainOwedMessages(send: ((OwedSend) async -> Bool)? = nil) async {
+        if case .array(let l)? = settingsDict["lanOwed"], !l.isEmpty {} else { owedForDesktop = 0 }
+        guard let engine, let build = source.build, StoreLock.weOwnIt(build),
+              case .array(let list)? = settingsDict["lanOwed"], !list.isEmpty else { return }
+        let deliver: (OwedSend) async -> Bool = send ?? { [weak self] one in
+            guard let self else { return false }
+            switch one {
+            case .telegram(let m): return await self.tell(m)
+            case .email(let m): return await self.post(m)
+            case .portal(let m): return await self.refresh(m, keepsFailure: false)   // lanOwed counts this one
+            case .whatsApp(let before, let jobId): return await self.sendOwedWhatsApp(before: before, jobId: jobId)
+            }
+        }
+        let settings = settingsDict, clients = clientRows
+        let shopName = Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt"
+        var done: [String] = [], failed: [String] = []
+        // IN FLIGHT UNTIL WRITTEN DONE (#2899 review A). An id leaves
+        // `owedInFlight` only after the write that marks it done (or counts
+        // its try) has landed: a drain starting between the send and that
+        // write reads a list still holding it, and must not send it again.
+        var claimed: [String] = []
+        defer { for id in claimed { owedInFlight.remove(id) } }
+        func claim(_ id: String) { owedInFlight.insert(id); claimed.append(id) }
+        // "MAKE NO INTERNET CALLS": what is owed WAITS (#2899 review B), as
+        // `retryDueWebhooks` waits. Sent now it would only be refused, and
+        // each refusal would use one of its tries until it was given up
+        // unsent. Telegram, email and WhatsApp ask `.messaging`; the portal
+        // asks `.cloud` — what `Telegram`, `EmailClient`, `WhatsAppCloud`
+        // and `PortalClient` each `require`.
+        func gateOpen(_ type: String) -> Bool {
+            outboundGate.verdict(type == "republish_portal" ? .cloud : .messaging).allowed
+        }
+        // STILL OWED NOW, not only in the list this drain read when it began
+        // (#2899 third read). A drain held up on one slow send walks on to
+        // ids another drain has meanwhile sent, written done and let go:
+        // unclaimed then, and gone from the book. Asked right after the
+        // claim, with no await between, against the book as it is now.
+        // The effect as the book holds it NOW (nil when it has gone): its
+        // `retry` and `failed` are read from here, never from the list this
+        // drain began with, which another drain may have moved on since.
+        func liveEffect(_ id: String) -> [String: JSONValue]? {
+            guard case .array(let now)? = settingsDict["lanOwed"] else { return nil }
+            for case .object(let en) in now {
+                guard case .array(let effects)? = en["effects"] else { continue }
+                for case .object(let e) in effects where Self.plainString(e["id"]) == id { return e }
+            }
+            return nil
+        }
+        let nowDate = owedNow()
+        let nowMs = nowDate.timeIntervalSince1970 * 1000
+        // Owed effects only the desktop runs, still in the list (said in
+        // Settings ▸ Integrations; never dropped).
+        var waitingForDesktop = 0
+        defer { owedForDesktop = waitingForDesktop }
+        for case .object(let entry) in list {
+            guard let orderId = Self.plainString(entry["orderId"]), case .array(let effects)? = entry["effects"] else { continue }
+            let job = orderRows.first { Self.recordId($0) == orderId }.flatMap(Self.asObject)
+            // WhatsApp first, as the move sent it: it writes the customer's log.
+            let ordered = effects.sorted { a, _ in
+                if case .object(let o) = a { return Self.plainString(o["type"]) == "customer_update" }
+                return false
+            }
+            for case .object(let e) in ordered {
+                guard let id = Self.plainString(e["id"]), let type = Self.plainString(e["type"]),
+                      e["failed"] == nil, !owedInFlight.contains(id) else { continue }
+                // A TYPE THIS DRAIN DOES NOT RUN — a webhook, a filament or
+                // packaging deduction (exactly once), a status-page export, an
+                // approval — is the DESKTOP's to deliver: it shares this book
+                // and drains the same list whenever it holds it. Never marked
+                // done here, never dropped (#2964 read, HIGH): doing so lost
+                // deductions and webhooks. It is left owed, and COUNTED, so
+                // the shop sees what waits for the other app.
+                guard Self.owedTypesSent.contains(type) else {
+                    waitingForDesktop += 1
+                    continue
+                }
+                // Claimed at once, before any await: two drains must never
+                // both pass the check above (the double-drain test).
+                claim(id)
+                // Still owed, not given up, and DUE by the shared ladder, read
+                // from the book as it is now: a failed message waits its rung
+                // (1 min, 5 min, …) however many moves drain meanwhile.
+                guard let live = liveEffect(id), live["failed"] == nil,
+                      (try? await engine.lanOwedIsDue(effect: .object(live), nowMs: nowMs)) == true else { continue }
+                guard let order = job else { done.append(id); continue }
+                // Superseded is asked BEFORE the gate: a message dropped for
+                // the job moving on is done whether or not it could be sent.
+                // NEVER AN OLDER MESSAGE AFTER A NEWER ONE: a message owed by a
+                // move the job has since moved on from is done, unsent — no
+                // "now printing" after "ready for pickup". The shared rule
+                // (`lib/lan-owed.js dropAsSuperseded`, #2831), as the desktop's
+                // drain asks it; a job with no transition to compare keeps it.
+                if (try? await engine.lanOwedDropAsSuperseded(effect: .object(e), entry: .object(entry),
+                                                               order: .object(order))) == true {
+                    done.append(id); continue
+                }
+                // Switched off: left owed, no try used, and let go at the end.
+                guard gateOpen(type) else { continue }
+                // The message says the RECORDED status, never the job's
+                // current one: built for `newStatus` below.
+                let status = Self.plainString(e["newStatus"]) ?? Self.plainString(order["status"]) ?? ""
+                // A message the rules no longer produce (nil) is done with
+                // nothing sent; an engine that THREW is not that: it stays
+                // owed for the next drain, no try used (#2899 review, minor).
+                var went = true
+                do {
+                switch type {
+                case "telegram":
+                    if let m = try await engine.telegramMessage(order: .object(order), newStatus: status,
+                                                                settings: settings, currency: Self.shopCurrencyOf(settings)) {
+                        went = await deliver(.telegram(m))
+                    }
+                case "email":
+                    if let m = try await engine.orderEmail(
+                        order: .object(order), newStatus: status, settings: settings, clients: clients,
+                        shopName: shopName, clientName: Self.emailClientName(for: order, in: clients),
+                        statusLabel: words.callIt("queue." + status, fallback: status)) {
+                        went = await deliver(.email(m))
+                    }
+                case "republish_portal":
+                    if let m = try await engine.portalRefresh(
+                        order: .object(order), settings: settings, clients: clients, shopName: shopName,
+                        shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
+                        stages: [
+                            words.callIt("track.received", fallback: "Received"),
+                            words.callIt("track.printing", fallback: "Printing"),
+                            words.callIt("track.finishing", fallback: "Finishing"),
+                            words.callIt("track.done", fallback: "Done"),
+                            words.callIt("track.ready", fallback: "Ready for pickup"),
+                        ],
+                        orders: orderRows, today: Self.localDay(),
+                        now: Date()) {
+                        went = await deliver(.portal(m))
+                    }
+                default:
+                    went = await deliver(.whatsApp(before: e["before"], jobId: orderId))
+                }
+                } catch { continue }
+                // The switch turned on while this was being sent: the sender's
+                // refusal is the gate's, not the provider's. Held, no try used
+                // (#2926 read, 4), as `recordFailure` holds a blocked send.
+                if !went, !gateOpen(type) { continue }
+                if went { done.append(id) } else { failed.append(id) }
+            }
+        }
+        guard !done.isEmpty || !failed.isEmpty else { return }
+        var gaveUp = 0
+        var nextDue: Double?
+        var writtenAt = nowMs
+        _ = await updateSettingsOnDisk { s in
+            // NOW, at the write (#2926 read, 2): a slow drain offline would
+            // otherwise put the first rung already in the past.
+            writtenAt = self.owedNow().timeIntervalSince1970 * 1000
+            // What WENT is marked done first and stays marked whatever the
+            // failures do (#2926 read, 1): a throw recording them dropped the
+            // done marks too, and sent messages went out again.
+            guard case .object(var next) = try await engine.lanOwedMarkDone(settings: .object(s), ids: done) else { return }
+            // The senders say only "went" or "not": a failure is a `network`
+            // outcome, retried on the ladder. (A provider's permanent refusal
+            // is told apart when the senders report their status — M12.)
+            if !failed.isEmpty {
+                do {
+                    if case .object(let after) = try await engine.lanOwedRecordFailures(
+                        settings: .object(next), ids: failed,
+                        outcome: .object(["kind": .string("network")]), nowMs: writtenAt) {
+                        next = after
+                        gaveUp = Self.owedEffects(after).filter { failed.contains($0.id) && $0.failed }.count
+                    }
+                } catch {
+                    // Left owed, untouched: tried again on the next drain.
+                    Self.owedLog.error("owed failures not recorded: \(String(describing: error), privacy: .public)")
+                }
+            }
+            s = next
+            nextDue = try? await engine.lanOwedNextDueAt(settings: .object(next))
+        }
+        // The ladder's early rungs (1 min, 5 min) come before the next
+        // integrations pass: a wake keeps them, as for webhooks — ONE pending
+        // wake, the earliest (#2926 read, 3).
+        if let nextDue, nextDue - writtenAt <= 600_000 {
+            wakeOwedDrain(at: nextDue, now: writtenAt)
+        }
+        // Given up, and SAID: kept in `lanOwed` as failed, in the shape the
+        // shared retry ladder uses (`failed: {at, reason}`), for the coming
+        // "couldn't send" list; never dropped quietly (#2899 review, minor).
+        if gaveUp > 0 {
+            moveProblem = words.callIt("mac.owed_gave_up", ["n": .number(Double(gaveUp))])
+        }
+    }
+
+    nonisolated static let owedLog = Logger(subsystem: "app.khayt.mac", category: "owed-messages")
+
+    /// One pending wake for the owed drain, at the earliest due time asked
+    /// for: a burst of moves arms one, not one each.
+    func wakeOwedDrain(at dueMs: Double, now: Double) {
+        if let pending = owedWakeAt, pending <= dueMs { return }
+        owedWakeAt = dueMs
+        let wait = max(1_000, dueMs - now + 500)
+        owedWakeScheduler(wait) { [weak self] in
+            guard let self else { return }
+            self.owedWakeAt = nil
+            await self.drainOwedMessages()
+        }
+    }
+
+    /// Every owed effect's id and whether it has been given up.
+    nonisolated static func owedEffects(_ settings: [String: JSONValue]) -> [(id: String, failed: Bool)] {
+        guard case .array(let list)? = settings["lanOwed"] else { return [] }
+        var out: [(id: String, failed: Bool)] = []
+        for case .object(let en) in list {
+            guard case .array(let effects)? = en["effects"] else { continue }
+            for case .object(let e) in effects {
+                if let id = plainString(e["id"]) { out.append((id, e["failed"] != nil)) }
+            }
+        }
+        return out
+    }
+
+    /// What `lib/whatsapp-message.js milestoneOf` reads of the job as it
+    /// was — all an owed WhatsApp update keeps of it. `settings` goes to a
+    /// paired phone (`/api/store`), so the whole job is not stored there
+    /// (#2899 review, minor).
+    nonisolated static func milestoneFields(_ job: JSONValue) -> JSONValue {
+        guard case .object(let o) = job else { return .null }
+        var kept: [String: JSONValue] = [:]
+        for key in ["status", "voidedAt", "deliveredAt", "shippedAt"] { if let v = o[key] { kept[key] = v } }
+        return .object(kept)
+    }
+
     func retryDueWebhooks() async {
         guard let engine, let build = source.build, StoreLock.weOwnIt(build) else { return }
         // "Make no internet calls": what is queued WAITS. A retry made now
@@ -242,6 +535,10 @@ extension Shop {
             return words.callIt("mac.hook_resend_gone")
         }
         let tried = await attemptWebhook(one)
+        // Held by the switch: a Resend is a button, not an owed delivery.
+        // Nothing is written, nothing parked to go out later (#2907 re-read);
+        // the shop is told the switch is on and can press it again after.
+        if tried.blocked { return "✗ " + (tried.error ?? "") }
         await recordWebhookAttempts([tried])
         return tried.ok ? "✓ " + words.callIt("hook.delivered") : "✗ " + (tried.error ?? "")
     }

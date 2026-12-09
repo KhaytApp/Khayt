@@ -14,7 +14,7 @@ const rows = require('../lib/accounting-rows.js');
 const csv = require('../lib/accounting-export.js');
 
 const SETTINGS = { currency: 'SAR', enableVat: true, vatRate: 15 };
-const CLIENTS = [{ id: 'c1', name: 'KAUST Prototyping Lab' }];
+const CLIENTS = [{ id: 'c1', name: 'Dune Prototyping Lab' }];
 const BOOK = [
   { id: 'ORD-1', date: '2026-07-02', clientId: 'c1', price: 1150, currency: 'SAR', status: 'delivered' },
   { id: 'Q-1',   date: '2026-07-03', clientId: 'c1', price: 500,  status: 'quote' },
@@ -41,7 +41,7 @@ test('the rate and the pricing mode come from the shop, not from zero', () => {
 });
 
 test('a customer has a name on the invoice', () => {
-  assert.equal(map()[0].clientName, 'KAUST Prototyping Lab');
+  assert.equal(map()[0].clientName, 'Dune Prototyping Lab');
   // And a walk-in still exports, with the name the order itself carries.
   const walkIn = map([{ id: 'W-1', date: '2026-07-02', price: 100, client: 'Cash', status: 'delivered' }]);
   assert.equal(walkIn[0].clientName, 'Cash');
@@ -64,7 +64,7 @@ test('the row shape is the one the formatter reads', () => {
   // formatter reads `clientName`, and a mapping that wrote `client` would pass
   // every test above and still export a column of blanks.
   const line = csv.buildInvoiceCsv(map(), { format: 'generic' }).trim().split('\n')[1];
-  assert.ok(line.includes('KAUST Prototyping Lab'),
+  assert.ok(line.includes('Dune Prototyping Lab'),
     `the customer did not survive into the CSV: ${line}`);
 });
 

@@ -194,5 +194,277 @@
 			<string>Bloqué %d fois</string>
 		</dict>
 	</dict>
+	<key>reports.jobs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d commande</string>
+			<key>other</key>
+			<string>%d commandes</string>
+		</dict>
+	</dict>
+	<key>reports.cash.total</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d mois</string>
+			<key>other</key>
+			<string>%d mois</string>
+		</dict>
+	</dict>
+	<key>success.cancelled</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d annulée non comptée</string>
+			<key>other</key>
+			<string>%d annulées non comptées</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification sur cet iPhone n’a pas encore atteint le Mac. Se déconnecter la supprime. Connectez-vous d’abord au Wi-Fi de l’atelier pour l’envoyer.</string>
+			<key>other</key>
+			<string>%d modifications sur cet iPhone n’ont pas encore atteint le Mac. Se déconnecter les supprime. Connectez-vous d’abord au Wi-Fi de l’atelier pour les envoyer.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Déconnecter et supprimer 1 modification</string>
+			<key>other</key>
+			<string>Déconnecter et supprimer %d modifications</string>
+		</dict>
+	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification sur cet iPhone n’a pas encore atteint Khayt Cloud. Se déconnecter la supprime. Touchez « Synchroniser maintenant » d’abord pour l’envoyer.</string>
+			<key>other</key>
+			<string>%d modifications sur cet iPhone n’ont pas encore atteint Khayt Cloud. Se déconnecter les supprime. Touchez « Synchroniser maintenant » d’abord pour les envoyer.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.held</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 d’entre elles attend la décision du propriétaire sur le Mac.</string>
+			<key>other</key>
+			<string>%d d’entre elles attendent la décision du propriétaire sur le Mac.</string>
+		</dict>
+	</dict>
+	<key>import.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification attend le propriétaire sur le Mac</string>
+			<key>other</key>
+			<string>%d modifications attendent le propriétaire sur le Mac</string>
+		</dict>
+	</dict>
+	<key>import.decided.all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Le propriétaire a gardé votre modification. Cet iPhone affiche maintenant la copie du Mac.</string>
+			<key>other</key>
+			<string>Le propriétaire a gardé vos %d modifications. Cet iPhone affiche maintenant la copie du Mac.</string>
+		</dict>
+	</dict>
+	<key>import.could_not_apply</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 n’a pas pu être appliquée sur le Mac ; le propriétaire y a votre version.</string>
+			<key>other</key>
+			<string>%d n’ont pas pu être appliquées sur le Mac ; le propriétaire y a votre version.</string>
+		</dict>
+	</dict>
+	<key>import.other_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification attendait un autre Mac</string>
+			<key>other</key>
+			<string>%d modifications attendaient un autre Mac</string>
+		</dict>
+	</dict>
+	<key>cloud.waiting_for_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification attend le Mac</string>
+			<key>other</key>
+			<string>%d modifications attendent le Mac</string>
+		</dict>
+	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification de cet iPhone n’a pas été livrée. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.</string>
+			<key>other</key>
+			<string>%d modifications de cet iPhone n’ont pas été livrées. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Remplacer et supprimer 1 modification</string>
+			<key>other</key>
+			<string>Remplacer et supprimer %d modifications</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification de cet iPhone n’a pas été livrée. Remplacer l’atelier la supprime.</string>
+			<key>other</key>
+			<string>%d modifications de cet iPhone n’ont pas été livrées. Remplacer l’atelier les supprime.</string>
+		</dict>
+	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 dépense attend la vérification du Mac</string>
+			<key>other</key>
+			<string>%d dépenses attendent la vérification du Mac</string>
+		</dict>
+	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d modification sur cet iPhone en attente du Mac.</string>
+			<key>other</key>
+			<string>%d modifications sur cet iPhone en attente du Mac.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

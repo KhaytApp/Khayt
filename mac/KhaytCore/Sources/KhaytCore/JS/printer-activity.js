@@ -168,6 +168,15 @@ function legacy(status, entry, opts) {
  * whose class is not yet FIXED reads as `legacy` reads it, so the chip never
  * disagrees with the idle panel about whether a printer is free.
  *
+ * ONE EXCEPTION: A PRINTER THAT SAYS IT FINISHED IS NOT "PRINTING" (Dec 8).
+ * `finished` is not FIXED, so `legacy` reads it by the old substring rule,
+ * which calls any progress above 0 printing — and Klipper keeps `complete`
+ * at 100% until the next print starts. Baby U1's card said "● Printing" in
+ * its header for hours while the same card's RIGHT NOW said Idle
+ * (PrinterWatch.stateWord: complete → idle). The chip names what the printer
+ * is doing, and it is doing nothing. Whether a finished printer is free to
+ * be given the next job (its plate) stays `legacy`'s question, unchanged.
+ *
  * @returns {'printing'|'paused'|'idle'|'reconnecting'|'unknown'|'error'|'offline'}
  */
 const CHIPS = Object.freeze(['printing', 'paused', 'idle', 'reconnecting', 'unknown', 'error', 'offline']);
@@ -175,6 +184,7 @@ function chip(status, entry, opts) {
   const six = legacy(status, entry, opts);
   const s = status || {};
   if (six === 'printing' && s.link === 'online' && s.activity === 'paused' && s.cls && FIXED.indexOf(s.cls) !== -1) return 'paused';
+  if (six === 'printing' && s.link === 'online' && s.cls === 'finished') return 'idle';
   return six;
 }
 

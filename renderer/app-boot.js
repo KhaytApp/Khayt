@@ -140,16 +140,9 @@ function initWizard() {
         settings.lang = lang;
         i18n.set(lang);
         i18n.applyToDom(wiz);
-        // ZATCA is Saudi e-invoicing, and its box ships ticked in the markup —
-        // so a shop anywhere in the world sailed past it and started issuing
-        // invoices stamped "ZATCA Phase 1 compliant" with a TLV QR code, to
-        // customers who have never heard of the authority. Now that the same
-        // flag also forces documents bilingual, leaving it on by default would
-        // silently defeat the language fix as well. Tick it for an Arabic setup
-        // and leave it to the owner otherwise — it stays visible either way,
-        // because a Gulf shop may well work in English.
-        const zEl = $('#wizEnableZatca');
-        if (zEl) zEl.checked = KhaytInvoiceLanguage.zatcaDefaultFor(lang);
+        // The VAT-registered box is NOT ticked for the shop, whatever the language (#2958 read,
+        // D1): it means "VAT-registered", and an Arabic hobbyist clicking through would otherwise
+        // charge 15% VAT they are not registered for. Only the shop ticks it.
       }
       if (nextBtn.closest('#wiz-step-2')) {
         const picker = $('#wizDesignThemePicker');
@@ -262,7 +255,14 @@ function initWizard() {
         locations.push({ id: uid('LOC'), name: t('farm.second_site') || 'Site 2', address: '' });
       }
     }
-    settings.enableZatca = $('#wizEnableZatca')?.checked !== false;
+    // Asked, not assumed (Dec 3 review, item 10): only a Saudi shop that says it is VAT-registered
+    // gets ZATCA invoices, and it gets VAT with them; every other new shop gets neither.
+    const vatRegistered = ($('#wizCurrency')?.value || settings.currency) === 'SAR' && $('#wizEnableZatca')?.checked === true;
+    settings.enableZatca = vatRegistered;
+    if (vatRegistered) {
+      settings.enableVat = true;
+      if (!(+settings.vatRate > 0)) settings.vatRate = 15;
+    }
     const enableOnline = $('#wizEnableOnline')?.checked === true;
     settings.onlineEnabled = enableOnline;
     if (enableOnline && typeof applyOnlineLanPrefs === 'function') {
@@ -272,6 +272,9 @@ function initWizard() {
     if (selectedMode === 'enthusiast') {
       settings.enableZatca = false;
       settings.onlineEnabled = false;
+      // No commerce, no tax (#2958 read, D2): VAT off and its rate cleared too.
+      settings.enableVat = false;
+      settings.vatRate = 0;
     }
 
     if (!securitySkipped && pendingPin && pendingRecoveryCode) {
@@ -308,6 +311,14 @@ function initWizard() {
     // Kick off the guided tour for first-time owners.
     if (typeof startTour === 'function') setTimeout(startTour, 800);
   }
+
+  // The VAT question is a Saudi one: shown only while the currency is SAR.
+  const syncVatRow = () => {
+    const row = $('#wizVatRow');
+    if (row) row.style.display = ($('#wizCurrency')?.value === 'SAR') ? 'flex' : 'none';
+  };
+  $('#wizCurrency')?.addEventListener('change', syncVatRow);
+  syncVatRow();
 
   goToStep(1);
 }
@@ -748,7 +759,15 @@ document.addEventListener('DOMContentLoaded', async () => {
           runStatusEffects(order, local, { prevTier });
         }
         saveAll();
-        if (owedHere && typeof drainLanOwed === 'function') drainLanOwed();
+        // Drained from main's outbox; if a write lost the entry, run from this payload instead
+        // (lan-owed-drain.js settleOwedFromEvent; release review Dec 2, desktop MED-1).
+        if (owedHere && typeof settleOwedFromEvent === 'function') {
+          const owedEffects = payload.effects.filter((e) => e && KhaytLanOwed.isOwed(e.type) && e.type !== 'save');
+          settleOwedFromEvent(payload.owed, order, owedEffects, (o, effs) => {
+            if (typeof runStatusEffects === 'function') runStatusEffects(o, effs, { prevTier });
+            saveAll();
+          });
+        } else if (owedHere && typeof drainLanOwed === 'function') drainLanOwed();
         renderLogs();
         renderKanban();
         renderDashboard();
@@ -762,6 +781,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         // written over with the window's stale copy and lost for good.
         // No flush first: a pending save would write that stale copy back.
         const statusBefore = printLog[idx].status;
+        // The invoice counter, when the approval numbered the quote in its own
+        // write (lib/lan-rest.js orderApprove): this window's copy must move
+        // with it, or its next number repeats the one just given.
+        for (const [k, v] of Object.entries((payload.settingsChanged && typeof payload.settingsChanged === 'object') ? payload.settingsChanged : {})) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          settings[k] = v;
+        }
         (async () => {
           try { await mergeOrderFromDisk(id, { flush: false }); } catch (e) {
             console.warn('[lan] could not re-read the order:', e && e.message);
@@ -777,6 +803,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!order.invoiceNum) {
               order.invoiceNum = nextInvoiceNumber();
               order.invoiceNumber = order.invoiceNum;
+              if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(order);
               saveAll();
             }
             fireWebhook('quote_approved', { orderId: id, project: order.project, client: order.client });
@@ -863,6 +890,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { if (typeof watchPluginInstallLinks === 'function') watchPluginInstallLinks(); } catch (e) { console.error('watchPluginInstallLinks:', e); }
   try { if (typeof retryFailedAccountingPushes === 'function') retryFailedAccountingPushes(); } catch (e) { console.error('retryFailedAccountingPushes:', e); }
 
+  // A phone changed parts of the book through the REST routes (lib/lan-rest.js emits lan-book-updated:
+  // maintenance tasks and their log, suppliers). Main has written them; those parts are read back
+  // from disk, or this window's next save would put them back as they were (#3078 review: nothing
+  // listened to this event).
+  window.hubAPI?.onLanBookUpdated?.(async (payload) => {
+    const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
+    if (!names.length) return;
+    try {
+      const fresh = await window.hubAPI.loadStore();
+      if (!fresh || fresh.__corrupt) return;
+      const part = {};
+      for (const n of names) if (Array.isArray(fresh[n])) part[n] = fresh[n];
+      if (Object.keys(part).length) applyStoreFromSnapshot(part);
+    } catch (e) { console.error('lan-book-updated:', e); }
+  });
+
   window.hubAPI?.onLanIntakeSubmitted?.((entry) => {
     if (!entry?.id) return;
     if (waitingList.some(w => w.id === entry.id)) {
@@ -913,7 +956,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Round 12: Start LAN API server if enabled
   if (settings.lanApi?.enabled) {
-    startLanServer().then(async () => {
+    startLanServer({ boot: true }).then(async () => {
       await reconcileLanServerStatus?.();
       if (settings.lanApi?.tunnelEnabled) {
         await startTunnelFromSettings?.({ confirm: false });
@@ -1002,6 +1045,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     const gsInput = $('#globalSearchInput');
     if (gsInput) gsInput.addEventListener('input', (e) => renderGlobalResults(e.target.value));
+  }
+
+  // More LAN events arrived before this window listened than preload holds (200 a channel): the
+  // ones past that were not handed over, so the whole book is read from disk now, before this
+  // window saves anything over it (#3078 review).
+  if (window.hubAPI?.lanEventsOverflowed?.()) {
+    try {
+      const fresh = await window.hubAPI.loadStore();
+      if (fresh && !fresh.__corrupt && replaceStoreFromSnapshot(fresh)) initialRender();
+    } catch (e) { console.error('reload after held LAN events overflowed:', e); }
   }
 });
 

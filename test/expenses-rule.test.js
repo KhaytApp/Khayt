@@ -50,7 +50,20 @@ function calcNextDueDate(fromDate, recurring) {
 return calcNextDueDate;`;
 
 const localDateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const originalNext = new Function('localDateStr', ORIGINAL_NEXT)(localDateStr);
+const rawOriginalNext = new Function('localDateStr', ORIGINAL_NEXT)(localDateStr);
+/**
+ * The ONE deliberate change to the original (#2951 read, Dec 3): where it OVERFLOWED a short
+ * month (31 Jan monthly → 3 Mar) the rule clamps to that month's last day (28 Feb). Every answer
+ * that did not overflow must still match the original exactly.
+ */
+function originalNext(from, rec) {
+  const out = rawOriginalNext(from, rec);
+  if (!out || out.slice(8) === String(from).slice(8)) return out;
+  const [y, m] = out.split('-').map(Number);
+  const prev = new Date(y, m - 2, 1);                       // the month it overflowed out of
+  const last = new Date(prev.getFullYear(), prev.getMonth() + 1, 0);
+  return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+}
 
 function runOriginal(form, ctx) {
   const els = {
@@ -130,6 +143,7 @@ test('the tax on a receipt is kept, clamped, and never invented', () => {
 test('nextDueDate agrees with the original across every month of four years', () => {
   for (let y = 2024; y <= 2027; y++) for (let m = 1; m <= 12; m++) for (const d of [1, 15, 28, 29, 30, 31]) {
     const from = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (d > new Date(y, m, 0).getDate()) continue;   // 30 Feb is no day an expense was paid on
     for (const rec of [...E.RECURRING, 'weekly', '', null]) {
       assert.equal(E.nextDueDate(from, rec), originalNext(from, rec), `${from} ${rec}`);
     }

@@ -1,0 +1,1 @@
+- Security (Windows/Linux and Mac): a camera address is never saved with a login in it, however it is written. `http:///user:password@printer` and the same with backslashes were read as a login by the web parser but slipped past the check.

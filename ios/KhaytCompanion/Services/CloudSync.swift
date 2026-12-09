@@ -37,7 +37,22 @@ struct CloudSync {
 
     let book: CompanionBook
     let engine: KhaytEngine
-    var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+    var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await ShopHTTP.session.data(for: $0) }
+    /// Told which of this phone's unsent edits (`collection/id`) a pull
+    /// replaced with the cloud's copy (`BookReader.notKeptKeys`), so the phone
+    /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
+    /// the same record twice (#2933 follow-up).
+    var notKept: (Set<String>) -> Void = { _ in }
+    /// A Mac is paired: an edit made from an older copy waits for its route
+    /// (`withheldForMac`). With none, nothing would ever judge it, so the
+    /// cloud's copy is taken and the loss said by name (`notKept`).
+    var macPaired = true
+    /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
+    var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
+    /// The edits a push held back for the Mac (empty when none).
+    var withheldForMac: (Set<String>) -> Void = { _ in }
+    /// Called when a whole pull adopted ANOTHER shop over the book.
+    var switchedShop: () -> Void = {}
 
     enum Pulled: Equatable {
         /// The shop has never pushed anything to the cloud.
@@ -73,6 +88,10 @@ struct CloudSync {
         case needsTheMac
         /// A viewer's sign-in: it reads and never sends.
         case readOnly
+        /// A phone the Mac it is paired with does not let write the book
+        /// (`KhaytAPIClient.mayPushBookToCloud`): it reads, and its edits wait
+        /// on the phone for the owner, never sent up the chain.
+        case heldForOwner
         /// The pull before the send was refused (`Refusal`): nothing was sent.
         case refused(Refusal)
     }
@@ -164,7 +183,7 @@ struct CloudSync {
     /// `GET /v1/shops/{id}/events?since=` — the cloud keeps a shop's newest
     /// fifty for a day ("Shop events" in khayt-cloud's contract).
     static func events(_ session: CloudSession, since: String,
-                       fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) })
+                       fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await ShopHTTP.session.data(for: $0) })
         async throws -> [ShopEvent] {
         let tail = "/events?since=" + (since.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? since)
         let request = try CloudReader.request(CloudReader.Connection(url: session.url, shopId: session.shopId, storedToken: ""),
@@ -186,6 +205,8 @@ struct CloudSync {
 
     func pull(_ session: CloudSession, now: Date = Date()) async throws -> (CloudSession, Pulled) {
         var s = session
+        // A killed pull settled, a corrupt notes file put right (#3089 review).
+        if book.exists { try await BookReader(book: book).healSyncNotes() }
         // A phone with no library copy yet takes the whole book once, which is
         // the only pull that carries all of `printFiles`. So does one whose
         // scope predates the cut's day and meter snapshot (`scopeIsCurrent`):
@@ -218,7 +239,11 @@ struct CloudSync {
             // The cut and the library copy go over the WHOLE book, off the
             // main actor (`OffMain`); this type is @MainActor.
             let store = whole.store
-            let taken = try await OffMain.run { BookScope.take(from: store, now: now) }
+            // The time log (staff pay, `BookScope.ownerOnly`) is kept only on an
+            // OWNER's phone (#2934 read): a manager's sign-in opens the whole
+            // book too, but its phone keeps what a manager's book holds.
+            let owner = s.role == "owner"
+            let taken = try await OffMain.run { BookScope.take(from: store, now: now, owner: owner) }
             // An empty copy over a book that holds something is data loss
             // whichever shop it is, so the same shop is refused it too.
             // "Empty" is the shop's core collections only (`core`): a new
@@ -228,7 +253,23 @@ struct CloudSync {
                 SyncDiagnostics.refused(.empty, cloudShopId: s.shopId, at: now)
                 return (s, .refused(.emptyShop))
             }
-            try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            // "Use this shop instead" REPLACES the book, never folds into it:
+            // the old shop's unsent and held edits must not be pushed into
+            // this one (sync audit P2-2). Confirmed with them counted
+            // (`CloudSignInSheet`); they are deleted here with the old book.
+            let lost: Set<String>
+            if override {
+                try book.replace(with: taken.store, scope: taken.taken)
+                try ImportHold.write([], to: book)
+                PendingRoutes.clearAll()
+                lost = []
+            } else {
+                lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            }
+            // "Use this shop instead": the book is another shop's now. Edits
+            // the old shop did not keep are not this shop's to report, and
+            // the count so far goes with it (#2933 D3).
+            if override { switchedShop() } else if !lost.isEmpty { notKept(lost) }
             let book = book
             _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
             s.seenRev = reply.rev
@@ -249,7 +290,7 @@ struct CloudSync {
         // folded in grew the cut book by everything the shop touched. Only
         // the working set and what this phone writes itself go in. The
         // library copy below takes `printFiles` from the full payloads.
-        let forBook = payloads.map { Self.within(Self.foldable, $0) }
+        let forBook = payloads.map { Self.within(Self.foldable(owner: s.role == "owner"), $0) }
         // Checked before the book is touched: changes folded into the book but
         // not the baseline would read as this phone's own, and be sent back.
         if case .unreadable = book.readBaseline() { throw CompanionBook.Failure.baselineUnreadable }
@@ -263,18 +304,52 @@ struct CloudSync {
         // swapped in only if nothing was written here while the engine folded.
         // See `CompanionBook.swap`.
         var folded: KhaytEngine.Folded?
+        var lost: Set<String> = []
+        let baseline = book.baseline()
+        let before = baseline ?? [:]
+        // The baseline's fold first, so the book and the baseline are then
+        // written back to back, with no await between (#3029 review): read
+        // between the two, the cloud's changes looked like this phone's own.
+        var seen: [String: JSONValue]?
+        if let baseline {
+            seen = BookScope.trimmed(try await engine.foldDeltas(base: baseline, deltas: forBook).store)
+        }
         for _ in 1...3 {
             let local = try book.read()
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
+            // An edit handed to the owner (item 12) stays as this phone has
+            // it: the cloud's copy does not outrank what the owner has not seen.
+            let held = try ImportHold.read(book)
+            let outbox = try await BookReader.outbox(engine, local: local, server: before)
+            // An unsent edit kept over a different incoming copy at the same
+            // rev stays pending, from the rev it was made from (sync audit P1a).
+            let kept = BookReader.keepConflicts(ImportHold.keep(attempt.store, local: local, held: held),
+                                                upstream: seen ?? attempt.store, local: local,
+                                                edited: BookReader.sentKeys(of: outbox))
+            // Each unsent edit's base, noted from the baseline it was made
+            // from BEFORE that baseline moves up to the cloud's copy below:
+            // never the incoming rev (sync audit P1a).
+            let notes = BookReader.baseRevs(of: outbox, baseline: before, held: try book.baseRevs())
+            // This phone's unsent edits that the cloud's newer copy replaced in
+            // the fold. With no baseline, only those noted as edited (N1).
+            var replaced: Set<String> = []
+            let only = BookReader.countable(baseline: before, held: try book.baseRevs())
+            if only?.isEmpty != true, !outbox.isEmpty {
+                replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
+            }
             // A change carries the whole record, file paths and all: off again.
-            if try book.swap(from: local, to: BookScope.trimmed(attempt.store)) { folded = attempt; break }
+            // A handover meanwhile: folded again from the start (Fable review #4).
+            guard try ImportHold.read(book) == held else { continue }
+            // The notes and the baseline (the cloud's changes folded in, so
+            // none of them reads as pending) FIRST, then the book, kill-safe
+            // (sync audit P2-4, Dev Hub review of #3089, 3).
+            if try book.swapWithBaseline(from: local, to: BookScope.trimmed(kept), baseline: seen,
+                                         notes: try book.baseRevs().merging(notes) { held, _ in held }) {
+                folded = attempt; lost = replaced; break
+            }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
-        // …and into the baseline, so none of it reads as pending.
-        if let baseline = book.baseline() {
-            let seen = try await engine.foldDeltas(base: baseline, deltas: forBook)
-            try book.replaceBaseline(with: BookScope.trimmed(seen.store))
-        }
+        if !lost.isEmpty { notKept(lost) }
         s.seenRev = reply.rev
         SyncDiagnostics.record(.cloudDelta)
         return (s, .changes(folded.applied + folded.removed))
@@ -303,8 +378,8 @@ struct CloudSync {
         return .wrongShop(macShop: mac, email: maskedEmail(linked.email))
     }
 
-    /// An email as a hint, never the address: `turki@gmail.com` is
-    /// `t***@g***.com`. Nil for no email, a masked one, or one that is not
+    /// An email as a hint, never the address: `someone@example.com` is
+    /// `s***@e***.com`. Nil for no email, a masked one, or one that is not
     /// an address.
     nonisolated static func maskedEmail(_ email: String?) -> String? {
         guard let email = email?.trimmingCharacters(in: .whitespacesAndNewlines), email != secretMask,
@@ -325,8 +400,9 @@ struct CloudSync {
     }
 
     /// The collections a cloud change may fold into the phone's book.
-    nonisolated static let foldable: Set<String> =
-        Set(BookScope.workingSet.map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+    nonisolated static func foldable(owner: Bool) -> Set<String> {
+        Set(BookScope.collections(owner: owner).map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+    }
 
     /// A delta payload with only the changes and deletes to `collections`.
     nonisolated static func within(_ collections: Set<String>, _ payload: [String: JSONValue]) -> [String: JSONValue] {
@@ -347,29 +423,93 @@ struct CloudSync {
 
     /// Send this phone's changes. Pulls first, so the send is measured against
     /// the cloud as it is; a race is pulled again and retried once.
-    func push(_ session: CloudSession) async throws -> (CloudSession, Pushed) {
+    ///
+    /// `holdsAGrant`: whether this phone may write the book at all, which the
+    /// cloud role alone does not say (`KhaytAPIClient.mayPushBookToCloud`).
+    /// Asked for at every call, so no caller can send without deciding it.
+    /// The edits whose noted base rev is below the rev the baseline now
+    /// holds for that record: made from a copy the Mac has changed since.
+    nonisolated static func staleEdits(_ revs: [String: Double], baseline: [String: JSONValue]) -> Set<String> {
+        var out: Set<String> = []
+        for (key, base) in revs {
+            guard let row = ImportHold.row(baseline, key), case .number(let now)? = row["rev"] else { continue }
+            if base < now { out.insert(key) }
+        }
+        return out
+    }
+
+    func push(_ session: CloudSession, holdsAGrant: Bool) async throws -> (CloudSession, Pushed) {
         guard session.canWrite else { return (session, .readOnly) }
         var (s, pulled) = try await pull(session)
         // Nothing goes up over a pull that was refused: `seenRev` would be
         // the other shop's, or none.
         if case .refused(let why) = pulled { return (s, .refused(why)) }
+        guard holdsAGrant else { return (s, .heldForOwner) }
         for attempt in 0..<2 {
             guard let baseline = book.baseline() else { return (s, .nothingToSend) }
             // Measured from a snapshot, and that snapshot is what `markSynced`
             // records as sent: an edit made during the send stays pending.
-            let measured = try book.read()
+            // Held for the owner (item 12): measured as the baseline has them,
+            // so the cloud never carries them and `markSynced` keeps them pending.
+            let mine = try book.read(), held = try ImportHold.read(book)
+            let measured = ImportHold.sendable(mine, baseline: baseline, held: held)
             let outbox = try await BookReader.outbox(engine, local: measured, server: baseline)
             guard !outbox.isEmpty else { return (s, .nothingToSend) }
             guard let base = s.seenRev else { return (s, .needsTheMac) }
             // The rev each edit started from, on each delta, as the Mac's own
             // route gets it (see `CompanionBook.baseRevsURL`).
-            let revs = BookReader.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
-            book.writeBaseRevs(revs)
+            let revs = BookReader.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+            try book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: try book.baseRevs(),
+                                                       frozen: ImportHold.frozen(mine, held: held)))
+            // An edit made from an older copy than the one now here would
+            // replace the newer one: the cloud merge goes by rev and has no
+            // stale check (a payment taken on the Mac since would be lost).
+            // Only the Mac's own route refuses it and says so: it waits for
+            // the Mac (Fable review of #3053, #1).
+            // Only those edits: the rest go (Fable re-review of #3053).
+            let stale = Self.staleEdits(revs, baseline: baseline)
+            var sending = measured, payload = outbox
+            if !stale.isEmpty {
+                if !macPaired {
+                    // No Mac to judge them, ever: the cloud's copy stands, and
+                    // the loss is said by name, never silent.
+                    let named = stale.sorted().map { key -> BookReader.Dropped in
+                        let slash = key.firstIndex(of: "/") ?? key.endIndex
+                        let collection = String(key[..<slash])
+                        let id = slash < key.endIndex ? String(key[key.index(after: slash)...]) : key
+                        return BookReader.Dropped(key: key, name: BookReader.recordName(collection, ImportHold.row(mine, key), id: id),
+                                                  deleted: false)
+                    }
+                    // Put back only if a swap lands: otherwise the edits are
+                    // still in the book, and dropping their notes and naming
+                    // them lost would let them go up later, measured from a
+                    // baseline that moved, over the newer copy (release
+                    // review Dec 7, 3a). The next round tries again.
+                    var putBack = false
+                    for _ in 1...3 {
+                        let now = try book.read()
+                        let next = ImportHold.overlay(now, from: baseline, keys: stale)
+                        if try next == now || book.swap(from: now, to: next) { putBack = true; break }
+                    }
+                    guard putBack else { throw CompanionBook.Failure.busy }
+                    var notes = try book.baseRevs()
+                    for key in stale { notes[key] = nil }
+                    try book.writeBaseRevs(notes)
+                    notKeptNamed(named)
+                }
+                // Measured at the baseline, as `sendable` does: not sent, and
+                // `markSynced` does not move past them.
+                sending = ImportHold.overlay(measured, from: baseline, keys: stale)
+                payload = try await BookReader.outbox(engine, local: sending, server: baseline)
+            }
+            if macPaired { withheldForMac(stale) }
+            guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
             do {
                 let sent = try await CloudWriter.send(connection(s), token: s.token,
-                                                      payload: BookReader.annotated(outbox, baseRevs: revs),
+                                                      payload: BookReader.annotated(payload, baseRevs: revs),
                                                       dek: s.dek, baseRev: base, fetch: fetch)
-                try book.markSynced(measured)
+                // A withheld edit keeps the rev it was made from, so the Mac still sees it stale.
+                try book.markSynced(sending, keepingNotesOf: macPaired ? stale : [])
                 s.seenRev = sent.rev
                 return (s, .sent(count: sent.count, rev: sent.rev))
             } catch CloudWriter.Failure.moved where attempt == 0 {

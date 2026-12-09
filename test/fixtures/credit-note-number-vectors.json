@@ -1,0 +1,260 @@
+{
+  "about": "Credit note numbers (lib/invoice-reversal.js): allocateCreditNoteNumber(settings, year, book) -> CN-{year}-{seq4}, mutating settings.cnNumYear / cnNumNext; the counter moves past every CN-{year}-NNNN already in the book and starts again in January. creditNote(order, { number }) keeps it on the note; creditNoteNumber(order, note) prints note.number, or CN-<job id> for a note without one. twoDevices: lib/invoice-document.js duplicateNumbers finds a shared credit-note number (kind credit_note, per note: id, noteId, sent = printed or sent); renumberCreditNote(order, noteId, settings, book) refuses a printed or sent note (refused: out) and gives an unprinted one the next number of its own year. Written by scripts/write-credit-note-number-vectors.js; do not edit by hand.",
+  "vectors": [
+    {
+      "name": "two credit notes on ONE job get two distinct, sequential numbers",
+      "settings": {},
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "steps": [
+        {
+          "job": "J1",
+          "amount": 100,
+          "year": 2026,
+          "number": "CN-2026-0001",
+          "printed": "CN-2026-0001",
+          "settingsAfter": {
+            "cnNumYear": 2026,
+            "cnNumNext": 2
+          }
+        },
+        {
+          "job": "J1",
+          "amount": 50,
+          "year": 2026,
+          "number": "CN-2026-0002",
+          "printed": "CN-2026-0002",
+          "settingsAfter": {
+            "cnNumYear": 2026,
+            "cnNumNext": 3
+          }
+        }
+      ],
+      "printedAfter": [
+        "CN-2026-0001",
+        "CN-2026-0002"
+      ]
+    },
+    {
+      "name": "notes on two jobs share one shop sequence",
+      "settings": {},
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        },
+        {
+          "id": "J2",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "steps": [
+        {
+          "job": "J1",
+          "amount": 100,
+          "year": 2026,
+          "number": "CN-2026-0001",
+          "printed": "CN-2026-0001",
+          "settingsAfter": {
+            "cnNumYear": 2026,
+            "cnNumNext": 2
+          }
+        },
+        {
+          "job": "J2",
+          "amount": 100,
+          "year": 2026,
+          "number": "CN-2026-0002",
+          "printed": "CN-2026-0002",
+          "settingsAfter": {
+            "cnNumYear": 2026,
+            "cnNumNext": 3
+          }
+        }
+      ],
+      "printedAfter": [
+        "CN-2026-0001",
+        "CN-2026-0002"
+      ]
+    },
+    {
+      "name": "a number another computer already issued is never issued again (the counter reads the book)",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": 3
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": [
+            {
+              "id": "x",
+              "amount": 10,
+              "number": "CN-2026-0007"
+            }
+          ]
+        },
+        {
+          "id": "J2",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": []
+        }
+      ],
+      "steps": [
+        {
+          "job": "J2",
+          "amount": 100,
+          "year": 2026,
+          "number": "CN-2026-0008",
+          "printed": "CN-2026-0008",
+          "settingsAfter": {
+            "cnNumYear": 2026,
+            "cnNumNext": 9
+          }
+        }
+      ],
+      "printedAfter": [
+        "CN-2026-0007",
+        "CN-2026-0008"
+      ]
+    },
+    {
+      "name": "the sequence starts again in January; the year keeps the numbers apart",
+      "settings": {
+        "cnNumYear": 2026,
+        "cnNumNext": 42
+      },
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": [
+            {
+              "id": "x",
+              "amount": 10,
+              "number": "CN-2026-0041"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "job": "J1",
+          "amount": 100,
+          "year": 2027,
+          "number": "CN-2027-0001",
+          "printed": "CN-2027-0001",
+          "settingsAfter": {
+            "cnNumYear": 2027,
+            "cnNumNext": 2
+          }
+        }
+      ],
+      "printedAfter": [
+        "CN-2026-0041",
+        "CN-2027-0001"
+      ]
+    },
+    {
+      "name": "an EXISTING note keeps the number it printed (CN-<job id>); the new one gets its own",
+      "settings": {},
+      "book": [
+        {
+          "id": "J1",
+          "price": 1000,
+          "paidAmount": 0,
+          "status": "delivered",
+          "creditNotes": [
+            {
+              "id": "old",
+              "amount": 100,
+              "reason": "r",
+              "issuedAt": "2026-10-01T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "job": "J1",
+          "amount": 50,
+          "year": 2026,
+          "number": "CN-2026-0001",
+          "printed": "CN-2026-0001",
+          "settingsAfter": {
+            "cnNumYear": 2026,
+            "cnNumNext": 2
+          }
+        }
+      ],
+      "printedAfter": [
+        "CN-J1",
+        "CN-2026-0001"
+      ],
+      "legacy": {
+        "job": "J1",
+        "note": 0,
+        "printed": "CN-J1"
+      }
+    }
+  ],
+  "twoDevices": {
+    "name": "TWO DEVICES offline both issue CN-2026-0001; the shared number is found; the printed note is never renumbered; \"New number\" gives the unprinted one CN-2026-0002",
+    "issued": {
+      "deviceA": "CN-2026-0001",
+      "deviceB": "CN-2026-0001"
+    },
+    "found": [
+      {
+        "number": "CN-2026-0001",
+        "kind": "credit_note",
+        "year": "2026",
+        "jobs": [
+          {
+            "id": "J1",
+            "noteId": "cn-a",
+            "sent": true
+          },
+          {
+            "id": "J2",
+            "noteId": "cn-b",
+            "sent": false
+          }
+        ]
+      }
+    ],
+    "renumberPrinted": {
+      "ok": false,
+      "refused": "out"
+    },
+    "renumberUnprinted": {
+      "ok": true,
+      "old": "CN-2026-0001",
+      "number": "CN-2026-0002"
+    },
+    "printedAfter": [
+      "CN-2026-0001",
+      "CN-2026-0002"
+    ]
+  }
+}

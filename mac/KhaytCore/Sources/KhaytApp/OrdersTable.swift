@@ -228,6 +228,12 @@ struct OrdersTable: View {
             return true
         }
         .background(Khayt.ground)
+        // Two or more chosen: what applies to all of them (Figma page 33).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if shop.jobSelection.count > 1 {
+                JobsBulkBar(shop: shop, ids: rows.map(\.id).filter { shop.jobSelection.contains($0) })
+            }
+        }
         .screenToolbar { NewJobButton(shop: shop) }
     }
 }
@@ -284,6 +290,18 @@ struct JobTitleCell: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1).fixedSize()
                     .help(shop.words.callIt("oe.non_business"))
+            }
+            // MONEY PAID AFTER A VOID, still owed back (Figma 220:151 B): the
+            // desktop's red flag, in its words, so the row says it before the
+            // job is opened. Never truncated, like "Own print".
+            if job.paidAfterVoid != nil {
+                Text(shop.words.callIt("log.paid_after_void"))
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Capsule().fill(Khayt.late.opacity(0.15)))
+                    .foregroundStyle(Khayt.late)
+                    .lineLimit(1).fixedSize()
+                    .help(shop.words.callIt("inv.paid_after_void"))
             }
             if let matchedLot {
                 Text(shop.words.callIt("mac.lot_label", ["lot": .string(matchedLot)]))
@@ -476,6 +494,17 @@ struct NewJobButton: ToolbarContent {
                     .help(shop.words.callIt("waiting.title"))
             }
         }
+        // "Paid after void" (Figma 220:151 B, the desktop's log filter): every
+        // job with money received after a void still owed back. Only while
+        // there is one — or while it is on, so it can always be turned off.
+        if shop.paidAfterVoidOnly || shop.orders.contains(where: { $0.paidAfterVoid != nil }) {
+            ToolbarItem {
+                Toggle(isOn: Binding(get: { shop.paidAfterVoidOnly }, set: { shop.paidAfterVoidOnly = $0 })) {
+                    Label(shop.words.callIt("log.paid_after_void"), systemImage: "arrow.uturn.backward.circle")
+                }
+                .help(shop.words.callIt("inv.paid_after_void"))
+            }
+        }
     }
 }
 
@@ -529,7 +558,7 @@ struct JobActions: View {
         Button(shop.words.callIt("pay.modal_title")) {
             shop.pendingPayment = Shop.PendingHold(id: job.id, project: job.project)
         }
-        .disabled(!shop.canMoveJobs)
+        .disabled(!shop.canMoveJobs || job.voided)
         // A test, a gift, something for the shop itself. A toggle, because the
         // same menu is how a shop takes it back.
         Toggle(shop.words.callIt("mac.not_business"), isOn: Binding(

@@ -7,14 +7,28 @@ import SwiftUI
 struct LibraryView: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
+    @State private var showVault = false
+    @State private var showMakerRun = false
 
     var body: some View {
         NavigationStack {
             LibraryFolderPage(folder: "", filter: $filter, openMenu: $openMenu)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
+                    // Khayt Vault (signed frame 290:117 · A): the shop's sealed files on Khayt Cloud.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showVault = true } label: { Image(systemName: "lock.shield") }
+                            .accessibilityLabel(L10n.tr("vault.title"))
+                    }
+                    // MakerRun (signed frame 294:3 · A): the public catalogue.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showMakerRun = true } label: { Image(systemName: "globe") }
+                            .accessibilityLabel(L10n.tr("makerrun.title"))
+                    }
                 }
                 .navigationDestination(item: $opened) { LibraryItemPage(item: $0) }
+                .navigationDestination(isPresented: $showVault) { VaultView() }
+                .navigationDestination(isPresented: $showMakerRun) { MakerRunView() }
         }
         #if DEBUG
         .onAppear {
@@ -25,6 +39,10 @@ struct LibraryView: View {
             // `-KhaytLibraryFilter "colour=blue,black;type=3mf"` picks rows, and
             // `-KhaytLibraryMenu colour|type` opens a menu — for screenshots.
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryFilter") { filter = LibraryFilter(launchFlag: v) }
+            // `-KhaytVault YES`: the vault, for screenshots.
+            if UserDefaults.standard.bool(forKey: "KhaytVault") { showVault = true }
+            // `-KhaytMakerRun YES`: the catalogue, for screenshots.
+            if UserDefaults.standard.bool(forKey: "KhaytMakerRun") { showMakerRun = true }
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryMenu"), let m = LibraryFilterMenu(rawValue: v) {
                 Task { try? await Task.sleep(for: .seconds(1.5)); openMenu = m }
             }
@@ -168,8 +186,11 @@ struct LibraryFolderPage: View {
     private func loadMore() async {
         loading = true
         defer { loading = false }
+        let asked = loadKey
         guard let next = try? await api.fetchLibrary(query: query, folder: query.isEmpty ? folder : "",
-                                                    offset: items.count, filter: filter) else { return }
+                                                    offset: items.count, filter: filter),
+              // The search changed while it was asked: these rows are the old one's.
+              asked == loadKey else { return }
         let seen = Set(items.map(\.id))
         more += next.items.filter { !seen.contains($0.id) }
     }

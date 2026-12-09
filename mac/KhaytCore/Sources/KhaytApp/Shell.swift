@@ -508,6 +508,9 @@ struct ShellSidebar: View {
                         // The cloud is the owner's (`cloud` in lib/rbac.js), and
                         // nothing at all while nobody is signed in.
                         guard shop.lockAllows("cloud", "edit") else { return }
+                        // Refused sign-in (a 401): straight to Settings ›
+                        // Khayt Cloud, where Sign in is (cloud #256).
+                        if shop.cloudNeedsSignIn { shop.openCloudSettings(); return }
                         if shop.cloudUnlocked { shop.checkingCloud = true } else { shop.signingIntoCloud = true }
                     }
                     .contextMenu {
@@ -519,6 +522,19 @@ struct ShellSidebar: View {
                         Button(shop.words.callIt("mac.cloud_sign_out") + "\u{2026}") { shop.confirmingSignOut = true }
                     }
                     .disabled(!shop.lockAllows("cloud", "edit"))
+            }
+            if shop.connectorEventsAwaitingYes > 0 {
+                // Nothing leaves a Mac the owner has not confirmed on; what a
+                // connector was asked to send waits — said here, where the
+                // shop looks, not only in a row deep in Settings. Tapping it
+                // opens Integrations, where Confirm… is.
+                noticeLine(shop.words.counting(shop.connectorEventsAwaitingYes, "mac.plg_awaiting_yes"),
+                           "hand.raised", Role.lateOnNavy,
+                           help: shop.words.callIt("plg.hold_row"))
+                    .onTapGesture {
+                        shop.settingsPane = .integrations
+                        SettingsOpener.open?()
+                    }
             }
             if let crash = shop.lastCrash {
                 // Clicking it says it has been read.

@@ -143,7 +143,11 @@ struct LibraryFileSafetyTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Sources/KhaytApp/Shop.swift"))
         let start = try #require(source.range(of: "func addModelsToLibrary(_ chosen: [URL]"))
-        let body = String(source[start.lowerBound...].prefix(6000))
+        // The whole function, to the next one at the same depth — not a fixed
+        // number of characters, which a longer import (#3016) outgrew.
+        let rest = source[start.upperBound...]
+        let end = rest.range(of: "\n    func ")?.lowerBound ?? rest.endIndex
+        let body = String(source[start.lowerBound..<end])
         #expect(body.contains("keepOriginal: keepOriginal,"))
         #expect(body.contains("+ linkedFolders)"))
     }

@@ -1,1 +1,0 @@
-- **Mac (tests only): the keep-alive check gives a busy build machine time to answer,** and says whether a connection was closed or just slow.

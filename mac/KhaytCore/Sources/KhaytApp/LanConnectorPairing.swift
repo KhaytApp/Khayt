@@ -3,7 +3,7 @@ import Observation
 import CryptoKit
 
 /// The window the owner opens for a slicer plugin to pair over the shop's
-/// network (Settings ▸ Online ▸ Connected apps, "Pair a slicer").
+/// network (Connected apps in the sidebar, under Floor: "Pair a slicer").
 ///
 /// ── WHY NOT THE PHONE'S WAY ───────────────────────────────────────────────
 ///
@@ -67,6 +67,10 @@ final class LanConnectorPairing {
         /// enrolled under a PIN nothing uses could never connect, and making
         /// room for it under that PIN took every phone off (beta.38 review).
         case pinUnreadable
+        /// No LAN PIN of `LanServer.minimumPin` or more is stored, so nothing
+        /// was enrolled: under "" every call it made would be refused
+        /// device-unknown (launch review, Dec 1).
+        case pinMissing
     }
 
     /// What a poll is told about a request.
@@ -151,25 +155,44 @@ final class LanConnectorPairing {
         self.flavor = flavor
     }
 
-    /// Pairing a phone by code is OFF until the phone ships it: no route
-    /// answers, so nothing can be offered. On for a developer with
-    /// `defaults write <bundle id> phonePairingByCode -bool YES`.
-    nonisolated static var phoneCodeEnabled: Bool { UserDefaults.standard.bool(forKey: "phonePairingByCode") }
-
-    /// Pairing a slicer is OFF in beta.38 (Dev Hub, Nov 16): the protocol gets
-    /// a commit-then-reveal before any plugin is public, and until then no
-    /// window opens, so the pair route answers `pairing-closed`. On for a
-    /// developer with `defaults write <bundle id> connectorPairing -bool YES`.
-    nonisolated static var enabled: Bool {
-        UserDefaults.standard.bool(forKey: "connectorPairing") || enabledForTests
+    /// Pairing a phone by code is ON (Turki, item 48 option B, Dec 7 2026):
+    /// it is how phones pair, and pairing a phone with the owner PIN is
+    /// retired (`LanServer.pinPairingRetiredBody`), because plain HTTP carried
+    /// the PIN at pairing. A developer can still turn it off, which brings
+    /// the PIN path back, with `defaults write <bundle id> phonePairingByCode -bool NO`.
+    nonisolated static var phoneCodeEnabled: Bool {
+        (UserDefaults.standard.object(forKey: "phonePairingByCode") as? Bool) ?? true
     }
+
+    /// Pairing a slicer is ON by default from beta.44 (the OrcaSlicer launch,
+    /// Nov 30): it was off from beta.38 (Dev Hub, Nov 16) until the protocol
+    /// had its commit-then-reveal, which it has (v2, above). The window still
+    /// opens only when the owner clicks Pair a Slicer, and "Accept files from
+    /// slicers" still gates the routes. A shop (or a developer) can still
+    /// turn it off: `defaults write <bundle id> connectorPairing -bool NO`.
+    nonisolated static var enabled: Bool {
+        enabled(stored: UserDefaults.standard.object(forKey: "connectorPairing")) || enabledForTests
+    }
+
+    /// The rule, apart from the defaults: on unless the shop turned it off.
+    nonisolated static func enabled(stored: Any?) -> Bool { stored as? Bool ?? true }
     nonisolated(unsafe) static var enabledForTests = false
 
     /// "Show prices in OrcaSlicer" (Connected apps ▸ Slicers), this Mac's own
     /// switch beside "Pair a slicer", OFF unless the owner turns it on. Even
     /// on, a plugin sees nothing until the shop grants that device a price.
     nonisolated static let pricesKey = "connectorPrices"
-    nonisolated static var pricesOn: Bool { UserDefaults.standard.bool(forKey: pricesKey) }
+    nonisolated static var pricesOn: Bool { pricesFeature && UserDefaults.standard.bool(forKey: pricesKey) }
+
+    /// Prices in the plugin's Khayt tab ship in v1.1 (Turki, Nov 30): plugin
+    /// v0.1.0 shows none. Until then the switch is hidden and OFF whatever is
+    /// stored — a shop that turned it on in an earlier beta hands no price to
+    /// a plugin that ignores it — and the price route answers as if off. The
+    /// code stays; this one line ships it (Dev Hub, Dec 1).
+    nonisolated static let pricesShipped = false
+    /// Turned on by the price suites for their own runs.
+    nonisolated(unsafe) static var pricesForTests = false
+    nonisolated static var pricesFeature: Bool { pricesShipped || pricesForTests }
 
     func open() {
         guard enabledHere ?? (flavor == .phone ? Self.phoneCodeEnabled : Self.enabled) else { return }
@@ -406,9 +429,15 @@ final class LanConnectorPairing {
     }
 
     nonisolated static let closedBody =
-        #"{"reason":"pairing-closed","error":"On the Mac, open Settings, Online, Connected apps, and click Pair a slicer"}"#
+        // Where it really is: the sidebar's Connected apps, under Floor, with
+        // the switch on that screen (launch review, Dec 1; the site says so).
+        #"{"reason":"pairing-closed","error":"On the Mac, open Connected apps in the sidebar (under Floor), turn on Accept files from slicers, and click Pair a slicer"}"#
     nonisolated static let upgradeBody =
         #"{"reason":"pairing-upgrade","error":"Update Khayt for OrcaSlicer: this Mac pairs with version 2 of the handshake"}"#
     nonisolated static let busyBody =
         #"{"reason":"pairing-busy","error":"Another slicer is waiting for the shop to answer. Try again in a minute"}"#
+    /// The phone route's own words for the same answer: the phone reads the
+    /// reason (`pairing-busy`, iPhone #3104); the sentence is for a person.
+    nonisolated static let phoneBusyBody =
+        #"{"reason":"pairing-busy","error":"Another phone is waiting for the shop to answer. Try again in a minute"}"#
 }

@@ -342,11 +342,13 @@ test('convertMembers on string members (the Mac app\'s shape) returns text membe
 });
 
 test('a printer without a verified preset name keeps the old cross-family path', () => {
-  const r = mf.convert(zipOf(fixture()), { targetId: 'prusa-xl-5t' });
+  // The MK3S + MMU2S (the XL was this example until it got Prusa's preset names, bedready#165).
+  const r = mf.convert(zipOf(fixture()), { targetId: 'prusa-mk3s-mmu2s' });
   assert.equal(r.ok, true);
   assert.equal(r.report.crossFamily, true);
   assert.equal(r.report.prusaProject, undefined);
-  assert.equal(PP.applies('bambu', P.getProfile('prusa-xl-5t')), false);
+  assert.equal(PP.applies('bambu', P.getProfile('prusa-mk3s-mmu2s')), false);
+  assert.equal(PP.applies('bambu', P.getProfile('prusa-xl-5t')), true, 'the XL has its preset now');
   assert.equal(PP.applies('prusa', INDX8), false, 'a Prusa source retargets the old way');
   assert.equal(PP.applies('orca', INDX8), true);
 });
@@ -404,3 +406,22 @@ for (const targetId of ['prusa-mk4s-mmu3', 'prusa-core-one-indx-8t']) {
     assert.equal(z.file(PP.FULL_SPECTRUM_FILE), null, 'two colours on many tools: nothing to blend');
   });
 }
+
+// bedready#165: the Prusa XL 5T and 2T are PrusaSlicer-project targets with Prusa's own Input Shaper
+// presets (PrusaResearch 2.4.14), checked on bedready.io against PrusaSlicer 2.9.7.
+test('Prusa XL 5T / 2T: a project naming the XL Input Shaper preset, the 360 mm bed, one nozzle per tool', () => {
+  for (const [id, model, preset, tools] of [
+    ['prusa-xl-5t', 'XL5IS', 'Original Prusa XL - 5T Input Shaper 0.4 nozzle', 5],
+    ['prusa-xl-2t', 'XL2IS', 'Original Prusa XL - 2T Input Shaper 0.4 nozzle', 2],
+  ]) {
+    const target = P.getProfile(id);
+    assert.ok(target, id);
+    const { members: out } = PP.toPrusaProject(fixture(), target, { map: null, colours: ['#ff0000', '#00FF00'], types: ['PLA', 'PLA'] });
+    const cfg = memberOut(out, 'Metadata/Slic3r_PE.config');
+    assert.match(cfg, new RegExp(`^; printer_settings_id = ${preset.replace(/[()]/g, '\\$&')}$`, 'm'));
+    assert.match(cfg, new RegExp(`^; printer_model = ${model}$`, 'm'));
+    assert.match(cfg, /^; printer_variant = 0\.4$/m);
+    assert.match(cfg, /^; bed_shape = 0x0,360x0,360x360,0x360$/m);
+    assert.equal((/^; nozzle_diameter = (.*)$/m.exec(cfg) || [])[1].split(',').length, tools);
+  }
+});

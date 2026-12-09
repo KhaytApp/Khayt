@@ -40,10 +40,45 @@
     return Array.isArray(c) ? c : [];
   };
 
+  /**
+   * Under HALF a minor unit of the job's own currency is nothing owed (#3145): the sums are floats, and
+   * an unrounded tax leaves fractions of a yen nobody can pay, so a job lib/order-payment.js statusOf
+   * calls paid shows no balance, offers no pay link and asks for nothing on a statement. Exactly half
+   * is still owed (it shows as a whole unit).
+   */
+  /**
+   * THE ONE TEST for "under half a minor unit" (#3156 review): statusOf, manualCap.owedNow and what is
+   * owed all ask it, so they can never disagree at the edge. The amount is first rounded to thousandths
+   * (milli, as manualCap always did), or one place finer than the minor unit where that is finer (KWD to
+   * 0.0001), so half a unit is always exactly on the grid and float noise lands on the same side
+   * whichever order the sums ran in: 0.4999999999999 yen is 0.5 (owed, partial) everywhere, 0.49 yen is
+   * under; 0.0046 riyal is 0.005 (owed) everywhere.
+   */
+  function underHalfUnit(amount, digits) {
+    const d = Number.isInteger(digits) && digits >= 0 ? digits : 2;
+    const grid = Math.pow(10, Math.max(3, d + 1));
+    return Math.round((+amount || 0) * grid) < 0.5 * grid / Math.pow(10, d);
+  }
+
+  function subUnitIsNothing(o, ctx, owed) {
+    const Cur = global.KhaytCurrencies;
+    const code = orderCurrency(o, ctx);
+    let d = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    if (!Number.isInteger(d) || d < 0) d = 2;
+    return underHalfUnit(owed, d) ? 0 : owed;
+  }
+
   const scope = () => (typeof globalThis !== 'undefined' ? globalThis.KhaytBusinessScope : undefined);
 
-  /** Does this order count towards the shop's money at all? */
+  /** Does this order count towards the shop's money at all? A voided
+   *  invoice does not: the void keeps the job's status (invoice-reversal.js),
+   *  so every reader that filters on "finished" counted it as revenue (End
+   *  of Day, the dashboard, the digest, the iPhone widget; audit Dec 2,
+   *  money M1). Credited jobs are NOT dropped here: their credit notes are
+   *  subtracted where they are issued, and dropping the job too would take
+   *  the money off twice. */
   function earns(o) {
+    if (o && typeof o === 'object' && o.voidedAt) return false;
     const S = scope();
     if (!S) return true;
     return S.countsForBusiness(o) && !S.isSuperseded(o);
@@ -178,23 +213,25 @@
   function orderOwedRaw(o, ctx) {
     if (!earns(o)) return 0;
     if (!owesAtAll(o)) return 0;
-    return Math.max(
+    return subUnitIsNothing(o, ctx, Math.max(
       0,
       orderDueRaw(o, ctx) - (+((o && o.paidAmount)) || 0)
-        - (+((o && o.giftCardDiscount)) || 0) - orderCreditedDueRaw(o, ctx),
-    );
+        - (+((o && o.giftCardDiscount)) || 0) - carriedRaw(o, ctx) - orderCreditedDueRaw(o, ctx),
+    ));
   }
 
   /** What is still outstanding, in the shop's base currency. */
   function orderOwedBase(o, ctx, known) {
     if (!earns(o)) return 0;
     if (!owesAtAll(o)) return 0;
+    if (orderOwedRaw(o, ctx) === 0) return 0;   // under half a unit of its own currency (#3145)
     const toBase = (amount) => orderToBase(amount, o, ctx, known);
     return Math.max(
       0,
       toBase(orderDueRaw(o, ctx))
         - toBase(+((o && o.paidAmount)) || 0)
         - toBase(+((o && o.giftCardDiscount)) || 0)
+        - toBase(carriedRaw(o, ctx))
         - toBase(orderCreditedDueRaw(o, ctx)),
     );
   }
@@ -236,17 +273,55 @@
     if (price <= 0) return credited;
     const due = orderDueRaw(o, ctx);
     if (!(due > price)) return credited;
-    return Math.round(credited * (due / price) * 100) / 100;
+    // A note STAMPED with what it reverses (#3119: lib/invoice-reversal.js creditNote `vat`) takes off
+    // exactly the total its paper prints (#3132 review 5: 1742.37 + 15% with 17.83 credited printed
+    // −20.51 while the balance dropped 20.50). Any other note: its share of what is due, as before.
+    // The unstamped notes exactly as before (#3132 re-check: a settled job stays settled): their sum,
+    // scaled once and rounded once.
+    let stamped = 0, older = 0;
+    for (const n of Array.isArray(o.creditNotes) ? o.creditNotes : []) {
+      const amt = +((n && n.amount)) || 0;
+      const kept = stampedCreditTotal(n && n.vat, amt);
+      if (kept != null) stamped += kept; else older += amt;
+    }
+    // A job credited in full with stamped notes owes nothing, exactly: the older notes' one rounding and
+    // the new notes' remainder (closed against the journal's per-note figures) can disagree by a cent.
+    // (What is due itself, unrounded, so due − credited is nothing.) A job of older notes only keeps
+    // main's formula below.
+    if (stamped > 0 && credited >= price - 0.000001) return due;
+    const off = (older ? Math.round(older * (due / price) * 100) / 100 : 0) + stamped;
+    return Math.round(off * 100) / 100;
   }
 
   /**
-   * The shop's tax profile, from the settings in `ctx` — or null when there is
-   * no tax module, or no settings were given at all. Null means "the price is
-   * what is due", which is what every caller got before tax mode existed.
+   * A credit note's stamped total, when its stamp is usable: lib/invoice-reversal.js stampedFigures's
+   * rule, here rather than read off that module, so this file needs no other global (Bed Ready's page
+   * and the Mac's engine load it without invoice-reversal). test/credit-note-vat.test.js holds the two
+   * to one answer. Null when unusable.
    */
-  function taxProfileOf(ctx) {
+  function stampedCreditTotal(v, amount) {
+    if (!v || typeof v !== 'object') return null;
+    const net = +v.net, vat = +v.vat, total = +v.total, percent = +v.percent;
+    if (![net, vat, total, percent].every((x) => Number.isFinite(x))) return null;
+    if (net < 0 || vat < 0 || vat > total || percent < 0) return null;
+    if (Math.abs(net + vat - total) > 0.0005) return null;
+    const own = v.mode === 'exclusive' ? net : total;
+    if (Number.isFinite(+amount) && Math.abs(own - +amount) > 0.05) return null;
+    return total;
+  }
+
+  /**
+   * The tax profile ONE job is billed in: the tax its invoice was issued with (`o.invoiceTax`,
+   * lib/tax.js profileForOrder, #3120) — so a 1000 + 15% job invoiced as 1150 is still 1150 owed after
+   * the shop moves to 20% — else the shop's, from the settings in `ctx`. Null when there is no tax
+   * module, or neither a stamp nor settings: "the price is what is due", which is what every caller
+   * got before tax mode existed.
+   */
+  function taxProfileOf(ctx, o) {
     const T = (typeof globalThis !== 'undefined') ? globalThis.KhaytTax : undefined;
     if (!T || typeof T.profileFromSettings !== 'function') return null;
+    const issued = typeof T.issuedProfile === 'function' ? T.issuedProfile(o && o.invoiceTax) : null;
+    if (issued) return issued;
     if (!ctx || typeof ctx !== 'object' || !ctx.settings) return null;
     return T.profileFromSettings(ctx.settings);
   }
@@ -266,7 +341,7 @@
    */
   function orderGrossRaw(o, ctx) {
     const price = +((o && o.price)) || 0;
-    const profile = taxProfileOf(ctx);
+    const profile = taxProfileOf(ctx, o);
     if (!profile || profile.mode !== 'exclusive' || !(profile.rates || []).length) return price;
     return globalThis.KhaytTax.computeTax(price, profile).total;
   }
@@ -289,12 +364,22 @@
    * notes — cover the price. A status written by the new rule says 'partial'
    * for the same figures, so nothing recorded from now on slips through.
    */
+  /**
+   * Money carried onto this job from a voided invoice (lib/order-payment.js carriedInOf, #2981):
+   * tendered like a gift card, in the job's own currency. 0 when the carry does not stand.
+   */
+  function carriedRaw(o, ctx) {
+    const P = global.KhaytOrderPayment;
+    if (P && typeof P.carriedInOf === 'function') return P.carriedInOf(o, ctx);
+    return 0;
+  }
+
   function settledBeforeTaxOnTop(o) {
     if (!o || typeof o !== 'object' || o.paidGross === true) return false;
     if (o.paymentStatus !== 'paid') return false;
     const price = +o.price || 0;
     if (price <= 0) return false;
-    const tendered = (+o.paidAmount || 0) + (+o.giftCardDiscount || 0) + orderCreditedRaw(o);
+    const tendered = (+o.paidAmount || 0) + (+o.giftCardDiscount || 0) + carriedRaw(o) + orderCreditedRaw(o);
     return tendered + 0.005 >= price;
   }
 
@@ -330,7 +415,7 @@
    */
   function orderEarnedBase(o, ctx, known) {
     const charged = orderNetRevenueBase(o, ctx, known);
-    const profile = taxProfileOf({ settings: settingsOf(ctx) });
+    const profile = taxProfileOf({ settings: settingsOf(ctx) }, o);
     if (!profile) return charged;
     return globalThis.KhaytTax.netOfTax(charged, profile);
   }
@@ -430,7 +515,7 @@
     jobCost, jobFixedCost,
     convertToBase, clientCurrency, orderCurrency, pinCurrenciesOf,
     orderRevenueBase, orderCreditedRaw, orderCreditedBase,
-    orderNetRevenueBase, orderOwedRaw, orderOwedBase,
+    orderNetRevenueBase, orderOwedRaw, orderOwedBase, underHalfUnit,
     orderGrossRaw, orderDueRaw, settledBeforeTaxOnTop, orderEarnedBase,
     owesAtAll, orderCreditedDueRaw, orderToBase, earnedTotalBase,
   };

@@ -1,0 +1,1 @@
+- iPhone: Settings › Payment link. The owner or a manager can set the shop's payment provider link on Khayt Cloud, which shows on the customer's page as Pay buttons; anyone signed in can see it. Payment plans on the phone follow in a separate change.

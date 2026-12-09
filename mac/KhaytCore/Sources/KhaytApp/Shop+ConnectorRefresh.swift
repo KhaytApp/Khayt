@@ -45,6 +45,9 @@ extension Shop {
             let e = Self.object(entry)
             guard let id = Shop.plainString(e["id"]),
                   case .object(let refresh)? = Self.object(e["manifest"])["refresh"] else { continue }
+            // An unconfirmed Mac neither asks nor counts as having asked (v1.1,
+            // gap 3) — so it can never stand in the confirmed one's way.
+            guard await connectorConfirmed(entry) else { continue }
             var runs = devConnectorDefaults.dictionary(forKey: Self.connectorRefreshRunsKey) as? [String: Double] ?? [:]
             let nowMs = now.timeIntervalSince1970 * 1000
             guard (try? await engine.pluginRefreshDue(.object(refresh), lastRunMs: runs[id] ?? 0, nowMs: nowMs)) == true else {
@@ -73,6 +76,9 @@ extension Shop {
         }
         var replies: [ConnectorReply] = []
         var checked = connectorRefreshChecked[id] ?? [:]
+        // Stamped ONCE after the loop, not per job: up to 50 jobs a run, and
+        // each stamp writes preferences and redraws the list (#3010 review).
+        var sentAny = false
         for job in jobs {
             // Switched off, or the book handed to another computer, mid-run.
             guard ConnectorsSwitch.isOn(), StoreLock.weOwnIt(build) else { break }
@@ -86,10 +92,12 @@ extension Shop {
             // A key or setting not filled in: every other job would be refused
             // the same way. The next run tries again.
             if case .refused = outcome { break }
+            if Self.countsAsSent(outcome) { sentAny = true }
             if case .sent(let values) = outcome, case .object(let v) = values, !v.isEmpty {
                 replies.append(ConnectorReply(jobId: jobId, values: values))
             }
         }
+        if sentAny { noteConnectorSent(id) }
         // Only jobs still in the book are remembered.
         var ids = Set<String>()
         if case .array(let rows) = printLog { for row in rows { if let i = Shop.plainString(Self.object(row)["id"]) { ids.insert(i) } } }

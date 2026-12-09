@@ -5,7 +5,10 @@
  * Arabic (right to left). renderer/connected-apps.js over main's
  * hub:connector-* and hub:slicer-inbox-* (lib/lan-server.js).
  *
- * Real: the switch is on (KHAYT_CONNECTOR_PAIRING=1, off by default), the LAN
+ * Since the plugin's launch (Nov 30) pairing is ON by default and a fresh
+ * shop reaches Connected apps (CA5: "Accept files from slicers" off, Pair a
+ * slicer waiting for it); KHAYT_CONNECTOR_PAIRING=0 hides it. Real: the
+ * switch is clicked on (CA6: the address and the OctoPrint key), the LAN
  * server runs, two slicers pair through the real "Pair a slicer…" dialog (the
  * plugin's half is played here over HTTP, as docs/LAN_API.md describes it),
  * the price switch and a grant go through main, and Add to library, New quote,
@@ -75,21 +78,21 @@ async function openScreen(window) {
 }
 const text = (window, sel) => window.evaluate((s) => document.querySelector(s)?.innerText || '', sel);
 
-// ── Off by default: no sidebar entry, and the screen draws nothing ──
+// ── KHAYT_CONNECTOR_PAIRING=0 (a developer's off): no sidebar entry, and the screen draws nothing ──
 {
-  delete process.env.KHAYT_CONNECTOR_PAIRING;
+  process.env.KHAYT_CONNECTOR_PAIRING = '0';
   const { electronApp, window } = await launchApp(makeUserDataDir());
   try {
     await dismissWizard(window);
     await window.evaluate(() => window.KhaytConnectedApps.refreshCount());
     ok(await window.evaluate(() => document.querySelector('[data-tab="connectedapps-tab"]').classList.contains('ca-off')
-      && getComputedStyle(document.querySelector('[data-tab="connectedapps-tab"]')).display === 'none'), 'off by default: no Connected apps in the sidebar');
+      && getComputedStyle(document.querySelector('[data-tab="connectedapps-tab"]')).display === 'none'), 'KHAYT_CONNECTOR_PAIRING=0: no Connected apps in the sidebar');
     await window.evaluate(() => renderConnectedApps());
     await window.waitForTimeout(300);
     ok(await window.evaluate(() => document.getElementById('connectedAppsRoot').innerHTML === ''), 'and no screen');
   } finally { await electronApp.close(); }
 }
-process.env.KHAYT_CONNECTOR_PAIRING = '1';   // the switch, on for the rest
+delete process.env.KHAYT_CONNECTOR_PAIRING;   // the default from here on: ON
 
 const userData = makeUserDataDir();
 fs.writeFileSync(path.join(userData, 'khayt-store.json'), JSON.stringify({
@@ -105,9 +108,9 @@ try {
   await dismissWizard(window);
   await window.setViewportSize({ width: 1400, height: 1000 });
 
-  // ── Off by default: no entry. On here, so the entry is there with no count ──
+  // ── A fresh shop, the default: the entry is there with no count ──
   ok(await window.evaluate(() => !document.querySelector('[data-tab="connectedapps-tab"]').classList.contains('ca-off')),
-    'CA4: with "Pair a slicer" on, Connected apps is in the sidebar');
+    'CA4: by default, Connected apps is in the sidebar (a fresh shop reaches it)');
   await window.evaluate(async ({ port, pin }) => {
     settings.lanApi = { ...(settings.lanApi || {}), enabled: true, port, pin, bindLan: false };
     const portEl = document.querySelector('#lanApiSection #lan_port'); if (portEl) portEl.value = String(port);
@@ -115,13 +118,28 @@ try {
     await startLanServer();
   }, { port: E2E_LAN_PORT, pin: PIN });
 
-  // ── CA3: nothing paired yet ──
+  // ── CA5: "Accept files from slicers" off; Pair a slicer waits for it ──
   for (const lang of ['en', 'ar']) {
     await setLang(window, lang);
     await openScreen(window);
-    ok(await window.$('#connectedAppsRoot .ca-empty .ca-none'), `${lang}: CA3 says no slicer is paired yet, with Pair a slicer…`);
-    await shot(window, '#connectedAppsRoot .ca-screen', 'CA3', lang);
+    ok(await window.$('#connectedAppsRoot .ca-empty .ca-accept [data-ca-accept][aria-checked="false"]'), `${lang}: CA5, the switch is there and off`);
+    ok(await window.$('#connectedAppsRoot [data-ca-pair][disabled]'), `${lang}: CA5, Pair a slicer waits for it`);
+    await shot(window, '#connectedAppsRoot .ca-screen', 'CA5', lang);
   }
+  await setLang(window, 'en');
+  await openScreen(window);
+  // ── CA6: switched on, in the window, as a shop would ──
+  await window.click('#connectedAppsRoot [data-ca-accept]');
+  await window.waitForSelector('#connectedAppsRoot [data-ca-accept][aria-checked="true"]', { timeout: 15000 });
+  ok((await window.evaluate(() => window.hubAPI.slicerUploadState())).on === true, 'CA6: main has "Accept files from slicers" on');
+  const ca6 = await text(window, '#connectedAppsRoot .ca-accept');
+  ok(/:\d{4,5}/.test(ca6) && /•••• •••• •••• [0-9A-F]{4}/.test(ca6), 'CA6: the address for slicers, and the OctoPrint key with only its last four shown');
+  // On the NETWORK, not this computer only: the Settings form still had
+  // "Listen on all network interfaces" unticked, and must not win.
+  ok(!/127\.0\.0\.1|localhost/.test(ca6), 'CA6: the server listens on the network (the address is not loopback)');
+  ok(await window.evaluate(() => settings.lanApi.bindLan === true && settings.lanApi.enabled === true), 'the LAN settings say on, on the network');
+  ok(!(await window.$('#connectedAppsRoot [data-ca-pair][disabled]')), 'CA6: Pair a slicer is on');
+  for (const lang of ['en', 'ar']) { await setLang(window, lang); await openScreen(window); await shot(window, '#connectedAppsRoot .ca-screen', 'CA6', lang); }
   await setLang(window, 'en');
   await openScreen(window);
 
@@ -153,20 +171,21 @@ try {
     connectorId: devs[0], connectorName: 'OrcaSlicer on Studio PC', sliceId: 'BCDEFGHIJKLMNOPQ', suggested: { intent: 'print', machineId: 'U1-01', startPrint: false } });
   fileIntoInbox(userData, 3, 'Clip_x10.gcode', { grams: 4.1, minutes: 22, material: 'PLA', slicer: 'PrusaSlicer' });
 
-  // ── CA1: prices on, Studio PC sees the price ──
+  // ── CA1: the paired slicers and the inbox. NO PRICES at the plugin's launch (v0.1.0
+  //    shows none; v1.1 will): no "Show prices in OrcaSlicer" card, no grant per slicer, no
+  //    price in a slicer's scope, and main holds prices off even when asked to turn them on.
+  //    The route's own {prices:"off"} answer, signed and sealed, is driven over HTTP in
+  //    test/lan-connectors-desktop.test.js. ──
   await openScreen(window);
-  await window.click('#connectedAppsRoot [data-ca-prices]');
-  await window.waitForSelector('#connectedAppsRoot [data-ca-prices].on');
-  ok((await window.evaluate(() => window.hubAPI.connectorPricesState())).on === true, 'Show prices in OrcaSlicer: main has it on');
-  await window.selectOption(`#connectedAppsRoot [data-ca-grant="${devs[0]}"]`, 'price');
-  await window.waitForTimeout(600);
-  const grants = await window.evaluate(() => window.hubAPI.connectorPricesState());
-  ok(grants.connectors.find((c) => c.deviceId === devs[0]).priceGrant === 'price', 'the grant reaches main: Studio PC sees the price');
-  await window.evaluate(() => renderConnectedApps());
-  await window.waitForTimeout(400);
+  ok(!(await window.$('#connectedAppsRoot [data-ca-prices]')) && !(await window.$('#connectedAppsRoot .ca-prices')), 'CA1: no "Show prices in OrcaSlicer" card');
+  ok((await window.$$('#connectedAppsRoot [data-ca-grant]')).length === 0, 'CA1: no price grant per slicer');
+  ok(!/price/i.test(await text(window, '#connectedAppsRoot [data-ca-slicers]')), 'CA1: no slicer is said to see prices');
+  ok(!/price/i.test(await text(window, '#connectedAppsRoot .ca-top')), 'CA1: the subtitle promises nothing about prices');
+  const held = await window.evaluate(() => window.hubAPI.setConnectorPrices({ on: true }));
+  ok(held && held.ok === false && held.error === 'not_shipped', 'main refuses to turn prices on: not shipped');
+  ok((await window.evaluate(() => window.hubAPI.connectorPricesState())).on === false, 'main: prices are off');
   const studio = await text(window, `[data-ca-slicer="${devs[0]}"]`);
-  ok(/Active/.test(studio) && /Sees your price/.test(studio) && /2 files in the inbox from this slicer/.test(studio), 'CA1: Studio PC is Active, sees the price, 2 files waiting');
-  ok(!/Sees your price/.test(await text(window, `[data-ca-slicer="${devs[1]}"]`)), 'the laptop, with None, does not');
+  ok(/Active/.test(studio) && /2 files in the inbox from this slicer/.test(studio), 'CA1: Studio PC is Active, 2 files waiting');
   const inbox = await text(window, '[data-ca-inbox]');
   ok(/3 waiting/.test(inbox) && /Asked: quote/.test(inbox) && /Asked: print on U1-01/.test(inbox), 'From slicer: 3 waiting, the plugin\'s asks in words');
   ok(/Sent as a printer from PrusaSlicer \(no plugin\)/.test(inbox) && /12\.3 g · 1 h 02 m · PLA/.test(inbox), 'where each came from, and this computer\'s own reading');
@@ -177,7 +196,8 @@ try {
     await openScreen(window);
     if (lang === 'ar') {
       const ar = await text(window, '#connectedAppsRoot');
-      ok(/التطبيقات المتصلة/.test(ar) && /طلب: عرض سعر/.test(ar) && /ملفان في الصندوق/.test(ar), 'ar: the screen in Arabic');
+      ok(/التطبيقات المتصلة/.test(ar) && /المطلوب: عرض سعر/.test(ar) && /ملفان في الصندوق/.test(ar), 'ar: the screen in Arabic');
+      ok(!/الأسعار|السعر/.test(ar.replace(/عرض سعر/g, '')), 'ar: nothing about prices (a quote, «عرض سعر», is not a price shown to a slicer)');
       ok(await window.evaluate(() => getComputedStyle(document.querySelector('.ca-row')).direction === 'rtl'), 'ar: right to left');
     }
     await shot(window, '#connectedAppsRoot .ca-screen', 'CA1', lang);
@@ -185,7 +205,7 @@ try {
   }
   await setLang(window, 'en');
 
-  // ── CA2: a manager sees the price switch, cannot change it ──
+  // ── CA2: a manager: main still reads who may change what (the prices themselves are held off) ──
   await window.evaluate(() => {
     operators = [{ id: 'op_o', name: 'Turki', roleKey: 'owner' }, { id: 'op_m', name: 'Mona', roleKey: 'manager' }];
     settings.operatorLockEnabled = true;
@@ -203,8 +223,7 @@ try {
     await setLang(window, lang);
     await window.evaluate(() => document.querySelectorAll('.pinpad-overlay, #pinPadOverlay').forEach((e) => e.remove()));
     await openScreen(window);
-    ok(await window.evaluate(() => document.querySelector('[data-ca-prices]').disabled && !!document.querySelector('.ca-owner-only')
-      && [...document.querySelectorAll('[data-ca-grant]')].every((s) => s.disabled)), `${lang}: CA2 the switch and grants are shown, not changeable`);
+    ok(await window.evaluate(() => !document.querySelector('[data-ca-prices]') && !document.querySelector('[data-ca-grant]')), `${lang}: CA2 no price switch or grants for a manager either`);
     await shot(window, '#connectedAppsRoot .ca-screen', 'CA2', lang);
   }
   await setLang(window, 'en');

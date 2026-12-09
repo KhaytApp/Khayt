@@ -477,11 +477,20 @@ struct InventorySpool: Codable, Identifiable, Sendable {
     /// pair of names for the same two facts, `weightTotal` and
     /// `weightRemaining`, so both spellings are read here.
     var initialWeight: Double?
+    /// The spool's own low mark (a number, or a numeral string in the book):
+    /// `lib/inventory-units.js lowThreshold` reads it first.
+    var reorderPoint: Double?
+    /// `g` (default), `ml` or `sheet`: each has its own default low mark.
+    var unit: String?
+    /// The shop's `settings.lowStockThreshold` (grams), set by whoever read
+    /// the book (`BookReader.inventory`); not stored with the spool.
+    var shopLowThreshold: Double?
 
     enum CodingKeys: String, CodingKey {
         case id, material, brand, color, weight, remaining, cost, purchasedAt, addedAt
         case materialType, lot, sku, barcode, printTemp, bedTemp
         case weightRemaining, weightTotal, spoolWeight
+        case reorderPoint, unit
     }
 
     /// What is left on the spool.
@@ -519,6 +528,12 @@ struct InventorySpool: Codable, Identifiable, Sendable {
             ?? c.decodeIfPresent(Double.self, forKey: .weightTotal)
         initialWeight = try c.decodeIfPresent(Double.self, forKey: .weightTotal)
             ?? c.decodeIfPresent(Double.self, forKey: .spoolWeight)
+        // A number, or a numeral string as an older book may hold it.
+        reorderPoint = (try? c.decodeIfPresent(Double.self, forKey: .reorderPoint))
+            ?? (try? c.decodeIfPresent(String.self, forKey: .reorderPoint)).flatMap {
+                $0.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            }
+        unit = try? c.decodeIfPresent(String.self, forKey: .unit)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -538,6 +553,8 @@ struct InventorySpool: Codable, Identifiable, Sendable {
         try c.encodeIfPresent(barcode, forKey: .barcode)
         try c.encodeIfPresent(printTemp, forKey: .printTemp)
         try c.encodeIfPresent(bedTemp, forKey: .bedTemp)
+        try c.encodeIfPresent(reorderPoint, forKey: .reorderPoint)
+        try c.encodeIfPresent(unit, forKey: .unit)
     }
 
     var displayLabel: String {
@@ -557,11 +574,6 @@ struct InventorySpool: Codable, Identifiable, Sendable {
         guard let c = color?.trimmingCharacters(in: .whitespacesAndNewlines),
               c.hasPrefix("#"), c.count == 7 else { return nil }
         return c
-    }
-
-    var isLowStock: Bool {
-        let grams = remaining ?? weight ?? 0
-        return grams > 0 && grams <= 200
     }
 
     var hasOptionalMeta: Bool {
@@ -780,6 +792,29 @@ struct WasteEntry: Codable, Sendable {
 }
 
 /**
+ * The shop's failure categories: the same list, in the same order, as
+ * `lib/qc-failure.js` FAILURE_TYPES (#2931), so a failure logged here counts
+ * under the same type on every screen. `FailureTypeParityTests` reads the JS
+ * and fails if the two ever drift.
+ */
+enum FailureType {
+    static let all = [
+        "bed_adhesion", "nozzle_jam", "warping", "stringing", "operator_error",
+        "design_issue", "power_failure", "material_quality", "layer_shift", "other",
+    ]
+
+    /// The words older phones wrote (before Dec 3); `qc-failure.js` FAILURE_ALIASES.
+    static let aliases = ["adhesion": "bed_adhesion", "clog": "nozzle_jam", "power": "power_failure"]
+
+    /// `canonicalFailureType`: an alias mapped, anything unknown "other".
+    static func canonical(_ t: String) -> String {
+        let k = t.trimmingCharacters(in: .whitespaces)
+        if let mapped = aliases[k] { return mapped }
+        return all.contains(k) ? k : "other"
+    }
+}
+
+/**
  * An expense captured on the phone, receipt and all.
  *
  * No `date`: the desktop stamps the shop's calendar day, for the same reason
@@ -812,6 +847,10 @@ enum KhaytAPIError: Error, Sendable {
     /// native Mac's minimum of 8 characters. The PIN is right; the Mac wants
     /// a longer one set before it opens anything.
     case pinTooShort
+    /// Item 67: after its grace date the Mac lets a phone on the PIN in only
+    /// once it is paired by number (`401 pair-by-number-required`). Answered
+    /// before the PIN is read: it never means the PIN was wrong.
+    case pairByNumberRequired
     case server(String)
     case transport(Error)
 }

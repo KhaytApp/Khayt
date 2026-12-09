@@ -1,1 +1,0 @@
-- **Windows/Linux, Arabic: "Printing on" in the job sheet agrees with «الطلب».** The label read «تُطبع على», the feminine verb of the word it replaced; it now reads «يُطبع على», as the iPhone does.

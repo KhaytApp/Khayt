@@ -206,7 +206,9 @@ function processQuoteFollowUps() {
   const cfg = KhaytQuoteFollowUp.followUpConfig(settings);
   if (!cfg.enabled) return; // toggle OFF by default
 
-  const due = KhaytQuoteFollowUp.selectQuotesDueForFollowUp(printLog, settings, Date.now());
+  // With the customers, so a quote whose "looks like" the shop has not
+  // answered is never nudged (lib/quote-followup.js contactSuggestionPending).
+  const due = KhaytQuoteFollowUp.selectQuotesDueForFollowUp(printLog, settings, Date.now(), clients);
   if (due.length === 0) return;
 
   let sent = 0;
@@ -230,7 +232,14 @@ function processQuoteFollowUps() {
 /** Fire an outbound event webhook for an order event (opt-in). Fire-and-forget;
  *  HMAC-signed in the main process. No-op unless settings.eventWebhooks is on
  *  with this event enabled + a URL set. */
-function fireOrderWebhook(type, order) {
+/**
+ * `opts.id`: the delivery's id. A LAN move's owed webhook passes its stable id
+ * (lib/lan-owed.js effectId), so a retry after a crash sends the SAME id and a
+ * receiver dedupes (correctness review, Dec 1: it was evt_<id>_<type>_<now>,
+ * new on every try). Returns the delivery (resolved once its first attempt
+ * has: delivered, or queued for its retries), so the owed drain can wait on it.
+ */
+function fireOrderWebhook(type, order, opts) {
   try {
     if (!order || typeof KhaytWebhooks === 'undefined' || !window.hubAPI?.webhookPost) return;
     const w = settings.eventWebhooks;
@@ -252,17 +261,17 @@ function fireOrderWebhook(type, order) {
       clientName: client ? (typeof localName === 'function' ? localName(client) : client.name) : '',
       currency: (typeof currencySymbol === 'function') ? currencySymbol() : '',
     });
+    if (opts && typeof opts.id === 'string' && opts.id) payload.id = opts.id;
     // Route through the durable delivery path when it is available: exponential backoff,
     // persist-before-arm, boot resume, delivery log, and a toast when retries are
     // exhausted. This used to be one shot with the failure fully swallowed, so an
     // order_paid / order_shipped event feeding a shop's fulfilment automation vanished on
     // any transient blip — while the OTHER webhook system got the durable treatment.
     if (typeof deliverWebhook === 'function' && sub) {
-      deliverWebhook({ ...sub, secret: w.secret }, payload);
-    } else {
-      Promise.resolve(window.hubAPI.webhookPost({ url: w.url, secret: w.secret, payload }))
-        .catch((e) => console.error('order webhook failed:', e));
+      return Promise.resolve(deliverWebhook({ ...sub, secret: w.secret }, payload)).catch(() => {});
     }
+    return Promise.resolve(window.hubAPI.webhookPost({ url: w.url, secret: w.secret, payload }))
+      .catch((e) => console.error('order webhook failed:', e));
   } catch (e) { /* webhooks must never break the action */ }
 }
 
@@ -298,12 +307,55 @@ function processPaymentReminders() {
   // three-reminder cap was reached after one and a half. The record is the
   // send's (`sendPaymentReminder`, after it goes out). Without a stamp the same
   // invoices are selected every 6 hours, so each is flagged once per session.
-  const flagged = processPaymentReminders.flagged || (processPaymentReminders.flagged = new Set());
-  const fresh = due.filter((o) => !flagged.has(o.id));
-  if (fresh.length === 0) return;
-  for (const o of fresh) flagged.add(o.id);
-  if (typeof renderDashboard === 'function') renderDashboard();
-  setTimeout(() => toast(t('pay.reminder_auto', { n: fresh.length }) || `${fresh.length} invoice(s) overdue — send a payment reminder`, 'info', 5000), 800);
+  // A CARD, not a toast (Dec 3 review, item 17; Figma 221:151): the invoices due a reminder stay on
+  // the dashboard until handled. "Not now" hides one until this check runs again.
+  remindersNotNow.clear();
+  renderRemindersDue(due);
+}
+
+/** Invoices the shop put off with "Not now", until the next check. */
+const remindersNotNow = new Set();
+
+/**
+ * The dashboard's "Payment reminders due" card (Figma 221:151). It NEVER sends by itself: each Send
+ * is one press for one customer, through sendPaymentReminder (which records it, so the
+ * three-reminder cap holds, and goes through the internet-off switch).
+ */
+function renderRemindersDue(dueList) {
+  const el = typeof document !== 'undefined' ? document.getElementById('remindersDue') : null;
+  if (!el || typeof KhaytPaymentReminder === 'undefined') return;
+  let due = dueList;
+  if (!Array.isArray(due)) {
+    const cfg = KhaytPaymentReminder.reminderConfig(settings);
+    if (!cfg.enabled) { el.innerHTML = ''; return; }
+    const owedOf = (o) => (typeof orderOwedBase === 'function' ? orderOwedBase(o) : (+o.price || 0) - (+o.paidAmount || 0));
+    due = KhaytPaymentReminder.selectInvoicesDueForReminder(printLog, settings, owedOf, Date.now(), clients);
+  }
+  const shown = due.filter((o) => o && !remindersNotNow.has(o.id));
+  if (!shown.length) { el.innerHTML = ''; return; }
+  const who = (o) => { const c = o.clientId ? clients.find((x) => x.id === o.clientId) : null; return c ? localName(c) : (o.project || ''); };
+  const owed = (o) => (typeof orderOwedBase === 'function' ? orderOwedBase(o) : 0);
+  el.innerHTML = `<section class="card reminders-due" aria-labelledby="remindersDueHead">
+      <h3 id="remindersDueHead" class="reminders-due-head">${escapeHtml(t('dash.reminders_title', { n: shown.length }))}</h3>
+      ${shown.map((o) => `<div class="reminders-due-row" data-rd="${escapeHtml(o.id)}">
+        <div class="reminders-due-text"><b>${escapeHtml(jobRef(o))} · ${escapeHtml(who(o))}</b>
+          <span>${escapeHtml(t('dash.reminder_line', { amount: fmtPrice(owed(o)), date: o.date || '' }))}</span></div>
+        <button type="button" class="btn small primary" data-rd-send="${escapeHtml(o.id)}">${escapeHtml(t('dash.reminder_send'))}</button>
+        <button type="button" class="btn small ghost" data-rd-later="${escapeHtml(o.id)}">${escapeHtml(t('dash.reminder_later'))}</button>
+      </div>`).join('')}
+    </section>`;
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', async (e) => {
+    const later = e.target.closest && e.target.closest('[data-rd-later]');
+    if (later) { remindersNotNow.add(later.getAttribute('data-rd-later')); renderRemindersDue(); return; }
+    const send = e.target.closest && e.target.closest('[data-rd-send]');
+    if (!send || send.disabled) return;
+    send.disabled = true;   // one press, one customer
+    try { if (typeof sendPaymentReminder === 'function') await sendPaymentReminder(send.getAttribute('data-rd-send')); }
+    finally { send.disabled = false; renderRemindersDue(); }
+  });
 }
 
 /** Periodic overdue-invoice check (~6h). Idempotent. */
@@ -646,8 +698,10 @@ function exportGaztVatReturn(period) {
     from: fromDate, to: toDate, revenueOf: orderNetRevenueBase,
   });
   const periodTitle = bounds ? vatPeriodLabel(period) : `${period.toUpperCase()} ${now.getFullYear()}`;
+  // In the shop's language, right to left in Arabic (Dev Hub, Dec 6: it was English only).
   const html = KhaytVatReturn.html(vatBoxes, {
     shopName: shopName() || '', periodTitle, currencySymbol: currencySymbol(),
+    t, lang: (typeof i18n !== 'undefined' && i18n.current) || 'en', dir: (typeof document !== 'undefined' && document.documentElement && document.documentElement.dir === 'rtl') ? 'rtl' : 'ltr',
   });
 
   if (window.hubAPI?.exportPDF) {
@@ -894,6 +948,7 @@ function openLogEnvModal() {
     processQuoteFollowUps,
     startQuoteFollowUpTimer,
     processPaymentReminders,
+    renderRemindersDue,
     startPaymentReminderTimer,
     renderGiftCards,
     openCreateGiftCardModal,

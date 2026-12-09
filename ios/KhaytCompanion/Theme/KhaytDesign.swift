@@ -19,7 +19,11 @@ enum KhaytDesign {
     static let surfaceV2 = Color(light: 0xFFFFFF, dark: 0x0D2444)
     static let sunk = Color(light: 0xEEF1F1, dark: 0x0A2140)
     static let hairlineV2 = Color(light: 0xE3E6E8, dark: 0x1F3A5E)
-    static let brandV2 = Color(light: 0x216DCA, dark: 0x4C97F0)
+    /// Dark is the design's own brand/primary (#6FB0FF, the library's
+    /// color/brand-2). The app had drifted to #4C97F0, which is 3.97:1 as
+    /// toolbar text on the glass buttons (a11y audit, Dec 1 2026); #6FB0FF is
+    /// 5.3:1 there and 6.9:1 or better on every surface.
+    static let brandV2 = Color(light: 0x216DCA, dark: 0x6FB0FF)
     static let onBrand = Color(light: 0xFFFFFF, dark: 0x0B1622)
     static let hot = Color(light: 0xAF3E18, dark: 0xF0763D)
     /// Done and paid: green (Turki, Nov 11). The light value is the readable
@@ -61,7 +65,12 @@ enum KhaytDesign {
 
     static let text = ink
     static let textDim = note
-    static let textMuted = note.opacity(0.75)
+    /// Eyebrows and captions: the library's color/muted (ink/tertiary), solid.
+    /// It was note at 75%, which measured 3.2–3.7:1 in light and 4.0–4.6:1 in
+    /// dark (a11y audit, Dec 1 2026); this is 4.97:1 or better on every paper,
+    /// 6.0:1 or better on navy. Approved by Turki; the library value moved
+    /// from #697079 to #606872 with it.
+    static let textMuted = Color(light: 0x606872, dark: 0x8AA4C2)
     static let textFaint = hairlineV2
 
     static let brand = brandV2

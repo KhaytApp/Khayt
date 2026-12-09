@@ -41,7 +41,10 @@ struct CloudKeyMemoryTests {
         let kept = shop.components(separatedBy: "await keepCloudKey(").count - 1
         #expect(kept == 2, "sign-in and unlock must both keep the key (found \(kept))")
         #expect(shop.contains("await CloudKeyMemory.forget(shopId: shopId)"), "Lock no longer forgets it")
-        #expect(shop.contains("if next.build != nil { await restoreCloudKey() }"),
+        // `reachesOut` is `next.build != nil` unless a test harness turned
+        // `reachesOutOnLoad` off — a real book always restores the key.
+        #expect(shop.contains("let reachesOut = next.build != nil && reachesOutOnLoad")
+                && shop.contains("if reachesOut { await restoreCloudKey() }"),
                 "a loaded book no longer restores the kept key, so every launch asks again")
         #expect(shop.contains("!cloudLockedByShop"), "a Lock this session could be undone by a reload")
     }

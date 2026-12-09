@@ -28,12 +28,34 @@ enum Invoice {
     /// parts — without opening a book to get one.
     static func html(for job: Order, shop: Shop, proforma: Bool = false,
                      milestone: Milestone? = nil) async -> InvoiceDocument? {
+        guard let engine = shop.engine,
+              let paper = await ingredients(for: job, shop: shop, proforma: proforma, milestone: milestone)
+        else { return nil }
+        return await document(paper, engine: engine, words: shop.words)
+    }
+
+    /// The paper `html` draws, gathered from the shop.
+    ///
+    /// AN ISSUED INVOICE IS DRAWN AS ISSUED (#3120): the tax profile, the VAT
+    /// number and the seller's name and address stamped on the job when its
+    /// number was given (`order.invoiceTax`), laid over today's settings
+    /// (`InvoiceTaxStamp.issuedSettings`, natively) — so a reprint after the
+    /// shop changed its rate, its mode, its VAT number or its name says what
+    /// the customer's copy says. Every ingredient below (the split, the rate,
+    /// the seller block, and in `document` the ZATCA readiness and QR and the
+    /// summary) reads those settings. A proforma is not issued, and a job with
+    /// no usable stamp (issued before stamps, or synced garbage) draws live.
+    static func ingredients(for job: Order, shop: Shop, proforma: Bool = false,
+                            milestone: Milestone? = nil) async -> Ingredients? {
         guard let engine = shop.engine else { return nil }
-        // The tax split, by the shop's own rule. A shop with no tax
-        // registration has nothing to split: the whole price is what it keeps,
-        // and the document prints no tax line.
-        let money = await shop.taxSplit(job.price)
         let row = shop.orderRow(job.id) ?? .object([:])
+        let live = shop.settingsDict
+        let issued = proforma ? nil : InvoiceTaxStamp.issuedSettings(order: row, settings: live)
+        let drawn = issued ?? live
+        // The tax split, by the rule the invoice is drawn with. A shop with no
+        // tax registration has nothing to split: the whole price is what it
+        // keeps, and the document prints no tax line.
+        let money = await shop.taxSplit(job.price, settings: drawn)
         // THE MOMENT, not the day. ZATCA's tag 3 is the invoice's date AND
         // time; this passed `job.date`, "2026-07-02", where Khayt passes the
         // order's `timestamp`. The order's own stamp when it has one, its day
@@ -43,24 +65,30 @@ enum Invoice {
         if case .object(let fields) = row, let ts = Shop.plainString(fields["timestamp"]), !ts.isEmpty {
             stamp = ts
         }
-        let paper = Ingredients(
+        // An issued invoice's seller is the stamp's, and only the stamp's: a
+        // stamp with no seller name gives "", never today's name — the
+        // desktop then refuses the ZATCA QR (no seller), and a QR or
+        // readiness check carrying a name the invoice was not issued under
+        // would say something the customer's copy does not.
+        let sellerName = issued == nil ? shop.shopName
+            : (await Shop.shopName(from: drawn, engine: engine, language: shop.words.language) ?? "")
+        return Ingredients(
             row: row,
-            settings: shop.settingsDict,
+            settings: drawn,
             clients: shop.clientRows,
             orders: shop.orderRows,
             currencies: currencyTable(shop),
             language: shop.words.language,
-            sellerName: shop.shopName,
-            sellerAddress: shop.shopAddress,
-            sellerFields: shop.shopDocumentFields,
+            sellerName: sellerName,
+            sellerAddress: ShopFields.value("addr", drawn),
+            sellerFields: ShopFields.document(drawn),
             price: job.price,
             subtotal: money?.subtotal ?? job.price,
             taxTotal: money?.taxTotal ?? 0,
-            vatRate: await shop.taxPercent(),
+            vatRate: await shop.taxPercent(settings: drawn),
             timestamp: stamp,
             proforma: proforma,
             milestone: proforma ? milestone : nil)
-        return await document(paper, engine: engine, words: shop.words)
     }
 
     /// What the document is built from.
@@ -100,6 +128,36 @@ enum Invoice {
         var milestone: Milestone? = nil
     }
 
+    /// The job card's "Shop keeps" and tax lines (OrderInspector, JobPage).
+    struct CardMoney: Equatable, Sendable {
+        let split: TaxSplit
+        /// The tax's name and its whole rule (the hover), from the settings
+        /// the job's invoice was issued with; nil for an unstamped job, which
+        /// reads the shop's own (`shop.taxName`, `shop.taxSummary`).
+        var taxName: String? = nil
+        var taxSummary: String? = nil
+    }
+
+    /// The card's money: the split, name and rule the invoice was ISSUED with
+    /// when the job carries a usable stamp (#3120), so the card, a reprint and
+    /// what is owed (`figures.due`, which the shared money rules already read
+    /// stamp-first) never disagree after the shop changes its rate. Today's
+    /// otherwise, as before. An issued tax with no positive rate (an
+    /// unregistered shop's job) gives none, as an unregistered shop does:
+    /// inventing a zero-rate line would imply a registration there was not.
+    /// The stamp is read natively; only the trimmed tax settings cross
+    /// (`taxProfile`'s `ruleSettings`), never the logo.
+    static func cardSplit(for job: Order, shop: Shop) async -> CardMoney? {
+        guard let row = shop.orderRow(job.id),
+              let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: shop.settingsDict) else {
+            return await shop.taxSplit(job.price).map { CardMoney(split: $0) }
+        }
+        guard let split = await shop.taxSplit(job.price, settings: issued) else { return nil }
+        return CardMoney(split: split,
+                         taxName: await shop.nameTax(.object(issued)),
+                         taxSummary: await shop.describeTax(.object(issued)))
+    }
+
     /// The document itself.
     static func document(_ paper: Ingredients, engine: KhaytEngine,
                          words: Words) async -> InvoiceDocument? {
@@ -127,14 +185,14 @@ enum Invoice {
             } else if case .refused(let why)? = riyals {
                 qrProblem = words.zatcaRefusal(why)
             } else if case .amounts(let total, let vat)? = riyals,
-                let payload = try? await engine.zatcaPayload(
+                let tag = await zatcaQrTag(
+                engine: engine,
                 sellerName: paper.sellerName,
                 vatNumber: Shop.plainString(paper.settings["vat"]) ?? "",
                 timestamp: paper.timestamp,
                 total: Self.amount(total),
-                vatAmount: Self.amount(vat)),
-                let image = qrImage(payload) {
-                qrSvg = "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
+                vatAmount: Self.amount(vat)) {
+                qrSvg = tag
             } else {
                 qrProblem = words.callIt("inv.qr_failed")
             }
@@ -177,6 +235,17 @@ enum Invoice {
     /// Two decimals, the way an invoice states money.
     static func amount(_ n: Double) -> String {
         String(format: "%.2f", n.isFinite ? n : 0)
+    }
+
+    /// The ZATCA Phase 1 QR as the paper's `<img>`: the shared TLV payload
+    /// (`zatcaPayload`) drawn by CoreImage. One place for the invoice and the
+    /// credit note (#3132). Nil when either step fails.
+    static func zatcaQrTag(engine: KhaytEngine, sellerName: String, vatNumber: String, timestamp: String,
+                           total: String, vatAmount: String) async -> String? {
+        guard let payload = try? await engine.zatcaPayload(sellerName: sellerName, vatNumber: vatNumber,
+                                                           timestamp: timestamp, total: total, vatAmount: vatAmount),
+              let image = qrImage(payload) else { return nil }
+        return "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
     }
 
     /// The QR itself, as a data URL.
@@ -226,8 +295,7 @@ final class InvoicePaper: NSObject, ObservableObject, WKNavigationDelegate {
 
     /// The page as it was handed to WebKit, kept to hand it over again.
     private let page: String
-    /// How many times the page has been handed to WebKit. A digit pass that
-    /// was started for an earlier one must not mark a later one drawn.
+    /// How many times the page has been handed to WebKit (shown in `condition`).
     private var loads = 0
     /// How many times WebKit's process for this page went away under it.
     private(set) var processLosses = 0
@@ -258,7 +326,10 @@ final class InvoicePaper: NSObject, ObservableObject, WKNavigationDelegate {
     init(document: InvoiceDocument, wholePage: Bool = false) {
         self.document = document
         self.webView = DocumentWeb.view()
-        self.page = wholePage ? document.html : Self.page(document)
+        let page = wholePage ? document.html : Self.page(document)
+        // The digits are written into the page here, in Swift, so WebKit is
+        // handed a page that is already right (`DocumentDigits`).
+        self.page = document.arabicNumerals ? DocumentDigits.arabicIndic(page, selector: document.selector) : page
         super.init()
         webView.navigationDelegate = self
         load()
@@ -270,19 +341,9 @@ final class InvoicePaper: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
-        // ── THE DIGITS, AND ONLY THEN `drawn` ─────────────────────────────
-        //
-        // `drawn` is what the Save button waits on, so flipping it before the
-        // rewrite has run would let a fast hand save a PDF with the digits
-        // still in 0–9. The pass is awaited first.
-        guard document.arabicNumerals else { drawn = true; return }
-        let load = loads
-        Task { @MainActor in
-            _ = try? await view.evaluateJavaScript(Self.digitPass(document.selector))
-            // The page this pass ran on may have gone since it was asked for
-            // (see `webViewWebContentProcessDidTerminate`).
-            if load == loads { drawn = true }
-        }
+        // The digits are already in the page (see `init`), so the paper is
+        // drawn when WebKit says it is: nothing runs after the load.
+        drawn = true
     }
 
     /// WebKit draws the page in a process of its own, and that process can go
@@ -332,51 +393,6 @@ final class InvoicePaper: NSObject, ObservableObject, WKNavigationDelegate {
             + "problem=\(loadProblem ?? "none")"
     }
 
-    /// Rewrite the document's digits to Arabic-Indic, AS THE APP rather than
-    /// as the page.
-    ///
-    /// ── WHY THIS IS NOT A `<script>` IN THE DOCUMENT ANY MORE ─────────────
-    ///
-    /// It was one, and it never ran. `DocumentWeb` switches page scripts off —
-    /// deliberately, so that an escaping slip in some future field is a visible
-    /// `<script>` on the paper rather than code running — and a `<script>`
-    /// written into the page is inert under that setting. So a shop that asked
-    /// for Arabic digits on its invoices got 0–9, on every invoice, with
-    /// nothing failing anywhere. The test that covered it asserted the script
-    /// was in the STRING, which it was.
-    ///
-    /// `evaluateJavaScript` is the host asking WebKit to run something, which
-    /// is a different permission from the page carrying its own script: it
-    /// works with `allowsContentJavaScript` off, and the document still cannot
-    /// bring any script of its own. So the guard stays exactly as strong and
-    /// the feature works.
-    ///
-    /// The selector is the module's — `.v, .amount` and so on — and it is
-    /// placed in a JSON string rather than pasted between quotes, so a
-    /// selector carrying a quote cannot end the literal.
-    static func digitPass(_ selector: String) -> String {
-        let quoted = (try? String(data: JSONEncoder().encode(selector), encoding: .utf8))
-            ?? "\"\""
-        return """
-        (function () {
-          var A = '\u{0660}\u{0661}\u{0662}\u{0663}\u{0664}\u{0665}\u{0666}\u{0667}\u{0668}\u{0669}';
-          // TEXT NODES, not `textContent`. Assigning `el.textContent` replaces
-          // everything inside the element with one flat string — so it did not
-          // only change the digits, it deleted the markup. `.biz-meta` holds
-          // the address in its own paragraphs and the contact line in another,
-          // and they came out as one run; `.amount` holds a span for the
-          // currency and lost its styling; and the `<bdi>` that keeps a phone
-          // number the right way round went with them, putting the number back
-          // to front for exactly the shops that had asked for Arabic digits.
-          document.querySelectorAll(\(quoted)).forEach(function (el) {
-            var walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            for (var n = walk.nextNode(); n; n = walk.nextNode()) {
-              n.nodeValue = n.nodeValue.replace(/[0-9]/g, function (d) { return A[+d]; });
-            }
-          });
-        })();
-        """
-    }
 
     /// Nothing but the document itself is allowed to load.
     ///
@@ -591,10 +607,9 @@ final class InvoicePaper: NSObject, ObservableObject, WKNavigationDelegate {
     /// the wrapper is kept rather than dropped. Whichever media WebKit renders
     /// in, the rules that apply are the shop's own.
     static func page(_ doc: InvoiceDocument) -> String {
-        // NOTHING IS ADDED TO THE PAGE. See `digitPass` — the rewrite is run
-        // by the app after the document is laid out, because page scripts are
-        // switched off in `DocumentWeb` and a `<script>` written in here was
-        // inert.
+        // NO SCRIPT IS ADDED TO THE PAGE. Page scripts are switched off in
+        // `DocumentWeb`, and a `<script>` written in here was inert for months;
+        // Arabic-Indic digits are written into the HTML by `DocumentDigits`.
 
         return """
         <!doctype html><html><head><meta charset="utf-8">

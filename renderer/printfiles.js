@@ -82,16 +82,33 @@
     return la ? la.pool(all, _archived) : all;
   }
 
-  function filtered(query) {
+  /* The search box matches FOLDED text, as the Mac's does (lib/search-text.js):
+   * "احمد" finds "أحمد", "١٢" finds "12", a vowelled name is found unvowelled.
+   * A model's folded text is kept until its words change, so a keystroke over
+   * thousands of models does not fold them all again. */
+  const _STX = () => (typeof window !== 'undefined' && window.KhaytSearchText) || null;
+  const _hayMemo = new WeakMap();
+  function hayOf(r) {
+    const src = r.name + ' ' + (r.originalName || '') + ' ' + (r.tags || []).join(' ') + ' ' + (r.material || '');
+    const hit = _hayMemo.get(r);
+    if (hit && hit.src === src) return hit.folded;
+    const ST = _STX();
+    const folded = ST ? ST.fold(src) : src.toLowerCase();
+    _hayMemo.set(r, { src, folded });
+    return folded;
+  }
+  const foldQuery = (q) => { const s = (q || '').trim(); const ST = _STX(); return ST ? ST.fold(s) : s.toLowerCase(); };
+
+  function filtered(query, countOnly) {
     const list = pool();
-    const q = (query || '').trim().toLowerCase();
+    const q = foldQuery(query);
     /* A focus (Library Health's Show, or Find Similar) is a list of ids in
      * THEIR order — the copies of one model stand together, the closest
      * match comes first — so it narrows too and keeps that order. */
     const focusOrder = _focus ? new Map(_focus.ids.map((id, i) => [id, i])) : null;
     let rows = focusOrder ? list.filter((r) => focusOrder.has(r.id)) : list;
     rows = q
-      ? rows.filter((r) => (r.name + ' ' + (r.originalName || '') + ' ' + (r.tags || []).join(' ') + ' ' + (r.material || '')).toLowerCase().includes(q))
+      ? rows.filter((r) => hayOf(r).includes(q))
       : rows.slice();
     if (_tagFilter) rows = rows.filter((r) => (r.tags || []).some((tg) => tg.toLowerCase() === _tagFilter.toLowerCase()));
     /* Both axes narrow at once, deliberately: "the busts in the Saudi Kings"
@@ -100,6 +117,9 @@
     else if (_folderFilter) rows = rows.filter((r) => groupOf(r).toLowerCase() === _folderFilter.toLowerCase());
     if (_catFilter === UNFILED) rows = rows.filter((r) => !categoryOf(r));
     else if (_catFilter) rows = rows.filter((r) => categoryOf(r).toLowerCase() === _catFilter.toLowerCase());
+    const extras = extrasCtx('');
+    if (extras) rows = rows.filter((r) => passesExtras(r, extras));
+    if (countOnly) return rows; // a saved search's count: no order needed
     if (focusOrder) return rows.sort((a, b) => focusOrder.get(a.id) - focusOrder.get(b.id));
     return rows.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
   }
@@ -149,9 +169,14 @@
    *  bar included, since both narrow the grid too. */
   function rowsExcept(field) {
     const list = pool();
-    const q = (_query || '').trim().toLowerCase();
+    const q = foldQuery(_query);
+    // Ranges, Fits and a built-in folder narrow every count (as on the Mac), each
+    // but its own row: 'fits', 'ranges' (what the popover counts its unknowns over)
+    // and 'smart' leave themselves out.
+    const extras = extrasCtx(field);
     return list.filter((r) => {
-      if (q && !(r.name + ' ' + (r.originalName || '') + ' ' + (r.tags || []).join(' ') + ' ' + (r.material || '')).toLowerCase().includes(q)) return false;
+      if (extras && !passesExtras(r, extras)) return false;
+      if (q && !hayOf(r).includes(q)) return false;
       if (_tagFilter && !(r.tags || []).some((tg) => tg.toLowerCase() === _tagFilter.toLowerCase())) return false;
       if (field !== 'group') {
         if (_folderFilter === UNFILED) { if (groupOf(r)) return false; }
@@ -509,6 +534,505 @@
       } catch (_) { /* one unreadable file does not stop the rest */ }
     }
     if (changed) { saveAll(); renderPrintFiles(); }
+  }
+
+  const _RG = () => (typeof window !== 'undefined' && window.KhaytLibraryRanges) || null;
+  const _FC = () => (typeof window !== 'undefined' && window.KhaytLibraryFitChips) || null;
+  const _rangesNow = () => { if (!_ranges && _RG()) _ranges = _RG().empty(); return _ranges; };
+
+  /** The 3D printers a model can go on — the health check's rule: FDM and resin,
+   *  not retired. A laser or UV bed says nothing about a model. */
+  function fitMachines() {
+    return (typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [])
+      .filter((m) => m && m.id && !m.retiredAt && ['fdm', 'resin'].includes(String(m.kind || 'fdm').toLowerCase()));
+  }
+
+  /* ── Worked out once, not once per pass ──
+   * A render asks the same questions many times: every facet row, the grid, the
+   * selection prune, the bulk bar and each built-in's count run the filter again.
+   * The Mac keeps these per change to the book (LibraryMemo, keyed on
+   * bookRevision). Here:
+   *   _pass()   a memo for ONE synchronous pass (a render and everything it
+   *             calls), dropped at the next microtask, so the book cannot
+   *             change under it: prices, print history, catalogue ids, and
+   *             the printers with what is loaded on each.
+   *   fitStates per model ACROSS renders, until the model's own fit inputs
+   *             or the printers' change (compared by value, not by identity:
+   *             the book is edited in place). */
+  let _passMemo = null;
+  function _pass() {
+    if (!_passMemo) {
+      _passMemo = {};
+      const drop = () => { _passMemo = null; };
+      if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
+    }
+    return _passMemo;
+  }
+  const _passed = (key, make) => { const m = _pass(); if (!(key in m)) m[key] = make(); return m[key]; };
+
+  /** The 3D printers with what each has loaded, and one string that changes when any of it does. */
+  function fitEnv() {
+    return _passed('fitEnv', () => {
+      const LC = (typeof KhaytLoadedColours !== 'undefined') ? KhaytLoadedColours : null;
+      const cache = (typeof machineStatusCache !== 'undefined' && machineStatusCache) || {};
+      const list = fitMachines().map((m) => ({
+        id: m.id, name: m.name || '',
+        bed: m.bed && typeof m.bed === 'object' ? m.bed : null,
+        live: LC ? LC.normalizeLoaded((cache[m.id] || {}).loaded) : [],
+      }));
+      return { list, LC, sig: JSON.stringify(list.map((m) => [m.id, m.name, m.bed, m.live])) };
+    });
+  }
+  /** What one model's fit is worked out from (lib/library-fit-chips state + lib/loaded-colours fit). */
+  function fitInputs(rec) {
+    const bb = rec.parsed && rec.parsed.bbox;
+    const colours = Array.isArray(rec.colors) ? rec.colors.map((c) => (c && (c.hex || c.color)) || '').join(',') : '';
+    return `${rec.geometryKey || ''}|${bb ? `${bb.x},${bb.y},${bb.z}` : ''}|${rec.material || ''}|${colours}`;
+  }
+  const _fitMemo = new WeakMap();
+
+  /** One model on each printer: the Mac's ModelReadiness, bed and spools together. */
+  function fitStates(rec) {
+    const FC = _FC();
+    if (!FC || !rec) return [];
+    const env = fitEnv();
+    const inputs = fitInputs(rec);
+    const hit = _fitMemo.get(rec);
+    if (hit && hit.env === env.sig && hit.inputs === inputs) return hit.states;
+    const LH = _LH(); const LC = env.LC;
+    const mesh = LH && LH.meshOf ? LH.meshOf(rec.geometryKey) : null;
+    const bb = rec.parsed && rec.parsed.bbox;
+    const bounds = mesh ? { x: mesh.x, y: mesh.y, z: mesh.z } : (bb && bb.x ? { x: bb.x, y: bb.y, z: bb.z } : null);
+    const states = env.list.map((m) => {
+      // Spools: only when the machine reports what is loaded AND the model lists its colours.
+      let spoolsReady = null;
+      if (LC && m.live.length) { const f = LC.fit(rec, m.live); if (f.known) spoolsReady = f.fits; }
+      return { id: m.id, name: m.name, state: FC.state(bounds, m.bed, spoolsReady) };
+    });
+    _fitMemo.set(rec, { env: env.sig, inputs, states });
+    return states;
+  }
+
+  /** The printer chips under a tile's facts (Figma 178:151): at most three, then "+N". */
+  function fitChipsHtml(rec) {
+    const FC = _FC();
+    if (!FC) return '';
+    const row = FC.leading(FC.row(fitStates(rec)), _fitsOn || null);
+    if (row.tooBigEverywhere) return `<div class="pf-fit"><span class="pf-fit-chip big" title="${escapeHtml(t('plib.fit_too_big_says'))}">${escapeHtml(t('plib.fit_too_big'))}</span></div>`;
+    if (!row.chips.length) return '';
+    const { shown, more } = FC.visible(row, 3);
+    // The hover names the whole machine and says what the chip means (the Mac's inspector words).
+    const state = (c) => (c.tone === 'ready' ? (c.turned ? 'ready_turned' : 'ready') : c.tone === 'swap' ? 'needs_swap' : (c.turned ? 'fits_turned' : 'fits'));
+    const tip = (c) => `${c.name}: ${t('plib.fit_state_' + state(c))}`;
+    const all = row.chips.map(tip).join('\n');
+    return `<div class="pf-fit">${shown.map((c) => `<span class="pf-fit-chip ${c.tone}" title="${escapeHtml(tip(c))}"><bdi>${escapeHtml(c.label)}</bdi>${c.turned ? ' <span aria-hidden="true">⟳</span>' : ''}</span>`).join('')}`
+      + (more ? `<span class="pf-fit-chip fits" title="${escapeHtml(all)}">+${more}</span>` : '') + '</div>';
+  }
+
+  /** Does a model pass the Ranges and the Fits filter? */
+  /**
+   * What narrows beyond the bar's own axes — the ranges, Fits and a built-in
+   * smart folder — worked out once per pass (null when none is on). `except`
+   * leaves one out, so its own row counts against the others.
+   */
+  function extrasCtx(except) {
+    const RG = _RG(); const SS = _SS();
+    const ranges = except !== 'ranges' && !!(RG && RG.isActive(_rangesNow()));
+    const fits = except !== 'fits' ? _fitsOn : '';
+    const smart = except !== 'smart' && SS ? _smart : '';
+    if (!ranges && !fits && !smart) return null;
+    return {
+      ranges, fits, smart,
+      prices: ranges ? pricesNow() : null,
+      today: ranges ? _todayStr() : '',
+      hist: (ranges || smart === 'neverPrinted') ? printedMap() : null,
+      cat: smart === 'inCatalogue' ? catalogueIds() : null,
+    };
+  }
+  function passesExtras(rec, c) {
+    const RG = _RG();
+    if (c.ranges && !RG.matches(_rangesNow(), figuresFor(rec, c.prices, c.hist), c.today)) return false;
+    if (c.fits) {
+      const FC = _FC();
+      const mine = fitStates(rec).find((f) => f.id === c.fits);
+      if (!FC || !mine || !FC.shows(mine.state)) return false;
+    }
+    if (c.smart && !_SS().inBuiltIn(c.smart, smartFacts(rec, c.smart, c))) return false;
+    return true;
+  }
+  /** Only the fact the open built-in asks about (fit states are the dear one). */
+  function smartFacts(rec, flag, c) {
+    if (flag === 'readyAnywhere') { const FC = _FC(); return { readyAnywhere: !!FC && fitStates(rec).some((f) => FC.canStart(f.state)) }; }
+    if (flag === 'neverPrinted') return { printed: printedOf(rec, c.hist || printedMap()) > 0 };
+    if (flag === 'noFigures') { const f = figuresFor(rec, null, null); return { hasFigures: !!f && (f.minutes != null || f.grams != null) }; }
+    if (flag === 'inCatalogue') return { inCatalogue: (c.cat || catalogueIds()).has(rec.id) };
+    return {};
+  }
+  /** Times printed as the Mac counts it: the larger of the record's counter and
+   *  its finished jobs (lib/print-history.js, the Mac's LibraryFile.printCount). */
+  const _PH = () => (typeof window !== 'undefined' && window.KhaytPrintHistory) || null;
+  function printedMap() {
+    return _passed('printed', () => {
+      const PH = _PH();
+      return PH ? PH.byFile(typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : []) : {};
+    });
+  }
+  function printedOf(rec, hist) {
+    const PH = _PH();
+    return PH ? PH.merge(rec, hist && hist[rec.id]).timesPrinted : (rec.timesPrinted || 0);
+  }
+  const catalogueIds = () => _passed('catalogue', () => (_SS() ? _SS().catalogueFileIds(typeof products !== 'undefined' ? products : []) : new Set()));
+  function figuresFor(rec, prices, hist) {
+    const RG = _RG();
+    const dayOf = (v) => { const d = typeof v === 'number' ? new Date(v) : v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) && typeof localDateStr === 'function' ? localDateStr(d) : null; };
+    const r = hist ? { ...rec, timesPrinted: printedOf(rec, hist) } : rec;
+    return RG.figuresOf(r, { price: prices ? prices.get(rec.id) : null, dayOf });
+  }
+  /** The catalogue's price per model (the Mac's pricesByFile), once per render. */
+  function pricesNow() { return _passed('prices', pricesNowUncached); }
+  function pricesNowUncached() {
+    const RG = _RG();
+    const PP = (typeof window !== 'undefined' && window.KhaytProductPricing) || null;
+    if (!RG || !PP || typeof PP.priceProduct !== 'function') return new Map();
+    // The catalogue's own price rule (inventory.js productDefaultPricing), asked through the lib.
+    const ctx = {
+      inventory: typeof inventory !== 'undefined' ? inventory : [],
+      settings: typeof settings !== 'undefined' ? settings : {},
+      consumables: typeof consumables !== 'undefined' ? consumables : [],
+    };
+    return RG.pricesByFile(typeof products !== 'undefined' ? products : [], (p) => { const x = PP.priceProduct(p, ctx); return x && x.final; });
+  }
+  const _todayStr = () => (typeof localDateStr === 'function' ? localDateStr() : '');
+
+  /** "Fits" row (one chip per printer, counted) and the Ranges button + popover. */
+  // ── Smart folders and saved searches (parity item 8B, Figma 182:152) ──
+  const _SS = () => (typeof window !== 'undefined' && window.KhaytLibrarySavedSearches) || null;
+  const SF_ICON = { readyAnywhere: '✓', neverPrinted: '✦', noFigures: '?', inCatalogue: '🏷' };
+  const savedList = () => (_SS() ? _SS().all(typeof settings !== 'undefined' ? settings : {}) : []);
+  /** The bar as a query's desktop half (lib queryOf's `bar`). The sidebar folder is not in a query, on either app. */
+  function barNow() {
+    const RG = _RG(); const r = _rangesNow();
+    return {
+      text: _query || '', tag: _tagFilter || '',
+      category: _catFilter && _catFilter !== UNFILED ? _catFilter : '',
+      uncategorised: _catFilter === UNFILED, unfiled: _folderFilter === UNFILED, archived: !!_archived,
+      fitsOn: _fitsOn || '', ranges: RG && r && RG.isActive(r) ? RG.toJson(r) : null, smart: _smart || '',
+    };
+  }
+  /** Put a query's desktop half on the bar — everything else off, as the Mac's openLibraryQuery. */
+  function applyBar(bar) {
+    const b = bar || {};
+    _query = b.text || '';
+    _tagFilter = b.tag || '';
+    _catFilter = b.uncategorised ? UNFILED : (b.category || '');
+    _folderFilter = b.unfiled ? UNFILED : '';
+    _archived = !!b.archived;
+    _fitsOn = b.fitsOn || '';
+    _ranges = _RG() ? _RG().fromJson(b.ranges || null) : null;
+    _smart = b.smart || '';
+    _focus = null;
+  }
+  const _barState = () => ({ q: _query, tg: _tagFilter, cat: _catFilter, fo: _folderFilter, ar: _archived, fi: _fitsOn, rg: _ranges, sm: _smart, fc: _focus });
+  const _barRestore = (x) => { _query = x.q; _tagFilter = x.tg; _catFilter = x.cat; _folderFilter = x.fo; _archived = x.ar; _fitsOn = x.fi; _ranges = x.rg; _smart = x.sm; _focus = x.fc; };
+  /** How many a query would show, worked out with the grid's own filter. */
+  function countFor(bar) {
+    const was = _barState();
+    try { applyBar(bar); return filtered(_query, true).length; } finally { _barRestore(was); }
+  }
+  /** Write the list back to the book: exactly the Mac's {id, name, query, createdAt}. */
+  function writeSaved(list) {
+    if (!list || typeof settings === 'undefined' || !settings) return false;
+    settings[_SS().KEY] = _SS().encode(list);
+    if (typeof saveAll === 'function') saveAll();
+    return true;
+  }
+  const openSaved = () => (_openSearch ? savedList().find((x) => x.id === _openSearch) || null : null);
+  /** The open search's query, if the bar has been changed since it was opened. */
+  function openChanged() {
+    const o = openSaved(); const SS = _SS();
+    return !!(o && SS && !SS.sameQuery(SS.queryOf(barNow(), o.query), o.query));
+  }
+  function smartBarHtml() {
+    const SS = _SS();
+    if (!SS) return '';
+    const list = savedList();
+    const pool = rowsExcept('smart');
+    const c = { hist: printedMap(), cat: catalogueIds() };
+    const chip = (attrs, icon, label, n, on, extra = '') =>
+      `<button type="button" class="pf-folderchip pf-sf-chip ${on ? 'on' : ''}${n === 0 ? ' pf-sf-zero' : ''}" ${attrs} aria-pressed="${on}">`
+      + `<span class="pf-sf-ic" aria-hidden="true">${icon}</span><bdi>${escapeHtml(label)}</bdi>${n != null ? ` <span class="pf-tagchip-n">${n}</span>` : ''}${extra}</button>`;
+    const builtIns = SS.BUILT_INS.map((b) => {
+      const n = pool.filter((r) => SS.inBuiltIn(b.flag, smartFacts(r, b.flag, c))).length;
+      return chip(`data-act="pf-smart" data-flag="${b.flag}" title="${escapeHtml(t('plib.sf_builtin_help'))}"`, SF_ICON[b.flag], t(b.key), n, !_openSearch && _smart === b.flag);
+    }).join('');
+    const saved = list.map((x) => {
+      const { bar } = SS.barOf(x.query);
+      const on = _openSearch === x.id;
+      return `<span class="pf-sf-saved${on ? ' on' : ''}">`
+        + chip(`data-act="pf-ss-open" data-id="${escapeHtml(x.id)}"`, '⏷', x.name, countFor(bar), on)
+        + `<button type="button" class="pf-sf-more" data-act="pf-ss-menu" data-id="${escapeHtml(x.id)}" popovertarget="pfSearchMenu" aria-label="${escapeHtml(t('plib.sf_more', { name: x.name }))}" title="${escapeHtml(t('plib.sf_more', { name: x.name }))}">⋯</button></span>`;
+    }).join('');
+    const editing = _editSearch && list.find((x) => x.id === _editSearch);
+    const update = editing && openChanged();
+    const action = update
+      ? `<button type="button" class="btn ghost small pf-sf-save" data-act="pf-ss-update" title="${escapeHtml(t('plib.sf_update_help', { name: editing.name }))}">${escapeHtml(t('plib.sf_update'))}</button>`
+      : `<button type="button" class="btn ghost small pf-sf-save" data-act="pf-ss-save" popovertarget="pfSearchName" title="${escapeHtml(t('plib.sf_save_help'))}">${escapeHtml(t('plib.sf_save'))}</button>`;
+    return `<div class="pf-folderbar pf-sfbar" role="group" aria-label="${escapeHtml(t('plib.sf_title'))}">`
+      + `<span class="pf-fits-label">${escapeHtml(t('plib.sf_title'))}</span>${builtIns}`
+      + (saved ? `<span class="pf-sf-sep" role="separator"></span>${saved}` : '')
+      + `<span class="pf-fits-gap"></span>${action}</div>`
+      + macOnlyNoteHtml() + searchPopoversHtml(list);
+  }
+  /** Figma 182:152 §4: a search saved on the Mac with filters this app does not have. */
+  function macOnlyNoteHtml() {
+    const o = openSaved(); const SS = _SS();
+    if (!o || !SS) return '';
+    const { macOnly, words } = SS.barOf(o.query);
+    if (!macOnly.length) return '';
+    const names = [...new Set(macOnly.map((k) => {
+      // The Mac's search words (tag:dragon, printer:U1) are named as typed: "Search words (tag:dragon)".
+      if (k === 'words') return `${t('plib.mo_words')} (${(words || []).join(' ')})`;
+      const v = t('plib.mo_' + k); return v && v !== 'plib.mo_' + k ? v : t('plib.mo_other');
+    }))];
+    let list = names.join(', ');
+    try { list = new Intl.ListFormat((typeof i18n !== 'undefined' && i18n.current) || 'en', { style: 'long', type: 'conjunction' }).format(names); } catch (_) { /* keep the plain join */ }
+    return `<div class="pf-sf-maconly" role="note"><strong>${escapeHtml(t('plib.sf_mac_only_title'))}</strong>`
+      + `<span>${escapeHtml(t('plib.sf_mac_only', { list }))}</span></div>`;
+  }
+  /** The name popover (Save Search… / Rename…) and a saved search's ⋯ menu (Figma §2, §3). */
+  function searchPopoversHtml(list) {
+    const target = _nameMode === 'rename' ? list.find((x) => x.id === _menuFor) : openSaved();
+    const value = target ? target.name : '';
+    const menuOf = list.find((x) => x.id === _menuFor);
+    const item = (act, label, danger) => `<button type="button" class="pf-sf-item${danger ? ' danger' : ''}" data-act="${act}" data-id="${escapeHtml(_menuFor)}">${escapeHtml(label)}</button>`;
+    return `<div id="pfSearchName" class="pf-ranges-pop pf-sf-pop" popover="auto" role="dialog" aria-label="${escapeHtml(t(_nameMode === 'rename' ? 'plib.sf_rename' : 'plib.sf_save'))}">`
+      + `<label class="pf-sf-namelabel" for="pfSearchNameIn">${escapeHtml(t('plib.sf_name'))}</label>`
+      + `<input id="pfSearchNameIn" class="pf-rng-in pf-sf-namein" type="text" maxlength="200" data-sfname="1" value="${escapeHtml(value)}" placeholder="${escapeHtml(t('plib.sf_name_prompt'))}" autocomplete="off">`
+      + `<div class="pf-sf-warn" id="pfSearchNameWarn" aria-live="polite"></div>`
+      + `<div class="pf-rng-foot"><span></span><span class="pf-sf-actions">`
+      + `<button type="button" class="btn ghost small" popovertarget="pfSearchName" popovertargetaction="hide">${escapeHtml(t('plib.sf_cancel'))}</button>`
+      + `<button type="button" class="btn primary small" data-act="pf-ss-name-ok">${escapeHtml(t('plib.sf_save_button'))}</button></span></div></div>`
+      + `<div id="pfSearchMenu" class="pf-ranges-pop pf-sf-menu" popover="auto" role="menu">`
+      + (menuOf ? item('pf-ss-rename', t('plib.sf_rename')) + item('pf-ss-edit', t('plib.sf_edit')) + item('pf-ss-dup', t('plib.sf_duplicate')) + item('pf-ss-del', t('plib.sf_delete'), true) : '')
+      + `</div>`;
+  }
+  /** Under the name box: "Replaces the saved search with this name." (save), or the rename refusal. */
+  function onSearchNameInput(e) {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.sfname) return;
+    const SS = _SS(); const warn = document.getElementById('pfSearchNameWarn');
+    if (!SS || !warn) return;
+    const n = SS.clean(el.value).toLowerCase();
+    const other = n && savedList().find((x) => x.name.toLowerCase() === n && !(_nameMode === 'rename' && x.id === _menuFor));
+    warn.textContent = other ? t(_nameMode === 'rename' ? 'plib.sf_rename_taken' : 'plib.sf_replaces') : '';
+    warn.classList.toggle('refuse', !!other && _nameMode === 'rename');
+    // Not while an input method is composing: Enter there picks the kana or hanzi, not "Save".
+    if (e.type === 'keydown' && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); nameOk(); }
+  }
+  const _nowIso = () => new Date().toISOString(); // the Mac's StoreWriter.iso: UTC, milliseconds, Z
+  function nameOk() {
+    const SS = _SS(); const el = document.getElementById('pfSearchNameIn');
+    if (!SS || !el) return;
+    const list = savedList();
+    let next = null; let openId = _openSearch;
+    if (_nameMode === 'rename') next = SS.renaming(_menuFor, el.value, list);
+    else {
+      // Saving under a name in use keeps that search's Mac-only filters (they stay for the Mac).
+      const same = list.find((x) => x.name.toLowerCase() === SS.clean(el.value).toLowerCase());
+      const id = SS.newId();
+      next = SS.saving(el.value, SS.queryOf(barNow(), same ? same.query : null), list, id, _nowIso());
+      if (next) openId = same ? same.id : id;
+    }
+    if (!next) { const w = document.getElementById('pfSearchNameWarn'); if (w && _nameMode === 'rename') { w.textContent = t('plib.sf_rename_taken'); w.classList.add('refuse'); } return; }
+    writeSaved(next);
+    _openSearch = openId; _editSearch = '';
+    try { document.getElementById('pfSearchName').hidePopover(); } catch (_) {}
+    renderList();
+  }
+  function openSearchById(id, editing) {
+    const SS = _SS(); const x = savedList().find((s) => s.id === id);
+    if (!SS || !x) return;
+    if (_openSearch === id && !editing) { applyBar({}); _openSearch = ''; _editSearch = ''; }
+    else { applyBar(SS.barOf(x.query).bar); _openSearch = id; _editSearch = editing ? id : ''; }
+    resetPage();
+    renderPrintFiles(); // the search box shows the search's words
+  }
+  async function onSearchAction(act, id) {
+    const SS = _SS();
+    if (!SS) return;
+    const list = savedList();
+    const x = list.find((s) => s.id === id);
+    try { const m = document.getElementById('pfSearchMenu'); if (m && act !== 'pf-ss-menu') m.hidePopover(); } catch (_) {}
+    switch (act) {
+      case 'pf-smart': {
+        const flag = id;
+        const on = !_openSearch && _smart === flag;
+        applyBar(on ? {} : { smart: flag }); _openSearch = ''; _editSearch = '';
+        resetPage(); renderPrintFiles(); break;
+      }
+      case 'pf-ss-open': openSearchById(id, false); break;
+      case 'pf-ss-edit': openSearchById(id, true); break;
+      case 'pf-ss-menu': {
+        // The menu is drawn for the search it belongs to, then opened (popovertarget toggles it).
+        _menuFor = id;
+        const m = document.getElementById('pfSearchMenu');
+        if (m) m.outerHTML = searchPopoversHtml(list).replace(/^[\s\S]*?(<div id="pfSearchMenu")/, '$1');
+        break;
+      }
+      case 'pf-ss-save': {
+        _nameMode = 'save';
+        const inp = document.getElementById('pfSearchNameIn');
+        if (inp) { inp.value = openSaved() ? openSaved().name : ''; setTimeout(() => { inp.focus(); inp.select(); onSearchNameInput({ target: inp, type: 'input' }); }, 0); }
+        break;
+      }
+      case 'pf-ss-rename': {
+        if (!x) return;
+        _nameMode = 'rename'; _menuFor = id;
+        const pop = document.getElementById('pfSearchName'); const inp = document.getElementById('pfSearchNameIn');
+        if (inp) inp.value = x.name;
+        try { pop && pop.showPopover(); } catch (_) {}
+        if (inp) setTimeout(() => { inp.focus(); inp.select(); onSearchNameInput({ target: inp, type: 'input' }); }, 0);
+        break;
+      }
+      case 'pf-ss-name-ok': nameOk(); break;
+      case 'pf-ss-update': {
+        const o = list.find((s) => s.id === _editSearch);
+        if (!o) return;
+        const next = SS.replacing(o.id, SS.queryOf(barNow(), o.query), list);
+        if (next && writeSaved(next)) { _openSearch = o.id; renderList(); }
+        break;
+      }
+      case 'pf-ss-dup': {
+        if (!x) return;
+        const next = SS.duplicating(id, list, SS.newId(), _nowIso(), (name, n) => t('plib.sf_copy_name', { name, n: String(n) }));
+        if (next && writeSaved(next)) renderList();
+        break;
+      }
+      case 'pf-ss-del': {
+        if (!x) return;
+        const ok = typeof confirmModal === 'function'
+          ? await confirmModal(t('plib.sf_delete_title', { name: x.name }) + '\n' + t('plib.sf_delete_note'), { danger: true })
+          : false;
+        if (!ok) return;
+        const next = SS.deleting(id, savedList());
+        if (next && writeSaved(next)) {
+          if (_openSearch === id) _openSearch = '';
+          if (_editSearch === id) _editSearch = '';
+          renderList();
+        }
+        break;
+      }
+      default: break;
+    }
+  }
+
+  function fitsBarHtml() {
+    const RG = _RG(); const FC = _FC();
+    if (!RG || !FC) return '';
+    const ms = fitMachines();
+    const r = _rangesNow();
+    const n = RG.activeCount(r);
+    const pool = rowsExcept('fits');
+    const counts = new Map(ms.map((m) => [m.id, 0]));
+    for (const rec of pool) for (const f of fitStates(rec)) if (FC.shows(f.state)) counts.set(f.id, (counts.get(f.id) || 0) + 1);
+    const chip = (id, label, c, on) => `<button type="button" class="pf-folderchip ${on ? 'on' : ''}" data-act="pf-fits" data-id="${escapeHtml(id)}" aria-pressed="${on}"><bdi>${escapeHtml(label)}</bdi>${c != null ? ` <span class="pf-tagchip-n">${c}</span>` : ''}</button>`;
+    const fits = ms.length
+      ? `<span class="pf-fits-label">${escapeHtml(t('plib.fits'))}</span>` + chip('', t('plib.fits_any'), null, !_fitsOn)
+        + ms.map((m) => chip(m.id, m.name || '', counts.get(m.id) || 0, _fitsOn === m.id)).join('')
+      : '';
+    const btn = `<button type="button" class="btn ghost small pf-ranges-btn${n ? ' state-on' : ''}" popovertarget="pfRangesPop" title="${escapeHtml(t('plib.ranges_help') + '\n' + t('plib.ranges_unknown_rule'))}">${escapeHtml(n ? t('plib.ranges_on', { n: String(n) }) : t('plib.ranges'))}</button>`;
+    return `<div class="pf-folderbar pf-fitsbar" role="group" aria-label="${escapeHtml(t('plib.fits'))}">${fits}<span class="pf-fits-gap"></span>${btn}</div>`
+      + rangesPopoverHtml(rowsExcept('ranges')) + rangesSummaryHtml();
+  }
+
+  /** The five ranges (Figma 178:151 §2): a min and a max each, the day added, and
+   *  under each range that is on, how many it leaves out for want of a figure. */
+  function rangesPopoverHtml(pool) {
+    const RG = _RG(); const r = _rangesNow();
+    const prices = pricesNow(); const today = _todayStr();
+    const hist = printedMap();
+    const figs = (pool || []).map((rec) => figuresFor(rec, prices, hist));
+    const cur = (typeof settings !== 'undefined' && settings && settings.currency) || '';
+    const show = (v, scale) => (v == null ? '' : String(Math.round((v / scale) * 100) / 100));
+    const row = (k, label, scale) => {
+      const b = r[k] || {};
+      const unk = RG.unknownCount(r, k, figs);
+      return `<label class="pf-rng-label" for="pfRng-${k}-min">${escapeHtml(label)}</label>`
+        + `<input id="pfRng-${k}-min" class="pf-rng-in" inputmode="decimal" dir="ltr" data-rng="${k}" data-end="min" data-scale="${scale}" value="${escapeHtml(show(b.min, scale))}" aria-label="${escapeHtml(label + ' · ' + t('plib.ranges_min'))}">`
+        + `<input class="pf-rng-in" inputmode="decimal" dir="ltr" data-rng="${k}" data-end="max" data-scale="${scale}" value="${escapeHtml(show(b.max, scale))}" aria-label="${escapeHtml(label + ' · ' + t('plib.ranges_max'))}">`
+        + (unk ? `<span></span><span class="pf-rng-unk">ⓘ ${escapeHtml(t('plib.ranges_unknown_n', { n: String(unk) }))}</span>` : '');
+    };
+    const a = r.added || {};
+    const preset = a.lastDays === 7 ? '7' : a.lastDays === 30 ? '30' : a.lastDays === 90 ? '90' : (a.from || a.to) ? 'between' : '';
+    const unkAdded = RG.unknownCount(r, 'added', figs);
+    void today;
+    return `<div id="pfRangesPop" class="pf-ranges-pop" popover="auto" role="dialog" aria-label="${escapeHtml(t('plib.ranges'))}">
+      <div class="pf-rng-grid">
+        <span></span><span class="pf-rng-head">${escapeHtml(t('plib.ranges_min'))}</span><span class="pf-rng-head">${escapeHtml(t('plib.ranges_max'))}</span>
+        ${row('minutes', t('plib.ranges_time'), 60)}
+        ${row('grams', t('plib.ranges_grams'), 1)}
+        ${row('price', t('plib.ranges_price', { currency: cur }), 1)}
+        ${row('timesPrinted', t('plib.ranges_printed'), 1)}
+        <label class="pf-rng-label" for="pfRngAdded">${escapeHtml(t('plib.ranges_added'))}</label>
+        <select id="pfRngAdded" class="pf-rng-sel" data-rng="added">
+          <option value=""${preset === '' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_any_time'))}</option>
+          <option value="7"${preset === '7' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_last_7'))}</option>
+          <option value="30"${preset === '30' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_last_30'))}</option>
+          <option value="90"${preset === '90' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_last_90'))}</option>
+          <option value="between"${preset === 'between' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_between'))}</option>
+        </select>
+        ${preset === 'between' ? `<span></span><input type="date" class="pf-rng-in" data-rng="added-from" value="${escapeHtml(a.from || '')}" aria-label="${escapeHtml(t('plib.ranges_from'))}"><input type="date" class="pf-rng-in" data-rng="added-to" value="${escapeHtml(a.to || '')}" aria-label="${escapeHtml(t('plib.ranges_to'))}">` : ''}
+        ${unkAdded ? `<span></span><span class="pf-rng-unk">ⓘ ${escapeHtml(t('plib.ranges_unknown_date_n', { n: String(unkAdded) }))}</span>` : ''}
+      </div>
+      <div class="pf-rng-foot"><span>${escapeHtml(t('plib.ranges_unknown_rule'))}</span>
+        <button type="button" class="btn ghost small" data-act="pf-ranges-clear"${RG.isActive(r) ? '' : ' disabled'}>${escapeHtml(t('plib.ranges_clear'))}</button></div>
+    </div>`;
+  }
+
+  /** "Print time 0–2 h · Filament ≤ 80 g", under the bar while any range is on. */
+  function rangesSummaryHtml() {
+    const RG = _RG(); const r = _rangesNow();
+    if (!RG.isActive(r)) return '';
+    // Each range as its own label and figures: "Print time (h) 0–2", "Filament (g) ≤ 80".
+    const fmt = (b, scale) => {
+      const lo = b.min != null ? Math.round((b.min / scale) * 100) / 100 : null;
+      const hi = b.max != null ? Math.round((b.max / scale) * 100) / 100 : null;
+      return lo != null && hi != null ? `${Math.min(lo, hi)}–${Math.max(lo, hi)}` : lo != null ? `≥ ${lo}` : `≤ ${hi}`;
+    };
+    const cur = (typeof settings !== 'undefined' && settings && settings.currency) || '';
+    const parts = [];
+    if (RG.boundActive(r.minutes)) parts.push(t('plib.ranges_time') + ' ' + fmt(r.minutes, 60));
+    if (RG.boundActive(r.grams)) parts.push(t('plib.ranges_grams') + ' ' + fmt(r.grams, 1));
+    if (RG.boundActive(r.price)) parts.push(t('plib.ranges_price', { currency: cur }) + ' ' + fmt(r.price, 1));
+    if (RG.boundActive(r.timesPrinted)) parts.push(t('plib.ranges_printed') + ' ' + fmt(r.timesPrinted, 1));
+    if (RG.daysActive(r.added)) { const sp = RG.daysSpan(r.added, _todayStr()); parts.push(t('plib.ranges_added') + ' ' + [sp.from, sp.to].filter(Boolean).join(' – ')); }
+    return `<div class="pf-rng-summary">${parts.map((x) => `<bdi>${escapeHtml(x.trim())}</bdi>`).join(' · ')}</div>`;
+  }
+
+  /** A typed range field, a date or the preset: the Mac's RangeNumber.parse, then redraw. */
+  function onRangeChange(e) {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.rng) return;
+    const RG = _RG(); const r = _rangesNow();
+    if (!RG || !r) return;
+    const k = el.dataset.rng;
+    if (k === 'added') {
+      const v = el.value;
+      r.added = v === '' ? { from: null, to: null, lastDays: null }
+        : v === 'between' ? { from: r.added.from || null, to: r.added.to || _todayStr(), lastDays: null }
+        : { from: null, to: null, lastDays: Number(v) };
+    } else if (k === 'added-from' || k === 'added-to') {
+      r.added = { ...r.added, lastDays: null, [k === 'added-from' ? 'from' : 'to']: /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : null };
+    } else if (RG.KEYS.includes(k)) {
+      const n = RG.parseNumber(el.value);
+      const scale = Number(el.dataset.scale) || 1;
+      r[k] = { ...(r[k] || {}), [el.dataset.end === 'min' ? 'min' : 'max']: n == null ? null : n * scale };
+    } else return;
+    resetPage();
+    const pop = document.getElementById('pfRangesPop');
+    const wasOpen = !!(pop && pop.matches && pop.matches(':popover-open'));
+    renderList();
+    if (wasOpen) { const again = document.getElementById('pfRangesPop'); try { again && again.showPopover(); } catch (_) {} }
   }
 
   function metaChips(rec) {
@@ -924,6 +1448,10 @@
         || `Nothing was deleted: ${offscreen.length} selected files are not shown (${names}). Show them, or select again.`), 'error', 9000);
       return;
     }
+    // Models linked on another computer are never deleted from here (lib/library-health.js
+    // linkedElsewhere): nothing is deleted, as for a selection partly off screen.
+    const away = recs.filter(isLinkedElsewhere);
+    if (away.length) { explainLinkedElsewhere(away, recs.length); return; }
     const n = recs.length;
     askWhereToDelete(recs).then((asked) => { if (!asked) bulkDeletePlain(recs); });
   }
@@ -993,6 +1521,7 @@
         <div class="pf-body">
           <div class="pf-name" title="${escapeHtml(rec.originalName || rec.name)}">${escapeHtml(rec.name || rec.originalName || 'Untitled')}</div>
           <div class="pf-chips">${metaChips(rec)}</div>
+          ${fitChipsHtml(rec)}
           ${platesHtml(rec)}
           ${partsListHtml(rec)}
           ${colorDotsHtml(rec)}
@@ -1091,6 +1620,20 @@
   const UNFILED = '\u2400unfiled';   // in code only; never written to markup
   let _folderFilter = ''; // '' = all, UNFILED = no group, else group name
   let _catFilter = '';    // the other axis; the two narrow together
+  /* Ranges and Fits (parity item 8A, Figma 7Iqw0GcrLLRW7CLDEhTa1P 178:151): the
+   * Mac's LibraryQuery.Ranges and its Fits <machine>, through lib/library-ranges.js
+   * and lib/library-fit-chips.js — never a second rule here. */
+  let _ranges = null;     // KhaytLibraryRanges.empty() once the lib is loaded
+  let _fitsOn = '';       // a machine id: only the tiles that carry its chip
+  /* Smart folders and saved searches (parity item 8B, Figma 182:152): the Mac's
+   * LibrarySmartFolder and LibrarySavedSearch through lib/library-saved-searches.js,
+   * kept in settings.librarySavedSearches in the Mac's shape (settings do not sync;
+   * the shape is shared so a book opened by the other app keeps its searches). */
+  let _smart = '';        // a built-in's query flag (readyAnywhere | neverPrinted | noFigures | inCatalogue), or ''
+  let _openSearch = '';   // the saved search on screen, by id
+  let _editSearch = '';   // the one "Edit Search" opened: Update Search writes the bar back into it
+  let _menuFor = '';      // the saved search whose ⋯ menu is open
+  let _nameMode = 'save'; // what the name popover does: 'save' | 'rename'
   /** Two filter values meaning the same thing. UNFILED compares exactly; a name
    *  compares the way the rest of this file compares names. */
   const sameFilter = (a, b) => (a === UNFILED || b === UNFILED)
@@ -1198,8 +1741,8 @@
              <button class="btn ghost small" data-act="pf-more">${escapeHtml(t('plib.show_more', { n: String(Math.min(more, PAGE)) }))}</button>
              <span class="pf-more-n">${escapeHtml(t('plib.n_of_m', { n: String(painted.length), m: String(rows.length) }))}</span>
            </div>` : '')
-      : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
-    return focusBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + grid;
+      : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter || _fitsOn || _smart || (_RG() && _RG().isActive(_rangesNow()))) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
+    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + grid;
   }
 
   /** Drop from the selection whatever the current filter, search or view
@@ -1212,6 +1755,7 @@
   }
 
   function renderList() {
+    _passMemo = null; // a fresh pass: a click handler may have just changed the book
     const list = document.getElementById('pfList');
     if (list) list.innerHTML = listInnerHtml();
     pruneSelectionToShown();
@@ -1294,6 +1838,7 @@
   }
 
   function renderPrintFiles() {
+    _passMemo = null; // a fresh pass: the book may have changed since the last one
     if (!_coloursSweep) setTimeout(sweepColours, 5000);
     if (!renderPrintFiles._vlAsked) { renderPrintFiles._vlAsked = true; refreshVaultLinksOn(); }
     // Older multi-plate 3MFs get their corrected totals, once, after the library shows.
@@ -1342,6 +1887,9 @@
       </div>`;
 
     el.onclick = onClick;
+    el.onchange = onRangeChange;
+    el.oninput = onSearchNameInput;
+    el.onkeydown = onSearchNameInput;
     const search = document.getElementById('pfSearch');
     /* DEBOUNCED, because a keystroke re-renders the whole grid.
      *
@@ -1434,6 +1982,9 @@
     _focus = { ids, label, note: note || '' };
     _healthOpen = false;
     _query = ''; _tagFilter = ''; _folderFilter = ''; _catFilter = ''; _archived = false;
+    // ...and the Fits row, the Ranges and any smart folder or saved search: "these 12"
+    // means all 12, not the 3 of them a folder left open would let through.
+    _fitsOn = ''; _ranges = null; _smart = ''; _openSearch = ''; _editSearch = '';
     resetPage();
     renderPrintFiles();
   }
@@ -1474,6 +2025,8 @@
     async function worker() {
       while (next < recs.length) {
         const r = recs[next++];
+        // A file in a folder linked on another computer is not missing: it was never here.
+        if (_LH() && _LH().linkedElsewhere(r)) { out.set(r.id, 'elsewhere'); continue; }
         const fn = r.sourceFile && r.sourceFile.filename;
         // No file named at all (made from a printer's history): nothing to be missing.
         if (!fn) { out.set(r.id, 'web'); continue; }
@@ -1733,6 +2286,12 @@
       case 'pf-more': showMore(); break;
       /* Every narrowing starts at the top again: a shop that has scrolled deep
        * into one group and then picks another is asking a new question. */
+      case 'pf-smart': onSearchAction('pf-smart', btn.dataset.flag || ''); break;
+      case 'pf-ss-open': case 'pf-ss-edit': case 'pf-ss-menu': case 'pf-ss-save': case 'pf-ss-rename':
+      case 'pf-ss-name-ok': case 'pf-ss-update': case 'pf-ss-dup': case 'pf-ss-del':
+        onSearchAction(btn.dataset.act, btn.dataset.id || ''); break;
+      case 'pf-fits': { const id = btn.dataset.id || ''; _fitsOn = (_fitsOn === id) ? '' : id; resetPage(); renderList(); break; }
+      case 'pf-ranges-clear': { if (_RG()) _ranges = _RG().empty(); resetPage(); renderList(); break; }
       case 'pf-tag': { const tg = btn.dataset.tag || ''; _tagFilter = (_tagFilter.toLowerCase() === tg.toLowerCase()) ? '' : tg; resetPage(); renderList(); break; }
       case 'pf-tag-clear': _tagFilter = ''; resetPage(); renderList(); break;
       case 'pf-archived': _archived = !_archived; resetPage(); renderList(); break;
@@ -2896,8 +3455,34 @@
     saveAll(); renderPrintFiles();
   }
 
+  /** A record whose file is in a folder linked on ANOTHER computer (lib/library-health.js). */
+  function isLinkedElsewhere(rec) {
+    const H = _LH();
+    return H ? H.linkedElsewhere(rec) : !!(rec && (rec.externalPath || rec.archiveMember));
+  }
+
+  /**
+   * Why a model linked on another computer cannot be deleted here, with no button that
+   * deletes. Its delete would not stick: the computer that linked it adds it back under a
+   * new id, and whatever used the old one loses its model. Nothing is removed or hidden.
+   */
+  function explainLinkedElsewhere(away, selected) {
+    const one = away.length === 1 && selected === 1;
+    const name = (r) => r.name || r.originalName || r.id;
+    openFormModal({
+      title: t('plib.elsewhere_title'),
+      sizeLg: false, noSave: true,
+      bodyHtml: (one
+        ? `<p>${escapeHtml(t('plib.elsewhere_one', { name: name(away[0]) }))}</p>`
+        : `<p>${escapeHtml(t('plib.elsewhere_some', { n: String(away.length) }))}</p>`
+          + `<ul class="pf-del-list">${away.slice(0, 8).map((r) => `<li>${escapeHtml(name(r))}</li>`).join('')}</ul>`)
+        + `<p>${escapeHtml(t('plib.elsewhere_why'))}</p>`,
+    });
+  }
+
   async function deletePrintFile(id) {
     const rec = (printFiles || []).find((r) => r.id === id); if (!rec) return;
+    if (isLinkedElsewhere(rec)) { explainLinkedElsewhere([rec], 1); return; }
     // A model with an online copy is asked about where it should go (askWhereToDelete).
     if (await askWhereToDelete([rec])) return;
     openFormModal({
@@ -3032,6 +3617,35 @@
     return true;
   }
 
+  /**
+   * "How it prints" in the Edit print file dialog: what the model's own slicer settings say
+   * (main reads them: hub:printlib-facts → lib/print-facts.js), as the Mac's inspector lines
+   * (lib/print-fact-lines.js). A 3MF with nothing in it says so; a model that is not a 3MF, or
+   * is not on this computer (tiered off: it is not downloaded just for this), shows nothing.
+   */
+  async function fillPrintFacts(box, rec) {
+    const hub = api();
+    const L = globalThis.KhaytPrintFactLines;
+    if (!box || !hub || !hub.printLibFacts || !hub.printLibList || !L) return;
+    let files = null;
+    try { files = await hub.printLibList(rec.id); } catch (_) { files = null; }
+    const named = Array.isArray(files) && rec.sourceFile && files.find((f) => f.filename === rec.sourceFile.filename);
+    const model = named || (Array.isArray(files) ? files.find((f) => /\.3mf$/i.test(String(f.filename || ''))) : null);
+    if (!model || !/\.3mf$/i.test(String(model.filename || '')) || model.tiered) return;
+    const head = `<div class="pf-facts-title">${escapeHtml(t('plib.facts_title'))}</div>`;
+    box.hidden = false;
+    box.innerHTML = head + `<div class="pf-facts-note">${escapeHtml(t('plib.facts_reading'))}</div>`;
+    let r = null;
+    try { r = await hub.printLibFacts(model.fullPath); } catch (_) { r = null; }
+    if (!box.isConnected) return;   // the dialog was closed meanwhile
+    if (!r || r.ok === false || r.notHere) { box.hidden = true; box.innerHTML = ''; return; }
+    const counting = (n, key) => (n === 1 ? t(key + '_one') : t(key, { n }));
+    const lines = L.lines(r.facts, (k) => t(k), counting);
+    box.innerHTML = head + (lines.length
+      ? lines.map((l) => `<div class="pf-facts-line${l.dim ? ' pf-facts-dim' : ''}" data-fact="${escapeHtml(l.key)}"><span class="pf-facts-label">${escapeHtml(l.label)}</span><span class="pf-facts-value">${escapeHtml(l.value)}</span></div>`).join('')
+      : `<div class="pf-facts-note">${escapeHtml(t('plib.facts_none'))}</div>`);
+  }
+
   function editPrintFile(id) {
     const rec = (printFiles || []).find((r) => r.id === id); if (!rec) return;
     const profOptions = (slicerProfiles || []).map((s) =>
@@ -3130,8 +3744,11 @@
           <img id="pfPhotoPrev" src="${rec.userPhoto ? safeImageSrc(rec.userPhoto) : ''}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;${rec.userPhoto ? '' : 'display:none;'}background:var(--bg-elev);">
           <input type="file" id="pfPhoto" accept="image/*">
           ${rec.userPhoto ? `<button type="button" class="btn small ghost" id="pfPhotoClear">${escapeHtml(t('common.remove') || 'Remove')}</button>` : ''}
-        </div>`,
+        </div>
+        <!-- How it prints: what the file itself says (lib/print-facts.js; Figma 190:151). Read-only. -->
+        <div id="pfFacts" class="pf-facts" hidden></div>`,
       onMount(modal) {
+        fillPrintFacts(modal.querySelector('#pfFacts'), rec);
         /* Clicking a chip edits the text box rather than a hidden model, so what
          * you see in the field is always what will be saved — and a tag typed by
          * hand and one added by chip end up in the same place. */

@@ -52,6 +52,12 @@ struct PaperPage: View {
     let title: String
     /// What to say when the PDF cannot be made.
     let failure: String
+    /// The paper left the shop: a credit note is stamped sent, so it is
+    /// never renumbered. Called only when the share sheet says it COMPLETED
+    /// (sent, saved, printed), never for making the PDF or opening the page:
+    /// a note only looked at stays unprinted, so the #3086 duplicate rule can
+    /// still give it a new number.
+    var onShare: (() -> Void)? = nil
     let load: () async -> Loaded
 
     @StateObject private var paper = InvoicePaper()
@@ -59,6 +65,7 @@ struct PaperPage: View {
     @State private var file: URL?
     @State private var making = false
     @State private var warning: String?
+    @State private var sharing = false
 
     var body: some View {
         ZStack {
@@ -79,7 +86,9 @@ struct PaperPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                if let file {
+                if let file, onShare != nil {
+                    Button { sharing = true } label: { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
+                } else if let file {
                     ShareLink(item: file) { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
                 } else if paper.drawn {
                     Button { Task { await makeFile() } } label: {
@@ -87,6 +96,15 @@ struct PaperPage: View {
                     }
                     .disabled(making)
                 }
+            }
+        }
+        .sheet(isPresented: $sharing) {
+            if let file {
+                ShareSheet(items: [file]) { _, completed in
+                    if completed { onShare?() }
+                    sharing = false
+                }
+                .presentationDetents([.medium, .large])
             }
         }
         .task { await show() }
@@ -217,8 +235,24 @@ final class InvoicePaper: NSObject, ObservableObject, WKNavigationDelegate {
         if let html = pending { pending = nil; load(html) }
     }
 
+    /// The page last asked for, so a web content process that dies before
+    /// it is drawn can be asked again.
+    private var loading: String?
+    /// How many times the web content process died before the paper was drawn.
+    private(set) var restarts = 0
+
     private func load(_ html: String) {
+        loading = html
         webView.loadHTMLString(html, baseURL: nil)
+    }
+
+    /// WebKit draws in a process of its own, which iOS may end under memory
+    /// pressure (or a busy simulator). Without this the paper never finished
+    /// and the sheet spun for good; it is asked again, a few times at most.
+    func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+        guard !drawn, let html = loading, restarts < 3 else { return }
+        restarts += 1
+        load(html)
     }
 
     /// `wholePage`: the document is a page of its own, styles and all — the

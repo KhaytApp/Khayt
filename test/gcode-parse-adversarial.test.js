@@ -15,6 +15,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('../lib/gcode-parse.js');
+const { FIFTY_KB_CEILING_MS, EIGHT_MB_CEILING_MS, RATIO_SLACK_MS, ceiling } = require('./helpers/timing-ceilings');
 
 const repeatTo = (unit, bytes) => unit.repeat(Math.ceil(bytes / unit.length));
 const ms = (f) => { const t = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t) / 1e6; };
@@ -33,15 +34,15 @@ CASES['parsePrintTimeMins: the phrase × n, no "="'] = (b) => () => G.parsePrint
 CASES['parsePrintTimeMins: "=" then a long run of spaces'] = (b) => () => G.parsePrintTimeMins('estimated printing time =' + repeatTo(' ', b));
 
 for (const [name, make] of Object.entries(CASES)) {
-  test(`${name}: 50 KB under 50 ms`, () => {
+  test(`${name}: 50 KB under ${FIFTY_KB_CEILING_MS} ms`, () => {
     const t = ms(make(50 * 1024));
-    assert.ok(t < 50, `${t.toFixed(1)} ms`);
+    assert.ok(t < FIFTY_KB_CEILING_MS, `${t.toFixed(1)} ms`);
   });
   test(`${name}: 8 MB stays linear`, () => {
     const one = Math.max(ms(make(1 << 20)), 1);
     const eight = ms(make(8 << 20));
-    assert.ok(eight < 1500, `${eight.toFixed(0)} ms`);
-    assert.ok(eight < one * 8 * 4 + 50, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
+    assert.ok(eight < EIGHT_MB_CEILING_MS, `${eight.toFixed(0)} ms`);
+    assert.ok(eight < one * 8 * 4 + RATIO_SLACK_MS, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
   });
 }
 
@@ -102,11 +103,11 @@ test('a marker past 8 MB is not followed: the head stays bounded', () => {
   const t = repeatTo('; x\n', 9 << 20) + '; EXECUTABLE_BLOCK_START\n; filament_type = ABS\n' + repeatTo('G1 X1\n', 2 << 20);
   const ms0 = Date.now(); const r = G.parseGcodeText(t);
   assert.equal(r.filamentType, null);
-  assert.ok(Date.now() - ms0 < 2000);
+  assert.ok(Date.now() - ms0 < ceiling(2000));
 });
 
 test('a 32 MB file with no EXECUTABLE_BLOCK_START reads in well under a second', () => {
   const t = repeatTo('G1 X1 Y1 E0.1\n', 32 << 20);
   const took = ms(() => G.parseGcodeText(t));
-  assert.ok(took < 1000, `${took.toFixed(0)} ms`);
+  assert.ok(took < ceiling(1000), `${took.toFixed(0)} ms`);
 });

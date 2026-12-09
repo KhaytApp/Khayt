@@ -716,8 +716,11 @@ extension Shop {
 
     var shownCustomers: [Customer] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return customers }
-        return customers.filter {
+        // "Owes money": only those with something still owed — the desktop's
+        // customers filter (item 17 part 2), on `Customer.owed`.
+        let pool = customersOwingOnly ? customers.filter { $0.owed > 0.005 } : customers
+        guard !q.isEmpty else { return pool }
+        return pool.filter {
             $0.name.lowercased().contains(q) || $0.orders.contains { $0.project.lowercased().contains(q) }
         }
     }
@@ -901,6 +904,11 @@ extension Shop {
         clearLastOutcome()
         pendingLibraryDelete = nil
         pendingLibraryDeletes = []
+        // Another computer's linked models are never deleted from here: the
+        // record would sync away and that computer's next scan would add the
+        // file back under a NEW id, losing its jobs, products and quotes
+        // (Dec 1; the desktop refuses the same, #2859). Kept, and said.
+        let files = ownModels(files)
         guard !files.isEmpty else { return }
         guard let build = source.build else {
             importProblem = words.callIt("mac.move_sample"); return

@@ -91,6 +91,11 @@ extension Shop {
     /// was printed, and `materialDeducted` stays false on a record that never
     /// consumed anything.
     func sellFromShelf(_ product: Product, count: Int = 1) async {
+        // Once per press, as `createJob`: a second press while the sale is
+        // being written is ignored.
+        guard !creatingJob else { return }
+        creatingJob = true
+        defer { creatingJob = false }
         guard permitted("orders", "create") else { return }
         guard case .store(let build) = source, let engine, count > 0 else { return }
         let onShelf = stockCount(of: product.id)
@@ -1173,8 +1178,11 @@ extension Shop {
     var reclaimsTax: Bool { taxProfile?.isRegistered == true }
 
     /// The combined tax percentage, or zero for a shop that is not registered.
-    func taxPercent() async -> Double {
-        guard let engine, case .object(let dict) = settingsValue,
+    /// `settings`: the ones to read instead of the shop's — an issued
+    /// invoice's (`InvoiceTaxStamp.issuedSettings`, #3120).
+    func taxPercent(settings: [String: JSONValue]? = nil) async -> Double {
+        guard let engine,
+              let dict = settings ?? { if case .object(let d) = settingsValue { return d } else { return nil } }(),
               let profile = try? await engine.taxProfile(settings: dict) else { return 0 }
         return profile.totalPercent
     }

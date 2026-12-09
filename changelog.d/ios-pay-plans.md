@@ -1,1 +1,0 @@
-- iPhone: a job's payment plan (three monthly payments of what is owed, ticked off as they arrive) and the shop's payment link in Settings, as on the Mac; a payment the shop would announce by email or webhook is recorded on the Mac.

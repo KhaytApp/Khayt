@@ -41,6 +41,8 @@ final class InvoiceReversalTests: XCTestCase {
                 job("Q-1", "quote", price: 90),
                 job("F-1", "completed", price: 0),
                 job("V-1", "completed", price: 50, ["voidedAt": .string("2026-11-30T10:00:00.000Z")]),
+                job("P-1", "completed", price: 120, ["paidAmount": .number(120), "paymentStatus": .string("paid"),
+                                                     "paidAt": .string("2026-11-29T09:00:00.000Z")]),
             ]),
             "clients": .array([.object(["id": .string("C-1"), "name": .string("Acme Robotics"), "phone": .string("+966500000000"), "rev": .number(1)])]),
             "wasteLog": .array([]),
@@ -110,7 +112,7 @@ final class InvoiceReversalTests: XCTestCase {
     func testACreditNoteIsNoMoreThanWhatIsLeftAndTheLastOneCreditsInFull() async throws {
         let first = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "One arm cracked",
                                                      engine: engine, nothingLeft: "nothing")
-        guard case .object(let note)? = first, case .string(let id)? = note["id"] else { return XCTFail("no note") }
+        guard case .object(let note)? = first.note, case .string(let id)? = note["id"] else { return XCTFail("no note") }
         XCTAssertTrue(id.hasPrefix("CN-"))
         var now = try await state("J-1")
         XCTAssertEqual(now.credits.map(\.amount), [40])
@@ -131,6 +133,36 @@ final class InvoiceReversalTests: XCTestCase {
         }
     }
 
+    // #2981 (Turki, Dec 4): what was paid before a void is OWED BACK, kept on
+    // the job as `paidAtVoid` by the shared rule, so a later clear cannot
+    // erase it. The phone writes the rule's whole job back: it must arrive.
+    private func owedBack(_ id: String) async throws -> Double {
+        guard case .array(let rows)? = try book.read()["printLog"] else { return 0 }
+        let facts = try await engine.carryFacts(rows, settings: [:], clients: [])
+        return facts[id]?.owedBack ?? 0
+    }
+
+    func testAPaidJobVoidedOnThePhoneOwesItsPaymentBack() async throws {
+        try await writer.voidInvoice(orderId: "P-1", reason: "Cancelled", logWaste: false, engine: engine,
+                                     wasteNote: "", refused: "already")
+        let j = try job("P-1")
+        XCTAssertEqual(j["paidAtVoid"], .number(120), "kept on the job")
+        XCTAssertEqual(j["paidAtVoidAt"], .string("2026-11-29T09:00:00.000Z"), "and the day it came in")
+        let back = try await owedBack("P-1")
+        XCTAssertEqual(back, 120, accuracy: 0.001)
+    }
+
+    func testOnlyACreditInFullOwesThePaymentBack() async throws {
+        try await writer.issueCreditNote(orderId: "P-1", amount: 20, reason: "", engine: engine, nothingLeft: "nothing")
+        XCTAssertNil(try job("P-1")["paidAtVoid"], "a part credit is not a void")
+        var back = try await owedBack("P-1")
+        XCTAssertEqual(back, 0, accuracy: 0.001)
+        try await writer.issueCreditNote(orderId: "P-1", amount: 100, reason: "", engine: engine, nothingLeft: "nothing")
+        XCTAssertEqual(try job("P-1")["paidAtVoid"], .number(120), "credited in full reads as voided")
+        back = try await owedBack("P-1")
+        XCTAssertEqual(back, 120, accuracy: 0.001)
+    }
+
     func testTheWritesTravelToTheMac() async throws {
         try book.markSynced(try book.read())
         try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "")
@@ -146,7 +178,7 @@ final class InvoiceReversalTests: XCTestCase {
     func testTheCreditNotePaperIsDrawnFromTheBook() async throws {
         let note = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "One arm cracked",
                                                     engine: engine, nothingLeft: "")
-        guard case .object(let n)? = note, case .string(let id)? = n["id"] else { return XCTFail("no note") }
+        guard case .object(let n)? = note.note, case .string(let id)? = n["id"] else { return XCTFail("no note") }
         switch try await reader.creditNotePaper(orderId: "J-1", noteId: id, language: "en") {
         case .paper(let doc, let filename):
             XCTAssertTrue(doc.html.contains("Acme Robotics"), "the customer, not the job's name, as the client")
@@ -157,11 +189,138 @@ final class InvoiceReversalTests: XCTestCase {
         }
     }
 
+    // MARK: - Numbered credit notes (#3075, #3086)
+
+    private func note(_ issued: JSONValue?) -> [String: JSONValue] {
+        if case .object(let n)? = issued { return n }
+        return [:]
+    }
+
+    /// The phone numbers a credit note as the desktop and the Mac do: the
+    /// next CN-{year}-{seq4}, moving past every number already in the book,
+    /// so two in a row never share one.
+    func testCreditNotesTakeTheNextNumber() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        let year = BookWriter.bookYear(now)
+        let a = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "", now: now)
+        let b = try await writer.issueCreditNote(orderId: "P-1", amount: 10, reason: "", engine: engine, nothingLeft: "",
+                                                 now: now.addingTimeInterval(1))
+        XCTAssertEqual(note(a.note)["number"], .string("CN-\(year)-0001"))
+        XCTAssertEqual(note(b.note)["number"], .string("CN-\(year)-0002"), "past the one already in the book")
+        // settings are the Mac's on the phone: not written.
+        guard case .object(let st)? = try book.read()["settings"] else { return XCTFail() }
+        XCTAssertNil(st["cnNumNext"])
+    }
+
+    /// The shop's counter, as the Mac left it in settings, is where it starts.
+    func testTheShopsCounterIsWhereItStarts() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        let year = BookWriter.bookYear(now)
+        var store = try book.read()
+        store["settings"] = .object(["shopName": .string("Ward"), "currency": .string("USD"),
+                                     "cnNumNext": .number(7), "cnNumYear": .number(Double(year))])
+        try book.replace(with: store, scope: nil)
+        let a = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "", now: now)
+        XCTAssertEqual(note(a.note)["number"], .string("CN-\(year)-0007"))
+    }
+
+    /// The paper's file is named by the note's own number.
+    func testThePaperIsNamedByTheNotesNumber() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        let issued = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "", engine: engine, nothingLeft: "", now: now)
+        guard case .string(let id)? = note(issued.note)["id"], case .string(let number)? = note(issued.note)["number"] else {
+            return XCTFail("no number")
+        }
+        guard case .paper(let doc, let filename) = try await reader.creditNotePaper(orderId: "J-1", noteId: id, language: "en") else {
+            return XCTFail("refused")
+        }
+        XCTAssertTrue(filename.contains(number), filename)
+        XCTAssertTrue(doc.html.contains(number), "the number is printed")
+    }
+
+    /// A split's carried note has no number until its first print, then
+    /// takes the next one (`CreditNotes.ensure`, native since #3086).
+    @MainActor func testACarriedNoteIsNumberedAtItsFirstPrint() async throws {
+        var store = try book.read()
+        guard case .array(var rows)? = store["printLog"], case .object(var j) = rows[0] else { return XCTFail() }
+        j["creditNotes"] = .array([.object(["id": .string("CN-carried"), "amount": .number(20), "carried": .bool(true),
+                                            "reason": .string(""), "date": .string("2026-12-06")])])
+        j["invoiceNumber"] = .string("INV-2026-0001")
+        rows[0] = .object(j)
+        store["printLog"] = .array(rows)
+        try book.replace(with: store, scope: nil)
+        let s = ConnectionSettings()
+        let saved = (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        defer { (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved }
+        s.host = ""; s.pin = ""; s.isPaired = true; s.isSampleShop = true; s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, book: book)
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now)
+        guard case .array(let notes)? = try job("J-1")["creditNotes"], case .object(let n) = notes[0] else { return XCTFail() }
+        XCTAssertEqual(n["number"], .string("CN-\(BookWriter.bookYear(now))-0001"))
+        // Printed again: the number it has is kept.
+        try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now.addingTimeInterval(60))
+        guard case .array(let again)? = try job("J-1")["creditNotes"], case .object(let m) = again[0] else { return XCTFail() }
+        XCTAssertEqual(m["number"], n["number"])
+    }
+
+    /// Review Dec 2, #2854 MED-2: a change the Mac did not take is put back
+    /// on the phone, waste row and all, so nothing is left to land later.
+    func testAVoidTheMacDidNotTakeIsPutBack() async throws {
+        try book.markSynced(try book.read())
+        let before = try book.read()
+        let written = try await writer.voidInvoice(orderId: "J-1", reason: "Duplicate invoice", logWaste: true, engine: engine,
+                                                   wasteNote: "Voided invoice", refused: "already")
+        let w = try XCTUnwrap(written)
+        XCTAssertNotEqual(try book.read(), before)
+        try writer.undo(w)
+        XCTAssertEqual(try book.read()["printLog"], before["printLog"])
+        XCTAssertEqual(try book.read()["wasteLog"] ?? .array([]), before["wasteLog"] ?? .array([]))
+        let left = try await pending()
+        XCTAssertEqual(left.count, 0, "nothing waits to be sent")
+    }
+
+    /// A pull since the write has its own say: undo leaves a row it did not
+    /// write, and SAYS it did not put it back (review Dec 4, #2854 nit): the
+    /// caller must not report "nothing was changed".
+    func testUndoLeavesARowThatMovedOn() async throws {
+        let issued = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "")
+        let w = try XCTUnwrap(issued.written)
+        try book.update { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
+            o["notes"] = .string("from the Mac"); rows[0] = .object(o); root["printLog"] = .array(rows)
+        }
+        let moved = try book.read()["printLog"]
+        XCTAssertThrowsError(try writer.undo(w)) { XCTAssertTrue($0 is BookWriter.NotPutBack) }
+        XCTAssertEqual(try book.read()["printLog"], moved)
+    }
+
+    /// Review Dec 2, #2854 MED-1: a note opened again prints its own day.
+    func testACreditNotePrintsTheDayItWasIssued() {
+        let later = ISO8601DateFormatter().date(from: "2026-12-20T09:00:00Z")!
+        let note: JSONValue = .object(["id": .string("CN-1"), "issuedAt": .string("2026-12-03T09:15:00.000Z")])
+        XCTAssertEqual(BookReader.noteDay(note, now: later), "2026-12-03")
+        XCTAssertEqual(BookReader.noteDay(.object(["id": .string("CN-2")]), now: later), BookWriter.localDay(later))
+    }
+
     func testTheWordsAreInEveryLanguage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
         let keys = en.keys.filter { $0.hasPrefix("reversal.") }
-        XCTAssertEqual(keys.count, 28)
+        // Every reversal key the app's code names is in English (no count to
+        // keep in step: the check follows the code).
+        let sources = root.appending(path: "KhaytCompanion")
+        var used = Set<String>()
+        let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
+        let pattern = try NSRegularExpression(pattern: #"L10n\.(?:tr|format)\("(reversal\.[A-Za-z0-9_.]+)""#)
+        while let url = files?.nextObject() as? URL {
+            guard url.pathExtension == "swift", let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            for m in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                if let r = Range(m.range(at: 1), in: text) { used.insert(String(text[r])) }
+            }
+        }
+        XCTAssertTrue(used.contains("reversal.credit.changed"), "the scan finds the code's keys")
+        for key in used { XCTAssertNotNil(en[key], "en \(key)") }
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)

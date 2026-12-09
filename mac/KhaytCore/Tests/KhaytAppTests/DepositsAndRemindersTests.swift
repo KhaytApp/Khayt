@@ -165,21 +165,42 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("a deposit the shop typed in by hand is noted, not added again")
+    /// The promise this test has always pinned — a deposit typed in by hand
+    /// is never added a second time — kept through #3058: the portal's copy
+    /// is now HELD as a question (nothing added, its key not used up), and
+    /// only the owner's "Same payment" notes it matched, still adding nothing.
+    @Test("a deposit the shop typed in by hand is held as a question, and Same notes it: never added again")
     func deposits_handRecordedDepositIsNotDoubled() async throws {
         var job = DepositsAndRemindersTests.quote()
         job["paidAmount"] = .number(300)
         job["paidAt"] = .string(Calendar.book.dayString(Date()))
         job["paymentStatus"] = .string("partial")
         try await withPerfBook(DepositsAndRemindersTests.book([job])) { shop, url in
-            let said = await shop.recordPortalDeposit("Q1", items: DepositsAndRemindersTests.paid(ref: "pay_2"), token: "tokQ1", quiet: false)
-            #expect(said != nil)
-            let disk = try DepositsAndRemindersTests.onDisk(url, "Q1")
+            let items = DepositsAndRemindersTests.paid(ref: "pay_2")
+            // First half: held, nothing added, the key not consumed.
+            let said = await shop.recordPortalDeposit("Q1", items: items, token: "tokQ1", quiet: false)
+            #expect(said == nil, "a held payment is a question, not a recording")
+            #expect(shop.portalQuestions.count == 1)
+            var disk = try DepositsAndRemindersTests.onDisk(url, "Q1")
             #expect(disk["paidAmount"] == .number(300))
-            guard case .array(let log)? = disk["portalPayments"], case .object(let note)? = log.first else {
+            #expect(disk["portalPayments"] == nil, "the key was used up while the question waits")
+            // The timer again: still held, still nothing added.
+            #expect(await shop.recordPortalDeposit("Q1", items: items, token: "tokQ1", quiet: true) == nil)
+            #expect(try DepositsAndRemindersTests.onDisk(url, "Q1")["paidAmount"] == .number(300))
+
+            // Second half: the owner says Same — noted matched, nothing added.
+            let q = try #require(shop.portalQuestions.first)
+            #expect(await shop.answerPortalQuestion(q, another: false) != nil)
+            disk = try DepositsAndRemindersTests.onDisk(url, "Q1")
+            #expect(disk["paidAmount"] == .number(300))
+            guard case .array(let log)? = disk["portalPayments"], case .object(let note)? = log.last else {
                 Issue.record("not noted"); return
             }
             #expect(note["outcome"] == .string("matched"))
+            #expect(shop.portalQuestions.isEmpty)
+            // And the timer after: the key is used up, nothing added.
+            #expect(await shop.recordPortalDeposit("Q1", items: items, token: "tokQ1", quiet: true) == nil)
+            #expect(try DepositsAndRemindersTests.onDisk(url, "Q1")["paidAmount"] == .number(300))
         }
     }
 

@@ -29,4 +29,5 @@ final class FakeIndex: JobIndex, @unchecked Sendable {
     var calls: [String] = []
     func deleteJobs() async throws { calls.append("delete") }
     func indexJobs(_ jobs: [JobSearchEntity]) async throws { calls.append("index " + jobs.map(\.id).joined(separator: ",")) }
+    func deleteEverything() { calls.append("delete everything") }
 }

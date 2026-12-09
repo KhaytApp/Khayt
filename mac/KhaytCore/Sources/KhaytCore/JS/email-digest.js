@@ -119,7 +119,7 @@
     const P = global.KhaytOrderPayment;
     if (!S || !M || !P) throw new Error('email-digest: order-status, order-money and order-payment must be loaded');
     const known = c.currencies || (global.KhaytCurrencies && global.KhaytCurrencies.CURRENCIES) || undefined;
-    const mctx = { settings, clients: Array.isArray(c.clients) ? c.clients : [] };
+    const mctx = { settings, clients: Array.isArray(c.clients) ? c.clients : [], orders };
     const frequency = frequencyOf(settings.emailDigest);
     const p = period(frequency, c.now, c.locale);
 
@@ -127,7 +127,7 @@
       o.completedAt && o.completedAt >= p.from && o.completedAt <= p.to);
     const revenue = completed.reduce((sum, o) => sum + M.orderNetRevenueBase(o, mctx, known), 0);
     const outstanding = orders
-      .filter((o) => S.isFinished(o) && P.statusOf(o, { settings }) !== 'paid')
+      .filter((o) => S.isFinished(o) && P.statusOf(o, mctx) !== 'paid')
       .reduce((sum, o) => sum + M.orderOwedBase(o, mctx, known), 0);
     const reorderPt = settings.lowStockThreshold ?? 200;
     const lowStock = (Array.isArray(c.inventory) ? c.inventory : [])

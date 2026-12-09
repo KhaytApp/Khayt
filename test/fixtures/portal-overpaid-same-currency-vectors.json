@@ -1,0 +1,363 @@
+{
+  "about": "A portal payment on the Mac while only the same-currency part of overpaidWrites is on (#3160 review). Written by scripts/write-portal-overpaid-same-currency-vectors.js.",
+  "vectors": [
+    {
+      "name": "same currency, above the bill: what the job owes goes on it, the rest is kept as owed back",
+      "job": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR"
+      },
+      "items": [
+        {
+          "token": "pub_1",
+          "payment": {
+            "status": "paid",
+            "ref": "mf_1",
+            "at": 1765180800000,
+            "amount": "1150",
+            "currency": "SAR"
+          }
+        }
+      ],
+      "overpaidWrites": true,
+      "twice": false,
+      "outcome": "recorded",
+      "secondOutcome": null,
+      "paidAfter": 1000,
+      "owedBack": 150,
+      "after": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR",
+        "paymentMethod": "other",
+        "paidAt": "2025-12-08",
+        "paymentLog": [
+          {
+            "at": "2025-12-08",
+            "amount": 1000,
+            "method": "other"
+          }
+        ],
+        "paymentStatus": "paid",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "ref:mf_1",
+              "at": "2025-12-08",
+              "amount": 150,
+              "method": "other"
+            }
+          ],
+          "refunds": []
+        },
+        "portalPayments": [
+          {
+            "key": "ref:mf_1",
+            "outcome": "recorded",
+            "amount": 1150,
+            "recorded": 1000,
+            "day": "2025-12-08",
+            "paidIn": "SAR",
+            "added": 1000,
+            "overpaid": 150,
+            "currency": "SAR",
+            "ref": "mf_1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no currency named, above the bill: read as the job's own, the excess kept as owed back",
+      "job": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR"
+      },
+      "items": [
+        {
+          "token": "pub_1",
+          "payment": {
+            "status": "paid",
+            "ref": "mf_1",
+            "at": 1765180800000,
+            "amount": "1150"
+          }
+        }
+      ],
+      "overpaidWrites": true,
+      "twice": false,
+      "outcome": "recorded",
+      "secondOutcome": null,
+      "paidAfter": 1000,
+      "owedBack": 150,
+      "after": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR",
+        "paymentMethod": "other",
+        "paidAt": "2025-12-08",
+        "paymentLog": [
+          {
+            "at": "2025-12-08",
+            "amount": 1000,
+            "method": "other"
+          }
+        ],
+        "paymentStatus": "paid",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "ref:mf_1",
+              "at": "2025-12-08",
+              "amount": 150,
+              "method": "other"
+            }
+          ],
+          "refunds": []
+        },
+        "portalPayments": [
+          {
+            "key": "ref:mf_1",
+            "outcome": "recorded",
+            "amount": 1150,
+            "recorded": 1000,
+            "day": "2025-12-08",
+            "added": 1000,
+            "overpaid": 150,
+            "currency": "SAR",
+            "ref": "mf_1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "within the bill: recorded as before, nothing owed back",
+      "job": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 400,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR"
+      },
+      "items": [
+        {
+          "token": "pub_1",
+          "payment": {
+            "status": "paid",
+            "ref": "mf_1",
+            "at": 1765180800000,
+            "amount": "600",
+            "currency": "SAR"
+          }
+        }
+      ],
+      "overpaidWrites": true,
+      "twice": false,
+      "outcome": "recorded",
+      "secondOutcome": null,
+      "paidAfter": 1000,
+      "owedBack": 0,
+      "after": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR",
+        "paymentMethod": "other",
+        "paidAt": "2025-12-08",
+        "paymentLog": [
+          {
+            "at": "2025-12-08",
+            "amount": 400,
+            "method": null,
+            "combined": true
+          },
+          {
+            "at": "2025-12-08",
+            "amount": 600,
+            "method": "other"
+          }
+        ],
+        "paymentStatus": "paid",
+        "portalPayments": [
+          {
+            "key": "ref:mf_1",
+            "outcome": "recorded",
+            "amount": 600,
+            "recorded": 600,
+            "day": "2025-12-08",
+            "paidIn": "SAR",
+            "added": 600,
+            "currency": "SAR",
+            "ref": "mf_1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "another currency (USD on a SAR job): unchanged from main, until the mismatch screens ship",
+      "job": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR"
+      },
+      "items": [
+        {
+          "token": "pub_1",
+          "payment": {
+            "status": "paid",
+            "ref": "mf_1",
+            "at": 1765180800000,
+            "amount": "300",
+            "currency": "USD"
+          }
+        }
+      ],
+      "overpaidWrites": false,
+      "twice": false,
+      "outcome": "recorded",
+      "secondOutcome": null,
+      "paidAfter": 300,
+      "owedBack": 0,
+      "after": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 300,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR",
+        "paymentMethod": "other",
+        "paidAt": "2025-12-08",
+        "paymentLog": [
+          {
+            "at": "2025-12-08",
+            "amount": 300,
+            "method": "other"
+          }
+        ],
+        "paymentStatus": "partial",
+        "portalPayments": [
+          {
+            "key": "ref:mf_1",
+            "outcome": "recorded",
+            "amount": 300,
+            "recorded": 300,
+            "day": "2025-12-08",
+            "currency": "SAR",
+            "ref": "mf_1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same payment confirmed twice: recorded once, the second changes nothing",
+      "job": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR"
+      },
+      "items": [
+        {
+          "token": "pub_1",
+          "payment": {
+            "status": "paid",
+            "ref": "mf_1",
+            "at": 1765180800000,
+            "amount": "1150",
+            "currency": "SAR"
+          }
+        }
+      ],
+      "overpaidWrites": true,
+      "twice": true,
+      "outcome": "recorded",
+      "secondOutcome": "already",
+      "paidAfter": 1000,
+      "owedBack": 150,
+      "after": {
+        "id": "J1",
+        "project": "Lamp",
+        "price": 1000,
+        "paidAmount": 1000,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "currency": "SAR",
+        "paymentMethod": "other",
+        "paidAt": "2025-12-08",
+        "paymentLog": [
+          {
+            "at": "2025-12-08",
+            "amount": 1000,
+            "method": "other"
+          }
+        ],
+        "paymentStatus": "paid",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "ref:mf_1",
+              "at": "2025-12-08",
+              "amount": 150,
+              "method": "other"
+            }
+          ],
+          "refunds": []
+        },
+        "portalPayments": [
+          {
+            "key": "ref:mf_1",
+            "outcome": "recorded",
+            "amount": 1150,
+            "recorded": 1000,
+            "day": "2025-12-08",
+            "paidIn": "SAR",
+            "added": 1000,
+            "overpaid": 150,
+            "currency": "SAR",
+            "ref": "mf_1"
+          }
+        ]
+      }
+    }
+  ]
+}

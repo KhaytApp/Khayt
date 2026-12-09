@@ -586,9 +586,11 @@ function machineNeedsSince(since) {
  * (the poll's `loaded`) and, for a tagged spool, its RFID tag (filament_detect,
  * lib/rfid-tray.js through hub:printer-spool-tags). Which of the shop's spools
  * a head holds is the shop's own record, `machine.headSpools[head] = spoolId`,
- * written only by a click in the Link dialog. Khayt never changes a spool.
+ * written only by a click in the Link dialog. The same click lets the linked
+ * spool keep the head's tag id (lib/rfid-tray.js rememberTag; #2734), so the
+ * next read finds it by uid first; nothing else about a spool is changed.
  */
-const _headTags = new Map();     // machine id → { at, heads }
+const _headTags = new Map();     // machine id → { at, heads, uids }
 const HEAD_TAGS_EVERY_MS = 60000;
 async function renderMachineHeads() {
   const els = document.querySelectorAll('#machinesList [data-machine-heads]');
@@ -600,9 +602,9 @@ async function renderMachineHeads() {
     const had = _headTags.get(m.id);
     // Only a printer that says how many heads it has is asked what they hold.
     if (answering && Number.isInteger(entry.heads) && entry.heads > 0 && window.hubAPI?.printerSpoolTags && (!had || Date.now() - had.at > HEAD_TAGS_EVERY_MS)) {
-      _headTags.set(m.id, { at: Date.now(), heads: had ? had.heads : [] });
+      _headTags.set(m.id, { at: Date.now(), heads: had ? had.heads : [], uids: had ? had.uids : [] });
       window.hubAPI.printerSpoolTags(m).then((r) => {
-        if (r && r.ok) { _headTags.set(m.id, { at: Date.now(), heads: Array.isArray(r.heads) ? r.heads : [] }); paintMachineHeads(m.id); }
+        if (r && r.ok) { _headTags.set(m.id, { at: Date.now(), heads: Array.isArray(r.heads) ? r.heads : [], uids: Array.isArray(r.uids) ? r.uids : [] }); paintMachineHeads(m.id); }
       }).catch(() => {});
     }
     paintMachineHeads(m.id);
@@ -630,6 +632,7 @@ function _headTray(tag, live) {
 function machineHeadsRows(m) {
   const entry = ((typeof machineStatusCache !== 'undefined' && machineStatusCache) || {})[m.id] || {};
   const tags = (_headTags.get(m.id) || {}).heads || [];
+  const tagUids = (_headTags.get(m.id) || {}).uids || [];
   const LC = (typeof KhaytLoadedColours !== 'undefined') ? KhaytLoadedColours : null;
   const live = LC ? LC.normalizeLoaded(entry.loaded) : [];
   const links = (m.headSpools && typeof m.headSpools === 'object') ? m.headSpools : {};
@@ -643,7 +646,8 @@ function machineHeadsRows(m) {
     const tag = tags[i] || null;
     const slot = live.find((l) => l.slot === i) || null;
     const spool = links[i] != null ? inventory.find((x) => String(x.id) === String(links[i])) : null;
-    rows.push({ head: i, tag, live: slot, spool, hex: (tag && tag.colours && tag.colours[0]) || (slot && slot.hex) || (spool && spool.color) || '' });
+    const uid = tagUids[i] || (tag && tag.uid) || null;
+    rows.push({ head: i, tag, uid, live: slot, spool, hex: (tag && tag.colours && tag.colours[0]) || (slot && slot.hex) || (spool && spool.color) || '' });
   }
   return rows;
 }
@@ -668,7 +672,7 @@ function _headNozzleHtml(m, r, ctx) {
   else if (r.spool && (HS ? HS.shown(r.spool.id, reportsEmpty) : (reportsEmpty ? 'not-in-printer' : 'linked')) === 'not-in-printer') state = 'not-in-printer';
   else if (!r.tag && !r.live) state = 'empty';
   else if (r.spool) state = 'linked';
-  else if (r.tag && ctx.RT && ctx.RT.spoolMatch(r.tag, inventory).action === 'new') state = 'no-match';
+  else if (r.tag && ctx.RT && ctx.RT.spoolMatch(r.tag, inventory, { uid: r.uid }).action === 'new') state = 'no-match';
   else state = 'not-linked';
   const hex = state === 'not-in-printer' ? (r.spool && r.spool.color) : r.hex;
   const colourWord = hex && typeof spoolColourWord === 'function'
@@ -731,7 +735,9 @@ function openHeadLink(machineId, head) {
   if (!r) return;
   const RT = (typeof KhaytRfidTray !== 'undefined') ? KhaytRfidTray : null;
   const tray = _headTray(r.tag, r.live);
-  const match = RT && tray ? RT.spoolMatch(tray, inventory) : { action: 'none' };
+  // The head's tag id first: a spool that kept it is that spool, even when
+  // the tag reads as none (lib/rfid-tray.js spoolMatch).
+  const match = RT && (tray || r.uid) ? RT.spoolMatch(tray, inventory, { uid: r.uid }) : { action: 'none' };
   const ids = match.action === 'link' ? [match.spoolId] : (match.action === 'ask' ? match.candidates.map((c) => c.spoolId) : []);
   const candidates = ids.map((id) => inventory.find((s) => String(s.id) === String(id))).filter(Boolean);
   const bestWhy = match.action === 'link' ? t('mach.heads_best') : t('mach.heads_same');
@@ -782,20 +788,115 @@ function openHeadLink(machineId, head) {
       // link before, so a spool moved from head 1 to head 2 stayed in both.
       const HS = (typeof globalThis !== 'undefined' && globalThis.KhaytHeadSpools) || null;
       if (!HS || !machines.some((x) => x.id === machineId)) return true;
-      const r = HS.link(machines, machineId, head, spoolId);
-      if (r.error) { toast(t('common.save_failed'), 'error'); return false; }
+      const linked = HS.link(machines, machineId, head, spoolId);
+      if (linked.error) { toast(t('common.save_failed'), 'error'); return false; }
+      // The spool keeps this head's tag id (#2734): the next read finds it by
+      // it. A spool edit, so only where the shop may edit inventory (a spool
+      // just added from the tag was the shop's own create).
+      const mayEditSpool = chosen === '__new' || !(typeof operatorCan === 'function') || operatorCan('inventory', 'edit');
+      if (r.uid && RT && typeof RT.rememberTag === 'function' && mayEditSpool) {
+        const kept = RT.rememberTag(inventory, spoolId, r.uid);
+        if (kept.changed) {
+          const i = inventory.findIndex((s) => s && String(s.id) === String(spoolId));
+          if (i >= 0) inventory[i] = kept.inventory[i];
+        }
+      }
       // The same array the rest of the window holds: only the changed records are replaced.
-      for (const id of r.changed) {
+      for (const id of linked.changed) {
         const i = machines.findIndex((x) => String(x.id) === id);
-        const next = r.machines.find((x) => x && String(x.id) === id);
+        const next = linked.machines.find((x) => x && String(x.id) === id);
         if (i >= 0 && next) machines[i] = next;
       }
       saveAll();
-      for (const id of new Set([String(machineId), ...r.changed])) paintMachineHeads(id);
+      for (const id of new Set([String(machineId), ...linked.changed])) paintMachineHeads(id);
       if (chosen === '__new' && typeof openInventoryEditor === 'function') setTimeout(() => openInventoryEditor(spoolId), 50);
       return true;
     },
   });
+}
+
+// ── "A camera answers on this printer" (Mac #3161; Figma 258:151) ──────────────
+//
+// A printer in service, with a printer connection and no camera on, is asked ONCE per launch, quietly,
+// whether a camera answers on it: main's hub:webcam-discover runs lib/webcam.js discoverySteps on the
+// printer's own pinned host, read-only. What answers (and is not the saved camera, and was not put off
+// with Not now) is OFFERED on the card. Nothing switches on until the shop presses Turn on, which saves
+// the camera as the machine editor's Detect → Save does. Not now is remembered on this computer for that
+// printer and camera address.
+const _camLooked = new Set();
+const _camFound = {};
+const CAM_NOT_NOW_KEY = 'khayt.cameraNotNow';
+function camNotNow() {
+  try { const a = JSON.parse(localStorage.getItem(CAM_NOT_NOW_KEY) || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (_) { return new Set(); }
+}
+function mayTurnOnCamera() {
+  return !(typeof operatorCan === 'function') || operatorCan('inventory', 'edit');
+}
+function camLookable(m) {
+  const MS = typeof KhaytMachineStatus !== 'undefined' ? KhaytMachineStatus : null;
+  const api = m && m.printerApi;
+  return !!(m && (!MS || MS.inService(m)) && !(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m))
+    && api && api.type && api.type !== 'none' && String(api.host || '').trim() && mayTurnOnCamera());
+}
+function camFoundHtml(id) {
+  return `<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;">
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(t('cam.found_none'))}</div>
+    <div style="font-weight:600;font-size:13px;">${escapeHtml(t('cam.found_title'))}</div>
+    <div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px;">${escapeHtml(t('cam.found_note'))}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn small primary" data-act="cam-found-on" data-id="${escapeHtml(id)}">${escapeHtml(t('cam.found_turn_on'))}</button>
+      <button class="btn small" data-act="cam-found-not-now" data-id="${escapeHtml(id)}">${escapeHtml(t('cam.found_not_now'))}</button>
+    </div></div>`;
+}
+function drawCamFound(id) {
+  const el = document.querySelector(`[data-cam-found="${CSS.escape(id)}"]`);
+  if (!el) return;
+  if (_camFound[id]) { el.innerHTML = camFoundHtml(id); el.hidden = false; } else { el.innerHTML = ''; el.hidden = true; }
+}
+async function lookForCameras() {
+  if (!window.hubAPI || typeof window.hubAPI.webcamDiscover !== 'function') return;
+  for (const m of (Array.isArray(machines) ? machines : [])) {
+    if (!m || !m.id || _camLooked.has(m.id) || !camLookable(m)) continue;
+    // Marked BEFORE the await: a redraw while it runs must not start a second look.
+    _camLooked.add(m.id);
+    const r = await window.hubAPI.webcamDiscover({ machineId: m.id }).catch(() => null);
+    const found = r && r.ok && r.found && r.found.snapshotUrl ? r.found : null;
+    if (!found || r.kind === 'same') continue;
+    if (camNotNow().has(`${m.id}|${found.snapshotUrl}`)) continue;
+    _camFound[m.id] = found;
+    drawCamFound(m.id);
+  }
+}
+/** Turn on: the found still saved on the machine, switched on, as the editor's Detect → Save would. */
+function turnOnFoundCamera(id) {
+  const found = _camFound[id];
+  const i = machines.findIndex((x) => x && x.id === id);
+  if (!found || i < 0 || !mayTurnOnCamera()) return;
+  const m = machines[i];
+  // Through lib/machine-edit.js applyEdit, the Mac's own save: sanitizeWebcam against the printer, and
+  // the stale-stream rule (an old stream on the OLD still's origin, a U1's dead :8080 pair, is dropped
+  // when no stream is sent; a stream on its own address, or rtsp, is kept).
+  const cam = { snapshotUrl: found.snapshotUrl, enabled: true };
+  if (found.streamUrl) cam.streamUrl = found.streamUrl;
+  const next = { ...m, webcam: m.webcam && typeof m.webcam === 'object' ? { ...m.webcam } : m.webcam };
+  if (typeof KhaytMachineEdit === 'undefined') return;
+  const out = KhaytMachineEdit.applyEdit(next, { webcam: cam }, {});
+  if (out && out.refused) return;
+  machines[i] = next;
+  delete _camFound[id];
+  saveAll();
+  renderMachines();
+  toast(t('cam.found_on_done'), 'success');
+}
+/** Not now: this camera address is not offered again for this printer, on this computer. */
+function notNowFoundCamera(id) {
+  const found = _camFound[id];
+  if (!found) return;
+  const set = camNotNow();
+  set.add(`${id}|${found.snapshotUrl}`);
+  try { localStorage.setItem(CAM_NOT_NOW_KEY, JSON.stringify([...set].sort())); } catch (_) { /* best effort */ }
+  delete _camFound[id];
+  drawCamFound(id);
 }
 
 function renderMachines() {
@@ -910,10 +1011,12 @@ function renderMachines() {
         <div class="mach-cam" data-cam="${escapeHtml(m.id)}" style="margin-top:8px;position:relative;width:160px;height:120px;background:var(--bg-elev);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
           <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('cam.loading') || 'Camera…')}</span>
         </div>` : ''}
+        ${(!retired && camLookable(m)) ? `<div class="mach-cam-found" data-cam-found="${escapeHtml(m.id)}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
       </div>`;
   }).join('');
   renderMachineNeeds();
   renderMachineHeads();
+  lookForCameras();
   // The support link opens in the shop's browser, not in the app window.
   // Wired here rather than in the markup because the list is rebuilt on every
   // render and an inline handler would be a CSP violation in this renderer.
@@ -2212,11 +2315,22 @@ function openMaintLog(machineId) {
         const cost  = Math.max(0, +(modal.querySelector('#maintCost').value) || 0);
         const addExp = modal.querySelector('#maintAddExpense').checked;
         if (!note) { toast(t('maint.need_note'), 'error'); return; }
-        machMaintLog.unshift({ id: uid('MAINT'), machineId, date, note, cost });
+        // The expense goes through lib/expense-book.js newExpense, the record every add makes, and
+        // is not added into a filed VAT return. Refused, NOTHING is written (not the log entry
+        // either): the shop can untick "add as expense" to log the work alone.
+        let maintExpense = null;
         if (addExp && cost > 0) {
-          expenses.unshift({ id: uid('EXP'), date, category: 'maintenance', amount: cost,
-            note: `${machine.name}: ${note}` });
+          const made = KhaytExpenseBook.newExpense({ amount: cost, date, category: 'maintenance', note: `${machine.name}: ${note}` },
+            { id: uid('EXP'), today: localDateStr() });
+          if (made.refused) { toast(t('exp.amount_required'), 'error'); return; }
+          // Refused (a filed VAT return, a date that is not a day, settings that cannot be read): the
+          // words also say the work can be logged alone. Fails closed if the guard is missing outside
+          // Bed Ready (expenseGuardRefused).
+          if (expenseGuardRefused(made.expense.date, 'maint.add_filed')) return;
+          maintExpense = made.expense;
         }
+        machMaintLog.unshift({ id: uid('MAINT'), machineId, date, note, cost });
+        if (maintExpense) expenses.unshift(maintExpense);
         saveAll();
         modal.querySelector('#maintNote').value  = '';
         modal.querySelector('#maintCost').value  = '0';
@@ -2342,7 +2456,7 @@ function logMachineService(machineId) {
       <p style="font-size:12px; color:var(--text-muted); margin:8px 0 0;">
         ${escapeHtml(t('mach.hours_total'))}: <strong>${machineHoursMeter(machineId).toFixed(1)}h</strong>
       </p>`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#svcNoteInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#svcNoteInput'), 40); },
     async onSave(modal) {
       const note = modal.querySelector('#svcNoteInput').value.trim();
       const totalHrs = machineHoursMeter(machineId);
@@ -2706,6 +2820,8 @@ function machineWearRate(m) {
     renderMachineDropdown,
     refreshMachineCameras,
     openMachineEditor,
+    turnOnFoundCamera,
+    notNowFoundCamera,
     logNozzleChange,
     deleteMachine,
     unretireMachine,
@@ -2728,7 +2844,7 @@ function machineWearRate(m) {
     openHeadLink,
     printerSwitch,
     // What a U1's heads' tags said, set as hub:printer-spool-tags would (tests).
-    setHeadTags: (id, heads) => { _headTags.set(String(id), { at: Date.now(), heads: Array.isArray(heads) ? heads : [] }); },
+    setHeadTags: (id, heads, uids) => { _headTags.set(String(id), { at: Date.now(), heads: Array.isArray(heads) ? heads : [], uids: Array.isArray(uids) ? uids : [] }); },
     updateMachinesLiveStatus,
     machineRecentHours,
     machineWearRate,

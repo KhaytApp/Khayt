@@ -244,10 +244,61 @@ function netOfTax(amount, profile) {
   return computeTax(n, profile).subtotal;
 }
 
+/**
+ * THE TAX AN INVOICE WAS ISSUED WITH (`order.invoiceTax`, stamped once when its number is given:
+ * lib/invoice-document.js stampInvoiceTax). An issued job is billed, owed, paid, reported and
+ * reprinted in ITS tax, not in today's: after the shop moves from 15% to 20%, the 1150 it invoiced is
+ * still 1150 owed, its VAT return line still 150, and its reprint still says 15%.
+ *
+ * The stamp syncs between devices, so it is read as untrusted data: a mode that is one of the two,
+ * a list of at most ten rates each a finite percent from 0 to 100 summing to at most 100, labels and
+ * ids cut to length — and, so that EVERY reader takes or refuses the same stamp (the reprint reads
+ * its seller too: lib/invoice-document.js issuedSettings), a VAT number that is text of at most 40
+ * and a seller that is an object whose name and address keys (biz*, addr*) are text. Anything else
+ * is not used (null), and the job is read in today's tax as before.
+ */
+const STAMP_SELLER_KEY = /^(biz|addr)(En|Ar|_[a-z]{2,3}(-[A-Za-z]{2,4})?)?$/;
+const MAX_STAMP_RATES = 10;
+function issuedProfile(stamp) {
+  if (!stamp || typeof stamp !== 'object' || Array.isArray(stamp)) return null;
+  if (!MODES.includes(stamp.mode) || !Array.isArray(stamp.rates) || stamp.rates.length > MAX_STAMP_RATES) return null;
+  if (typeof stamp.vatNumber !== 'string' || stamp.vatNumber.length > 40) return null;
+  if (!stamp.seller || typeof stamp.seller !== 'object' || Array.isArray(stamp.seller)) return null;
+  for (const k of Object.keys(stamp.seller)) {
+    if (STAMP_SELLER_KEY.test(k) && typeof stamp.seller[k] !== 'string') return null;
+  }
+  const rates = [];
+  let sum = 0;
+  for (const r of stamp.rates) {
+    if (!r || typeof r !== 'object' || typeof r.percent !== 'number') return null;
+    const percent = r.percent;
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) return null;
+    sum += percent;
+    rates.push({
+      id: String(r.id == null ? '' : r.id).slice(0, 40),
+      label: String(r.label == null ? '' : r.label).slice(0, 60),
+      percent, compound: r.compound === true,
+    });
+  }
+  if (sum > 100) return null;
+  return {
+    name: String(stamp.name == null ? 'Tax' : stamp.name).slice(0, 60) || 'Tax',
+    mode: stamp.mode,
+    registration: String(stamp.registration == null ? '' : stamp.registration).slice(0, 60),
+    rates: normalizeRates(rates),
+  };
+}
+
+/** The tax profile ONE job is read in: its invoice's stamp when it has a usable one, else today's. */
+function profileForOrder(order, settings) {
+  const issued = issuedProfile(order && order.invoiceTax);
+  return issued || profileFromSettings(settings || {});
+}
+
 const api = {
   MODES, DEFAULT_MODE, PRESETS, GENERIC,
   computeTax, grossFactor, normalizeRates, presetFor, profileFromSettings,
-  netOfTax,
+  netOfTax, issuedProfile, profileForOrder,
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

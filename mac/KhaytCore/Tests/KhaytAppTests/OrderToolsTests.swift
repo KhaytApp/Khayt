@@ -158,10 +158,122 @@ struct OrderToolsTests {
             order: .object(Self.job(root)), note: out.note ?? .null, settings: [:], language: "en",
             shopName: "Athar", currencySymbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1",
             clientName: "Sara", clientSub: "", today: "2026-11-05")
-        #expect(doc.html.contains("CN-ORD-1"))
+        // Its OWN number (#3075), never CN-<job id>: two notes on a job used to print the same one.
+        let own = CreditNotes.number(jobId: "ORD-1", note: out.note)
+        #expect(own.hasPrefix("CN-20") && own.hasSuffix("-0001"), "\(own)")
+        #expect(doc.html.contains(own))
+        #expect(!doc.html.contains("CN-ORD-1"))
         #expect(doc.html.contains("INV-2026-0001"))
         #expect(doc.html.contains("Credit Note"))
         #expect(doc.html.contains("60.00"))
+    }
+
+    /// iPhone lane, Dec 1: the Mac passed the job's name as the client, so a
+    /// customer-facing credit note named the JOB as the customer.
+    @Test("the credit note is made out to the customer, not the job; then the job's name; then walk-in")
+    func creditNoteNamesTheCustomer() async throws {
+        let pick = { (en: String?, ar: String?, project: String, lang: String) in
+            Shop.creditNoteClientName(nameEn: en, nameAr: ar, project: project, language: lang, walkIn: "Walk-in")
+        }
+        #expect(pick("Sara Ahmed", "سارة أحمد", "Desk lamp ×4", "en") == "Sara Ahmed")
+        #expect(pick("Sara Ahmed", "سارة أحمد", "Desk lamp ×4", "ar") == "سارة أحمد", "the paper's language first")
+        #expect(pick("", "سارة أحمد", "Desk lamp ×4", "en") == "سارة أحمد", "else the other name")
+        #expect(pick(nil, nil, " Desk lamp ×4 ", "en") == "Desk lamp ×4", "no customer: the job's name, as the desktop")
+        #expect(pick(" ", "", "  ", "en") == "Walk-in")
+
+        // On the paper itself: the customer in the bill-to, not the job.
+        let engine = try KhaytEngine()
+        var root = Self.book()
+        let out = try await Shop.applyCredit(&root, id: "ORD-1", amount: 60, reason: "defect", engine: engine,
+                                             now: Date(), noteId: "CN-a", nothing: "none", gone: "gone")
+        let doc = try await engine.creditNoteHtml(
+            order: .object(Self.job(root)), note: out.note ?? .null, settings: [:], language: "en",
+            shopName: "Athar", currencySymbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1",
+            clientName: pick("Sara Ahmed", nil, "Desk lamp ×4", "en"), clientSub: "", today: "2026-11-05")
+        #expect(doc.html.contains(#"<div class="name"><bdi>Sara Ahmed</bdi></div>"#), Comment(rawValue: String(doc.html.prefix(0))))
+        #expect(!doc.html.contains(#"<div class="name"><bdi>Desk lamp"#), "the job is not the customer")
+    }
+
+    /// The path the shop takes, not only the rule: the sample's ORD-01000 is
+    /// "Turbine bracket" for Dune Prototyping Lab.
+    @MainActor @Test("Credit Note on a sample job puts its customer on the paper")
+    func creditNoteOnTheShop() async throws {
+        let shop = Shop()
+        await shop.load(.sample)
+        let note: JSONValue = .object(["id": .string("CN-t"), "amount": .number(10), "reason": .string("defect"),
+                                       "at": .string("2026-11-05T10:00:00.000Z")])
+        await shop.showCreditNote("ORD-01000", note: note)
+        let html = try #require(shop.creditPaper?.document.html)
+        #expect(html.contains(#"<div class="name"><bdi>Dune Prototyping Lab</bdi></div>"#))
+        #expect(!html.contains(#"<div class="name"><bdi>Turbine bracket</bdi></div>"#), "the job is not the customer")
+    }
+
+    // MARK: - A credit note as issued (#2977)
+
+    /// Dev Hub, #2954 read: the Mac never wrote `note.issued`, so every note
+    /// it issued reprinted from live data. Issued under ZATCA with the
+    /// bilingual switch on Auto, then reprinted with ZATCA off, one language,
+    /// a renamed shop and customer, other numbers and a later day — the
+    /// paper must be the same, byte for byte, and keep the day it was issued.
+    @Test("a Mac-issued credit note reprints byte-identical after the settings and the customer change")
+    func creditNoteReprintsAsIssued() async throws {
+        let engine = try KhaytEngine()
+        var root = Self.book()
+        let atIssue: [String: JSONValue] = ["enableZatca": .bool(true), "invoiceBilingual": .string("auto")]
+        root["settings"] = .object(atIssue)
+        let snapshot = Shop.CreditNoteContext(
+            symbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1", clientName: "Sara Ahmed",
+            clientSub: "0500000000", project: "Lamp", shopName: "Athar").snapshot
+        let issuedAt = try Date("2026-11-05T10:00:00Z", strategy: .iso8601)
+        let out = try await Shop.applyCredit(&root, id: "ORD-1", amount: 60, reason: "defect", engine: engine,
+                                             now: issuedAt, noteId: "CN-a", nothing: "none", gone: "gone",
+                                             issued: snapshot, language: "en")
+        let note = try #require(out.note)
+
+        // What was frozen: the Mac's values, and the shared rule's title,
+        // second language and the reversed invoice's date.
+        guard case .object(let n) = note, case .object(let kept)? = n["issued"] else {
+            Issue.record("the Mac issued a note with no snapshot"); return
+        }
+        #expect(kept["clientName"] == .string("Sara Ahmed"))
+        #expect(kept["shopName"] == .string("Athar"))
+        #expect(kept["titleKey"] == .string("doc.simplified_tax_credit_note"))
+        #expect(kept["secondLang"] == .string("ar"))
+        #expect(kept["invoiceDate"] == .string("2026-11-01"))
+
+        let order = JSONValue.object(Self.job(root))
+        let first = try await engine.creditNoteHtml(
+            order: order, note: note, settings: atIssue, language: "en", shopName: "Athar",
+            currencySymbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1",
+            clientName: "Sara Ahmed", clientSub: "0500000000", today: "2026-11-05")
+        let later = try await engine.creditNoteHtml(
+            order: order, note: note,
+            settings: ["enableZatca": .bool(false), "invoiceBilingual": .string("single")],
+            language: "en", shopName: "Athar Workshop (renamed)", currencySymbol: "$",
+            invoiceNumber: "INV-2027-0099", jobRef: "ORD-1", clientName: "Sara Renamed",
+            clientSub: "", today: "2027-01-20", reprint: true)
+        #expect(first.html == later.html, "a reprint is not the paper that was issued")
+        #expect(!later.html.contains("2027"), "the reprint is dated the day it was reprinted")
+        #expect(first.html.contains("Sara Ahmed") && !later.html.contains("Renamed"))
+    }
+
+    @Test("a note issued BEFORE snapshots says, on Print again, that it is printed from current details")
+    func oldNoteSaysReprinted() async throws {
+        let engine = try KhaytEngine()
+        var root = Self.book()
+        let out = try await Shop.applyCredit(&root, id: "ORD-1", amount: 60, reason: "defect", engine: engine,
+                                             now: Date(), noteId: "CN-a", nothing: "none", gone: "gone")
+        let order = JSONValue.object(Self.job(root))
+        let reprint = try await engine.creditNoteHtml(
+            order: order, note: out.note ?? .null, settings: [:], language: "en", shopName: "Athar",
+            currencySymbol: "SAR", invoiceNumber: "INV-1", jobRef: "ORD-1", clientName: "Sara",
+            clientSub: "", today: "2026-11-05", reprint: true)
+        let firstPrint = try await engine.creditNoteHtml(
+            order: order, note: out.note ?? .null, settings: [:], language: "en", shopName: "Athar",
+            currencySymbol: "SAR", invoiceNumber: "INV-1", jobRef: "ORD-1", clientName: "Sara",
+            clientSub: "", today: "2026-11-05")
+        #expect(reprint.html.contains("cn-reprint-note"))
+        #expect(!firstPrint.html.contains("cn-reprint-note"), "a first print was marked a reprint")
     }
 
     // MARK: - RMA and reprint

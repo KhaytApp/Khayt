@@ -1,0 +1,1 @@
+- Mac: signing in to Khayt Cloud no longer asks for a server. A Mac signs in to cloud.khaytapp.com, as the desktop and the iPhone do; a shop that runs its own Khayt Cloud opens "Use my own server", which opens by itself when the book holds an address of its own.

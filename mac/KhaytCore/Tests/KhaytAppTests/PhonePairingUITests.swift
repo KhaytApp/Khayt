@@ -162,11 +162,15 @@ struct PhonePairingUITests {
         var slicer = LanDevices.Listed(id: "orca", name: "Orca", createdAt: Date(), lastSeenAt: Date())
         slicer.kind = LanDevices.kindConnector
 
-        // The switch off: only whoever may change settings, as it was.
+        // The switch off (a developer's NO, since it is on by default from
+        // Dec 7): only whoever may change settings, as it was.
+        let key = "phonePairingByCode", had = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(false, forKey: key)
         PhonePairingUI.forcedOn = false
         shop.lockNow()
         #expect(await shop.signIn("OP-m", pin: "2222") == .ok)
         #expect(await shop.mayRemovePhone(try phone("Viewer phone")) == false)
+        if let had { UserDefaults.standard.set(had, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
 
         PhonePairingUI.forcedOn = true
         // A manager: a phone a manager could have paired, and nothing else.
@@ -290,6 +294,20 @@ struct PhonePairingUITests {
         // The controls wait a moment after a request appears, and a new request starts on the default role.
         #expect(src.contains("askedBody(asked, ready: !settles || settled == asked.pairId)"))
         #expect(src.contains("role = await shop.phoneDefaultRole() ?? grantable.last ?? \"operator\""))
+    }
+
+    /// The slicer's approve sheet draws its number the same way: in Arabic the
+    /// halves read swapped ("918 259" for 259 918) and a shop denied a real
+    /// slicer (Dec 1, from the website's screenshots).
+    @Test("the slicer's check number is drawn in a left-to-right isolate, as the phone's")
+    func slicerNumberKeepsItsOrder() throws {
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/KhaytApp/Shop+ConnectedApps.swift"), encoding: .utf8)
+        #expect(src.contains("Text(verbatim: PhonePairingUI.number(check))"))
+        #expect(!src.contains("Text(verbatim: LanConnectorPairing.spaced(check))"), "the bare number, which Arabic reorders")
+        let drawn = PhonePairingUI.number("259918")
+        #expect(drawn.unicodeScalars.first == "\u{2066}" && drawn.unicodeScalars.last == "\u{2069}")
+        #expect(drawn.contains("259\u{2009}918"), "the halves in order, a thin space between")
     }
 
     /// "Sign out" is the one word for taking a phone off, in every app

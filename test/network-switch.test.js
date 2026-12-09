@@ -428,7 +428,8 @@ test('desktop wiring: only the book\'s own cloud, the staff lock, the gate purpo
   assert.match(main, /scope !== NSS\.scopeOf\(cloud\.url, cloud\.shopId\)/);
   assert.match(main, /mayChange: \(\) => PrinterPermission\.mayChangeNetwork\(bookForPrivacyCheck\(\)\)/);
   assert.match(main, /keepNewerNetwork\(merged, guardDisk, Date\.now\(\)\)/);
-  assert.match(main, /networkSwitchSync\.start\(\);\s*\n\s*return \{ ok: true \};/);
+  assert.match(main, /function startCloudSession\([^)]*\) \{[\s\S]*?networkSwitchSync\.start\(\);\s*\n\}/);
+  assert.match(main, /startCloudSession\(url, shopId, token, dek\);\s*\n\s*return \{ ok: true \};/);
   assert.match(main, /catch \(e\) \{ networkSwitchSync\.stop\(\);/);
   assert.match(read('lib/main/outbound-fetch.js'), /purpose !== 'switch-sync'\) noteAllowedHost/);
   const iu = read('renderer/internet-use.js');

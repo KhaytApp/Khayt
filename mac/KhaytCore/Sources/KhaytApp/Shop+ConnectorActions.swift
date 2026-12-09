@@ -29,6 +29,7 @@ extension Shop {
     /// Live connectors on this Mac: switched on, valid, granted, and signed by
     /// Khayt (checked now, never read from a flag).
     func liveConnectors() async -> [JSONValue] {
+        if let liveConnectorsForTests { return liveConnectorsForTests }
         guard let engine else { return [] }
         var out: [JSONValue] = []
         for entry in connectorEntries {
@@ -139,6 +140,9 @@ extension Shop {
         guard let entry = await liveConnectors().first(where: { Self.object($0)["id"] == .string(button.entryId) }) else {
             return (false, words.callIt("plg.err_refused", ["why": .string("off")]))
         }
+        // Nothing leaves a Mac the owner has not confirmed on (v1.1, gap 3):
+        // the button asks first (ConnectorFirstSendSheet); this is the second lock.
+        guard await connectorConfirmed(entry) else { return (false, words.callIt("plg.hold_row")) }
         let root: [String: JSONValue]
         do {
             root = try await BookWork.run {
@@ -181,6 +185,7 @@ extension Shop {
         case .declined(let said):
             return (false, Self.declinedText(entry: entry, said: said, words: words))
         case .sent(let values):
+            recordConnectorSend(.sent(values), id: button.entryId)
             if case .object(let v) = values, !v.isEmpty {
                 let id = attach == "order" ? jobId : clientKey
                 guard let id, await writeConnectorValues(entry: entry, attach: attach, recordId: id, values: values) else {
@@ -190,7 +195,9 @@ extension Shop {
             return (true, words.callIt("plg.sent"))
         case .unconfirmed(let keys):
             // Accepted, but without the order number the button promises: not
-            // something the shop should take as done.
+            // something the shop should take as done. The data did go, so it
+            // is "Last sent" (`countsAsSent`).
+            recordConnectorSend(.unconfirmed(keys), id: button.entryId)
             return (false, words.callIt("plg.sent_unconfirmed",
                                         ["name": .string(Self.connectorName(entry, words: words)),
                                          "field": .string(Self.fieldLabel(entry: entry, key: keys.first ?? "", words: words))]))
@@ -477,11 +484,18 @@ struct ConnectorQueued: Equatable, Sendable {
         self.delivery = delivery; self.id = id; self.event = event; self.orderId = orderId; self.attempt = attempt
     }
 
+    /// A synced outbox may hold anything as `attempt`: nan, inf or 1e400 would
+    /// trap `Int(_:)`. Whole numbers from 1 to 1,000 are kept; anything else is 1.
+    static func attempt(_ v: JSONValue?) -> Int {
+        guard let n = Shop.plainNumber(v), n.isFinite, n >= 1, n <= 1000 else { return 1 }
+        return Int(n.rounded(.towardZero))
+    }
+
     init?(_ value: JSONValue) {
         let o = Shop.object(value)
         guard let d = Shop.plainString(o["delivery"]), let id = Shop.plainString(o["id"]),
               let ev = Shop.plainString(o["event"]), let order = Shop.plainString(o["orderId"]) else { return nil }
-        self.init(delivery: d, id: id, event: ev, orderId: order, attempt: Int(Shop.plainNumber(o["attempt"]) ?? 1))
+        self.init(delivery: d, id: id, event: ev, orderId: order, attempt: Self.attempt(o["attempt"]))
     }
 }
 
@@ -514,8 +528,8 @@ extension Shop {
         // "Make no internet calls": the queue waits and loses no tries
         // (`retryDueWebhooks`).
         guard outboundGate.verdict(.webhooks).allowed else { return }
-        let due = (try? await engine.pluginDue(settingsDict["pluginOutbox"] ?? .array([]),
-                                               nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+        let due = ConnectorOutbox.dueQueued(settingsDict["pluginOutbox"] ?? .array([]),
+                                            nowMs: Date().timeIntervalSince1970 * 1000)
         for item in due.compactMap(ConnectorQueued.init) where !connectorInFlight.contains(item.delivery) {
             await sendConnectorEvent(item)
         }
@@ -541,6 +555,12 @@ extension Shop {
             await settleConnectorEvent(item, retryAfterMs: nil)
             return
         }
+        // Not confirmed on this Mac (v1.1, gap 3): kept, unsent, without
+        // spending a try; after 48 h it shows as failed, never vanishes.
+        guard await connectorConfirmed(entry) else {
+            await holdConnectorEvent(item)
+            return
+        }
         let customer = Shop.plainString(Self.object(order)["clientId"]).flatMap { Self.record(in: root, "clients", id: $0) }
         var secrets: [String: String] = [:]
         for n in Self.connectorSecretsDeclared(Self.object(entry)["manifest"] ?? .null).map(\.name) {
@@ -552,6 +572,7 @@ extension Shop {
                                                now: Date(), delivery: item.delivery)
         // v1.1: an event whose manifest gives it a `response` fills the job's
         // own fields from the reply, as a button's does.
+        recordConnectorSend(outcome, id: item.id)
         if case .sent(let values) = outcome, case .object(let v) = values, !v.isEmpty {
             _ = await writeConnectorReplies(entry: entry, replies: [ConnectorReply(jobId: item.orderId, values: values)])
         }
@@ -577,15 +598,11 @@ extension Shop {
         if isDevConnector(item.id) { return }
         guard let engine, let build = source.build else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
-                settings["pluginOutbox"] = try await engine.pluginFailed(settings["pluginOutbox"] ?? .array([]),
-                                                                         item: item.json, at: StoreWriter.iso(Date()),
-                                                                         message: message)
+                settings["pluginOutbox"] = ConnectorOutbox.withFailed(settings["pluginOutbox"] ?? .array([]),
+                                                                      item: item.json, at: StoreWriter.iso(Date()),
+                                                                      message: message)
                 root["settings"] = .object(settings)
             }
             await load(source)
@@ -596,8 +613,8 @@ extension Shop {
 
     /// The events a connector's service turned down, for its settings.
     func failedConnectorEvents(pluginId: String) async -> [(delivery: String, event: String, orderId: String, at: String, message: String)] {
-        guard let engine, let list = settingsDict["pluginOutbox"],
-              let rows = try? await engine.pluginFailedQueued(list) else { return [] }
+        guard let list = settingsDict["pluginOutbox"] else { return [] }
+        let rows = ConnectorOutbox.failedQueued(list)
         return rows.compactMap { row in
             let o = Self.object(row), f = Self.object(o["failed"])
             guard o["id"] == .string(pluginId), let d = Shop.plainString(o["delivery"]) else { return nil }
@@ -611,14 +628,10 @@ extension Shop {
         // lock: system — the shop asked to send again an event its own action made
         guard ConnectorsSwitch.isOn(), let engine, let build = source.build else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
-                settings["pluginOutbox"] = try await engine.pluginRetried(settings["pluginOutbox"] ?? .array([]),
-                                                                          delivery: delivery, nowIso: StoreWriter.iso(Date()))
+                settings["pluginOutbox"] = ConnectorOutbox.withRetried(settings["pluginOutbox"] ?? .array([]),
+                                                                       delivery: delivery, nowIso: StoreWriter.iso(Date()))
                 root["settings"] = .object(settings)
             }
             await load(source)
@@ -633,14 +646,10 @@ extension Shop {
         // lock: system — the shop cleared the record of an event its service turned down
         guard let engine, let build = source.build else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
-                settings["pluginOutbox"] = try await engine.pluginUnqueued(settings["pluginOutbox"] ?? .array([]),
-                                                                           delivery: delivery)
+                settings["pluginOutbox"] = ConnectorOutbox.withoutQueued(settings["pluginOutbox"] ?? .array([]),
+                                                                         delivery: delivery)
                 root["settings"] = .object(settings)
             }
             await load(source)
@@ -665,18 +674,14 @@ extension Shop {
         let next = ConnectorQueued(delivery: item.delivery, id: item.id, event: item.event, orderId: item.orderId,
                                    attempt: item.attempt + 1)
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 let list = settings["pluginOutbox"] ?? .array([])
                 if let at {
-                    settings["pluginOutbox"] = try await engine.pluginQueued(list, item: next.json,
-                                                                             nextAttemptAt: StoreWriter.iso(at))
+                    settings["pluginOutbox"] = ConnectorOutbox.withQueued(list, item: next.json,
+                                                                          nextAttemptAt: StoreWriter.iso(at))
                 } else {
-                    settings["pluginOutbox"] = try await engine.pluginUnqueued(list, delivery: item.delivery)
+                    settings["pluginOutbox"] = ConnectorOutbox.withoutQueued(list, delivery: item.delivery)
                 }
                 root["settings"] = .object(settings)
             }

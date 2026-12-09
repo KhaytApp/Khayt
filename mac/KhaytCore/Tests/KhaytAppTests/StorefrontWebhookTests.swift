@@ -217,14 +217,20 @@ struct StorefrontWebhookTests {
 
     // MARK: - The refusals
 
-    @Test("no secret configured is 403, and nothing is written")
+    @Test("no secret configured answers as a wrong signature, is counted, and nothing is written")
     func noSecret() async throws {
         let bench = try await Bench(secrets: ["zid": Self.secret])
         defer { bench.stop() }
         let reply = try await bench.deliver("salla", Self.salla("SL-5"))
-        #expect(reply.status == 403)
-        #expect(reply.text.contains("Salla webhook secret not configured"))
+        // Before auth a stranger learns nothing of what the shop set up
+        // (LAN audit, Dec 6, item 6): the same answer as a wrong signature.
+        #expect(reply.status == 401)
+        #expect(reply.text.contains("Invalid signature") && !reply.text.contains("configured"))
         #expect(bench.writes.n == 0)
+        // And counted like one: ten, and the address is locked out.
+        var last = reply
+        for _ in 0..<10 { last = try await bench.deliver("salla", Self.salla("SL-5")) }
+        #expect(last.status == 429)
     }
 
     @Test("a wrong signature is 401, ten of them lock out the WRONG ones, and a right signature still gets through")

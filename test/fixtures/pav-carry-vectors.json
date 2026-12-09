@@ -1,0 +1,1114 @@
+{
+  "about": "Money after a void: owed back, refunds and carries (#2981 redesign). Both apps read this file: lib/order-payment.js (test/pav-carry.test.js) and the Mac. A carry is ONE fact on the NEW job (carriedFrom); what the voided job still owes back is receipts − refunds − the carries of LIVE jobs pointing at it. 'expect' gives, per job id: owedBack (owedBackOf), excess (carryExcessOf), carriedIn (carriedInOf), and undo (carriesToUndo: the job ids whose carry Fix removes, newest first). #2981 second read: ONE rule, effectiveCarry, for both sides: a carry counts only if the old job is in the book and voided, and the old job, the carry and the new job share one non-empty currency; then no more than the new job still has to cover without it. Owed back (Turki, Dec 4) is EVERYTHING received on the voided job, before the void (paidAtVoid, or for an older record paidAmount less paidAfterVoid.amount) and after it (paidAfterVoid.amount), less the refunds recorded and the carries that count, never below 0. A credit note does not reduce it. Optional per case: `actions`, run in order before the expectations: { clearPayment: <job id>, refused: <reason> } (clearPayment on that job must be refused with that reason, and change nothing); and `expect.cashFlow` ({ \"YYYY-MM\": { collected, paidOut } } from lib/cash-flow.js with these jobs only, untaxed, SAR). Optional per case: `actions` run IN ORDER before the expectations ({ removeCarry: <job id>, now?: ISO }: with no `now` nothing is removed), `expect.carriesRemoved` (the job's carriesRemoved after the actions, [] for none) and `expect.deleteReason` (lib/record-delete.js canDeleteOrder: its reason, or null when the job may be deleted).",
+  "cases": [
+    {
+      "name": "one carry within what was owed back",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 300
+        },
+        "undo": {
+          "V": []
+        },
+        "deleteReason": {
+          "N": "carried",
+          "V": "invoiced"
+        }
+      }
+    },
+    {
+      "name": "the new job voided: the carry does not stand, the money is owed back again",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "voidedAt": "2026-11-09",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "the new job deleted (not in the book): owed back again",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "a quote or a cancelled job holds no carry",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "Q",
+          "status": "quote",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 100,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        },
+        {
+          "id": "X",
+          "status": "cancelled",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 100,
+            "currency": "SAR",
+            "id": "c2",
+            "at": "2026-11-06"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "Q": 0,
+          "X": 0
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "two computers carried the same 300: 300 too much, Fix removes the newer",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N1",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c-a",
+            "at": "2026-11-05"
+          }
+        },
+        {
+          "id": "N2",
+          "status": "completed",
+          "price": 400,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c-b",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 300
+        },
+        "carriedIn": {
+          "N1": 300,
+          "N2": 300
+        },
+        "undo": {
+          "V": [
+            "N2"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a refund on one computer and a carry on the other: the carry is beyond what is owed back",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 300,
+            "refunds": [
+              {
+                "amount": 300,
+                "at": "2026-11-04"
+              }
+            ]
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 300
+        },
+        "carriedIn": {
+          "N": 300
+        },
+        "undo": {
+          "V": [
+            "N"
+          ]
+        }
+      }
+    },
+    {
+      "name": "part refunded, part carried, within the limit",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 100
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 150,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 50
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 150
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "a carry recorded in the voided job’s currency (USD) sitting on a job in another (SAR): counts on neither side",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "USD",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 900,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "USD",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "a carry with no currency (old data, or a client that never wrote one) counts on neither side",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": null,
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "a SAR carry that synced onto a SAR job from a USD voided job counts on neither side (no money from nothing)",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "USD",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "the voided job is not in the book: the carry counts nothing",
+      "jobs": [
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {},
+        "excess": {},
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {}
+      }
+    },
+    {
+      "name": "the job it came from is no longer voided: the carry counts nothing",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": null,
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "300 carried onto a job billed 100: 100 counts there, 200 stays owed back",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 100,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 200
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 100
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "the new job's price cut after the carry (500 to 250, 100 already paid in cash): the carry shrinks to 150, 150 owed back again",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 250,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          },
+          "paidAmount": 100
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 150
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 150
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "paid BEFORE the void only (Turki, Dec 4): all of it is owed back",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAtVoid": 300
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "paid before the void AND after it: both are owed back, each counted once",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 700,
+          "paidAtVoid": 400,
+          "paidAfterVoid": {
+            "amount": 300,
+            "at": "2026-11-03",
+            "receipts": [
+              {
+                "at": "2026-11-03",
+                "amount": 300
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 700
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "an older voided job with no paidAtVoid: what was paid less what came after the void",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 700,
+          "paidAfterVoid": {
+            "amount": 300,
+            "at": "2026-11-03"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 700
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "the payment cleared after the void: paidAtVoid still says what came in",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 0,
+          "paidAtVoid": 400
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 400
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "a credit note issued and REFUNDED before the void: the recorded refund comes off, once",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAtVoid": 300,
+          "creditNotes": [
+            {
+              "id": "CN1",
+              "amount": 100,
+              "issuedAt": "2026-11-01"
+            }
+          ],
+          "paidAfterVoid": {
+            "amount": 0,
+            "refunds": [
+              {
+                "amount": 100,
+                "at": "2026-11-01",
+                "method": "cash"
+              }
+            ],
+            "refunded": 100
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 200
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "a credit note with NO refund does not reduce what is owed back",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAtVoid": 300,
+          "creditNotes": [
+            {
+              "id": "CN1",
+              "amount": 100,
+              "issuedAt": "2026-11-01"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "money paid before the void, carried onto a new job: it counts there and is no longer owed back",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAtVoid": 300
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 300
+        },
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "a payment cannot be cleared on a voided invoice (record a refund instead): owed back is unchanged",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "paidAmount": 400,
+          "paidAt": "2026-11-01",
+          "voidedAt": "2026-11-02",
+          "paidAtVoid": 400,
+          "paidAtVoidAt": "2026-11-01"
+        }
+      ],
+      "actions": [
+        {
+          "clearPayment": "V",
+          "refused": "voided"
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 400
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "cash flow: 400 paid 1 Nov, voided 2 Nov, refunded 400 on 5 Nov: November nets 0 (in 400, out 400)",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "paidAmount": 400,
+          "paidAt": "2026-11-01",
+          "voidedAt": "2026-11-02",
+          "paidAtVoid": 400,
+          "paidAtVoidAt": "2026-11-01",
+          "paidAfterVoid": {
+            "amount": 0,
+            "refunds": [
+              {
+                "amount": 400,
+                "at": "2026-11-05",
+                "method": "cash"
+              }
+            ],
+            "refunded": 400
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        },
+        "cashFlow": {
+          "2026-11": {
+            "collected": 400,
+            "paidOut": 400
+          }
+        }
+      }
+    },
+    {
+      "name": "the carry removed (journal follow-up, Dec 4): dated in carriesRemoved, owed back again, and the job counts as paid for delete",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "removeCarry": "N",
+          "now": "2026-11-25T10:00:00Z"
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {
+          "V": []
+        },
+        "carriesRemoved": {
+          "N": [
+            {
+              "jobId": "V",
+              "amount": 300,
+              "currency": "SAR",
+              "id": "c1",
+              "at": "2026-11-05",
+              "removedAt": "2026-11-25T10:00:00Z"
+            }
+          ]
+        },
+        "deleteReason": {
+          "N": "paid"
+        }
+      }
+    },
+    {
+      "name": "removeCarry with no time removes nothing (an undated removal cannot be placed in the books)",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "removeCarry": "N"
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 300
+        },
+        "undo": {
+          "V": []
+        },
+        "carriesRemoved": {
+          "N": []
+        },
+        "deleteReason": {
+          "N": "carried"
+        }
+      }
+    },
+    {
+      "name": "KWD to the fils: 12.345 paid on a voided dinar job, 0.125 carried to another dinar job, 12.220 still owed back",
+      "jobs": [
+        {
+          "id": "VK",
+          "status": "completed",
+          "price": 12.345,
+          "currency": "KWD",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 12.345,
+          "paidAfterVoid": {
+            "amount": 12.345,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "NK",
+          "status": "completed",
+          "price": 5,
+          "currency": "KWD",
+          "carriedFrom": {
+            "jobId": "VK",
+            "amount": 0.125,
+            "currency": "KWD",
+            "id": "ck1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "VK": 12.22
+        },
+        "excess": {
+          "VK": 0
+        },
+        "carriedIn": {
+          "NK": 0.125
+        },
+        "undo": {
+          "VK": []
+        },
+        "deleteReason": {
+          "NK": "carried",
+          "VK": "invoiced"
+        }
+      }
+    }
+  ]
+}

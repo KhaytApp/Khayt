@@ -80,7 +80,7 @@ struct ConnectorEventTests {
                                             post: { _ in (503, nil) }, now: Date(timeIntervalSince1970: 1_800_000_000), delivery: "dlv_a")
         #expect(down == .failed("HTTP 503", status: 503))
         let next = try await engine.webhookNext(status: 503, attempt: 1)
-        #expect(next.retry && next.afterMs == 30_000)
+        #expect(next.retry && next.afterMs == 60_000, "the shared ladder: 1 min first (lib/send-retry.js)")
         let gone = try await engine.webhookNext(status: 410, attempt: 1)
         #expect(!gone.retry)
 
@@ -97,11 +97,11 @@ struct ConnectorEventTests {
         let (engine, _) = try await Self.discord()
         let item = ConnectorQueued(delivery: "dlv_q", id: "app.khayt.samples.discord", event: "order_shipped",
                                    orderId: "J-7", attempt: 2)
-        let list = try await engine.pluginQueued(.array([]), item: item.json, nextAttemptAt: "2026-11-09T10:00:30Z")
-        let due = try await engine.pluginDue(list, nowMs: 1_900_000_000_000)
+        let list = ConnectorOutbox.withQueued(.array([]), item: item.json, nextAttemptAt: "2026-11-09T10:00:30Z")
+        let due = ConnectorOutbox.dueQueued(list, nowMs: 1_900_000_000_000)
         #expect(due.compactMap(ConnectorQueued.init) == [item])
-        #expect(try await engine.pluginDue(list, nowMs: 0).isEmpty)
-        #expect(try await engine.pluginUnqueued(list, delivery: "dlv_q") == .array([]))
+        #expect(ConnectorOutbox.dueQueued(list, nowMs: 0).isEmpty)
+        #expect(ConnectorOutbox.withoutQueued(list, delivery: "dlv_q") == .array([]))
     }
     @Test("with connectors switched off, a move's connector items send nothing and queue nothing")
     func switchedOff() async throws {
@@ -125,5 +125,14 @@ struct ConnectorEventTests {
         let send = try #require(source.range(of: "func sendConnectorEvent(_ item: ConnectorQueued) async {"))
         let head = source[send.upperBound...].prefix(400)
         #expect(head.contains("guard ConnectorsSwitch.isOn() else { return }"), "sendConnectorEvent no longer checks the switch first")
+    }
+
+    @Test("a synced attempt that is nan, inf, huge or junk reads as 1, never a crash")
+    func attemptNeverTraps() {
+        for bad: JSONValue in [.number(.nan), .number(.infinity), .number(-.infinity), .number(1e400), .number(-3), .string("x"), .null] {
+            #expect(ConnectorQueued.attempt(bad) == 1)
+        }
+        #expect(ConnectorQueued.attempt(.number(3)) == 3)
+        #expect(ConnectorQueued.attempt(.number(3.9)) == 3)
     }
 }

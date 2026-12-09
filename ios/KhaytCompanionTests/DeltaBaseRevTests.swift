@@ -95,7 +95,7 @@ final class DeltaBaseRevTests: XCTestCase {
         let first = try XCTUnwrap(snapshot)
         XCTAssertEqual(first.baseRevs["printLog/J-1"], 7)
         try book.markSynced(first.book)
-        XCTAssertEqual(book.baseRevs(), [:])
+        XCTAssertEqual(try book.baseRevs(), [:])
 
         try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
         guard case .number(let sentRev)? = { () -> JSONValue? in
@@ -115,7 +115,7 @@ final class DeltaBaseRevTests: XCTestCase {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
         try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
         _ = try await reader.pendingChanges()
-        XCTAssertFalse(book.baseRevs().isEmpty)
+        XCTAssertFalse(try book.baseRevs().isEmpty)
         book.forget()
         XCTAssertFalse(FileManager.default.fileExists(atPath: book.baseRevsURL.path))
     }
@@ -124,8 +124,11 @@ final class DeltaBaseRevTests: XCTestCase {
     func testTheSendUsesTheWireWithBaseRevs() throws {
         let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Services/KhaytAPIClient.swift"), encoding: .utf8)
-        let send = try XCTUnwrap(src.range(of: "func sendPendingChanges("))
-        let body = String(src[send.lowerBound...].prefix(1500))
-        XCTAssertTrue(body.contains("BookReader.wire(outbox, baseRevs: baseRevs)"), body)
+        let send = try XCTUnwrap(src.range(of: "func sendPendingChanges(staleRound:"))
+        let body = String(src[send.lowerBound...].prefix(4000))
+        XCTAssertTrue(body.contains("Self.deltaBody(outbox, baseRevs: baseRevs)"), body)
+        // The body is the wire with its bases, plus `handlesStale` (#3017).
+        let made = try XCTUnwrap(src.range(of: "static func deltaBody("))
+        XCTAssertTrue(String(src[made.lowerBound...].prefix(400)).contains("BookReader.wire(outbox, baseRevs: baseRevs)"))
     }
 }

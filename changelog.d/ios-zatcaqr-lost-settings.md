@@ -1,0 +1,1 @@
+- iPhone: a credit note issued while the shop's settings were missing is no longer marked "issued without a ZATCA QR" for good. Its reprint follows the shop's ZATCA switch once the settings are back.

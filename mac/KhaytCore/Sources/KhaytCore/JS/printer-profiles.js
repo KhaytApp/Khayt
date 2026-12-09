@@ -57,9 +57,23 @@ const PROFILES = [
     printerModel: 'Bambu Lab P1S', printerSettingsId: 'Bambu Lab P1S 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS',
   },
   {
+    // Bambu's own preset (Bambu Studio 2.09.02.62 / OrcaSlicer 2.5.3 BBL machine/"Bambu Lab P2S 0.4
+    // nozzle.json", bed from fdm_bbl_3dp_001_common), as bedready.io's bambu-p2s target.
+    id: 'bambu-p2s', name: 'Bambu Lab P2S', vendor: 'Bambu Lab', flavour: 'bambu',
+    maxColors: 4, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
+    printerModel: 'Bambu Lab P2S', printerSettingsId: 'Bambu Lab P2S 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS',
+  },
+  {
     id: 'bambu-a1', name: 'Bambu Lab A1', vendor: 'Bambu Lab', flavour: 'bambu',
     maxColors: 4, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
     printerModel: 'Bambu Lab A1', printerSettingsId: 'Bambu Lab A1 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS lite',
+  },
+  {
+    // The A1 printing from its one spool holder, no AMS lite: Bambu's own A1 preset, one filament. As
+    // bedready.io's bambu-a1-no-ams target (by-height colours become pauses there).
+    id: 'bambu-a1-no-ams', name: 'Bambu Lab A1 (no AMS)', vendor: 'Bambu Lab', flavour: 'bambu',
+    maxColors: 1, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
+    printerModel: 'Bambu Lab A1', printerSettingsId: 'Bambu Lab A1 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'single',
   },
   // The MMU3 machines and the CORE One INDX: identity from Prusa's own PrusaResearch 2.5.10 profile
   // bundle ([printer_model:MK4ISMMU3|MK4SMMU3|COREONE_INDX8T|COREONE_INDX4T] and the matching
@@ -93,10 +107,28 @@ const PROFILES = [
     printerModel: 'COREONE_INDX4T', printerSettingsId: 'Prusa CORE One INDX 4T HF0.4 nozzle', printerVariant: 'HF0.4',
     prusaColorMix: true, gcodeFlavour: 'marlin', system: 'INDX 4 toolheads',
   },
+  // The Prusa XL toolchanger, Input Shaper (every XL Prusa ships now). Identity from PrusaSlicer 2.9.7's
+  // bundled PrusaResearch 2.4.14: [printer:Original Prusa XL - 5T|2T Input Shaper 0.4 nozzle], printer_model
+  // XL5IS|XL2IS. With a verified preset name the XL is a PrusaSlicer-project target (prusa-project.js),
+  // as on bedready.io (bedready#165); makerrun's engine-parity guard compares these fields.
   {
     id: 'prusa-xl-5t', name: 'Prusa XL (5 toolheads)', vendor: 'Prusa Research', flavour: 'prusa',
     maxColors: 5, bed: { x: 360, y: 360, z: 360 }, nozzle: 0.4,
-    printerModel: 'XL5IS', gcodeFlavour: 'marlin', system: '5 toolheads',
+    printerModel: 'XL5IS', printerSettingsId: 'Original Prusa XL - 5T Input Shaper 0.4 nozzle', printerVariant: '0.4',
+    gcodeFlavour: 'marlin', system: '5 toolheads',
+  },
+  {
+    id: 'prusa-xl-2t', name: 'Prusa XL (2 toolheads)', vendor: 'Prusa Research', flavour: 'prusa',
+    maxColors: 2, bed: { x: 360, y: 360, z: 360 }, nozzle: 0.4,
+    printerModel: 'XL2IS', printerSettingsId: 'Original Prusa XL - 2T Input Shaper 0.4 nozzle', printerVariant: '0.4',
+    gcodeFlavour: 'marlin', system: '2 toolheads',
+  },
+  {
+    // OrcaSlicer 2.5.3's own preset (Creality/machine/"Creality Ender-3 V3 0.4 nozzle.json": 220×220×250),
+    // one nozzle; as bedready.io's creality-ender-3-v3 target.
+    id: 'creality-ender-3-v3', name: 'Creality Ender-3 V3', vendor: 'Creality', flavour: 'orca',
+    maxColors: 1, bed: { x: 220, y: 220, z: 250 }, nozzle: 0.4,
+    printerModel: 'Creality Ender-3 V3', printerSettingsId: 'Creality Ender-3 V3 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'single',
   },
   {
     id: 'creality-k2', name: 'Creality K2 Plus', vendor: 'Creality', flavour: 'orca',
@@ -104,19 +136,31 @@ const PROFILES = [
     printerModel: 'Creality K2 Plus', printerSettingsId: 'Creality K2 Plus 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'CFS',
   },
   {
+    // OrcaSlicer 2.5.3's own preset (Creality/machine/"Creality Hi 0.4 nozzle.json": 260×260×300), with
+    // the CFS for four filaments, as bedready.io's creality-hi target.
+    id: 'creality-hi', name: 'Creality Hi', vendor: 'Creality', flavour: 'orca',
+    maxColors: 4, bed: { x: 260, y: 260, z: 300 }, nozzle: 0.4,
+    printerModel: 'Creality Hi', printerSettingsId: 'Creality Hi 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'CFS',
+  },
+  {
     id: 'anycubic-kobra-s1', name: 'Anycubic Kobra S1', vendor: 'Anycubic', flavour: 'orca',
     maxColors: 4, bed: { x: 250, y: 250, z: 250 }, nozzle: 0.4,
-    printerModel: 'Anycubic Kobra S1', gcodeFlavour: 'marlin', system: 'ACE Pro',
+    // OrcaSlicer 2.5.3's own preset (Anycubic/machine/"Anycubic Kobra S1 0.4 nozzle.json").
+    printerModel: 'Anycubic Kobra S1', printerSettingsId: 'Anycubic Kobra S1 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'ACE Pro',
   },
   {
     id: 'anycubic-kobra-3', name: 'Anycubic Kobra 3', vendor: 'Anycubic', flavour: 'orca',
-    maxColors: 4, bed: { x: 250, y: 220, z: 260 }, nozzle: 0.4,
-    printerModel: 'Anycubic Kobra 3', gcodeFlavour: 'marlin', system: 'ACE',
+    // Bed and preset from OrcaSlicer 2.5.3's own profile (Anycubic/machine/"Anycubic Kobra 3 0.4 nozzle.json":
+    // printable_area 255×255, height 260). Was 250×220, which no Kobra 3 profile says.
+    maxColors: 4, bed: { x: 255, y: 255, z: 260 }, nozzle: 0.4,
+    printerModel: 'Anycubic Kobra 3', printerSettingsId: 'Anycubic Kobra 3 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'ACE',
   },
   {
     id: 'bambu-h2d', name: 'Bambu Lab H2D', vendor: 'Bambu Lab', flavour: 'bambu',
     maxColors: 4, bed: { x: 350, y: 320, z: 325 }, nozzle: 0.4,
-    printerModel: 'Bambu Lab H2D', gcodeFlavour: 'marlin', system: 'AMS 2 Pro',
+    // Bambu's own preset (Bambu Studio 2.09.02.62 machine/"Bambu Lab H2D 0.4 nozzle.json"), as bedready.io's
+    // bambu-h2d target; Bambu Studio maps each filament to one of the two nozzles itself.
+    printerModel: 'Bambu Lab H2D', printerSettingsId: 'Bambu Lab H2D 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS 2 Pro',
   },
   {
     id: 'bambu-x1e', name: 'Bambu Lab X1E', vendor: 'Bambu Lab', flavour: 'bambu',
@@ -126,12 +170,16 @@ const PROFILES = [
   {
     id: 'bambu-a1-mini', name: 'Bambu Lab A1 mini', vendor: 'Bambu Lab', flavour: 'bambu',
     maxColors: 4, bed: { x: 180, y: 180, z: 180 }, nozzle: 0.4,
-    printerModel: 'Bambu Lab A1 mini', gcodeFlavour: 'marlin', system: 'AMS lite',
+    // Bambu's own preset (Bambu Studio 2.09.02.62 / OrcaSlicer 2.5.3 BBL machine/"Bambu Lab A1 mini 0.4
+    // nozzle.json"), as for the A1: Bambu Studio fills the start and tool-change G-code from it.
+    printerModel: 'Bambu Lab A1 mini', printerSettingsId: 'Bambu Lab A1 mini 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS lite',
   },
   {
     id: 'prusa-mk4s', name: 'Prusa MK4S', vendor: 'Prusa Research', flavour: 'prusa',
     maxColors: 1, bed: { x: 250, y: 210, z: 220 }, nozzle: 0.4,
-    printerModel: 'MK4S', gcodeFlavour: 'marlin', system: 'single',
+    // PrusaSlicer 2.9.7's bundled PrusaResearch preset ("Original Prusa MK4S 0.4 nozzle", printer_model
+    // MK4S), as bedready.io's prusa-mk4s target.
+    printerModel: 'MK4S', printerSettingsId: 'Original Prusa MK4S 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'single',
   },
   {
     id: 'prusa-core-one', name: 'Prusa Core One', vendor: 'Prusa Research', flavour: 'prusa',
@@ -177,6 +225,13 @@ const PROFILES = [
     id: 'elegoo-centauri-carbon', name: 'Elegoo Centauri Carbon', vendor: 'Elegoo', flavour: 'orca',
     maxColors: 1, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
     printerModel: 'Elegoo Centauri Carbon', gcodeFlavour: 'marlin', system: 'single',
+  },
+  {
+    // The Centauri Carbon with the CANVAS feeder: four filaments. OrcaSlicer 2.5.3's own preset
+    // (Elegoo/machine/ECC/"Elegoo Centauri Carbon 0.4 nozzle.json"), as bedready.io's target.
+    id: 'elegoo-centauri-carbon-canvas', name: 'Elegoo Centauri Carbon + CANVAS', vendor: 'Elegoo', flavour: 'orca',
+    maxColors: 4, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
+    printerModel: 'Elegoo Centauri Carbon', printerSettingsId: 'Elegoo Centauri Carbon 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'CANVAS',
   },
 ];
 

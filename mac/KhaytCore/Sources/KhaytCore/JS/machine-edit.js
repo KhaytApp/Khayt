@@ -292,6 +292,44 @@
       // again to plug it back in.
       m.printerApi = next;
     }
+    /* ── THE CAMERA ────────────────────────────────────────────────────
+     *
+     * The Mac's machine sheet saves its camera through here, and until this
+     * branch existed the block was IGNORED: "Found a camera" → Save reported
+     * success and the book kept the old camera (a Snapmaker U1 stayed off on
+     * a `:8080` guess nothing answers). The desktop writes `draft.webcam`
+     * itself, which is why only the Mac lost it.
+     *
+     * Through lib/webcam.js `sanitizeWebcam`, against the printer address just
+     * written above: a path becomes absolute on the printer's host, a URL that
+     * is not http(s) is dropped, and the rotation is one of the four. What the
+     * input does not carry is KEPT from the stored block — the Mac sheet sends
+     * no stream address, timelapse mode or cloud relay, and must not wipe them. */
+    if (has('webcam')) {
+      const c = i.webcam;
+      const W = (typeof require === 'function')
+        ? (() => { try { return require('./webcam.js'); } catch (e) { return null; } })()
+        : (typeof globalThis !== 'undefined' ? globalThis.KhaytWebcam : null);
+      if (c && typeof c === 'object' && !Array.isArray(c) && W && typeof W.sanitizeWebcam === 'function') {
+        const was = (m.webcam && typeof m.webcam === 'object' && !Array.isArray(m.webcam)) ? m.webcam : {};
+        const next = { ...was, ...W.sanitizeWebcam({ ...was, ...c }, m.printerApi || {}) };
+        // A NEW still on another address, and no stream sent: when the stored
+        // stream sat on the OLD still's address it was that camera's (on a U1,
+        // the `:8080` guess pair), and would be offered as live video that
+        // never plays — cleared. A stream on its OWN address is a camera of
+        // its own and is kept: a Crowsnest pair (still on :80, stream on
+        // :8080) and an RTSP camera both look like that, and the Mac sheet
+        // sends no stream, so wiping one could only be undone on the desktop.
+        const origin = (u) => { try { const o = new URL(String(u)).origin; return o === 'null' ? '' : o; } catch (e) { return ''; } };
+        const oldStill = origin(was.snapshotUrl);
+        if (c.streamUrl === undefined && next.streamUrl && next.snapshotUrl
+            && next.snapshotUrl !== was.snapshotUrl && !/^rtsp:/i.test(String(next.streamUrl))
+            && oldStill && origin(was.streamUrl) === oldStill && origin(next.snapshotUrl) !== oldStill) {
+          next.streamUrl = '';
+        }
+        m.webcam = next;
+      }
+    }
     /* ── THE SMART PLUG ────────────────────────────────────────────────
      *
      * Same safety as printerApi above: everything stored is carried, a secret

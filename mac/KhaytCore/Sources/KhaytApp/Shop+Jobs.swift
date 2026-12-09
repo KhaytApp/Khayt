@@ -12,7 +12,7 @@ extension Shop {
     /// list reaches the waste screen as a value it cannot name.
     static let failureTypes = ["bed_adhesion", "nozzle_jam", "warping", "stringing",
                                "operator_error", "design_issue", "power_failure",
-                               "material_quality", "other"]
+                               "material_quality", "layer_shift", "other"]
 
     /// Record a QC failure and send the job back to be printed again.
     ///
@@ -1960,7 +1960,8 @@ extension Shop {
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let numbered = try await engine.ensureInvoiceNumber(
                     order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: Date()), orders: orders)
+                    year: Calendar.book.component(.year, from: Date()), orders: orders,
+                    clients: Self.rows(root, "clients"))
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -2091,6 +2092,8 @@ extension Shop {
         pendingHold = nil
         pendingCompletion = nil
         pendingPayment = nil
+        pendingRefundAfterVoid = nil
+        pendingCarry = nil
         pendingBnpl = nil
         pendingShipment = nil
         pendingSend = nil
@@ -2349,15 +2352,31 @@ extension Shop {
     /// tracking page and the webhooks. Shared by a move made here (`moveJob`)
     /// and one asked for over the LAN (`lanRestWrite`), so the two send the
     /// same things.
+    /// What a move owes, after its write. The customer's messages go through
+    /// the owed list the move recorded (`drainOwedMessages`: at least once,
+    /// marked done only once sent); the payloads in hand are what a book with
+    /// no list to drain sends instead — the sample, which nothing is written
+    /// to. The webhooks are already on their queue (`applyMove`).
     func deliverMove(telegram: TelegramMessage?, email: OrderEmail?, portal: PortalRefresh?,
                      webhooks: [KhaytEngine.WebhookDelivery], before: JSONValue?, jobId: Order.ID) async {
-        // WhatsApp first: it writes the customer's log, which starts from a
-        // clean `moveProblem`, so a failure the others report must come after.
-        await sendOwedWhatsApp(before: before, jobId: jobId)
-        if let telegram { await tell(telegram) }
-        if let email { await post(email) }
-        if let portal { await refresh(portal) }
+        if source.build != nil {
+            await drainOwedMessages()
+        } else {
+            // WhatsApp first: it writes the customer's log, which starts from a
+            // clean `moveProblem`, so a failure the others report must come after.
+            await sendOwedWhatsApp(before: before, jobId: jobId)
+            if let telegram { await tell(telegram) }
+            if let email { await post(email) }
+            if let portal { await refresh(portal) }
+        }
         if !webhooks.isEmpty { await fire(webhooks) }
+    }
+
+    /// Whether WhatsApp Cloud is the shop's provider, from the settings alone
+    /// (`whatsAppBusinessAccount`, without the shop).
+    nonisolated static func whatsAppCloudConfigured(_ settings: [String: JSONValue]) -> Bool {
+        guard case .object(let c)? = settings["smsConfig"], plainString(c["provider"]) == "whatsapp_cloud" else { return false }
+        return !(plainString(c["phoneNumberId"]) ?? "").isEmpty && !(plainString(c["token"]) ?? "").isEmpty
     }
 
     /// Deliver what the move owes, and say what did not arrive.
@@ -2392,6 +2411,9 @@ extension Shop {
             // would fail verification at the consumer.
             let tried = await attemptWebhook(one)
             tries.append(tried)
+            // Held by "Make no internet calls": waits on the queue, said by
+            // the switch's own notice, not as a failure of this consumer.
+            if tried.blocked { continue }
             if tried.ok {
                 sent += 1
             } else {
@@ -2425,8 +2447,19 @@ extension Shop {
     /// finished and the book says so. But a stale page is the failure mode this
     /// whole refusal existed to prevent — a customer reading "Printing" about a
     /// job that was collected yesterday — so it is said out loud.
-    func refresh(_ portal: PortalRefresh) async {
-        guard let engine else { return }
+    ///
+    /// The outcome is KEPT on the job (`PortalRepublish`, the lib's rules): a
+    /// failure is owed again on a growing wait, five refusals running stop it
+    /// and mark the job, a success clears it all. Before this a failed
+    /// republish was said once and lost (#85). `quiet`: a retry from the
+    /// portal look, which says nothing per try (the job page says a give-up).
+    /// `keepsFailure`: false for a send whose failures another ladder already
+    /// counts (the owed-message drain, `lanOwed`): one failure, one count
+    /// (#3067 review 5). A success still settles the page's own fields.
+    @discardableResult
+    func refresh(_ portal: PortalRefresh, quiet: Bool = false, keepsFailure: Bool = true) async -> Bool {
+        guard let engine else { return false }
+        var status: Int?
         do {
             var cloud: [String: JSONValue] = [:]
             if case .object(let c)? = settingsDict["cloud"] { cloud = c }
@@ -2441,18 +2474,61 @@ extension Shop {
                 baseUrl: Self.plainString(cloud["url"]) ?? "",
                 shopId: Self.plainString(cloud["shopId"]) ?? "",
                 token: token, engine: engine)
-            moveNotices.append(words.callIt("mac.portal_refreshed"))
+            if !quiet { moveNotices.append(words.callIt("mac.portal_refreshed")) }
+            await keepRepublish(portal.pubToken, PortalRepublish.settled)
+            return true
         } catch let failure as PortalClient.Failure {
-            moveProblem = words.callIt("mac.portal_failed") + " "
-                + (failure.errorDescription ?? String(describing: failure))
+            if case .refused(let code, _) = failure { status = code }
+            if !quiet {
+                moveProblem = words.callIt("mac.portal_failed") + " "
+                    + (failure.errorDescription ?? String(describing: failure))
+            }
         } catch let locked as Secrets.Failure {
-            moveProblem = words.callIt("mac.portal_failed") + " " + locked.description
+            if !quiet { moveProblem = words.callIt("mac.portal_failed") + " " + locked.description }
         } catch {
-            moveProblem = words.callIt("mac.portal_failed") + " " + self.said(error)
+            if !quiet { moveProblem = words.callIt("mac.portal_failed") + " " + self.said(error) }
         }
+        if keepsFailure { await keepRepublishFailed(portal.pubToken, status: status) }
+        return false
     }
 
-    func post(_ mail: OrderEmail) async {
+    /// A failed republish onto its job, worked out from the record AS IT IS
+    /// ON DISK inside the write (#3067 review 5): the tries and refusals
+    /// another failure just wrote are counted, never a stale copy's.
+    func keepRepublishFailed(_ pubToken: String, status: Int?) async {
+        let nowMs = Date().timeIntervalSince1970 * 1000
+        await keepRepublish(pubToken) { PortalRepublish.failed($0, status: status, nowMs: nowMs) }
+    }
+
+    /// Fixed fields onto the job published under `pubToken`.
+    func keepRepublish(_ pubToken: String, _ fields: PortalRepublish.Fields) async {
+        await keepRepublish(pubToken) { _ in fields }
+    }
+
+    /// The republish fields onto the job published under `pubToken`, decided
+    /// from the record inside the write and written only when they change it
+    /// (a settled job with nothing owed is not touched, so a plain republish
+    /// does not bump its rev). Only on a book this Mac owns.
+    func keepRepublish(_ pubToken: String,
+                       _ fields: @escaping @Sendable ([String: JSONValue]) -> PortalRepublish.Fields) async {
+        guard let build = source.build, StoreLock.weOwnIt(build), !pubToken.isEmpty,
+              let id = orderRows.lazy.compactMap({ r -> String? in
+                  if case .object(let o) = r, o["trackingToken"] == .string(pubToken) { return Self.recordId(r) }
+                  return nil
+              }).first else { return }
+        // lock: system — what the cloud answered a page, kept so it is tried again.
+        let wrote = (try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
+            guard r["trackingToken"] == .string(pubToken) else { return false }
+            let f = fields(r)
+            guard f.changes(r) else { return false }
+            f.apply(to: &r)
+            return true
+        }) ?? false
+        if wrote { await load(source) }
+    }
+
+    @discardableResult
+    func post(_ mail: OrderEmail) async -> Bool {
         do {
             // OPENED AT THE POINT OF USE, like the bot token and the webhook
             // secret. `settings.emailConfig.apiKey` is a registered sealed
@@ -2473,6 +2549,7 @@ extension Shop {
             try await EmailClient.send(mail, apiKey: key, config: config,
                                        smtpPassword: smtpPassword, engine: engine)
             moveNotices.append(words.callIt("mac.email_sent"))
+            return true
         } catch let failure as EmailClient.Failure {
             moveProblem = words.callIt("mac.email_failed") + " "
                 + (failure.errorDescription ?? String(describing: failure))
@@ -2481,9 +2558,11 @@ extension Shop {
         } catch {
             moveProblem = words.callIt("mac.email_failed") + " " + self.said(error)
         }
+        return false
     }
 
-    private func tell(_ message: TelegramMessage) async {
+    @discardableResult
+    func tell(_ message: TelegramMessage) async -> Bool {
         do {
             // THE TOKEN IS ENCRYPTED ON DISK, and the rule that this app never
             // decrypts belonged to the WRITE path. Handed the `__enc__` string
@@ -2495,6 +2574,7 @@ extension Shop {
             try await Telegram.send(botToken: token, chatId: message.chatId,
                                     message: message.message)
             moveNotices.append(words.callIt("mac.telegram_sent"))
+            return true
         } catch let failure as Telegram.Failure {
             moveProblem = words.callIt("mac.telegram_failed") + " " + Self.describe(failure)
         } catch let locked as Secrets.Failure {
@@ -2502,6 +2582,7 @@ extension Shop {
         } catch {
             moveProblem = words.callIt("mac.telegram_failed") + " " + self.said(error)
         }
+        return false
     }
 
     static func describe(_ failure: Telegram.Failure) -> String {
@@ -2595,6 +2676,10 @@ extension Shop {
         }
         return ""
     }
+
+    /// How long a move's owed webhook waits on the retry queue before the
+    /// sweep may send it: long enough for this session's own send to go first.
+    static let owedWebhookGraceMs: Double = 120_000
 
     static func applyMove(to root: inout [String: JSONValue],
                                   id: Order.ID, stage: Stage,
@@ -2735,7 +2820,8 @@ extension Shop {
            stage != .quote, stage != .cancelled {
             let numbered = try await engine.ensureInvoiceNumber(
                 order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"))
+                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"))
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o
@@ -2745,11 +2831,19 @@ extension Shop {
                 // and leaves the number on the job — the counter has no gap,
                 // and approving again (`invoiceNumberOwed` is false now) takes
                 // no second number. Written into the before-copy here, so the
-                // field-by-field undo sees no change on these two fields.
+                // field-by-field undo sees no change on these fields — the
+                // buyer and kind stamped with the number included, or an undo
+                // would drop them and nothing would stamp them again. The same
+                // for `invoiceTax`, the tax and seller the invoice was issued
+                // with (lib/invoice-document.js stampInvoiceTax, #3120): an undo
+                // that dropped it would leave a numbered job with no stamp, and
+                // what it owes would follow the live rate from then on.
+                // And `invoiceTaxHeld` (#3135 holds a stamp when the settings were lost; an undo must not drop the hold).
                 if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
                    case .object(var before) = ordersAsFound[at] {
-                    before["invoiceNum"] = o["invoiceNum"]
-                    before["invoiceNumber"] = o["invoiceNumber"]
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld"] where o[key] != nil {
+                        before[key] = o[key]
+                    }
                     ordersAsFound[at] = .object(before)
                 }
             }
@@ -2773,7 +2867,24 @@ extension Shop {
                 shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
                 clientName: clientName, currency: shopCurrencyOf(settings),
                 at: ISO8601DateFormatter().string(from: Date()),
-                nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+                nowMs: Date().timeIntervalSince1970 * 1000, owed: true)) ?? []
+        }
+        // ── OWED BEFORE IT IS SENT ────────────────────────────────────────
+        //
+        // On the retry queue in THIS write, the move's own: sent after the
+        // write (and, from a phone, after the reply), so a quit or a crash
+        // in between used to lose them for good — the queue was only written
+        // after an attempt had failed. Due two minutes from now, so the send
+        // this session makes goes first and clears them by id; the next
+        // launch sends whatever it did not (Dev Hub, Nov 30: at least once,
+        // keyed by the move's stable id, as the desktop's owed outbox).
+        if !owed.isEmpty, case .object(var s)? = root["settings"] {
+            if let pending = try? await engine.webhookOwedPending(
+                webhooks: s["webhooks"] ?? .object([:]), deliveries: owed,
+                nowMs: Date().timeIntervalSince1970 * 1000, graceMs: Self.owedWebhookGraceMs) {
+                s["webhooks"] = pending
+                root["settings"] = .object(s)
+            }
         }
 
         // ── AND WHAT IT OWES THE CUSTOMER ─────────────────────────────────
@@ -2803,6 +2914,7 @@ extension Shop {
                 words.callIt("track.done", fallback: "Done"),
                 words.callIt("track.ready", fallback: "Ready for pickup"),
             ],
+            orders: Shop.rows(root, "printLog"), today: Shop.localDay(),
             now: Date())
 
         var mail = try? await engine.orderEmail(
@@ -2831,6 +2943,32 @@ extension Shop {
 
         if let text = move.activity {
             appendActivity(&root, text: text, ref: id, root: root, actor: actor)
+        }
+
+        // ── THE CUSTOMER'S MESSAGES, OWED IN THIS WRITE ───────────────────
+        //
+        // At least once (Turki, Nov 30: a duplicate is better than a missed
+        // message). Recorded here, in the move's own write, through the
+        // shared outbox (`lib/lan-owed.js record`, the desktop's shape and
+        // ids); sent after the write by `drainOwedMessages`, which marks each
+        // done only once it has gone, and which runs again at launch and with
+        // every integrations pass. Only the KIND and the status: the message
+        // itself is built again from the job when it is sent — the Telegram
+        // one names the bot's sealed token, the email the customer's address,
+        // and `settings` is handed to a paired phone (`/api/store`).
+        var messages: [JSONValue] = []
+        let newStatus: JSONValue = .string(stage.rawValue)
+        if telegram != nil { messages.append(.object(["type": .string("telegram"), "newStatus": newStatus])) }
+        if mail != nil { messages.append(.object(["type": .string("email"), "newStatus": newStatus])) }
+        if portalOwed != nil { messages.append(.object(["type": .string("republish_portal"), "newStatus": newStatus])) }
+        if Self.whatsAppCloudConfigured(settings),
+           let wasJob = ordersAsFound.first(where: { recordId($0) == id }) {
+            messages.append(.object(["type": .string("customer_update"), "newStatus": newStatus,
+                                     "before": Self.milestoneFields(wasJob)]))
+        }
+        if !messages.isEmpty, let recorded = try? await engine.lanOwedRecord(
+            settings: root["settings"] ?? .object([:]), order: .object(changedOrder), effects: messages) {
+            root["settings"] = recorded
         }
 
         let notices = (move.notices ?? []).map { words.sentence(for: $0) }
@@ -3014,6 +3152,12 @@ extension Shop {
                     self.moveNotices = [partial]
                 }
                 await self.load(self.source)
+                // An undo puts a job's figures back: a void, a credit note, a
+                // carry, a price. Its customer's page and `due` follow, as the
+                // edit's own republish did (#85). `requestFor` decides: a job
+                // that was never published is left alone.
+                let jobs = Set(snapshot.filter { $0.collection == "printLog" }.map(\.id))
+                for id in jobs.sorted() { await self.republishPortalIfPublished(id) }
                 return outcome.redo
             } catch {
                 self.moveProblem = self.said(error)

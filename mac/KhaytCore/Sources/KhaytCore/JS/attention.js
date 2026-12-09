@@ -210,6 +210,30 @@ function selectAttention(input) {
     items.push(...low);
   }
 
+  // ── Online payments left unrecorded for a currency mismatch (desktop only: the caller opts in) ──
+  // `inp.portalMismatch`: [{ order, paidIn, currency }] (lib/portal-owner.js unresolvedMismatches).
+  for (const m of Array.isArray(inp.portalMismatch) ? inp.portalMismatch : []) {
+    const o = m && m.order;
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'portal_mismatch', id: o.id, name: o.project || '', paidIn: m.paidIn || '', currency: m.currency || '' });
+  }
+
+  // ── Tabby/Tamara payments held off a job that was already paid (#3141; the caller opts in) ──
+  // `inp.bnplUnapplied`: [{ order, provider, amount }] (lib/bnpl-confirm.js unappliedLinks).
+  for (const m of Array.isArray(inp.bnplUnapplied) ? inp.bnplUnapplied : []) {
+    const o = m && m.order;
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'bnpl_unapplied', id: o.id, name: o.project || '', provider: m.provider || 'tabby', amount: m.amount });
+  }
+
+  // ── Customer pages the cloud refused to take (desktop only: the caller opts in) ──
+  // `inp.portalNotUpdated`: the jobs whose portal page was given up on (lib/portal-refresh.js
+  // pagesNotUpdated). A host that does not pass it lists nothing here, as before.
+  for (const o of Array.isArray(inp.portalNotUpdated) ? inp.portalNotUpdated : []) {
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'portal', id: o.id, name: o.project || '' });
+  }
+
   // ── Work that has missed its promised date ──────────────────────────
   const overdue = [];
   for (const o of orders) {

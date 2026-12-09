@@ -8,9 +8,10 @@ import KhaytCore
 ///
 /// ── DRAWN ONLY WHILE PAIRING BY CODE IS ON ───────────────────────────────
 ///
-/// `LanConnectorPairing.phoneCodeEnabled` is off until the phone that pairs by
-/// code ships. Off, Settings ▸ Online is exactly what it was (`PairedPhones`,
-/// `PairAPhone`): the PIN, one line per phone, no roles.
+/// `LanConnectorPairing.phoneCodeEnabled` is ON (item 48 B, Dec 7 2026), and
+/// the PIN path for phones is retired (410). Only a developer who turns it off
+/// sees Settings ▸ Online as it was (`PairedPhones`, `PairAPhone`): the PIN,
+/// one line per phone, no roles.
 ///
 /// ── THE VIEWS DRAW; THE SHOP DECIDES ─────────────────────────────────────
 ///
@@ -82,7 +83,9 @@ enum PhonePairingUI {
         switch code.lastClosed {
         case .paired(let name)?: return .closed(.paired(name: name, role: approvedRole))
         case .offersUsed?: return .closed(.offersUsed)
-        case .pinUnreadable?: return .closed(.pinUnreadable)
+        // A phone by code never meets `pinMissing` (the connector approve does);
+        // it would read the same: no PIN to enrol under.
+        case .pinUnreadable?, .pinMissing?: return .closed(.pinUnreadable)
         case .timedOut?:
             // The PIN path may have paired a phone in the same window.
             if case .paired? = pin.lastClosed { break }
