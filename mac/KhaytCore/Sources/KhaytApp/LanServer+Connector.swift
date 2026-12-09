@@ -527,12 +527,23 @@ extension LanServer {
     /// The keys a device with the `price` grant sees; `cost` adds `cost` and
     /// `margin`. An ALLOW-list: a key the rule adds later is not passed on
     /// until somebody decides who may see it.
-    nonisolated static let priceKeys = ["currency", "qty", "unit", "total", "rounded", "basis"]
+    nonisolated static let priceKeys = ["currency", "qty", "unit", "total", "rounded", "basis", "tax"]
     nonisolated static let costKeys = ["cost", "margin"]
     /// Inside `cost` and `margin`, an allow-list too: the margin of the price
     /// (`pct`), on the cost (`pctOnCost`) and in money (`amount`).
     nonisolated static let costInnerKeys = ["unit", "total"]
     nonisolated static let marginKeys = ["pct", "pctOnCost", "amount"]
+    /// Inside `tax` (Orca #7): the shop's tax as its invoice charges it, so the
+    /// plugin can say "incl. VAT 15%" or "+ VAT 15%". `name` text, `percent`
+    /// every rate together, `included` only when there is a rate and the shop
+    /// prices tax-inclusive. Not a figure: the price is the same either way,
+    /// so the `price` grant sees it.
+    nonisolated static func taxOf(_ v: JSONValue?) -> JSONValue? {
+        guard case .object(let tax)? = v, case .string(let name)? = tax["name"],
+              case .number(let percent)? = tax["percent"], percent.isFinite, percent >= 0,
+              case .bool(let included)? = tax["included"] else { return nil }
+        return .object(["name": .string(name), "percent": .number(percent), "included": .bool(included && percent > 0)])
+    }
 
     /// `POST /api/connectors/price`: the shop's price for a sliced plate, from
     /// the plugin's slice facts, priced by the shared rule
@@ -579,7 +590,8 @@ extension LanServer {
             out["unpriced"] = why
             return out
         }
-        for key in priceKeys { if let v = priced[key] { out[key] = v } }
+        for key in priceKeys where key != "tax" { if let v = priced[key] { out[key] = v } }
+        if let tax = Self.taxOf(priced["tax"]) { out["tax"] = tax }
         // The step a price was rounded to says nothing of the cost, so the
         // `price` grant sees it; only with `rounded: true`, and only a
         // positive step.

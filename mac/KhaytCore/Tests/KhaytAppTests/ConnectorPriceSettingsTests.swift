@@ -30,23 +30,25 @@ struct ConnectorPriceSettingsTests {
         shop.connectorPricesDefaults.bool(forKey: LanConnectorPairing.pricesKey)
     }
 
-    /// Turki, Nov 30: prices in the plugin ship in v1.1; plugin v0.1.0 shows
-    /// none. Until then nothing turns them on, and a shop that turned them on
-    /// in an earlier beta hands no price to anything.
-    @Test("before v1.1 prices are off whatever is stored, the switch is a no-op, and the route reads off")
-    func pricesWaitForV11() async throws {
+    /// Turki, Dec 9 (Orca #7): v1.1 ships prices. Shipping is not switching
+    /// on: the switch still starts off and only the owner turns it on, and a
+    /// switch an earlier beta stored counts again.
+    @Test("v1.1 ships prices: an earlier beta's stored on counts again, and the switch works")
+    func pricesShipInV11() async throws {
         let (shop, _, _) = try await Self.shop()
         LanConnectorPairing.pricesForTests = false
         defer { LanConnectorPairing.pricesForTests = true }
-        #expect(!LanConnectorPairing.pricesShipped, "v1.1 ships prices; flip pricesShipped then, and this test with it")
+        #expect(LanConnectorPairing.pricesShipped, "v1.1 ships prices (Orca #7)")
+        #expect(LanConnectorPairing.pricesFeature)
         shop.connectorPricesDefaults.set(true, forKey: LanConnectorPairing.pricesKey)   // an earlier beta's "on"
         shop.refreshConnectorPrices()
-        #expect(!shop.connectorPricesOn, "a stored on is ignored")
-        shop.setConnectorPrices(true)
+        #expect(shop.connectorPricesOn, "a stored on counts again, as promised")
+        // The owner can turn it off again (the switch is the owner's alone:
+        // `switchIsTheOwners` below covers everyone else).
+        shop.lockNow()
+        #expect(await shop.signIn("OP-o", pin: "1111") == .ok)
+        shop.setConnectorPrices(false)
         #expect(!shop.connectorPricesOn)
-        #expect(!LanConnectorPairing.pricesFeature)
-        // What the app hands the server (`host.connectorPrices`), whatever the standard defaults hold.
-        #expect(!LanConnectorPairing.pricesOn, "the price route and /api/status answer off")
     }
 
     @Test("off unless the owner turns it on: the switch starts off and no slicer holds a grant")

@@ -184,12 +184,13 @@ final class LanConnectorPairing {
     nonisolated static let pricesKey = "connectorPrices"
     nonisolated static var pricesOn: Bool { pricesFeature && UserDefaults.standard.bool(forKey: pricesKey) }
 
-    /// Prices in the plugin's Khayt tab ship in v1.1 (Turki, Nov 30): plugin
-    /// v0.1.0 shows none. Until then the switch is hidden and OFF whatever is
-    /// stored — a shop that turned it on in an earlier beta hands no price to
-    /// a plugin that ignores it — and the price route answers as if off. The
-    /// code stays; this one line ships it (Dev Hub, Dec 1).
-    nonisolated static let pricesShipped = false
+    /// Prices in the plugin's Khayt tab SHIP (Orca #7, Turki, Dec 9; the
+    /// desktop's #3186 with it). Shipping is not switching on: "Show prices in
+    /// OrcaSlicer" stays OFF until the owner turns it on, and each paired
+    /// slicer prices nothing until the owner grants it price or cost (none by
+    /// default). A switch a shop turned on in an earlier beta counts again, as
+    /// it was promised. The one line that held prices back since Dec 1.
+    nonisolated static let pricesShipped = true
     /// Turned on by the price suites for their own runs.
     nonisolated(unsafe) static var pricesForTests = false
     nonisolated static var pricesFeature: Bool { pricesShipped || pricesForTests }

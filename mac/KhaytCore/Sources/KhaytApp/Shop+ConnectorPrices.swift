@@ -32,7 +32,7 @@ extension Shop {
     /// device: the route asks the switch on each request. Grants are kept, so
     /// turning it on again restores what each slicer was allowed.
     func setConnectorPrices(_ on: Bool) {
-        // Not before v1.1: nothing on screen calls this, and nothing may.
+        // The owner's alone; pricesFeature is the kill line it shipped behind.
         guard LanConnectorPairing.pricesFeature, permitted("security", "edit") else { return }
         connectorPricesDefaults.set(on, forKey: LanConnectorPairing.pricesKey)
         connectorPricesOn = on
