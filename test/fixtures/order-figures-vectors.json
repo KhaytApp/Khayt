@@ -1,0 +1,1567 @@
+{
+ "note": "Written by scripts/write-order-figures-vectors.js from lib. Do not edit by hand.",
+ "cases": [
+  {
+   "name": "legacy inclusive 15%: billed is the price, net and tax split out of it, half paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 115,
+     "paidAmount": 50,
+     "status": "completed"
+    },
+    {
+     "id": "B",
+     "price": 99.99,
+     "paidAmount": 0,
+     "status": "pending"
+    },
+    {
+     "id": "C",
+     "price": 1.005,
+     "status": "pending"
+    },
+    {
+     "id": "D",
+     "price": "230",
+     "paidAmount": "100.5",
+     "status": "pending"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 115,
+     "net": 100,
+     "tax": 15,
+     "owed": 65,
+     "due": 115,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "B": {
+     "billed": 99.99,
+     "net": 86.95,
+     "tax": 13.04,
+     "owed": 99.99,
+     "due": 99.99,
+     "earned": 86.95,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "C": {
+     "billed": 1.005,
+     "net": 0.87,
+     "tax": 0.14,
+     "owed": 1.005,
+     "due": 1.005,
+     "earned": 0.87,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "D": {
+     "billed": 230,
+     "net": 200,
+     "tax": 30,
+     "owed": 129.5,
+     "due": 230,
+     "earned": 200,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "exclusive 8.25%: billed and owed carry the tax on top",
+   "settings": {
+    "currency": "USD",
+    "tax": {
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "st",
+       "label": "Sales tax",
+       "percent": 8.25
+      }
+     ]
+    }
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 100,
+     "paidAmount": 0,
+     "status": "pending"
+    },
+    {
+     "id": "B",
+     "price": 100,
+     "paidAmount": 108.25,
+     "paidGross": true,
+     "paymentStatus": "paid",
+     "status": "completed"
+    },
+    {
+     "id": "C",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "status": "completed"
+    },
+    {
+     "id": "D",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "partial",
+     "status": "completed"
+    },
+    {
+     "id": "E",
+     "price": 100,
+     "paidAmount": 60,
+     "giftCardDiscount": 40,
+     "paymentStatus": "paid",
+     "status": "completed"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 108.25,
+     "net": 100,
+     "tax": 8.25,
+     "owed": 108.25,
+     "due": 108.25,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "B": {
+     "billed": 108.25,
+     "net": 100,
+     "tax": 8.25,
+     "owed": 0,
+     "due": 108.25,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "C": {
+     "billed": 108.25,
+     "net": 100,
+     "tax": 8.25,
+     "owed": 0,
+     "due": 100,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "D": {
+     "billed": 108.25,
+     "net": 100,
+     "tax": 8.25,
+     "owed": 8.25,
+     "due": 108.25,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "E": {
+     "billed": 108.25,
+     "net": 100,
+     "tax": 8.25,
+     "owed": 0,
+     "due": 100,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "several rates, compound, zero and broken rates",
+   "settings": {
+    "currency": "INR",
+    "tax": {
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "cgst",
+       "percent": 9
+      },
+      {
+       "id": "sgst",
+       "percent": 9
+      }
+     ]
+    }
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 1000,
+     "status": "pending"
+    },
+    {
+     "id": "B",
+     "price": 333.33,
+     "paidAmount": 10,
+     "status": "pending"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 1180,
+     "net": 1000,
+     "tax": 180,
+     "owed": 1180,
+     "due": 1180,
+     "earned": 1000,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "B": {
+     "billed": 393.33,
+     "net": 333.33,
+     "tax": 60,
+     "owed": 383.33,
+     "due": 393.33,
+     "earned": 333.33,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "compound inclusive, with a zero, a negative and a null rate dropped",
+   "settings": {
+    "currency": "CAD",
+    "tax": {
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "gst",
+       "percent": 5
+      },
+      {
+       "id": "pst",
+       "percent": 7,
+       "compound": true
+      },
+      {
+       "id": "z",
+       "percent": 0
+      },
+      {
+       "id": "bad",
+       "percent": -3
+      },
+      null
+     ]
+    }
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 117.6,
+     "status": "pending"
+    },
+    {
+     "id": "B",
+     "price": 0.07,
+     "status": "pending"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 117.6,
+     "net": 104.67,
+     "tax": 12.93,
+     "owed": 117.6,
+     "due": 117.6,
+     "earned": 104.67,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "B": {
+     "billed": 0.07,
+     "net": 0.06,
+     "tax": 0.01,
+     "owed": 0.07,
+     "due": 0.07,
+     "earned": 0.06,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "no tax at all",
+   "settings": {
+    "currency": "SAR"
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 50,
+     "paidAmount": 20,
+     "status": "pending"
+    },
+    {
+     "id": "B",
+     "price": -5,
+     "status": "pending"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 50,
+     "net": 50,
+     "tax": 0,
+     "owed": 30,
+     "due": 50,
+     "earned": 50,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "B": {
+     "billed": -5,
+     "net": -5,
+     "tax": 0,
+     "owed": 0,
+     "due": -5,
+     "earned": 0,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "a stamped job reads its invoice's tax, not today's; a malformed stamp falls back",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 10
+      }
+     ]
+    }
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 1150,
+     "invoiceTax": {
+      "mode": "inclusive",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 15
+       }
+      ],
+      "vatNumber": "300000000000003",
+      "seller": {
+       "bizEn": "Shop"
+      },
+      "name": "VAT",
+      "registration": "VAT No."
+     },
+     "paidAmount": 0,
+     "status": "completed"
+    },
+    {
+     "id": "B",
+     "price": 1000,
+     "invoiceTax": {
+      "mode": "exclusive",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 15
+       }
+      ],
+      "vatNumber": "300000000000003",
+      "seller": {
+       "bizEn": "Shop"
+      },
+      "name": "VAT",
+      "registration": "VAT No."
+     },
+     "paidAmount": 1000,
+     "status": "completed"
+    },
+    {
+     "id": "C",
+     "price": 1000,
+     "invoiceTax": {
+      "mode": "sideways",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 15
+       }
+      ],
+      "vatNumber": "300000000000003",
+      "seller": {
+       "bizEn": "Shop"
+      },
+      "name": "VAT",
+      "registration": "VAT No."
+     },
+     "status": "completed"
+    },
+    {
+     "id": "D",
+     "price": 1000,
+     "invoiceTax": {
+      "mode": "inclusive",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 150
+       }
+      ],
+      "vatNumber": "300000000000003",
+      "seller": {
+       "bizEn": "Shop"
+      },
+      "name": "VAT",
+      "registration": "VAT No."
+     },
+     "status": "completed"
+    },
+    {
+     "id": "E",
+     "price": 1000,
+     "invoiceTax": {
+      "mode": "inclusive",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 15
+       }
+      ],
+      "vatNumber": "300000000000003",
+      "seller": "x",
+      "name": "VAT",
+      "registration": "VAT No."
+     },
+     "status": "completed"
+    },
+    {
+     "id": "F",
+     "price": 1000,
+     "invoiceTax": {
+      "mode": "inclusive",
+      "rates": [
+       {
+        "id": "vat",
+        "label": "VAT",
+        "percent": 0
+       }
+      ],
+      "vatNumber": "300000000000003",
+      "seller": {
+       "bizEn": "Shop"
+      },
+      "name": "VAT",
+      "registration": "VAT No."
+     },
+     "status": "completed"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 1150,
+     "net": 1000,
+     "tax": 150,
+     "owed": 1150,
+     "due": 1150,
+     "earned": 1000,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "B": {
+     "billed": 1150,
+     "net": 1000,
+     "tax": 150,
+     "owed": 150,
+     "due": 1150,
+     "earned": 1000,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "C": {
+     "billed": 1100,
+     "net": 1000,
+     "tax": 100,
+     "owed": 1100,
+     "due": 1100,
+     "earned": 1000,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "D": {
+     "billed": 1100,
+     "net": 1000,
+     "tax": 100,
+     "owed": 1100,
+     "due": 1100,
+     "earned": 1000,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "E": {
+     "billed": 1100,
+     "net": 1000,
+     "tax": 100,
+     "owed": 1100,
+     "due": 1100,
+     "earned": 1000,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "F": {
+     "billed": 1000,
+     "net": 1000,
+     "tax": 0,
+     "owed": 1000,
+     "due": 1000,
+     "earned": 1000,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "credited jobs: an older note scaled up, a stamped note exact, credited in full, a credit above the price",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 10
+      }
+     ]
+    }
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 100,
+     "creditNotes": [
+      {
+       "amount": 50
+      }
+     ],
+     "status": "completed"
+    },
+    {
+     "id": "B",
+     "price": 1742.37,
+     "creditNotes": [
+      {
+       "amount": 17.83,
+       "vat": {
+        "net": 17.83,
+        "vat": 2.68,
+        "total": 20.51,
+        "percent": 15,
+        "mode": "exclusive"
+       }
+      }
+     ],
+     "status": "completed"
+    },
+    {
+     "id": "C",
+     "price": 100,
+     "creditNotes": [
+      {
+       "amount": 100,
+       "vat": {
+        "net": 100,
+        "vat": 10,
+        "total": 110,
+        "percent": 10,
+        "mode": "exclusive"
+       }
+      }
+     ],
+     "status": "completed"
+    },
+    {
+     "id": "D",
+     "price": 100,
+     "creditNotes": [
+      {
+       "amount": 60
+      },
+      {
+       "amount": "50"
+      }
+     ],
+     "status": "completed"
+    },
+    {
+     "id": "E",
+     "price": 100,
+     "creditNotes": [
+      {
+       "amount": 40,
+       "vat": {
+        "net": 40,
+        "vat": 5,
+        "total": 46,
+        "percent": 10,
+        "mode": "exclusive"
+       }
+      }
+     ],
+     "status": "completed"
+    },
+    {
+     "id": "F",
+     "price": 100,
+     "creditNotes": [
+      {
+       "amount": 30
+      }
+     ],
+     "creditedAt": "2026-12-01T00:00:00.000Z",
+     "status": "completed"
+    },
+    {
+     "id": "G",
+     "price": 100,
+     "creditNotes": null,
+     "status": "completed"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 110,
+     "net": 100,
+     "tax": 10,
+     "owed": 55,
+     "due": 110,
+     "earned": 50,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "B": {
+     "billed": 1916.61,
+     "net": 1742.37,
+     "tax": 174.24,
+     "owed": 1896.1,
+     "due": 1916.61,
+     "earned": 1724.54,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "C": {
+     "billed": 110,
+     "net": 100,
+     "tax": 10,
+     "owed": 0,
+     "due": 110,
+     "earned": 0,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "D": {
+     "billed": 110,
+     "net": 100,
+     "tax": 10,
+     "owed": 0,
+     "due": 110,
+     "earned": 0,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "E": {
+     "billed": 110,
+     "net": 100,
+     "tax": 10,
+     "owed": 66,
+     "due": 110,
+     "earned": 60,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "F": {
+     "billed": 110,
+     "net": 100,
+     "tax": 10,
+     "owed": 0,
+     "due": 110,
+     "earned": 70,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "G": {
+     "billed": 110,
+     "net": 100,
+     "tax": 10,
+     "owed": 110,
+     "due": 110,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "in a customer's currency: the frozen rate, a missing rate, a client's currency, a yen sub-unit, a dinar sub-unit",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15,
+    "exchangeRates": {
+     "USD": 3.75
+    }
+   },
+   "clients": [
+    {
+     "id": "C1",
+     "currency": "USD"
+    },
+    {
+     "id": "C2",
+     "currency": "JPY"
+    },
+    {
+     "id": "C3",
+     "currency": "KWD"
+    }
+   ],
+   "orders": [
+    {
+     "id": "A",
+     "price": 100,
+     "currency": "USD",
+     "fxRate": 3.75,
+     "paidAmount": 0,
+     "status": "pending"
+    },
+    {
+     "id": "B",
+     "price": 100,
+     "clientId": "C1",
+     "paidAmount": 50,
+     "status": "pending"
+    },
+    {
+     "id": "C",
+     "price": 1000.4,
+     "clientId": "C2",
+     "paidAmount": 1000,
+     "status": "pending"
+    },
+    {
+     "id": "D",
+     "price": 1000.6,
+     "clientId": "C2",
+     "paidAmount": 1000,
+     "status": "pending"
+    },
+    {
+     "id": "E",
+     "price": 10.0046,
+     "clientId": "C3",
+     "paidAmount": 10,
+     "status": "pending"
+    },
+    {
+     "id": "F",
+     "price": 10.0044,
+     "clientId": "C3",
+     "paidAmount": 10,
+     "status": "pending"
+    },
+    {
+     "id": "G",
+     "price": 100,
+     "currency": "EUR",
+     "fxRate": "x",
+     "status": "pending"
+    },
+    {
+     "id": "H",
+     "price": 100,
+     "currency": "EUR",
+     "fxRate": -4,
+     "status": "pending"
+    },
+    {
+     "id": "I",
+     "price": 0.004,
+     "status": "pending"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 3.75
+    },
+    "B": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 50,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "C": {
+     "billed": 1000.4,
+     "net": 869.91,
+     "tax": 130.49,
+     "owed": 0,
+     "due": 1000.4,
+     "earned": 869.91,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "D": {
+     "billed": 1000.6,
+     "net": 870.09,
+     "tax": 130.51,
+     "owed": 0.6000000000000227,
+     "due": 1000.6,
+     "earned": 870.09,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "E": {
+     "billed": 10.0046,
+     "net": 8.7,
+     "tax": 1.3,
+     "owed": 0.0045999999999999375,
+     "due": 10.0046,
+     "earned": 8.7,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "F": {
+     "billed": 10.0044,
+     "net": 8.7,
+     "tax": 1.3,
+     "owed": 0.004400000000000404,
+     "due": 10.0044,
+     "earned": 8.7,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "G": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "H": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "I": {
+     "billed": 0.004,
+     "net": 0,
+     "tax": 0,
+     "owed": 0,
+     "due": 0.004,
+     "earned": 0,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "nothing owed: a quote, cancelled, voided, a split parent, not business",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "Q",
+     "price": 100,
+     "status": "quote"
+    },
+    {
+     "id": "X",
+     "price": 100,
+     "status": "cancelled"
+    },
+    {
+     "id": "V",
+     "price": 100,
+     "voidedAt": "2026-12-01T00:00:00.000Z",
+     "paidAmount": 20,
+     "status": "completed"
+    },
+    {
+     "id": "S",
+     "price": 100,
+     "status": "split",
+     "splitInto": [
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "id": "S1",
+     "price": 50,
+     "status": "pending",
+     "parentId": "S"
+    },
+    {
+     "id": "S0",
+     "price": 100,
+     "status": "split",
+     "splitInto": []
+    },
+    {
+     "id": "N",
+     "price": 100,
+     "nonBusiness": true,
+     "status": "pending"
+    },
+    {
+     "id": "P",
+     "price": 100,
+     "paidAmount": 250,
+     "status": "completed"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "Q": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "X": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "V": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "S": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "S1": {
+     "billed": 50,
+     "net": 43.48,
+     "tax": 6.52,
+     "owed": 50,
+     "due": 50,
+     "earned": 43.48,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "S0": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "N": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "P": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "money carried from a voided invoice: counts, capped, wrong currency, its source missing or not voided, from overpaid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "OLD",
+     "price": 100,
+     "paidAmount": 100,
+     "voidedAt": "2026-12-01T00:00:00.000Z",
+     "currency": "SAR",
+     "status": "completed"
+    },
+    {
+     "id": "KEPT",
+     "price": 50,
+     "paidAmount": 50,
+     "overpaid": {
+      "receipts": [
+       {
+        "key": "k",
+        "amount": 20
+       }
+      ]
+     },
+     "currency": "SAR",
+     "status": "completed"
+    },
+    {
+     "id": "NEW",
+     "price": 115,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "OLD",
+      "amount": 40,
+      "currency": "SAR",
+      "at": "2026-12-02",
+      "id": "c1"
+     },
+     "status": "pending"
+    },
+    {
+     "id": "CAP",
+     "price": 30,
+     "paidAmount": 10,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "OLD",
+      "amount": 40,
+      "currency": "SAR",
+      "at": "2026-12-03",
+      "id": "c2"
+     },
+     "status": "pending"
+    },
+    {
+     "id": "CUR",
+     "price": 100,
+     "currency": "USD",
+     "fxRate": 3.75,
+     "carriedFrom": {
+      "jobId": "OLD",
+      "amount": 40,
+      "currency": "SAR",
+      "id": "c3"
+     },
+     "status": "pending"
+    },
+    {
+     "id": "MISS",
+     "price": 100,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "GONE",
+      "amount": 40,
+      "currency": "SAR",
+      "id": "c4"
+     },
+     "status": "pending"
+    },
+    {
+     "id": "LIVE",
+     "price": 100,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "KEPT",
+      "amount": 10,
+      "currency": "SAR",
+      "id": "c5"
+     },
+     "status": "pending"
+    },
+    {
+     "id": "OVER",
+     "price": 100,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "KEPT",
+      "amount": 10,
+      "currency": "SAR",
+      "id": "c6",
+      "sourceKind": "overpaid"
+     },
+     "status": "pending"
+    },
+    {
+     "id": "QQ",
+     "price": 100,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "OLD",
+      "amount": 40,
+      "currency": "SAR",
+      "id": "c7"
+     },
+     "status": "quote"
+    },
+    {
+     "id": "NOCUR",
+     "price": 100,
+     "carriedFrom": {
+      "jobId": "OLD",
+      "amount": 40,
+      "id": "c8"
+     },
+     "status": "pending"
+    },
+    {
+     "id": "EXC",
+     "price": 100,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "OLD",
+      "amount": 40,
+      "currency": "SAR",
+      "id": "c9"
+     },
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "status": "completed"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "OLD": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "KEPT": {
+     "billed": 50,
+     "net": 43.48,
+     "tax": 6.52,
+     "owed": 0,
+     "due": 50,
+     "earned": 43.48,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "NEW": {
+     "billed": 115,
+     "net": 100,
+     "tax": 15,
+     "owed": 75,
+     "due": 115,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "CAP": {
+     "billed": 30,
+     "net": 26.09,
+     "tax": 3.91,
+     "owed": 0,
+     "due": 30,
+     "earned": 26.09,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "CUR": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 3.75
+    },
+    "MISS": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "LIVE": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "OVER": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 90,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "QQ": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "NOCUR": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 100,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "EXC": {
+     "billed": 100,
+     "net": 86.96,
+     "tax": 13.04,
+     "owed": 0,
+     "due": 100,
+     "earned": 86.96,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "the same carries read without the book (the Mac's default empty book): none counts",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "clients": [],
+   "orders": [],
+   "rows": [
+    {
+     "id": "NEW",
+     "price": 115,
+     "currency": "SAR",
+     "carriedFrom": {
+      "jobId": "OLD",
+      "amount": 40,
+      "currency": "SAR",
+      "id": "c1"
+     },
+     "status": "pending"
+    }
+   ],
+   "expect": {
+    "NEW": {
+     "billed": 115,
+     "net": 100,
+     "tax": 15,
+     "owed": 115,
+     "due": 115,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "cost: parts, components, overhead, labour and packaging, negatives ignored, text read as numbers",
+   "settings": {
+    "currency": "SAR"
+   },
+   "clients": [],
+   "orders": [
+    {
+     "id": "A",
+     "price": 100,
+     "parts": [
+      {
+       "baseCost": 10
+      },
+      {
+       "baseCost": "5.5"
+      },
+      {
+       "baseCost": -3
+      },
+      null,
+      {}
+     ],
+     "componentsCost": 4,
+     "overheadCost": 6,
+     "labourCost": 7,
+     "packagingCost": 1,
+     "status": "pending"
+    },
+    {
+     "id": "B",
+     "price": 100,
+     "parts": "x",
+     "componentsCost": -4,
+     "overheadCost": "2",
+     "status": "pending"
+    },
+    {
+     "id": "C",
+     "price": 100,
+     "status": "pending"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "A": {
+     "billed": 100,
+     "net": 100,
+     "tax": 0,
+     "owed": 100,
+     "due": 100,
+     "earned": 100,
+     "cost": 33.5,
+     "costWithoutOverhead": 27.5,
+     "fx": 1
+    },
+    "B": {
+     "billed": 100,
+     "net": 100,
+     "tax": 0,
+     "owed": 100,
+     "due": 100,
+     "earned": 100,
+     "cost": 2,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "C": {
+     "billed": 100,
+     "net": 100,
+     "tax": 0,
+     "owed": 100,
+     "due": 100,
+     "earned": 100,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  },
+  {
+   "name": "rows the figures skip or overwrite: no id, null, a duplicate id (the later wins), a number id",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "clients": [],
+   "orders": [
+    null,
+    {
+     "price": 5
+    },
+    {
+     "id": "",
+     "price": 5
+    },
+    {
+     "id": 0,
+     "price": 5
+    },
+    {
+     "id": "A",
+     "price": 10,
+     "status": "pending"
+    },
+    {
+     "id": "A",
+     "price": 20,
+     "status": "pending"
+    },
+    {
+     "id": 7,
+     "price": 30,
+     "status": "pending"
+    }
+   ],
+   "rows": null,
+   "expect": {
+    "7": {
+     "billed": 30,
+     "net": 26.09,
+     "tax": 3.91,
+     "owed": 30,
+     "due": 30,
+     "earned": 26.09,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    },
+    "A": {
+     "billed": 20,
+     "net": 17.39,
+     "tax": 2.61,
+     "owed": 20,
+     "due": 20,
+     "earned": 17.39,
+     "cost": 0,
+     "costWithoutOverhead": 0,
+     "fx": 1
+    }
+   }
+  }
+ ]
+}

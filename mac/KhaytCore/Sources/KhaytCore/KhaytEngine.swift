@@ -14249,41 +14249,9 @@ public actor KhaytEngine {
     /// 100 USD job on a riyal shop read "Owed 375.00 USD".
     public func orderFigures(_ orders: [JSONValue], settings: [String: JSONValue],
                              clients: [JSONValue], orders book: [JSONValue] = []) throws -> [String: OrderFigures] {
-        try runtime.call2("""
-            (function (rows, ctx) {
-              var M = KhaytOrderMoney, T = KhaytTax;
-              var profile = T.profileFromSettings(ctx.settings || {});
-              var out = {};
-              for (var i = 0; i < rows.length; i++) {
-                var o = rows[i];
-                if (!o || !o.id) continue;
-                // The job's own tax: its invoice's stamp (#3120), else the
-                // shop's — the profile `billed` (orderGrossRaw) already reads.
-                var own = typeof T.profileForOrder === 'function' ? T.profileForOrder(o, ctx.settings || {}) : profile;
-                var split = T.computeTax(+o.price || 0, own);
-                var kept = Math.max(0, (+o.price || 0) - M.orderCreditedRaw(o));
-                out[o.id] = {
-                  billed: M.orderGrossRaw(o, ctx), net: split.subtotal,
-                  tax: split.taxTotal, owed: M.orderOwedRaw(o, ctx), due: M.orderDueRaw(o, ctx),
-                  earned: T.netOfTax(kept, own),
-                  // The job's cost, SHOP currency: the shared jobCost once it
-                  // is in lib (#2581), else the same sum of what a job holds
-                  // today (parts' baseCost, components, overhead).
-                  cost: M.jobCost ? M.jobCost(o) : (Array.isArray(o.parts) ? o.parts : [])
-                          .reduce(function (s, p) { return s + Math.max(0, +(p && p.baseCost) || 0); }, 0)
-                        + Math.max(0, +o.componentsCost || 0) + Math.max(0, +o.overheadCost || 0),
-                  // What the ledger measures the margin against: the same cost
-                  // without the job's overhead, as the desktop's Orders Log.
-                  costWithoutOverhead: M.jobCost ? M.jobCost(o, { overhead: false }) : null,
-                  // The price is the JOB's currency: its frozen rate to the shop's.
-                  fx: (+o.fxRate > 0) ? +o.fxRate : 1,
-                };
-              }
-              return out;
-            })(ARG0, {settings: ARG1, clients: ARG2, orders: ARG3})
-            """,
-                          [.array(orders), .object(ruleSettings(settings)), .array(clients), .array(book)],
-                          as: [String: OrderFigures].self)
+        // Native since #3134 (`OrderFiguresRule`, held to test/fixtures/order-figures-vectors.json):
+        // the same composition of lib/order-money.js, lib/tax.js and the carry the inline script ran.
+        try OrderFiguresRule.figures(orders, settings: settings, clients: clients, book: book)
     }
 
     /// What a payment against this order can be, by `KhaytOrderPayment.cashDue`.
