@@ -411,6 +411,10 @@ let subscriptions  = []; // retainer / subscription plans (recurring revenue)
 let auditLog       = []; // append-only team activity log (who did what, when)
 let printFiles     = []; // 3.1: standalone print-file library (STL/3MF/gcode + previews)
 let filamentDryLog = []; // 3.2 (Bed Ready): filament drying/storage tracker
+// The stock ledger (item 14): CARRIED, NOT READ. Nothing here looks inside;
+// they are kept so a save from this window never drops another device's records.
+let stockMoves      = [];
+let stockSuperseded = [];
 
 /* ---------- Lazy id→record indexes ----------
  * O(1) lookups instead of a linear `.find` scan — the difference that keeps lookups fast at
@@ -543,7 +547,7 @@ function collectStoreCollections() {
     suppliers, purchaseOrders, testPrints, locations, operators, waitingList,
     waitingListHistory, timeEntries, shiftLogs, giftCards, slicerProfiles, envLogs,
     tombstones, machMaintTasks, loyaltyLedger, subscriptions, auditLog, printFiles,
-    filamentDryLog,
+    filamentDryLog, stockMoves, stockSuperseded,
   };
 }
 
@@ -685,6 +689,8 @@ function replaceStoreFromSnapshot(store) {
   auditLog = [];
   printFiles = [];
   filamentDryLog = [];
+  stockMoves = [];
+  stockSuperseded = [];
   settings = defaultSettings();
   applyStoreFromSnapshot(store);
   /* RESEED THE CHANGE INDEX, or the restore deletes the difference everywhere.
@@ -763,6 +769,8 @@ function applyStoreFromSnapshot(store) {
   if (store.auditLog)            auditLog            = store.auditLog.filter(isObj);
   if (store.printFiles)          printFiles          = store.printFiles.filter(isValidRecord);
   if (store.filamentDryLog)      filamentDryLog      = store.filamentDryLog.filter(isValidRecord);
+  if (store.stockMoves)          stockMoves          = store.stockMoves.filter(isObj);
+  if (store.stockSuperseded)     stockSuperseded     = store.stockSuperseded.filter(isObj);
   if (store.settings) {
     const saved = sanitiseForAssign(store.settings);
     // A book from before the default changed never stored enableZatca and was ON: it stays on.

@@ -31,7 +31,7 @@ test('the append-only list is the one the renderer has always used', () => {
   // overwritten by a merge, on both apps at once.
   assert.deepEqual([...inbox.APPEND_ONLY].sort(), [
     '_auditLog', 'auditLog', 'envLogs', 'loyaltyLedger',
-    'machMaintLog', 'shiftLogs', 'timeEntries', 'wasteLog',
+    'machMaintLog', 'shiftLogs', 'stockMoves', 'stockSuperseded', 'timeEntries', 'wasteLog',
   ]);
 });
 

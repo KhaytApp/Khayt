@@ -14105,7 +14105,11 @@ public actor KhaytEngine {
             (function (base, payloads) {
               var applied = 0, skipped = 0, removed = 0, conflicts = [];
               for (var i = 0; i < payloads.length; i++) {
-                var r = KhaytSync.applyDeltas(base, payloads[i], { appendOnly: [] }) || {};
+                // The stock ledger is append-only (Phase 0.2): a record already here is never replaced
+                // by one with the same id, whatever its rev. The phone route's stale check skips the
+                // ledger, so this is its only guard.
+                var r = KhaytSync.applyDeltas(base, payloads[i],
+                  { appendOnly: (KhaytSync.NEVER_DELETED || ['stockMoves', 'stockSuperseded']).slice() }) || {};
                 applied += r.applied || 0;
                 skipped += r.skipped || 0;
                 removed += r.removed || 0;
