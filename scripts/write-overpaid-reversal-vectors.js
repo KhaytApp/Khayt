@@ -88,7 +88,11 @@ function run(s) {
   if (owedBack !== s.owedBack) throw new Error(s.name + ': owed back ' + owedBack);
   const revs = P.overpaidReversals(job);
   if (revs.length !== 1 || revs[0].why !== s.why || revs[0].at !== '2026-12-08') throw new Error(s.name + ': reversals ' + JSON.stringify(revs));
-  return { name: s.name, paidAfter: job.paidAmount, overpaid: job.overpaid, owedBack, reversals: revs, journalOverpaidRows: rows, cashFlow: flow(job) };
+  // The job's payment log and paid day travel with the story (#3181: cash flow reads the log), so
+  // another app rebuilds exactly the job these months were read from.
+  return { name: s.name, paidAfter: job.paidAmount, paidAt: job.paidAt === undefined ? null : job.paidAt,
+    paymentLog: job.paymentLog === undefined ? null : job.paymentLog,
+    overpaid: job.overpaid, owedBack, reversals: revs, journalOverpaidRows: rows, cashFlow: flow(job) };
 }
 
 // #3171 review 1: two EQUAL corrections of one receipt on one day are two reversals (the key holds the

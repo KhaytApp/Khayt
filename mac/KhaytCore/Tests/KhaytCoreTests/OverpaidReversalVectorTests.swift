@@ -101,6 +101,9 @@ struct OverpaidReversalVectorTests {
             job["overpaid"] = s["overpaid"]
             job["paidAmount"] = s["paidAfter"]
             if name.hasPrefix("shrunk") { job["price"] = .number(1100); job["paidAt"] = .string("2026-12-08") }
+            // The job these months were read from (#3181): its payment log and paid day, as lib left them.
+            if let log = s["paymentLog"], log != .null { job["paymentLog"] = log }
+            if let at = s["paidAt"] { job["paidAt"] = at == .null ? nil : at }
             #expect(try await macCashFlow(engine, .object(job)) == Self.months(s["cashFlow"]), Comment(rawValue: name))
             // What is still kept reads as before, through the Mac's own reader.
             let kept = CashFlow.overpaidReceipts(job).reduce(0) { $0 + JSSemantics.number($1["amount"]) }

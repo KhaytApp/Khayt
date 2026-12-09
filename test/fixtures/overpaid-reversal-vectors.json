@@ -4,6 +4,14 @@
     {
       "name": "taken_back: the sheet lowered to 1000 on 2026-12-08; the 150 is reversed in December, November keeps its receipt",
       "paidAfter": 1000,
+      "paidAt": "2026-11-05",
+      "paymentLog": [
+        {
+          "at": "2026-11-05",
+          "amount": 1000,
+          "method": "cash"
+        }
+      ],
       "overpaid": {
         "receipts": [
           {
@@ -82,6 +90,20 @@
     {
       "name": "cleared: Clear payment on 2026-12-08; the 150 is reversed in December (the payment itself is phase 2)",
       "paidAfter": 0,
+      "paidAt": null,
+      "paymentLog": [
+        {
+          "at": "2026-11-05",
+          "amount": 1000,
+          "method": "cash"
+        },
+        {
+          "at": "2026-12-08",
+          "amount": -1000,
+          "method": null,
+          "why": "cleared"
+        }
+      ],
       "overpaid": {
         "receipts": [
           {
@@ -160,6 +182,19 @@
     {
       "name": "shrunk: price raised to 1100, the sheet saves 1150 on 2026-12-08; 100 of the 150 now pays the raise, 50 stays owed back",
       "paidAfter": 1100,
+      "paidAt": "2026-12-08",
+      "paymentLog": [
+        {
+          "at": "2026-11-05",
+          "amount": 1000,
+          "method": "cash"
+        },
+        {
+          "at": "2026-12-08",
+          "amount": 100,
+          "method": "cash"
+        }
+      ],
       "overpaid": {
         "receipts": [
           {
@@ -238,6 +273,14 @@
     {
       "name": "the same reversal written twice (two devices, one correction) counts once",
       "paidAfter": 1000,
+      "paidAt": "2026-11-05",
+      "paymentLog": [
+        {
+          "at": "2026-11-05",
+          "amount": 1000,
+          "method": "cash"
+        }
+      ],
       "overpaid": {
         "receipts": [
           {
