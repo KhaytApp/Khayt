@@ -1370,13 +1370,20 @@ function openPaymentModal(orderId) {
   // The box is what the customer paid IN ALL: the job's paid plus what is kept as owed back (every
   // overpaid receipt, the portal's too), so a plain re-save keeps it and only lowering takes it back
   // (lib/order-payment.js recordPayment, the keep-excess rule).
-  const keptBack = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidIn) ? KhaytOrderPayment.overpaidIn(order) : 0;
+  // Kept money STILL HELD: received above the bill, less what was refunded of it (the box never counts
+  // money already handed back, or a save would read the refund as a take-back).
+  const keptBack = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidIn)
+    ? Math.max(0, KhaytOrderPayment.overpaidIn(order) - (KhaytOrderPayment.overpaidRefunded ? KhaytOrderPayment.overpaidRefunded(order) : 0)) : 0;
   // The part of it this sheet kept itself (`manual:`): only that is taken back by lowering the figure.
   const keptMine = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidReceipts)
     ? KhaytOrderPayment.overpaidReceipts(order).filter((r) => String(r.key || '').startsWith('manual:'))
       .reduce((sum, r) => sum + (+r.amount || 0), 0) : 0;
-  if (keptBack > 0 && +order.paidAmount > 0) {
-    draft.paidAmount = Math.round((+order.paidAmount + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+  // What was HELD when the sheet opened (paid + kept still held): lib reads the save by its
+  // change from this (recordPayment `opening`, the delta rule), so an untouched save changes nothing.
+  const opening = Math.round(((+order.paidAmount || 0) + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+  if (keptBack > 0) {
+    // A first payment's box starts at what is owed now; kept money is added to whatever the box starts at.
+    draft.paidAmount = Math.round(((+order.paidAmount > 0 ? +order.paidAmount : draft.paidAmount) + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
   }
 
   const methodOptions = ['cash','mada','transfer','stcpay','applepay','visa','other']
@@ -1553,6 +1560,7 @@ function openPaymentModal(orderId) {
         paidAt: draft.paidAt,
         // One key per sheet AND figure: the same figure saved twice keeps once; another figure is its own.
         key: `${sheetKey}:${draft.paidAmount}`,
+        opening,
         // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
         // less what a carry covers. The sheet's second button asks to keep the rest as owed back
         // (keepExcessAsOwedBack, Dec 7); this app keeps overpaid money (overpaidWrites).
