@@ -2078,3 +2078,6 @@
 "paylink.removed" = "Kaldırıldı.";
 "paylink.remove" = "Kaldır";
 "paylink.save" = "Kaydet";
+
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "Bir değişiklik Mac'e tek seferde gönderilemeyecek kadar büyük (1 MB üstü). Bu telefonda kalır; küçültün ya da Mac'te yapın.";

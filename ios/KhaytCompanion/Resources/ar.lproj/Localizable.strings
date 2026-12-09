@@ -2078,3 +2078,6 @@
 "paylink.removed" = "تمت الإزالة.";
 "paylink.remove" = "إزالة";
 "paylink.save" = "حفظ";
+
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "أحد التغييرات أكبر من أن يُرسل إلى الماك دفعة واحدة (أكثر من 1 ميغابايت). يبقى على هذا الهاتف؛ صغّره أو أجرِه على الماك.";

@@ -1173,7 +1173,7 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     private func sendPendingChanges(staleRound: Int, holder: UUID?, strict: Bool,
-                                    withholding: Set<String> = []) async throws -> Int? {
+                                    withholding: Set<String> = [], batch: Int = 0) async throws -> Int? {
         guard let book, let reader else { return nil }
         // Listening from here, nested: a send inside another (a round that
         // sends again) sees what the outer one heard, and hands back what it
@@ -1203,6 +1203,23 @@ final class KhaytAPIClient: ObservableObject {
         let (outbox, measured, baseRevs) = pending
 
         let body = try JSONEncoder().encode(JSONValue.object(Self.deltaBody(outbox, baseRevs: baseRevs)))
+        // ── IN BATCHES THE MAC TAKES (security review, Dec 9) ──────────────
+        // The Mac refuses a body over 1 MB (LanServer), so a long offline
+        // session sent whole was refused every round and never went. What
+        // does not fit under `deltaBodyLimit` is held back this round and
+        // sent next, batch after batch, until the outbox is empty. A strict
+        // send (a void, a credit note) is one change and never split.
+        if body.count > Self.deltaBodyLimit, !strict, batch < Self.batchesCap {
+            let overflow = Self.overflowKeys(outbox, baseRevs: baseRevs, limit: Self.deltaBodyLimit)
+            if !overflow.isEmpty {
+                guard let sent = try await sendPendingChanges(staleRound: staleRound, holder: holder, strict: strict,
+                                                              withholding: withholding.union(overflow),
+                                                              batch: batch + 1) else { return nil }
+                let rest = try await sendPendingChanges(staleRound: staleRound, holder: holder, strict: strict,
+                                                        withholding: withholding, batch: batch + 1)
+                return sent + (rest ?? 0)
+            }
+        }
         let (data, response) = try await request(path: "/api/store/deltas", method: "POST",
                                                  body: body, requiresPin: true)
         guard let http = response as? HTTPURLResponse else {
@@ -1235,6 +1252,11 @@ final class KhaytAPIClient: ObservableObject {
             if strict { throw ChangedOnMac() }
             return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
                                          round: staleRound, holder: holder)
+        }
+        // One change alone over what the Mac takes: said plainly, kept here.
+        if http.statusCode == 413 {
+            await refreshPendingCount()
+            throw KhaytAPIError.server(L10n.tr("sync.too_big"))
         }
         guard (200...299).contains(http.statusCode) else {
             // The Mac says this phone's role cannot write the book: said, not
@@ -1335,6 +1357,41 @@ final class KhaytAPIClient: ObservableObject {
         try book.markSynced(measured, keepingNotesOf: withholding)
         await refreshPendingCount()
         return outbox.count
+    }
+
+    /// The most one `POST /api/store/deltas` carries: under the Mac's 1 MB
+    /// body cap (`LanServer` 413), with room for the headers and the bases.
+    nonisolated static let deltaBodyLimit = 900_000
+    /// Batches one send makes before it stops: each takes at least one
+    /// change, so this only bounds a book of thousands of huge records.
+    nonisolated static let batchesCap = 200
+
+    /// The changes held back so the rest of the outbox fits in `limit` bytes:
+    /// the deltas then the deletions, in the outbox's order, until one would
+    /// not fit; every one after it waits for the next batch. At least one
+    /// change always goes, so a send always moves (one change over the limit
+    /// alone is sent, and the Mac's 413 is said).
+    nonisolated static func overflowKeys(_ outbox: KhaytEngine.Outbox, baseRevs: [String: Double], limit: Int) -> Set<String> {
+        let enc = JSONEncoder()
+        let empty = KhaytEngine.Outbox(deltas: [], tombstones: [], cursor: outbox.cursor, settingsDiffer: outbox.settingsDiffer)
+        var size = (try? enc.encode(JSONValue.object(deltaBody(empty, baseRevs: [:]))).count) ?? 0
+        func key(_ v: JSONValue, record: Bool) -> String? {
+            guard case .object(let d) = v, case .string(let c)? = d["collection"] else { return nil }
+            if record, case .object(let r)? = d["record"], case .string(let id)? = r["id"] { return c + "/" + id }
+            if !record, case .string(let id)? = d["id"] { return c + "/" + id }
+            return nil
+        }
+        var over = Set<String>()
+        var took = 0
+        let items = outbox.deltas.map { ($0, true) } + outbox.tombstones.map { ($0, false) }
+        for (item, isRecord) in items {
+            guard let k = key(item, record: isRecord) else { continue }
+            // Its JSON, a comma, and its base rev beside it.
+            let n = ((try? enc.encode(item).count) ?? 0) + 64
+            if !over.isEmpty || (took > 0 && size + n > limit) { over.insert(k); continue }
+            size += n; took += 1
+        }
+        return over
     }
 
     /// The body of `POST /api/store/deltas`: the outbox with its bases, and
