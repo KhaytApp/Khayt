@@ -1,0 +1,1 @@
+- Fixed: Saving a lower payment on a job with a payment plan could take money off below what the plan's recorded instalments say was paid, when part of the money had been kept as owed back. It is now refused, as a lower figure always was.
