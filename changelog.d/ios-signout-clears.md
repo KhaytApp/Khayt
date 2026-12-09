@@ -1,0 +1,1 @@
+- iPhone: Sign out also forgets the pictures kept in memory and the MakerRun link.
