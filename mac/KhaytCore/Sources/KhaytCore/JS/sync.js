@@ -977,7 +977,9 @@
     // deleted, and the next save persisted the resurrection.
     const localTombs = new Map();
     for (const t of (Array.isArray(snapshot.tombstones) ? snapshot.tombstones : [])) {
-      if (t && t.collection && t.id) localTombs.set(t.collection + ':' + t.id, t);
+      // A ledger record is never deleted (NEVER_DELETED, Phase 0.2): a tombstone for one, whatever
+      // wrote it, refuses nothing, or a re-add of the record would be turned away for ever.
+      if (t && t.collection && t.id && !NEVER_DELETED.includes(t.collection)) localTombs.set(t.collection + ':' + t.id, t);
     }
 
     /* WHERE A RECORD IS, BY ITS ID, without scanning the collection.
@@ -1170,6 +1172,11 @@
       // the same guard the deltas above pass, or one could be recorded against, and splice, a
       // collection that is not one.
       if (typeof t.id !== 'string' || !isRecordCollection(snapshot, t.collection)) { result.skipped++; continue; }
+      // THE STOCK LEDGER IS NEVER DELETED (Phase 0.2, gate A): an incoming tombstone for stockMoves or
+      // stockSuperseded is IGNORED. Not applied (the record stays), not recorded (so it refuses no
+      // later re-add, and is never passed on). No 0.2 app writes one; a device that dropped the
+      // ledger and tombstoned what it lost must not erase it everywhere else.
+      if (NEVER_DELETED.includes(t.collection)) { result.skipped++; continue; }
 
       // Keep the tombstone, not just its effect.
       //

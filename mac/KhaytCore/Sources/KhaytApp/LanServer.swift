@@ -2822,17 +2822,20 @@ final class LanServer {
             return nil
         }
         let deltas = sentDeltas.filter { named($0).map(Self.phoneWritable.contains) ?? false }
-        // A ledger record is never deleted (StoreWriter.neverDeleted): its tombstone is dropped.
+        // A ledger record is never deleted (StoreWriter.neverDeleted): its tombstone is IGNORED, and
+        // answered as delivered, not dropped. A phone marks nothing synced while anything is dropped
+        // (KhaytAPIClient), so one ledger tombstone would hold its whole outbox for ever.
+        let ledgerTombstones = sentTombstones.filter { named($0).map(StoreWriter.neverDeleted.contains) ?? false }.count
         let tombstones = sentTombstones.filter {
             named($0).map { Self.phoneWritable.contains($0) && !StoreWriter.neverDeleted.contains($0) } ?? false
         }
-        let dropped = (sentDeltas.count - deltas.count) + (sentTombstones.count - tombstones.count)
+        let dropped = (sentDeltas.count - deltas.count) + (sentTombstones.count - tombstones.count - ledgerTombstones)
         var allowed: [String: JSONValue] = payload
         allowed["deltas"] = JSONValue.array(deltas)
         allowed["tombstones"] = JSONValue.array(tombstones)
         guard !deltas.isEmpty || !tombstones.isEmpty else {
-            if dropped > 0 {
-                return .json(200, #"{"applied":0,"skipped":\#(dropped),"removed":0,"dropped":\#(dropped)}"#)
+            if dropped + ledgerTombstones > 0 {
+                return .json(200, #"{"applied":0,"skipped":\#(dropped + ledgerTombstones),"removed":0,"dropped":\#(dropped)}"#)
             }
             // Nothing to do, and worth answering rather than writing the book
             // to say so: a write with no change still rewrites the file and
@@ -2841,7 +2844,7 @@ final class LanServer {
         }
         do {
             let folded = try await fold(allowed)
-            return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+            return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped + ledgerTombstones),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
         } catch let refused as Shop.RefusedPhoneWrite {
             // An expense the filed-return rules refuse: nothing was applied.
             // The phone undoes those keys and says why; never rebases them.

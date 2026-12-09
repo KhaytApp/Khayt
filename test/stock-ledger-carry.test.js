@@ -116,6 +116,58 @@ test('a whole-store merge adds ledger records, keeps the ones the server lacks, 
   assert.equal(JSON.stringify(local.stockMoves.find((r) => r.id === 'job|J1|finish|1')), held);
 });
 
+// #3189 review 1: a 0.2 device must not DELETE a ledger record it receives. An incoming ledger
+// tombstone is ignored everywhere: not applied, not recorded (so it refuses no re-add), not sent on.
+test('an incoming ledger tombstone is ignored: inbox.merge keeps the record, and a re-add still applies', () => {
+  const local = ledgerBook();
+  const held = ids(local.stockMoves);
+  const tomb = { collection: 'stockMoves', id: 'job|J1|finish|1', rev: 9, deletedAt: '2026-12-09T12:00:00.000Z' };
+  const stub = { collection: 'stockSuperseded', id: local.stockSuperseded[0].id, rev: 9, deletedAt: '2026-12-09T12:00:00.000Z' };
+  const server = { printLog: [], clients: [], inventory: [], tombstones: [tomb, stub] };
+  inbox.merge(local, server);
+  assert.deepEqual(ids(local.stockMoves), held, 'a server tombstone erased a ledger record');
+  assert.equal(local.stockSuperseded.length, 1, 'a server tombstone erased a superseded stub');
+  assert.equal((local.tombstones || []).filter((t) => LEDGER.includes(t.collection)).length, 0,
+    'a ledger tombstone was recorded, so it would refuse a re-add and be passed on');
+  // A device that lost the record and gets it back: the re-add applies.
+  const lost = ledgerBook();
+  const back = lost.stockMoves.find((r) => r.id === 'job|J1|finish|1');
+  lost.stockMoves = lost.stockMoves.filter((r) => r.id !== 'job|J1|finish|1');
+  inbox.merge(lost, { printLog: [], clients: [], inventory: [], tombstones: [tomb] });
+  inbox.merge(lost, { printLog: [], clients: [], inventory: [], stockMoves: [back], tombstones: [] });
+  assert.ok(lost.stockMoves.some((r) => r.id === 'job|J1|finish|1'), 'the re-add was refused');
+});
+
+test('applyDeltas ignores a ledger tombstone, even one this book already holds; an ordinary one still deletes', () => {
+  const S = engine();
+  const book = ledgerBook();
+  book.clients = [{ id: 'C1', rev: 1 }];
+  // A ledger tombstone already in the book (an older app wrote it): it refuses no record.
+  book.tombstones = [{ collection: 'stockMoves', id: 'checkpoint|S9|w9', rev: 3 }];
+  const r = S.applyDeltas(book, {
+    deltas: [{ collection: 'stockMoves', record: { id: 'checkpoint|S9|w9', kind: 'checkpoint', rev: 1 } }],
+    tombstones: [{ collection: 'stockMoves', id: 'job|J1|finish|1', rev: 9 }, { collection: 'clients', id: 'C1', rev: 2 }],
+  });
+  assert.ok(book.stockMoves.some((m) => m.id === 'job|J1|finish|1'), 'a ledger tombstone removed a record');
+  assert.ok(book.stockMoves.some((m) => m.id === 'checkpoint|S9|w9'), 'a held ledger tombstone refused a record');
+  assert.equal(book.clients.length, 0, 'an ordinary tombstone must still delete');
+  assert.equal(r.removed, 1);
+});
+
+test('the outbox neither sends a ledger tombstone nor holds a ledger record back for one', () => {
+  const O = require('../lib/cloud-outbox.js');
+  const send = O.changesToSend || (global.KhaytCloudOutbox && global.KhaytCloudOutbox.changesToSend);
+  assert.equal(typeof send, 'function');
+  const local = ledgerBook();
+  local.tombstones = [{ collection: 'stockMoves', id: 'checkpoint|S9|w9', rev: 3 }, { collection: 'clients', id: 'C9', rev: 2 }];
+  const server = { stockMoves: [], stockSuperseded: [],
+    tombstones: [{ collection: 'stockMoves', id: 'job|J1|finish|1', rev: 9 }] };
+  const out = send(local, server);
+  assert.deepEqual(out.tombstones.map((t) => t.collection), ['clients'], 'a ledger tombstone was sent on');
+  assert.ok(out.deltas.some((d) => d.collection === 'stockMoves' && d.record.id === 'job|J1|finish|1'),
+    'a server ledger tombstone held a record back');
+});
+
 test('sync exports the never-deleted list the Mac mirrors', () => {
   assert.deepEqual([...engine().NEVER_DELETED], LEDGER);
   const swift = fs.readFileSync(path.join(__dirname, '..', 'mac', 'KhaytCore', 'Sources', 'KhaytCore', 'StoreWriter.swift'), 'utf8');
