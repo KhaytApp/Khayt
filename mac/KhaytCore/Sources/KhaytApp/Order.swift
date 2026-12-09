@@ -501,8 +501,12 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         let note: String
         let paid: Bool
         let paidAt: String?
+        /// Paid by its own recorded payment (`recorded === true`), not merely covered by money already
+        /// held (`covered`): such rows raise the plan's floor (lib recordPayment `plan_recorded`, #3206).
+        var recorded: Bool = false
+        var covered: Bool = false
 
-        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt }
+        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt, recorded, covered }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -512,6 +516,9 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
             paid = try c.decodeIfPresent(Bool.self, forKey: .paid) ?? false
             paidAt = try c.decodeIfPresent(String.self, forKey: .paidAt)
+            // `=== true` / `!== true`, as lib reads them: a non-boolean is neither.
+            recorded = (try? c.decodeIfPresent(Bool.self, forKey: .recorded)) == true
+            covered = (try? c.decodeIfPresent(Bool.self, forKey: .covered)) == true
         }
 
         init(id: String, amount: Double, dueDate: String, note: String = "",

@@ -87,12 +87,16 @@ struct PaymentSheet: View {
         guard let cap, let job else { return .none }
         return PaymentSheetPreflight.state(typed: amount, opening: opening, paidBefore: job.paidAmount, cap: cap,
                                            keptBack: held, keptMine: job.overpaidMine, digits: digits,
-                                           live: !job.voided && !job.credited)
+                                           live: !job.voided && !job.credited,
+                                           planFloor: PaymentSheetPreflight.planFloor(
+                                               base: job.instalmentBase, rowCount: job.instalments.count,
+                                               recordedRows: job.instalments.filter { $0.paid && $0.recorded && !$0.covered }.map(\.amount),
+                                               digits: digits))
     }
     /// Save waits: over, below the kept money, or a take-back from paid not yet confirmed.
     private var blocked: Bool {
         switch preflight {
-        case .over, .belowKept: return true
+        case .over, .belowKept, .planRecorded: return true
         case .lowersPaid: return !lowerConfirmed
         case .none: return false
         }
@@ -220,6 +224,12 @@ struct PaymentSheet: View {
                                                                      "cap": .string(Self.exactly(cap, currency))])
                          : shop.words.callIt("pay.below_kept_sub_portal", ["total": .string(Money.text(cap + held, currency, digits: digits))]))
                         .font(.caption)
+                }
+            } else if case .planRecorded = preflight {
+                // #3206: the take-back would leave paid below what the payment plan recorded.
+                preflightBox {
+                    Text(shop.words.callIt("pay.plan_recorded", [:]))
+                        .font(.callout.weight(.medium))
                 }
             } else if case .lowersPaid(let lowers, let stays) = preflight {
                 // B4: a take-back that reaches PAID is said with its figure and confirmed before Save.

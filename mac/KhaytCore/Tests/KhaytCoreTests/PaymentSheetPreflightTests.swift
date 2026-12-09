@@ -65,4 +65,52 @@ struct PaymentSheetPreflightTests {
         #expect(PaymentSheetPreflight.state(typed: 12.3454, opening: 0, paidBefore: 0, cap: 12.345, keptBack: 0, keptMine: 0,
                                             digits: 3, live: true) == .none)
     }
+
+    struct PlanFloorFile: Decodable { let vectors: [PlanFloorCase] }
+    struct Held: Decodable { let paidAmount: Double; let kept: Double }
+    struct PlanFloorCase: Decodable {
+        let name: String; let planRecorded: Double; let before: Held; let opening: Double; let typed: Double
+        let refused: String?; let after: Held
+    }
+
+    /// #3206: lib refuses `plan_recorded` when the take-back would leave paid below the plan's floor; the
+    /// sheet says so before Save, and stops nothing lib saves (test/fixtures/plan-floor-delta-vectors.json:
+    /// a 1000 job, paid 1000, a portal's 300 kept, so none of it is the sheet's own).
+    @Test("the plan floor before Save: every case lib refuses plan_recorded, and none it saves")
+    func planFloorVectors() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "test/fixtures/plan-floor-delta-vectors.json")
+        let cases = try JSONDecoder().decode(PlanFloorFile.self, from: Data(contentsOf: url)).vectors
+        #expect(cases.count >= 4)
+        for c in cases {
+            let got = PaymentSheetPreflight.state(typed: c.typed, opening: c.opening, paidBefore: c.before.paidAmount,
+                                                  cap: 1000, keptBack: c.before.kept, keptMine: 0, digits: 2, live: true,
+                                                  planFloor: c.planRecorded)
+            if c.refused == "plan_recorded" {
+                #expect(got == .planRecorded(floor: c.planRecorded), Comment(rawValue: c.name))
+            } else {
+                #expect(c.refused == nil, Comment(rawValue: c.name))
+                switch got {
+                case .none, .lowersPaid: break
+                default: Issue.record(Comment(rawValue: "\(c.name): stopped \(got)"))
+                }
+                // The paid the save leaves is the one lib wrote.
+                let lowers: Double = { if case .lowersPaid(let a, _) = got { return a }; return 0 }()
+                #expect(abs(c.before.paidAmount - lowers - c.after.paidAmount) < 0.005, Comment(rawValue: c.name))
+            }
+        }
+    }
+
+    @Test("the plan's floor: base plus the rows paid by a recorded payment; none without a plan")
+    func planFloorOf() {
+        #expect(PaymentSheetPreflight.planFloor(base: 400, rowCount: 3, recordedRows: [300, 300], digits: 2) == 1000)
+        #expect(PaymentSheetPreflight.planFloor(base: 0.1, rowCount: 1, recordedRows: [0.2], digits: 2) == 0.3)
+        #expect(PaymentSheetPreflight.planFloor(base: nil, rowCount: 3, recordedRows: [300], digits: 2) == nil)
+        #expect(PaymentSheetPreflight.planFloor(base: 400, rowCount: 0, recordedRows: [], digits: 2) == nil)
+        // A floor stops a typed figure below it before any delta reading, as lib does first.
+        #expect(PaymentSheetPreflight.state(typed: 500, opening: 1000, paidBefore: 1000, cap: 1000, keptBack: 0, keptMine: 0,
+                                            digits: 2, live: true, planFloor: 600) == .planRecorded(floor: 600))
+    }
 }

@@ -22,6 +22,19 @@ public enum PaymentSheetPreflight {
         /// A take-back that reaches PAID: said with its figure, and confirmed before Save. `keptStays` is
         /// the kept money that is not touched.
         case lowersPaid(amount: Double, keptStays: Double)
+        /// The paid the save would leave is below what the job's payment plan recorded (lib's
+        /// `plan_recorded`, #3206): refused in place, the plan's payments are corrected first. Save is off.
+        case planRecorded(floor: Double)
+    }
+
+    /// A payment plan's floor (lib/order-payment.js recordPayment, #3206): the cash the job held when the
+    /// plan was made (`instalmentBase`) plus every row paid by its own recorded payment (`paid`,
+    /// `recorded === true`, not `covered`), at the currency's digits. Nil when the job has no plan: no
+    /// base, or no rows.
+    public static func planFloor(base: Double?, rowCount: Int, recordedRows: [Double], digits: Int) -> Double? {
+        guard let base, rowCount > 0 else { return nil }
+        let scale = pow(10.0, Double(digits))
+        return ((base + recordedRows.reduce(0, +)) * scale).rounded() / scale
     }
 
     /// - typed: the box. - opening: what the sheet opened at (paid + kept still held).
@@ -29,17 +42,24 @@ public enum PaymentSheetPreflight {
     /// - keptBack: kept money still held (overpaidIn − overpaidRefunded). - keptMine: this sheet's own
     ///   (`manual:` keys). - live: not voided or credited (a reversed job takes no payment this way).
     public static func state(typed: Double, opening: Double, paidBefore: Double, cap: Double,
-                             keptBack: Double, keptMine: Double, digits: Int, live: Bool) -> State {
+                             keptBack: Double, keptMine: Double, digits: Int, live: Bool,
+                             planFloor: Double? = nil) -> State {
         guard live else { return .none }
         let scale = pow(10.0, Double(digits))
         func unit(_ v: Double) -> Double { (v * scale).rounded() / scale }
         let half = 0.5 / scale
+        // lib checks the typed figure against the plan's floor before anything else.
+        if let planFloor, typed < planFloor - half { return .planRecorded(floor: planFloor) }
         let delta = unit(typed - opening)
         let mineHeld = min(keptMine, keptBack)
         let rest = delta > 0 ? unit(paidBefore + delta - cap) : 0
         if rest >= half { return .over(rest: rest) }
         if delta < 0, -delta > unit(mineHeld + paidBefore) + half { return .belowKept }
         let lowers = delta < 0 ? unit(-delta - mineHeld) : 0
+        // #3206: the floor holds against the PAID the take-back leaves, not the typed box (paid + kept).
+        if let planFloor, lowers >= half, unit(paidBefore - lowers) < planFloor - half {
+            return .planRecorded(floor: planFloor)
+        }
         if lowers >= half { return .lowersPaid(amount: lowers, keptStays: unit(keptBack - mineHeld)) }
         return .none
     }
