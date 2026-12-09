@@ -92,7 +92,8 @@
       if (S() && S().shopDeletionStatus && S().isOn && S().isOn()) S().shopDeletionStatus(r.body);
       else if (D()) store.set(D().fromStatus(store.get(), r.body));
     } else if (r.status === 401 && D()) {
-      const k = D().classify(memoStore(() => c).get(), { status: 401, body: r.body }, { now: Date.now() });
+      // This GET IS the check: refused too, and past the remembered date, means deleted (afterCheck).
+      const k = D().afterCheck(memoStore(() => c).get(), { status: 401, body: r.body }, { now: Date.now() });
       if (k.kind === 'deleted') { changed = !(lastStatus && lastStatus.deleted); lastStatus = { key, deleted: true }; }
     }
     if (changed && typeof rerender === 'function') rerender();
@@ -141,7 +142,7 @@
         const password = modal.querySelector('#delShopPass').value;
         if (!shopName || shopName !== confirmShopName || !password) return fail(tr('cloud.del.err.name'));
         const r = await global.hubAPI.cloudDeleteShop(Object.assign(args(c), { password, shopName, confirmShopName }));
-        if (!r || !r.ok) return fail(tr('cloud.del.err.failed'));
+        if (!r || !r.ok) return fail(tr('cloud.del.err.unreachable'));
         if (r.status !== 200 || !r.body || !r.body.ok) {
           const key = D() ? D().refusalKey({ status: r.status, body: r.body }) : 'failed';
           // A 401 here is the wrong password, never "sign in again" (checked before any 401 handler).
@@ -157,13 +158,14 @@
   }
 
   /** Wire the block `html` drew inside `el`, and ask the cloud for the deletion's status once. */
-  function wire(el, c, rerender) {
+  function wire(el, c, rerender, opts) {
+    const o = opts || {};
     if (!el || !c || !c.shopId) return;
     el.querySelector('#btnCloudExport')?.addEventListener('click', async (ev) => {
       const b = ev.currentTarget; b.disabled = true;
       try {
         const r = await global.hubAPI.cloudExport(Object.assign(args(c), { title: tr('cloud.export.btn'), message: tr('cloud.export.note') }));
-        if (!r || !r.ok) say(el, tr('cloud.del.err.failed'), 'error');
+        if (!r || !r.ok) say(el, tr('cloud.del.err.unreachable'), 'error');
         else if (r.saved) say(el, tr('cloud.export.saved'));
         else if (!r.cancelled) say(el, tr('cloud.del.err.failed'), 'error');
       } finally { b.disabled = false; }
@@ -181,15 +183,16 @@
           if (typeof rerender === 'function') rerender();
           return;
         }
-        const key = D() && r && r.ok ? D().refusalKey({ status: r.status, body: r.body }) : 'failed';
+        const key = !r || !r.ok ? 'unreachable' : (D() ? D().refusalKey({ status: r.status, body: r.body }) : 'failed');
         say(el, tr('cloud.del.err.' + (r && r.status === 404 ? 'failed' : key)), 'error');
         await refreshStatus(c, rerender);
       } finally { b.disabled = false; }
     });
     el.querySelector('#btnCloudDeleteCheck')?.addEventListener('click', () => refreshStatus(c, rerender));
-    el.querySelector('#btnCloudDeletedDisconnect')?.addEventListener('click', () => {
-      // The same sign-out as the panel's own button: nothing on this computer is removed.
-      document.getElementById('btnCloudDisconnect')?.click();
+    el.querySelector('#btnCloudDeletedDisconnect')?.addEventListener('click', async () => {
+      // Its own action, no confirm: the panel's Sign out asks "the cloud copy is kept", untrue here.
+      // Nothing on this computer is removed (#3193 review 3).
+      if (typeof o.signOut === 'function') await o.signOut();
     });
     // Once per shop per session, so a redraw does not ask again.
     if (lastKey !== keyFor(c)) { lastKey = keyFor(c); refreshStatus(c, rerender); }

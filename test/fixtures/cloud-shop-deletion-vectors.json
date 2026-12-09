@@ -1,5 +1,5 @@
 {
-  "about": "A Khayt Cloud shop WAITING TO BE DELETED, or deleted (khayt-cloud #267/#268). Written by scripts/write-cloud-shop-deletion-vectors.js from lib/cloud-shop-deletion.js; do not edit by hand. Each case is a story on one device's memo { deleteAfter, readOnly }, starting blank: a step is a cloud `answer` { status, body } read by classify (with `route` \"delete-shop\" for the POST that asks), or a GET /v1/account/delete-shop `status` body read by fromStatus. `after` is the kind each answer means (deleting, deleted, wrong-password, sign-in or null; null for a status step), the memo, and at the case's `now` whether pushes are paused and for how many ms. `refusals`: the word key (cloud.del.err.<key>) for each refused delete POST.",
+  "about": "A Khayt Cloud shop WAITING TO BE DELETED, or deleted (khayt-cloud #267/#268). Written by scripts/write-cloud-shop-deletion-vectors.js from lib/cloud-shop-deletion.js; do not edit by hand. Each case is a story on one device's memo { deleteAfter, readOnly }, starting blank: a step is a cloud `answer` { status, body } read by classify (with `route` \"delete-shop\" for the POST that asks), or a GET /v1/account/delete-shop `status` body read by fromStatus, or `accepted` (a 2xx the cloud took: accepted() forgets the memo), or `check` { status, body }: the GET asked after a \"check\", read by afterCheck. `after` is the kind each step means (deleting, check, deleted, wrong-password, sign-in or null; null for a status or accepted step), the memo, and at the case's `now` whether pushes are paused and for how many ms. `refusals`: the word key (cloud.del.err.<key>) for each refused delete POST.",
   "vectors": [
     {
       "name": "push_423_then_paused",
@@ -59,7 +59,7 @@
     },
     {
       "name": "deleted_401_after_the_date",
-      "about": "a 401 at or after the remembered date: deleted, never \"sign in again\"",
+      "about": "a 401 at or after the remembered date asks GET (check); GET refused too: deleted, never \"sign in again\"",
       "now": "2026-12-24T09:00:00.000Z",
       "steps": [
         {
@@ -79,11 +79,28 @@
               "error": "Invalid token or unknown shop"
             }
           }
+        },
+        {
+          "check": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
         }
       ],
       "after": [
         {
           "kind": "deleting",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "check",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
             "readOnly": true
@@ -124,6 +141,12 @@
               "error": "Invalid token or unknown shop"
             }
           }
+        },
+        {
+          "check": {
+            "status": 401,
+            "body": null
+          }
         }
       ],
       "after": [
@@ -137,10 +160,301 @@
           "resumeInMs": 0
         },
         {
+          "kind": "check",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
           "kind": "deleted",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
             "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        }
+      ]
+    },
+    {
+      "name": "a_401_past_the_date_is_only_a_check",
+      "about": "a 401 past the date alone decides nothing: it asks GET first",
+      "now": "2026-12-24T09:00:00.000Z",
+      "steps": [
+        {
+          "answer": {
+            "status": 423,
+            "body": {
+              "error": "This shop is waiting to be deleted",
+              "reason": "shop-deleting",
+              "deleteAfter": "2026-12-23T09:00:00.000Z"
+            }
+          }
+        },
+        {
+          "answer": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "kind": "deleting",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "check",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        }
+      ]
+    },
+    {
+      "name": "cancel_by_link_then_401",
+      "about": "the deletion was cancelled by the emailed link, then the token expired: GET answers pending:false, so sign in again, and the memo is forgotten",
+      "now": "2026-12-24T09:00:00.000Z",
+      "steps": [
+        {
+          "status": {
+            "pending": true,
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "canCancel": true
+          }
+        },
+        {
+          "answer": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
+        },
+        {
+          "check": {
+            "status": 200,
+            "body": {
+              "pending": false
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "kind": null,
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "check",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "sign-in",
+          "memo": {
+            "deleteAfter": null,
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0
+        }
+      ]
+    },
+    {
+      "name": "still_waiting_then_401",
+      "about": "a 401 past an OLD date while GET says still waiting with a later date: sign in again, the later date kept",
+      "now": "2026-12-24T09:00:00.000Z",
+      "steps": [
+        {
+          "answer": {
+            "status": 423,
+            "body": {
+              "error": "This shop is waiting to be deleted",
+              "reason": "shop-deleting",
+              "deleteAfter": "2026-12-23T09:00:00.000Z"
+            }
+          }
+        },
+        {
+          "answer": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
+        },
+        {
+          "check": {
+            "status": 200,
+            "body": {
+              "pending": true,
+              "deleteAfter": "2026-12-30T09:00:00.000Z",
+              "canCancel": true
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "kind": "deleting",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "check",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "sign-in",
+          "memo": {
+            "deleteAfter": "2026-12-30T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": true,
+          "resumeInMs": 518400000
+        }
+      ]
+    },
+    {
+      "name": "check_unanswered",
+      "about": "the GET got no answer (offline, a 5xx): not proof of a deletion; sign in again",
+      "now": "2026-12-24T09:00:00.000Z",
+      "steps": [
+        {
+          "answer": {
+            "status": 423,
+            "body": {
+              "error": "This shop is waiting to be deleted",
+              "reason": "shop-deleting",
+              "deleteAfter": "2026-12-23T09:00:00.000Z"
+            }
+          }
+        },
+        {
+          "answer": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
+        },
+        {
+          "check": {
+            "status": 0,
+            "body": null
+          }
+        }
+      ],
+      "after": [
+        {
+          "kind": "deleting",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "check",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "sign-in",
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": true
+          },
+          "paused": false,
+          "resumeInMs": 0
+        }
+      ]
+    },
+    {
+      "name": "accepted_write_clears",
+      "about": "a write the cloud accepts (2xx) after a date was learned: the memo is forgotten, a later 401 is a sign-in",
+      "now": "2026-12-24T09:00:00.000Z",
+      "steps": [
+        {
+          "status": {
+            "pending": true,
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "canCancel": true
+          }
+        },
+        {
+          "accepted": true
+        },
+        {
+          "answer": {
+            "status": 401,
+            "body": {
+              "error": "Invalid token or unknown shop"
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "kind": null,
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": null,
+          "memo": {
+            "deleteAfter": null,
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "sign-in",
+          "memo": {
+            "deleteAfter": null,
+            "readOnly": false
           },
           "paused": false,
           "resumeInMs": 0
@@ -220,7 +534,7 @@
     },
     {
       "name": "status_pending_sets_the_date",
-      "about": "GET pending:true remembers its date without pausing anything (nothing was refused)",
+      "about": "GET pending:true remembers its date without pausing anything (nothing was refused); a 401 past it asks GET, refused too: deleted",
       "now": "2026-12-24T09:00:00.000Z",
       "steps": [
         {
@@ -239,11 +553,26 @@
               "error": "Invalid token or unknown shop"
             }
           }
+        },
+        {
+          "check": {
+            "status": 401,
+            "body": null
+          }
         }
       ],
       "after": [
         {
           "kind": null,
+          "memo": {
+            "deleteAfter": "2026-12-23T09:00:00.000Z",
+            "readOnly": false
+          },
+          "paused": false,
+          "resumeInMs": 0
+        },
+        {
+          "kind": "check",
           "memo": {
             "deleteAfter": "2026-12-23T09:00:00.000Z",
             "readOnly": false

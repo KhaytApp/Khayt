@@ -64,8 +64,21 @@
   function keepMemo(m) {
     try { if (deps && deps.deletion && typeof deps.deletion.set === 'function') deps.deletion.set(m); } catch (e) { /* a note, never a failure */ }
   }
-  function clearResume() { if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; } }
-  /** Paused by a 423 until the date: one timer to the date, never a retry each tick. */
+  let recheckTimer = null;
+  function clearResume() {
+    if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
+    if (recheckTimer) { clearInterval(recheckTimer); recheckTimer = null; }
+  }
+  /** Ask the cloud whether the deletion still waits (deps.deletionStatus: GET /v1/account/delete-shop). */
+  async function askStatus() {
+    if (!deps || typeof deps.deletionStatus !== 'function') return null;
+    try { return await deps.deletionStatus(); } catch (e) { return null; }
+  }
+  /**
+   * Paused by a 423 until the date: one timer to the date, never a retry each tick or edit. While paused
+   * the cloud is ASKED (not written to) every RECHECK_MS whether the deletion still waits, so a cancel
+   * made elsewhere (the emailed link, the web area) sends what waited without a restart (#3193 review).
+   */
   function pausedNow() {
     const D = Del();
     if (!D) return false;
@@ -76,19 +89,42 @@
       const ms = Math.min(D.resumeInMs(m, Date.now()), 0x7fffffff);
       resumeTimer = setTimeout(() => { resumeTimer = null; if (deps) flush(); }, ms);
     }
+    if (!recheckTimer && deps && typeof deps.deletionStatus === 'function') {
+      recheckTimer = setInterval(async () => {
+        const r = await askStatus();
+        if (r && r.ok && r.status === 200 && r.body) shopDeletionStatus(r.body);
+      }, D.RECHECK_MS || 30 * 60 * 1000);
+      if (recheckTimer && typeof recheckTimer.unref === 'function') recheckTimer.unref();
+    }
     return true;
   }
-  /** The refusal's code: a 401 is "sign in again" (or, after a remembered deletion date, "deleted"),
-   *  and holds every push until then; a 423 shop-deleting pauses them until the date. */
-  function noteRefusal(status, code, res) {
+  /**
+   * The refusal's code: a 401 is "sign in again", and holds every push until then; a 423 shop-deleting
+   * pauses them until the date. A 401 at or after a remembered deletion date is NOT "deleted" by itself
+   * (#3193 review 1): the cloud is asked once (GET /v1/account/delete-shop) and only a 401 there too says
+   * deleted (lib/cloud-shop-deletion.js afterCheck). A cancel by the emailed link then reads as a sign-in.
+   */
+  async function noteRefusal(status, code, res) {
     const D = Del();
     if (D && (status === 401 || status === 423)) {
       const r = D.classify(memoNow(), { status, body: { reason: res && res.reason, deleteAfter: res && res.deleteAfter } }, { now: Date.now() });
       if (r.kind === 'deleting') { keepMemo(r.memo); pausedNow(); return SHOP_DELETING; }
-      if (r.kind === 'deleted') { shopDeleted = true; return SHOP_DELETED; }
+      if (r.kind === 'check') {
+        const g = await askStatus();
+        const after = D.afterCheck(memoNow(), g && g.ok ? { status: g.status, body: g.body } : { status: 0 }, { now: Date.now() });
+        keepMemo(after.memo);
+        if (after.kind === 'deleted') { shopDeleted = true; clearResume(); return SHOP_DELETED; }
+      }
     }
     if (status === 401) { signInNeeded = true; return SIGN_IN_AGAIN; }
     return code || null;
+  }
+  /** The cloud accepted a write or a read: nothing remembered about a deletion stands (#3193 review 1). */
+  function noteAccepted() {
+    const D = Del();
+    if (!D) return;
+    const m = memoNow();
+    if (m.deleteAfter || m.readOnly) { keepMemo(D.accepted(m)); clearResume(); }
   }
 
   function clearRetry() { if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } }
@@ -127,6 +163,11 @@
     signInNeeded = false;
     shopDeleted = false;
     clearResume();
+    // Paused by a 423 before this session: ask once now whether the deletion was cancelled elsewhere.
+    if (deps && Del() && Del().pushesPaused(memoNow(), Date.now())) {
+      pausedNow();
+      askStatus().then((g) => { if (g && g.ok && g.status === 200 && g.body) shopDeletionStatus(g.body); });
+    }
     if (deps) { setStatus('idle'); } else { setStatus('off'); }
   }
 
@@ -224,7 +265,8 @@
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
           refused = REFUSALS.has(merged.status) || merged.status === 423 || merged.code === 'CLOUD_WENT_BACKWARDS';
-          setStatus('error', { error: merged.error, refused, code: noteRefusal(merged.status, merged.code, merged) });
+          const why = await noteRefusal(merged.status, merged.code, merged);
+          setStatus('error', { error: merged.error, refused, code: why });
           return merged;
         }
         r = await deps.push(deps.buildSnapshot()); // re-push the merged result
@@ -240,14 +282,15 @@
           }
         } catch (e) { /* the baseline is an aid to reporting, never a reason to fail a push */ }
         if (typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
-        // A write the cloud took: no deletion is waiting any more (cancelled, maybe from the emailed link).
-        try { if (memoNow().readOnly && Del()) keepMemo(Del().blank()); } catch (e) { /* a note */ }
+        // A write the cloud took: no deletion stands (cancelled, maybe from the emailed link).
+        try { noteAccepted(); } catch (e) { /* a note */ }
         retryAttempt = 0; setStatus('synced', { rev: r.rev }); return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
       refused = !!(r && (REFUSALS.has(r.status) || r.status === 423));
-      setStatus('error', { error: (r && r.error) || 'push failed', refused, code: noteRefusal(r && r.status, null, r) });
+      const why = await noteRefusal(r && r.status, null, r);
+      setStatus('error', { error: (r && r.error) || 'push failed', refused, code: why });
       return { ok: false, error: (r && r.error) || 'push failed' };
     } catch (e) {
       // Thrown = transport/offline failure: keep the local change and auto-retry
@@ -272,6 +315,7 @@
     if (!deps) return { ok: false, error: 'off' };
     const r = await deps.pull();
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
+    try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period

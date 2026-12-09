@@ -8054,6 +8054,8 @@ ipcMain.handle('hub:cloud-export', async (e, { url, shopId, token, title, messag
     });
     if (pick.canceled || !pick.filePath) return { ok: true, saved: false, status: 200, cancelled: true };
     fs.writeFileSync(pick.filePath, JSON.stringify(r.body, null, 2), { mode: 0o600 });
+    // mode applies only to a NEW file: an export saved over an older one is made private too.
+    try { fs.chmodSync(pick.filePath, 0o600); } catch (_) { /* a filesystem without modes (FAT, a share) */ }
     return { ok: true, saved: true, status: 200 };
   } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });

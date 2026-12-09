@@ -57,26 +57,88 @@ test('a 423 pauses pushes until the date, edits wait, one request only; pending:
   S.stop();
 });
 
-test('a 401 at or after the remembered date is "deleted": syncing stops, nothing local is cleared', async () => {
+test('a 401 at or after the remembered date, and the GET refused too: "deleted", syncing stops, nothing local is cleared', async () => {
   const S = freshSync();
   let memo = { deleteAfter: day(-60000), readOnly: true };
   let pushes = 0;
+  let asked = 0;
   const seen = [];
   S.configure({
     push: async () => { pushes++; return { ok: false, status: 401, error: 'unauthorised (HTTP 401)' }; },
     pull: async () => ({ ok: true, store: null }),
     buildSnapshot: () => ({ printLog: [] }), applySnapshot: () => {}, save: () => {}, debounceMs: 1, retryBaseMs: 1,
     deletion: { get: () => memo, set: (m) => { memo = m; } },
+    deletionStatus: async () => { asked++; return { ok: true, status: 401, body: { error: 'Invalid token or unknown shop' } }; },
   });
   S.onStatus((s, d) => seen.push([s, d && d.code]));
   await S.syncNow();
   assert.deepEqual(seen[seen.length - 1], ['error', 'SHOP_DELETED']);
+  assert.equal(asked, 1, 'the GET is asked once before "deleted"');
   assert.equal(S.needsSignIn(), false);
   assert.equal(S.shopDeletion().deleted, true);
   assert.deepEqual(await S.syncNow(), { ok: false, error: 'deleted' });
   assert.equal(pushes, 1);
   assert.equal(memo.deleteAfter !== null, true, 'the memo is kept');
   S.stop();
+});
+
+test('#3193 review 1: a date learned from GET, then an accepted push (cancelled by the emailed link): a later 401 is "sign in again"', async () => {
+  const S = freshSync();
+  let memo = D.fromStatus(null, { pending: true, deleteAfter: day(-1000) });
+  let answer = { ok: true, rev: 3 };
+  S.configure({
+    push: async () => answer, pull: async () => ({ ok: true, store: null }), buildSnapshot: () => ({}), applySnapshot() {}, save() {},
+    debounceMs: 1, retryBaseMs: 1, deletion: { get: () => memo, set: (m) => { memo = m; } },
+    deletionStatus: async () => ({ ok: true, status: 200, body: { pending: false } }),
+  });
+  assert.deepEqual(await S.syncNow(), { ok: true, rev: 3 });
+  assert.equal(memo.deleteAfter, null, 'an accepted push forgets the date');
+  answer = { ok: false, status: 401, error: 'unauthorised' };
+  await S.syncNow();
+  assert.equal(S.refusalCode(), 'SIGN_IN_AGAIN');
+  assert.equal(S.shopDeletion().deleted, false);
+  S.stop();
+});
+
+test('a 401 past a date that was never forgotten still asks GET: pending:false means sign in again, not deleted', async () => {
+  const S = freshSync();
+  let memo = { deleteAfter: day(-1000), readOnly: false };
+  S.configure({
+    push: async () => ({ ok: false, status: 401, error: 'unauthorised' }), pull: async () => ({ ok: true }), buildSnapshot: () => ({}),
+    applySnapshot() {}, save() {}, deletion: { get: () => memo, set: (m) => { memo = m; } },
+    deletionStatus: async () => ({ ok: true, status: 200, body: { pending: false } }),
+  });
+  await S.syncNow();
+  assert.equal(S.refusalCode(), 'SIGN_IN_AGAIN');
+  assert.equal(S.shopDeletion().deleted, false);
+  assert.equal(memo.deleteAfter, null);
+  S.stop();
+});
+
+test('#3193 review: a paused device asks at once when syncing starts; a cancel made elsewhere sends what waited', async () => {
+  const S = freshSync();
+  let memo = { deleteAfter: day(13 * 864e5), readOnly: true };
+  let pushes = 0;
+  S.configure({
+    push: async () => { pushes++; return { ok: true, rev: 1 }; }, pull: async () => ({ ok: true, store: null }), buildSnapshot: () => ({}),
+    applySnapshot() {}, save() {}, debounceMs: 1, retryBaseMs: 1, deletion: { get: () => memo, set: (m) => { memo = m; } },
+    deletionStatus: async () => ({ ok: true, status: 200, body: { pending: false } }),
+  });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(pushes, 1, 'pending:false at start: the held edits went');
+  assert.equal(memo.readOnly, false);
+  const src = read('renderer/cloud-sync.js');
+  assert.match(src, /recheckTimer = setInterval\(/, 'while paused, asked again every RECHECK_MS');
+  assert.equal(D.RECHECK_MS, 30 * 60 * 1000);
+  S.stop();
+});
+
+test('#3193 review 3: the deleted screen disconnects without the sign-out confirm; the export is made private over an old file', () => {
+  const src = read('renderer/cloud-shop-data.js');
+  assert.match(src, /if \(typeof o\.signOut === 'function'\) await o\.signOut\(\);/);
+  assert.match(read('renderer/settings.js'), /\{ signOut: signOutOfCloud \}/);
+  assert.doesNotMatch(src, /btnCloudDisconnect'\)\?\.click/);
+  assert.match(read('main.js'), /fs\.chmodSync\(pick\.filePath, 0o600\)/);
 });
 
 test('a 401 with no remembered deletion is still "sign in again" (#91 unchanged)', async () => {
@@ -98,10 +160,15 @@ test('the delete POST checks its 401 "password" before any sign-in handler; refu
   assert.match(src, /D\(\)\.refusalKey\(\{ status: r\.status, body: r\.body \}\)/);
   const en = read('renderer/locales/en.js');
   const ar = read('renderer/locales/ar.js');
-  for (const k of ['name', 'password', 'owner', 'account-required', 'already-pending', 'payment-open', 'deleting-now', 'rate', 'failed']) {
+  for (const k of ['name', 'password', 'owner', 'account-required', 'already-pending', 'payment-open', 'deleting-now', 'rate', 'failed', 'unreachable']) {
     assert.ok(en.includes(`"cloud.del.err.${k}"`), 'en ' + k);
     assert.ok(ar.includes(`"cloud.del.err.${k}"`), 'ar ' + k);
   }
+  // No answer at all is "unreachable"; an answer the rules do not name is "failed" (Website review).
+  assert.match(src, /if \(!r \|\| !r\.ok\) return fail\(tr\('cloud\.del\.err\.unreachable'\)\);/);
+  assert.ok(en.includes('"cloud.del.err.failed": "That didn\'t work. Try again."'));
+  // The sync asks the cloud (never writes) through deps.deletionStatus: a paused start and a 401 past the date.
+  assert.match(read('renderer/settings.js'), /deletionStatus: \(\) => \{/);
   assert.ok(en.includes('"cloud.del.deleted": "This shop was deleted from Khayt Cloud. Your book is still on this computer."'));
 });
 
