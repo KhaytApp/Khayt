@@ -2113,3 +2113,7 @@
 "paylink.removed" = "Entfernt.";
 "paylink.remove" = "Entfernen";
 "paylink.save" = "Sichern";
+
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "Kamera von %@";
+"camera.live.hint" = "Öffnet sie größer, live";

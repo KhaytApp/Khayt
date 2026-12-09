@@ -2113,3 +2113,7 @@
 "paylink.removed" = "Kaldırıldı.";
 "paylink.remove" = "Kaldır";
 "paylink.save" = "Kaydet";
+
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ kamerası";
+"camera.live.hint" = "Daha büyük, canlı açar";
