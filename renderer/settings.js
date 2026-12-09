@@ -2464,12 +2464,15 @@ function cloudSyncDeps() {
       const P = window.KhaytOrderPayment;
       if (!P || typeof P.settleAboveBill !== 'function' || typeof printLog === 'undefined') return;
       const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: printLog, now: Date.now() };
-      const sweptKey = 'khayt.aboveBillSweep.v1';
+      // Per shop and host, like syncedAtKey; marked swept only after a pass that ran on the shop's own
+      // settings (settleAboveBill does nothing without them, so a pass then is not a sweep). #3213 review.
+      const cs = settings.cloud || {};
+      const sweptKey = 'khayt.aboveBillSweep.v1.' + String(cs.url || '') + '|' + String(cs.shopId || '');
       let swept = false;
       try { swept = localStorage.getItem(sweptKey) === '1'; } catch (e) { /* private mode */ }
       const ids = new Set(((merged && merged.touched) || []).filter((x) => x && x.collection === 'printLog').map((x) => String(x.id)));
       for (const o of printLog) if (!swept || ids.has(String(o && o.id))) P.settleAboveBill(o, ctx);
-      if (!swept) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
+      if (!swept && typeof P.settingsAreTheShops === 'function' && P.settingsAreTheShops(settings)) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
     },
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,

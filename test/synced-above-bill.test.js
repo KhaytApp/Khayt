@@ -40,7 +40,7 @@ test('the LAN server settles every phone write through one wrapper; the cloud pu
   const after = sync.indexOf("if (typeof deps.afterMerge === 'function')");
   const save = sync.indexOf('deps.save();', after);
   assert.ok(seed > 0 && after > seed && save > after, 'seed, then settle, then save: the settle is pushed as this device\'s change');
-  assert.match(read('renderer/settings.js'), /afterMerge: \(merged\) => \{[\s\S]{0,900}P\.settleAboveBill\(o, ctx\)/);
+  assert.match(read('renderer/settings.js'), /afterMerge: \(merged\) => \{[\s\S]{0,1400}P\.settleAboveBill\(o, ctx\)/);
 });
 
 test('a key already kept is never kept again, and nothing is lowered for it', () => {
@@ -89,6 +89,12 @@ test('the cloud pull settles only the jobs the merge applied, plus one first pas
   const src = read('renderer/settings.js');
   assert.match(src, /const ids = new Set\(\(\(merged && merged\.touched\) \|\| \[\]\)\.filter\(\(x\) => x && x\.collection === 'printLog'\)/);
   assert.match(src, /if \(!swept \|\| ids\.has\(String\(o && o\.id\)\)\) P\.settleAboveBill\(o, ctx\);/);
+  // The first pass is marked done only when it ran on the shop's own settings, and per shop and host.
+  assert.match(src, /const sweptKey = 'khayt\.aboveBillSweep\.v1\.' \+ String\(cs\.url \|\| ''\) \+ '\|' \+ String\(cs\.shopId \|\| ''\);/);
+  assert.match(src, /if \(!swept && typeof P\.settingsAreTheShops === 'function' && P\.settingsAreTheShops\(settings\)\) \{ try \{ localStorage\.setItem\(sweptKey, '1'\)/);
+  assert.equal(P.settingsAreTheShops({}), false);
+  assert.equal(P.settingsAreTheShops({ invNumNext: 3 }), false);
+  assert.equal(P.settingsAreTheShops({ currency: 'SAR' }), true);
   const S = require('../lib/sync.js');
   const local = { printLog: [{ id: 'A', rev: 1, price: 1 }, { id: 'B', rev: 1, price: 1 }] };
   const r = S.applyDeltas(local, { deltas: [{ collection: 'printLog', record: { id: 'B', rev: 2, price: 2 } }], tombstones: [] });
