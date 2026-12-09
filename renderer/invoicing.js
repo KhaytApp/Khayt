@@ -1480,7 +1480,7 @@ async function prepareCreditNotePaper(orderId, noteId) {
     if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
       try {
         if (typeof flushSave === 'function') await flushSave();
-        const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id, issued, tax: taxProfile, now });
+        const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id, issued, tax: taxProfile });
         if (!r || !r.number || r.number === R.creditNoteNumber(order, {})) throw new Error('no_number');
         // The note as main saved it: the window keeps what is on disk.
         if (r.note && typeof r.note === 'object') Object.assign(note, r.note);

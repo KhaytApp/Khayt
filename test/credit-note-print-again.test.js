@@ -51,7 +51,7 @@ test('the job page lists the notes with Print again / Send, wired to the paper a
   assert.match(jp, /b\.dataset\.jp === 'cn-send'\) \{ sendCreditNote\(openId, b\.dataset\.note\)/);
   const inv = read('renderer/invoicing.js');
   // Numbered AND frozen in main's write (#3197 review 2): what the paper says today, its tax, the date.
-  assert.match(inv, /numbersFromMain\(\{ op: 'ensureCreditNote', orderId: order\.id, noteId: note\.id, issued, tax: taxProfile, now \}\)/);
+  assert.match(inv, /numbersFromMain\(\{ op: 'ensureCreditNote', orderId: order\.id, noteId: note\.id, issued, tax: taxProfile \}\)/);
   assert.match(inv, /const issued = creditNoteIssuedNow\(order, S, R, linkedClient\);/);
   assert.match(inv, /R, S, taxProfile, digits: creditNoteDigits\(order\), issued, reprint: true,/);
   // Sent only once the share opened (#3197 review).
@@ -89,10 +89,12 @@ test('ensureCreditNote freezes a carried note in the SAME write as its number; a
   b.settings = Object.assign(b.settings, { currency: 'SAR', bizEn: 'Al-Athar', vat: '300000000000003', enableZatca: true });
   const tax = { mode: 'inclusive', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] };
   const issued = { clientName: 'Walk-in', invoiceNumber: 'INV-1', shopName: 'Al-Athar', vatNumber: '', shopAddress: '' };
-  const first = numbersOp(b, { op: 'ensureCreditNote', orderId: 'A', noteId: 'n1', issued, tax, now: '2026-12-09T10:00:00.000Z' });
+  const t0 = Date.now();
+  // A window's clock is not trusted for the date (#3197 re-check): main's is.
+  const first = numbersOp(b, { op: 'ensureCreditNote', orderId: 'A', noteId: 'n1', issued, tax, now: '1999-01-01T00:00:00.000Z' });
   const saved = first.book.printLog[0].creditNotes[0];
   assert.equal(saved.number, `CN-${YEAR}-0007`);
-  assert.equal(saved.issuedAt, '2026-12-09T10:00:00.000Z', 'dated at its first print');
+  assert.ok(Date.parse(saved.issuedAt) >= t0 - 1000 && Date.parse(saved.issuedAt) <= Date.now() + 1000, 'dated at its first print, by main');
   assert.equal(saved.issued.vatNumber, '', 'issued untaxed: kept as none');
   assert.equal(saved.issued.zatcaQr, '1');
   assert.ok(saved.vat && saved.vat.percent === 15, 'its VAT stamped');
@@ -106,7 +108,7 @@ test('ensureCreditNote freezes a carried note in the SAME write as its number; a
   const html = R.creditNoteHtml(order, saved, { t: (k) => k, i18n: { current: 'en' }, escapeHtml: (x) => String(x),
     formatPrintDate: (d) => String(d).slice(0, 10), settings: b.settings, fmtMoney: (n) => Number(n).toFixed(2),
     vatNumber: '399999999999993', shopAddress: 'Today St', today: '2027-01-09', taxProfile: tax, digits: 2 }).html;
-  assert.match(html, /2026-12-09/);
+  assert.match(html, new RegExp(saved.issuedAt.slice(0, 10)));
   assert.doesNotMatch(html, /2027-01-09/);
   assert.doesNotMatch(html, /399999999999993|Today St/);
 });
@@ -117,4 +119,62 @@ test('a carried note without main is numbered and frozen on this copy; Send stam
   assert.match(inv, /opened = \(await window\.hubAPI\.shareWhatsApp\(/);
   // The VAT number on the paper comes from the note's own facts.
   assert.match(inv, /const \{ vatNumber \} = R\.creditNotePaperFacts\(note, issued\);/);
+});
+
+// #3197 re-check: a frozen note is never unfrozen by a copy from before the freeze.
+const Sync = require('../lib/sync.js');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { createStoreIo } = require('../lib/store-io');
+const { safeJsonParse } = require('../lib/safe-json');
+function world(book) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-cn-freeze-'));
+  let held = null;
+  const io = createStoreIo({ app: { getPath: () => dir }, fs, crypto, safeJsonParse,
+    safeStorage: { isEncryptionAvailable: () => false },
+    getStore: () => held, onStoreUpdated: (s) => { held = s; } });
+  fs.writeFileSync(io.dataFilePath(), JSON.stringify(book));
+  return { io, disk: () => JSON.parse(fs.readFileSync(io.dataFilePath(), 'utf8')), done: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+function frozenJob(rev) {
+  return { id: 'A', rev, status: 'completed', price: 100, creditNotes: [{ id: 'n1', amount: 20, carried: true, number: 'CN-2026-0007',
+    issuedAt: '2026-12-09T10:00:00.000Z', issued: { clientName: 'Walk-in', vatNumber: '', zatcaQr: '1' },
+    vat: { net: 17.39, vat: 2.61, total: 20, percent: 15, mode: 'inclusive' } }] };
+}
+function unfrozenJob(rev, extra) {
+  return Object.assign({ id: 'A', rev, status: 'completed', price: 100,
+    creditNotes: [{ id: 'n1', amount: 20, carried: true, at: '2026-12-02T08:00:00.000Z' }] }, extra || {});
+}
+const FROZEN = (n) => ({ number: n.number, issuedAt: n.issuedAt, issued: n.issued, vat: n.vat });
+
+test('a stale window save keeps the frozen set main wrote, not only the number (the real write chain)', async () => {
+  const w = world({ settings: { cnNumNext: 8, cnNumYear: YEAR }, printLog: [unfrozenJob(4)] });
+  try {
+    const windowBook = JSON.parse(JSON.stringify(w.disk()));   // read before the first print
+    await w.io.updateStoreOnDisk((cur) => ({ ...cur, printLog: [frozenJob(4)] }));   // main freezes it
+    windowBook.printLog[0].notes = 'edited in the window';
+    const merged = w.io.mergeStoreSecretsFromDisk(windowBook);
+    await w.io.atomicWriteStoreWith(() => { w.io.reconcileMainOwned(merged); return JSON.stringify(merged); });
+    const saved = w.disk().printLog[0];
+    assert.deepEqual(FROZEN(saved.creditNotes[0]), FROZEN(frozenJob(4).creditNotes[0]), 'date, snapshot, VAT and number all kept');
+    assert.equal(saved.notes, 'edited in the window', 'the window\'s own edit stays');
+  } finally { w.done(); }
+});
+
+test('sync: a stamped note beats an unstamped one whatever the revs, both ways round', () => {
+  // A HIGHER-rev copy from before the freeze arrives: it wins the record, the note stays frozen.
+  const local = { printLog: [frozenJob(4)] };
+  Sync.applyDeltas(local, { deltas: [{ collection: 'printLog', record: unfrozenJob(6, { notes: 'phone edit' }) }], tombstones: [] });
+  assert.equal(local.printLog[0].notes, 'phone edit', 'the higher rev still wins the record');
+  assert.deepEqual(FROZEN(local.printLog[0].creditNotes[0]), FROZEN(frozenJob(4).creditNotes[0]));
+  // A LOWER-rev frozen copy arrives at an unfrozen book: the record stays, the note takes the freeze.
+  const mine = { printLog: [unfrozenJob(6)] };
+  Sync.applyDeltas(mine, { deltas: [{ collection: 'printLog', record: frozenJob(4) }], tombstones: [] });
+  assert.equal(mine.printLog[0].rev, 6);
+  assert.deepEqual(FROZEN(mine.printLog[0].creditNotes[0]), FROZEN(frozenJob(4).creditNotes[0]));
+  // Two frozen copies: the winner keeps its own.
+  const a = { printLog: [frozenJob(4)] };
+  const b2 = frozenJob(6); b2.creditNotes[0].issuedAt = '2026-12-11T00:00:00.000Z';
+  Sync.applyDeltas(a, { deltas: [{ collection: 'printLog', record: b2 }], tombstones: [] });
+  assert.equal(a.printLog[0].creditNotes[0].issuedAt, '2026-12-11T00:00:00.000Z');
 });
