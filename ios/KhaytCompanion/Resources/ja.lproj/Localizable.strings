@@ -2078,3 +2078,7 @@
 "paylink.removed" = "削除しました。";
 "paylink.remove" = "削除";
 "paylink.save" = "保存";
+
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ のカメラ";
+"camera.live.hint" = "大きく、ライブで開きます";
