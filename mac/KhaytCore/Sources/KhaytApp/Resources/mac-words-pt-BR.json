@@ -4642,5 +4642,6 @@
  "mac.ms_remove_warn": "Uma proforma desta parte foi enviada em {date}. O cliente ainda pode pagá-la. Remover mesmo assim?",
  "mac.ms_remove": "Remover",
  "mac.cloud_own_server": "Usar meu próprio servidor",
- "mac.cloud_own_server_note": "Só para uma oficina com sua própria Khayt Cloud. Deixe desligado para usar cloud.khaytapp.com."
+ "mac.cloud_own_server_note": "Só para uma oficina com sua própria Khayt Cloud. Deixe desligado para usar cloud.khaytapp.com.",
+ "mac.cam_open_live": "Clique para ver maior"
 }

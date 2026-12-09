@@ -4642,5 +4642,6 @@
  "mac.ms_remove_warn": "Bu parça için {date} tarihinde proforma gönderildi. Müşteri yine de ödeyebilir. Yine de kaldırılsın mı?",
  "mac.ms_remove": "Kaldır",
  "mac.cloud_own_server": "Kendi sunucumu kullan",
- "mac.cloud_own_server_note": "Yalnızca kendi Khayt Cloud'unu çalıştıran bir atölye için. cloud.khaytapp.com'u kullanmak için kapalı bırakın."
+ "mac.cloud_own_server_note": "Yalnızca kendi Khayt Cloud'unu çalıştıran bir atölye için. cloud.khaytapp.com'u kullanmak için kapalı bırakın.",
+ "mac.cam_open_live": "Daha büyük izlemek için tıklayın"
 }
