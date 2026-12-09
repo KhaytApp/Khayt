@@ -317,7 +317,7 @@
             if (paidBefore < cap - half && newMine > -half && keptMine > 0) {
               const give = milli(keptMine - Math.max(0, newMine));
               if (owedNow2() + half < give) return moved();
-              shrinkManual(order, Math.max(0, newMine));
+              shrinkManual(order, Math.max(0, newMine), correctionDay(c));
               p = Object.assign({}, p, { amount: cap });
             } else {
               return { refused: 'below_kept', cap, kept, keptMine,
@@ -335,6 +335,12 @@
             const key = p.key == null ? '' : String(p.key);
             if (!key.startsWith('manual:')) return { refused: 'no_key', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
             const same = receipts.find((r) => String(r.key) === key);
+            // A key whose receipt was fully reversed (Clear payment, a take-back) still holds that receipt,
+            // its day and `gross` (#3108): a new receipt cannot be written under it, so the WHOLE save is
+            // refused, never saved without the money it means to keep (#3171 review 2).
+            if (!same && keyHeld(order, key)) {
+              return { refused: 'key_reused', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+            }
             if (same) {
               if (typeof same.total === 'number' && Math.abs(same.total - T) < half) {
                 return { notices: [], effects: [], overpaid: 0, repeat: true };   // the same save again
@@ -357,7 +363,7 @@
           const amt = Math.min(toUnit(T), cap);
           if (keptMine > 0) {
             if (owedNow2() + half < keptMine) return moved();
-            takeBackManual(order);
+            takeBackManual(order, 'taken_back', correctionDay(c));
             // Paid does not move (lowered exactly to it) and the record is the same: only the owed-back
             // money changed (N6).
             if (Math.abs(amt - paidBefore) < half && sameRecord()) return quiet([{ type: 'taken_back', key: 'pay.taken_back', amount: keptMine }], { takenBack: keptMine });
@@ -485,7 +491,7 @@
           effects: [{ type: 'toast_refused', key: 'pay.clear_owed_back_moved' }],
         };
       }
-      takeBackManual(order);
+      takeBackManual(order, 'cleared', correctionDay(ctx));
     }
     order.paidAmount = 0;
     order.paidGross = true;
@@ -665,6 +671,12 @@
   // and the excess over the bill), one receipt per key: deduped on write (addOverpaid) and on read.
 
 
+  /** Is `key` held by any overpaid receipt, a fully reversed one (amount 0) included? */
+  function keyHeld(order, key) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    return !!(key && op && Array.isArray(op.receipts) && op.receipts.some((r) => r && String(r.key) === String(key)));
+  }
+
   /** The overpaid receipts that count: one per key, in the order written. */
   function overpaidReceipts(order) {
     const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
@@ -708,35 +720,111 @@
     return list.some((o) => o === order || (o && order.id != null && o.id === order.id));
   }
 
+  /**
+   * A CORRECTION TO KEPT MONEY IS A DATED FACT (#3108, phase 1). The three corrections of the sheet's own
+   * kept money (Clear payment: 'cleared'; lowering the sheet to what is owed or below: 'taken_back'; the
+   * shrink after a price raise: 'shrunk') used to remove or cut the receipt, so a journal export that
+   * already covered the receipt's day changed after the fact. Now:
+   *  - the receipt STAYS, its `amount` lowered to what is still kept (so every reader of what is kept,
+   *    here and in the released Mac and iPhone apps, reads exactly what it read before: a receipt at 0 is
+   *    skipped by every one of them), with `gross`, what it first received, written once;
+   *  - `order.overpaid.reversals` gains `{ key, at, amount, of, why }` on the day of the correction, which
+   *    the journal (lib/journal-rows.js) and cash flow (lib/cash-flow.js) book on that day: the receipt
+   *    stays on its own day, so an exported period is never restated.
+   * A book whose receipts were removed before this (spliced away) stays as it is: they cannot be rebuilt.
+   * `key` is `rev:<why>:<receipt key>:<day>:<amount>`, so a reversal written twice (two devices, one
+   * correction) counts once.
+   */
+  function reverseReceipt(receipts, reversals, i, cut, why, at) {
+    const r = receipts[i];
+    const amount = milli(cut);
+    if (!r || !(amount > 0)) return;
+    const left = milli(numberOf(r.amount) - amount);
+    receipts[i] = Object.assign({}, r, { amount: left > 0.0005 ? left : 0 },
+      typeof r.gross === 'number' && Number.isFinite(r.gross) ? {} : { gross: milli(numberOf(r.amount)) });
+    // Unique per correction, the same on every device: the receipt's amount BEFORE this cut is in it, so
+    // two equal cuts on one day (a price raised +20 twice: 150 → 130 → 110) are two reversals, never one
+    // (#3171 review 1), while the same correction written by two devices is still one.
+    const key = 'rev:' + why + ':' + String(r.key == null ? '' : r.key) + ':' + (at || '') + ':' + milli(numberOf(r.amount)) + ':' + amount;
+    if (reversals.some((x) => x && String(x.key) === key)) return;
+    reversals.push({ key, at: at || null, amount, of: r.key == null ? null : r.key, why });
+  }
+  function withReversals(order, op, receipts, reversals) {
+    const refunds = Array.isArray(op.refunds) ? op.refunds : [];
+    order.overpaid = Object.assign({}, op, { receipts, refunds }, reversals.length ? { reversals } : {});
+  }
+  /** The day a correction is made: the ctx's `today`, else this computer's day. */
+  function correctionDay(c) {
+    if (c && typeof c.today === 'string' && c.today) return dayOnly(c.today);
+    const d = new Date();
+    const pad = (n) => (n < 10 ? '0' : '') + n;
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
   /** Shrink the sheet's kept money (`manual:` receipts) to `to`, the newest first. MUTATES. */
-  function shrinkManual(order, to) {
+  function shrinkManual(order, to, at) {
     const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
     if (!op || !Array.isArray(op.receipts)) return;
     let over = milli(op.receipts.filter((r) => r && String(r.key || '').startsWith('manual:'))
-      .reduce((sum, r) => sum + numberOf(r.amount), 0) - to);
+      .reduce((sum, r) => sum + Math.max(0, numberOf(r.amount)), 0) - to);
     const receipts = op.receipts.slice();
+    const reversals = Array.isArray(op.reversals) ? op.reversals.slice() : [];
     for (let i = receipts.length - 1; i >= 0 && over > 0.0005; i--) {
       const r = receipts[i];
-      if (!r || !String(r.key || '').startsWith('manual:')) continue;
+      if (!r || !String(r.key || '').startsWith('manual:') || !(numberOf(r.amount) > 0)) continue;
       const cut = Math.min(over, numberOf(r.amount));
       over = milli(over - cut);
-      const left = milli(numberOf(r.amount) - cut);
-      if (left > 0.0005) receipts[i] = Object.assign({}, r, { amount: left });
-      else receipts.splice(i, 1);
+      reverseReceipt(receipts, reversals, i, cut, 'shrunk', at);
     }
-    const refunds = Array.isArray(op.refunds) ? op.refunds : [];
-    if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
-    else delete order.overpaid;
+    withReversals(order, op, receipts, reversals);
   }
 
   /** Take the Record payment sheet's own kept money (`manual:` overpaid receipts) off the job. MUTATES. */
-  function takeBackManual(order) {
+  function takeBackManual(order, why, at) {
     const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
     if (!op) return;
-    const receipts = (Array.isArray(op.receipts) ? op.receipts : []).filter((r) => !(r && String(r.key || '').startsWith('manual:')));
-    const refunds = Array.isArray(op.refunds) ? op.refunds : [];
-    if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
-    else delete order.overpaid;
+    const receipts = (Array.isArray(op.receipts) ? op.receipts : []).slice();
+    const reversals = Array.isArray(op.reversals) ? op.reversals.slice() : [];
+    for (let i = 0; i < receipts.length; i++) {
+      const r = receipts[i];
+      if (!r || !String(r.key || '').startsWith('manual:') || !(numberOf(r.amount) > 0)) continue;
+      reverseReceipt(receipts, reversals, i, numberOf(r.amount), why || 'taken_back', at);
+    }
+    withReversals(order, op, receipts, reversals);
+  }
+
+  /**
+   * What the journal and cash flow book (#3108): every receipt at what it first RECEIVED (`gross`, else
+   * its amount), one per key, on its own day, and every reversal of it on the day it was made.
+   */
+  function overpaidReceiptsGross(order) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    const out = [];
+    const seen = new Set();
+    for (const r of (op && Array.isArray(op.receipts) ? op.receipts : [])) {
+      if (!r || typeof r !== 'object') continue;
+      const gross = typeof r.gross === 'number' && Number.isFinite(r.gross) ? r.gross : numberOf(r.amount);
+      if (!(gross > 0)) continue;
+      const k = r.key == null ? '' : String(r.key);
+      if (k && seen.has(k)) continue;
+      if (k) seen.add(k);
+      out.push(Object.assign({}, r, { amount: milli(gross) }));
+    }
+    return out;
+  }
+  function overpaidReversals(order) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    const out = [];
+    const seen = new Set();
+    for (const r of (op && Array.isArray(op.reversals) ? op.reversals : [])) {
+      if (!r || typeof r !== 'object' || !(numberOf(r.amount) > 0)) continue;
+      if (r.why !== 'cleared' && r.why !== 'taken_back' && r.why !== 'shrunk') continue;
+      const k = r.key == null ? '' : String(r.key);
+      if (k && seen.has(k)) continue;
+      if (k) seen.add(k);
+      out.push(r);
+    }
+    return out;
   }
 
   /**
@@ -873,6 +961,9 @@
     // NEW money typed above the bill and the kept total, with the sheet's "keep the rest" (keep-excess):
     // kept as owed back too, under the sheet's own key, as recordPayment would.
     const extra = c.overpaidWrites === true && c.keepExcessAsOwedBack === true ? r(T - cap - keptBefore) : 0;
+    // The same rule as recordPayment (#3171 review 2): the new excess cannot be kept under a key a
+    // reversed receipt holds, so the answer is refused whole, nothing written.
+    if (extra >= half && p.key != null && String(p.key).startsWith('manual:') && keyHeld(order, String(p.key))) return no('key_reused');
     const snapshot = JSON.parse(JSON.stringify(order));
 
     // WRITTEN AT THE BILL DIRECTLY (#3150 review 1): recordPayment at the bill would take back the sheet's
@@ -1151,7 +1242,7 @@
   }
 
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
-    overpaidReceipts, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
+    overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
     logPaymentChange, paymentLogFor, resolvePaidAboveBill };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
