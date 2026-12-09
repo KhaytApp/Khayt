@@ -3913,6 +3913,8 @@
   "cam.found_turn_on": "Activer",
   "cam.found_not_now": "Pas maintenant",
   "cam.found_on_done": "Caméra activée.",
+  "cam.live": "en direct",
+  "cam.open_live": "Ouvrir la vue en direct agrandie",
   "cam.loading": "Caméra…",
   "cam.offline": "Caméra hors ligne",
   "cam.no_frame": "Pas encore d’image",

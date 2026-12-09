@@ -3913,6 +3913,8 @@
   "cam.found_turn_on": "Aç",
   "cam.found_not_now": "Şimdi değil",
   "cam.found_on_done": "Kamera açıldı.",
+  "cam.live": "canlı",
+  "cam.open_live": "Büyük canlı görünümü aç",
   "cam.loading": "Kamera…",
   "cam.offline": "Kamera çevrimdışı",
   "cam.no_frame": "Henüz görüntü yok",

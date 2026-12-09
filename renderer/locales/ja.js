@@ -3913,6 +3913,8 @@
   "cam.found_turn_on": "オンにする",
   "cam.found_not_now": "今はしない",
   "cam.found_on_done": "カメラをオンにしました。",
+  "cam.live": "ライブ",
+  "cam.open_live": "大きいライブ表示を開く",
   "cam.loading": "カメラ…",
   "cam.offline": "カメラはオフラインです",
   "cam.no_frame": "まだ映像がありません",
