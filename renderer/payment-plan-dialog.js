@@ -205,7 +205,7 @@
             if (owed <= 0) { toast(t((+order.price || 0) <= 0 ? 'inst.need_price' : 'inst.nothing_owed'), 'error'); return; }
             // Paid rows stay; the unpaid ones are replaced, after asking.
             if (rows.some((x) => !x.paid) && !(await confirmModal(t('inst.replace_q'), { danger: true }))) return;
-            const plan = PP().monthlyPlan({ owed });
+            const plan = PP().monthlyPlan({ owed, digits: PP().digitsFor(order, ctxOf()) });
             rows = rows.filter((x) => x.paid).concat(plan.map((s) => ({ id: uid('INS'), amount: s.amount, dueDate: s.dueDate, note: '', paid: false, paidAt: null })));
             draw();
           }

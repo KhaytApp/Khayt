@@ -2320,7 +2320,9 @@ function openOrderEditor(orderId) {
         // plan generated on the 31st from skipping February, both live in
         // lib/payment-plan.js — so the macOS app offers the same plan rather
         // than a second copy of this arithmetic.
-        const schedule = KhaytPaymentPlan.monthlyPlan({ owed: total });
+        // At the job currency's places (a dinar has three, a yen none: #3192 review).
+        const places = KhaytPaymentPlan.digitsFor ? KhaytPaymentPlan.digitsFor(order, { settings, clients: typeof clients !== 'undefined' ? clients : [] }) : 2;
+        const schedule = KhaytPaymentPlan.monthlyPlan({ owed: total, digits: places });
         draft.instalments = schedule.map((s, i) => ({ id: uid('INS'), amount: s.amount, dueDate: s.dueDate, note: '', paid: false, paidAt: null }));
         // The cash the order ALREADY held when this plan was built. The save path
         // needs it to add instalment payments to the deposit rather than taking
