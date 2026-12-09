@@ -103,6 +103,9 @@ final class ManagerWritesTests: XCTestCase {
                                                  values: ["x": .string("y")])
             }),
             ("edit sheet", { _ = try await api.editOrder(orderId: "J-1", fields: ["price": .number(9)]) }),
+            // A void and a credit note are the owner's (security review, Dec 9, LOW 5).
+            ("void invoice", { try await api.voidInvoice(orderId: "J-1", reason: "x", logWaste: false) }),
+            ("credit note", { try await api.issueCreditNote(orderId: "J-1", amount: 10, reason: "x", seenRoom: 10) }),
         ]
         for (name, edit) in edits {
             do {
