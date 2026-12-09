@@ -706,7 +706,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -724,7 +724,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:12:00.000Z"
+     "at": "2026-12-09T10:20:00.000Z"
     }
    ],
    "expect": {
@@ -766,7 +766,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:12:00.000Z"
+     "at": "2026-12-09T10:20:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -784,7 +784,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     }
    ],
    "expect": {
@@ -826,7 +826,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -844,7 +844,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -862,7 +862,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:12:00.000Z"
+     "at": "2026-12-09T10:20:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -880,7 +880,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:12:00.000Z"
+     "at": "2026-12-09T10:20:00.000Z"
     }
    ],
    "expect": {
@@ -922,7 +922,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": -1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -940,7 +940,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     }
    ],
    "expect": {
@@ -985,7 +985,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -1005,7 +1005,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     }
    ],
    "expect": {
@@ -1049,7 +1049,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -1067,7 +1067,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:19:00.000Z"
     }
    ],
    "expect": {
@@ -2977,6 +2977,626 @@
    }
   },
   {
+   "name": "receipt 1000, finish 200, epoch-1 open 800, weigh-in 790, finish 40, SWITCHED OFF: 750 (the walk passes through the open), not 1550",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 800
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "receipt|spool|S1|r1",
+      "kind": "receipt",
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": 10000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:56:00.000Z"
+     },
+     {
+      "id": "job|J16|finish|1",
+      "kind": "job",
+      "jobId": "J16",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -2000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 2,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:57:00.000Z"
+     },
+     {
+      "id": "open|1|e1|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 8000
+      },
+      "covers": [
+       {
+        "id": "job|J16|finish|1",
+        "fp": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783"
+       },
+       {
+        "id": "receipt|spool|S1|r1",
+        "fp": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177"
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 3,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:58:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|w1",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 7900
+      },
+      "covers": [
+       {
+        "id": "open|1|e1|S1",
+        "fp": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19"
+       }
+      ],
+      "after": {
+       "S1": "open|1|e1|S1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 4,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:59:00.000Z"
+     },
+     {
+      "id": "job|J17|finish|1",
+      "kind": "job",
+      "jobId": "J17",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -400
+       }
+      ],
+      "after": {
+       "S1": "checkpoint|S1|w1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 5,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:10:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "expect": {
+    "spools": {
+     "S1": {
+      "dg": 7500,
+      "latest": "checkpoint|S1|w1",
+      "frontier": [
+       "checkpoint|S1|w1"
+      ],
+      "ancestors": [
+       "open|1|e1|S1"
+      ],
+      "counted": [
+       "job|J17|finish|1"
+      ]
+     }
+    },
+    "fps": {
+     "receipt|spool|S1|r1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177",
+     "job|J16|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783",
+     "open|1|e1|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|3": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19",
+     "checkpoint|S1|w1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|4": "fd93d1975a8148f0ed402a9f27b6b0a5d570746e39827b4c18f60737f70e2a35",
+     "job|J17|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|5": "0f5bcc9ce367cc3c7dd6b1a0913ecc48a4407eed77bc4967b1bfd11656b084ea"
+    }
+   }
+  },
+  {
+   "name": "the same, the capability already on epoch 2 and its opens not arrived: 750",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 800
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "receipt|spool|S1|r1",
+      "kind": "receipt",
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": 10000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:56:00.000Z"
+     },
+     {
+      "id": "job|J16|finish|1",
+      "kind": "job",
+      "jobId": "J16",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -2000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 2,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:57:00.000Z"
+     },
+     {
+      "id": "open|1|e1|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 8000
+      },
+      "covers": [
+       {
+        "id": "job|J16|finish|1",
+        "fp": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783"
+       },
+       {
+        "id": "receipt|spool|S1|r1",
+        "fp": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177"
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 3,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:58:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|w1",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 7900
+      },
+      "covers": [
+       {
+        "id": "open|1|e1|S1",
+        "fp": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19"
+       }
+      ],
+      "after": {
+       "S1": "open|1|e1|S1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 4,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:59:00.000Z"
+     },
+     {
+      "id": "job|J17|finish|1",
+      "kind": "job",
+      "jobId": "J17",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -400
+       }
+      ],
+      "after": {
+       "S1": "checkpoint|S1|w1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 5,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:10:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 2,
+     "epochId": "e2"
+    }
+   },
+   "expect": {
+    "spools": {
+     "S1": {
+      "dg": 7500,
+      "latest": "checkpoint|S1|w1",
+      "frontier": [
+       "checkpoint|S1|w1"
+      ],
+      "ancestors": [
+       "open|1|e1|S1"
+      ],
+      "counted": [
+       "job|J17|finish|1"
+      ]
+     }
+    },
+    "fps": {
+     "receipt|spool|S1|r1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177",
+     "job|J16|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783",
+     "open|1|e1|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|3": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19",
+     "checkpoint|S1|w1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|4": "fd93d1975a8148f0ed402a9f27b6b0a5d570746e39827b4c18f60737f70e2a35",
+     "job|J17|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|5": "0f5bcc9ce367cc3c7dd6b1a0913ecc48a4407eed77bc4967b1bfd11656b084ea"
+    }
+   }
+  },
+  {
+   "name": "the same, epoch 2 on but S1 skipped by its switch-on (a text weight): 750",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": "750"
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "receipt|spool|S1|r1",
+      "kind": "receipt",
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": 10000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:56:00.000Z"
+     },
+     {
+      "id": "job|J16|finish|1",
+      "kind": "job",
+      "jobId": "J16",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -2000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 2,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:57:00.000Z"
+     },
+     {
+      "id": "open|1|e1|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 8000
+      },
+      "covers": [
+       {
+        "id": "job|J16|finish|1",
+        "fp": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783"
+       },
+       {
+        "id": "receipt|spool|S1|r1",
+        "fp": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177"
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 3,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:58:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|w1",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 7900
+      },
+      "covers": [
+       {
+        "id": "open|1|e1|S1",
+        "fp": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19"
+       }
+      ],
+      "after": {
+       "S1": "open|1|e1|S1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 4,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:59:00.000Z"
+     },
+     {
+      "id": "job|J17|finish|1",
+      "kind": "job",
+      "jobId": "J17",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -400
+       }
+      ],
+      "after": {
+       "S1": "checkpoint|S1|w1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 5,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:10:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 2,
+     "epochId": "e2"
+    }
+   },
+   "expect": {
+    "spools": {
+     "S1": {
+      "dg": 7500,
+      "latest": "checkpoint|S1|w1",
+      "frontier": [
+       "checkpoint|S1|w1"
+      ],
+      "ancestors": [
+       "open|1|e1|S1"
+      ],
+      "counted": [
+       "job|J17|finish|1"
+      ]
+     }
+    },
+    "fps": {
+     "receipt|spool|S1|r1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177",
+     "job|J16|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783",
+     "open|1|e1|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|3": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19",
+     "checkpoint|S1|w1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|4": "fd93d1975a8148f0ed402a9f27b6b0a5d570746e39827b4c18f60737f70e2a35",
+     "job|J17|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|5": "0f5bcc9ce367cc3c7dd6b1a0913ecc48a4407eed77bc4967b1bfd11656b084ea"
+    }
+   }
+  },
+  {
+   "name": "the same, epoch 2 opened at 750, then a late epoch-1 weigh-in at 745 arrives: 745",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 750
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "receipt|spool|S1|r1",
+      "kind": "receipt",
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": 10000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:56:00.000Z"
+     },
+     {
+      "id": "job|J16|finish|1",
+      "kind": "job",
+      "jobId": "J16",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -2000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 2,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:57:00.000Z"
+     },
+     {
+      "id": "open|1|e1|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 8000
+      },
+      "covers": [
+       {
+        "id": "job|J16|finish|1",
+        "fp": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783"
+       },
+       {
+        "id": "receipt|spool|S1|r1",
+        "fp": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177"
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 3,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:58:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|w1",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 7900
+      },
+      "covers": [
+       {
+        "id": "open|1|e1|S1",
+        "fp": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19"
+       }
+      ],
+      "after": {
+       "S1": "open|1|e1|S1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 4,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:59:00.000Z"
+     },
+     {
+      "id": "job|J17|finish|1",
+      "kind": "job",
+      "jobId": "J17",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -400
+       }
+      ],
+      "after": {
+       "S1": "checkpoint|S1|w1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 5,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:10:00.000Z"
+     },
+     {
+      "id": "open|2|e2|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 7500
+      },
+      "covers": [
+       {
+        "id": "checkpoint|S1|w1",
+        "fp": "fd93d1975a8148f0ed402a9f27b6b0a5d570746e39827b4c18f60737f70e2a35"
+       },
+       {
+        "id": "job|J16|finish|1",
+        "fp": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783"
+       },
+       {
+        "id": "job|J17|finish|1",
+        "fp": "0f5bcc9ce367cc3c7dd6b1a0913ecc48a4407eed77bc4967b1bfd11656b084ea"
+       },
+       {
+        "id": "open|1|e1|S1",
+        "fp": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19"
+       },
+       {
+        "id": "receipt|spool|S1|r1",
+        "fp": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177"
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 6,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:13:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|late",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 7450
+      },
+      "covers": [
+       {
+        "id": "checkpoint|S1|w1",
+        "fp": "fd93d1975a8148f0ed402a9f27b6b0a5d570746e39827b4c18f60737f70e2a35"
+       },
+       {
+        "id": "job|J17|finish|1",
+        "fp": "0f5bcc9ce367cc3c7dd6b1a0913ecc48a4407eed77bc4967b1bfd11656b084ea"
+       }
+      ],
+      "after": {
+       "S1": "checkpoint|S1|w1"
+      },
+      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:12:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 2,
+     "epochId": "e2"
+    }
+   },
+   "expect": {
+    "spools": {
+     "S1": {
+      "dg": 7450,
+      "latest": "checkpoint|S1|late",
+      "frontier": [
+       "checkpoint|S1|late",
+       "open|2|e2|S1"
+      ],
+      "ancestors": [
+       "checkpoint|S1|w1",
+       "open|1|e1|S1"
+      ],
+      "counted": []
+     }
+    },
+    "fps": {
+     "receipt|spool|S1|r1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177",
+     "job|J16|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "f39750f8d886c94da38e9702153dab4f2a35d7b98444ec59765d725710217783",
+     "open|1|e1|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|3": "c5682de85a47b55970fff11e89f66369d0dbb57e7f8ea0c942385ebd2a195c19",
+     "checkpoint|S1|w1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|4": "fd93d1975a8148f0ed402a9f27b6b0a5d570746e39827b4c18f60737f70e2a35",
+     "job|J17|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|5": "0f5bcc9ce367cc3c7dd6b1a0913ecc48a4407eed77bc4967b1bfd11656b084ea",
+     "open|2|e2|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|6": "83bc10454e387297c429053d1a3598de2819a3bf803fb59da1ff34efc159f432",
+     "checkpoint|S1|late|bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb|1": "065eb712cdc775095029b016399d13df392e5fb12a57c67574f79d13dac5af19"
+    }
+   }
+  },
+  {
    "name": "two spools whose ids are the same letter composed two ways stay two spools: 100 and 195",
    "book": {
     "inventory": [
@@ -3002,7 +3622,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:56:00.000Z"
+      "at": "2026-12-09T10:14:00.000Z"
      },
      {
       "id": "checkpoint|é|c2",
@@ -3016,7 +3636,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 2,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:57:00.000Z"
+      "at": "2026-12-09T10:15:00.000Z"
      },
      {
       "id": "job|éJ|finish|1",
@@ -3036,7 +3656,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 3,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:58:00.000Z"
+      "at": "2026-12-09T10:16:00.000Z"
      }
     ],
     "stockSuperseded": []
@@ -3093,7 +3713,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:59:00.000Z"
+      "at": "2026-12-09T10:17:00.000Z"
      },
      {
       "id": "job|J12|finish|1",
@@ -3117,7 +3737,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 2,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:10:00.000Z"
+      "at": "2026-12-09T10:18:00.000Z"
      },
      {
       "id": "job|J13|finish|1",
@@ -3251,7 +3871,7 @@
     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "n": 1,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:13:00.000Z"
+    "at": "2026-12-09T10:21:00.000Z"
    },
    {
     "id": "job|JW|finish|1",
@@ -3271,7 +3891,7 @@
     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "n": 2,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:14:00.000Z"
+    "at": "2026-12-09T10:22:00.000Z"
    },
    {
     "id": "waste|XW",
@@ -3289,7 +3909,7 @@
     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "n": 3,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:15:00.000Z"
+    "at": "2026-12-09T10:23:00.000Z"
    }
   ],
   "stockSuperseded": []
@@ -3321,7 +3941,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 1,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:16:00.000Z"
+    "at": "2026-12-09T10:24:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3347,7 +3967,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:16:00.000Z"
+     "at": "2026-12-09T10:24:00.000Z"
     }
    }
   },
@@ -3369,7 +3989,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 2,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:17:00.000Z"
+    "at": "2026-12-09T10:25:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3387,7 +4007,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 3,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:18:00.000Z"
+    "at": "2026-12-09T10:26:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3403,7 +4023,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 3,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:18:00.000Z"
+     "at": "2026-12-09T10:26:00.000Z"
     }
    }
   },
@@ -3417,7 +4037,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 4,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:19:00.000Z"
+    "at": "2026-12-09T10:27:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3443,7 +4063,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 5,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:20:00.000Z"
+    "at": "2026-12-09T10:28:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3461,7 +4081,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 5,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:20:00.000Z"
+     "at": "2026-12-09T10:28:00.000Z"
     }
    }
   },
@@ -3483,7 +4103,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 6,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:21:00.000Z"
+    "at": "2026-12-09T10:29:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3501,7 +4121,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 7,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:22:00.000Z"
+    "at": "2026-12-09T10:30:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3515,7 +4135,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 7,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:22:00.000Z"
+     "at": "2026-12-09T10:30:00.000Z"
     }
    }
   },
@@ -3540,7 +4160,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 8,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:23:00.000Z"
+    "at": "2026-12-09T10:31:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3561,7 +4181,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 8,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:23:00.000Z",
+     "at": "2026-12-09T10:31:00.000Z",
      "lot": "LOT-1"
     }
    }
@@ -3586,7 +4206,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 9,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:24:00.000Z"
+    "at": "2026-12-09T10:32:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3608,7 +4228,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 10,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:25:00.000Z"
+    "at": "2026-12-09T10:33:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3625,7 +4245,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 10,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:25:00.000Z"
+     "at": "2026-12-09T10:33:00.000Z"
     }
    }
   },
@@ -3643,7 +4263,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 11,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:26:00.000Z"
+    "at": "2026-12-09T10:34:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3674,7 +4294,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 11,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:26:00.000Z"
+     "at": "2026-12-09T10:34:00.000Z"
     }
    }
   },
@@ -3696,7 +4316,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 12,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:27:00.000Z"
+    "at": "2026-12-09T10:35:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3722,7 +4342,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 13,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:28:00.000Z"
+    "at": "2026-12-09T10:36:00.000Z"
    },
    "opts": null,
    "book": {
@@ -3765,7 +4385,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 13,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:28:00.000Z"
+     "at": "2026-12-09T10:36:00.000Z"
     }
    }
   },
@@ -3787,7 +4407,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 14,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:29:00.000Z"
+    "at": "2026-12-09T10:37:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3809,7 +4429,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 15,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:30:00.000Z"
+    "at": "2026-12-09T10:38:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3871,7 +4491,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:31:00.000Z"
+     "at": "2026-12-09T10:39:00.000Z"
     },
     {
      "id": "job|JX|return|1",
@@ -3896,7 +4516,7 @@
    "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
    "n": 5,
    "localDate": "2026-12-09",
-   "at": "2026-12-09T10:32:00.000Z"
+   "at": "2026-12-09T10:40:00.000Z"
   },
   "expect": {
    "records": [
@@ -3917,7 +4537,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 5,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:32:00.000Z"
+     "at": "2026-12-09T10:40:00.000Z"
     }
    ],
    "skipped": [
@@ -3974,7 +4594,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:33:00.000Z"
+     "at": "2026-12-09T10:41:00.000Z"
     },
     {
      "id": "job|JL|finish|1",
@@ -3994,7 +4614,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 2,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:34:00.000Z"
+     "at": "2026-12-09T10:42:00.000Z"
     }
    ],
    "stockSuperseded": []
@@ -4003,7 +4623,7 @@
    "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
    "n": 3,
    "localDate": "2026-12-09",
-   "at": "2026-12-09T10:35:00.000Z"
+   "at": "2026-12-09T10:43:00.000Z"
   },
   "cases": [
    {
@@ -4052,7 +4672,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 3,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:35:00.000Z"
+      "at": "2026-12-09T10:43:00.000Z"
      },
      "checker": null,
      "reason": null
@@ -4091,7 +4711,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 3,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:35:00.000Z"
+      "at": "2026-12-09T10:43:00.000Z"
      },
      "checker": null,
      "reason": null
@@ -4152,7 +4772,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:36:00.000Z"
+     "at": "2026-12-09T10:44:00.000Z"
     },
     {
      "id": "checkpoint|S4|w4",
@@ -4166,7 +4786,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 9,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:37:00.000Z"
+     "at": "2026-12-09T10:45:00.000Z"
     },
     {
      "id": "job|JC|finish|1",
@@ -4186,7 +4806,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 2,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:38:00.000Z"
+     "at": "2026-12-09T10:46:00.000Z"
     },
     {
      "id": "checkpoint|S2|w1",
@@ -4200,7 +4820,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 3,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:39:00.000Z"
+     "at": "2026-12-09T10:47:00.000Z"
     },
     {
      "id": "checkpoint|S2|w2",
@@ -4221,7 +4841,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:40:00.000Z"
+     "at": "2026-12-09T10:48:00.000Z"
     },
     {
      "id": "checkpoint|S2|w3",
@@ -4242,7 +4862,7 @@
      "by": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:41:00.000Z"
+     "at": "2026-12-09T10:49:00.000Z"
     },
     {
      "id": "nonsense",
@@ -4311,7 +4931,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:42:00.000Z"
+     "at": "2026-12-09T10:50:00.000Z"
     },
     {
      "id": "job|JOLD|finish|1",
@@ -4331,7 +4951,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 2,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:43:00.000Z"
+     "at": "2026-12-09T10:51:00.000Z"
     },
     {
      "id": "checkpoint|S1|w1",
@@ -4356,7 +4976,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 3,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:44:00.000Z"
+     "at": "2026-12-09T10:52:00.000Z"
     },
     {
      "id": "checkpoint|S1|w2",
@@ -4377,7 +4997,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 4,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:45:00.000Z"
+     "at": "2026-12-09T10:53:00.000Z"
     },
     {
      "id": "waste|XS",
@@ -4395,7 +5015,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 5,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:46:00.000Z"
+     "at": "2026-12-09T10:54:00.000Z"
     }
    ],
    "stockSuperseded": []

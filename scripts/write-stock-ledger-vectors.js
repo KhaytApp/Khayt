@@ -196,6 +196,31 @@ function story(name, book, spools, opts) {
     bk, ['S1'], { epoch: { epochN: 1, epochId: 'e1' } });
 }
 
+// #3176 re-check 1: the ancestor walk passes THROUGH an open of another epoch. It is out of the frontier,
+// but what it covered stays covered: true 750 in every case below (745 after the late weigh-in).
+{
+  const E1 = { epoch: { epochN: 1, epochId: 'e1' } }, E2 = { epoch: { epochN: 2, epochId: 'e2' } };
+  let bk = empty([{ id: 'S1', weight: 800 }]);
+  bk = put(bk, L.spoolReceipt(bk, { spoolId: 'S1', uuid: 'r1', grams: 1000 }, ctx(A, 1)));
+  bk = put(bk, L.jobFinish(bk, { jobId: 'J16', draws: [{ spoolId: 'S1', grams: 200 }] }, ctx(A, 2)));
+  bk = merge(bk, L.openings(bk, E1.epoch, ctx(A, 3)).records);
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 790, uuid: 'w1' }, ctx(A, 4), E1));
+  bk = put(bk, L.jobFinish(bk, { jobId: 'J17', draws: [{ spoolId: 'S1', grams: 40 }] }, ctx(A, 5), E1));
+  story('receipt 1000, finish 200, epoch-1 open 800, weigh-in 790, finish 40, SWITCHED OFF: 750 (the walk passes through the open), not 1550',
+    bk, ['S1']);
+  story('the same, the capability already on epoch 2 and its opens not arrived: 750', bk, ['S1'], E2);
+  let sk = clone(bk);
+  sk.inventory = [{ id: 'S1', weight: '750' }];
+  sk = merge(sk, L.openings(sk, E2.epoch, ctx(A, 6)).records);   // S1 skipped: never_weighed
+  story('the same, epoch 2 on but S1 skipped by its switch-on (a text weight): 750', sk, ['S1'], E2);
+  let lt = clone(bk);
+  lt.inventory = [{ id: 'S1', weight: 750 }];
+  const late = L.checkpoint(bk, { spoolId: 'S1', grams: 745, uuid: 'late' }, ctx(B, 1), E1).record;
+  lt = merge(lt, L.openings(lt, E2.epoch, ctx(A, 6)).records);
+  lt = merge(lt, [late]);
+  story('the same, epoch 2 opened at 750, then a late epoch-1 weigh-in at 745 arrives: 745', lt, ['S1'], E2);
+}
+
 // 15. Ids are compared by UTF-16 code unit, never by canonical equivalence: é (U+00E9) and e + U+0301 are two spools.
 {
   const nfc = 'é', nfd = 'é';

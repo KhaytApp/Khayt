@@ -464,9 +464,12 @@ public enum StockLedger {
             for x in cps where !eq(str(x["id"]), lid) && before(L, x, s, idx) { later.insert(exact(str(x["id"]) ?? "")) }
             var seen: Set<String> = [exact(lid)]
             var queue: [Record] = [L]
+            // The walk passes THROUGH an open of another epoch (#3176 re-check 1): kept out of the
+            // frontier, but what it covered stays covered.
+            let anyEpoch = all.filter { isCheckpoint($0) && eq(setToSpool($0), s) }
             while !queue.isEmpty {
                 let w = queue.removeFirst()
-                for c in cps {
+                for c in anyEpoch {
                     let ck = exact(str(c["id"]) ?? "")
                     guard !seen.contains(ck), before(c, w, s, idx) else { continue }
                     seen.insert(ck); ancestors.append(c); queue.append(c)
@@ -489,6 +492,8 @@ public enum StockLedger {
 
     /// What a PARTIAL book must hold for spool `s` to read as the whole: the latest checkpoint, its
     /// ancestors, every record that counts after it, and the finish or waste each counted return negates.
+    /// Move ids only: the slice must ALSO carry the whole `stockSuperseded` (#3176 re-check 2), since a
+    /// cover can match a loser's stub.
     public static func keepFor(_ book: Record, _ s: String, epoch: Epoch? = nil) -> [String] {
         let idx = Index(book)
         let st = spoolState(book, s, epoch: epoch, index: idx)
