@@ -508,6 +508,7 @@
   "jp.cn_carried": "Aktarılan",
   "jp.cn_no_number": "henüz numara yok",
   "cn.send_message": "Alacak dekontu {number}",
+  "cn.share_failed": "WhatsApp açılamadı. PDF kaydedildi ve not gönderildi olarak işaretlenmedi.",
   "common.error": "Hata",
   "common.more": "Daha fazla",
   "dash.all_clear": "Her şey yolunda",

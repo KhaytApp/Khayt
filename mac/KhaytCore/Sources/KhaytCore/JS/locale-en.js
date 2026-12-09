@@ -508,6 +508,7 @@
   "jp.cn_carried": "Carried",
   "jp.cn_no_number": "no number yet",
   "cn.send_message": "Credit note {number}",
+  "cn.share_failed": "Couldn't open WhatsApp. The PDF is saved, and the note is not marked as sent.",
   "common.error": "Error",
   "common.more": "More actions",
   "dash.all_clear": "All clear",

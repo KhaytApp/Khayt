@@ -508,6 +508,7 @@
   "jp.cn_carried": "Reportée",
   "jp.cn_no_number": "pas encore de numéro",
   "cn.send_message": "Avoir {number}",
+  "cn.share_failed": "Impossible d'ouvrir WhatsApp. Le PDF est enregistré et l'avoir n'est pas marqué comme envoyé.",
   "common.error": "Erreur",
   "common.more": "Plus d'actions",
   "dash.all_clear": "Tout est en ordre",

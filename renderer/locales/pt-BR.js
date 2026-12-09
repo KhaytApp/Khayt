@@ -509,6 +509,7 @@
   "jp.cn_carried": "Transferida",
   "jp.cn_no_number": "ainda sem número",
   "cn.send_message": "Nota de crédito {number}",
+  "cn.share_failed": "Não foi possível abrir o WhatsApp. O PDF foi salvo e a nota não foi marcada como enviada.",
   "common.error": "Erro",
   "common.more": "Mais ações",
   "dash.all_clear": "Tudo em ordem",

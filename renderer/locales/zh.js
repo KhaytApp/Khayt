@@ -508,6 +508,7 @@
   "jp.cn_carried": "结转",
   "jp.cn_no_number": "尚无编号",
   "cn.send_message": "贷项通知单 {number}",
+  "cn.share_failed": "无法打开 WhatsApp。PDF 已保存，此贷项通知单未标记为已发送。",
   "common.error": "错误",
   "common.more": "更多操作",
   "dash.all_clear": "一切就绪",

@@ -508,6 +508,7 @@
   "jp.cn_carried": "繰越",
   "jp.cn_no_number": "番号未付与",
   "cn.send_message": "クレジットノート {number}",
+  "cn.share_failed": "WhatsApp を開けませんでした。PDF は保存済みで、送信済みにはしていません。",
   "common.error": "エラー",
   "common.more": "その他の操作",
   "dash.all_clear": "すべて対応済み",

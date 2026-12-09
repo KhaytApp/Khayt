@@ -660,6 +660,7 @@
   "jp.cn_carried": "مُرحَّل",
   "jp.cn_no_number": "بلا رقم بعد",
   "cn.send_message": "إشعار دائن {number}",
+  "cn.share_failed": "تعذّر فتح واتساب. حُفظ ملف PDF، ولم يُعلَّم الإشعار بأنه أُرسل.",
   "common.error": "خطأ",
   "common.more": "إجراءات أخرى",
   "dash.all_clear": "كل شيء على ما يرام",

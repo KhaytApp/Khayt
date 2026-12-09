@@ -508,6 +508,7 @@
   "jp.cn_carried": "Übertragen",
   "jp.cn_no_number": "noch ohne Nummer",
   "cn.send_message": "Gutschrift {number}",
+  "cn.share_failed": "WhatsApp konnte nicht geöffnet werden. Das PDF ist gespeichert, die Gutschrift ist nicht als gesendet markiert.",
   "common.error": "Fehler",
   "common.more": "Weitere Aktionen",
   "dash.all_clear": "Alles erledigt",

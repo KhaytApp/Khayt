@@ -1425,7 +1425,8 @@ async function generateCreditNote(order, creditAmount, reason) {
 async function renderCreditNotePaper(order, note, { R, S, taxProfile, digits, issued, reprint }) {
   const kept = note && note.issued && typeof note.issued === 'object' ? note.issued : {};
   const sellerName = kept.shopName || issued.shopName;
-  const vatNumber = kept.vatNumber || issued.vatNumber;
+  // As the paper says it (#3197 review 3): a kept VAT number, empty included, else today's.
+  const { vatNumber } = R.creditNotePaperFacts(note, issued);
   // The ZATCA QR, as the invoice draws its own (lib/invoice-reversal.js creditNoteQr: Phase 1, the
   // note's total and VAT as positive riyals). Refused like the invoice's when a tag cannot be filled.
   const figures = R.creditNoteFigures(order, note, taxProfile, digits);
@@ -1466,24 +1467,33 @@ async function prepareCreditNotePaper(orderId, noteId) {
   const order = printLog.find((o) => o && String(o.id) === String(orderId));
   const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === String(noteId));
   if (!note) return null;
-  if (note.carried === true && !(typeof note.number === 'string' && note.number)) {
-    if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
-      try {
-        if (typeof flushSave === 'function') await flushSave();
-        const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id });
-        if (!r || !r.number || r.number === Reversal().creditNoteNumber(order, {})) throw new Error('no_number');
-        note.number = r.number;
-      } catch (_) { toast(t('num.alloc_failed'), 'error', 9000); return null; }
-    } else {
-      Reversal().ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear());
-    }
-  }
   const R = Reversal();
   const S = InvoiceDocument().issuedSettings(order, settings);
   const linkedClient = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
+  const taxProfile = KhaytTax.profileFromSettings(S);
+  const issued = creditNoteIssuedNow(order, S, R, linkedClient);
+  // A CARRIED note is numbered AND frozen at its first print or send (#3197 review 2): its date, what
+  // the paper says and its VAT, in main's write with the number, as a new note is stamped at issue.
+  const unnumbered = !(typeof note.number === 'string' && note.number);
+  if (note.carried === true && (unnumbered || !note.issuedAt)) {
+    const now = new Date().toISOString();
+    if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+      try {
+        if (typeof flushSave === 'function') await flushSave();
+        const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id, issued, tax: taxProfile, now });
+        if (!r || !r.number || r.number === R.creditNoteNumber(order, {})) throw new Error('no_number');
+        // The note as main saved it: the window keeps what is on disk.
+        if (r.note && typeof r.note === 'object') Object.assign(note, r.note);
+        else note.number = r.number;
+      } catch (_) { toast(t('num.alloc_failed'), 'error', 9000); return null; }
+    } else {
+      R.ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear());
+      R.freezeCarriedNote(order, note, { issued, tax: taxProfile, settings, now });
+      saveAll();
+    }
+  }
   await renderCreditNotePaper(order, note, {
-    R, S, taxProfile: KhaytTax.profileFromSettings(S), digits: creditNoteDigits(order),
-    issued: creditNoteIssuedNow(order, S, R, linkedClient), reprint: true,
+    R, S, taxProfile, digits: creditNoteDigits(order), issued, reprint: true,
   });
   return { order, note };
 }
@@ -1511,9 +1521,14 @@ async function sendCreditNote(orderId, noteId) {
   if (!pdfPath) { toast(t('inv.pdf_failed'), 'error', 6000); return; }
   const client = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
   if (!client?.phone) toast(t('inv.no_phone'), 'info', 3200);
+  // Sent only once the share has OPENED (#3197 review): a share that failed to open sent nothing.
+  let opened = false;
   if (window.hubAPI?.shareWhatsApp) {
-    await window.hubAPI.shareWhatsApp({ phone: client?.phone || '', message: t('cn.send_message', { number }), pdfPath });
+    try {
+      opened = (await window.hubAPI.shareWhatsApp({ phone: client?.phone || '', message: t('cn.send_message', { number }), pdfPath })) === true;
+    } catch (e) { console.error(e); }
   }
+  if (!opened) { toast(t('cn.share_failed'), 'error', 6000); return; }
   // Sent: its number may be in the customer's hands (renumberCreditNote refuses it from here).
   if (!note.sentAt) { note.sentAt = new Date().toISOString(); saveAll(); }
 }
