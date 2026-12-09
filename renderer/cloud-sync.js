@@ -45,8 +45,48 @@
   // every edit used to send one more request the server could only refuse. Local data is untouched.
   let signInNeeded = false;
   const SIGN_IN_AGAIN = 'SIGN_IN_AGAIN';
-  /** The refusal's code: a 401 is "sign in again", and holds every push until then. */
-  function noteRefusal(status, code) {
+  // A SHOP WAITING TO BE DELETED, OR DELETED (khayt-cloud #267/#268; lib/cloud-shop-deletion.js, whose
+  // vectors the Mac and the phone run). A push answered 423 "shop-deleting" makes this device read-only:
+  // pushes pause (edits stay on this computer) until the deletion's date, or until the cloud says it is
+  // not pending any more (shopDeletionStatus). A 401 at or after a remembered date is the shop DELETED,
+  // never "sign in again": syncing stops for good. The memo is device-local (deps.deletion get/set).
+  const SHOP_DELETING = 'SHOP_DELETING';
+  const SHOP_DELETED = 'SHOP_DELETED';
+  let shopDeleted = false;
+  let resumeTimer = null;
+  function Del() { return global.KhaytCloudShopDeletion || null; }
+  function memoNow() {
+    const D = Del();
+    let m = null;
+    try { m = deps && deps.deletion && typeof deps.deletion.get === 'function' ? deps.deletion.get() : null; } catch (e) { m = null; }
+    return D ? D.fromStatus(m, null) : (m || {});
+  }
+  function keepMemo(m) {
+    try { if (deps && deps.deletion && typeof deps.deletion.set === 'function') deps.deletion.set(m); } catch (e) { /* a note, never a failure */ }
+  }
+  function clearResume() { if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; } }
+  /** Paused by a 423 until the date: one timer to the date, never a retry each tick. */
+  function pausedNow() {
+    const D = Del();
+    if (!D) return false;
+    const m = memoNow();
+    if (!D.pushesPaused(m, Date.now())) return false;
+    if (!resumeTimer) {
+      // setTimeout holds at most ~24.8 days; a longer wait re-arms when it fires.
+      const ms = Math.min(D.resumeInMs(m, Date.now()), 0x7fffffff);
+      resumeTimer = setTimeout(() => { resumeTimer = null; if (deps) flush(); }, ms);
+    }
+    return true;
+  }
+  /** The refusal's code: a 401 is "sign in again" (or, after a remembered deletion date, "deleted"),
+   *  and holds every push until then; a 423 shop-deleting pauses them until the date. */
+  function noteRefusal(status, code, res) {
+    const D = Del();
+    if (D && (status === 401 || status === 423)) {
+      const r = D.classify(memoNow(), { status, body: { reason: res && res.reason, deleteAfter: res && res.deleteAfter } }, { now: Date.now() });
+      if (r.kind === 'deleting') { keepMemo(r.memo); pausedNow(); return SHOP_DELETING; }
+      if (r.kind === 'deleted') { shopDeleted = true; return SHOP_DELETED; }
+    }
     if (status === 401) { signInNeeded = true; return SIGN_IN_AGAIN; }
     return code || null;
   }
@@ -85,6 +125,8 @@
   function configure(d) {
     deps = d || null;
     signInNeeded = false;
+    shopDeleted = false;
+    clearResume();
     if (deps) { setStatus('idle'); } else { setStatus('off'); }
   }
 
@@ -92,6 +134,7 @@
   function stop() {
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
+    clearResume();
     deps = null; inFlight = false; pendingAfter = false; retryAttempt = 0;
     setStatus('off');
   }
@@ -101,6 +144,24 @@
   function error() { return lastError; }
   function refusalCode() { return lastCode; }
   function needsSignIn() { return signInNeeded; }
+  /** { deleted, readOnly, deleteAfter }: what this device knows of its shop's deletion. */
+  function shopDeletion() {
+    const m = memoNow();
+    return { deleted: shopDeleted, readOnly: !shopDeleted && !!(Del() && Del().pushesPaused(m, Date.now())), deleteAfter: m.deleteAfter || null };
+  }
+  /**
+   * GET /v1/account/delete-shop answered `body`: remember its date (the one to show), or, pending:false,
+   * forget the deletion and send what waited. Returns the new state.
+   */
+  function shopDeletionStatus(body) {
+    const D = Del();
+    if (!D) return shopDeletion();
+    const before = memoNow();
+    const after = D.fromStatus(before, body);
+    keepMemo(after);
+    if (body && body.pending === false && before.readOnly) { clearResume(); if (deps && !signInNeeded && !shopDeleted) flush(); }
+    return shopDeletion();
+  }
   /** Signed in again (a new token in main): sending resumes, starting with what waited. */
   function signedInAgain() {
     signInNeeded = false;
@@ -111,6 +172,7 @@
   function scheduleSync() {
     if (!deps) return;
     if (signInNeeded) return;   // held until the person signs in again; the edit stays local
+    if (shopDeleted || pausedNow()) return;   // deleted, or read-only until the date: the edit stays local
     if (inFlight) { pendingAfter = true; return; }
     // A fresh edit supersedes any pending backoff retry and resets the backoff.
     clearRetry(); retryAttempt = 0;
@@ -137,6 +199,14 @@
       setStatus('error', { error: lastError, refused: true, code: SIGN_IN_AGAIN });
       return { ok: false, error: 'signin' };
     }
+    if (shopDeleted) {
+      setStatus('error', { error: lastError, refused: true, code: SHOP_DELETED });
+      return { ok: false, error: 'deleted' };
+    }
+    if (pausedNow()) {
+      setStatus('error', { error: lastError, refused: true, code: SHOP_DELETING });
+      return { ok: false, error: 'shop-deleting' };
+    }
     if (inFlight) { pendingAfter = true; return { ok: false, error: 'in-flight' }; }
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
@@ -153,8 +223,8 @@
         if (!merged.ok) {
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
-          refused = REFUSALS.has(merged.status) || merged.code === 'CLOUD_WENT_BACKWARDS';
-          setStatus('error', { error: merged.error, refused, code: noteRefusal(merged.status, merged.code) });
+          refused = REFUSALS.has(merged.status) || merged.status === 423 || merged.code === 'CLOUD_WENT_BACKWARDS';
+          setStatus('error', { error: merged.error, refused, code: noteRefusal(merged.status, merged.code, merged) });
           return merged;
         }
         r = await deps.push(deps.buildSnapshot()); // re-push the merged result
@@ -170,12 +240,14 @@
           }
         } catch (e) { /* the baseline is an aid to reporting, never a reason to fail a push */ }
         if (typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
+        // A write the cloud took: no deletion is waiting any more (cancelled, maybe from the emailed link).
+        try { if (memoNow().readOnly && Del()) keepMemo(Del().blank()); } catch (e) { /* a note */ }
         retryAttempt = 0; setStatus('synced', { rev: r.rev }); return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
-      refused = !!(r && REFUSALS.has(r.status));
-      setStatus('error', { error: (r && r.error) || 'push failed', refused, code: noteRefusal(r && r.status, null) });
+      refused = !!(r && (REFUSALS.has(r.status) || r.status === 423));
+      setStatus('error', { error: (r && r.error) || 'push failed', refused, code: noteRefusal(r && r.status, null, r) });
       return { ok: false, error: (r && r.error) || 'push failed' };
     } catch (e) {
       // Thrown = transport/offline failure: keep the local change and auto-retry
@@ -199,7 +271,7 @@
   async function pullMerge() {
     if (!deps) return { ok: false, error: 'off' };
     const r = await deps.pull();
-    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null };
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
@@ -276,7 +348,8 @@
   }
 
   const api = {
-    configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain,
+    configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
+    SHOP_DELETING, SHOP_DELETED,
     scheduleSync, syncNow, pullMerge, flush,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
