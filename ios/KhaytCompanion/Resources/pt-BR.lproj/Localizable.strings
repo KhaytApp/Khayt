@@ -2078,3 +2078,6 @@
 "paylink.removed" = "Removido.";
 "paylink.remove" = "Remover";
 "paylink.save" = "Salvar";
+
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "Faça isso no Mac: um vale-presente pagou parte.";

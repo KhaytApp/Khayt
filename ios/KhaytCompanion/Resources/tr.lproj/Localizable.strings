@@ -2078,3 +2078,6 @@
 "paylink.removed" = "Kaldırıldı.";
 "paylink.remove" = "Kaldır";
 "paylink.save" = "Kaydet";
+
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "Bunu Mac'te yapın: bir hediye kartı bir kısmını ödedi.";
