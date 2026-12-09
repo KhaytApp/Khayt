@@ -2049,3 +2049,37 @@
 "pav.refund_date" = "返金日";
 "pav.refund_method" = "返金方法";
 "pav.refund_save" = "返金を記録";
+
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "支払い計画";
+"ppd.due" = "期日 {date}";
+"ppd.amount" = "金額";
+"ppd.due_date" = "期日";
+"ppd.method" = "支払方法";
+"ppd.date" = "支払日";
+"ppd.paid_recorded" = "{date} 支払済 · {method}";
+"ppd.paid_legacy" = "{date} 支払済の印（支払い記録なし）";
+"ppd.not_paid" = "未払い";
+"ppd.record" = "支払いを記録";
+"ppd.record_title" = "{amount} を記録";
+"ppd.record_hint" = "「支払いを記録」と同じく案件に支払いを記録し、この行を支払済にします。";
+"ppd.empty" = "計画された支払いはまだありません。";
+"ppd.adds_up" = "未払い分の合計は {open}、未収は {owed} です。";
+"ppd.monthly" = "毎月3回払い";
+"ppd.add" = "支払いを追加";
+"ppd.left" = "未回収";
+"ppd.reopened" = "充当済みでしたが、裏付けの入金が訂正されたため再び未収です";
+"ppd.covered" = "記録済みの入金で支払済";
+"ppd.cover" = "記録済みの入金で充当";
+"ppd.outside" = "計画外で {amount} が記録されています。古い支払いから充当します。";
+"inst.replace_q" = "現在の分割払いを置き換えますか？";
+"inst.note" = "メモ";
+"plan.menu" = "支払いプラン…";
+"plan.owed_line" = "{job} · 未払い {owed}";
+"plan.payments" = "支払い";
+"plan.too_much" = "多すぎます";
+"plan.trim" = "未払い額に合わせる";
+"plan.edit" = "編集";
+"plan.locked" = "支払い済み・ロック";
+"plan.line" = "{total}回中{paid}回支払い済み · 次回 {date} に {amount}";
+"plan.line_done" = "{total}回中{paid}回支払い済み";

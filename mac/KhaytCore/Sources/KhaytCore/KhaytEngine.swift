@@ -1788,6 +1788,76 @@ public actor KhaytEngine {
         return try runtime.call("KhaytPaymentPlan", "monthlyPlan", [arg], as: [Installment].self)
     }
 
+    // MARK: - A payment plan on the S1 rule (lib/payment-plan.js)
+
+    /// What the plan dialog asks of `lib/payment-plan.js`, through ONE
+    /// crossing (the JS ceiling), as the desktop's S1 dialog
+    /// (`renderer/payment-plan-dialog.js`) calls it:
+    ///
+    ///   view     each row's state (`allocate`) and what is owed now (`owedNow`)
+    ///   monthly  three monthly payments over what is OWED (`monthlyPlan`);
+    ///            the caller keeps paid rows and gives the new ones ids
+    ///   trim     the rows trimmed to what is owed (`trimToOwed`)
+    ///   apply    save the rows (`applyPlan`): never touches paidAmount
+    ///   cover    save, then stamp a covered row paid (`coverRow`): no money moves
+    ///   record   save, then collect a row (`recordRowPayment`), which records
+    ///            the money through `recordPayment` (its clamp, its status, the
+    ///            payment log) and answers as any payment (`PaymentRecorded`)
+    public enum PlanOp: String, Sendable { case view, monthly, trim, apply, cover, record }
+
+    public struct PlanRowState: Decodable, Sendable, Equatable {
+        public let id: String?
+        /// `recorded`, `legacy`, `covered` or `open`.
+        public let state: String
+        /// What money outside the plan already pays of this row.
+        public let part: Double
+        public let reopened: Bool
+    }
+
+    public struct PlanView: Decodable, Sendable, Equatable {
+        public let owedNow: Double
+        public let unallocated: Double
+        public let known: Bool
+        public let rows: [PlanRowState]
+    }
+
+    public struct PlanSchedule: Decodable, Sendable, Equatable {
+        public let amount: Double
+        public let dueDate: String
+    }
+
+    public struct PlanAnswer: Decodable, Sendable {
+        public let ok: Bool
+        /// The rule's refusal: `over_owed` (`over` says by how much),
+        /// `paid_row_locked`, `paid_needs_payment`, `bad_amount`, `voided`,
+        /// `cancelled`, `quote`, `nothing_owed`, `missing`, `already_paid`,
+        /// `use_recorded`, `not_covered`, `no_base`, `over_billed`,
+        /// `need_price`, or recordPayment's own.
+        public let reason: String?
+        public let over: Double?
+        public let changed: Bool?
+        public let order: JSONValue
+        /// `monthly`: the new schedule; `trim`: the trimmed rows.
+        public let schedule: [PlanSchedule]?
+        public let rows: [JSONValue]?
+        public let state: PlanView?
+        /// `record`: the payment, as Record payment answers.
+        public let recorded: PaymentRecorded?
+    }
+
+    public func paymentPlan(_ op: PlanOp, order: JSONValue, rows: [JSONValue]? = nil, rowId: String? = nil,
+                            method: String? = nil, paidAt: String? = nil, today: String,
+                            settings: [String: JSONValue] = [:], orders: [JSONValue] = [],
+                            clients: [JSONValue] = []) throws -> PlanAnswer {
+        var pay: [String: JSONValue] = [:]
+        if let method { pay["method"] = .string(method) }
+        if let paidAt { pay["paidAt"] = .string(paidAt) }
+        return try runtime.call2(PLAN_SCRIPT, [
+            order, .string(op.rawValue), rows.map(JSONValue.array) ?? .null, rowId.map(JSONValue.string) ?? .null,
+            .object(pay), .string(today), .object(settings), .array(orders), .array(clients),
+        ], as: PlanAnswer.self)
+    }
+
     /// What a plan's collected rows make of an order's cash figures.
     ///
     /// Not arithmetic this app is free to do for itself: the deposit that must
@@ -18568,6 +18638,46 @@ private let PAYMENT_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
                                              opt.answer.choice, ctx)
     : KhaytOrderPayment.recordPayment(order, pay, ctx);
   return khaytPaymentShape(order, r, settings, book, ARG9 || []);
+})()
+"""
+
+/// A payment plan's dialog on the S1 rule (`KhaytEngine.paymentPlan`).
+private let PLAN_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
+  var order = ARG0, op = ARG1, rows = ARG2, rowId = ARG3, pay = ARG4 || {}, today = ARG5;
+  var settings = ARG6 || {}, book = ARG7 || [], clients = ARG8 || [];
+  var PP = KhaytPaymentPlan;
+  var ctx = { today: today, settings: settings, orders: book, clients: clients };
+  function view(o) {
+    var al = PP.allocate(o);
+    return { owedNow: PP.owedNow(o, ctx), unallocated: al.unallocated, known: al.known,
+             rows: al.rows.map(function (x) { return { id: x.id == null ? null : String(x.id), state: x.state,
+                                                       part: x.part || 0, reopened: !!x.reopened }; }) };
+  }
+  if (op === 'view') return { ok: true, order: order, state: view(order) };
+  if (op === 'monthly') {
+    var owed = PP.owedNow(order, ctx);
+    if (!(owed > 0)) return { ok: false, reason: (+order.price || 0) <= 0 ? 'need_price' : 'nothing_owed', order: order };
+    return { ok: true, order: order,
+             schedule: PP.monthlyPlan({ owed: owed }).map(function (x) { return { amount: x.amount, dueDate: x.dueDate }; }) };
+  }
+  if (op === 'trim') return { ok: true, order: order, rows: PP.trimToOwed(order, rows || [], ctx) };
+  // apply, cover and record all save the rows first, as the dialog does.
+  var saved = PP.applyPlan(order, rows || [], ctx);
+  if (!saved.ok || op === 'apply') {
+    return { ok: !!saved.ok, reason: saved.reason || null, over: typeof saved.over === 'number' ? saved.over : null,
+             changed: !!saved.changed, order: order, state: view(order) };
+  }
+  if (op === 'cover') {
+    var c = PP.coverRow(order, rowId, ctx);
+    return { ok: !!c.ok, reason: c.reason || null, changed: true, order: order, state: view(order) };
+  }
+  if (op === 'record') {
+    var r = PP.recordRowPayment(order, rowId, { method: pay.method || null, paidAt: pay.paidAt || today }, ctx);
+    var shaped = { effects: r.effects || [], notices: r.notices || [], refused: r.ok ? null : (r.reason || 'refused') };
+    return { ok: !!r.ok, reason: r.ok ? null : (r.reason || null), changed: !!r.ok, order: order, state: view(order),
+             recorded: khaytPaymentShape(order, shaped, settings, book, clients) };
+  }
+  return { ok: false, reason: 'missing', order: order };
 })()
 """
 

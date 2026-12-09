@@ -2049,3 +2049,37 @@
 "pav.refund_date" = "Reembolsado el";
 "pav.refund_method" = "Reembolsado por";
 "pav.refund_save" = "Registrar reembolso";
+
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Plan de pagos";
+"ppd.due" = "vence {date}";
+"ppd.amount" = "Importe";
+"ppd.due_date" = "Vencimiento";
+"ppd.method" = "Pagado con";
+"ppd.date" = "Pagado el";
+"ppd.paid_recorded" = "Pagado {date} · {method}";
+"ppd.paid_legacy" = "Marcado como pagado {date} (sin pago registrado)";
+"ppd.not_paid" = "Aún sin pagar";
+"ppd.record" = "Registrar pago";
+"ppd.record_title" = "Registrar {amount}";
+"ppd.record_hint" = "Registra el pago en el trabajo, como Registrar pago, y marca esta fila como pagada.";
+"ppd.empty" = "Aún no hay pagos planificados.";
+"ppd.adds_up" = "Los pagos pendientes suman {open}; se deben {owed}.";
+"ppd.monthly" = "Tres pagos mensuales";
+"ppd.add" = "Añadir un pago";
+"ppd.left" = "Por cobrar";
+"ppd.reopened" = "Estaba cubierto, pero el dinero detrás se corrigió, así que se debe otra vez";
+"ppd.covered" = "Pagado con dinero ya registrado en el trabajo";
+"ppd.cover" = "Cubierto por un pago ya registrado";
+"ppd.outside" = "Se registraron {amount} fuera del plan; cubren primero los pagos más antiguos.";
+"inst.replace_q" = "¿Reemplazar las cuotas actuales?";
+"inst.note" = "Nota";
+"plan.menu" = "Plan de pagos…";
+"plan.owed_line" = "{job} · {owed} pendiente";
+"plan.payments" = "Pagos";
+"plan.too_much" = "Demasiado";
+"plan.trim" = "Ajustar a lo pendiente";
+"plan.edit" = "Editar";
+"plan.locked" = "Pagado, bloqueado";
+"plan.line" = "{paid} de {total} pagados · próximo {amount} el {date}";
+"plan.line_done" = "{paid} de {total} pagados";
