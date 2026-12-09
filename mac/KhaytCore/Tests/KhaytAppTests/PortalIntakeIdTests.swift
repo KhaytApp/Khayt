@@ -31,7 +31,7 @@ struct PortalIntakeIdTests {
         let order: JSONValue = .object(["id": .string("J1"), "status": .string("printing"),
                                         "trackingToken": .string("trk"), "intakeId": .string("in_7")])
         let r = try await engine.portalPayload(order: order, settings: [:], clients: [], shopName: "S",
-                                               shopAddress: "", stages: [])
+                                               shopAddress: "", stages: [], orders: [], today: "")
         #expect(r?.intakeId == "in_7")
     }
 }

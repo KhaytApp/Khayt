@@ -147,7 +147,9 @@ enum PrinterTrays {
         case .link(let id): o["spoolId"] = .string(id)
         case .create: o["create"] = .bool(true)
         }
-        return (try? JSONEncoder().encode(JSONValue.object(o))) ?? Data()
+        // Sorted keys: the same ask is the same bytes, so a retry reuses its
+        // Idempotency-Key (`KhaytAPIClient.idempotency`).
+        return (try? KhaytAPIClient.sortedEncoder.encode(JSONValue.object(o))) ?? Data()
     }
 
     enum Outcome: Equatable, Sendable {
@@ -178,6 +180,9 @@ enum PrinterTrays {
         }
         var reason = "unreachable"
         if case .string(let r)? = o["reason"] { reason = r }
+        // The same ask, sent again while the Mac is still doing the first
+        // (#2897): nothing new was made, and asking again shortly is safe.
+        if status == 409, o["error"] == .string("idempotency_in_flight") { return .refused("in-flight") }
         if status == 409, reason == "changed" { return .changed(rows(status: 200, body: body)) }
         return .refused(reason)
     }
@@ -186,7 +191,7 @@ enum PrinterTrays {
     /// plain one, never the raw word.
     static func words(_ reason: String) -> String {
         let known: Set<String> = ["no-spool", "tag-unusable", "printer-unreachable", "read-only", "not-saved", "busy",
-                                  "role-scope", "device-key-required", "no-head", "no-trays", "not-found", "not-offered"]
+                                  "role-scope", "device-key-required", "no-head", "no-trays", "not-found", "not-offered", "in-flight"]
         switch reason {
         case "no-head", "no-trays", "not-found": return L10n.tr("tray.why.no-trays")
         case let r where known.contains(r): return L10n.tr("tray.why." + r)
@@ -214,7 +219,8 @@ extension PrinterTrays {
 extension KhaytAPIClient {
     /// The printer's heads, or that it is not answering.
     func printerTraysRead(machineId: String) async -> PrinterTrays.Read {
-        let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(machineId) else { return .rows([]) }
         guard let answer = await signedLanAnswer(path: "/api/printer/\(id)/trays", method: "GET") else { return .rows([]) }
         return PrinterTrays.read(status: answer.status, body: answer.body, signed: answer.signed)
     }
@@ -222,17 +228,34 @@ extension KhaytAPIClient {
     /// The printer's tagged heads, or none (no route, no tags, no answer, or
     /// an answer the Mac did not sign).
     func printerTrays(machineId: String) async -> [PrinterTray] {
-        let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(machineId) else { return [] }
         guard let answer = await signedLanAnswer(path: "/api/printer/\(id)/trays", method: "GET") else { return [] }
         return PrinterTrays.rows(status: answer.status, body: answer.body, signed: answer.signed)
     }
 
     /// Link the spool in a head, or add one from its tag. Signed by the phone;
     /// the answer is believed only when the Mac signed it.
-    func setTraySpool(machineId: String, head: Int, seen: String, _ ask: PrinterTrays.Ask) async -> PrinterTrays.Outcome {
-        let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
+    ///
+    /// `form` names the user's action: the same ask sent again after no
+    /// answer carries the same Idempotency-Key, so a Mac with #2897 replays
+    /// its first answer instead of adding a second spool. A Mac without it
+    /// ignores the header. Once the Mac has answered, the key is let go, so
+    /// a later, deliberate ask is a new one.
+    func setTraySpool(machineId: String, head: Int, seen: String, _ ask: PrinterTrays.Ask,
+                      form: String? = nil) async -> PrinterTrays.Outcome {
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(machineId) else { return .refused("not-found") }
+        let body = PrinterTrays.body(seen: seen, ask)
+        let slot = form.map { "\($0)|\(machineId)|\(head)" }
         guard let answer = await signedLanAnswer(path: "/api/printer/\(id)/trays/\(head)/spool", method: "POST",
-                                                 body: PrinterTrays.body(seen: seen, ask)) else { return .noAnswer }
-        return PrinterTrays.outcome(status: answer.status, body: answer.body, signed: answer.signed)
+                                                 body: body, headers: idempotency(form: slot, body: body))
+        else { return .noAnswer }
+        let outcome = PrinterTrays.outcome(status: answer.status, body: answer.body, signed: answer.signed)
+        switch outcome {
+        case .noAnswer, .refused("in-flight"): break
+        default: forgetIdempotency(form: slot)
+        }
+        return outcome
     }
 }

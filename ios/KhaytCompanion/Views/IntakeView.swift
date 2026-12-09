@@ -154,6 +154,10 @@ private struct IntakeCard: View {
     let onTake: () -> Void
     let onDismiss: () -> Void
     let onRemind: () -> Void
+    /// The accessibility text sizes: name, then the waiting pill, then the
+    /// buttons, each on its own line ("Jorda… · Waitin…"; a11y audit, Dec 1).
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var ax: Bool { typeSize.isAccessibilitySize }
 
     private var when: String? {
         guard let raw = item.submittedAt ?? item.reminderDate, let date = DueDateParser.parse(raw) else { return nil }
@@ -169,11 +173,11 @@ private struct IntakeCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            (ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))) {
                 Text(item.displayClient)
                     .font(.khayt(16, .medium, relativeTo: .body))
                     .foregroundStyle(KhaytDesign.ink)
-                    .lineLimit(1)
+                    .lineLimit(ax ? nil : 1)
                 if (item.status ?? "") == "reminded" {
                     Text(L10n.tr("intake.reminded"))
                         .font(.khayt(10.5, .semibold, relativeTo: .caption2))
@@ -181,7 +185,7 @@ private struct IntakeCard: View {
                         .foregroundStyle(KhaytDesign.attention)
                         .background(KhaytDesign.attention.opacity(0.14), in: Capsule())
                 }
-                Spacer(minLength: 0)
+                if !ax { Spacer(minLength: 0) }
                 // Steel: this one waits on the shop, not on a printer — amber
                 // is progress and today. Said in words, not only by the edge.
                 HStack(spacing: 5) {
@@ -189,7 +193,7 @@ private struct IntakeCard: View {
                     Text(when.map { L10n.tr("intake.waiting") + " · " + $0 } ?? L10n.tr("intake.waiting"))
                         .font(.khayt(11.5, .medium, relativeTo: .caption))
                         .foregroundStyle(KhaytDesign.pending)
-                        .lineLimit(1)
+                        .lineLimit(ax ? nil : 1)
                 }
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(KhaytDesign.pendingWash, in: Capsule())
@@ -199,7 +203,7 @@ private struct IntakeCard: View {
                 .foregroundStyle(KhaytDesign.note)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 5)
-            HStack(spacing: 8) {
+            (ax ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
                 if canTake {
                     Button(action: onTake) {
                         Group {
@@ -216,7 +220,7 @@ private struct IntakeCard: View {
                     Text(L10n.tr("intake.dismiss"))
                         .font(.khayt(14.5, .medium, relativeTo: .subheadline))
                         .foregroundStyle(KhaytDesign.note)
-                        .frame(maxWidth: canTake ? nil : .infinity, minHeight: 46)
+                        .frame(maxWidth: canTake && !ax ? nil : .infinity, minHeight: 46)
                         .frame(minWidth: 100)
                         .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
                         .contentShape(Rectangle())

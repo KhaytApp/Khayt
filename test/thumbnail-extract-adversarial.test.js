@@ -16,6 +16,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('../lib/thumbnail-extract.js');
+const { FIFTY_KB_CEILING_MS, EIGHT_MB_CEILING_MS, RATIO_SLACK_MS, ceiling } = require('./helpers/timing-ceilings');
 
 const repeatTo = (unit, bytes) => unit.repeat(Math.ceil(bytes / unit.length));
 const ms = (f) => { const t = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t) / 1e6; };
@@ -32,17 +33,17 @@ const CASES = {
 };
 
 for (const [name, make] of Object.entries(CASES)) {
-  test(`${name}: 50 KB under 50 ms`, () => {
+  test(`${name}: 50 KB under ${FIFTY_KB_CEILING_MS} ms`, () => {
     const t = ms(make(50 * 1024));
-    assert.ok(t < 50, `${t.toFixed(1)} ms`);
+    assert.ok(t < FIFTY_KB_CEILING_MS, `${t.toFixed(1)} ms`);
   });
   test(`${name}: 8 MB stays linear`, () => {
     const one = Math.max(ms(make(1 << 20)), 1);
     const eight = ms(make(8 << 20));
-    assert.ok(eight < 1000, `${eight.toFixed(1)} ms for 8 MB`);
+    assert.ok(eight < EIGHT_MB_CEILING_MS, `${eight.toFixed(1)} ms for 8 MB`);
     // Eight times the text, and room for a busy machine: never the 64× of
     // quadratic or the 512× of cubic.
-    assert.ok(eight < one * 8 * 4 + 20, `${eight.toFixed(1)} ms for 8 MB against ${one.toFixed(1)} ms for 1 MB`);
+    assert.ok(eight < one * 8 * 4 + RATIO_SLACK_MS, `${eight.toFixed(1)} ms for 8 MB against ${one.toFixed(1)} ms for 1 MB`);
   });
 }
 

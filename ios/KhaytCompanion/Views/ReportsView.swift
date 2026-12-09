@@ -13,10 +13,13 @@ struct ReportsView: View {
         var titleKey: String { "reports.page.\(rawValue)" }
     }
 
-    /// The pages this build shows: no Profit until `ReportsData.profitShipped`.
-    static var pages: [Page] { ReportsData.profitShipped ? Page.allCases : [.cash, .outlook] }
+    /// The pages shown: Profit only once the phone holds what the Mac takes
+    /// off net (`ReportsData.profit`).
+    static func pages(profit: Bool) -> [Page] { profit ? Page.allCases : [.cash, .outlook] }
+    private var pages: [Page] { Self.pages(profit: data?.profit ?? api.reportsShowProfit) }
 
-    @State private var page: Page = ReportsView.pages[0]
+    @State private var chosen: Page?
+    private var page: Page { chosen.flatMap { pages.contains($0) ? $0 : nil } ?? pages[0] }
     @State private var byMonth = false
     @State private var data: ReportsData?
     @State private var loaded = false
@@ -25,8 +28,8 @@ struct ReportsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Picker(L10n.tr("reports.title"), selection: $page) {
-                    ForEach(Self.pages) { Text(L10n.tr($0.titleKey)).tag($0) }
+                Picker(L10n.tr("reports.title"), selection: Binding(get: { page }, set: { chosen = $0 })) {
+                    ForEach(pages) { Text(L10n.tr($0.titleKey)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 if let data {
@@ -35,7 +38,7 @@ struct ReportsView: View {
                     } else {
                         if data.partial { partialNote }
                         switch page {
-                        case .profit: if ReportsData.profitShipped { profit(data) }
+                        case .profit: if data.profit { profit(data) }
                         case .cash: cash(data)
                         case .outlook: outlook(data)
                         }
@@ -64,8 +67,8 @@ struct ReportsView: View {
             // `-KhaytReports profit|cash|outlook|months`: a page, for screenshots.
             if let v = UserDefaults.standard.string(forKey: "KhaytReports") {
                 if v == "months", !byMonth { byMonth = true }
-                if let p = Page(rawValue: v), Self.pages.contains(p) { page = p }
-                if v == "paper", ReportsData.profitShipped { sharing = true }
+                if let p = Page(rawValue: v), pages.contains(p) { chosen = p }
+                if v == "paper", data?.profit == true { sharing = true }
             }
             #endif
         }
@@ -92,6 +95,8 @@ struct ReportsView: View {
                 if row.fixed > 0 { line(data.word("pnl.fixed"), "− " + money(row.fixed, data), tone: KhaytDesign.late) }
                 if let w = row.waste, w > 0 { line(data.word("pnl.waste"), "− " + money(w, data), tone: KhaytDesign.late) }
                 if let d = row.depreciation, d > 0 { line(data.word("pnl.depreciation"), "− " + money(d, data), tone: KhaytDesign.late) }
+                // The hours the shop's people logged (`lib/pnl-report.js`, Labour).
+                if let l = row.labour, l > 0 { line(data.word("pnl.labour"), "− " + money(l, data), tone: KhaytDesign.late) }
                 line(data.word("an.pnl_net"), money(row.net, data), tone: row.net < 0 ? KhaytDesign.late : KhaytDesign.done, bold: true)
             }
             .card()
@@ -102,7 +107,7 @@ struct ReportsView: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Self.periodName(period.key)).font(.khayt(15, .medium, relativeTo: .body)).foregroundStyle(KhaytDesign.ink)
-                        Text(period.row.map { L10n.format("reports.jobs", $0.orders) } ?? L10n.tr("pulse.on_the_mac"))
+                        Text(period.row.map { L10n.count("reports.jobs", $0.orders) } ?? L10n.tr("pulse.on_the_mac"))
                             .font(.khayt(12, relativeTo: .caption)).foregroundStyle(KhaytDesign.note)
                     }
                     Spacer(minLength: 8)
@@ -155,7 +160,7 @@ struct ReportsView: View {
                          sub: L10n.format("reports.cash.line", money(m.collected, data), money(m.paidOut, data)))
                 }
                 Divider().overlay(KhaytDesign.hairline)
-                line(L10n.format("reports.cash.total", months.count), signed(totals.net, data), bold: true,
+                line(L10n.count("reports.cash.total", months.count), signed(totals.net, data), bold: true,
                      sub: L10n.format("reports.cash.line", money(totals.collected, data), money(totals.paidOut, data)))
                 if totals.undated > 0.005 {
                     Divider().overlay(KhaytDesign.hairline)

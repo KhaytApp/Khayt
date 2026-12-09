@@ -59,7 +59,7 @@ final class OwnerViewsTests: XCTestCase {
         let rows = try XCTUnwrap(phones())
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-24T09:05:00Z"))
         XCTAssertEqual(OwnerViews.detail(rows[0], now: now), "Paired with the PIN · last seen now")
-        XCTAssertTrue(OwnerViews.detail(rows[1], now: now).hasPrefix("Paired by number · last seen "))
+        XCTAssertTrue(OwnerViews.detail(rows[1], now: now).hasPrefix("Paired by code · last seen "))
         XCTAssertEqual(OwnerViews.roleWords("owner"), "Owner")
         XCTAssertEqual(OwnerViews.roleWords("operator"), "Operator")
         XCTAssertEqual(OwnerViews.roleWords("captain"), "", "a role this build does not know is not guessed at")

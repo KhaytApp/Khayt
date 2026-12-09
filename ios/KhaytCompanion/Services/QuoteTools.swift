@@ -70,6 +70,7 @@ extension KhaytAPIClient {
     @discardableResult
     func reviseQuote(orderId: String, fields: [String: JSONValue], priceSeenOk: Bool = false,
                      now: Date = Date()) async throws -> Bool {
+        try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("quote.needs_book")) }
         let wrote = try await BookWriter(book: book).reviseQuote(orderId: orderId, fields: fields,
                                                                  priceSeenOk: priceSeenOk,
@@ -130,9 +131,12 @@ extension KhaytAPIClient {
         guard let url = link.url else {
             throw KhaytAPIError.server(WhatsAppSheet.reason(link.reason))
         }
-        try await BookWriter(book: book).recordFollowUp(orderId: orderId, engine: reader.sharedEngine(), now: now)
-        await refreshPendingCount()
-        await deliverPending()
+        // The follow-up is the book's to record: only where this phone writes it.
+        if mayWriteBook {
+            try await BookWriter(book: book).recordFollowUp(orderId: orderId, engine: reader.sharedEngine(), now: now)
+            await refreshPendingCount()
+            await deliverPending()
+        }
         return (url, text)
     }
 }

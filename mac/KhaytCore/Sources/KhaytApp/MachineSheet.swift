@@ -1208,42 +1208,19 @@ struct MachineSheet: View {
             let savedAbs = savedUrl.isEmpty ? "" :
                 ((try? await engine.normalizeWebcamUrl(savedUrl, printerApi: row)) ?? "")
             let saved = JSONValue.object(["enabled": .bool(savedOn), "snapshotUrl": .string(savedAbs)])
-            guard let steps = try? await engine.cameraDiscoverySteps(printerApi: row, webcam: saved),
-                  !steps.isEmpty else {
+            let found = await Self.discoverCamera(printerApi: row, saved: saved, key: key, type: type, engine: engine)
+            if Task.isCancelled { return }
+            guard let found else {
                 if !quiet { camNote = shop.words.callIt("mac.cam_none") }
                 return
             }
-            for step in steps {
-                var candidate: KhaytEngine.CameraCandidate?
-                if let list = step.listUrl {
-                    // A list the printer keeps — on the printer's own host,
-                    // by the same pin as everything else that carries its key.
-                    guard (try? await engine.assertWebcamHost(list, printerApi: row)) != nil,
-                          let url = URL(string: list),
-                          let aimed = await PrinterWatch.pinned(url, engine: engine),
-                          let body = try? await PrinterWatch.get(aimed, path: "", key: key, type: type,
-                                                                 timeout: 4) else { continue }
-                    candidate = try? await engine.cameraCandidate(step: step, body: .object(body), printerApi: row)
-                } else {
-                    candidate = try? await engine.cameraCandidate(step: step, body: .null, printerApi: row)
+            if found.kind == "same" {
+                if !quiet {
+                    camNote = shop.words.callIt(found.answer == .paused ? "mac.cam_saved_paused" : "mac.cam_saved_answered")
                 }
-                if Task.isCancelled { return }
-                guard let candidate,
-                      let answer = await Self.probeStill(candidate.snapshotUrl, printerApi: row, engine: engine)
-                else { continue }
-                if Task.isCancelled { return }
-                let kind = (try? await engine.cameraSuggestion(saved: saved, found: candidate.snapshotUrl)) ?? "new"
-                if Task.isCancelled { return }
-                if kind == "same" {
-                    if !quiet {
-                        camNote = shop.words.callIt(answer == .paused ? "mac.cam_saved_paused" : "mac.cam_saved_answered")
-                    }
-                    return
-                }
-                camOffer = CameraOffer(url: candidate.snapshotUrl, kind: kind, answer: answer)
                 return
             }
-            if !quiet, !Task.isCancelled { camNote = shop.words.callIt("mac.cam_none") }
+            camOffer = found
         }
     }
 
@@ -1256,6 +1233,59 @@ struct MachineSheet: View {
         camOffer = nil
         camNote = shop.words.callIt(offer.answer == .warming ? "mac.cam_warming"
                                     : offer.answer == .paused ? "mac.cam_found_paused" : "mac.cam_found")
+    }
+
+    /// The first camera this printer answers on, asked in `lib/webcam.js
+    /// discoverySteps` order — the camera saved, what the printer says it has,
+    /// a vendor's known file (a Snapmaker U1's `camera/monitor.jpg`), then the
+    /// guesses — with `kind` from `suggestionFor` (`same` when it is the
+    /// camera already saved). Nil when nothing answers. READS ONLY: each list
+    /// is fetched on the printer's own pinned host and each still once; the
+    /// sheet's Find and the card's "Camera found" both ask through here.
+    /// `list` and `probe` are seams for tests.
+    ///
+    /// `ownHostOnly`: for the card's look nobody asked for, a candidate on any
+    /// host but the printer's own is dropped BEFORE it is fetched — a printer's
+    /// webcam list could otherwise point a background GET at another device
+    /// on the network (#3161 review). The sheet's Find, which the owner asked
+    /// for, keeps the shared rule's wider host allowance.
+    static func discoverCamera(printerApi row: JSONValue, saved: JSONValue, key: String, type: String,
+                               engine: KhaytEngine, ownHostOnly: Bool = false,
+                               list: (@Sendable (URL) async -> [String: JSONValue]?)? = nil,
+                               probe: (@Sendable (String) async -> CameraOffer.Answer?)? = nil) async -> CameraOffer? {
+        guard let steps = try? await engine.cameraDiscoverySteps(printerApi: row, webcam: saved),
+              !steps.isEmpty else { return nil }
+        for step in steps {
+            if Task.isCancelled { return nil }
+            var candidate: KhaytEngine.CameraCandidate?
+            if let listUrl = step.listUrl {
+                // A list the printer keeps — on the printer's own host, by the
+                // same pin as everything else that carries its key.
+                guard (try? await engine.assertWebcamHost(listUrl, printerApi: row)) != nil,
+                      let url = URL(string: listUrl) else { continue }
+                var body: [String: JSONValue]?
+                if let list {
+                    body = await list(url)
+                } else if let aimed = await PrinterWatch.pinned(url, engine: engine) {
+                    body = try? await PrinterWatch.get(aimed, path: "", key: key, type: type, timeout: 4)
+                }
+                guard let body else { continue }
+                candidate = try? await engine.cameraCandidate(step: step, body: .object(body), printerApi: row)
+            } else {
+                candidate = try? await engine.cameraCandidate(step: step, body: .null, printerApi: row)
+            }
+            guard let candidate else { continue }
+            if ownHostOnly {
+                guard let u = URL(string: candidate.snapshotUrl), Camera.samePrinterHost(u, printerApi: row) else { continue }
+            }
+            let answer: CameraOffer.Answer?
+            if let probe { answer = await probe(candidate.snapshotUrl) }
+            else { answer = await Self.probeStill(candidate.snapshotUrl, printerApi: row, engine: engine) }
+            guard let answer else { continue }
+            let kind = (try? await engine.cameraSuggestion(saved: saved, found: candidate.snapshotUrl)) ?? "new"
+            return CameraOffer(url: candidate.snapshotUrl, kind: kind, answer: answer)
+        }
+        return nil
     }
 
     /// One still, fetched once, to prove an address is a camera — or nil.

@@ -122,12 +122,34 @@ final class PrintedOutsideTests: XCTestCase {
         XCTAssertEqual(Set(sent.keys), ["machineId", "historyId", "finish"], "no paths, no time-lapse: the server matches it")
     }
 
+    /// Review Dec 2, L15: Keep again after an answer that did not count
+    /// (unsigned) is the same request with the same key; once the Mac has
+    /// answered, a later Keep is a new one.
+    func testKeepAgainAfterNoAnswerSendsTheSameKey() async {
+        let api = client()
+        OutsideMac.keep = (200, #"{"ok":true}"#, false)
+        let first = await api.keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "7", finish: true)
+        XCTAssertEqual(first, .unreachable)
+        OutsideMac.keep = (200, #"{"ok":true}"#, true)
+        _ = await api.keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "7", finish: true)
+        _ = await api.keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "7", finish: true)
+        XCTAssertEqual(OutsideMac.keys.count, 3)
+        XCTAssertNotNil(OutsideMac.keys[0])
+        XCTAssertEqual(OutsideMac.keys[0], OutsideMac.keys[1], "a retry is the same request")
+        XCTAssertNotEqual(OutsideMac.keys[1], OutsideMac.keys[2], "answered: the next Keep is new")
+    }
+
     func testTheServersRefusalIsShownInItsWords() async {
         OutsideMac.keep = (409, #"{"ok":false,"error":"That job is a quote."}"#, true)
         let kept = await client().keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "1", finish: false)
         XCTAssertEqual(kept, .refused("That job is a quote."))
         XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Order not found"}"#.utf8), signed: true),
                        .refused("Order not found"), "a 404 naming the job is an answer, not a missing route")
+        // Review Dec 2, L14: an unsigned 404 puts no words of its own on screen.
+        XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Call +966 now"}"#.utf8), signed: false),
+                       .unreachable)
+        XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Not found"}"#.utf8), signed: false),
+                       .notServed, "a plain missing route signs nothing and has nothing to forge")
     }
 
     // ── Who is offered what ──────────────────────────────────────────
@@ -159,7 +181,7 @@ final class PrintedOutsideTests: XCTestCase {
         let bundle = Bundle(for: KhaytAPIClient.self)
         let en = try table("en", bundle)
         let keys = en.keys.filter { $0.hasPrefix("outside.") }
-        XCTAssertEqual(keys.count, 20)
+        XCTAssertEqual(keys.count, 26, "20, and six refusals said in the phone's language")
         for lang in ["ar", "de", "fr", "es", "pt-BR", "ja", "zh-Hans", "tr"] {
             let t = try table(lang, bundle)
             for k in keys {
@@ -263,10 +285,11 @@ final class OutsideMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private(set) static var asked: [String] = []
     nonisolated(unsafe) private(set) static var signedRequests: [Bool] = []
     nonisolated(unsafe) private(set) static var lastBody: Data?
+    nonisolated(unsafe) private(set) static var keys: [String?] = []
 
     static func reset() {
         lock.withLock {
-            asked = []; signedRequests = []; lastBody = nil
+            asked = []; signedRequests = []; lastBody = nil; keys = []
             history = (404, #"{"error":"Not found"}"#, true); keep = (404, #"{"error":"Not found"}"#, true)
         }
     }
@@ -283,7 +306,10 @@ final class OutsideMac: URLProtocol, @unchecked Sendable {
                 Self.asked.append("\(method) \(path)")
                 Self.signedRequests.append(request.value(forHTTPHeaderField: "x-khayt-device") != nil)
             }
-            if path.hasSuffix("/printed-outside") { Self.lastBody = body }
+            if path.hasSuffix("/printed-outside") {
+                Self.lastBody = body
+                Self.keys.append(request.value(forHTTPHeaderField: "Idempotency-Key"))
+            }
             if path.hasSuffix("/history") { return Self.history }
             if path.hasSuffix("/printed-outside") { return Self.keep }
             return (404, #"{"error":"Not found"}"#, true)
@@ -309,4 +335,42 @@ final class OutsideMac: URLProtocol, @unchecked Sendable {
         while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
         return data
     }
+
+    /// The server's words are English and for the log: each known refusal is
+    /// said in the phone's language, anything else is one plain line, never
+    /// "HTTP 500" or "?" in red (Dec 1 review).
+    func testARefusalIsSaidInThePhonesLanguageNeverAsTheServerWroteIt() {
+        XCTAssertEqual(PrintedOutside.words("Machine not found"), L10n.tr("outside.why.no_machine"))
+        XCTAssertEqual(PrintedOutside.words("Order not found"), L10n.tr("outside.why.no_job"))
+        XCTAssertEqual(PrintedOutside.words("A quote, or a cancelled, shipped or delivered job, cannot be given a print."),
+                       L10n.tr("outside.why.not_for_job"))
+        XCTAssertEqual(PrintedOutside.words("That print is not in the printer's recent history any more."),
+                       L10n.tr("outside.why.not_in_history"))
+        XCTAssertEqual(PrintedOutside.words("This printer does not keep a history Khayt can read. Klipper printers (Moonraker) do, while in service."),
+                       L10n.tr("outside.why.no_history"))
+        for raw in ["HTTP 500", "?", "timed out"] { XCTAssertEqual(PrintedOutside.words(raw), L10n.tr("outside.why.other"), raw) }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let sheet = try? String(contentsOf: root.appending(path: "KhaytCompanion/Views/PrintedOutsideSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet?.contains("problem = PrintedOutside.words(why)") == true)
+        XCTAssertTrue(sheet?.contains("PrintedOutside.isolated(PrintedOutside.words(why))") == true)
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
+            let table = NSDictionary(contentsOf: url) as? [String: String] ?? [:]
+            for k in ["no_machine", "no_job", "no_history", "not_for_job", "not_in_history", "other"] {
+                XCTAssertFalse((table["outside.why.\(k)"] ?? "").isEmpty, "\(lang) outside.why.\(k)")
+            }
+        }
+    }
+
+    /// A Saudi phone runs Umm al-Qura; a print's end is the book's Gregorian
+    /// date, as everywhere else ("Finished Jmd. I 27, 1448 AH" before).
+    func testAPrintsEndIsWrittenInTheBooksCalendar() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let src = try String(contentsOf: root.appending(path: "KhaytCompanion/Services/PrintedOutside.swift"), encoding: .utf8)
+        XCTAssertTrue(src.contains("calendar: OwnerViews.bookCalendar"))
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: OwnerViews.bookCalendar).locale(Locale(identifier: "en_SA"))
+        let day = ISO8601DateFormatter().date(from: "2026-11-28T12:00:00Z")!
+        XCTAssertTrue(day.formatted(style).contains("2026"), day.formatted(style))
+    }
+
 }

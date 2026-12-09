@@ -216,8 +216,22 @@ final class LocalizationCompletenessTests: XCTestCase {
         // The digits are the locale's too, so the word is what is checked.
         XCTAssertTrue(add(5).hasSuffix(" بكرات"), add(5))
         XCTAssertTrue(add(11).hasSuffix(" بكرة"), add(11))
+        // The review of Dec 2 (M10): counts on Reports and Success rate.
+        XCTAssertEqual(L10n.count("reports.jobs", 1), "طلب واحد")
+        XCTAssertEqual(L10n.count("reports.jobs", 2), "طلبان")
+        XCTAssertTrue(L10n.count("reports.cash.total", 6).hasSuffix(" أشهر"))
+        XCTAssertEqual(L10n.count("success.cancelled", 2), "طلبان ملغيان غير محسوبين")
+        // The strip of a phone with changes waiting read "3 تغيير" (Dec 7).
+        XCTAssertEqual(L10n.count("sync.pending", 1), "تغيير واحد على هذا الهاتف، بانتظار الماك.")
+        XCTAssertTrue(L10n.count("sync.pending", 3).hasSuffix(" تغييرات على هذا الهاتف، بانتظار الماك."))
         L10n.setLanguage(.en)
+        // "3 change(s) on this phone" (Dec 7).
+        XCTAssertEqual(L10n.count("sync.pending", 1), "1 change on this phone, waiting for the Mac.")
+        XCTAssertEqual(L10n.count("sync.pending", 3), "3 changes on this phone, waiting for the Mac.")
         XCTAssertEqual(L10n.count("spool.add.n", 1), "Add 1 spool")
+        XCTAssertEqual(L10n.count("reports.jobs", 1), "1 job")
+        XCTAssertEqual(L10n.count("reports.cash.total", 1), "1 month")
+        XCTAssertEqual(L10n.count("reports.cash.total", 6), "6 months")
         XCTAssertEqual(L10n.count("spool.add.n", 3), "Add 3 spools")
     }
 

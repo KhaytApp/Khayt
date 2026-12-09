@@ -278,6 +278,15 @@ extension Shop {
                     throw MoveRefused(sentence: self.words.callIt(
                         done.reason == "no_item" ? "po.item_gone" : "exp.amount_required"))
                 }
+                // The delivery's cost is booked as an expense dated today: not into
+                // a VAT return already filed. Refused whole — nothing received —
+                // as the desktop's receive does (`po.receive_filed`).
+                if let expense = done.expense, case .object(let e) = expense,
+                   let held = ExpenseRefusals.add(day: e["date"], settings: root["settings"]) {
+                    throw MoveRefused(sentence: Self.expenseRefusalSentence(held, words: self.words, kind: "add",
+                                                                             filedKey: "po.receive_filed"),
+                                      code: held.refused)
+                }
 
                 orders[at] = written
                 // The bill, if one came with the goods. Merged onto the row the
@@ -1161,6 +1170,13 @@ extension Shop {
                 let made = try await engine.newExpense(input, id: Self.uid("EXP"), today: Self.today())
                 guard let record = made.expense, case .object(let fields) = record else {
                     throw MoveRefused(sentence: self.words.callIt("exp.amount_required"))
+                }
+                // Not into a VAT return already filed, nor on a date that is not a
+                // day (`ExpenseRefusals.add`, lib/expense-book.js addRefusal),
+                // judged on the settings inside this write.
+                if let held = ExpenseRefusals.add(day: fields["date"], settings: root["settings"]) {
+                    throw MoveRefused(sentence: Self.expenseRefusalSentence(held, words: self.words, kind: "add"),
+                                      code: held.refused)
                 }
                 var rows = Self.rows(root, "expenses")
                 rows.insert(record, at: 0)

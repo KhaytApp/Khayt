@@ -6,7 +6,7 @@ import KhaytCore
 
 @MainActor
 final class KhaytAPIClient: ObservableObject {
-    private let settings: ConnectionSettings
+    let settings: ConnectionSettings
     private let session: URLSession
 
     /// When the data currently on screen was last true, if it came from the
@@ -26,6 +26,163 @@ final class KhaytAPIClient: ObservableObject {
     /// phone with nothing to send and a phone that cannot send are different
     /// things, but neither has anything waiting.
     @Published private(set) var pendingCount = 0
+    /// Edits handed to the owner on the Mac, waiting for a decision (item 12,
+    /// `ImportHold`). Not in `pendingCount`: nothing sends them.
+    @Published var heldForOwnerCount = 0
+    /// What the owner decided, said once and dismissed (`ImportHold`).
+    @Published var ownerDecided: String?
+    /// Edits held for a Mac this phone is no longer paired with: offered to the new one.
+    @Published var heldForAnotherMac = 0
+    /// Of `unsentBeforeSignOut`'s count, how many are with the owner on the Mac.
+    @Published var heldAtSignOut = 0
+    /// Edits are held but the Mac answering has not been confirmed yet, so
+    /// nothing is asked: the waiting strip says so.
+    @Published var heldWaitsForTheMac = false
+    /// Changes the Mac refused by its own rule (#87), with what each held
+    /// (amount, day, what it was for) so a refused new expense can be entered
+    /// again. Kept across launches; only dismissing the strip drops it (or a
+    /// wipe of the shop: Sign out, another book).
+    /// One change the Mac refused for good: the line shown, the FULL record
+    /// as it was sent (every field, so it can be entered again; Fable review
+    /// of #3070), and the Mac it was refused by.
+    struct NotSaved: Codable, Equatable, Sendable {
+        let line: String
+        let record: JSONValue?
+        let shop: String
+    }
+    @Published private(set) var notSaved: [NotSaved] = KhaytAPIClient.storedNotSaved() {
+        didSet { if let data = try? JSONEncoder().encode(notSaved) { UserDefaults.standard.set(data, forKey: Self.notSavedKey) } }
+    }
+    nonisolated static let notSavedKey = "khayt.notSavedOnMac.v2"
+    nonisolated static func storedNotSaved() -> [NotSaved] {
+        guard let data = UserDefaults.standard.data(forKey: notSavedKey) else { return [] }
+        return (try? JSONDecoder().decode([NotSaved].self, from: data)) ?? []
+    }
+    /// This Mac's refused changes, as the strip says them. Setting nil is the
+    /// person dismissing them; a wipe forgets every shop's (`forgetNotSaved`).
+    var notSavedOnMac: String? {
+        get {
+            let mine = notSaved.filter { $0.shop == settings.macIdentityKey }
+            return mine.isEmpty ? nil : mine.map(\.line).joined(separator: "\n")
+        }
+        set { if newValue == nil { notSaved.removeAll { $0.shop == settings.macIdentityKey } } }
+    }
+    func forgetNotSaved() { notSaved = [] }
+    /// Every field of this Mac's refused records, for "Copy details".
+    var notSavedDetails: String {
+        notSaved.filter { $0.shop == settings.macIdentityKey }.compactMap { Self.details($0.record) }.joined(separator: "\n\n")
+    }
+    nonisolated static func details(_ record: JSONValue?) -> String? {
+        guard case .object(let r)? = record else { return nil }
+        func s(_ k: String) -> String? {
+            switch r[k] {
+            case .string(let v)?: return v.isEmpty ? nil : v
+            case .number(let n)?: return n.formatted(.number.locale(L10n.locale).grouping(.never))
+            default: return nil
+            }
+        }
+        var rows: [String] = []
+        for (label, key) in [("exp.date.label", "date"), ("exp.amount", "amount"), ("exp.vat", "vatAmount"),
+                             ("exp.category", "category"), ("exp.note", "note"), ("exp.receipt_ref", "receiptRef")] {
+            if let v = s(key) { rows.append(L10n.tr(label) + ": " + v) }
+        }
+        return rows.isEmpty ? nil : rows.joined(separator: "\n")
+    }
+    /// Expenses the Mac could not judge yet (its settings lost or missing, a
+    /// reason this build does not know): kept pending and sent again later.
+    @Published var waitingForMacCheck = 0
+    /// The reasons that are a FINAL no: the expense will never be taken as it
+    /// is. Anything else may pass next time, so the expense waits.
+    nonisolated static let finalRefusals: Set<String> = ["filed_period", "bad_date"]
+
+    /// The Mac paired now is another shop's, and this phone still holds the
+    /// last shop's unsent edits (sync audit P1b): nothing is sent until a
+    /// counted Sign out deletes them, or that shop's Mac is paired again.
+    @Published var otherShopEdits: Bool = UserDefaults.standard.bool(forKey: KhaytAPIClient.otherShopKey) {
+        didSet { UserDefaults.standard.set(otherShopEdits, forKey: Self.otherShopKey) }
+    }
+    nonisolated static let otherShopKey = "khayt.otherShopEdits"
+
+    /// Whether this phone holds unsent or held edits that belong to another
+    /// Mac than the one answering. Both books' `settings.bookId`, when both
+    /// have one, decide; otherwise the Mac the book was last pulled from
+    /// (`bookMacIdentity`) against the Mac paired now. Unknown on either side
+    /// (an install from before this, a PIN pairing): the bookId check in
+    /// `BookReader.adopt` is all there is.
+    func editsBelongElsewhere(upstream: [String: JSONValue], reader: BookReader) async throws -> ShopMatch {
+        guard let book, book.exists else { return .same }
+        let held = try ImportHold.read(book)
+        let outbox = try await reader.pendingChanges()
+        guard !(outbox?.isEmpty ?? true) || !ImportHold.heldKeys(held).isEmpty else { return .same }
+        return Self.shopMatch(local: try book.read(), upstream: upstream,
+                              origin: settings.bookMacIdentity, now: settings.macIdentityKey,
+                              justPaired: settings.pullBeforeSend)
+    }
+
+    /// Whether two books are the same shop (review of #3076). A book's own id
+    /// decides when both have one, then Khayt Cloud's shop id; then the Mac
+    /// the book came from, but only to say SAME: a different or unknown Mac
+    /// may be the same shop re-keyed or reinstalled, so it is "can't tell",
+    /// which blocks and asks the owner (`confirmSameShop`), never "same".
+    enum ShopMatch: Equatable { case same, different, unknown }
+
+    ///
+    /// With no record of where the book came from (an install from before
+    /// this), the phone is still on the pairing it always had unless a Mac
+    /// was paired since the last pull (`justPaired`): then it cannot tell.
+    nonisolated static func shopMatch(local: [String: JSONValue], upstream: [String: JSONValue],
+                                      origin: String, now: String, justPaired: Bool) -> ShopMatch {
+        if let mine = BookReader.bookId(local), let theirs = BookReader.bookId(upstream) {
+            return mine == theirs ? .same : .different
+        }
+        if let mine = cloudShopId(local), let theirs = cloudShopId(upstream) { return mine == theirs ? .same : .different }
+        if !origin.isEmpty { return origin == now ? .same : .unknown }
+        return justPaired ? .unknown : .same
+    }
+
+    nonisolated static func cloudShopId(_ store: [String: JSONValue]) -> String? {
+        guard case .object(let s)? = store["settings"], case .object(let c)? = s["cloud"],
+              case .string(let id)? = c["shopId"], !id.isEmpty else { return nil }
+        return id
+    }
+
+    nonisolated static func shopName(_ store: [String: JSONValue]?) -> String? {
+        guard case .object(let s)? = store?["settings"], case .string(let n)? = s["shopName"] else { return nil }
+        let t = n.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : ImportOnce.stripBidi(String(t.prefix(80)))
+    }
+
+    /// The owner said the Mac paired now keeps the SAME shop (frame 395:2):
+    /// the edits are its, the next pull folds them and they go. Only offered
+    /// when the books could not tell (`otherShopMayConfirm`), never when their
+    /// ids differ.
+    func confirmSameShop() {
+        guard otherShopEdits, otherShopMayConfirm else { return }
+        if !settings.macIdentityKey.isEmpty { settings.bookMacIdentity = settings.macIdentityKey }
+        sameShopConfirmed = true
+        settings.pullBeforeSend = false
+        otherShopEdits = false
+    }
+
+    /// Whether the block may be lifted by the owner's "same shop" (the books
+    /// could not tell), or only by Sign out (their ids differ).
+    @Published var otherShopMayConfirm: Bool = UserDefaults.standard.bool(forKey: "khayt.otherShopMayConfirm") {
+        didSet { UserDefaults.standard.set(otherShopMayConfirm, forKey: "khayt.otherShopMayConfirm") }
+    }
+    /// The shop the Mac paired now keeps, as its book names it.
+    @Published var otherShopName: String = UserDefaults.standard.string(forKey: "khayt.otherShopName") ?? "" {
+        didSet { UserDefaults.standard.set(otherShopName, forKey: "khayt.otherShopName") }
+    }
+    /// Said once by the owner; the next pull that would have asked folds.
+    var sameShopConfirmed: Bool {
+        get { UserDefaults.standard.bool(forKey: "khayt.sameShopConfirmed") }
+        set { UserDefaults.standard.set(newValue, forKey: "khayt.sameShopConfirmed") }
+    }
+    /// Edits the cloud push held back: made from an older copy than the one
+    /// now here, they wait for the Mac's own route to judge them.
+    @Published var waitingForTheMac = 0
+    /// A round with the owner's Mac is running (`settleWithOwner`).
+    var settlingWithOwner = false
     /// What forgetting the shop's traces does (`forgetBookForFloorMode`); a test counts it.
     var forgetTraces: () -> Void = { ShopTraces.forget() }
     /// The phone writes the paired Mac serves for THIS phone beyond its role's
@@ -59,6 +216,248 @@ final class KhaytAPIClient: ObservableObject {
         return Self.mayEdit(cloudRole: cloud?.role, macPaired: macPaired, sample: settings.isSampleShop)
     }
 
+    // ── ONLY THE OWNER'S PHONE WRITES THE BOOK ─────────────────────────────
+    //
+    // The Mac takes a phone's book edits (`POST /api/store/deltas`, a whole
+    // record per change) only with `book:write`, the owner's (lib/device-
+    // roles.js). A manager holds the book to READ. Its edits used to go into
+    // the book all the same, were refused 403 on every send, and each pull
+    // folded them back on top: saved on the phone, never on the Mac (audit
+    // Dec 2, sync H1). So a phone without `book:write` writes through the
+    // role-checked routes (orders, inventory, waste, expense, the waiting
+    // list), field by field, and an edit with no route says it is the
+    // owner's. A PIN-paired phone is the owner; a phone with no Mac (cloud
+    // only) keeps the cloud's own rule.
+
+    /// Whether this phone writes its edits into its book.
+    var mayWriteBook: Bool {
+        settings.isSampleShop || !settings.pairedByCode || settings.can("book:write")
+    }
+
+    /// May this phone send its book's edits up the Khayt Cloud chain?
+    ///
+    /// The chain reaches the Mac's book (it merges the cloud about every 15
+    /// minutes), so it is a way into the book like `POST /api/store/deltas`,
+    /// and the same grant decides. A phone paired with a Mac by number: only
+    /// with that Mac's `book:write`. Before, the cloud role alone decided, so
+    /// a manager phone the Mac refuses (H1) sent the same edits through the
+    /// cloud and the Mac folded them in. A phone paired by the owner PIN is
+    /// the owner, and a phone with no Mac has no grant to ask: there the
+    /// cloud role decides, as before. A phone that may not push still pulls,
+    /// and its edits stay pending (item 12, the owner's import, takes them).
+    ///
+    /// Paired by number is `pairedByCode`, OR a Mac role still held (#3035
+    /// review): a wrong PIN typed later clears `pairedByCode` but leaves the
+    /// role, and that phone is no owner. A role not known yet (a phone the
+    /// Mac revoked) reads as viewer: no push.
+    func mayPushBookToCloud(_ session: CloudSession) -> Bool {
+        guard session.canWrite else { return false }
+        if settings.pairedByCode || settings.deviceRole != nil { return settings.can("book:write") }
+        return true
+    }
+
+    /// The book, when this phone may write it.
+    var writableBook: CompanionBook? { mayWriteBook ? book : nil }
+
+    /// For an edit that only the book can carry: refused on a phone that may
+    /// not write it, before anything is written.
+    func requireBookWrite() throws {
+        guard mayWriteBook else { throw KhaytAPIError.server(L10n.tr("role.needs_owner_phone")) }
+    }
+
+    // ── A MANAGER'S EDITS GO BY ROUTE (manager-routes-contract.md, #2941) ──
+    //
+    // An edit a phone without `book:write` used to refuse goes to its
+    // role-checked route instead: the rule runs on the Mac against its live
+    // book (`lib/lan-rest.js`), the Mac checks the role (`lib/device-roles.js`),
+    // and this phone's copy is pulled after. Each carries an Idempotency-Key
+    // per action: a retry after a lost answer resends the same key, and the
+    // Mac replays its first answer (`lib/lan-idempotency.js`).
+    //
+    // #2975 read (HIGH, MED): the key is let go ONLY on a definitive answer —
+    // a 2xx, or a 4xx refusal other than `idempotency_in_flight`. Still
+    // running on the Mac (409 in flight), a 5xx or no answer at all keep it,
+    // and so does quitting the app: an unanswered action is kept on disk
+    // (`PendingRoutes`) per job and action, and until it is answered only the
+    // SAME request may go again. A different amount after a lost reply could
+    // be a second payment.
+
+    /// The shop an unanswered route action belongs to: the Mac's identity
+    /// (its address before one is known). See `PendingRoutes`.
+    var routeShop: String { settings.macIdentityKey.isEmpty ? settings.host : settings.macIdentityKey }
+
+    /// An action sent and not answered, on this shop.
+    func pendingRoute(form: String) -> PendingRoutes.Entry? { PendingRoutes.entry(shop: routeShop, form: form) }
+
+    /// "It's saved — discard": the person says the Mac has it.
+    func discardPendingRoute(form: String) { PendingRoutes.clear(shop: routeShop, form: form) }
+
+    /// A manager's payment sent and not answered.
+    func pendingPayment(orderId: String) -> PendingRoutes.Entry? { pendingRoute(form: "pay:\(orderId)") }
+
+    enum PaymentCheck: Equatable {
+        /// The Mac's paid total holds this payment: it was saved, and is let go.
+        case landed
+        /// The Mac's copy, pulled, without it: Resend is the way on.
+        case notLanded(BookWriter.PaymentState?)
+        /// The Mac did not answer: unknown.
+        case unreachable
+    }
+
+    /// "Check first" (#2975 reads): the Mac's book pulled now, and the
+    /// payment looked for exactly. The Mac writes a `paymentAudit` line for
+    /// every phone payment (#2941: the verified device, the amount added);
+    /// this one landed when the job holds a line from THIS device, for this
+    /// amount, that this phone did not know of when it sent, stamped at or
+    /// after then. Another phone's payment in between is not this one.
+    ///
+    /// No such line is not landed: a Mac that took the payment wrote it, and
+    /// one without the route (before #2941) never took it at all. Only a
+    /// phone that does not know its own device id (enrolled before ids) falls
+    /// back to the paid total: what it saw before, plus the amount.
+    ///
+    /// Landed lets it go, so a Resend after the Mac forgot the key can never
+    /// record it twice.
+    func checkPayment(orderId: String) async -> PaymentCheck {
+        guard let book, book.exists, (try? await pullBook(into: book)) != nil else { return .unreachable }
+        let state = await paymentState(orderId: orderId)
+        guard let held = pendingPayment(orderId: orderId) else { return .landed }
+        let landed: Bool
+        if let device = settings.device?.deviceId {
+            landed = Self.auditHolds(Self.paymentAudit(orderId: orderId, in: try? book.read()), device: device,
+                                     held: held)
+        } else {
+            landed = (state?.paid ?? 0) >= (held.paidBefore ?? 0) + (held.amount ?? 0) - 0.005
+        }
+        if landed {
+            discardPendingRoute(form: held.form)
+            return .landed
+        }
+        return .notLanded(state)
+    }
+
+    /// A job's `paymentAudit` lines, as the book holds them.
+    nonisolated static func paymentAudit(orderId: String, in store: [String: JSONValue]?) -> [[String: JSONValue]] {
+        guard case .array(let rows)? = store?["printLog"],
+              case .object(let order)? = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }), case .array(let lines)? = order["paymentAudit"] else { return [] }
+        return lines.compactMap { if case .object(let l) = $0 { return l }; return nil }
+    }
+
+    /// Two minutes' allowance for the Mac's clock being behind this phone's.
+    nonisolated static let auditClockSlack: TimeInterval = 120
+
+    /// Whether the audit holds the pending payment: a line from `device` for
+    /// its amount, new since it was sent.
+    nonisolated static func auditHolds(_ audit: [[String: JSONValue]], device: String,
+                                       held: PendingRoutes.Entry) -> Bool {
+        let seen = Set(held.auditSeen ?? [])
+        let since = held.sentAt.map { $0.addingTimeInterval(-auditClockSlack) }
+        return audit.contains { line in
+            guard line["device"] == .string(device), case .number(let added)? = line["added"],
+                  abs(added - (held.amount ?? -1)) < 0.005 else { return false }
+            if case .string(let id)? = line["id"], seen.contains(id) { return false }
+            if let since, case .string(let at)? = line["at"],
+               let when = ISO8601DateFormatter.withFractions.date(from: at) ?? ISO8601DateFormatter().date(from: at),
+               when < since { return false }
+            return true
+        }
+    }
+
+    /// Saved on the Mac, but the pull after did not come back: said, so no
+    /// one sends it again (#2975 read, LOW). Cleared by the next pull.
+    @Published var savedNotShown = false
+
+    /// Whether this phone may record a payment: into its book (the owner's),
+    /// or by the route (`invoicing:write`, a manager). An operator may not.
+    var mayTakePayment: Bool { mayWriteBook || settings.can("invoicing:write") }
+
+    /// POST `path` as a manager's edit. Returns the Mac's answer.
+    /// `payment`: what a payment's pending entry keeps for "Check".
+    @discardableResult
+    func managerRoute(_ path: String, body: [String: JSONValue] = [:], form: String,
+                      already: String? = nil, currency: String? = nil,
+                      payment: (amount: Double, method: String, paidBefore: Double, auditSeen: [String])? = nil)
+        async throws -> Data {
+        let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
+        let digest = PendingRoutes.digest(bytes)
+        let shop = routeShop
+        let key: String
+        if let held = PendingRoutes.entry(shop: shop, form: form) {
+            // Sent before and never answered: only the same request again.
+            guard held.digest == digest else { throw KhaytAPIError.server(L10n.tr("route.pending_differs")) }
+            key = held.key
+        } else {
+            key = UUID().uuidString
+            PendingRoutes.hold(.init(shop: shop, form: form, key: key, digest: digest, amount: payment?.amount,
+                                     method: payment?.method, paidBefore: payment?.paidBefore,
+                                     sentAt: payment == nil ? nil : Date(), auditSeen: payment?.auditSeen))
+        }
+        let (data, response) = try await request(path: path, method: "POST", body: bytes, requiresPin: true,
+                                                 headers: [Self.idempotencyHeader: key])
+        guard let http = response as? HTTPURLResponse else {
+            throw KhaytAPIError.transport(URLError(.badServerResponse))
+        }
+        let status = http.statusCode
+        if status == 409, Self.errorCode(data) == "idempotency_in_flight" {
+            throw KhaytAPIError.server(L10n.tr("route.in_flight"))
+        }
+        if status >= 500 { throw try decodeAPIError(data, status: status) }
+        // Definitive: the action is over, and the next is a new one.
+        PendingRoutes.clear(shop: shop, form: form)
+        guard (200...299).contains(status) else {
+            if let said = Self.managerRefusal(data, status: status, already: already, currency: currency) { throw said }
+            throw try decodeAPIError(data, status: status)
+        }
+        if let book, book.exists {
+            do { try await pullBook(into: book) } catch { savedNotShown = true }
+        }
+        return data
+    }
+
+    /// The `error` (or `code`) of a JSON answer.
+    nonisolated static func errorCode(_ data: Data) -> String? {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        if case .string(let e)? = o["error"] { return e }
+        if case .string(let c)? = o["code"] { return c }
+        return nil
+    }
+
+    /// A route's refusal in this app's words, where the code has some. Nil:
+    /// the Mac's own sentence (`decodeAPIError`).
+    /// `already`: what to say to a 409 `already` (a request taken, a supplier
+    /// on the book), which means something different on each route.
+    /// `currency`: the job's, for a balance.
+    nonisolated static func managerRefusal(_ data: Data, status: Int, already: String? = nil,
+                                           currency: String? = nil) -> KhaytAPIError? {
+        if let scope = DeviceRole.refusedScope(status: status, body: data) {
+            // A Mac before #2941 lists no such route and keeps it the owner's:
+            // the Mac needs updating, not the phone's role (#2975 read).
+            if scope == "owner" { return .server(L10n.tr("route.mac_update")) }
+            return .server(L10n.tr("role.needs_owner_phone"))
+        }
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .string(let code)? = o["code"] else { return nil }
+        switch code {
+        case "over_balance":
+            var balance = 0.0
+            if case .number(let n)? = o["balance"] { balance = n }
+            return .server(L10n.format("pay.over_balance", Money.text(balance, currency)))
+        case "positive_only": return .server(L10n.tr("pay.positive_only"))
+        case "not_payable": return .server(L10n.tr("pay.not_payable"))
+        case "not_shippable": return .server(L10n.tr("alert.print.not_shippable"))
+        case "already": return already.map(KhaytAPIError.server)
+        default: return nil
+        }
+    }
+
+    /// A path segment, as the routes take it.
+    nonisolated static func routeSegment(_ id: String) -> String {
+        id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id
+    }
+
     /// A Mac this phone can deliver to: an address, and a PIN or an enrolment.
     private var macPaired: Bool {
         settings.isConfigured && (settings.device != nil || !settings.pin.isEmpty)
@@ -68,6 +467,9 @@ final class KhaytAPIClient: ObservableObject {
     /// `-KhaytReadOnly YES` on the launch line: the read-only state, for a
     /// screenshot. Debug builds only.
     static var debugReadOnly = false
+    /// `-KhaytAwayShot N`: the strip of a phone working from its book with N
+    /// changes waiting for the Mac, for a help-article screenshot.
+    nonisolated(unsafe) static var debugPendingShot: Int?
     #endif
 
     nonisolated static func mayEdit(cloudRole: String?, macPaired: Bool, sample: Bool) -> Bool {
@@ -106,6 +508,31 @@ final class KhaytAPIClient: ObservableObject {
     private func noteMacSettings(at date: Date = Date()) {
         macSettingsAt = date
         UserDefaults.standard.set(date, forKey: Self.macSettingsAtKey)
+        pruneConnectorTraces(now: date)
+    }
+
+    #if DEBUG
+    /// Tests only: the time a Mac settings read is stamped with.
+    var testNow: Date?
+    #endif
+
+    private var settingsNow: Date {
+        #if DEBUG
+        if let testNow { return testNow }
+        #endif
+        return Date()
+    }
+
+    /// After the Mac's settings land (a settings read or a whole pull), the
+    /// keys and confirmations of a connector the Mac removed go too, once it
+    /// has stayed missing long enough (`ConnectorTraces.prune`). Only
+    /// then: the cloud never hands settings down, so a cloud round says
+    /// nothing about which connectors the shop has. Never in the sample shop,
+    /// whose book is not the shop's.
+    func pruneConnectorTraces(now: Date = Date()) {
+        guard !isSampleShop, let book, book.exists, let store = try? book.read(),
+              case .object(let settings)? = store["settings"] else { return }
+        ConnectorTraces.prune(settings: settings, shop: self.settings.macIdentityKey, now: now)
     }
 
     /// Changes whenever a sync lands — a round home, or the Mac's settings
@@ -115,6 +542,80 @@ final class KhaytAPIClient: ObservableObject {
     /// The Mac answered a send but did not take some of the changes in it,
     /// in a sentence, or nil. Those changes stay pending (`sendPendingChanges`).
     @Published private(set) var macRefused: String?
+    /// Edits this phone made that the Mac's copy outranked: the pull kept the
+    /// Mac's, so they are gone from the phone too. Said until the person
+    /// dismisses it, not only while something is pending (#2914 D3).
+    ///
+    /// A count, kept on disk and added to (#2914 N4): a relaunch does not
+    /// lose it and a second loss does not overwrite the first.
+    @Published private(set) var notKeptCount: Int = KhaytAPIClient.storedNotKept() {
+        didSet { UserDefaults.standard.set(notKeptCount, forKey: Self.notKeptKey) }
+    }
+    nonisolated static let notKeptKey = "khayt.notKeptCount"
+    var notKeptOnMac: String? {
+        guard notKeptCount > 0 else { return nil }
+        // By name when the Mac said which (a stale send, 409): what to redo.
+        if !notKeptNames.isEmpty, notKeptNamesShop == settings.macIdentityKey {
+            return L10n.format("sync.mac_newer.named", notKeptNames.formatted(.list(type: .and).locale(L10n.locale)))
+        }
+        return L10n.format("sync.mac_newer", notKeptCount)
+    }
+    /// What the person calls each record a stale send dropped an edit from
+    /// (review Dec 4: a count alone sends them hunting). Kept with the count,
+    /// on disk, until dismissed; the newest few.
+    @Published private(set) var notKeptNames: [String] = UserDefaults.standard.stringArray(forKey: KhaytAPIClient.notKeptNamesKey) ?? [] {
+        didSet { UserDefaults.standard.set(notKeptNames, forKey: Self.notKeptNamesKey) }
+    }
+    nonisolated static let notKeptNamesKey = "khayt.notKeptNames"
+    /// Whose names they are: the paired Mac's identity when they were said.
+    /// Names are shown only to the same shop (review Dec 4): one shop's
+    /// customers never appear on another's banner, whatever path changed it.
+    private var notKeptNamesShop: String {
+        get { UserDefaults.standard.string(forKey: Self.notKeptNamesShopKey) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: Self.notKeptNamesShopKey) }
+    }
+    nonisolated static let notKeptNamesShopKey = "khayt.notKeptNamesShop"
+    nonisolated static let notKeptNamesCeiling = 12
+    /// Named, every one; counted only where not already counted (the
+    /// pull's own fold counts the records it took the Mac's copy of).
+    func noteNotKept(_ dropped: [BookReader.Dropped]) {
+        guard !dropped.isEmpty else { return }
+        let named = dropped.map { $0.deleted ? L10n.format("sync.deleted_on_mac", $0.name) : $0.name }
+        let shop = settings.macIdentityKey
+        let kept = notKeptNamesShop == shop ? notKeptNames : []
+        notKeptNames = Array((kept + named).suffix(Self.notKeptNamesCeiling))
+        notKeptNamesShop = shop
+        let counted = saidNotKept ?? []
+        noteNotKept(Set(dropped.map(\.key)).subtracting(counted))
+    }
+    func noteNotKept(_ lost: Int) { if lost > 0 { notKeptCount = min(notKeptCount + lost, Self.notKeptCeiling) } }
+    /// The records (`collection/id`) whose loss was said, by pull or cloud
+    /// round, since the current send started listening: the stale-on-Mac
+    /// branch then says only the records not said already (#2933 follow-up).
+    /// Listening starts at the top of `sendPendingChanges`, so a loss a cloud
+    /// round (the live channel's, say) says while the deltas are on their way
+    /// is in it too (#2965 read). Nil: no send is listening.
+    private var saidNotKept: Set<String>?
+    func noteNotKept(_ keys: Set<String>) {
+        saidNotKept?.formUnion(keys)
+        noteNotKept(keys.count)
+    }
+    /// A count is a sentence on screen, not a ledger: past this it says this
+    /// much (#2933 D3), and a corrupt stored value cannot overflow the sum.
+    nonisolated static let notKeptCeiling = 9_999
+    /// Read back clamped: what was stored by an older build, or by hand.
+    nonisolated static func storedNotKept(_ defaults: UserDefaults = .standard) -> Int {
+        min(max(defaults.integer(forKey: notKeptKey), 0), notKeptCeiling)
+    }
+    func dismissNotKept() { notKeptCount = 0; notKeptNames = []; notKeptNamesShop = "" }
+
+    /// Edits this phone handed to the Mac to check because its sync notes
+    /// could not be read (Dev Hub review of #3089): said until dismissed.
+    @Published private(set) var syncNotesRecovered = 0
+    var syncNotesRecoveredLine: String? {
+        syncNotesRecovered > 0 ? L10n.format("sync.notes_recovered", syncNotesRecovered) : nil
+    }
+    func dismissSyncNotesRecovered() { book?.dismissSyncNotesRecovered(); syncNotesRecovered = 0 }
 
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
@@ -213,6 +714,11 @@ final class KhaytAPIClient: ObservableObject {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 30
+        // No HTTP cache: the phone keeps its own book and answer cache, which
+        // Sign out deletes. The system's would keep the Mac's answers (the
+        // whole book from `/api/store`, the library's pictures) on disk where
+        // Sign out never looked (privacy ticket Dec 5, #3029).
+        config.urlCache = nil
         if !protocols.isEmpty { config.protocolClasses = protocols + (config.protocolClasses ?? []) }
         // Every request to the Mac carries the PIN or this phone's signature,
         // so none may follow a redirect to another host — see `NoRedirects`.
@@ -286,13 +792,14 @@ final class KhaytAPIClient: ObservableObject {
         // with `x-khayt-reply-mac` over this nonce; the phone believes the
         // block only when that verifies (`PhoneOutbound.StatusNetwork.read`).
         if let device = usableDevice, let url = try? makeURL(path: Self.statusPath) {
+            let started = ShopGate.generation
             let nonce = MacIdentity.nonce()
             if let (data, response) = try? await send(url, method: "GET", body: nil, auth: .device(device), nonce: nonce),
                let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
                let status = try? JSONDecoder().decode(ShopStatus.self, from: data) {
                 PhoneOutbound.statusAnswer(.read(device, nonce: nonce, status: http.statusCode, body: data,
                                                  replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac")))
-                await CompanionCache.shared.store(status, for: Self.statusPath)
+                await CompanionCache.shared.store(status, for: Self.statusPath, startedUnder: started)
                 servingCachedSince = nil
                 return status
             }
@@ -388,10 +895,28 @@ final class KhaytAPIClient: ObservableObject {
 
     /// Open the built-in sample shop: its book written to this phone like a
     /// pulled one, with nothing to pull it from and nowhere to send to.
+    /// The sample shop from the pairing screen: never over edits this phone
+    /// has not delivered (sync audit P1b). Its book replaces this one, so
+    /// anything unsent, held for the owner or waiting on a route would go
+    /// uncounted: refused, and the person is told to deliver them or use the
+    /// counted Sign out.
+    func openSampleShopIfNothingUnsent(now: Date = Date()) async throws {
+        let unsent = await unsentBeforeSignOut()
+        guard unsent == 0 else {
+            throw KhaytAPIError.server(unsent.map { L10n.count("pair.sample.unsent", $0) } ?? L10n.tr("pair.sample.unsent_unknown"))
+        }
+        try openSampleShop(now: now)
+    }
+
     func openSampleShop(now: Date = Date()) throws {
         guard let book else { throw KhaytAPIError.notConfigured }
         let store = SampleShop.book(now: now, mode: SampleShop.debugMode())
         try book.replace(with: store, scope: SampleShop.scope(now: now))
+        // Another book: no unanswered route action of the last one goes on.
+        PendingRoutes.clearAll()
+        // Another book: what the last one did not keep is not this one's (#2933 D3).
+        dismissNotKept()
+        forgetNotSaved()
         try book.replaceBaseline(with: store)
         try book.replaceLibrary(SampleShop.library())
         settings.host = ""
@@ -482,8 +1007,24 @@ final class KhaytAPIClient: ObservableObject {
     ///
     /// Returns how many records arrived, so the screen that asked can say
     /// something true rather than "done".
+    ///
+    /// `store`, when given, is handed the Mac's working set once it is known
+    /// to be a book (a stale skip measures edits the cloud took against it).
     @discardableResult
-    func pullBook(into book: CompanionBook) async throws -> Int {
+    func pullBook(into book: CompanionBook, holder: UUID? = nil,
+                  store seen: (([String: JSONValue]) -> Void)? = nil) async throws -> Int {
+        // Tagged: a pull that comes back after Sign out writes nothing
+        // (`ShopGate`, #3029 review).
+        try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+            try await pullBookTagged(into: book, holder: holder, store: seen)
+        }
+    }
+
+    private func pullBookTagged(into book: CompanionBook, holder: UUID?,
+                                store seen: (([String: JSONValue]) -> Void)?) async throws -> Int {
+        guard mayUseBook(holder) else { throw KhaytAPIError.server(L10n.tr("reversal.busy")) }
+        bookTraffic += 1
+        defer { bookTraffic -= 1 }
         // A floor phone (operator or viewer, D-P6 a) keeps no book and does
         // not ask for one: the Mac would answer 403 role-scope anyway.
         guard settings.mayHoldBook else {
@@ -522,19 +1063,45 @@ final class KhaytAPIClient: ObservableObject {
         guard !store.isEmpty else {
             throw KhaytAPIError.server(L10n.tr("error.empty_book"))
         }
+        seen?(store)
 
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
-            try await reader.adopt(store, scope: envelope.scope)
+            // Whose edits these are: the Mac the book came from. A different
+            // Mac while edits wait is another shop (or a re-keyed Mac) until a
+            // counted Sign out or that Mac again (review of #3076, item 2).
+            let match = try await editsBelongElsewhere(upstream: store, reader: reader)
+            if match == .different || (match == .unknown && !sameShopConfirmed) {
+                otherShopEdits = true
+                otherShopMayConfirm = match == .unknown
+                otherShopName = Self.shopName(store) ?? ""
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
+            do {
+                noteNotKept(try await reader.adopt(store, scope: envelope.scope))
+            } catch is BookReader.OtherShopEdits {
+                // Another shop's Mac, and this phone still holds the last
+                // shop's edits: nothing folded, nothing sent to it, said
+                // until a counted Sign out deletes them (sync audit P1b).
+                otherShopEdits = true
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
+            otherShopEdits = false
+            sameShopConfirmed = false
+            settings.pullBeforeSend = false
+            settings.bookMacIdentity = settings.macIdentityKey
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
+        book.writeMacHours(envelope.recentMonthlyHours)
         refreshHoldsBook()
         // The whole book carries the Mac's settings: as good as a settings read.
-        noteMacSettings()
+        noteMacSettings(at: settingsNow)
         let count = Self.recordCount(in: store)
         SyncDiagnostics.record(.macStore, records: count)
+        // The Mac's copy is shown now, with whatever a manager saved by route.
+        savedNotShown = false
         await refreshPendingCount()
         return count
     }
@@ -548,6 +1115,9 @@ final class KhaytAPIClient: ObservableObject {
         let whole: Bool
         let scope: BookScope.Taken
         let store: [String: JSONValue]
+        /// Machine id → hours printed a month lately, from the Mac's whole
+        /// history (`CompanionBook.macHours`). Absent from an older Mac.
+        let recentMonthlyHours: [String: Double]?
     }
 
     /// Send what this phone has changed, and say how much arrived.
@@ -566,18 +1136,127 @@ final class KhaytAPIClient: ObservableObject {
     /// never be sent again. A write that is silently dropped is worse than one
     /// that visibly fails.
     @discardableResult
-    func sendPendingChanges() async throws -> Int? {
+    func sendPendingChanges(holder: UUID? = nil, strict: Bool = false) async throws -> Int? {
+        guard mayUseBook(holder) else { return nil }
+        bookTraffic += 1
+        defer { bookTraffic -= 1 }
+        // Tagged: its writes after the send (`markSynced`, a stale rebase)
+        // are refused if Sign out lands meanwhile (`ShopGate`).
+        return try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+            try await sendPendingChanges(staleRound: 0, holder: holder, strict: strict)
+        }
+    }
+
+    /// Rounds of "stale, take the Mac's copy, send the rest" one send makes
+    /// before it stops and says so: each round drops only what the Mac named,
+    /// so it always moves, but a Mac being edited all the while must not keep
+    /// this phone sending forever.
+    nonisolated static let staleRoundsCap = 2
+
+    /// The records a 409 `stale` names (`lib/sync.js staleDeltas`, the Mac's
+    /// delta route): `collection/id`, and whether the Mac no longer has it.
+    struct StaleRecord: Equatable, Sendable {
+        let key: String
+        let gone: Bool
+    }
+
+    nonisolated static func staleRecords(_ data: Data, status: Int) -> [StaleRecord]? {
+        guard status == 409, errorCode(data) == "stale",
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .array(let rows)? = o["stale"] else { return nil }
+        var out: [StaleRecord] = []
+        for case .object(let r) in rows {
+            guard case .string(let c)? = r["collection"], case .string(let id)? = r["id"], !c.isEmpty, !id.isEmpty else { continue }
+            out.append(StaleRecord(key: c + "/" + id, gone: r["rev"] == nil || r["rev"] == .null))
+        }
+        return out
+    }
+
+    private func sendPendingChanges(staleRound: Int, holder: UUID?, strict: Bool,
+                                    withholding: Set<String> = []) async throws -> Int? {
         guard let book, let reader else { return nil }
-        guard let pending = try await reader.pendingSnapshot(), !pending.outbox.isEmpty else { return nil }
+        // Listening from here, nested: a send inside another (a round that
+        // sends again) sees what the outer one heard, and hands back what it
+        // heard, rather than clearing it.
+        let outer = saidNotKept
+        saidNotKept = outer ?? []
+        defer { saidNotKept = outer.map { $0.union(saidNotKept ?? []) } }
+        // Never to another shop's Mac (sync audit P1b): after a new pairing,
+        // nothing goes until a pull has shown whose book that Mac keeps.
+        // The original Mac paired again: its edits are its own (review of #3076, item 3).
+        if otherShopEdits, !settings.macIdentityKey.isEmpty, settings.macIdentityKey == settings.bookMacIdentity {
+            otherShopEdits = false
+        }
+        if otherShopEdits { throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits")) }
+        if !settings.maySendToThisMac {
+            // A floor phone cannot pull to show whose book this Mac keeps: its
+            // edits wait for the Mac they came from, said, not silently.
+            if !settings.mayHoldBook, (try? await reader.pendingChanges())?.isEmpty == false {
+                otherShopEdits = true
+                otherShopMayConfirm = true
+                otherShopName = ""
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
+            return nil
+        }
+        guard let pending = try await reader.pendingSnapshot(withholding: withholding), !pending.outbox.isEmpty else { return nil }
         let (outbox, measured, baseRevs) = pending
 
-        let body = try JSONEncoder().encode(JSONValue.object(BookReader.wire(outbox, baseRevs: baseRevs)))
+        let body = try JSONEncoder().encode(JSONValue.object(Self.deltaBody(outbox, baseRevs: baseRevs)))
         let (data, response) = try await request(path: "/api/store/deltas", method: "POST",
                                                  body: body, requiresPin: true)
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
         }
+        // STALE (409): the Mac applied NOTHING, because records in the batch
+        // changed there since this phone's base (a payment taken on the Mac
+        // after the pull). The same batch would be refused forever. The Mac's
+        // copy comes down; each named record takes it (this phone's edit to it
+        // dropped, and said by name); the rest goes again.
+        // REFUSED (409, #87): the Mac's own rule refused an expense in the
+        // batch (a filed VAT period, a date that is not a day, settings lost)
+        // and applied NOTHING. Never rebased: each refused change is undone
+        // here (a new one leaves the phone's outbox, an edit or delete takes
+        // the Mac's copy) and said by name with its reason; stale ones in the
+        // same answer are taken as for a stale 409; the rest goes again.
+        if let (refused, alsoStale) = Self.refusedRecords(data, status: http.statusCode) {
+            // A strict send (a void, a credit note) is one change; refused, it
+            // is handed back whole for its caller to undo, said with the reason.
+            if strict { throw KhaytAPIError.server(refused.first.map { Self.notSavedLine(Self.refusedName($0.key, in: (try? book.read()) ?? [:]), $0) }
+                                                  ?? L10n.format("expense.not_saved.other", "")) }
+            return try await undoRefused(refused, stale: alsoStale, sent: BookReader.sentKeys(of: outbox), measured: measured,
+                                         in: book, reader: reader, round: staleRound, holder: holder)
+        }
+        if let stale = Self.staleRecords(data, status: http.statusCode) {
+            // A strict send (a void, a credit note) is one change made on the
+            // Mac's copy a moment ago. Refused stale, the Mac changed that job
+            // since: not rebased and sent again, but handed back whole, so the
+            // caller undoes it and says so (`withTheMac`).
+            if strict { throw ChangedOnMac() }
+            return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
+                                         round: staleRound, holder: holder)
+        }
         guard (200...299).contains(http.statusCode) else {
+            // The Mac says this phone's role cannot write the book: said, not
+            // retried in silence (sync H1), and the role asked again — the
+            // owner may have changed it.
+            if DeviceRole.refusedScope(status: http.statusCode, body: data) == "book:write" {
+                if settings.pairedByCode { Task { await self.refreshDeviceRole() } }
+                // A manager's or operator's edits the Mac will never take
+                // (item 12): handed to the owner once, held here until they
+                // decide. Not a strict send: a void is undone by its caller.
+                // Only to a Mac this phone has proven (`macIdentityKey`):
+                // unknown, the edits stay pending and the refusal is said, as
+                // before, rather than held for an owner nobody can reach.
+                if !strict, settings.pairedByCode, !settings.macIdentityKey.isEmpty {
+                    try await handOverToOwner(outbox: outbox, baseRevs: baseRevs, local: measured)
+                    await refreshPendingCount()
+                    // A Mac without the route withdrew it: pending, and said, as before.
+                    if pendingCount > 0 { macRefused = L10n.tr("role.needs_owner_phone") }
+                    return nil
+                }
+                macRefused = L10n.tr("role.needs_owner_phone")
+            }
             throw try decodeAPIError(data, status: http.statusCode)
         }
         // A 200 is not "all of it landed". The Mac answers 200 for changes it
@@ -585,17 +1264,276 @@ final class KhaytAPIClient: ObservableObject {
         // as skipped), and marking those synced lost them without a word. So
         // nothing is marked delivered unless the Mac says it took everything;
         // otherwise it stays pending for the next send or the cloud.
-        let refused = Self.refusedByMac(data)
+        // A 2xx is not a receipt by itself (sync audit P2-1): an answer that
+        // is not the Mac's delta acknowledgement (cut short, a captive portal,
+        // something else on the shop's Wi-Fi) marks nothing delivered.
+        guard Self.isDeltaAck(data) else {
+            await refreshPendingCount()
+            throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+        }
+        let refused = Self.refusedByMac(data, strict: strict)
         guard refused == 0 else {
             macRefused = L10n.format("sync.mac_refused", refused)
             await refreshPendingCount()
             throw KhaytAPIError.server(L10n.format("sync.mac_refused", refused))
         }
+        // A record the Mac's newer copy outranked is skipped, even with
+        // nothing dropped. Part of an edit (a job's completion: the job, its
+        // spools) may then have landed without the rest (audit Dec 2, sync
+        // H3): not marked delivered in silence. Kept pending, said, and the
+        // next pull brings the Mac's copy to redo it on.
+        //
+        // The reply cannot say whether the Mac's copy was NEWER or the same
+        // (it skips at an equal rev too: a resend after a lost reply), so the
+        // phone does not guess (#2914 D2). Not marked delivered; the Mac's book
+        // is pulled now, and `BookReader.notKept` compares what this phone
+        // changed with what the Mac holds: an edit already there just stops
+        // being pending, one the Mac outranked is said (`notKeptOnMac`).
+        //
+        // Signed in to the cloud, the cloud round runs first (#2914 N2): the
+        // edits pending go there, and what the cloud already holds is folded.
+        // But a cloud round does not settle THIS skip (#2933 D1). The Mac
+        // merges with the cloud about every 15 minutes, so the cloud may not
+        // hold the Mac's newer copy yet: the round sends the outranked edit,
+        // marks it delivered, and the loss was never said. And a round that
+        // sent nothing (`.needsTheMac`, `.readOnly`) left the edit to skip
+        // again, silently, at every send. The skip proves the Mac answers and
+        // holds a copy at least as new, so its book is pulled whatever the
+        // cloud did. When the round SENT the edits they are no longer pending,
+        // so the pull's own count cannot see them: they are measured against
+        // the Mac's copy here, from the outbox and baseline the send used —
+        // all but the records the round or the pull already said (their fold
+        // found the Mac's copy), which would be counted twice. Per record: a
+        // loss said for one edit does not hide another's (#2933 follow-up).
+        if Self.staleOnMac(data) > 0 {
+            let before = notKeptCount
+            let baselineSent = book.baseline() ?? [:]
+            var round: CloudSync.Pushed?
+            if cloud != nil { round = await syncThroughCloud() }
+            var macStore: [String: JSONValue] = [:]
+            do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
+                await refreshPendingCount()
+                throw error
+            }
+            if case .sent? = round {
+                let only = BookReader.countable(baseline: baselineSent, held: baseRevs)
+                let lost: Set<String> = only?.isEmpty == true ? []
+                    : BookReader.notKeptKeys(outbox, baseline: baselineSent, result: macStore, only: only)
+                noteNotKept(lost.subtracting(saidNotKept ?? []))
+            }
+            await refreshPendingCount()
+            if notKeptCount > before {
+                throw KhaytAPIError.server(L10n.format("sync.mac_newer", notKeptCount - before))
+            }
+            if pendingCount > 0 { return nil }
+            macRefused = nil
+            return outbox.count
+        }
         macRefused = nil
         // The Mac has it. Only now do the two agree — up to what was sent.
-        try book.markSynced(measured)
+        // A change held back this round (`withholding`) keeps its note.
+        try book.markSynced(measured, keepingNotesOf: withholding)
         await refreshPendingCount()
         return outbox.count
+    }
+
+    /// The body of `POST /api/store/deltas`: the outbox with its bases, and
+    /// `handlesStale`, which tells the Mac this phone takes a 409 `stale`
+    /// (`rebaseStale`). A Mac refuses stale only for a phone that says so
+    /// (#3017): a phone from before it, which sends bases but cannot read the
+    /// 409, gets the old fold, not every edit stuck. LAN only: the cloud
+    /// chain shares `BookReader.wire` and has no such refusal.
+    nonisolated static func deltaBody(_ outbox: KhaytEngine.Outbox, baseRevs: [String: Double]) -> [String: JSONValue] {
+        var body = BookReader.wire(outbox, baseRevs: baseRevs)
+        body["handlesStale"] = .bool(true)
+        // This phone takes the 409 `refused` (#87): without it the Mac applies
+        // a refused expense and keeps a sync loss instead.
+        body["handlesRefused"] = .bool(true)
+        return body
+    }
+
+    /// A strict send the Mac refused `stale`: the records changed there since
+    /// this phone's copy. Nothing of it was applied.
+    struct ChangedOnMac: Error {}
+
+    /// A record the Mac refused: `collection/id`, the shared rule's reason,
+    /// and the filed period when that is the reason.
+    struct RefusedRecord: Equatable, Sendable {
+        let key: String
+        let reason: String
+        let period: String?
+    }
+
+    /// The Mac's 409 `refused` (#87): every refused record, and the stale
+    /// ones it named in the same answer. Nil for any other answer.
+    nonisolated static func refusedRecords(_ data: Data, status: Int) -> ([RefusedRecord], [StaleRecord])? {
+        guard status == 409, errorCode(data) == "refused",
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .array(let rows)? = o["refused"] else { return nil }
+        var refused: [RefusedRecord] = []
+        for case .object(let r) in rows {
+            guard case .string(let c)? = r["collection"], case .string(let id)? = r["id"], !c.isEmpty, !id.isEmpty else { continue }
+            var reason = "", period: String?
+            if case .string(let s)? = r["reason"] { reason = s }
+            if case .string(let p)? = r["period"] { period = p }
+            // The contract covers expenses only: a refusal naming anything
+            // else is not one this phone acts on (review of #87, finding 3).
+            guard c == "expenses" else { return nil }
+            refused.append(RefusedRecord(key: c + "/" + id, reason: reason, period: period))
+        }
+        var stale: [StaleRecord] = []
+        if case .array(let srows)? = o["stale"] {
+            for case .object(let r) in srows {
+                guard case .string(let c)? = r["collection"], case .string(let id)? = r["id"], !c.isEmpty, !id.isEmpty else { continue }
+                stale.append(StaleRecord(key: c + "/" + id, gone: r["rev"] == nil || r["rev"] == .null))
+            }
+        }
+        return (refused, stale)
+    }
+
+    /// The line for a change the Mac refused: its name, and why.
+    nonisolated static func notSavedLine(_ name: String, _ r: RefusedRecord) -> String {
+        switch r.reason {
+        case "filed_period":
+            if let p = r.period, p.range(of: #"^[0-9]{4}(-(Q[1-4]|H[12]|[0-9]{2}))?$"#, options: .regularExpression) != nil {
+                // Isolated, so "2026-Q3" keeps its order inside Arabic text.
+                return L10n.format("expense.not_saved.filed_period", name, "\u{2066}" + p + "\u{2069}")
+            }
+            return L10n.format("expense.not_saved.filed", name)
+        case "bad_date": return L10n.format("expense.not_saved.bad_date", name)
+        case "settings_lost", "no_settings": return L10n.format("expense.not_saved.settings", name)
+        default: return L10n.format("expense.not_saved.other", name)
+        }
+    }
+
+    /// What a person calls a refused record, from `store`. An expense is
+    /// told by what it held, so it can be entered again: its amount in the
+    /// shop's currency, its day, and what it was for.
+    nonisolated static func refusedName(_ key: String, in store: [String: JSONValue]) -> String {
+        if key.hasPrefix("expenses/"), let row = ImportHold.row(store, key) {
+            var currency: String?
+            if case .object(let s)? = store["settings"], case .string(let c)? = s["currency"] { currency = c }
+            var parts: [String] = []
+            if case .number(let n)? = row["amount"], n.isFinite { parts.append(Money.text(n, currency)) }
+            if case .string(let d)? = row["date"], !d.isEmpty { parts.append(d) }
+            func text(_ k: String) -> String? {
+                if case .string(let v)? = row[k] { let t = v.trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t }
+                return nil
+            }
+            if let note = text("note") { parts.append(String(note.prefix(60))) }
+            else if let cat = text("category") { parts.append(L10n.tr("exp.cat.\(cat)")) }
+            if !parts.isEmpty { return ImportOnce.stripBidi(parts.joined(separator: " · ")) }
+        }
+        let slash = key.firstIndex(of: "/") ?? key.endIndex
+        let collection = String(key[..<slash])
+        let id = slash < key.endIndex ? String(key[key.index(after: slash)...]) : key
+        return ImportOnce.stripBidi(BookReader.recordName(collection, ImportHold.row(store, key), id: id))
+    }
+
+    /// Undo what the Mac refused, take what it named stale, send the rest.
+    /// Only keys this phone SENT are touched. A new record the Mac never had
+    /// leaves the phone (it was only ever in this phone's outbox, never in
+    /// anything the Mac holds); an edit or delete takes the Mac's copy.
+    private func undoRefused(_ refused: [RefusedRecord], stale: [StaleRecord], sent: Set<String>,
+                             measured: [String: JSONValue], in book: CompanionBook,
+                             reader: BookReader, round: Int, holder: UUID?) async throws -> Int? {
+        guard round < Self.staleRoundsCap else {
+            let said = L10n.tr("sync.mac_stale_cap")
+            macRefused = said
+            await refreshPendingCount()
+            throw KhaytAPIError.server(said)
+        }
+        let before = try await reader.beforePull()
+        var macStore: [String: JSONValue] = [:]
+        do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
+            await refreshPendingCount()
+            throw error
+        }
+        let sentRefused = refused.filter { sent.contains($0.key) }
+        // Only a final no undoes anything. A reason that may pass next time
+        // (settings lost or missing, one this build does not know) keeps the
+        // expense pending: held out of this round, said as waiting, and sent
+        // again later (Fable review of #3070, finding 1).
+        var mine = sentRefused.filter { Self.finalRefusals.contains($0.reason) }
+        let waiting = Set(sentRefused.filter { !Self.finalRefusals.contains($0.reason) }.map(\.key))
+        waitingForMacCheck = waiting.count
+        var lines: [NotSaved] = []
+        var keys: Set<String> = []
+        var swapped = mine.isEmpty
+        for _ in 1...3 where !swapped {
+            let local = try book.read()
+            // Edited again while the send was out (a date fixed into Q4): the
+            // new edit is not the one refused. Left as it is, it goes on the
+            // resend and is judged again (review of #87, finding 2).
+            // Compared with the book as the send measured it (`measured`), not
+            // after: what was refused is what was sent.
+            let untouched = mine.filter {
+                ImportHold.row(local, $0.key) == ImportHold.row(measured, $0.key)
+                    && ImportHold.tombstoned(local, $0.key) == ImportHold.tombstoned(measured, $0.key)
+            }
+            keys = Set(untouched.map(\.key))
+            let next = ImportHold.overlay(local, from: macStore, keys: keys)
+            if try next == local || book.swap(from: local, to: next) { swapped = true; mine = untouched }
+        }
+        guard swapped else { throw CompanionBook.Failure.busy }
+        if !keys.isEmpty {
+            var revs = try book.baseRevs()
+            for key in keys { revs[key] = nil }
+            try book.writeBaseRevs(revs)
+            for r in mine {
+                let source = ImportHold.row(measured, r.key) != nil ? measured : before.baseline
+                // The whole record as sent, kept with the line: every field
+                // (the full note, VAT, receipt id) so it can be entered again.
+                lines.append(NotSaved(line: Self.notSavedLine(Self.refusedName(r.key, in: source), r),
+                                      record: ImportHold.row(source, r.key).map(JSONValue.object),
+                                      shop: settings.macIdentityKey))
+            }
+            // Added to what is already said: a later refusal never hides an
+            // earlier one the person has not dismissed.
+            notSaved += lines
+        }
+        // A key both refused and named stale is said once, as refused.
+        let staleOnly = stale.filter { !keys.contains($0.key) }
+        var dropped: [BookReader.Dropped] = []
+        if !staleOnly.isEmpty {
+            let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
+            dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+            noteNotKept(dropped)
+        }
+        await refreshPendingCount()
+        // The refusal is said on the strip (`notSavedOnMac`), NOT thrown once
+        // the rest has gone: a caller flushing first (a void) must not stop
+        // over an unrelated expense (review of #87, finding 1).
+        let resent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false,
+                                                  withholding: waiting)
+        // Thrown only when a stale edit was really dropped, as `rebaseStale`.
+        if !dropped.isEmpty, let said = notKeptOnMac { throw KhaytAPIError.server(said) }
+        return resent
+    }
+
+    private func rebaseStale(_ stale: [StaleRecord], sent: Set<String>, in book: CompanionBook, reader: BookReader,
+                             round: Int, holder: UUID?) async throws -> Int? {
+        guard round < Self.staleRoundsCap else {
+            let said = L10n.tr("sync.mac_stale_cap")
+            macRefused = said
+            await refreshPendingCount()
+            throw KhaytAPIError.server(said)
+        }
+        let before = try await reader.beforePull()
+        var macStore: [String: JSONValue] = [:]
+        do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
+            await refreshPendingCount()
+            throw error
+        }
+        // The Mac's word on each: gone means its rev is null; a record left out
+        // of the pull may still be there, newer (#3013 review).
+        let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
+        let dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        noteNotKept(dropped)
+        await refreshPendingCount()
+        let sent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)
+        if !dropped.isEmpty, let said = notKeptOnMac { throw KhaytAPIError.server(said) }
+        return sent
     }
 
     /// How many of the changes sent the Mac's delta reply says it did not
@@ -604,13 +1542,84 @@ final class KhaytAPIClient: ObservableObject {
     /// skipped too. Kept pending, that one goes at the next pull, when the
     /// Mac's copy becomes the baseline and the edit is no longer a change.
     /// A reply that cannot be read counts as nothing refused, as before.
-    nonisolated static func refusedByMac(_ reply: Data) -> Int {
+    /// Records the Mac skipped beyond those it dropped: its own copy was
+    /// newer (`skipped` counts both, LanServer's delta reply).
+    nonisolated static func staleOnMac(_ reply: Data) -> Int {
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return 0 }
+        func count(_ key: String) -> Int {
+            if case .number(let n)? = o[key], n.isFinite { return Self.count(n) }
+            return 0
+        }
+        guard o["dropped"] != nil else { return 0 }   // an older Mac: `skipped` is already read as refused
+        return max(0, count("skipped") - count("dropped"))
+    }
+
+    /// A count from a reply, clamped first: `Int(1e300)` traps (#2914 D4).
+    nonisolated static func count(_ n: Double) -> Int {
+        Int(min(max(n, 0), 1_000_000_000).rounded(.down))
+    }
+
+    ///
+    /// `strict`: every change NOT applied counts, skipped included (the Mac's
+    /// `skipped` is a stale record its newer copy outranked, plus `dropped`).
+    /// A void or credit note must land as sent or not at all (review Dec 2,
+    /// #2854): a skipped job means the Mac kept its own copy, and the next
+    /// pull would take the note back after its paper was shared.
+    /// The Mac's delta acknowledgement: a JSON object counting what it
+    /// applied (`applied`, a number), as every Mac and desktop delta route
+    /// answers. Anything else is not proof the changes landed.
+    nonisolated static func isDeltaAck(_ reply: Data) -> Bool {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply),
+              case .number(let n)? = o["applied"], n.isFinite, n >= 0 else { return false }
+        return true
+    }
+
+    nonisolated static func refusedByMac(_ reply: Data, strict: Bool = false) -> Int {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return strict ? 1 : 0 }
         func count(_ key: String) -> Int? {
-            if case .number(let n)? = o[key], n.isFinite { return max(0, Int(n)) }
+            if case .number(let n)? = o[key], n.isFinite { return Self.count(n) }
             return nil
         }
+        if strict { return max(count("dropped") ?? 0, count("skipped") ?? 0) }
         return count("dropped") ?? count("skipped") ?? 0
+    }
+
+    // ── ONE WAY THROUGH THE BOOK WHILE A VOID OR CREDIT RUNS ───────────────
+    //
+    // A void or credit reads the Mac's copy, writes, sends and judges the
+    // Mac's answer (`withTheMac`). A background send, pull or cloud round in
+    // between would send its change for it (so its own send finds nothing
+    // and reads "no answer", and undoes a change that landed) or carry it to
+    // the Mac by the cloud later. So while one holds the book, the others
+    // pass (a send or round does nothing, a pull is refused), and it waits
+    // for any already under way before it starts.
+
+    /// Who holds the book's traffic, if anyone.
+    private(set) var bookHolder: UUID?
+    /// Sends, pulls and cloud rounds under way.
+    // Set also by `macStore` (KhaytAPIClient+ImportOnce.swift).
+    var bookTraffic = 0
+
+    func mayUseBook(_ holder: UUID?) -> Bool { bookHolder == nil || bookHolder == holder }
+
+    /// A refused send that was then undone leaves nothing refused to say.
+    func forgetMacRefusal() { macRefused = nil }
+
+    /// Hold the book's traffic for `body`, once what is under way has finished.
+    /// Nil (nothing run) if it does not finish within `wait`.
+    func holdingTheBook<T>(wait: Duration = .seconds(15),
+                           _ body: (UUID) async throws -> T) async throws -> T? {
+        guard bookHolder == nil else { return nil }
+        let me = UUID()
+        bookHolder = me
+        defer { bookHolder = nil }
+        let clock = ContinuousClock(), until = clock.now.advanced(by: wait)
+        while bookTraffic > 0 {
+            guard clock.now < until else { return nil }
+            // Cancelled (the screen went): not done, and no spinning on the main actor.
+            do { try await Task.sleep(for: .milliseconds(50)) } catch { return nil }
+        }
+        return try await body(me)
     }
 
     // MARK: - Two ways home: the Mac, then the cloud
@@ -642,9 +1651,12 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac may have changed this phone's role since: ask before deciding
         // whether there is a book to keep (a code-paired phone only).
         if settings.pairedByCode { await refreshDeviceRole() }
-        if settings.isConfigured, (try? await sendPendingChanges()) != nil {
-            lastSync = SyncMark(route: .mac, at: Date())
-        }
+        // Through the one sender, so a refresh and an edit's delivery never
+        // send the same outbox twice at once (#2942 read, D3).
+        // Edits with the owner (item 12): what the Mac decided is cleared
+        // before anything else is sent or pulled.
+        if settings.isConfigured { await settleWithOwner() }
+        if settings.isConfigured { await deliverPending(throughCloud: false) }
         // A phone moved to the floor kept its book only for unsent edits: once
         // they are sent, it goes now rather than at the next round (M2).
         followRole()
@@ -716,6 +1728,13 @@ final class KhaytAPIClient: ObservableObject {
     /// settings landed.
     @discardableResult
     func refreshMacSettings(into book: CompanionBook) async -> Bool {
+        // Tagged: settings that come back after Sign out are not written (`ShopGate`).
+        await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+            await refreshMacSettingsTagged(into: book)
+        }
+    }
+
+    private func refreshMacSettingsTagged(into book: CompanionBook) async -> Bool {
         func done(_ outcome: SyncDiagnostics.SettingsOutcome) -> Bool {
             SyncDiagnostics.record(outcome)
             return outcome == .ok
@@ -723,6 +1742,10 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.isConfigured else { return done(.skipped(.notConfigured)) }
         guard !settings.isSampleShop else { return done(.skipped(.sampleShop)) }
         guard book.exists else { return done(.skipped(.noBook)) }
+        // Not another shop's settings over this shop's book: taken whole, they
+        // would make the next pull look like the same shop, and fold and send
+        // the last shop's edits (Dev Hub's review of #3076, item 1).
+        guard !otherShopEdits, settings.maySendToThisMac else { return done(.skipped(.otherShop)) }
         let status: Int, data: Data
         do {
             (status, data) = try await getMacSettings()
@@ -735,21 +1758,88 @@ final class KhaytAPIClient: ObservableObject {
         guard let fetched = try? JSONDecoder().decode(MacSettingsReply.self, from: data).settings,
               !fetched.isEmpty else { return done(.empty) }
         guard (try? await OffMain.run({ try book.adoptSettings(fetched) })) == true else { return done(.unwritten) }
-        noteMacSettings()
+        noteMacSettings(at: settingsNow)
         SyncDiagnostics.record(.macSettings)
         return done(.ok)
     }
 
     /// After an edit: to the Mac if it takes it, otherwise through the cloud.
     /// Never required — the edit is safe on the phone before either is tried.
-    func deliverPending() async {
+    ///
+    /// One round at a time: an edit's own delivery, the network coming back,
+    /// a background refresh and a screen's refresh can all ask at once
+    /// (`OutboxDelivery`, `refreshEverywhere`), and two sends of the same
+    /// outbox would each move the baseline the other measured.
+    ///
+    /// A caller that arrives while a round runs joins ONE follow-up round,
+    /// queued to start when it ends — so it covers an edit the caller made
+    /// meanwhile (#2942 read, D5) — and every later caller joins that same
+    /// follow-up rather than queueing a round each: three quick edits with the
+    /// Mac asleep wait out two rounds, not three (#2942 read, a).
+    ///
+    /// Cancelling the caller (iOS ending the background time) cancels the
+    /// round's requests, so it ends at once instead of being killed (D2).
+    /// `throughCloud: false` is the Mac only: `refreshEverywhere` runs its
+    /// own cloud round after (D3); a follow-up goes through the cloud if any
+    /// caller that joined it asked for that.
+    func deliverPending(throughCloud: Bool = true) async {
+        if let next = followUp {
+            followUpCloud = followUpCloud || throughCloud
+            await Self.wait(next)
+            return
+        }
+        if let running = delivering {
+            followUpCloud = throughCloud
+            let next = SharedRound {
+                await running.task.value
+                self.followUp = nil
+                await self.runRound(throughCloud: self.followUpCloud)
+            }
+            followUp = next
+            await Self.wait(next)
+            return
+        }
+        await runRound(throughCloud: throughCloud)
+    }
+
+    /// One round, started once none is in flight; awaited, cancellably.
+    private func runRound(throughCloud: Bool) async {
+        while let running = delivering { await running.task.value }
+        let token = UUID()
+        deliveringToken = token
+        let round = SharedRound {
+            await self.deliverPendingOnce(throughCloud: throughCloud)
+            // Cleared by the round itself, before any waiter resumes.
+            if self.deliveringToken == token { self.delivering = nil }
+        }
+        delivering = round
+        await Self.wait(round)
+    }
+
+    private static func wait(_ shared: SharedRound<Void>) async { await shared.join() }
+
+    private var delivering: SharedRound<Void>?
+    private var deliveringToken: UUID?
+    private var followUp: SharedRound<Void>?
+    #if DEBUG
+    /// Callers waiting on the queued follow-up round (0 when none is queued).
+    var followUpWaitingForTesting: Int { followUp?.waitingForTesting ?? 0 }
+    #endif
+    private var followUpCloud = false
+
+    private func deliverPendingOnce(throughCloud: Bool) async {
         await refreshPendingCount()
-        guard pendingCount > 0 else { return }
+        guard pendingCount > 0, !Task.isCancelled else { return }
         if settings.isConfigured, (try? await sendPendingChanges()) != nil {
             lastSync = SyncMark(route: .mac, at: Date())
         }
-        if pendingCount > 0, cloud != nil { await syncThroughCloud() }
+        if throughCloud, pendingCount > 0, cloud != nil, !Task.isCancelled { await syncThroughCloud() }
     }
+
+    /// Edits waiting that this phone can deliver at all. A floor phone or a
+    /// manager's (no `book:write`) can send none of its stranded ones, and a
+    /// background refresh asked for them would come back forever (D6).
+    var sendablePending: Int { mayWriteBook ? pendingCount : 0 }
 
     /// One round through Khayt Cloud: pull what changed, send what is pending.
     /// A viewer's sign-in only pulls. See `CloudSync` for what is never done.
@@ -766,36 +1856,71 @@ final class KhaytAPIClient: ObservableObject {
         // A floor phone (operator or viewer) keeps no book, from the cloud
         // either (D-P6 a). Every caller comes through here.
         guard settings.mayHoldBook else { return nil }
-        if let running = cloudRound { return await running.value }
-        let round = Task { await self.oneCloudRound() }
+        // A void or credit holds the book (`holdingTheBook`): no round now.
+        guard mayUseBook(nil) else { return nil }
+        // The caller's cancellation (iOS ending the background time) reaches
+        // the round's requests (#2942 read, N3).
+        if let running = cloudRound { return await running.join() }
+        let round = SharedRound { await self.oneCloudRound() }
         cloudRound = round
-        let result = await round.value
-        if cloudRound == round { cloudRound = nil }
+        cloudRoundRunning = true
+        let result = await round.join()
+        if cloudRound === round { cloudRound = nil; cloudRoundRunning = false }
         return result
     }
 
     /// The round `syncThroughCloud` callers share while it runs.
-    private var cloudRound: Task<CloudSync.Pushed?, Never>?
+    private var cloudRound: SharedRound<CloudSync.Pushed?>?
+    /// A cloud round is out: the Sign out buttons wait for it (#3029 review).
+    /// The gate (`ShopGate`) is what makes a late round harmless; this keeps
+    /// the person from racing one in the first place.
+    @Published private(set) var cloudRoundRunning = false
 
     private func oneCloudRound() async -> CloudSync.Pushed? {
+        // Tagged, and checked again before anything is kept: a round that
+        // comes back after Sign out must not save the session or the shop
+        // (#3029 review, blocker 1; `ShopGate`).
+        let started = ShopGate.generation, cloudStarted = ShopGate.cloudGeneration
+        return await ShopGate.$startedUnder.withValue(started) { await oneCloudRoundTagged(started, cloudStarted) }
+    }
+
+    private func oneCloudRoundTagged(_ started: Int, _ cloudStarted: Int) async -> CloudSync.Pushed? {
+        // The round's Task may start after a hold began (`holdingTheBook`).
+        guard mayUseBook(nil) else { return nil }
+        bookTraffic += 1
+        defer { bookTraffic -= 1 }
         guard var session = cloud, let book, let reader else { return nil }
         // "Use this shop instead" is for a phone with no Mac: a paired phone
         // takes the Mac's shop or none, whatever was stored.
         if session.adoptOtherShop, settings.isConfigured { session.adoptOtherShop = false }
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
-            let sync = CloudSync(book: book, engine: try await reader.sharedEngine())
+            var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
+            sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
+            sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
+            sync.macPaired = settings.isConfigured
+            sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
+            // The names go with the count: another shop's must not come back (a
+            // PIN-paired Mac's identity is "", so the shop check cannot tell).
+            sync.switchedShop = { [weak self] in self?.dismissNotKept(); self?.forgetNotSaved(); PendingRoutes.clearAll() }
+            var saves = true
+            #if DEBUG
+            if let fake = cloudFetchForTesting { sync.fetch = fake; saves = cloudSavesForTesting }
+            #endif
             var next = session
             var pushed: CloudSync.Pushed?
             if session.canWrite {
-                let result = try await sync.push(session)
+                let result = try await sync.push(session, holdsAGrant: mayPushBookToCloud(session))
                 next = result.0; pushed = result.1
             } else {
                 let result = try await sync.pull(session)
                 next = result.0
                 if case .refused(let why) = result.1 { pushed = .refused(why) } else { pushed = .readOnly }
             }
-            next.save()
+            // Signed out (of the shop, or of the cloud) while the round was
+            // out: its session is not kept.
+            guard ShopGate.isCurrent(started), ShopGate.cloudIsCurrent(cloudStarted) else { return nil }
+            if saves { next.save() }
             cloud = next
             // A whole pull can be this phone's first book.
             refreshHoldsBook()
@@ -810,6 +1935,10 @@ final class KhaytAPIClient: ObservableObject {
             cloudNeedsSignIn = false
             await refreshPendingCount()
             return pushed
+        } catch let error where !ShopGate.isCurrent(started) || !ShopGate.cloudIsCurrent(cloudStarted) {
+            // Signed out meanwhile (its writes refused): not a problem to show.
+            _ = error
+            return nil
         } catch CloudReader.Failure.unauthorised {
             cloudNeedsSignIn = true
             cloudProblem = L10n.tr("cloud.signed_out")
@@ -890,7 +2019,11 @@ final class KhaytAPIClient: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: [
             "token": hex, "bundleId": Bundle.main.bundleIdentifier ?? "com.khaytapp.companion",
-            "env": Self.pushEnvironment])
+            "env": Self.pushEnvironment,
+            // The kinds switched off in Settings: the cloud does not send them
+            // to this token (spec to khayt-cloud, Dec 6). A cloud that does not
+            // know the field ignores it, and the extension redacts them.
+            "notifyOff": settings.notifyOff])
         // Said, not swallowed: an answer that is not 2xx used to be dropped
         // silently, and the phone looked set up while nothing reached it.
         do {
@@ -921,6 +2054,13 @@ final class KhaytAPIClient: ObservableObject {
     #if DEBUG
     /// Tests: sign in without the network.
     func setCloudForTesting(_ session: CloudSession?) { cloud = session }
+    /// Tests: a cloud round answered by a fake instead of the network. While
+    /// set, the round's session is NOT saved, so a test never writes over the
+    /// simulator's own sign-in (Keychain and shared defaults).
+    var cloudFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
+    /// Tests that check the session is NOT saved again (#3029 race) let the
+    /// faked round save, on a simulator whose sign-in they set aside first.
+    var cloudSavesForTesting = false
     #endif
 
     /// Stop the shop's alerts reaching this phone — before signing out, while
@@ -971,6 +2111,12 @@ final class KhaytAPIClient: ObservableObject {
         let engine = try await reader.sharedEngine()
         let session = try await CloudSync.signIn(url: url, email: email, password: password,
                                                  passphrase: passphrase, engine: engine)
+        // From the sample shop, a real sign-in leaves it first (#3029 review):
+        // otherwise the real shop was adopted over the sample book while the
+        // phone still called itself the sample, and signing out of the cloud
+        // then kept the real shop, counting nothing unsent. Synchronous up to
+        // `cloud = session` below, so the screen never passes through pairing.
+        if settings.isSampleShop { unpair() }
         // Signing in again — to another shop, or as someone else — withdraws
         // this phone from the old sign-in FIRST, while its credential still
         // works: otherwise the old shop kept alerting a phone that had moved
@@ -1033,6 +2179,12 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     func signOutOfCloud() {
+        // A cloud round still out must not save this sign-in again (#3029
+        // re-review): the cloud's count moves on. Not the shop's: a phone
+        // paired with a Mac keeps its book, and a fold already under way
+        // finishes whole (`ShopGate.signedOutOfCloud`).
+        ShopGate.signedOutOfCloud()
+        NotificationCenter.default.post(name: .khaytSignedOut, object: self)
         if let session = cloud { Task { await unregisterForPush(session) } }
         pushProblem = nil
         Task { await ShopBadge.shared.clear() }
@@ -1055,6 +2207,17 @@ final class KhaytAPIClient: ObservableObject {
     /// the one that registered them — so the phone is unpaired at once and
     /// the network catches up behind it.
     func unpair() {
+        // A sync still out stops here: cancelled, and whatever it brings back
+        // is refused by the gate `settings.unpair()` moves on (`ShopGate`).
+        cloudRound?.task.cancel()
+        delivering?.task.cancel()
+        followUp?.task.cancel()
+        dismissNotKept()
+        forgetNotSaved()
+        otherShopEdits = false
+        otherShopMayConfirm = false
+        otherShopName = ""
+        sameShopConfirmed = false
         let session = cloud
         let push = liveActivityPush
         signOutOfCloud()
@@ -1071,11 +2234,85 @@ final class KhaytAPIClient: ObservableObject {
         Task { await push?.forgetShop(session: session) }
     }
 
+    /// Whether "Sign out of Khayt Cloud" is this phone leaving the shop. With
+    /// no Mac paired, the cloud is its only link: signing out and keeping the
+    /// book would leave the shop on the phone with no way to it, the same leak
+    /// as an unpair that kept it (privacy ticket Dec 5). With a Mac paired too,
+    /// the book is the Mac link's, and stays.
+    ///
+    /// Paired means a CREDENTIAL for a Mac (a device key, or the owner PIN),
+    /// not an address (#3029 review): an address field cleared or half typed
+    /// does not unpair a phone, and an address left from an abandoned pairing
+    /// or a Mac that signed this phone out is no link at all.
+    var cloudSignOutLeavesShop: Bool {
+        // And only once pairing succeeded (`isPaired`): a PIN typed into the
+        // pairing field and abandoned is no link either.
+        let pairedWithAMac = settings.isPaired && (settings.device != nil || !settings.pin.isEmpty)
+        return !pairedWithAMac && !settings.isSampleShop
+    }
+
+    /// "Sign out of Khayt Cloud": the whole unpair when that leaves the shop,
+    /// the sign-in alone otherwise.
+    func leaveCloud() {
+        if cloudSignOutLeavesShop { unpair() } else { signOutOfCloud() }
+    }
+
+    /// What Sign out would delete that has not reached the shop yet: this
+    /// phone's book outbox, counted fresh, and a manager's route actions still
+    /// unanswered (`PendingRoutes`: a payment among them, perhaps), which the
+    /// unpair clears too (#3029 review). None in the sample shop. Nil when
+    /// the outbox cannot be read: not "nothing", so the dialog warns anyway.
+    func unsentBeforeSignOut() async -> Int? {
+        guard !settings.isSampleShop else { heldAtSignOut = 0; return 0 }
+        let routes = PendingRoutes.all().count
+        // Edits with the owner (item 12) are deleted with the rest: counted
+        // in, and said on their own line (`heldAtSignOut`). Unreadable: unknown.
+        heldAtSignOut = 0
+        var held: Set<String> = []
+        if let book {
+            guard let requests = try? ImportHold.read(book) else { return nil }
+            held = ImportHold.heldKeys(requests)
+            heldAtSignOut = held.count
+        }
+        // A phone holding edits for the owner has no `book:write`, and its
+        // later edits are as unsent as the held ones: counted too.
+        // Every unsent edit, whatever the role now: a phone demoted after
+        // editing still holds them (review of #3076, item 3).
+        guard holdsBookOnDisk, let reader else { return routes + held.count }
+        do {
+            let outbox = try await reader.pendingChanges()
+            pendingCount = outbox?.count ?? 0
+            // Each record once: one edited again after the handover is one change lost.
+            let pending = outbox.map(BookReader.sentKeys(of:)) ?? []
+            return routes + held.union(pending).count + max(0, pendingCount - pending.count)
+        } catch {
+            return nil
+        }
+    }
+
     /// How many edits are waiting to reach the Mac, for a screen that says so.
     func refreshPendingCount() async {
+        #if DEBUG
+        if let shot = Self.debugPendingShot { pendingCount = shot; return }
+        #endif
         guard let reader else { return }
-        let outbox = try? await reader.pendingChanges()
+        let recoveredBefore = book?.syncNotesRecovered ?? 0
+        // After the snapshot below, which heals a corrupt notes file first,
+        // handing its edits to the owner: posted to the Mac now.
+        defer {
+            if let book {
+                syncNotesRecovered = book.syncNotesRecovered
+                if syncNotesRecovered > recoveredBefore { Task { await settleWithOwner() } }
+            }
+        }
+        // A failed read is not an empty outbox: the last count stands, so a
+        // background refresh is not withdrawn over it (#2942 read, N4).
+        let outbox: KhaytEngine.Outbox?
+        do { outbox = try await reader.pendingChanges() } catch { return }
         pendingCount = outbox?.count ?? 0
+        // Nothing left that the refusal was about (#2914 D3).
+        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0; waitingForMacCheck = 0 }
+        await refreshHeld()
     }
 
     /// Do a write locally when this phone keeps a book, and send it on.
@@ -1090,8 +2327,9 @@ final class KhaytAPIClient: ObservableObject {
     /// a stall a tap should not wait in. Writes still go one at a time —
     /// every `StoreWriter.update` passes through its serial write chain,
     /// whatever thread it is called from.
-    private func writeLocally(_ change: @escaping @Sendable (BookWriter) throws -> Void) async throws -> Bool {
-        guard let book, book.exists else { return false }
+    func writeLocally(_ change: @escaping @Sendable (BookWriter) throws -> Void) async throws -> Bool {
+        // Not this phone's to write: the caller's route carries it (sync H1).
+        guard let book = writableBook, book.exists else { return false }
         do {
             try await OffMain.run { try change(BookWriter(book: book)) }
         } catch is BookWriter.Refusal {
@@ -1163,6 +2401,19 @@ final class KhaytAPIClient: ObservableObject {
         // duplicate check need, and `/api/expense` carries neither.
         if draft.receiptBase64 == nil || draft.receiptRef != nil,
            try await writeLocally({ try $0.addExpense(draft) }) { return }
+        // With a receipt it goes to the computer, which checks it too; asked
+        // here first when this phone holds the book, so a day in a filed
+        // return is refused before the photo travels.
+        guard let day = BookWriter.expenseDay(draft.date) else { throw BookWriter.dayRefusal(draft.date) }
+        // Read off the main actor. A book that is there but cannot be read is
+        // said, not skipped: the check would otherwise pass in silence.
+        if let book, book.exists {
+            let store: [String: JSONValue]
+            do { store = try await OffMain.run { try book.read() } } catch {
+                throw KhaytAPIError.server(L10n.tr("expense.check_unreadable"))
+            }
+            try BookWriter.refuseExpense(day: day, store: store)
+        }
         let body = try Self.sortedEncoder.encode(draft)
         let (data, response) = try await request(
             path: "/api/expense", method: "POST", body: body, requiresPin: true,
@@ -1171,13 +2422,56 @@ final class KhaytAPIClient: ObservableObject {
         // The native Mac serves no /api/expense yet: say so, and the sheet
         // keeps the draft (it closes only on success).
         if (response as? HTTPURLResponse)?.statusCode == 404 { throw KhaytAPIError.server(L10n.tr("expense.needs_mac")) }
+        if let refused = Self.expenseRefusal(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0) {
+            throw refused
+        }
         try ensureOK(data, response)
+        forgetIdempotency(form: form)
+    }
+
+    /// The computer's 409 `expense_refused` (#3006), in this app's words: the
+    /// day falls in a VAT return it has already filed, or its settings were
+    /// reset after a load problem. Nothing was saved, and the sheet keeps the
+    /// draft. The period is shown only when it looks like one (`2026-Q4`,
+    /// `2026-11`, `2026`), never as whatever text came back.
+    nonisolated static func expenseRefusal(_ data: Data, status: Int) -> KhaytAPIError? {
+        guard status == 409, errorCode(data) == "expense_refused",
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        var reason = "", period: String?
+        if case .string(let r)? = o["reason"] { reason = r }
+        if case .string(let p)? = o["period"] { period = p }
+        return expenseRefused(reason: reason, period: period)
+    }
+
+    /// A refusal's reason in this app's words: the computer's 409, or the
+    /// phone's own check before it writes (`ExpenseRefusals.add`, the shared
+    /// rule both apps run, held to `expense-refusal-vectors.json`).
+    nonisolated static func expenseRefused(reason: String, period: String?) -> KhaytAPIError {
+        switch reason {
+        case "filed_period":
+            if let period,
+               period.range(of: #"^\d{4}(-(Q[1-4]|H[12]|\d{2}))?$"#, options: .regularExpression) != nil {
+                return .server(L10n.format("expense.refused.filed_period", period))
+            }
+            return .server(L10n.tr("expense.refused.filed"))
+        case "bad_date":
+            return .server(L10n.tr("expense.refused.bad_date"))
+        case "settings_lost", "no_settings":
+            return .server(L10n.tr("expense.refused.settings"))
+        default:
+            return .server(L10n.tr("expense.refused.other"))
+        }
     }
 
     /// Keep a receipt's seller as a supplier, in the book, and send it on like
     /// any other edit (see `BookWriter.addSupplier`). No desktop route takes
     /// this, so a phone that keeps no book cannot do it.
     func addSupplier(name: String, vatNumber: String) async throws {
+        if !mayWriteBook {
+            try await managerRoute("/api/suppliers", body: ["name": .string(name), "vatNumber": .string(vatNumber)],
+                                   form: "supplier")
+            return
+        }
         guard try await writeLocally({ try $0.addSupplier(name: name, vatNumber: vatNumber) }) else {
             throw BookWriter.Refusal.recordHasNoId
         }
@@ -1198,6 +2492,7 @@ final class KhaytAPIClient: ObservableObject {
             headers: idempotency(form: form, body: body)
         )
         try ensureOK(data, response)
+        forgetIdempotency(form: form)
     }
 
     /// Into the book when this phone keeps one: the removal leaves a tombstone
@@ -1240,6 +2535,13 @@ final class KhaytAPIClient: ObservableObject {
     /// again and a second tap made a second job (the Mac's double "take a
     /// job", Nov 30). A request no longer waiting in the book is refused.
     func takeWaiting(_ item: WaitingListItem) async throws {
+        if !mayWriteBook {
+            // One write on the Mac: the job and the request leaving the list;
+            // a request already taken is 409 `already` (`waitingTake`).
+            try await managerRoute("/api/waiting-list/\(Self.routeSegment(item.id))/take", form: "take:\(item.id)",
+                                   already: L10n.tr("intake.take.already"))
+            return
+        }
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("intake.take.needs_book")) }
         var draft = NewOrderDraft()
         draft.project = item.displayTitle
@@ -1250,13 +2552,15 @@ final class KhaytAPIClient: ObservableObject {
             throw KhaytAPIError.server(L10n.tr("error.project_required"))
         }
         let machines = (try? await reader.machines()) ?? []
-        // Read after the last await: from here to the conversion nothing yields.
-        guard Self.stillWaiting(item.id, in: try book.read()) else {
+        // One write, checked inside it, and off the main actor: a large book
+        // froze the screen, and two writes could leave a job whose request
+        // still read as waiting (review Dec 2, L12).
+        let writer = BookWriter(book: book), id = item.id, order = draft
+        do {
+            _ = try await OffMain.run { try writer.takeWaiting(id: id, draft: order, machines: machines) }
+        } catch BookWriter.Refusal.notWaiting {
             throw KhaytAPIError.server(L10n.tr("intake.take.already"))
         }
-        let writer = BookWriter(book: book)
-        _ = try writer.addOrder(draft, machines: machines)
-        try writer.setWaitingStatus(id: item.id, to: "converted")
         await refreshPendingCount()
         await deliverPending()
     }
@@ -1275,6 +2579,10 @@ final class KhaytAPIClient: ObservableObject {
     /// From the book only. No LAN route takes this, and a rule this phone
     /// cannot run is a move it does not make.
     func markShipped(orderId: String, now: Date = Date()) async throws {
+        if !mayWriteBook {
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/shipped", form: "shipped:\(orderId)")
+            return
+        }
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -1330,6 +2638,9 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func editOrder(orderId: String, fields: [String: JSONValue], priceSeenOk: Bool = false,
                    now: Date = Date()) async throws -> Bool {
+        // No role-checked route takes this yet (PATCH /api/orders is status
+        // and machine only): a manager's phone says it is the owner's (#2914 D1).
+        try requireBookWrite()
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -1431,6 +2742,10 @@ final class KhaytAPIClient: ObservableObject {
     /// copied): `quoteSharedAt` stamped in the book, then sent on. The shared
     /// rule then leads with Take job.
     func markQuoteShared(orderId: String, now: Date = Date()) async throws {
+        if !mayWriteBook {
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/shared", form: "shared:\(orderId)")
+            return
+        }
         guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("quote.needs_book")) }
         try await BookWriter(book: book).markQuoteShared(orderId: orderId, now: now)
         await refreshPendingCount()
@@ -1446,6 +2761,10 @@ final class KhaytAPIClient: ObservableObject {
 
     /// A care task done, in the book (`BookWriter.markCareTaskDone`), then sent on.
     func markCareTaskDone(taskId: String, now: Date = Date()) async throws {
+        if !mayWriteBook {
+            try await managerRoute("/api/machines/care/\(Self.routeSegment(taskId))/done", form: "care:\(taskId)")
+            return
+        }
         guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         try BookWriter(book: book).markCareTaskDone(taskId: taskId, now: now)
         await refreshPendingCount()
@@ -1454,6 +2773,10 @@ final class KhaytAPIClient: ObservableObject {
 
     /// A care task inspected and not needed yet (`BookWriter.deferCareTask`), then sent on.
     func deferCareTask(taskId: String, now: Date = Date()) async throws {
+        if !mayWriteBook {
+            try await managerRoute("/api/machines/care/\(Self.routeSegment(taskId))/defer", form: "care:\(taskId)")
+            return
+        }
         guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         try BookWriter(book: book).deferCareTask(taskId: taskId, now: now)
         await refreshPendingCount()
@@ -1482,6 +2805,12 @@ final class KhaytAPIClient: ObservableObject {
     /// receipt — `lib/shipment.js`'s `create`, as the Mac's `Shop.ship` does —
     /// so the customer's page has something to follow.
     func ship(orderId: String, carrier: String, service: String?, tracking: String, now: Date = Date()) async throws {
+        if !mayWriteBook {
+            var body: [String: JSONValue] = ["carrier": .string(carrier), "tracking": .string(tracking)]
+            if let service, !service.isEmpty { body["service"] = .string(service) }
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/ship", body: body, form: "ship:\(orderId)")
+            return
+        }
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -1510,16 +2839,26 @@ final class KhaytAPIClient: ObservableObject {
     /// without a book, for a voided or free job, or one this phone lacks.
     func paymentState(orderId: String) async -> BookWriter.PaymentState? {
         guard let book, book.exists, let reader,
-              case .array(let rows)? = try? book.read()["printLog"],
+              let store = try? book.read(),
+              case .array(let rows)? = store["printLog"],
               case .object(let order)? = rows.first(where: {
                   if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
                   return false
               }) else { return nil }
+        // One read: the job, the shop's settings and its customers from the
+        // same copy of the book.
         var settings: [String: JSONValue] = [:]
-        if case .object(let st)? = try? book.read()["settings"] { settings = st }
+        if case .object(let st)? = store["settings"] { settings = st }
+        // The customer's currency (lib orderCurrency) decides the job's
+        // digits, as the Mac's cashDue passes them.
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
         guard let engine = try? await reader.sharedEngine(),
-              let due = try? await engine.cashDue(order: .object(order), settings: settings) else { return nil }
-        return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash)
+              let due = try? await engine.cashDue(order: .object(order), settings: settings,
+                                                  orders: rows, clients: clients) else { return nil }
+        return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
+                                       places: BookWriter.moneyPlaces(order: order, settings: settings, clients: clients),
+                                       status: due.status, aboveBill: due.aboveBill)
     }
 
     /// The margin a job was priced at (`lib/order-edit.js marginOf`), from
@@ -1604,15 +2943,94 @@ final class KhaytAPIClient: ObservableObject {
         return LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
     }
 
-    /// Record a payment — from the book only. No LAN route takes one, and the
-    /// rule it runs is the shop's (`BookWriter.recordPayment`).
+    /// Record a payment — into the book on the owner's phone, by the shop's
+    /// rule (`BookWriter.recordPayment`). `totalPaid` is the job's new total.
+    /// A manager's phone records the money RECEIVED instead
+    /// (`recordPaymentReceived`): it cannot write the book.
     func recordPayment(orderId: String, totalPaid: Double, method: String) async throws {
+        _ = try await recordPayment(orderId: orderId, totalPaid: totalPaid, method: method, sheetKey: nil, answer: nil)
+    }
+
+    /// The owner's Record payment sheet (item 80 B): `sheetKey` lets the rule
+    /// ASK about a price cut below what was paid (`.asked`, nothing written);
+    /// the sheet saves again with the shop's `answer`.
+    func recordPayment(orderId: String, totalPaid: Double, method: String, sheetKey: String?,
+                       answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
+        try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         let engine = try await reader.sharedEngine()
-        try await BookWriter(book: book).recordPayment(orderId: orderId, totalPaid: totalPaid,
-                                                       method: method, engine: engine)
+        let outcome = try await BookWriter(book: book).recordPayment(orderId: orderId, totalPaid: totalPaid,
+                                                                     method: method, engine: engine,
+                                                                     sheetKey: sheetKey, answer: answer)
+        if case .asked = outcome { return outcome }   // nothing written, nothing to send
         await refreshPendingCount()
         await deliverPending()
+        return outcome
+    }
+
+    #if DEBUG
+    /// Screenshots only (`-KhaytPriceCut`, the sample shop): the job paid
+    /// `by` above `price`, as after a price cut.
+    func debugPayAbovePrice(orderId: String, by: Double, price: Double) async throws {
+        guard settings.isSampleShop, let book else { return }
+        try book.updateRecord(collection: "printLog", id: orderId) { job in
+            job["paidAmount"] = .number(price + by); job["paidGross"] = .bool(true)
+            job["paymentMethod"] = .string("cash"); job["paidAt"] = .string("2026-12-01")
+            job["paymentStatus"] = .string("paid")
+        }
+    }
+    #endif
+
+    /// Record a refund the shop has made of money a job keeps owed back. The
+    /// owner's phone only: it is written to the book like a payment.
+    func recordRefund(orderId: String, amount: Double, method: String) async throws {
+        try requireBookWrite()
+        guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
+        let engine = try await reader.sharedEngine()
+        try await BookWriter(book: book).recordRefund(orderId: orderId, amount: amount, method: method, engine: engine)
+        await refreshPendingCount()
+        await deliverPending()
+    }
+
+    /// What a job keeps owed back to its customer now (lib `owedBackOf`,
+    /// through `carryFacts`: net of refunds and carries). 0 with no book.
+    func owedBack(orderId: String) async -> Double {
+        guard let book, book.exists, let reader, let store = try? book.read(),
+              case .array(let rows)? = store["printLog"],
+              let engine = try? await reader.sharedEngine() else { return 0 }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let mine = rows.filter {
+            if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+            return false
+        }
+        guard !mine.isEmpty else { return 0 }
+        // The whole book: what is owed back nets the carries other jobs point at.
+        let facts = try? await engine.carryFacts(rows, settings: settings, clients: clients)
+        return max(0, facts?[orderId]?.owedBack ?? 0)
+    }
+
+    /// A manager's payment: `POST /api/orders/:id/payment {amount, method}`,
+    /// the money received NOW, added on the Mac to what its live book holds
+    /// (#2941 D2). Never a total worked out from this phone's copy: two
+    /// phones holding stale copies would each overwrite the other's.
+    func recordPaymentReceived(orderId: String, amount: Double, method: String,
+                               currency: String? = nil) async throws {
+        let cents = (amount * 100).rounded() / 100
+        guard cents > 0 else { throw KhaytAPIError.server(L10n.tr("pay.positive_only")) }
+        // What this phone saw paid before it sent: "Check" reads a landing by it.
+        let paidBefore = await paymentState(orderId: orderId)?.paid ?? 0
+        // And the audit lines it already knows of: "Check" looks for a new one.
+        let seen = Self.paymentAudit(orderId: orderId, in: try? book?.read()).compactMap { line -> String? in
+            if case .string(let id)? = line["id"] { return id }
+            return nil
+        }
+        try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/payment",
+                               body: ["amount": .number(cents), "method": .string(method)],
+                               form: "pay:\(orderId)", currency: currency,
+                               payment: (cents, method, paidBefore, seen))
     }
 
     // MARK: - Printer cameras
@@ -1683,6 +3101,9 @@ final class KhaytAPIClient: ObservableObject {
         return (v?.ok ?? false, v?.reason)
     }
 
+    /// A floor phone's engine for reading labels: it has no book's.
+    private var labelEngine: KhaytEngine?
+
     /// What a scanned Khayt label names, found in this phone's book.
     enum LabelTarget {
         case order(QueueOrder)
@@ -1696,9 +3117,33 @@ final class KhaytAPIClient: ObservableObject {
     /// `lib/labels.js` writes — so the phone reads labels from either desktop.
     /// A tracking link is matched by its token, which is what the parcel
     /// carries: the link names an order without exposing its id.
+    ///
+    /// A spool tag's link (`https://khaytapp.com/s/<id>` or `khayt://spool/<id>`)
+    /// and a job's (`khayt://job/<id>`) are followed as such. A floor phone
+    /// keeps no book (D-P6 a): it reads the code with an engine of its own and
+    /// finds the record in what the Mac sends it (Dec 3 review).
     func followLabel(_ text: String) async -> LabelTarget {
-        guard let reader, let engine = try? await reader.sharedEngine(),
-              let read = try? await engine.scanCode(text) else { return .refused(L10n.tr("scan.label.unknown")) }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed), let link = OrdersNavigationState.link(url) {
+            switch link {
+            case .spool(let id):
+                let spools = (try? await fetchInventory()) ?? []
+                if let s = spools.first(where: { $0.id == id }) { return .spool(s) }
+                return .refused(L10n.tr("scan.label.missing"))
+            case .job(let id):
+                if let open = ((try? await fetchQueue()) ?? []).first(where: { $0.id == id }) { return .order(open) }
+                if let done = ((try? await fetchRecentOrders(limit: 500)) ?? []).first(where: { $0.id == id }) {
+                    return .order(QueueOrder(entry: done))
+                }
+                return .refused(L10n.tr("scan.label.missing"))
+            case .tab, .orders: return .refused(L10n.tr("scan.label.unknown"))
+            }
+        }
+        let engine: KhaytEngine? = await {
+            if let reader { return try? await reader.sharedEngine() }
+            return labelEngine ?? { labelEngine = try? KhaytEngine(); return labelEngine }()
+        }()
+        guard let engine, let read = try? await engine.scanCode(trimmed) else { return .refused(L10n.tr("scan.label.unknown")) }
         switch read.type {
         case "spool":
             let spools = (try? await fetchInventory()) ?? []
@@ -1895,6 +3340,7 @@ final class KhaytAPIClient: ObservableObject {
         if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60 { return kept.map { use($0.data) } }
         guard let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) else { return nil }
         let answer: (Data, URLResponse)
+        let started = ShopGate.generation
         do {
             answer = try await request(path: "/api/library/\(encoded)/thumb", method: "GET", body: nil, requiresPin: true)
         } catch {
@@ -1911,7 +3357,7 @@ final class KhaytAPIClient: ObservableObject {
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200? where !data.isEmpty && data.count < 4_000_000:
             let small = LibraryThumbs.shrink(data) ?? data
-            await thumbShelf.put(id, small)
+            await thumbShelf.put(id, small, startedUnder: started)
             return use(small)
         case 404?:
             // The model has no picture any more.
@@ -2052,11 +3498,22 @@ final class KhaytAPIClient: ObservableObject {
     /// Returns what the rule has to say about the move — filament taken, a
     /// spool running low, a due date pushed back — as sentences to show. The
     /// desktop's PATCH says nothing, so that route returns none.
+    ///
+    /// H3 step A: a move that takes stock goes to the Mac while it answers
+    /// (`moveOnMac`), not into the book as deltas. Offline, or with only the
+    /// cloud, it is written here as before.
     @discardableResult
     func updateOrderStatus(orderId: String, status: String) async throws -> [String] {
-        if let book, book.exists, let reader {
+        if let book = writableBook, book.exists, let reader {
             let engine = try await reader.sharedEngine()
             do {
+                if macTakesMoves {
+                    let plan = try await BookWriter(book: book).planOrderStatus(orderId: orderId, to: status, engine: engine)
+                    if plan.deducts, let said = try await moveOnMac(orderId: orderId, status: status,
+                                                                      book: book, engine: engine) {
+                        return said
+                    }
+                }
                 let notices = try await BookWriter(book: book).setOrderStatus(orderId: orderId, to: status, engine: engine)
                 await refreshPendingCount()
                 await deliverPending()
@@ -2081,7 +3538,13 @@ final class KhaytAPIClient: ObservableObject {
             // have moved it (it answers before sending the shop's messages,
             // #2803, but a slow Wi-Fi still loses replies). Ask the Mac what
             // the job says now rather than call a saved move a failure.
-            switch await movedOnMac(orderId: orderId, to: status) {
+            // A "no" may be the Mac answering the read before the slow write
+            // had saved (review Dec 2, L18): ask once more, a moment later.
+            var moved = await movedOnMac(orderId: orderId, to: status)
+            if moved == false, (try? await Task.sleep(for: Self.moveRecheckPause)) != nil {
+                moved = await movedOnMac(orderId: orderId, to: status)
+            }
+            switch moved {
             case true?: return []
             case false?: throw MoveUnconfirmed.notMoved
             case nil: throw MoveUnconfirmed.unknown
@@ -2097,6 +3560,125 @@ final class KhaytAPIClient: ObservableObject {
         return []
     }
 
+    /// A paired Mac to send a stock-taking move to: not the sample shop, not
+    /// a cloud-only phone.
+    var macTakesMoves: Bool { settings.isConfigured && !settings.isSampleShop }
+
+    /// H3 step A. A move that takes stock, made by the Mac: `PATCH
+    /// /api/orders/:id {status}`, then the Mac's book pulled as the baseline,
+    /// so the spool's new weight is the Mac's one figure and never a second
+    /// phone's delta on top of it (the two-phones, one-spool double
+    /// deduction). Returns the sentences to show, or nil for "write it here
+    /// instead", as today.
+    ///
+    /// Nil, and nothing sent, when the request never left:
+    /// - the Mac did not answer a short question first (`macAnswersSoon`):
+    ///   away from the shop, or the Mac asleep, a PATCH would wait out its
+    ///   timeout and then be "unknown", and the move could never be made
+    ///   off-site (#2940 second read);
+    /// - this job, or a spool or consumable it takes from, is still among the
+    ///   edits waiting after they were sent (the Mac would move its older
+    ///   copy, or 404 a job made offline). An edit to anything else that the
+    ///   Mac refused does not stop it;
+    /// - the connection was refused outright (`neverSent`).
+    /// Once the PATCH may have gone out, the move is NEVER also written here —
+    /// that is the double deduction itself — so a lost or odd answer asks the
+    /// Mac whether the job moved.
+    ///
+    /// The Idempotency-Key is sent for a Mac that dedupes PATCH; today's Mac
+    /// takes it on POST only, and a repeat is safe because a job moved to the
+    /// stage it is at is a no-op on the Mac (`lanStatusMove`).
+    func moveOnMac(orderId: String, status: String, book: CompanionBook,
+                   engine: KhaytEngine) async throws -> [String]? {
+        guard await macAnswersSoon() else { return nil }
+        await refreshPendingCount()
+        if pendingCount > 0 { _ = try? await sendPendingChanges() }
+        // Worked out again on the book after the send.
+        let plan = try await BookWriter(book: book).planOrderStatus(orderId: orderId, to: status, engine: engine)
+        guard plan.deducts else { return nil }
+        if let reader, let outbox = try await reader.pendingChanges(), !outbox.isEmpty,
+           !Self.keys(of: outbox).isDisjoint(with: plan.touches) {
+            return nil
+        }
+        // Already there on the Mac (another phone, the Mac itself): the PATCH
+        // would be a no-op that takes nothing, so it is not sent, and that is
+        // what is said, not the filament this phone's book would have taken.
+        if await movedOnMac(orderId: orderId, to: status) == true {
+            _ = try? await pullBook(into: book)
+            return [L10n.tr("move.already_on_mac")]
+        }
+        let encodedId = try encodeOrderIdForPath(orderId)
+        let body = try Self.sortedEncoder.encode(["status": status])
+        let form = "move:\(orderId)"
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await request(path: "/api/orders/\(encodedId)", method: "PATCH", body: body,
+                                                 requiresPin: true, headers: idempotency(form: form, body: body))
+        } catch where Self.neverSent(error) {
+            forgetIdempotency(form: form)
+            return nil
+        } catch {
+            // Timed out, dropped, cancelled, a TLS failure: it may have landed.
+            switch await movedOnMac(orderId: orderId, to: status) {
+            case true?:
+                forgetIdempotency(form: form)
+                _ = try? await pullBook(into: book)
+                return plan.notices.map(BookWriter.sentence(for:))
+            case false?: throw MoveUnconfirmed.notMoved
+            case nil: throw MoveUnconfirmed.unknown
+            }
+        }
+        forgetIdempotency(form: form)
+        if let http = response as? HTTPURLResponse,
+           let refused = BookWriter.MoveRefused.fromWire(status: http.statusCode, body: data) {
+            throw refused
+        }
+        try ensureOK(data, response)
+        // A pull that fails leaves the book for the next refresh: the job
+        // moved, and the screen catches up.
+        _ = try? await pullBook(into: book)
+        return plan.notices.map(BookWriter.sentence(for:))
+    }
+
+    /// How long the Mac has to answer before a stock-taking move is written
+    /// here instead. Its LAN replies take milliseconds; a phone off-site, or a
+    /// Mac asleep, only ever times out.
+    nonisolated(unsafe) static var probeTimeout: TimeInterval = 3
+
+    /// `/api/status`, with a short timeout: is the Mac there right now?
+    func macAnswersSoon() async -> Bool {
+        guard settings.isConfigured, let url = try? makeURL(path: Self.statusPath) else { return false }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = Self.probeTimeout
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (_, response) = try? await session.data(for: req),
+              let http = response as? HTTPURLResponse else { return false }
+        return (200...299).contains(http.statusCode)
+    }
+
+    /// The request never reached the Mac: no connection was made, so nothing
+    /// it says can have been done. Every other failure may have landed.
+    nonisolated static func neverSent(_ error: Error) -> Bool {
+        let inner: Error = { if case KhaytAPIError.transport(let e) = error { return e }; return error }()
+        guard let url = inner as? URLError else { return false }
+        return [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .dnsLookupFailed,
+                .internationalRoamingOff, .dataNotAllowed].contains(url.code)
+    }
+
+    /// `collection/id` of every change in an outbox.
+    nonisolated static func keys(of outbox: KhaytEngine.Outbox) -> Set<String> {
+        var out: Set<String> = []
+        for case .object(let d) in outbox.deltas {
+            if case .string(let c)? = d["collection"], case .object(let r)? = d["record"], case .string(let id)? = r["id"] {
+                out.insert(c + "/" + id)
+            }
+        }
+        for case .object(let t) in outbox.tombstones {
+            if case .string(let c)? = t["collection"], case .string(let id)? = t["id"] { out.insert(c + "/" + id) }
+        }
+        return out
+    }
+
     /// A write that went out with no answer back: timed out, or the
     /// connection dropped mid-way. Unlike "could not connect", the Mac may
     /// have done it.
@@ -2104,6 +3686,9 @@ final class KhaytAPIClient: ObservableObject {
         guard case KhaytAPIError.transport(let inner) = error, let url = inner as? URLError else { return false }
         return url.code == .timedOut || url.code == .networkConnectionLost
     }
+
+    /// How long a "not moved" waits before it is asked again. Shortened by tests.
+    static var moveRecheckPause: Duration = .milliseconds(1500)
 
     /// After a move with no answer: is the job at `status` on the Mac now?
     /// Read fresh from the Mac, never the cached queue, which still holds the
@@ -2157,17 +3742,30 @@ final class KhaytAPIClient: ObservableObject {
     /// instead of creating a second job, roll, waste row or expense. A form
     /// edited since gets a new key: the server answers 422 to the same key
     /// with a different body. Nothing is kept once the app quits.
-    private var formKeys: [String: (key: String, body: Data)] = [:]
+    ///
+    /// Kept by the body's SHA-256, not the body: a receipt is megabytes, and
+    /// was held for the life of the app (review Dec 2, L11). And every body a
+    /// form has sent keeps its own key, so a field edited and changed back
+    /// sends the first key again — that first attempt may have landed.
+    private var formKeys: [String: [Data: String]] = [:]
 
     func idempotency(form: String?, body: Data) -> [String: String] {
         guard let form, !form.isEmpty else { return [:] }
-        if let kept = formKeys[form], kept.body == body { return [Self.idempotencyHeader: kept.key] }
+        let digest = Data(SHA256.hash(data: body))
+        if let kept = formKeys[form]?[digest] { return [Self.idempotencyHeader: kept] }
         let key = UUID().uuidString
-        formKeys[form] = (key, body)
+        formKeys[form, default: [:]][digest] = key
         return [Self.idempotencyHeader: key]
     }
 
+
     static let idempotencyHeader = "Idempotency-Key"
+
+    /// The action is over (the server answered it): the next one gets a new key.
+    func forgetIdempotency(form: String?) {
+        guard let form else { return }
+        formKeys[form] = nil
+    }
 
     /// Sorted keys, so the same draft always encodes to the same bytes.
     nonisolated static var sortedEncoder: JSONEncoder {
@@ -2183,7 +3781,7 @@ final class KhaytAPIClient: ObservableObject {
         // Into the phone's own book when it keeps one, and sent on — see
         // `BookWriter.addOrder`. A machine the shop does not have is refused
         // here exactly as the endpoint's 404 refuses it.
-        if let book, book.exists, let reader {
+        if let book = writableBook, book.exists, let reader {
             let machines = (try? await reader.machines()) ?? []
             _ = try BookWriter(book: book).addOrder(draft, machines: machines)
             await refreshPendingCount()
@@ -2213,6 +3811,7 @@ final class KhaytAPIClient: ObservableObject {
             headers: idempotency(form: form, body: data)
         )
         try ensureOK(responseData, response)
+        forgetIdempotency(form: form)
     }
 
     func addSpool(from tag: NFCFilamentTag) async throws -> InventorySpool {
@@ -2252,7 +3851,7 @@ final class KhaytAPIClient: ObservableObject {
         // Booked into this phone's own book when it keeps one, and sent on.
         // The native Mac has no `/api/inventory` at all, so for a shop on it
         // this is the only way a roll booked in here reaches the shelf.
-        if let book, book.exists, let reader {
+        if let book = writableBook, book.exists, let reader {
             let records = try await reader.newSpools(from: draft, count: count)
             try BookWriter(book: book).addSpools(records)
             await refreshPendingCount()
@@ -2371,6 +3970,7 @@ final class KhaytAPIClient: ObservableObject {
      * rather than pretended away.
      */
     private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type) async throws -> T {
+        let started = ShopGate.generation
         do {
             let (data, response) = try await request(path: path, method: "GET", body: nil, requiresPin: requiresPin)
             guard let http = response as? HTTPURLResponse else { throw KhaytAPIError.transport(URLError(.badServerResponse)) }
@@ -2378,7 +3978,7 @@ final class KhaytAPIClient: ObservableObject {
                 throw try decodeAPIError(data, status: http.statusCode)
             }
             let value = try JSONDecoder().decode(T.self, from: data)
-            await CompanionCache.shared.store(value, for: path)
+            await CompanionCache.shared.store(value, for: path, startedUnder: started)
             servingCachedSince = nil
             return value
         } catch {
@@ -2486,7 +4086,7 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     @discardableResult
-    private func request(path: String, method: String, body: Data?, requiresPin: Bool,
+    func request(path: String, method: String, body: Data?, requiresPin: Bool,
                          contentType: String = "application/json",
                          headers: [String: String] = [:]) async throws -> (Data, URLResponse) {
         guard headers[Self.idempotencyHeader] != nil else {
@@ -2522,6 +4122,11 @@ final class KhaytAPIClient: ObservableObject {
                              contentType: String, headers: [String: String]) async throws -> (Data, URLResponse) {
         let url = try makeURL(path: path)
         guard requiresPin else { return try await send(url, method: method, body: body, auth: .none, contentType: contentType, headers: headers) }
+        // Moved by hand to an address not proved yet: no request that needs
+        // the phone's credentials goes there, signed or not (#3149 Fable, 1).
+        if settings.moveUnproven, !(await proveTheMove()) {
+            throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
+        }
         guard let device = usableDevice else { return try await send(url, method: method, body: body, auth: .pin, contentType: contentType, headers: headers) }
 
         // This request's nonce, kept: a signed refusal (#2643) is signed over it.
@@ -2651,8 +4256,27 @@ final class KhaytAPIClient: ObservableObject {
     /// The enrolment, while the identity that signed it is still the pinned one.
     private var usableDevice: DeviceKey.Credential? {
         guard let device = settings.device, !device.identityKey.isEmpty,
-              device.identityKey == settings.macIdentityKey else { return nil }
+              device.identityKey == settings.macIdentityKey, !settings.moveUnproven else { return nil }
         return device
+    }
+
+    /// When the moved-to address was last asked to prove the pinned key.
+    private var lastMoveProof: Date?
+
+    /// After a move by hand (`moveUnproven`): ask the new address for
+    /// `/api/proof` against the pinned key, at most every 30 s. Proven, the
+    /// phone signs again and "Pair again" clears; not, nothing signed goes.
+    func proveTheMove(now: Date = Date()) async -> Bool {
+        guard settings.moveUnproven else { return true }
+        let key = settings.macIdentityKey
+        guard !key.isEmpty else { return false }
+        if let last = lastMoveProof, now.timeIntervalSince(last) < 30 { return false }
+        lastMoveProof = now
+        guard await proves(host: settings.host, port: settings.port, key: key),
+              settings.macIdentityKey == key else { return false }
+        settings.moveUnproven = false
+        settings.needsPairAgain = false
+        return true
     }
 
     /// The Mac's clock minus this phone's, once the Mac has said (`device-clock`).
@@ -2673,6 +4297,9 @@ final class KhaytAPIClient: ObservableObject {
         case .none:
             break
         case .pin:
+            // Item 67: after the Mac's 401 pair-by-number-required the PIN
+            // stays on the phone; one request an hour goes as the probe.
+            if settings.pinHeld() { throw KhaytAPIError.pairByNumberRequired }
             let pin = settings.pin.trimmingCharacters(in: .whitespacesAndNewlines)
             if !pin.isEmpty { req.setValue(pin, forHTTPHeaderField: "x-khayt-pin") }
         case .device(let device):
@@ -2685,11 +4312,22 @@ final class KhaytAPIClient: ObservableObject {
             req.setValue(h.time, forHTTPHeaderField: "x-khayt-time")
             req.setValue(h.nonce, forHTTPHeaderField: "x-khayt-nonce")
             req.setValue(h.mac, forHTTPHeaderField: "x-khayt-mac")
+            if let hash = DeviceKey.contentHash(body) { req.setValue(hash, forHTTPHeaderField: DeviceKey.contentHashHeader) }
         }
 
         do {
             let answer = try await session.data(for: req)
             SyncDiagnostics.macAnswered()
+            // Item 67: the Mac's date for phones still on the PIN, from any
+            // answer to a request that carried it (success or refusal).
+            if case .pin = auth, !settings.pin.isEmpty, let http = answer.1 as? HTTPURLResponse {
+                if http.statusCode == 401, KhaytAPIClient.pairingReason(answer.0) == PinPhoneGrace.reason {
+                    settings.pinRefusedForPairByNumber(PinPhoneGrace.pairBy(http, body: answer.0))
+                } else {
+                    if (200...299).contains(http.statusCode) { settings.pinLetIn() }
+                    if let date = PinPhoneGrace.pairBy(http, body: answer.0) { settings.learnPairBy(date) }
+                }
+            }
             return answer
         } catch {
             SyncDiagnostics.macFailed()
@@ -2704,10 +4342,12 @@ final class KhaytAPIClient: ObservableObject {
     /// For answers the phone shows as the shop's own facts: one nobody signed
     /// is not believed. Nil with no device key, on the sample shop, or with
     /// no answer.
-    func signedLanAnswer(path: String, method: String, body: Data? = nil) async -> (status: Int, body: Data, signed: Bool)? {
+    func signedLanAnswer(path: String, method: String, body: Data? = nil,
+                         headers: [String: String] = [:]) async -> (status: Int, body: Data, signed: Bool)? {
         guard !settings.isSampleShop, let device = usableDevice, let url = try? makeURL(path: path) else { return nil }
         let nonce = MacIdentity.nonce()
-        guard let (data, response) = try? await send(url, method: method, body: body, auth: .device(device), nonce: nonce),
+        guard let (data, response) = try? await send(url, method: method, body: body, auth: .device(device),
+                                                     headers: headers, nonce: nonce),
               let http = response as? HTTPURLResponse else { return nil }
         let signed = DeviceKey.verifiesReply(device, nonce: nonce, status: http.statusCode, body: data,
                                              replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac"))
@@ -2723,7 +4363,8 @@ final class KhaytAPIClient: ObservableObject {
     /// address from an unsigned answer is never offered (review of #2701).
     /// `keep`: the POST that asks the Mac to copy it ("Keep as proof").
     func jobTimelapseAnswer(orderId: String, keep: Bool = false) async -> (status: Int, body: Data, signed: Bool)? {
-        let id = orderId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? orderId
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(orderId) else { return nil }
         guard !settings.isSampleShop, let device = usableDevice,
               let url = try? makeURL(path: "/api/orders/\(id)/timelapse" + (keep ? "/keep" : "")) else { return nil }
         let nonce = MacIdentity.nonce()
@@ -2760,7 +4401,9 @@ final class KhaytAPIClient: ObservableObject {
     /// "Pair a phone" (Settings ▸ Online), and that window is shut.
     /// `locked`: this phone gave too many wrong PINs while the window was open
     /// (429 `pairing-locked`); it waits for the next window, like `closed`.
-    enum Enrolment: Equatable { case enrolled, unsupported, failed, closed, locked }
+    /// `retired`: the Mac pairs phones by number only (410 `pin-pairing-retired`,
+    /// `PinPairingRetired`); the PIN is never tried with it again.
+    enum Enrolment: Equatable { case enrolled, unsupported, failed, closed, locked, retired }
 
     private struct EnrolAnswer: Decodable { let deviceId: String; let publicKey: String; let sig: String }
 
@@ -2772,7 +4415,7 @@ final class KhaytAPIClient: ObservableObject {
     /// enrolment for it yet, and not asked too recently.
     func wantsEnrolment(now: Date = Date()) -> Bool {
         guard settings.isPaired, !settings.pin.isEmpty, !settings.isSampleShop, !settings.macIdentityKey.isEmpty,
-              usableDevice == nil else { return false }
+              usableDevice == nil, !settings.pairsByNumberOnly else { return false }
         return enrolNotBefore.map { now >= $0 } ?? true
     }
 
@@ -2780,7 +4423,7 @@ final class KhaytAPIClient: ObservableObject {
     /// Needs the Mac's identity key pinned first: that is what proves the
     /// answer came from the Mac.
     @discardableResult
-    func enrolDevice(name: String, now: Date = Date()) async -> Enrolment {
+    func enrolDevice(name: String, now: Date = Date(), background: Bool = false) async -> Enrolment {
         let result = await enrol(name: name)
         lastEnrolment = result
         switch result {
@@ -2791,6 +4434,14 @@ final class KhaytAPIClient: ObservableObject {
         // minute would send it sixty times as often as before. Settings offers
         // "Secure this phone" for when the owner opens the window.
         case .failed, .closed, .locked: enrolNotBefore = now.addingTimeInterval(3600)
+        // Never again in this pairing: the flag stops `wantsEnrolment`, and
+        // `unpair()` clears it. A paired phone still on the PIN, asked in the
+        // background, is offered once to pair again by number; its PIN keeps
+        // working meanwhile.
+        case .retired:
+            enrolNotBefore = now.addingTimeInterval(3600)
+            settings.markPairsByNumberOnly()
+            if background { settings.offerPairingByNumberOnce() }
         }
         return result
     }
@@ -2801,12 +4452,17 @@ final class KhaytAPIClient: ObservableObject {
 
     /// Settings' "Secure this phone": enrol now, whatever the wait.
     func secureThisPhone(name: String) async -> Enrolment {
+        // The PIN is never sent to pair in a pairing whose Mac pairs by number.
+        if settings.pairsByNumberOnly { return .retired }
         if settings.macIdentityKey.isEmpty, let key = await fetchIdentityKey() { settings.macIdentityKey = key }
         guard !settings.macIdentityKey.isEmpty else { return .failed }
         return await enrolDevice(name: name)
     }
 
     private func enrol(name: String) async -> Enrolment {
+        // Whatever asks (background, typed, Secure this phone): no PIN goes out
+        // to pair once this pairing's Mac has said it pairs by number.
+        if settings.pairsByNumberOnly { return .retired }
         let identity = settings.macIdentityKey
         guard !identity.isEmpty, let url = try? makeURL(path: "/api/devices") else { return .failed }
         let phone = Curve25519.KeyAgreement.PrivateKey()
@@ -2817,6 +4473,7 @@ final class KhaytAPIClient: ObservableObject {
         guard let body = try? JSONEncoder().encode(ask),
               let (data, response) = try? await send(url, method: "POST", body: body, auth: .pin),
               let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
+        if PinPairingRetired.answered(status: status, body: data) { return .retired }
         if [404, 405, 503].contains(status) { return .unsupported }
         if status == 403, Self.pairingClosed(data) { return .closed }
         if status == 429, Self.pairingReason(data) == "pairing-locked" { return .locked }
@@ -2842,12 +4499,13 @@ final class KhaytAPIClient: ObservableObject {
     /// A shut or locked pairing window lets the pinned key go again, so the
     /// next try starts clean.
     func enrolWithTypedPin(name: String) async -> Enrolment? {
+        if settings.pairsByNumberOnly { settings.macIdentityKey = ""; return .retired }
         if settings.macIdentityKey.isEmpty, let key = await fetchIdentityKey() {
             settings.macIdentityKey = key
         }
         guard !settings.macIdentityKey.isEmpty else { return nil }
         let result = await enrolDevice(name: name)
-        if result == .closed || result == .locked { settings.macIdentityKey = "" }
+        if result == .closed || result == .locked || result == .retired { settings.macIdentityKey = "" }
         return result
     }
 
@@ -2856,6 +4514,17 @@ final class KhaytAPIClient: ObservableObject {
     /// one just typed, sent where the person chose to send it — never one
     /// the phone kept.
     func pairAgain(pin: String, name: String) async throws -> Enrolment? {
+        // Not even to check it: after a move nobody proved, the address may
+        // not be the Mac at all (security review of #3104, item 1).
+        if settings.pairsByNumberOnly { return .retired }
+        // Proved again right before the PIN goes (#3149 Fable, follow-up):
+        // the sheet's proof came before the owner typed, and the address may
+        // have changed hands since. A pinned key that is not proved here gets
+        // no PIN.
+        let pinned = settings.macIdentityKey
+        if !pinned.isEmpty, !(await proves(host: settings.host, port: settings.port, key: pinned)) {
+            throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
+        }
         // A new PIN lets the old enrolment and pinned key go (see
         // `ConnectionSettings.pin`), so this asks with the PIN itself — and
         // asks the Mac, not the book, which would say yes to any PIN.
@@ -2905,6 +4574,7 @@ extension KhaytAPIClient {
     /// that does not send one.
     nonisolated static func unauthorizedKind(_ body: Data) -> KhaytAPIError {
         if case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body) {
+            if case .string(let reason)? = o["reason"], reason == PinPhoneGrace.reason { return .pairByNumberRequired }
             if case .string(let reason)? = o["reason"], reason == "pin-too-short" { return .pinTooShort }
             if case .string(let error)? = o["error"], error.lowercased().contains("too short") { return .pinTooShort }
         }
@@ -2959,6 +4629,9 @@ extension KhaytAPIClient {
         /// The Mac's answer did not check out (signature, key, ids), or the
         /// reveal was refused. Nothing is shown; start again.
         case refused
+        /// A Mac signed the offer, but not the one this phone knows: set up
+        /// again, most likely. Pairing with it means signing out first.
+        case otherMac
         case unreachable
     }
 
@@ -2979,17 +4652,27 @@ extension KhaytAPIClient {
         guard let body = try? JSONEncoder().encode(pairing.startBody(name: name, version: version)),
               let (data, response) = try? await send(url, method: "POST", body: body, auth: .none),
               let status = (response as? HTTPURLResponse)?.statusCode else { return .unreachable }
+        // Only an answer that is recognisably the route's marks this pairing as
+        // by number (review of #3104, item 2): a desktop before v4.12.0 answers
+        // from its PIN gate, 401/403, and keeps its PIN link. Anything else is
+        // unknown: refused, nothing remembered.
         switch status {
         case 404, 405: return .unsupported
         case 400 where Self.pairingReason(data) == "pairing-upgrade": return .unsupported
-        case 403 where Self.pairingReason(data) == "pairing-closed": return .closed
-        case 409: return .busy
+        case 403 where Self.pairingReason(data) == "pairing-closed":
+            settings.markPairsByNumberOnly(); return .closed
+        case 409 where Self.pairingReason(data) == "pairing-busy":
+            settings.markPairsByNumberOnly(); return .busy
         case 200: break
         default: return .refused
         }
         guard let offer = try? JSONDecoder().decode(PairOffer.self, from: data),
-              case .success(let check) = pairing.accept(offer),
-              let revealURL = try? makeURL(path: "/api/devices/pair/\(offer.pairId)/reveal"),
+              case .success(let check) = pairing.accept(offer) else { return .refused }
+        // Pairing again over a phone that knows its Mac's key (review item 4):
+        // only that Mac. Another key is something else answering.
+        guard settings.macIdentityKey.isEmpty || offer.identity == settings.macIdentityKey else { return .otherMac }
+        settings.markPairsByNumberOnly()
+        guard let revealURL = try? makeURL(path: "/api/devices/pair/\(offer.pairId)/reveal"),
               let reveal = try? JSONEncoder().encode(pairing.revealBody),
               let (answer, revealed) = try? await send(revealURL, method: "POST", body: reveal, auth: .none,
                                                         headers: ["x-khayt-poll": offer.pollSecret]),
@@ -3057,7 +4740,9 @@ extension KhaytAPIClient {
     /// written: a person who cancelled meanwhile keeps the phone as it was.
     func finishCodePairing(_ ticket: CodePairTicket, markPaired: Bool = true,
                            stillWanted: () -> Bool = { true }) async -> Bool {
-        guard let credential = ticket.pairing.credential(ticket.offer),
+        // The same Mac as the phone already knows, or none yet (review item 4).
+        guard settings.macIdentityKey.isEmpty || ticket.offer.identity == settings.macIdentityKey,
+              let credential = ticket.pairing.credential(ticket.offer),
               case .some(let role) = await deviceSelf(credential),
               !Task.isCancelled, stillWanted() else { return false }
         settings.dropPinAfterEnrolment()
@@ -3068,6 +4753,9 @@ extension KhaytAPIClient {
         settings.device = credential
         settings.pairedByCode = true
         settings.deviceRole = role
+        // Nothing is sent to a Mac just paired before a pull has shown whose
+        // book it keeps (sync audit P1b).
+        settings.pullBeforeSend = true
         // The approved screen says which role first; its Continue marks the
         // phone paired (frame "Pair 2 · Approved").
         if markPaired { settings.isPaired = true }
@@ -3196,10 +4884,17 @@ extension KhaytAPIClient {
         if !floorTracesForgotten {
             floorTracesForgotten = true
             forgetTraces()
+            // Names customers too, and a floor phone shows none of them.
+            notKeptNames = []
         }
         // The book itself waits for its edits to be sent, and goes the moment
         // they are (`refreshEverywhere` asks again right after a send).
         guard pendingCount == 0 else { return }
+        // Nor while edits are with the owner (item 12): they are not counted
+        // as pending (nothing sends them), but they are still this person's
+        // work, kept until the Mac confirms each was cleared. An unreadable
+        // hold file keeps the book too.
+        if let book, (try? ImportHold.read(book))?.isEmpty != true { return }
         book?.forget()
         Task { await CompanionCache.shared.clear() }
         Task { await LibraryThumbs.shared.clear() }

@@ -20,6 +20,9 @@
  */
 (function () {
   const g = (typeof window !== 'undefined') ? window : globalThis;
+  // This page IS Bed Ready: shared files that guard a business-only rule (an expense into a filed
+  // VAT return) skip the guard here, and ONLY here. Anywhere else a missing guard refuses.
+  g.KHAYT_BEDREADY_PAGE = true;
   const noop = function () { return ''; };
 
   // --- business functions referenced by the shared framework (no-ops) ---

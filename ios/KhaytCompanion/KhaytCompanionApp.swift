@@ -91,6 +91,7 @@ struct KhaytCompanionApp: App {
         }
         PushTokenDelegate.api = apiClient
         ShopBadge.shared.start(api: apiClient)
+        OutboxDelivery.shared.start(api: apiClient)
         KhaytType.applyNavigationBarAppearance()
         #if DEBUG
         Self.openForScreenshots(apiClient, settings: s)
@@ -134,6 +135,47 @@ struct KhaytCompanionApp: App {
             settings.isSampleShop = false
             settings.host = "192.168.1.42"
             settings.needsPairAgain = true
+        }
+        // `-KhaytImportShot waiting|decided|other` (with the sample shop): the
+        // item-12 strips, edits with the owner (frames 339:3, 339:21, 339:40).
+        if let shot = defaults.string(forKey: "KhaytImportShot") {
+            settings.isSampleShop = false
+            settings.host = "192.168.1.42"
+            KhaytAPIClient.debugImportShot = true
+            switch shot {
+            case "decided":
+                api.ownerDecided = L10n.format("import.decided.some", 3, 1, "Sara’s lamp shade")
+            case "other": api.heldForAnotherMac = 4
+            default: api.heldForOwnerCount = 4
+            }
+        }
+        // `-KhaytPinOffer YES` (with the sample shop): a phone still on the
+        // PIN, its Mac pairing by number now: the offer strip (item 48 B).
+        if defaults.bool(forKey: "KhaytPinOffer") {
+            settings.isSampleShop = false
+            settings.host = "192.168.1.42"
+            settings.pin = "00000000"   // a made-up PIN: the strip is for phones still on one
+            settings.device = nil
+            settings.markPairsByNumberOnly()
+            settings.offerPairingByNumberOnce()
+            // `-KhaytPinGrace before|after` too (item 67): the Mac's date three
+            // days ahead (the strip says by when), or passed (refused until paired).
+            switch defaults.string(forKey: "KhaytPinGrace") {
+            case "before": settings.learnPairBy(Date().addingTimeInterval(3 * 86_400))
+            case "after":
+                settings.learnPairBy(Date().addingTimeInterval(-86_400))
+                ConnectionHealth.debugHeld = .pairByNumber
+            default: break
+            }
+        }
+        // `-KhaytAwayShot N` (with the sample shop): the phone working from
+        // its book, the Mac out of reach, N changes waiting (help: iphone-away).
+        let away = defaults.integer(forKey: "KhaytAwayShot")
+        if away > 0 {
+            settings.isSampleShop = false
+            settings.host = "192.0.2.1"
+            KhaytAPIClient.debugPendingShot = away
+            Task { await api.refreshPendingCount() }
         }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
@@ -200,7 +242,11 @@ struct KhaytCompanionApp: App {
                 // Nothing is polled for a screen nobody can see.
                 .onChange(of: scenePhase) { _, phase in
                     // Jobs turn late at midnight with the app closed.
-                    if phase == .background { ShopBadge.scheduleRefresh() }
+                    if phase == .background {
+                        ShopBadge.scheduleRefresh()
+                        // Edits waiting go now, and later without the app.
+                        OutboxDelivery.shared.enteredBackground()
+                    }
                     live.setActive(phase == .active)
                     channel.setActive(phase == .active)
                     // A token registration is fire-and-forget: one lost to a
@@ -227,12 +273,20 @@ struct KhaytCompanionApp: App {
                 .onReceive(CompanionNotifications.shared.$isAuthorized.removeDuplicates().dropFirst()) { _ in
                     Task { await api.refreshPushRegistration(force: true) }
                 }
+                // A Notifications switch changed: the cloud is told at once.
+                .onReceive(NotificationCenter.default.publisher(for: .khaytNotifySwitchesChanged)) { _ in
+                    Task { await api.refreshPushRegistration(force: true) }
+                }
                 .task { channel.setActive(true) }
                 .task { await activeCount.tick() }
         }
         // The badge's midnight refresh: Home's count from the book, no network.
         .backgroundTask(.appRefresh(ShopBadge.refreshTask)) {
             await ShopBadge.shared.backgroundRefresh()
+        }
+        // Edits made here that are still waiting: sent without the app open.
+        .backgroundTask(.appRefresh(OutboxDelivery.refreshTask)) {
+            await OutboxDelivery.shared.backgroundRefresh()
         }
     }
 }

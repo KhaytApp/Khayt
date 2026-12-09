@@ -1,1 +1,0 @@
-- **Mac: a paired slicer stays paired when the LAN PIN changes.** It pairs by its 6-digit check and never uses the PIN, so a new PIN no longer makes the shop pair OrcaSlicer again; Sign out… removes one. A phone that paired with the PIN is still signed out by a new one.

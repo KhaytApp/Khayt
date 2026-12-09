@@ -776,7 +776,7 @@ async function openFilamentScanner() {
       };
       if (manual) {
         manual.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitManual(); } });
-        setTimeout(() => manual.focus(), 60);
+        focusUnlessMoved(manual.closest('.modal-backdrop, [role="dialog"]') || document.body, manual, 60);
       }
       document.getElementById('scanManualGo')?.addEventListener('click', submitManual);
 
@@ -1003,7 +1003,10 @@ function addInventoryItem() {
 async function deleteInventoryItem(id) {
   const item = inventory.find(i => i.id === id);
   const label = item ? `${item.material || ''} ${item.color || ''}`.trim() : id;
-  const ok = await confirmModal(`${t('common.delete')} "${label}"?`, { danger: true });
+  // Who holds it (open jobs that name it, a printer head it is loaded on: lib/inventory-list.js
+  // holdersOf), said in the confirm. One spool's Delete still deletes it, as it always has (#2950 read).
+  const held = window.KhaytInventoryListUI ? window.KhaytInventoryListUI.heldBy(id) : [];
+  const ok = await confirmModal(`${t('common.delete')} "${label}"?` + (held.length ? '\n\n' + t('inv.delete_held_note', { list: held.join(', ') }) : ''), { danger: true });
   if (!ok) return;
   const idx = inventory.findIndex(i => i.id === id);
   const removed = idx >= 0 ? inventory[idx] : null;
@@ -1459,7 +1462,32 @@ function openReorderSuggestions() {
   });
 }
 
-function getSpoolReservedGrams(spoolId) {
+/**
+ * Grams reserved on EVERY spool, from one pass over the open jobs (board speed, Dec 3 review):
+ * → Map(spoolId → grams). The same keys `partGramsForSpool` reads — a part's colours by their
+ * filamentId, otherwise the part's spool (the chosen one, else its filament) — so the list reads
+ * one Map lookup a row instead of scanning every job once per spool.
+ */
+function spoolReservedIndex() {
+  const out = new Map();
+  const add = (id, g) => { if (id && g) out.set(id, (out.get(id) || 0) + g); };
+  for (const o of (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [])) {
+    if (!o || o.archived || !KhaytOrderStatus.isOpen(o)) continue;
+    for (const p of (o.parts || [])) {
+      if (!p) continue;
+      if (p.colours && p.colours.length) {
+        const q = +p.qty || 1;
+        for (const c of p.colours) if (c) add(c.filamentId, (+c.grams || 0) * q);
+      } else {
+        add(p.spoolId || p.filamentId, partGramsConsumed(p));
+      }
+    }
+  }
+  return out;
+}
+
+function getSpoolReservedGrams(spoolId, index) {
+  if (index instanceof Map) return index.get(spoolId) || 0;
   // Key on the same id the deduction uses: the explicitly chosen spool when set,
   // otherwise the part's filament (most parts only carry filamentId).
   return printLog
@@ -1709,22 +1737,33 @@ function renderInventory() {
   const _studioInv = window.KhaytBedReadyUI?.useHandoffScreens?.();
   const tbody = $('#inventoryTable tbody');
   if (inventory.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="${_studioInv ? 6 : 5}" class="empty-state">${escapeHtml(t('inv.empty'))} <button type="button" class="btn small primary" data-act="focus-inv-material" style="margin-inline-start:12px;">${escapeHtml(t('inv.add_title') || 'Add Filament')}</button></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${_studioInv ? 6 : 6}" class="empty-state">${escapeHtml(t('inv.empty'))} <button type="button" class="btn small primary" data-act="focus-inv-material" style="margin-inline-start:12px;">${escapeHtml(t('inv.add_title') || 'Add Filament')}</button></td></tr>`;
   } else if (scopedInventory.length === 0) {
     // Stock exists but none at the active branch (and no unassigned spools).
-    tbody.innerHTML = `<tr><td colspan="${_studioInv ? 6 : 5}" class="empty-state">${escapeHtml(t('inv.empty_location') || 'No stock at this location.')}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${_studioInv ? 6 : 6}" class="empty-state">${escapeHtml(t('inv.empty_location') || 'No stock at this location.')}</td></tr>`;
   } else {
     const todayMs = Date.now();
-    const invTerm = invSearchTerm.toLowerCase().trim();
-    const visibleInv = invTerm
-      ? scopedInventory.filter(i => (i.material || '').toLowerCase().includes(invTerm) || (i.colourVariant || '').toLowerCase().includes(invTerm))
-      : scopedInventory;
+    // Searched (material, colour, brand, location, lot, notes) and in the remembered order
+    // (lib/inventory-list.js; renderer/inventory-list-ui.js). Bed Ready's own rows are as they were.
+    const UI = _studioInv ? null : window.KhaytInventoryListUI;
+    const visibleInv = UI ? UI.visible(scopedInventory, invSearchTerm)
+      : (invSearchTerm.toLowerCase().trim()
+        ? scopedInventory.filter(i => (i.material || '').toLowerCase().includes(invSearchTerm.toLowerCase().trim()) || (i.colourVariant || '').toLowerCase().includes(invSearchTerm.toLowerCase().trim()))
+        : scopedInventory);
+    if (UI) UI.paintChrome(visibleInv.length, scopedInventory.length, invSearchTerm);
     // Build a forecast map: materialName → daysRemaining
     const forecastMap = {};
     try {
       computeMaterialForecast().forEach(f => { forecastMap[f.material] = f; });
     } catch(e) { /* silent */ }
-    tbody.innerHTML = visibleInv.map(item => {
+    // Worked out ONCE for the list, not once per row (board speed, Dec 3 review).
+    const reservedIndex = spoolReservedIndex();
+    const testCountOf = new Map();
+    for (const tp of (Array.isArray(testPrints) ? testPrints : [])) if (tp && tp.spoolId) testCountOf.set(tp.spoolId, (testCountOf.get(tp.spoolId) || 0) + 1);
+    // A search that finds nothing says so, with a way back (Figma 213:151 frame B).
+    if (UI && !visibleInv.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">${escapeHtml(t('inv.no_match', { term: invSearchTerm.trim() }))} <button type="button" class="btn small" data-inv-clear-search style="margin-inline-start:12px;">${escapeHtml(t('inv.clear_search'))}</button></td></tr>`;
+    } else tbody.innerHTML = visibleInv.map(item => {
       const studioRow = window.KhaytBedReadyUI?.renderInventoryRow?.(item, { forecastMap, todayMs });
       if (studioRow) return studioRow;
       const low = isLowStock(item);
@@ -1741,7 +1780,7 @@ function renderInventory() {
           ageBadge = ` <span style="font-size:10px; color:var(--warning);" title="${escapeHtml(t('inv.spool_age_tip'))}">${_iIcoL('clock', '📅', 12)}${ageMonths}mo</span>`;
         }
       }
-      const reserved = Math.round(getSpoolReservedGrams(item.id));
+      const reserved = Math.round(getSpoolReservedGrams(item.id, reservedIndex));
       const isOvercommit = reserved > item.weight;
       const reservedBadge = reserved > 0
         ? ` <span class="spool-reserved-badge">${escapeHtml(t('inv.reserved'))}: ${reserved}${escapeHtml(t('common.grams'))}</span>`
@@ -1750,7 +1789,7 @@ function renderInventory() {
         ? ` <span style="background:var(--danger);color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${escapeHtml(t('inv.overcommit_warn'))}</span>`
         : '';
       // Feature 7: Test prints badge
-      const spoolTestCount = testPrints.filter(tp => tp.spoolId === item.id).length;
+      const spoolTestCount = testCountOf.get(item.id) || 0;
       const testBadge = spoolTestCount > 0
         ? ` <span style="font-size:10px;color:var(--primary);">${_iIcoL('flask', '🧪', 12)}${spoolTestCount}</span>`
         : '';
@@ -1773,7 +1812,8 @@ function renderInventory() {
         ? ` ${locationBadgeHtml(item.locationId)}`
         : '';
       return `
-        <tr data-inv-id="${escapeHtml(item.id)}"${low ? ' style="background: rgba(245,166,35,0.08);"' : ''}>
+        <tr data-inv-id="${escapeHtml(item.id)}"${low ? ' style="background: rgba(245,166,35,0.08);"' : ''}${UI && UI.selected.has(item.id) ? ' class="is-selected"' : ''}>
+          ${UI ? UI.checkCell(item) : ''}
           <td style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             ${colourSwatchHtml(item.color, 12)}
             <strong>${escapeHtml(item.material)}</strong>${low ? ' <span style="color:var(--low-stock); font-size:11px;">· low</span>' : ''}${resinBadge}${colourChip}${lotChip}${locChip}${ageBadge}${reservedBadge}${overcommitBadge}${testBadge}${runoutBadge}
@@ -5004,9 +5044,8 @@ async function openStockTransferModal(itemId) {
 /* ============================================================
    Feature 2: Spool QR/barcode label (reuses hubAPI.generateQR + print path)
    ============================================================ */
-async function printSpoolLabel(itemId) {
-  const item = inventory.find(i => i.id === itemId);
-  if (!item) return;
+/** One spool's label block (the QR, the material, its weight, lot, location, dry-by). */
+async function spoolLabelBlock(item) {
   const shopName = (typeof settings !== 'undefined' && (shopField('biz'))) || 'Khayt';
   const isResin = item.materialType === 'resin';
   const unit = isResin ? 'mL' : 'g';
@@ -5043,11 +5082,42 @@ async function printSpoolLabel(itemId) {
   }
 
   const L = (k, fb) => escapeHtml(t(k) || fb);
+  return `<div class="label">
+  <div class="info">
+    <div class="shop">${escapeHtml(shopName)}</div>
+    <div class="mat"><span class="swatch" style="background:${colorHex};"></span>${escapeHtml(item.material || '—')}</div>
+    <div class="meta">
+      ${spoolColourWord(item) ? `<span>${escapeHtml(spoolColourWord(item))}</span>` : ''}
+      <span>${escapeHtml(weightStr)}</span>
+      ${item.lot ? `<span>${L('inv.lot', 'Lot')}: ${escapeHtml(item.lot)}</span>` : ''}
+      ${locName ? `<span>${escapeHtml(locName)}</span>` : ''}
+      ${dryByStr ? `<span>${L('inv.dry_by', 'Dry by')} ${escapeHtml(dryByStr)}</span>` : ''}
+    </div>
+    <div class="id">${escapeHtml(item.id)}</div>
+  </div>
+  ${qrSvg ? `<div class="qr">${qrSvg}</div>` : ''}
+</div>`;
+}
+
+/** Print one spool's label. */
+async function printSpoolLabel(itemId) { return printSpoolLabels([itemId]); }
+
+/**
+ * Print the labels of several spools as ONE document, one label per page (the bulk bar's Print
+ * labels, Figma 213:151), so the shop gets one print dialog, not one per spool.
+ */
+async function printSpoolLabels(ids) {
+  const items = (ids || []).map((id) => inventory.find((i) => i.id === id)).filter(Boolean);
+  if (!items.length) return;
+  const L = (k, fb) => escapeHtml(t(k) || fb);
+  const blocks = [];
+  for (const item of items) blocks.push(await spoolLabelBlock(item));
+  const title = items.length === 1 ? escapeHtml(items[0].id) : String(items.length);
   const html = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
-<title>${L('inv.spool_label', 'Spool Label')} — ${escapeHtml(item.id)}</title>
+<title>${L('inv.spool_label', 'Spool Label')} — ${title}</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:-apple-system,'Segoe UI',sans-serif; background:#fff; color:#111; }
@@ -5066,21 +5136,7 @@ async function printSpoolLabel(itemId) {
 </style>
 </head>
 <body>
-<div class="label">
-  <div class="info">
-    <div class="shop">${escapeHtml(shopName)}</div>
-    <div class="mat"><span class="swatch" style="background:${colorHex};"></span>${escapeHtml(item.material || '—')}</div>
-    <div class="meta">
-      ${spoolColourWord(item) ? `<span>${escapeHtml(spoolColourWord(item))}</span>` : ''}
-      <span>${escapeHtml(weightStr)}</span>
-      ${item.lot ? `<span>${L('inv.lot', 'Lot')}: ${escapeHtml(item.lot)}</span>` : ''}
-      ${locName ? `<span>${escapeHtml(locName)}</span>` : ''}
-      ${dryByStr ? `<span>${L('inv.dry_by', 'Dry by')} ${escapeHtml(dryByStr)}</span>` : ''}
-    </div>
-    <div class="id">${escapeHtml(item.id)}</div>
-  </div>
-  ${qrSvg ? `<div class="qr">${qrSvg}</div>` : ''}
-</div>
+${blocks.join('\n')}
 <script>window.onload = () => { setTimeout(() => window.print(), 250); };<\/script>
 </body></html>`;
 
@@ -5091,7 +5147,7 @@ async function printSpoolLabel(itemId) {
     win.document.write(printable);
     win.document.close();
   } else if (window.hubAPI?.saveHtml) {
-    const saved = await window.hubAPI.saveHtml(html, `spool-label-${item.id}.html`);
+    const saved = await window.hubAPI.saveHtml(html, `spool-labels-${items[0].id}${items.length > 1 ? '-' + items.length : ''}.html`);
     if (saved?.path) window.hubAPI?.openPath?.(saved.path);
     toast((_invBdr ? '' : '🏷 ') + (t('inv.label_generated') || 'Label generated'), 'success');
   }
@@ -5107,6 +5163,7 @@ async function printSpoolLabel(itemId) {
     orderSpoolsByLocationPreference,
     openStockTransferModal,
     printSpoolLabel,
+    printSpoolLabels,
     importSpoolsCsv,
     openSpoolmanImport,
     importClientsCsv,
@@ -5123,6 +5180,7 @@ async function printSpoolLabel(itemId) {
     todayPlusDays,
     getQueuedWeight,
     getSpoolReservedGrams,
+    spoolReservedIndex,
     renderInventory,
     openStockAdjustModal,
     openSpoolHistory,

@@ -131,8 +131,15 @@ public enum AccountingRows {
     /// converts to the shop's base. Passing none gives EMPTY base columns
     /// rather than a base figure that is silently the foreign one: an empty
     /// column is a column an accountant asks about, and a wrong one is not.
+    ///
+    /// `jobTax`, by position in `orders`: the tax a job's invoice was ISSUED
+    /// with (`KhaytTax.issuedProfile` of its `invoiceTax` stamp, #3120), nil
+    /// for a job with no usable stamp — that job, and every job when there is
+    /// no list, is read in `tax`, the shop's. `taxOf(settings, T, o)` →
+    /// `profileForOrder` in `lib/accounting-rows.js`.
     public static func invoiceRows(orders: [JSONValue], settings: [String: JSONValue],
-                                   clients: [JSONValue], tax: Tax,
+                                   clients: [JSONValue], tax shopTax: Tax,
+                                   jobTax: [Tax?]? = nil,
                                    currencyOf: ((JSONValue) -> String)? = nil,
                                    toBase: ((Double, String, JSONValue) -> Double)? = nil,
                                    localName: ((JSONValue) -> String)? = nil) -> [JSONValue] {
@@ -140,7 +147,8 @@ public enum AccountingRows {
             ? JSSemantics.text(settings["currency"]) : "SAR"
 
         var out: [JSONValue] = []
-        for order in orders {
+        for (index, order) in orders.enumerated() {
+            let tax = (jobTax.flatMap { index < $0.count ? $0[index] : nil }) ?? shopTax
             guard JSSemantics.truthy(order), case .object(let o) = order else { continue }
             guard isInvoice(o) else { continue }
             // NET OF CREDIT NOTES — see `netPrice`.

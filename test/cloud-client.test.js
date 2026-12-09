@@ -46,6 +46,9 @@ function refServer() {
       // Recorded so a test can assert what this device TELLS the server it can
       // read — the server refuses a shop a delta chain without it.
       cap: req.headers['x-delta-capable'] || '',
+      // And whether it settles equal-rev ties by stamping (lib/sync.js STAMPS_TIES): the
+      // server turns stamping on for a shop only when every device in it says so.
+      tie: req.headers['x-tie-stamp'] || '',
     });
     if (req.method === 'GET' && path === '/v1/health') return send(res, 200, { ok: true });
     if (req.method === 'POST' && path === '/v1/register') {
@@ -313,6 +316,7 @@ test('the sync backend tells the server it can read a delta chain', async () => 
   assert.ok(storeCalls.length >= 2, 'the push and the pull both went to /store');
   for (const c of storeCalls) {
     assert.equal(c.cap, '1', `${c.method} /store must announce delta capability`);
+    assert.equal(c.tie, '1', `${c.method} /store must announce that it stamps ties`);
   }
 });
 
@@ -358,6 +362,7 @@ test('a transport that is not the sync backend stays silent about capability', a
   await cc.health(base);
   const probe = seen.find((r) => r.path === '/v1/health');
   assert.equal(probe.cap, '', 'a plain transport announces nothing');
+  assert.equal(probe.tie, '', 'nor that it stamps ties');
 });
 
 test('a branch store is folded, not just decrypted — the org roll-up sees the newest edits', async () => {

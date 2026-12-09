@@ -68,7 +68,7 @@ struct CustomerTermsTests {
     @Test("a price list, a schedule and a log are read, with their unknown fields")
     func termsAreRead() throws {
         let c = try Self.client(#"""
-        {"id":"C1","nameEn":"KAUST",
+        {"id":"C1","nameEn":"Dune",
          "priceList":[{"product":"bracket","price":45,"note":"2026"},{"product":"","price":0,"note":""}, 7],
          "recurring":{"enabled":true,"interval":"monthly","nextDue":"2026-07-15","paused":false,
                       "endDate":null,"leadDays":3,"templateOrderId":"ORD-9","cloneStatus":"printing"},
@@ -107,7 +107,7 @@ struct CustomerTermsTests {
     @Test("the sheet's record carries the price list and the schedule, and NOT the log")
     func recordShape() throws {
         let c = try Self.client(#"""
-        {"id":"C1","nameEn":"KAUST",
+        {"id":"C1","nameEn":"Dune",
          "priceList":[{"product":"bracket","price":45,"note":"2026","extra":"kept"}],
          "recurring":{"enabled":true,"interval":"monthly","nextDue":"2026-07-15","leadDays":3},
          "commLog":[{"id":"CMM-1","type":"note","note":"x","at":"2026-09-02T14:12:00.000Z"}]}

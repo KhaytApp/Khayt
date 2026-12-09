@@ -3824,6 +3824,30 @@ body.mode-enthusiast .biz-only { display: none !important; }
 .pf-rng-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 12px; padding-block-start: 10px; border-block-start: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
 .pf-rng-summary { font-size: 12px; color: var(--text-muted); margin-block: 2px 8px; }
 
+/* ── Library: smart folders and saved searches (parity item 8B, Figma 7Iqw0GcrLLRW7CLDEhTa1P 182:152) ── */
+.pf-sfbar { align-items: center; flex-wrap: wrap; row-gap: 6px; }
+.pf-sf-chip { display: inline-flex; align-items: center; gap: 5px; border-color: var(--border); }
+.pf-sf-ic { font-size: 11px; color: var(--text-muted); }
+.pf-sf-chip.on .pf-sf-ic { color: inherit; }
+.pf-sf-zero:not(.on) { opacity: .45; }
+.pf-sf-sep { inline-size: 1px; block-size: 20px; background: var(--border); margin-inline: 4px; }
+.pf-sf-saved { display: inline-flex; align-items: center; border-radius: 8px; }
+.pf-sf-saved .pf-sf-chip { border-start-end-radius: 0; border-end-end-radius: 0; font-weight: 600; }
+.pf-sf-more { font-size: 12px; line-height: 1; padding: 4px 7px; border: 1px solid var(--border); border-inline-start: 0; border-start-end-radius: 8px; border-end-end-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; align-self: stretch; }
+.pf-sf-saved.on .pf-sf-more { background: var(--accent); color: #fff; border-color: var(--accent); }
+.pf-sf-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pf-sf-maconly { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; margin-block: 2px 8px; border-radius: 8px; background: var(--warn-soft, color-mix(in srgb, var(--warn) 14%, transparent)); color: var(--warn); font-size: 12px; }
+.pf-sf-pop { inline-size: min(320px, calc(100vw - 32px)); }
+.pf-sf-namelabel { display: block; font-size: 12px; font-weight: 600; margin-block-end: 6px; }
+.pf-sf-namein { inline-size: 100%; box-sizing: border-box; text-align: start; font-size: 13px; padding: 7px 10px; }
+.pf-sf-warn { min-block-size: 16px; margin-block-start: 6px; font-size: 11px; color: var(--warn); }
+.pf-sf-warn.refuse { color: var(--danger); }
+.pf-sf-actions { display: inline-flex; gap: 8px; }
+.pf-sf-menu { inline-size: min(220px, calc(100vw - 32px)); padding: 6px; }
+.pf-sf-item { display: block; inline-size: 100%; text-align: start; font-size: 13px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
+.pf-sf-item:hover, .pf-sf-item:focus-visible { background: var(--bg-soft, var(--bg-alt)); outline: none; }
+.pf-sf-item.danger { color: var(--danger); }
+
 /* Shopping list modal */
 .shop-list { display: flex; flex-direction: column; gap: 14px; }
 .shop-group { }
@@ -6072,6 +6096,16 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 .iu-desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
 .iu-cons { font-size: 12px; margin-top: 3px; line-height: 1.45; }
 .iu-cons.iu-red { color: var(--danger); }
+/* Messages that didn't go (#2937 read; Figma 111:1041 frame I) */
+.iu-owed-held { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warning) 35%, transparent); padding: 15px 17px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.iu-owed { padding: 0; overflow: hidden; }
+.iu-owed-head { padding: 14px 16px 10px; }
+.iu-owed-row { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-top: 1px solid var(--border-soft); }
+.iu-owed-row .iu-what { flex: 1; min-width: 0; }
+.iu-owed-row .iu-name a { color: inherit; text-decoration: none; }
+.iu-owed-row .iu-name a:hover { text-decoration: underline; }
+.iu-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+[dir="rtl"] .iu-mono { font-family: inherit; }
 .iu-when { font-size: 12px; color: var(--text-muted); }
 .iu-state { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
 .iu-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-muted); }
@@ -6351,6 +6385,66 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .pout-check > span { display: flex; flex-direction: column; gap: 2px; }
 .pout-hint { font-size: 11.5px; color: var(--text-muted); }
 
+/* ── How it prints, in the Edit print file dialog (renderer/printfiles.js fillPrintFacts; Figma 190:151) ── */
+.pf-facts { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, var(--border)); }
+.pf-facts-title { font-weight: 600; font-size: 13px; margin-bottom: 6px; color: var(--ink, var(--text)); }
+.pf-facts-line { display: grid; grid-template-columns: 132px 1fr; column-gap: 12px; font-size: 12px; line-height: 1.7; }
+.pf-facts-label { color: var(--ink-3, var(--text-muted)); font-weight: 500; }
+.pf-facts-value { color: var(--ink, var(--text)); overflow-wrap: anywhere; }
+.pf-facts-dim .pf-facts-value { color: var(--ink-4, var(--text-muted)); }
+.pf-facts-note { font-size: 12px; color: var(--ink-3, var(--text-muted)); }
+
+/* ── The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) ──────────
+   Known (printing) solid in the thread colour; projected (queued) dashed; blocked on stock hatched
+   red with no fill; maintenance purple. Placed with inset-inline-start, so Arabic mirrors. */
+.machine-band { padding: 14px 16px; margin-bottom: 14px; }
+.machine-band .mb-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.machine-band .mb-title { font-weight: 600; font-size: 15px; color: var(--ink, var(--text)); }
+.machine-band .mb-muted { font-size: 12px; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-faint { color: var(--ink-4, var(--text-muted)); }
+.machine-band .mb-ruler, .machine-band .mb-row { display: grid; grid-template-columns: 168px 1fr 152px; column-gap: 10px; }
+.machine-band .mb-compact .mb-row { grid-template-columns: 126px 1fr 104px; }
+.machine-band .mb-ruler-track { position: relative; height: 16px; }
+.machine-band .mb-tick { position: absolute; transform: translateX(-50%); font: 500 10px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-4, var(--text-muted)); font-variant-numeric: tabular-nums; }
+[dir="rtl"] .machine-band .mb-tick { transform: translateX(50%); }
+.machine-band .mb-rows { display: flex; flex-direction: column; gap: 8px; }
+.machine-band .mb-rows.mb-compact { gap: 4px; }
+.machine-band .mb-name { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.machine-band .mb-machine { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.machine-band .mb-state { font-size: 11px; font-weight: 500; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-state-offline { color: var(--kh-late, var(--danger)); }
+.machine-band .mb-track { position: relative; height: 46px; border-radius: 6px; background: var(--surface-2, var(--bg-elev)); overflow: hidden; }
+.machine-band .mb-compact .mb-track { height: 24px; }
+.machine-band .mb-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line, var(--border)); }
+.machine-band .mb-now { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 2px; background: var(--kh-thread, var(--accent)); z-index: 2; }
+.machine-band .mb-block { position: absolute; top: 3px; bottom: 3px; border-radius: 5px; border: 1px solid var(--ink-4, var(--border)); background: var(--surface, #fff); overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding-inline: 6px; min-width: 4px; box-sizing: border-box; }
+.machine-band .mb-block.mb-printing { border-color: var(--kh-thread, var(--accent)); background: color-mix(in srgb, var(--kh-thread, var(--accent)) 16%, transparent); }
+.machine-band .mb-block.mb-projected { border-style: dashed; }
+.machine-band .mb-block.mb-blocked { border-style: solid; border-color: var(--kh-late, var(--danger)); background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--kh-late, var(--danger)) 30%, transparent) 0 1px, transparent 1px 6px); }
+[dir="rtl"] .machine-band .mb-block.mb-blocked { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--kh-late, var(--danger)) 30%, transparent) 0 1px, transparent 1px 6px); }
+.machine-band .mb-block.mb-down { border-color: var(--kh-hold, var(--info)); background: color-mix(in srgb, var(--kh-hold, var(--info)) 10%, transparent); }
+.machine-band .mb-block.mb-runs-on::after { content: "→"; position: absolute; inset-inline-end: 5px; top: 3px; font-size: 11px; color: var(--ink-3, var(--text-muted)); }
+[dir="rtl"] .machine-band .mb-block.mb-runs-on::after { content: "←"; }
+.machine-band .mb-block-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.machine-band .mb-blocked .mb-block-name, .machine-band .mb-blocked .mb-block-sub { color: var(--kh-late, var(--danger)); }
+.machine-band .mb-compact .mb-block-name { font-size: 10px; }
+.machine-band .mb-block-sub { font-size: 10px; font-weight: 500; color: var(--ink-3, var(--text-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.machine-band .mb-lane-note { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--ink-3, var(--text-muted)); white-space: nowrap; }
+.machine-band .mb-free-col { display: flex; flex-direction: column; justify-content: center; }
+.machine-band .mb-free { font-weight: 600; font-size: 17px; color: var(--kh-ready, var(--success)); font-variant-numeric: tabular-nums; }
+.machine-band .mb-compact .mb-free { font-size: 12px; }
+.machine-band .mb-free.mb-none-free { color: var(--kh-late, var(--danger)); }
+.machine-band .mb-free-sub { font-size: 10px; }
+.machine-band .mb-sum { margin-top: 10px; font-size: 12px; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-keys { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 11px; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-key { display: inline-flex; align-items: center; gap: 6px; }
+.machine-band .mb-swatch { width: 14px; height: 10px; border-radius: 3px; border: 1px solid var(--ink-4, var(--border)); background: var(--surface, #fff); }
+.machine-band .mb-swatch.mb-printing { border-color: var(--kh-thread, var(--accent)); background: color-mix(in srgb, var(--kh-thread, var(--accent)) 16%, transparent); }
+.machine-band .mb-swatch.mb-projected { border-style: dashed; }
+.machine-band .mb-swatch.mb-blocked { border-color: var(--kh-late, var(--danger)); background: color-mix(in srgb, var(--kh-late, var(--danger)) 8%, transparent); }
+.machine-band .mb-swatch.mb-down { border-color: var(--kh-hold, var(--info)); background: color-mix(in srgb, var(--kh-hold, var(--info)) 10%, transparent); }
+.machine-band .mb-empty .mb-muted { margin-top: 4px; }
+
 /* Quote form for your store + customers on your web store (renderer/quote-form-embed.js, customer-records.js). Figma page 160:151. */
 .qfe-body { display: flex; flex-direction: column; gap: 10px; }
 .qfe-switch-row { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
@@ -6370,3 +6464,42 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .qfe-pick { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .qfe-warn { color: var(--warn) !important; font-weight: 500; }
 .qfe-problem { color: var(--danger) !important; }
+
+/* Edit an expense (renderer/expenses.js openExpenseEditor; Figma 215:151) */
+.exp-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 8px 0; }
+.exp-edit-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.exp-edit-filed, .exp-edit-recurring { background: var(--warn-soft); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin: 0 0 10px; }
+.exp-edit-receipt { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; margin-top: 10px; }
+.exp-edit-stamp { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+.exp-edited { font-size: 10.5px; color: var(--text-muted); margin-inline-start: 6px; }
+/* Payment reminders due (Dec 3 review, item 17; Figma 221:151). */
+.reminders-due { margin-bottom: 14px; padding: 16px 18px; }
+.reminders-due-head { margin: 0 0 10px; font-size: 15px; }
+.reminders-due-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 6px; }
+.reminders-due-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.reminders-due-text span { color: var(--text-muted); font-size: 12px; }
+/* Bulk WhatsApp, one chat at a time (Figma 221:151). */
+.wa-step-list { list-style: none; margin: 0 0 10px; padding: 0; font-size: 12.5px; }
+.wa-step-list li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
+.wa-step-list li.is-now { font-weight: 600; }
+.wa-step-list small { color: var(--text-muted); font-weight: 400; }
+.wa-step-msg { padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-dim); white-space: pre-wrap; max-height: 160px; overflow-y: auto; }
+.wa-step-nophone { color: var(--warning, #8c5405); font-size: 12px; margin: 8px 0 0; }
+
+/* Paid after void (lib/order-payment.js paidAfterVoid; Figma 220:151) */
+.jp-pav { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 12.5px; }
+.jp-pav b { font-size: 13px; font-weight: 600; }
+.jp-pav .jp-actions { margin-top: 6px; }
+.pav-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 10.5px; font-weight: 600; }
+
+/* Board: a column a job from another column is dragged over (renderer/kanban.js setupKanbanDrag). */
+.kanban-col-drop { outline: 2px dashed var(--kh-thread, var(--accent)); outline-offset: -4px; border-radius: 8px; background: color-mix(in srgb, var(--kh-thread, var(--accent)) 6%, transparent); }
+
+/* Customers: Owes money chip, tick column, bulk bar; statement range (Figma 221:151). */
+#clientOwesChip.is-on, .stmt-presets .chip.is-on { background: var(--primary-soft, #e6effe); border-color: var(--primary); color: var(--primary); }
+#clientsTable .cl-sel { width: 28px; text-align: center; }
+.cl-bulk-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 0 0 10px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 600; }
+.cl-bulk-bar[hidden] { display: none; }
+.stmt-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.stmt-range-hint { color: var(--text-muted); font-size: 12px; margin: 10px 0 0; }
+#clientOwesChip, .stmt-presets .chip { display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap; }

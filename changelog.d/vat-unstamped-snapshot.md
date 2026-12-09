@@ -1,0 +1,1 @@
+- An invoice issued before invoices recorded their own tax, and already in a filed VAT return, is now corrected in the tax it was filed in, not today's. After a rate change (say 15% to 20%) a price change to it carries the difference at 15%, and a shop that has stopped charging VAT still reverses such an invoice when it is cancelled or deleted.

@@ -38,9 +38,12 @@ import KhaytCore
  *
  * ── TWO CONSENTS ──────────────────────────────────────────────────────────
  *
- * The book's: `settings.plugins[].granted`, decided on the Mac. If the
- * manifest now asks for more (`pluginCheckEntry(...).paused`), the connector is
- * PAUSED and sends nothing until the Mac agrees again.
+ * The book's: `settings.plugins[].granted`, decided on the Mac. A manifest
+ * that asks for more than the grant (`pluginCheckEntry(...).paused`) is not
+ * run: an update asking for more waits on the Mac as `pendingVersion`, and the
+ * version the shop agreed to keeps running until the Mac agrees to the new one
+ * (`lib/plugin-update.js`). Only an entry whose own grant is narrower than its
+ * own manifest shows PAUSED here, and sends nothing.
  *
  * This phone's: before the first send from this iPhone, the person sees what
  * goes where (`pluginConsentRows`) and agrees once. Remembered per connector
@@ -136,10 +139,33 @@ enum ConnectorLaunch {
     /// screenshots) always hold the sample connectors.
     static let launched = false
 
+    /// Whether connectors exist on this phone at all: no list, no Settings
+    /// row, no button, no field and no send before launch. Every way in
+    /// (`KhaytAPIClient.connectors()`, `runConnector`, `setConnectorFields`)
+    /// asks this first, so a connector the Mac puts in the book before launch
+    /// day reaches no screen and no network from a release build.
+    /// DEBUG builds are open, for the tests and screenshots, unless a test
+    /// closes them (`debugClosed`) to see the release behaviour.
+    static var isOpen: Bool {
+        #if DEBUG
+        return launched || !debugClosed
+        #else
+        return launched
+        #endif
+    }
+
+    #if DEBUG
+    /// Tests only: behave as a release build before launch.
+    nonisolated(unsafe) static var debugClosed = false
+    #endif
+
     /// Settings' one line where the connectors would be, for a phone that
     /// reads its book from Khayt Cloud and has never read the Mac's settings
-    /// (`KhaytAPIClient.macSettingsAt`): the cloud carries no settings, so a
-    /// connector set up on the Mac reaches this phone only from the Mac.
+    /// (`KhaytAPIClient.macSettingsAt`). Khayt Cloud does hold the shop's
+    /// settings, connectors' config and consent included, sealed with the
+    /// shop's key and with every key stripped, but no device ever takes
+    /// settings down from it (`lib/cloud-inbox.js`), so a connector set up on
+    /// the Mac reaches this phone only from the Mac.
     /// Never before launch, never over a connector list, never without a book.
     static func showsMacHint(launched: Bool = launched, cloud: Bool, macSettingsAt: Date?,
                              connectorsEmpty: Bool, holdsBook: Bool) -> Bool {
@@ -488,6 +514,30 @@ enum ConnectorRules {
 
     static func confirm(_ c: Connector, defaults: UserDefaults = .standard) {
         defaults.set(grantFingerprint(c.granted), forKey: consentKey(pluginId: c.id))
+        ConnectorTraces.record(consentKey(pluginId: c.id), defaults: defaults)
+    }
+
+    /// The ids of the connectors a book's settings hold, or nil when the
+    /// settings do not say: `plugins` missing is not "none" (a whole pull
+    /// from the cloud brings settings without it), only an array is.
+    static func liveIds(settings: [String: JSONValue]) -> Set<String>? {
+        guard case .array(let rows)? = settings["plugins"] else { return nil }
+        var ids: Set<String> = []
+        for case .object(let e) in rows {
+            if let id = text(e["id"]) { ids.insert(id) }
+            if case .object(let m)? = e["manifest"], let id = text(m["id"]) { ids.insert(id) }
+        }
+        return ids
+    }
+
+    /// The connector a Keychain item is a key of: `plugin.<id>.<secret>`,
+    /// where a secret's name has no dot (`lib/plugin-manifest.js` KEY_RE) and
+    /// an id does. Nil for any other name.
+    static func keyOwner(_ account: String) -> String? {
+        guard account.hasPrefix("plugin.") else { return nil }
+        let rest = account.dropFirst("plugin.".count)
+        guard let dot = rest.lastIndex(of: "."), dot > rest.startIndex else { return nil }
+        return String(rest[..<dot])
     }
 
     /// Every confirmation on this phone — Unpair.
@@ -608,7 +658,9 @@ enum ConnectorKeys {
     }
 
     static func set(_ pluginId: String, _ name: String, _ value: String) {
-        KeychainHelper.set(value, for: ConnectorRules.keychainName(pluginId: pluginId, secret: name))
+        let account = ConnectorRules.keychainName(pluginId: pluginId, secret: name)
+        KeychainHelper.set(value, for: account)
+        ConnectorTraces.record(account)
     }
 
     static func delete(_ pluginId: String, _ name: String) {
@@ -630,6 +682,96 @@ enum ConnectorTraces {
     static func forget(defaults: UserDefaults = .standard) {
         ConnectorKeys.forgetAll()
         ConnectorRules.forgetConfirmations(defaults: defaults)
+        defaults.removeObject(forKey: shopsKey)
+        defaults.removeObject(forKey: absentKey)
+    }
+
+    /// A connector removed on the Mac takes its keys and this phone's
+    /// confirmation with it, but not at once. The settings come over the
+    /// shop's Wi-Fi in plain, unsigned HTTP, so anyone there could answer
+    /// with `plugins: []`; a faked book is put right by the next real pull,
+    /// a deleted key is not. A connector missing from a read is marked
+    /// absent; its traces go only once it has been missing from at least
+    /// `absentReads` reads spanning at least `absentDays` days, and any read
+    /// that lists it again clears the mark (#2995 read, D1).
+    ///
+    /// Only the traces of `shop` (the paired Mac's identity) are touched, so
+    /// pairing with another Mac never deletes the first shop's keys. A trace
+    /// with no shop recorded (made before shops were recorded, or while no
+    /// Mac was pinned) is adopted by the shop that reads first (D2).
+    ///
+    /// Nothing happens when the settings do not say (`liveIds` nil) or no
+    /// shop is known. Returns how many traces went.
+    static let absentReads = 3
+    static let absentDays = 7.0
+    static let shopsKey = "khayt.connector.traceShop"
+    static let absentKey = "khayt.connector.absent"
+
+    @discardableResult
+    static func prune(settings: [String: JSONValue], shop: String, now: Date = Date(),
+                      defaults: UserDefaults = .standard) -> Int {
+        guard !shop.isEmpty, let live = ConnectorRules.liveIds(settings: settings) else { return 0 }
+        let prefix = ConnectorRules.consentPrefix
+        // Every trace on this phone, by name: the Keychain items and the
+        // confirmation marks, each with the connector it belongs to.
+        var traces: [(name: String, owner: String, keychain: Bool)] = []
+        for account in KeychainHelper.accounts(prefix: "plugin.") {
+            if let owner = ConnectorRules.keyOwner(account) { traces.append((account, owner, true)) }
+        }
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            traces.append((key, String(key.dropFirst(prefix.count)), false))
+        }
+        var shops = defaults.dictionary(forKey: shopsKey) as? [String: String] ?? [:]
+        for t in traces where shops[t.name] == nil { shops[t.name] = shop }
+        let mine = traces.filter { shops[$0.name] == shop }
+
+        var absent = defaults.dictionary(forKey: absentKey) as? [String: [String: Double]] ?? [:]
+        func mark(_ id: String) -> String { shop + "\n" + id }
+        var gone: Set<String> = []
+        for id in Set(mine.map(\.owner)) {
+            if live.contains(id) { absent[mark(id)] = nil; continue }
+            var m = absent[mark(id)] ?? ["since": now.timeIntervalSince1970, "reads": 0]
+            m["reads", default: 0] += 1
+            let days = (now.timeIntervalSince1970 - (m["since"] ?? now.timeIntervalSince1970)) / 86_400
+            if Int(m["reads"] ?? 0) >= absentReads, days >= absentDays {
+                gone.insert(id)
+                absent[mark(id)] = nil
+            } else {
+                absent[mark(id)] = m
+            }
+        }
+        // A mark whose connector this shop no longer has any trace of.
+        let held = Set(mine.map(\.owner))
+        for k in absent.keys where k.hasPrefix(shop + "\n") && !held.contains(String(k.dropFirst(shop.count + 1))) {
+            absent[k] = nil
+        }
+        var removed = 0
+        for t in mine where gone.contains(t.owner) {
+            if t.keychain { KeychainHelper.delete(t.name) } else { defaults.removeObject(forKey: t.name) }
+            shops[t.name] = nil
+            removed += 1
+        }
+        // Names that no longer exist need no shop.
+        let names = Set(traces.map(\.name))
+        for k in shops.keys where !names.contains(k) { shops[k] = nil }
+        defaults.set(shops, forKey: shopsKey)
+        defaults.set(absent, forKey: absentKey)
+        return removed
+    }
+
+    /// The shop a new trace belongs to: the paired Mac's pinned identity
+    /// (`ConnectionSettings.macIdentityKey`), or empty when none is pinned.
+    static var currentShop: String {
+        UserDefaults.standard.string(forKey: "khayt.macIdentity") ?? ""
+    }
+
+    /// Note which shop a trace was made for, when one is known.
+    static func record(_ name: String, defaults: UserDefaults = .standard) {
+        let shop = currentShop
+        guard !shop.isEmpty else { return }
+        var shops = defaults.dictionary(forKey: shopsKey) as? [String: String] ?? [:]
+        shops[name] = shop
+        defaults.set(shops, forKey: shopsKey)
     }
 }
 
@@ -667,6 +809,7 @@ extension KhaytAPIClient {
 
     /// The book's connectors, with their status. Empty without a book.
     func connectors() async -> [Connector] {
+        guard ConnectorLaunch.isOpen else { return [] }
         guard let book, book.exists, let reader, let store = try? book.read(),
               case .object(let settings)? = store["settings"] else { return [] }
         let entries = ConnectorRules.entries(settings: settings)
@@ -722,6 +865,7 @@ extension KhaytAPIClient {
 
     /// Run one button. The caller has already had this phone's confirmation.
     func runConnector(_ c: Connector, action: Connector.Action, at place: ConnectorPlace) async -> ConnectorOutcome {
+        guard ConnectorLaunch.isOpen else { return .failed(L10n.tr("connectors.error.build")) }
         if let why = ConnectorRules.disabledReason(c) { return .failed(why) }
         guard action.placement == place.placement else { return .failed(L10n.tr("connectors.error.build")) }
         guard let reader, let engine = try? await reader.sharedEngine() else { return .failed(L10n.tr("connectors.error.build")) }
@@ -832,7 +976,9 @@ extension KhaytAPIClient {
         }
         let lines = Self.replyLines(mapped, connector: c)
         var saved = lines.isEmpty
-        if let book, book.exists {
+        // Into the book only where this phone writes it (sync H1); the reply
+        // is still shown.
+        if let book = writableBook, book.exists {
             saved = await Self.saveReply(mapped, connector: c, at: place, book: book, engine: engine)
         }
         if saved, !lines.isEmpty {
@@ -909,9 +1055,11 @@ extension KhaytAPIClient {
     /// (`BookWriter.setConnectorValues`), and send them on with the phone's
     /// other edits. Only an active connector's, on a phone that may edit.
     func setConnectorFields(_ c: Connector, at place: ConnectorPlace, values: [String: JSONValue]) async throws {
+        guard ConnectorLaunch.isOpen else { throw KhaytAPIError.server(L10n.tr("connectors.error.build")) }
         guard ConnectorRules.canEditFields(c, canWrite: canWrite) else {
             throw KhaytAPIError.server(ConnectorRules.disabledReason(c) ?? L10n.tr("connectors.error.build"))
         }
+        try requireBookWrite()
         guard let book, book.exists, let reader else { throw BookWriter.Refusal.noSuchRecord }
         let engine = try await reader.sharedEngine()
         let changed = try await BookWriter(book: book).setConnectorValues(values, connector: c, attach: place.placement,

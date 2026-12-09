@@ -16,6 +16,7 @@ import SwiftUI
 /// that scrolls to the bottom concludes it has done two hundred jobs in its
 /// life.
 struct OrdersView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var printers: LivePrinters
     @EnvironmentObject private var ordersNav: OrdersNavigationState
@@ -284,7 +285,11 @@ struct OrdersView: View {
     // MARK: - Parts
 
     private var segmentPicker: some View {
-        HStack(spacing: 3) {
+        // Stacked at the accessibility text sizes: three across split
+        // "Quote/s" and "Histor/y" (a11y audit, Dec 1 2026).
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
+        return layout {
             // Quotes are prices: not a floor phone's (frame 255:28).
             ForEach(Segment.allCases.filter { !settings.isFloorPhone || $0 != .quotes }) { s in
                 let on = s == segment

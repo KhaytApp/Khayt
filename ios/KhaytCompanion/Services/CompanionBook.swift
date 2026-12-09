@@ -68,6 +68,16 @@ struct CompanionBook {
         if let why = Self.editsRefused { throw KhaytAPIError.server(why) }
     }
 
+    /// Every change to the book itself goes through here: past the sign-out
+    /// gate (`ShopGate`), and only into a book that is still there.
+    private func storeUpdate(recordingDeletes: Bool = true,
+                             _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
+        try ShopGate.write(requiring: url) {
+            try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
+                                   recordingDeletes: recordingDeletes, mutate: mutate)
+        }
+    }
+
     /// The folder this book lives in.
     ///
     /// Injectable for one reason: a write path whose only trial run was on a
@@ -92,6 +102,8 @@ struct CompanionBook {
         /// The baseline is there but cannot be read — a phone still locked
         /// since it started, typically. The pull waits for the next try.
         case baselineUnreadable
+        /// The base-rev notes are there but cannot be read (sync audit P2-3).
+        case baseRevsUnreadable
 
         var description: String {
             switch self {
@@ -102,8 +114,12 @@ struct CompanionBook {
                 return "This phone has not been given the shop's book yet. Pair with the Mac, "
                      + "which is what fills it the first time."
             case .busy:
-                return "The book was being changed on this phone while changes arrived. "
-                     + "They will be folded in on the next sync."
+                // Both ways: changes arriving, and this phone's own going out
+                // (#3127). In the person's language (review of #3127).
+                return L10n.tr("sync.busy")
+            case .baseRevsUnreadable:
+                return "This phone cannot read its notes of what each unsent change was made from, "
+                     + "so nothing is sent or folded until it can. Your changes are still here."
             case .baselineUnreadable:
                 return "This phone cannot read its record of what was last synced right now. "
                      + "Unlock it; the sync will try again."
@@ -218,7 +234,7 @@ struct CompanionBook {
     /// `inSharedContainer`. Spelled out on every write, not left to the
     /// folder, because a baseline that is unreadable when the book is not is
     /// exactly the bug `readBaseline` describes.
-    private static let baselineProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
+    static let baselineProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
 
     // MARK: - The rev each unsent edit started from
 
@@ -240,18 +256,47 @@ struct CompanionBook {
     /// Keyed "collection/id". Beside the book, never in it (see `scopeURL`).
     var baseRevsURL: URL { directory.appending(path: "book-base-revs.json") }
 
-    func baseRevs() -> [String: Double] {
-        guard let data = try? Data(contentsOf: baseRevsURL),
-              let held = try? JSONDecoder().decode([String: Double].self, from: data) else { return [:] }
-        return held
+    /// Fail-closed (sync audit P2-3): no file is "nothing noted", but a file
+    /// that is there and cannot be read is NOT. Read as empty, every edit's
+    /// base would be taken from the baseline's newer rev, and a stale edit
+    /// would pass the Mac's check and replace what the Mac changed. So it
+    /// throws, and the send, pull or fold that asked stops instead, until
+    /// `BookReader.healSyncNotes` puts a corrupt file right (a locked phone's
+    /// file is left alone: it reads again once unlocked).
+    func baseRevs() throws -> [String: Double] {
+        switch baseRevsState {
+        case .absent: return [:]
+        case .held(let held): return held
+        case .locked, .corrupt: throw Failure.baseRevsUnreadable
+        }
     }
 
-    func writeBaseRevs(_ revs: [String: Double]) {
-        guard revs != baseRevs() else { return }
-        if revs.isEmpty { try? FileManager.default.removeItem(at: baseRevsURL); return }
-        if let data = try? JSONEncoder().encode(revs) {
-            try? data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection])
+    enum BaseRevsState: Equatable {
+        case absent, held([String: Double])
+        /// There, but not readable now: a phone still locked since it started.
+        case locked
+        /// Read, but not notes: corrupt, and never readable again as it is.
+        case corrupt
+    }
+
+    var baseRevsState: BaseRevsState {
+        guard FileManager.default.fileExists(atPath: baseRevsURL.path) else { return .absent }
+        guard let data = try? Data(contentsOf: baseRevsURL) else { return .locked }
+        guard let held = try? JSONDecoder().decode([String: Double].self, from: data) else { return .corrupt }
+        return .held(held)
+    }
+
+    /// Written or it throws: a note silently not written is a base lost.
+    func writeBaseRevs(_ revs: [String: Double]) throws {
+        if FileManager.default.fileExists(atPath: baseRevsURL.path), (try? baseRevs()) == revs { return }
+        if revs.isEmpty {
+            try ShopGate.write(requiring: url) {
+                if FileManager.default.fileExists(atPath: baseRevsURL.path) { try FileManager.default.removeItem(at: baseRevsURL) }
+            }
+            return
         }
+        let data = try JSONEncoder().encode(revs)
+        try ShopGate.write(requiring: url) { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
     }
 
     /// Where the description of what this phone holds lives.
@@ -261,6 +306,28 @@ struct CompanionBook {
     /// know to ignore, and the first one that did not would either refuse the
     /// book or push a phantom record to the cloud.
     var scopeURL: URL { directory.appending(path: "book-scope.json") }
+
+    /// What each machine has printed a month lately, as the Mac worked it out
+    /// from its WHOLE history (`lib/depreciation.js recentMonthlyHours`, 90
+    /// days): the phone's cut book cannot. Sent with a pull by a Mac new
+    /// enough to (`/api/store`'s `recentMonthlyHours`); its absence is "this
+    /// Mac does not say", and Profit then stays on the Mac.
+    var macHoursURL: URL { directory.appending(path: "mac-machine-hours.json") }
+
+    func macHours() -> [String: Double]? {
+        guard let data = try? Data(contentsOf: macHoursURL) else { return nil }
+        return try? JSONDecoder().decode([String: Double].self, from: data)
+    }
+
+    /// Kept from each pull from the Mac; nil (an older Mac) forgets it.
+    func writeMacHours(_ hours: [String: Double]?) {
+        guard let hours, let data = try? JSONEncoder().encode(hours) else {
+            try? FileManager.default.removeItem(at: macHoursURL); return
+        }
+        _ = try? ShopGate.write(requiring: url) {
+            try data.write(to: macHoursURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
 
     /// What this phone was told it has — and, more usefully, has not.
     ///
@@ -301,7 +368,8 @@ struct CompanionBook {
     }
 
     func replaceLibrary(_ rows: [JSONValue]) throws {
-        try JSONEncoder().encode(rows).write(to: libraryURL, options: .atomic)
+        let data = try JSONEncoder().encode(rows)
+        try ShopGate.write(requiring: url) { try data.write(to: libraryURL, options: .atomic) }
         try? FileManager.default.removeItem(at: oldLibraryURL)
     }
 
@@ -321,20 +389,22 @@ struct CompanionBook {
         guard next.count <= StoreWriter.maxStoreBytes else {
             throw StoreWriter.Refusal.tooLarge(next.count)
         }
-        try StoreWriter.atomicWrite(next, to: url)
+        // The one write that may create a book: a sync that started before a
+        // Sign out must not bring the shop back (`ShopGate`).
+        try ShopGate.write { try StoreWriter.atomicWrite(next, to: url) }
         // AFTER the book, and only if it landed. A scope written beside a book
         // that failed to write would describe records that are not there.
         if let scope, let described = try? JSONEncoder().encode(scope) {
-            try? described.write(to: scopeURL, options: [.atomic])
+            _ = try? ShopGate.write(requiring: url) { try described.write(to: scopeURL, options: [.atomic]) }
         }
         // The baseline is the same bytes, written at the one moment the two are
         // known to agree. NOT `try?` — a pull whose baseline did not land would
         // leave the phone unable to tell its own edits from the Mac's, and the
         // next outbox would either send nothing or send everything. Failing the
         // pull is the safe direction: a phone with no book asks for one again.
-        try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection])
+        try ShopGate.write(requiring: url) { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
         // A book taken whole has no edits of this phone's in it.
-        writeBaseRevs([:])
+        try writeBaseRevs([:])
         writeAlertIndex(store)
     }
 
@@ -353,7 +423,7 @@ struct CompanionBook {
                 rows.append(row)
             }
         }
-        AlertIndex.write(AlertIndex.build(from: rows), to: directory)
+        _ = try? ShopGate.write(requiring: url) { AlertIndex.write(AlertIndex.build(from: rows), to: directory) }
         // The badge follows the book: worked out again on the main actor.
         NotificationCenter.default.post(name: .khaytBookChanged, object: directory)
     }
@@ -365,10 +435,7 @@ struct CompanionBook {
     func update(_ mutate: (inout [String: JSONValue]) throws -> Void) throws {
         try refuseIfReadOnly()
         var after: [String: JSONValue]?
-        try StoreWriter.update(storeURL: url,
-                               owns: { true },
-                               whoHasIt: { nil },
-                               mutate: { root in try mutate(&root); after = root })
+        try storeUpdate { root in try mutate(&root); after = root }
         if let after { writeAlertIndex(after) }
     }
 
@@ -390,9 +457,12 @@ struct CompanionBook {
     /// And it passes `recordingDeletes: false`, as the Mac's own folds do: what
     /// a merge removes, it removes because of a tombstone it already carries.
     func swap(from expected: [String: JSONValue], to next: [String: JSONValue]) throws -> Bool {
+        #if DEBUG
+        // Tests: this swap loses, as to a write that keeps landing first.
+        if Self.swapLosesForTesting?(next) == true { return false }
+        #endif
         var current = true
-        try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
-                               recordingDeletes: false) { root in
+        try storeUpdate(recordingDeletes: false) { root in
             guard root == expected else { current = false; return }
             root = next
         }
@@ -400,11 +470,15 @@ struct CompanionBook {
         return current
     }
 
+    #if DEBUG
+    nonisolated(unsafe) static var swapLosesForTesting: (([String: JSONValue]) -> Bool)?
+    #endif
+
     /// Record which part of the shop this book holds — after a swap that
     /// changed which part that is.
     func writeScope(_ scope: BookScope.Taken?) {
         if let scope, let described = try? JSONEncoder().encode(scope) {
-            try? described.write(to: scopeURL, options: [.atomic])
+            _ = try? ShopGate.write(requiring: url) { try described.write(to: scopeURL, options: [.atomic]) }
         }
     }
 
@@ -426,7 +500,7 @@ struct CompanionBook {
         try refuseIfReadOnly()
         struct Unchanged: Error {}
         do {
-            try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+            try storeUpdate { root in
                 guard case .array(var rows)? = root[collection],
                       let index = rows.firstIndex(where: {
                           if case .object(let o) = $0, case .string(let rowId)? = o["id"] { return rowId == id }
@@ -469,7 +543,7 @@ struct CompanionBook {
             }
             guard ids.insert(id).inserted else { throw BookWriter.Refusal.idTaken }
         }
-        try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+        try storeUpdate { root in
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
             let taken = rows.contains {
@@ -489,10 +563,16 @@ struct CompanionBook {
     /// Put one new record in, built against the collection AS IT IS inside the
     /// write — for a field that counts its neighbours, like an order's
     /// `queuePos`, which a count taken before the write could get wrong.
+    /// `check`, when given, reads the whole book INSIDE the write, before the
+    /// record is made: a rule that depends on the settings (an expense in a
+    /// filed VAT period) sees the same book the insert lands in, so a settings
+    /// sync cannot slip in between the check and the write.
     func insertRecord(collection: String, atFront: Bool,
+                      check: (([String: JSONValue]) throws -> Void)? = nil,
                       make: ([JSONValue]) throws -> [String: JSONValue]) throws {
         try refuseIfReadOnly()
-        try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+        try storeUpdate { root in
+            try check?(root)
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
             var record = try make(rows)
@@ -516,7 +596,7 @@ struct CompanionBook {
     /// copy alone. See `CloudSync`.
     func replaceBaseline(with store: [String: JSONValue]) throws {
         let data = try JSONEncoder().encode(store)
-        try data.write(to: baselineURL, options: [.atomic, Self.baselineProtection])
+        try ShopGate.write(requiring: url) { try data.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
     }
 
     /// Put the Mac's `settings` into the book AND the baseline, leaving every
@@ -572,26 +652,51 @@ struct CompanionBook {
     /// recorded on another screen) counted as delivered, was never sent, and
     /// the next pull put the old record back. Measured from the snapshot, that
     /// edit still differs from the baseline, and stays pending.
-    func markSynced(_ sent: [String: JSONValue]) throws {
+    func markSynced(_ sent: [String: JSONValue], keepingNotesOf kept: Set<String> = []) throws {
+        // Read first, fail-closed: an unreadable hold file must not erase
+        // every note (Fable review #3), nor move the baseline.
+        let held = try ImportHold.read(self)
         try replaceBaseline(with: sent)
         // Upstream has every edit measured so far. One still pending (made
         // during the send) is noted again from this baseline, which is the
-        // copy upstream now holds.
-        writeBaseRevs([:])
+        // copy upstream now holds. An edit held for the owner (item 12) was
+        // not sent: its note stays.
+        // Released requests' edits went up in this send.
+        let frozen = ImportHold.frozen(try read(), held: held)
+        try writeBaseRevs(try baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
+        if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
     }
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.
     func forget() {
-        PhoneOutbound.forgotten()
-        // The baseline is a second full copy of the shop's records — same client
-        // list, same prices. It goes with everything else.
-        try? FileManager.default.removeItem(at: baselineURL)
-        try? FileManager.default.removeItem(at: libraryURL)
-        try? FileManager.default.removeItem(at: oldLibraryURL)
-        try? FileManager.default.removeItem(at: scopeURL)
-        try? FileManager.default.removeItem(at: baseRevsURL)
-        try? FileManager.default.removeItem(at: url)
-        try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
+        // Inside the gate: the generation moves on first, so a sync still in
+        // flight cannot write any of this back (#3029 review, `ShopGate`).
+        ShopGate.forget {
+            PhoneOutbound.forgotten()
+            // The baseline is a second full copy of the shop's records — same client
+            // list, same prices. It goes with everything else.
+            try? FileManager.default.removeItem(at: baselineURL)
+            try? FileManager.default.removeItem(at: libraryURL)
+            try? FileManager.default.removeItem(at: oldLibraryURL)
+            try? FileManager.default.removeItem(at: scopeURL)
+            try? FileManager.default.removeItem(at: macHoursURL)
+            try? FileManager.default.removeItem(at: baseRevsURL)
+            try? FileManager.default.removeItem(at: syncNotesRecoveredURL)
+            try? FileManager.default.removeItem(at: adoptMarkerURL)
+            for aside in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+            where aside.lastPathComponent.hasPrefix("book-base-revs.unreadable-") {
+                try? FileManager.default.removeItem(at: aside)
+            }
+            // Edits handed to the owner (item 12): Sign out and Unpair are
+            // confirmed with them counted (`SettingsView`), so they go too.
+            try? FileManager.default.removeItem(at: ImportHold.url(self))
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
+            // The notification extension's index (job id → stage, up to 2,000
+            // jobs) is written beside the book from it, and goes with it (privacy
+            // audit Dec 2: it outlived Sign out until the app was deleted).
+            try? FileManager.default.removeItem(at: AlertIndex.url(in: directory))
+        }
     }
 }
 

@@ -147,8 +147,10 @@
     const settings = c.settings || {};
     const tax = (typeof global !== 'undefined' && global.KhaytTax) || null;
     if (!tax) return null;
+    // Today's profile is only the fallback for a job with no stamp. It no longer gates the whole
+    // book (#3120 re-review N2): a shop that has deregistered still holds the VAT of the invoices it
+    // issued while registered; each job's own tax decides (taxEntryOf).
     const profile = tax.profileFromSettings(settings);
-    if (!profile || !Array.isArray(profile.rates) || !profile.rates.length) return null;
     return {
       settings, tax, profile,
       money: (typeof global !== 'undefined' && global.KhaytOrderMoney) || null,
@@ -164,8 +166,12 @@
     if (!o || typeof o !== 'object' || !isTaxPoint(o)) return null;
     if (env.scope && !env.scope.countsForBusiness(o)) return null;
     const charged = env.money ? env.money.orderNetRevenueBase(o, env.moneyCtx, env.known) : (+o.price || 0);
-    const vat = env.tax.computeTax(charged, env.profile).taxTotal;
-    const sales = env.tax.netOfTax(charged, env.profile);
+    // The job's own tax (its invoice's stamp, #3120), else the shop's. A job charged no tax has no
+    // tax entry, as a whole book of them had none before.
+    const profile = typeof env.tax.profileForOrder === 'function' ? env.tax.profileForOrder(o, env.settings) : env.profile;
+    if (!profile || !Array.isArray(profile.rates) || !profile.rates.length) return null;
+    const vat = env.tax.computeTax(charged, profile).taxTotal;
+    const sales = env.tax.netOfTax(charged, profile);
     if (!vat && !sales) return null;
     return { day: taxPointDate(o), vat: round2(vat), sales: round2(sales) };
   }
@@ -214,13 +220,41 @@
     return eventStampsOf(o).concat(typeof o.updatedAt === 'string' && o.updatedAt ? [o.updatedAt] : []);
   }
 
-  function changeDayOf(o, V) {
+  /**
+   * The day a job's figure changed, for an ADJUSTMENT row (vatCorrections): its latest event stamp
+   * (cancel, void, credit note) when it has one. Else its sync stamp `updatedAt`, so a correction
+   * lands in the period the edit was made (Dev Hub, Dec 5: backdating it to the job's own date
+   * would put it in an earlier open period, which is the wrong accounting), but only:
+   *  - in the exact toISOString form every app writes (lib/sync.js nextUpdatedAt reads the same),
+   *    AND a real instant (new Date(u).toISOString() === u): "2026-13-10…" would fall in no period
+   *    and its row would be dropped, and "2027-02-31…" rolls over in one engine and is invalid in
+   *    another, so the desktop and the Mac would disagree;
+   *  - and not later than `today`. A stamp from the future (a clock running ahead) is UNREADABLE,
+   *    not clamped (Fable review): clamped, the row would follow today, showing in this period on
+   *    screen and then not being in the return filed for it. Unreadable, the caller's rule applies:
+   *    the day after the filed period, i.e. the first open one, which never moves.
+   * LEFTOVER RISK: updatedAt moves on ANY edit, not only a change to the figure, so a later edit
+   * that changes nothing taxable (a payment, a delivery) moves the row LATER than the edit that
+   * changed the figure. Never into a filed period: the row still goes through landingDay. The real
+   * fix is a dated figureChangedAt on all three apps (ticketed with "payment rows as dated facts").
+   * '' when there is nothing to go on.
+   */
+  const ISO_MS_Z = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  function changeDayOf(o, V, today) {
     const latestOf = (stamps) => {
       let latest = '';
       for (const st of stamps) { const d = V.localDay(st); if (d > latest) latest = d; }
       return latest;
     };
-    return latestOf(eventStampsOf(o)) || latestOf(o && typeof o.updatedAt === 'string' && o.updatedAt ? [o.updatedAt] : []);
+    const fromEvents = latestOf(eventStampsOf(o));
+    if (fromEvents) return fromEvents;
+    const u = o && o.updatedAt;
+    if (typeof u !== 'string' || !ISO_MS_Z.test(u)) return '';
+    let real = false;
+    try { real = new Date(u).toISOString() === u; } catch (_) { real = false; }
+    if (!real) return '';
+    const day = latestOf([u]);
+    return day && today && day > today ? '' : day;
   }
 
   /**
@@ -267,6 +301,38 @@
     return 'changed';
   }
 
+  /**
+   * What an UNSTAMPED job that a filed period holds is worth in that period NOW, in the tax it was
+   * FILED in (#3124): the figure its ADJUSTMENT is carried from, never today's tax:
+   *  - deleted, cancelled or voided (or moved out of the period): nothing; the filed figure is reversed;
+   *  - untouched since filing: exactly what was filed, so no row (a rate change is not a change to it);
+   *  - otherwise (its price or credit notes changed): what it charges now, re-split at the rate the
+   *    snapshot implies (its own vat / sales) in the mode the snapshot implies: tax-inclusive when the
+   *    filed own figure was vat + sales, exclusive when it was the sales alone (both read only when the
+   *    job is in the shop's currency); else today's mode, the only other record of it.
+   * A snapshot with no sales (nothing was taxed) gives no rate: today's tax is used, as before.
+   */
+  function snapshotNow(o, e, m, snap, untouchedJob, env, V) {
+    const fv = +snap[0] || 0, fs = +snap[1] || 0;
+    if (!o || V.isReversed(o)) return { vat: 0, sales: 0, day: e ? e.day : '' };
+    if (untouchedJob) return { vat: fv, sales: fs, day: e && e.mark === m ? e.day : '' };
+    if (e && e.mark !== m) return { vat: 0, sales: 0 };
+    if (!(fs > 0) || !(fv >= 0)) return e || { vat: 0, sales: 0 };
+    if (!isTaxPoint(o) || (env.scope && !env.scope.countsForBusiness(o))) return { vat: 0, sales: 0, day: '' };
+    const charged = env.money ? env.money.orderNetRevenueBase(o, env.moneyCtx, env.known) : (+o.price || 0);
+    let mode = (env.profile && env.profile.mode) || (env.tax.DEFAULT_MODE || 'inclusive');
+    const shopCur = String((env.settings && env.settings.currency) || '');
+    if (snap.length > 2 && (snap.length < 4 || String(snap[3]) === shopCur)) {
+      const own = +snap[2] || 0;
+      if (Math.abs(own - (fv + fs)) <= 0.01) mode = 'inclusive';
+      else if (Math.abs(own - fs) <= 0.01) mode = 'exclusive';
+    }
+    const profile = { name: 'Filed', mode, registration: '', rates: [{ id: 'filed', label: 'Filed', percent: (fv / fs) * 100 }] };
+    const vat = env.tax.computeTax(charged, profile).taxTotal;
+    const sales = env.tax.netOfTax(charged, profile);
+    return { vat: round2(vat), sales: round2(sales), day: taxPointDate(o) };
+  }
+
   function vatCorrections(orders, ctx) {
     const V = vatPeriodsModule();
     const env = taxEnv(ctx);
@@ -276,6 +342,13 @@
     if (!snapped.length) return [];
     const byId = new Map();
     const current = new Map();
+    // A shop that charges no tax TODAY (deregistered, #3120 re-review N2) still corrects the jobs
+    // whose tax is KNOWN: stamped when issued, or (#3124) unstamped but held by a filed snapshot, whose
+    // filed [vat, sales] IS its tax (snapshotNow). An unstamped job no filed period holds has no tax that
+    // can be read now and is left out. Deregistering is not a change to any invoice.
+    const shopCharges = !!(env.profile && Array.isArray(env.profile.rates) && env.profile.rates.length);
+    const stamped = (o) => !!(o && typeof env.tax.issuedProfile === 'function' && env.tax.issuedProfile(o.invoiceTax));
+    const knownTax = (o) => shopCharges || stamped(o);
     for (const o of orders || []) {
       if (!o || o.id == null) continue;
       byId.set(String(o.id), o);
@@ -330,26 +403,41 @@
       for (const [id, e] of current) if (e.mark === m) ids.add(id);
       for (const id of ids) {
         const o = byId.get(id) || null;
-        const e = current.get(id);
-        const cur = (e && e.mark === m) ? e : { vat: 0, sales: 0 };
         const snap = m.orders[id];
+        const e = current.get(id);
+        // An UNSTAMPED job this period FILED (#3124) is corrected from the snapshot itself, never from
+        // today's tax: its tax was never recorded on the job, so the filed figure is the only record
+        // of it, and it holds even after the shop changes rate or mode, or deregisters.
+        const fromSnap = !!snap && !stamped(o);
+        if (!fromSnap && !knownTax(o)) continue;
+        // TWO figures. `cur` is what the book counts for the job in this period today (the open-period
+        // rule's entry, in today's tax for an unstamped job): the FILED row holds the period to its
+        // snapshot against it, whatever moved. `changedTo` is what the job is worth now in the tax it
+        // was FILED in: the ADJUSTMENT carried forward is that against the filed figure, so a rate or
+        // mode change, or deregistering, never reaches the next return (#3124).
+        const cur = (e && e.mark === m) ? e : { vat: 0, sales: 0 };
+        const changedTo = fromSnap ? snapshotNow(o, e, m, snap, untouched.has(id), env, V) : cur;
         const filed = snap ? { vat: +snap[0] || 0, sales: +snap[1] || 0 } : null;
         const fv = filed ? filed.vat : 0, fs = filed ? filed.sales : 0;
-        if (round2(cur.vat - fv) === 0 && round2(cur.sales - fs) === 0) continue;
-        const reason = reasonFor(o, cur, filed);
+        const holds = round2(cur.vat - fv) !== 0 || round2(cur.sales - fs) !== 0;
+        const moves = !untouched.has(id) && (round2(changedTo.vat - fv) !== 0 || round2(changedTo.sales - fs) !== 0);
+        if (!holds && !moves) continue;
+        // An untouched job whose figure only differs because today's tax or rate reads it otherwise
+        // is RE-VALUED, not changed: the row holds the period, and no change is claimed.
+        const reason = untouched.has(id) ? 'revalued' : reasonFor(o, changedTo, filed);
         // Inside the filed period, so a span holding it holds the correction:
         // the job's own invoice day while that is still in the period (a
         // cancelled job keeps its date), else the period's first day.
         const own = o ? taxPointDate(o) : '';
         const inside = cur.day || (own >= m.from && own <= m.to ? own : m.from);
-        push(id, inside, fv - cur.vat, fs - cur.sales, 'filed', reason, m.period);
+        if (holds) push(id, inside, fv - cur.vat, fs - cur.sales, 'filed', reason, m.period);
         // Untouched since filing: the period keeps its filed value and the
         // difference — a re-valuation, not a change — is not carried forward.
-        if (untouched.has(id)) continue;
+        if (!moves) continue;
         const after = V.dayAfter(m.to);
-        const changed = o ? changeDayOf(o, V) : today;
+        const changed = o ? changeDayOf(o, V, today) : today;
         push(id, V.landingDay(changed > after ? changed : after, env.settings, marks),
-          cur.vat - fv, cur.sales - fs, 'adjustment', reason, m.period);
+          changedTo.vat - fv, changedTo.sales - fs, 'adjustment', reason, m.period);
       }
     }
     // One job's adjustments from two filed periods that land on the same day
@@ -986,7 +1074,9 @@
       const charged = money ? money.orderNetRevenueBase(o, moneyCtx, known) : (+o.price || 0);
       // On what was CHARGED, not on the net figure below — computing tax on a
       // figure the tax has already been taken out of understates it.
-      const vat = (taxPoint && tax && profile) ? tax.computeTax(charged, profile).taxTotal : 0;
+      // In the tax the job's invoice was issued with (lib/tax.js profileForOrder, #3120), else today's.
+      const orderProfile = (tax && typeof tax.profileForOrder === 'function') ? tax.profileForOrder(o, c.settings || {}) : profile;
+      const vat = (taxPoint && tax && orderProfile) ? tax.computeTax(charged, orderProfile).taxTotal : 0;
       // REVENUE IS NET OF TAX. ZATCA and IFRS 15 both treat tax collected on a
       // sale as money held for the government — a liability until it is
       // remitted, and never income. This report showed the charged figure as
@@ -1001,7 +1091,7 @@
       // `netOfTax` is mode-aware: an exclusive-VAT shop's price IS the net
       // figure and comes back unchanged, and a shop that is not registered has
       // nothing to take out.
-      const revenue = (tax && profile) ? tax.netOfTax(charged, profile) : charged;
+      const revenue = (tax && orderProfile) ? tax.netOfTax(charged, orderProfile) : charged;
       // Tax with nothing on it opens no period row of zeros on its own (an
       // unregistered shop's pending job); in the revenue's own row it is
       // carried as it always was.

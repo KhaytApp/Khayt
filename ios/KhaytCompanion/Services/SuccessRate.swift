@@ -20,33 +20,40 @@ struct MachineSuccess: Equatable, Sendable {
     /// unless every decided run succeeded, never 0 unless none did. Nil with
     /// no rate. The phone does no rounding of its own.
     let whole: Int?
+    /// False when the phone's jobs were cut inside the 30 days (it holds open
+    /// work and the newest 200 finished): the runs it can see are only part
+    /// of the window, so it shows "On the Mac" and a dash, not a rate
+    /// (release review Dec 2, M6; the rule Reports and Home follow).
+    var held: Bool = true
 
     static let days = 30
 
-    init(finished: Int, failed: Int, cancelled: Int, rate: Double?, enough: Bool, needed: Int, whole: Int?) {
+    init(finished: Int, failed: Int, cancelled: Int, rate: Double?, enough: Bool, needed: Int, whole: Int?,
+         held: Bool = true) {
         self.finished = finished; self.failed = failed; self.cancelled = cancelled
-        self.rate = rate; self.enough = enough; self.needed = needed; self.whole = whole
+        self.rate = rate; self.enough = enough; self.needed = needed; self.whole = whole; self.held = held
     }
 
-    init(_ row: KhaytEngine.SuccessRow, needed: Int, whole: Int?) {
+    init(_ row: KhaytEngine.SuccessRow, needed: Int, whole: Int?, held: Bool = true) {
         self.init(finished: row.finished, failed: row.failed, cancelled: row.cancelled, rate: row.rate,
-                  enough: row.enough, needed: needed, whole: whole)
+                  enough: row.enough, needed: needed, whole: whole, held: held)
     }
 
     var decided: Int { finished + failed }
 
     /// "92%", or nil while there are too few prints to say (the frame's dash).
     var percent: String? {
-        guard enough, let whole else { return nil }
+        guard held, enough, let whole else { return nil }
         return "\(whole)%"
     }
 
     /// "23 finished, 2 failed · 3 cancelled not counted", or
     /// "Not enough prints yet: 3 of 5 needed".
     var detail: String {
+        guard held else { return L10n.tr("pulse.on_the_mac") }
         guard enough else { return L10n.format("success.not_enough", decided, needed) }
         var parts = [L10n.format("success.counts", finished, failed)]
-        if cancelled > 0 { parts.append(L10n.format("success.cancelled", cancelled)) }
+        if cancelled > 0 { parts.append(L10n.count("success.cancelled", cancelled)) }
         return parts.joined(separator: " · ")
     }
 
@@ -113,7 +120,13 @@ extension BookReader {
         // Khayt never sends to would otherwise say "0 of 5 needed" for ever.
         guard let row = rows.first(where: { $0.machineId == machineId }),
               row.finished + row.failed + row.cancelled + row.unknown > 0 else { return nil }
-        return MachineSuccess(row, needed: try await engine.successRunsNeeded(), whole: try await engine.successPercent(row.rate))
+        // The window's first day must be on the phone whole, as Reports asks.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let start = calendar.startOfDay(for: now.addingTimeInterval(-Double(MachineSuccess.days - 1) * 86_400))
+        let held = reaches(start, collections: ["printLog"], calendar: calendar)
+        return MachineSuccess(row, needed: try await engine.successRunsNeeded(), whole: try await engine.successPercent(row.rate),
+                              held: held)
     }
 }
 

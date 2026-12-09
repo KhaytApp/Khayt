@@ -71,7 +71,7 @@ extension ConnectionHealthState {
         case .unknown: return "connecting"
         case .connected: return "online"
         case .unreachable: return "offline"
-        case .unauthorized, .pinTooShort: return "unauthorized"
+        case .unauthorized, .pinTooShort, .pairByNumber: return "unauthorized"
         }
     }
 }

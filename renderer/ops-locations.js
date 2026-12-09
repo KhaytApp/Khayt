@@ -219,7 +219,7 @@ function pauseProduction() {
     bodyHtml: `
       <label>${escapeHtml(t('prod.pause_reason'))}</label>
       <input type="text" id="pauseReasonInput" placeholder="${escapeHtml(t('prod.pause_reason'))}" style="width:100%;">`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#pauseReasonInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#pauseReasonInput'), 40); },
     onSave(modal) {
       const reason = modal.querySelector('#pauseReasonInput').value.trim();
       settings.productionPaused = true;
@@ -565,7 +565,7 @@ function openPinPadModal(afterUnlock) {
           </div>
         </div>`;
     const input = overlay.querySelector('#pinRecoveryInput');
-    setTimeout(() => input?.focus(), 30);
+    focusUnlessMoved(overlay, input, 30);
     overlay.querySelector('[data-act="pin-back"]').addEventListener('click', () => { step = 'pad'; enteredPin = ''; render(); });
     overlay.querySelector('[data-act="pin-recover"]').addEventListener('click', async () => {
       const err = overlay.querySelector('#pinRecoveryError');
@@ -612,7 +612,7 @@ function openPinPadModal(afterUnlock) {
           </div>
         </div>`;
     const a = overlay.querySelector('#pinNewA'), b = overlay.querySelector('#pinNewB');
-    setTimeout(() => a?.focus(), 30);
+    focusUnlessMoved(overlay, a, 30);
     overlay.querySelector('[data-act="pin-new-save"]').addEventListener('click', async () => {
       const err = overlay.querySelector('#pinNewError');
       const sec = SEC();

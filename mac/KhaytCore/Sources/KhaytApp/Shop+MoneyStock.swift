@@ -63,6 +63,12 @@ extension Shop {
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
+                // This cycle's copy is dated today: not into a VAT return already
+                // filed (the desktop asks `expenseAddRefused(today)` on Add only).
+                if add, let held = ExpenseRefusals.add(day: .string(Self.today()), settings: root["settings"]) {
+                    throw MoveRefused(sentence: Self.expenseRefusalSentence(held, words: self.words, kind: "add"),
+                                      code: held.refused)
+                }
                 _ = try await Self.answeringRecurring(&root, id: id, add: add, engine: engine,
                                                       newId: Self.uid("EXP"), today: Self.today())
             }

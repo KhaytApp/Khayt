@@ -1,1 +1,0 @@
-- **Mac: a slice stops, and says why, when the printer's settings are in OrcaSlicer 2.5's packed profiles.** Khayt cannot read those yet; slicing anyway would have used the slicer's default printer. Send to printer now says to slice the file in the slicer itself, and a customer's quote keeps the estimate it gives without a slicer. Same as the desktop.

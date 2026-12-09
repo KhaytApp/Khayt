@@ -130,13 +130,15 @@ enum Money {
         return held(f.string(from: value as NSNumber) ?? "\(value)")
     }
 
-    static func text(_ amount: Double, _ currency: String) -> String {
+    /// `digits`: the fraction digits, 2 unless the caller writes a currency's
+    /// own minor unit (a dinar's 3 fils, `CurrencyDigits.minor`).
+    static func text(_ amount: Double, _ currency: String, digits: Int = 2) -> String {
         let f = NumberFormatter()
         f.numberStyle = .decimal
-        f.locale = digits
-        f.minimumFractionDigits = 2
-        f.maximumFractionDigits = 2
-        let amount = unsignedZero(amount, decimals: 2)
+        f.locale = Self.digits
+        f.minimumFractionDigits = digits
+        f.maximumFractionDigits = digits
+        let amount = unsignedZero(amount, decimals: digits)
         let n = held(f.string(from: amount as NSNumber) ?? "\(amount)")
         return "\(n) \(mark(currency))"
     }

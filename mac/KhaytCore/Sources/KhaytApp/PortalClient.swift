@@ -61,7 +61,22 @@ enum PortalClient {
         var body: [String: JSONValue] = ["kind": .string(r.kind), "payload": r.payload]
         if !r.customerEmail.isEmpty { body["customerEmail"] = .string(r.customerEmail) }
         if let id = r.intakeId, !id.isEmpty { body["intakeId"] = .string(id) }
+        if let due = cleanDue(r.due) { body["due"] = due }
         return body
+    }
+
+    /// `lib/cloud-client.js cleanDue`: the `due` a publish may carry, or nil.
+    /// Anything else is dropped, never sent half-formed: a kind the cloud
+    /// knows, a whole count of minor units above 0 and at most 1e12 (ten
+    /// billion riyals: above is a fault), and a three-letter code.
+    static func cleanDue(_ due: JSONValue?) -> JSONValue? {
+        guard case .object(let d)? = due, case .string(let kind)? = d["kind"],
+              ["deposit", "balance", "total"].contains(kind),
+              case .number(let minor)? = d["minor"], minor.isFinite, minor == minor.rounded(),
+              minor > 0, minor <= 1e12,
+              case .string(let code)? = d["code"],
+              code.range(of: "^[A-Z]{3}\\z", options: .regularExpression) != nil else { return nil }
+        return .object(["kind": .string(kind), "minor": .number(minor), "code": .string(code)])
     }
 
     /// Publish a job's link for the first time — the same PUT a republish

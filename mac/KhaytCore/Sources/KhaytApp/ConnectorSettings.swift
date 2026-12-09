@@ -15,9 +15,17 @@ struct ConnectorSettings: View {
     /// The open-file panel is for a `.khaytplugin` (developer mode), not a signed file.
     @State private var importingDev = false
     @AppStorage(DevConnectors.modeKey) private var devMode = false
+    /// The hidden setting that shows the switch (`DevConnectors.revealKey`).
+    @AppStorage(DevConnectors.revealKey) private var revealDev = false
     @State private var result: String?
     @State private var keys: [String: [String: String]] = [:]
     @State private var removing: ConnectorRow?
+    /// The installed connector whose "What it sends" is open.
+    @State private var whatItSends: ConnectorRow?
+    /// Connectors this Mac has not confirmed (v1.1, gap 3), and the one whose
+    /// Confirm… is open.
+    @State private var unconfirmed: Set<String> = []
+    @State private var confirming: ConnectorRow?
     /// Settings being typed, per connector: key → text ("true"/"" for a box).
     @State private var drafts: [String: [String: String]] = [:]
     /// The update sheet, opened only from Review update.
@@ -40,8 +48,12 @@ struct ConnectorSettings: View {
                 if let result { Text(result).font(.callout).foregroundStyle(.secondary) }
                 Spacer()
             }
-            Toggle(shop.words.callIt("plg.dev_mode"), isOn: $devMode)
-            Text(shop.words.callIt("plg.dev_hint")).font(.caption).foregroundStyle(.secondary)
+            // Developers only (item 25): shown when the hidden setting is on,
+            // or while developer mode itself is on so it can be turned off.
+            if revealDev || devMode || DevConnectors.revealed() {
+                Toggle(shop.words.callIt("plg.dev_mode"), isOn: $devMode)
+                Text(shop.words.callIt("plg.dev_hint")).font(.caption).foregroundStyle(.secondary)
+            }
         }
         .disabled(!mayWrite)
         .fileImporter(isPresented: $importing,
@@ -75,6 +87,14 @@ struct ConnectorSettings: View {
                 }
             }
         }
+        .shopSheet(item: $confirming) { row in
+            if let entry = shop.anyConnectorEntry(row.id) {
+                ConnectorFirstSendSheet(shop: shop, entry: entry, name: row.name, send: nil)
+            }
+        }
+        .shopSheet(item: $whatItSends) { row in
+            ConnectorWhatItSendsSheet(shop: shop, entry: shop.anyConnectorEntry(row.id), name: row.name, id: row.id)
+        }
         .task(id: shop.settingsValue) { await reload() }
         .onChange(of: shop.devConnectorsRev) { Task { await reload() } }
         .onChange(of: devMode) { Task { await reload() } }
@@ -106,6 +126,31 @@ struct ConnectorSettings: View {
             if row.dev {
                 Label(shop.words.callIt("plg.dev_badge"), systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Khayt.attention)
+            }
+            // Not confirmed on this Mac yet (v1.1, Figma 283:221 E): nothing
+            // leaves it, events wait — and one press confirms.
+            if unconfirmed.contains(row.id), row.state == "on" {
+                HStack(spacing: 10) {
+                    Text(shop.words.callIt("plg.hold_row"))
+                        .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(shop.words.callIt("plg.hold_confirm")) { confirming = row }
+                        .controlSize(.small)
+                }
+                .padding(8)
+                .background(Khayt.recessed, in: RoundedRectangle(cornerRadius: 8))
+            }
+            // When it last sent from this Mac, and what it sends, read-only
+            // (v1.1, Figma 283:221 C/D).
+            HStack(spacing: 10) {
+                Text(Shop.lastSentText(shop.connectorLastSent(row.id), words: shop.words))
+                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Spacer()
+                if row.state != "invalid" {
+                    Button(shop.words.callIt("plg.what_it_sends")) { whatItSends = row }
+                        .controlSize(.small)
+                }
             }
             if let w = row.update.withdrawn {
                 Text(shop.words.callIt("plg.upd_revoked", ["v": .string(w.version)]) + (w.reason.isEmpty ? "" : " " + w.reason))
@@ -253,7 +298,15 @@ struct ConnectorSettings: View {
         return await shop.offerConnector(data, dev: dev)
     }
 
-    private func reload() async { rows = await shop.connectorRows() }
+    private func reload() async {
+        rows = await shop.connectorRows()
+        var waiting = Set<String>()
+        for row in rows {
+            guard let entry = shop.anyConnectorEntry(row.id), !(await shop.connectorConfirmed(entry)) else { continue }
+            waiting.insert(row.id)
+        }
+        unconfirmed = waiting
+    }
 }
 
 /// What a connector will send, and where, before it is installed: one row per
@@ -295,6 +348,7 @@ struct ConnectorConsentSheet: View {
             if let line = Self.updatesLine(offer, words: shop.words) {
                 Text(line).font(.callout).foregroundStyle(.secondary)
             }
+            ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
             Text(shop.words.callIt("plg.consent_lead")).font(.callout)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -376,7 +430,8 @@ struct ConnectorFailedEvents: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.event + " · " + item.orderId).font(.caption)
-                                Text(item.message.isEmpty ? shop.words.callIt("plg.failed_nomsg") : item.message)
+                                Text(item.message.isEmpty ? shop.words.callIt("plg.failed_nomsg")
+                                     : item.message == "not_confirmed" ? shop.words.callIt("plg.not_confirmed_failed") : item.message)
                                     .font(.caption).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -535,5 +590,47 @@ struct ConnectorUpdateLists: View {
             .foregroundStyle(Khayt.pending)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(Color.primary.opacity(0.06), in: Capsule())
+    }
+}
+
+
+/// "How Lamha handles what it receives: Privacy policy ↗ · Terms ↗" — the
+/// maker's own pages, above what a connector sends (v1.1, Figma 283:221 A).
+/// A manifest signed before the fields existed says its maker gave none,
+/// rather than being refused (Dev Hub, Dec 4). Links open in the browser.
+struct ConnectorPolicyLinks: View {
+    let shop: Shop
+    let name: String
+    let links: KhaytEngine.PolicyLinks?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let links, links.given {
+                Text(shop.words.callIt("plg.policy_lead", ["name": .string(name)]))
+                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    if let url = links.privacy.flatMap(Self.https) {
+                        Link(shop.words.callIt("plg.policy_privacy") + " \u{2197}", destination: url)
+                    }
+                    if let url = links.terms.flatMap(Self.https) {
+                        Link(shop.words.callIt("plg.policy_terms") + " \u{2197}", destination: url)
+                    }
+                }
+                .font(.callout.weight(.medium))
+            } else {
+                Text(shop.words.callIt("plg.policy_none"))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Khayt.recessed, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Only an https page is ever opened — the lib checked it, and this is
+    /// the second lock on the same door.
+    static func https(_ s: String) -> URL? {
+        guard let url = URL(string: s), url.scheme == "https", url.host != nil else { return nil }
+        return url
     }
 }

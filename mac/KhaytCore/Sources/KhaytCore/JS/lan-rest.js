@@ -52,7 +52,13 @@
   const QuotePage = () => req('KhaytLanQuotePage', './lan-quote-page.js');
   // Printed outside Khayt (Figma page 29, frame 6). Loaded lazily: a host
   // whose bundle does not carry it answers "not served" rather than failing.
+  const QcFailure = () => { try { return req('KhaytQcFailure', './qc-failure.js'); } catch (_) { return null; } };
+  const InvoiceDocument = () => { try { return req('KhaytInvoiceDocument', './invoice-document.js'); } catch (_) { return null; } };
   const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
+  const OrderPayment = () => { try { return req('KhaytOrderPayment', './order-payment.js'); } catch (_) { return null; } };
+  const OrderEdit = () => { try { return req('KhaytOrderEdit', './order-edit.js'); } catch (_) { return null; } };
+  const Shipment = () => { try { return req('KhaytShipment', './shipment.js'); } catch (_) { return null; } };
+  const Maintenance = () => { try { return req('KhaytMaintenance', './maintenance.js'); } catch (_) { return null; } };
 
   /** The shop's calendar day for a moment — never UTC's. */
   function localDay(ms) {
@@ -339,6 +345,124 @@
     };
   }
 
+  /**
+   * "Import once" (lib/import-once.js): a job a phone made before the H1 fix,
+   * created here as the owner approves it. AT A PRE-PRODUCTION STAGE — a quote
+   * stays a quote, anything else is `pending` — from an ALLOWLIST of its
+   * fields, priced by `newOrder` as `orderCreate` prices (the phone's figure
+   * as the override). Its real stage comes after, as an ordinary move, so the
+   * filament comes off once and a quote is numbered once. Never copied: what
+   * was paid (a payment the owner confirms), invoice and credit fields, the
+   * stock already deducted, gift cards, instalments.
+   *
+   * `raw` is the phone's record; its `id` is kept, so the phone finds the job
+   * under the key it handed over. A job already in the book is 409 `already`.
+   */
+  /**
+   * The part fields an imported job carries: what pricing and the deduction
+   * read (order-new, order-deduction, pricing). Never a part's status, cost,
+   * or the grams another spool already gave it (`additionalSpools`).
+   */
+  const IMPORT_PART_TEXT = ['id', 'name', 'filamentId', 'material', 'kind', 'notes', 'fileName', 'fileId'];
+  const IMPORT_PART_NUMBERS = ['qty', 'printWeight', 'supportWeight', 'printTime', 'agreedPrice'];
+
+  /** A phone's part as an import may write it, or null when it cannot be read. */
+  function importPart(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    const out = {};
+    for (const k of IMPORT_PART_TEXT) {
+      if (p[k] === undefined || p[k] === null) continue;
+      if (typeof p[k] !== 'string') return null;
+      const v = str(p[k], 500);
+      if (v) out[k] = v;
+    }
+    for (const k of IMPORT_PART_NUMBERS) {
+      if (p[k] === undefined || p[k] === null || p[k] === '') continue;
+      if (typeof p[k] !== 'number' || !Number.isFinite(p[k]) || p[k] < 0) return null;
+      out[k] = p[k];
+    }
+    if (Array.isArray(p.colours)) out.colours = deepCopy(p.colours.filter((c) => c && typeof c === 'object'));
+    if (Array.isArray(p.consumables)) out.consumables = deepCopy(p.consumables.filter((c) => c && typeof c === 'object'));
+    return out;
+  }
+
+  function orderImport(cur, raw, ctx) {
+    const p = cleanBody(raw) || {};
+    const id = wireId(p.id);
+    if (!id) return err(400, 'id is required');
+    if (list(cur, 'printLog').some((o) => o && o.id === id)) {
+      return { status: 409, body: { error: 'This job is already in the book.', code: 'already' } };
+    }
+    const project = str(p.project, 200);
+    if (!project) return err(400, 'project is required');
+    const asQuote = p.status === 'quote';
+    const settings = deepCopy((cur && cur.settings) || {});
+    const clients = list(cur, 'clients');
+    const clientIn = wireId(p.clientId);
+    const client = clientIn ? clients.find((c) => c && c.id === clientIn) : null;
+    const machineIn = wireId(p.machineId);
+    const machine = machineIn ? list(cur, 'machines').find((m) => m && m.id === machineIn) : null;
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+    // The parts, each through the part allowlist: one that cannot be read
+    // refuses the job (the owner sees why), never half of it.
+    const parts = [];
+    for (const raw0 of Array.isArray(p.parts) ? p.parts : []) {
+      const part = importPart(raw0);
+      if (!part) return { status: 400, body: { error: 'A part of this job cannot be read.', code: 'bad_part' } };
+      parts.push(part);
+    }
+    const N = OrderNew();
+    const E = OrderEdit();
+    if (!N || typeof N.newOrder !== 'function' || !E || typeof E.applyJobEdit !== 'function') {
+      return err(500, 'The order rules could not be loaded');
+    }
+    const order = N.newOrder({
+      parts: [],
+      project,
+      clientId: client ? client.id : null,
+      machineId: machine ? machine.id : null,
+      notes: str(p.notes, 2000) || '',
+      priceOverride: num(p.price),
+      discountPct: num(p.discountPct) || 0,
+      shippingCost: num(p.shippingCost) || 0,
+      asQuote,
+    }, { settings, orders: list(cur, 'printLog'), clients, now: nowOf(ctx), tokens: {} });
+    // Then the parts through the job sheet's own rule (applyJobEdit's parts
+    // step): the phone's price kept when it set one.
+    if (parts.length) {
+      const r = E.applyJobEdit(order, { parts }, { keepPrice: num(p.price) !== null, clients, settings,
+        now: nowOf(ctx), id: `${id}-import`, priceId: `${id}-import`, ids: [] });
+      if (!r.ok) return { status: 400, body: { error: 'The parts of this job were refused.', code: r.reason || 'bad_part' } };
+    }
+    order.id = id;
+    order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
+    order.machine = machine ? machine.name : null;
+    for (const k of ['internalNotes', 'invoiceNotes', 'deliveryAddress', 'material']) {
+      const v = str(p[k], 2000);
+      if (v) order[k] = v;
+    }
+    if (Array.isArray(p.tags)) {
+      const tags = [...new Set(p.tags.map((t) => str(t, 60)).filter(Boolean))].sort();
+      if (tags.length) order.tags = tags;
+    }
+    if (p.customData && typeof p.customData === 'object' && !Array.isArray(p.customData)) {
+      const cd = {};
+      for (const k of Object.keys(p.customData)) { const v = str(p.customData[k], 500); if (v) cd[k] = v; }
+      if (Object.keys(cd).length) order.customData = cd;
+    }
+    if (typeof p.priorityLevel === 'string' && ['normal', 'high', 'urgent'].includes(p.priorityLevel)) {
+      order.priorityLevel = p.priorityLevel;
+      order.priority = p.priorityLevel !== 'normal';
+    }
+    if (!asQuote && typeof p.dueDate === 'string' && p.dueDate.trim()) order.dueDate = p.dueDate.trim().slice(0, 32);
+    return {
+      status: 201,
+      body: { ok: true, order: { id: order.id, status: order.status, jobNumber: order.jobNumber } },
+      store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
+      emit: { channel: 'lan-order-created', payload: { order, settingsChanged: changedKeys((cur && cur.settings) || {}, settings) } },
+    };
+  }
+
   const ORDER_STATUSES = ['pending', 'printing', 'post', 'qc', 'completed', 'on_hold'];
 
   /**
@@ -374,6 +498,27 @@
     let effects = [];
     let settingsOut = null;
     if (status && status !== updated.status) {
+      // AN API TOKEN DOES NOT PRICE (#3154 review, Fable): a quote that leaves
+      // the quote column becomes an order and takes an invoice NUMBER below,
+      // and sending a job back to quote un-prices it. A phone needs
+      // `quote:write` (a manager) for either (lib/device-roles.js
+      // requiredScopeFor); a token's scopes are one per collection, and
+      // `orders:write` is not pricing. Refused as a scope no token can hold,
+      // like the manager routes' `orders:manage`. `ctx.viaToken` is set by the
+      // host for a request a token authorised, never by the body.
+      //
+      // "A quote" is every quote still waiting for its customer, not only the
+      // quote column: one held On hold with its quote attached and no yes
+      // recorded (lib/order-new.js awaitingApproval) moved on unnumbered and
+      // unaccepted (#3166 review). The customer's yes goes through
+      // `/approve` (orderApprove), which records it.
+      const NQ = OrderNew();
+      const waiting = NQ && typeof NQ.awaitingApproval === 'function'
+        ? NQ.awaitingApproval(updated)
+        : (updated.status === 'quote' || (updated.status === 'on_hold' && !!updated.hasQuote));
+      if (ctx && ctx.viaToken === true && (waiting || status === 'quote')) {
+        return { status: 403, body: { error: 'insufficient_scope', required: 'quotes:write' } };
+      }
       const S = OrderStatus();
       const ruleCtx = { now: nowOf(ctx), settings: (cur && cur.settings) || {}, orders: log, inventory: list(cur, 'inventory') };
       const g = S.gate(updated, status, ruleCtx);
@@ -390,6 +535,12 @@
           const n = N.allocateInvoiceNumber(settingsOut, new Date(nowOf(ctx)).getFullYear(), log);
           updated.invoiceNum = n;
           updated.invoiceNumber = n;
+          // Issued here: stamp the buyer and the kind (lib/invoice-document.js stampInvoiceParty).
+          const D = InvoiceDocument();
+          if (D && D.stampInvoiceParty) {
+            const client = updated.clientId ? list(cur, 'clients').find((c) => c && c.id === updated.clientId) : null;
+            D.stampInvoiceParty(updated, client, (cur && cur.settings) || {});
+          }
         }
       } else if (updated.status === 'quote' && (updated.invoiceNum || updated.invoiceNumber)) {
         const had = updated.invoiceNum || updated.invoiceNumber;
@@ -450,9 +601,26 @@
     if (result.error === 'expired') return err(410, 'Quote has expired');
     if (result.error === 'cannot_approve') return err(409, 'Quote cannot be approved in its current state');
     const approved = result.order;
+    // THE YES IS WHEN THE INVOICE IS NUMBERED (#3166 review): given here,
+    // inside the write and on the newest book, by the one rule every path
+    // uses (lib/order-new.js ensureInvoiceNumber: once, never a second number,
+    // nothing for a job that was never a quote). The desktop used to leave it
+    // to its window, so an approval with no window open stayed unnumbered;
+    // the Mac's own write (applyQuoteApproval) numbers it itself.
+    let settingsOut = null;
+    const N = OrderNew();
+    if (N && typeof N.ensureInvoiceNumber === 'function') {
+      const next = deepCopy((cur && cur.settings) || {});
+      const year = new Date(ctx && ctx.nowIso ? ctx.nowIso : nowOf(ctx)).getFullYear();
+      if (N.ensureInvoiceNumber(approved, next, year, probe.printLog, list(cur, 'clients')) != null) {
+        settingsOut = next;
+        probe.settings = next;
+      }
+    }
     return {
       status: 200,
-      body: { ok: true, order: { id: approved.id, status: approved.status, quoteAcceptedAt: approved.quoteAcceptedAt } },
+      body: { ok: true, order: { id: approved.id, status: approved.status, quoteAcceptedAt: approved.quoteAcceptedAt,
+        invoiceNumber: approved.invoiceNumber || approved.invoiceNum || null } },
       store: probe,
       order: approved,
       emit: {
@@ -460,6 +628,7 @@
         payload: {
           id: orderId, status: approved.status, clientApprovedAt: approved.clientApprovedAt,
           quoteAcceptedAt: approved.quoteAcceptedAt, quoteApproved: true,
+          settingsChanged: settingsOut ? changedKeys((cur && cur.settings) || {}, settingsOut) : {},
         },
       },
     };
@@ -620,7 +789,7 @@
       id: (ctx && ctx.id) || lanId('w', ctx),
       date: todayOf(ctx),
       material,
-      failureType: str(body.failureType, 60) || 'other',
+      failureType: QcFailure() && QcFailure().canonicalFailureType ? QcFailure().canonicalFailureType(str(body.failureType, 60)) : (str(body.failureType, 60) || 'other'),
       weight: pos(body.weight),
       cost: pos(body.cost),
       reason: str(body.reason),
@@ -892,19 +1061,288 @@
     return r;
   }
 
+  // ── THE MANAGER PHONE'S ROUTES (Dec 3, manager-routes-contract.md) ──────
+  //
+  // A phone without `book:write` cannot send its edits as whole records
+  // (/api/store/deltas is the owner's). Each edit it used to make in the book
+  // has a route here instead, gated by `lib/device-roles.js` and running the
+  // rule the owner's phone and the desk already run.
+
+  /** The effects a LAN caller's host runs: none of the desk's own (toasts, render, save). */
+  const forHost = (effects) => (effects || []).filter((e) => e && e.type
+    && e.type !== 'save' && e.type !== 'render' && !/^toast/.test(e.type));
+
+  /** Who did it, as the host verified it — never taken from the body. */
+  const actorOf = (ctx) => ({
+    device: (ctx && ctx.actor && typeof ctx.actor.device === 'string') ? ctx.actor.device.slice(0, 128) : null,
+    role: (ctx && ctx.actor && typeof ctx.actor.role === 'string') ? ctx.actor.role.slice(0, 16) : null,
+  });
+
+  const PAYMENT_AUDIT_MAX = 50;
+  const cents = (n) => Math.round(n * 100) / 100;
+
+  /**
+   * `POST /api/orders/:id/payment` — `{ totalPaid, method }`, `invoicing:write`.
+   *
+   * `totalPaid` is the order's NEW total received, as the phone's payment sheet
+   * sends it, and the rule is `KhaytOrderPayment.recordPayment`. Three limits
+   * the owner's own sheet does not have (Dev Hub, Dec 3):
+   *   - MORE money only. A total at or below what is already paid would be a
+   *     refund or a correction, which is the owner's (the credit route), so
+   *     it is `400 positive_only` and nothing changes.
+   *   - Not past what is due. A total above the order's cash due is
+   *     `409 over_balance` with the balance, never capped in silence.
+   *   - Who recorded it: `paymentAudit` on the order gains `{ at, device,
+   *     role, added, total, method }` from the host's verified actor.
+   */
+  function orderPayment(cur, orderId, raw, ctx) {
+    const body = cleanBody(raw) || {};
+    // THE AMOUNT ADDED, not a new total (#2941's read, D2). Two phones holding
+    // stale copies each sent the total THEY worked out (20 → 70, 20 → 90), and
+    // the second overwrote the first: 90 recorded where 140 was received. The
+    // money is added to what the LIVE book holds, inside the locked write. The
+    // old shape is refused outright, so it can never be read the old way.
+    if (Object.prototype.hasOwnProperty.call(body, 'totalPaid')) {
+      return { status: 400, body: { error: 'Send the amount received now, as amount; totalPaid is no longer read.', code: 'amount_required' } };
+    }
+    const added = Number(body.amount);
+    if (typeof body.amount !== 'number' || !Number.isFinite(added)) return err(400, 'amount must be a number');
+    if (!(cents(added) > 0)) {
+      return { status: 400, body: { error: 'A payment adds money. A refund is recorded by the owner.', code: 'positive_only' } };
+    }
+    const method = str(body.method, 40) || null;
+    const log = [...list(cur, 'printLog')];
+    const idx = log.findIndex((o) => o && o.id === orderId);
+    if (idx === -1) return err(404, 'Order not found');
+    const P = OrderPayment();
+    if (!P) return err(500, 'Payment rules are not loaded');
+    const settings = (cur && cur.settings) || {};
+    const before = log[idx];
+    if (before.voidedAt || before.creditedAt || before.status === 'cancelled') {
+      return { status: 409, body: { error: 'This job is cancelled or credited.', code: 'not_payable' } };
+    }
+    const paid = cents(Math.max(0, Number(before.paidAmount) || 0));
+    const total = cents(paid + added);
+    // With the customers (#3159 review): a customer-currency job at its own digits, its carry counted.
+    const clients = list(cur, 'clients');
+    const due = P.cashDue(before, { settings, clients, orders: log }).cash;
+    if (cents(total) > cents(due) + 0.005) {
+      return { status: 409, body: { error: 'More than is owed on this job.', code: 'over_balance', balance: cents(Math.max(0, due - paid)) } };
+    }
+    const updated = deepCopy(before);
+    const r = P.recordPayment(updated, { amount: cents(total), method, paidAt: todayOf(ctx) }, { settings, clients, today: todayOf(ctx), orders: log }) || {};
+    if (r.refused) {
+      return { status: 409, body: { error: 'A payment plan already recorded more than this.', code: r.refused, floor: r.floor } };
+    }
+    const who = actorOf(ctx);
+    const audit = Array.isArray(updated.paymentAudit) ? updated.paymentAudit.slice() : [];
+    // Its own id: what the host keys this payment's outward sends on.
+    const paymentId = lanId('pay', ctx);
+    audit.push({ id: paymentId, at: isoOf(ctx), device: who.device, role: who.role, added: cents(added), total, method });
+    updated.paymentAudit = audit.slice(-PAYMENT_AUDIT_MAX);
+    log[idx] = updated;
+    const changed = {};
+    for (const k of Object.keys(updated)) if (JSON.stringify(updated[k]) !== JSON.stringify(before[k])) changed[k] = updated[k];
+    return {
+      status: 200,
+      body: { ok: true, paymentId, order: { id: updated.id, paidAmount: updated.paidAmount, paymentStatus: updated.paymentStatus } },
+      store: { ...cur, printLog: log },
+      emit: { channel: 'lan-order-updated', payload: { id: orderId, paymentId, status: updated.status, machineId: updated.machineId, machine: updated.machine, changed, removed: [], effects: forHost(r.effects) } },
+    };
+  }
+
+  /**
+   * One job, changed on a copy by `change(copy)` and written back. `change`
+   * returns `{ refuse }` (an error reply), `{ same: true }` (nothing to
+   * write: 200 and no store), or `{ effects }`.
+   */
+  function rewriteJob(cur, orderId, change, reply) {
+    const log = [...list(cur, 'printLog')];
+    const idx = log.findIndex((o) => o && o.id === orderId);
+    if (idx === -1) return err(404, 'Order not found');
+    const before = log[idx];
+    const updated = deepCopy(before);
+    const r = change(updated) || {};
+    if (r.refuse) return r.refuse;
+    if (r.same) return { status: 200, body: { ok: true, unchanged: true, order: reply(before) } };
+    const changed = {};
+    for (const k of Object.keys(updated)) if (JSON.stringify(updated[k]) !== JSON.stringify(before[k])) changed[k] = updated[k];
+    log[idx] = updated;
+    return {
+      status: 200,
+      body: { ok: true, order: reply(updated) },
+      store: { ...cur, printLog: log },
+      emit: { channel: 'lan-order-updated', payload: { id: orderId, status: updated.status, machineId: updated.machineId, machine: updated.machine, changed, removed: [], effects: forHost(r.effects) } },
+    };
+  }
+  const refused = (status, code, error, extra) => ({ refuse: { status, body: Object.assign({ error, code }, extra || {}) } });
+
+  /** `POST /api/orders/:id/shipped` — `KhaytOrderStatus.markShipped`, `orders:write`. */
+  function orderShipped(cur, orderId, ctx) {
+    return rewriteJob(cur, orderId, (o) => {
+      // Already in the post: no second stamp, no second history line, and so
+      // no second "shipped" sent outward (#2941's read, D3) — the owner path's
+      // first-ship edge (`Shop.shippedDeliveries`).
+      if (o.shippedAt && o.status === 'completed' && !o.deliveredAt) return { same: true };
+      const r = OrderStatus().markShipped(o, { now: nowOf(ctx) });
+      if (!r.ok) return refused(409, (r.block && r.block.code) || 'not_shippable', 'This job cannot be marked shipped.');
+      // The edge into shipped owes `order_shipped` (the desk's Ship dialog,
+      // the Mac's `shippedDeliveries`); every host reads it from here.
+      return { effects: (r.effects || []).concat([{ type: 'webhook', event: 'order_shipped' }]) };
+    }, (o) => ({ id: o.id, status: o.status, shippedAt: o.shippedAt || null }));
+  }
+
+  /**
+   * `POST /api/orders/:id/ship` — `{ carrier, service?, tracking }`,
+   * `KhaytShipment.create`, `orders:write`. Only a finished job not yet
+   * delivered, as the phone's own sheet checks.
+   */
+  function orderShip(cur, orderId, raw, ctx) {
+    const body = cleanBody(raw) || {};
+    const carrier = str(body.carrier, 40);
+    const tracking = str(body.tracking, 120);
+    if (!carrier) return err(400, 'carrier is required');
+    if (!tracking) return err(400, 'tracking is required');
+    const service = str(body.service, 80) || null;
+    const Ship = Shipment();
+    if (!Ship) return err(500, 'Shipping rules are not loaded');
+    return rewriteJob(cur, orderId, (o) => {
+      if (o.status !== 'completed' || o.deliveredAt) return refused(409, 'not_shippable', 'Only a finished job that has not been delivered can be shipped.');
+      const firstParcel = !o.shippedAt;
+      Ship.create(o, { carrier, service, trackingNumber: tracking, source: 'manual' }, isoOf(ctx));
+      // `order_shipped` only on the edge into shipped: a tracking number added
+      // to a parcel already out is not a second parcel. The customer's page
+      // shows the carrier, so it is republished either way.
+      const effects = [{ type: 'portal_republish' }];
+      if (firstParcel) effects.unshift({ type: 'webhook', event: 'order_shipped' });
+      return { effects };
+    }, (o) => ({ id: o.id, carrier: o.carrier, trackingNumber: o.trackingNumber, shippedAt: o.shippedAt || null }));
+  }
+
+  /**
+   * `POST /api/orders/:id/shared` — the quote was sent to the customer,
+   * `quote:write`. The first share is kept: a second is no change.
+   */
+  function orderQuoteShared(cur, orderId, ctx) {
+    return rewriteJob(cur, orderId, (o) => {
+      if (o.status !== 'quote') return refused(409, 'not_a_quote', 'Only a quote can be marked shared.');
+      if (o.quoteSharedAt) return { same: true };
+      o.quoteSharedAt = isoOf(ctx);
+      return { effects: [] };
+    }, (o) => ({ id: o.id, quoteSharedAt: o.quoteSharedAt || null }));
+  }
+
+  /**
+   * `POST /api/machines/care/:taskId/done` and `/defer` — a printer care
+   * task, `machines:control` (an operator does the care). The rules are
+   * `KhaytMaintenance.markDone` / `deferTask` at the machine's hours as the
+   * book counts them (`hoursMeter` over the whole print log, which the
+   * computer holds). Done also logs the service: `{ id, machineId, date,
+   * note, cost: 0 }`, newest first, as the Mac's own button does.
+   */
+  function careTask(cur, taskId, action, ctx) {
+    const M = Maintenance();
+    if (!M) return err(500, 'Care rules are not loaded');
+    const tasks = [...list(cur, 'machMaintTasks')];
+    const i = tasks.findIndex((t) => t && String(t.id) === String(taskId));
+    if (i === -1) return err(404, 'Care task not found');
+    const task = deepCopy(tasks[i]);
+    const machineId = task.machineId == null ? '' : String(task.machineId);
+    const hours = M.hoursMeter(list(cur, 'printLog'), machineId);
+    const nowIso = isoOf(ctx);
+    const patch = action === 'done' ? M.markDone(task, hours, nowIso) : M.deferTask(task, hours, nowIso);
+    Object.assign(task, patch || {});
+    tasks[i] = task;
+    const next = { ...cur, machMaintTasks: tasks };
+    let entry = null;
+    if (action === 'done') {
+      entry = {
+        id: `MAINT-${nowOf(ctx).toString(36)}${String((ctx && ctx.rand) || '000').slice(0, 3).toUpperCase()}`,
+        machineId, date: todayOf(ctx), cost: 0, note: str(task.name, 200),
+      };
+      next.machMaintLog = [entry, ...list(cur, 'machMaintLog')];
+    }
+    return {
+      status: 200,
+      body: { ok: true, task: { id: task.id, machineId }, logged: entry ? entry.id : null },
+      store: next,
+      emit: { channel: 'lan-book-updated', payload: { collections: entry ? ['machMaintTasks', 'machMaintLog'] : ['machMaintTasks'] } },
+    };
+  }
+
+  /**
+   * `POST /api/suppliers` — `{ name, vatNumber }`, `expense:write`: the seller
+   * a receipt named, as the phone's expense sheet adds it. A VAT number the
+   * book already holds is `409 already`: two rows for one seller would split
+   * its purchases.
+   */
+  function supplierCreate(cur, raw, ctx) {
+    const body = cleanBody(raw) || {};
+    const vat = String(body.vatNumber == null ? '' : body.vatNumber).replace(/\D/g, '').slice(0, 20);
+    const name = str(body.name, 200);
+    if (!name && !vat) return err(400, 'name or vatNumber is required');
+    const rows = list(cur, 'suppliers');
+    if (vat && rows.some((s) => s && s.vat === vat)) {
+      return { status: 409, body: { error: 'A supplier with this VAT number is already in the book.', code: 'already' } };
+    }
+    const record = {
+      id: lanId('sup', ctx), name: name || vat, vat, category: 'other', phone: '', website: '', notes: '',
+      priceList: [], leadDays: null, purchases: [],
+    };
+    return {
+      status: 201,
+      body: { ok: true, supplier: { id: record.id, name: record.name, vat } },
+      store: { ...cur, suppliers: [...rows, record] },
+      emit: { channel: 'lan-book-updated', payload: { collections: ['suppliers'] } },
+    };
+  }
+
+  /**
+   * `POST /api/waiting-list/:id/take` — a request becomes a job, `orders:write`
+   * and `clients:write`. ONE write: the job (`orderCreate`, the phone's own
+   * draft: project, client, material, the estimate as its price) and the
+   * request leaving the list for `waitingListHistory` as `converted` — the
+   * desktop's `promoteWaitingItem`. A request already gone is `409 already`,
+   * so two phones taking it make one job.
+   */
+  function waitingTake(cur, itemId, ctx) {
+    const entries = list(cur, 'waitingList');
+    const item = entries.find((w) => w && w.id === itemId);
+    if (!item) return { status: 409, body: { error: 'This request has already been taken or declined.', code: 'already' } };
+    const project = str(item.project || item.title || item.description, 200);
+    if (!project) return err(400, 'The request has no project to make a job of.');
+    const est = Number(item.estValue);
+    const made = orderCreate(cur, {
+      project, client: item.clientName || '', material: item.material || '',
+      price: Number.isFinite(est) && est > 0 ? est : null,
+    }, ctx);
+    if (!made.store) return made;
+    const at = isoOf(ctx);
+    const converted = { ...item, status: 'converted', convertedAt: at };
+    delete converted.rev;
+    const store = {
+      ...made.store,
+      waitingList: entries.filter((w) => !(w && w.id === itemId)),
+      waitingListHistory: [...list(cur, 'waitingListHistory'), converted],
+    };
+    made.emit.payload.waiting = { id: itemId, entry: converted, converted: true };
+    return { status: 201, body: Object.assign({}, made.body, { waitingId: itemId }), store, emit: made.emit };
+  }
+
   /** Every collection a rule here reads or writes. */
   const BOOK_KEYS = ['printLog', 'waitingList', 'waitingListHistory', 'settings', 'machines',
-    'clients', 'inventory', 'wasteLog'];
+    'clients', 'inventory', 'wasteLog', 'machMaintTasks', 'machMaintLog', 'suppliers'];
 
   const api = {
     BOOK_KEYS,
     LAN_SPOOL_FIELDS, LAN_SPOOL_READ_FIELDS, pickLanSpoolFields, pickLanSpoolRead,
     ORDER_STATUSES, WAITING_STATUSES,
     ordersList, machinesList, inventoryList, waitingList, clientsList, orderQuoteUrl, quotePart,
-    orderCreate, orderPatch, orderApprove,
+    orderCreate, orderImport, orderPatch, orderApprove,
     inventoryCreate, inventoryPatch, inventoryDelete,
     waitingListPatch, wasteCreate, machineBedClear,
     historyTarget, historyBody, printedOutside,
+    orderPayment, orderShipped, orderShip, orderQuoteShared, careTask, supplierCreate, waitingTake,
     normalizePrinterEvent, printerEvent,
     localDay,
   };

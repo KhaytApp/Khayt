@@ -7,6 +7,12 @@
   <title>Khayt</title>
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- features css: renderer/css/*.css, alphabetical (renderer/css/README.md) -->
+  <link rel="stylesheet" href="css/connect-help.css" />
+  <link rel="stylesheet" href="css/inventory-list.css" />
+  <link rel="stylesheet" href="css/overpaid.css" />
+  <link rel="stylesheet" href="css/quote-form-materials.css" />
+  <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
   <link rel="stylesheet" href="themes/workbench/tokens.css" />
@@ -234,6 +240,8 @@
 
     <!-- ===================== DASHBOARD ===================== -->
     <section id="dashboard-tab" class="tab-content active" role="tabpanel" aria-labelledby="tabbtn-dashboard-tab" aria-hidden="false" tabindex="0">
+      <!-- Payment reminders due (renderer/operations-extras.js renderRemindersDue; Figma 221:151). -->
+      <div id="remindersDue"></div>
       <div id="dashboardContent"></div>
     </section>
 
@@ -668,6 +676,8 @@
       <!-- Next up: the dispatcher's proposals (lib/auto-dispatch.js) -->
       <div id="nextUpPanel" class="card next-up" hidden></div>
       <!-- Machine Queues -->
+      <!-- The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) -->
+      <div id="machineBand" class="card machine-band" hidden></div>
       <details id="machineQueuesWrap" class="queue-machines">
         <summary class="queue-machines-summary"><span data-i18n="queue.machines_toggle">Machines</span></summary>
         <div id="machineQueuesContainer" class="mb-6"></div>
@@ -841,6 +851,7 @@
             <option value="unpaid" data-i18n="pay.unpaid">Unpaid</option>
             <option value="partial" data-i18n="pay.partial">Partial</option>
             <option value="paid" data-i18n="pay.paid">Paid</option>
+            <option value="after_void" data-i18n="log.paid_after_void">Paid after void</option>
           </select>
           <select id="logRangeFilter" class="toolbar-select">
             <option value="all" data-i18n="an.range.all">All time</option>
@@ -1220,14 +1231,19 @@
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
             <h3 class="card-head" style="margin:0;flex:1;"><span class="swatch"></span><span data-i18n="inv.stock">Stock List</span></h3>
             <button type="button" class="btn small ghost" id="btnLotRecall" data-i18n="inv.lot_recall_open">Lot recall</button>
-            <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" style="max-width:200px;" data-i18n-placeholder="inv.search_ph">
+            <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" style="max-width:280px;" data-i18n-placeholder="inv.search_ph">
+            <span id="invSearchCount" class="inv-search-count" aria-live="polite"></span>
+            <select id="invSort" class="toolbar-select" aria-label="Sort" data-i18n-aria="inv.sort_label"></select>
           </div>
+          <!-- Bulk actions while any spool is ticked (renderer/inventory-list-ui.js; Figma 213:151). -->
+          <div id="invBulkBar" class="inv-bulk" hidden></div>
           <!-- Inventory valuation summary -->
           <div id="invValuationSummary" style="display:none; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--text-muted); padding:8px 12px; background:var(--surface-2); border-radius:var(--radius); margin-bottom:12px;"></div>
           <div class="table-wrap">
             <table id="inventoryTable">
               <thead>
                 <tr>
+                  <th class="inv-check"><input type="checkbox" id="invSelectAll"></th>
                   <th data-i18n="inv.material">Material</th>
                   <th data-i18n="inv.cost">Cost</th>
                   <th data-i18n="inv.weight">Weight</th>
@@ -1300,6 +1316,8 @@
              this screen to do is add a client; the other six are occasional. -->
         <div class="row gap8 wrap khayt-clients-actions">
           <input type="search" id="clientSearch" aria-label="Search clients" data-i18n-aria="a11y.search_clients" class="toolbar-search" data-i18n-placeholder="cl.search_ph">
+          <!-- Owes money (renderer/clients.js; Figma 221:151). Its words and count are drawn by renderClients. -->
+          <button type="button" class="chip" id="clientOwesChip" aria-pressed="false">Owes money</button>
           <button class="btn primary small" id="btnAddClient"><span data-khayt-icon="plus"></span> <span data-i18n="cl.add">Add Client</span></button>
           <details class="ovf">
             <summary class="btn ghost small icon" role="button" aria-label="More client actions" data-i18n-title="common.more" title="More actions"><span data-khayt-icon="more" data-icon-size="16"></span></summary>
@@ -1315,10 +1333,17 @@
         </div>
       </div>
       <div class="card" id="clientsTableWrap" style="margin-top: 12px;">
+        <!-- Ticked customers: Tag… and Clear (renderer/clients.js renderClientBulkBar). -->
+        <div id="clientBulkBar" class="cl-bulk-bar" hidden>
+          <span data-cl-bulk-count></span>
+          <button type="button" class="btn small" id="btnClientTag" data-i18n="cl.tag_btn">Tag…</button>
+          <button type="button" class="btn small ghost" id="btnClientSelClear" data-i18n="cl.sel_clear">Clear</button>
+        </div>
         <div class="table-wrap">
           <table id="clientsTable">
             <thead>
               <tr>
+                <th class="cl-sel"><input type="checkbox" id="clientSelectAll" aria-label="Select all shown" data-i18n-aria="cl.select_all"></th>
                 <th data-i18n="cl.name" data-sort="name" style="cursor:pointer;user-select:none;">Name</th>
                 <th data-i18n="cl.phone">Phone</th>
                 <th data-i18n="cl.orders" data-sort="orders" style="cursor:pointer;user-select:none;">Orders</th>
@@ -2532,6 +2557,8 @@
              Both save themselves as they are switched, like the Mac; the pane's Save
              is not theirs. Figma 7Iqw0GcrLLRW7CLDEhTa1P, page 160:151. -->
         <div class="card settings-card" id="quoteFormEmbedSection"></div>
+        <!-- Materials on your quote form (renderer/quote-form-materials.js; page 160:151 frame F). -->
+        <div class="card settings-card" id="quoteFormMaterialsSection"></div>
         <div class="card settings-card" id="customerRecordsSection"></div>
 
         <div class="card settings-card pro-only">
@@ -2842,9 +2869,14 @@
         <label for="wizMachine"><span data-i18n="wiz.first_machine">Your first printer (optional)</span>
           <input id="wizMachine" type="text" data-i18n-placeholder="wiz.first_machine_ph" placeholder="e.g. Bambu P1S" class="form-control">
         </label>
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;">
-          <input type="checkbox" id="wizEnableZatca" style="width:auto;margin:0;" checked>
-          <span data-i18n="onboard.zatca">ZATCA e-invoicing fields on invoices</span>
+        <!-- Asked, not assumed (Dec 3 review, item 10): Saudi shops only, unticked. Ticked turns on VAT
+             at 15% and ZATCA invoices together (renderer/app-boot.js). -->
+        <label id="wizVatRow" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:10px;">
+          <input type="checkbox" id="wizEnableZatca" style="width:auto;margin:3px 0 0;">
+          <span>
+            <span data-i18n="wiz.vat_registered">My shop is VAT-registered in Saudi Arabia</span>
+            <span style="display:block;font-size:12px;color:var(--text-muted);font-weight:400;margin-top:4px;" data-i18n="wiz.vat_registered_desc">Invoices then show 15% VAT and the ZATCA QR code. Leave it unticked if you aren’t registered; you can change it in Settings.</span>
+          </span>
         </label>
         <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:14px;">
           <input type="checkbox" id="wizEnableOnline" style="width:auto;margin:3px 0 0;">
@@ -2903,6 +2935,7 @@
 <script src="icons.js"></script>
 <script src="../lib/store.js"></script>
 <script src="../lib/store-validate.js"></script>
+<script src="../lib/book-summary.js"></script>
 <script src="../lib/store-secret-paths.js"></script>
 <script src="format.js"></script>
 <script src="util.js"></script>
@@ -3049,6 +3082,7 @@
 <script src="../lib/printer-relocate.js"></script>
 <script src="../lib/privacy.js"></script>
 <script src="../lib/assembly.js"></script>
+<script src="../lib/quote-sheet-line.js"></script>
 <script src="../lib/send-retry.js"></script>
 <script src="../lib/webhook-bus.js"></script>
 <script src="../lib/lan-owed.js"></script>
@@ -3094,6 +3128,8 @@
 <script src="../lib/inventory-units.js"></script>
 <script src="../lib/material-cost.js"></script>
 <script src="../lib/order-deduction.js"></script>
+<script src="../lib/machine-band.js"></script>
+<script src="machine-band-view.js"></script>
 <script src="../lib/lan-auth.js"></script>
 <!-- Which jobs a filament lot went into (spool history, Lot recall). -->
 <script src="../lib/lot-trace.js"></script>
@@ -3104,6 +3140,9 @@
      above it, which decides which spools are low. -->
 <script src="../lib/low-stock-alert.js"></script>
 <script src="../lib/order-payment.js"></script>
+<script src="../lib/journal-rows.js"></script>
+<!-- The Hijri (Umm al-Qura) date an invoice prints; app-helpers.js hijriDate reads it. -->
+<script src="../lib/hijri-date.js"></script>
 <script src="../lib/bnpl-confirm.js"></script>
 <script src="../lib/bnpl-requests.js"></script>
 <script src="../lib/order-edit.js"></script>
@@ -3209,7 +3248,9 @@
 <script src="../lib/print-date.js"></script>
 <script src="../lib/invoice-document.js"></script>
 <script src="build.js"></script>
+<script src="../lib/inventory-list.js"></script>
 <script src="inventory.js"></script>
+<script src="inventory-list-ui.js"></script>
 <script src="machines.js"></script>
 <script src="address-editor.js"></script>
 <script src="clients.js"></script>
@@ -3235,6 +3276,9 @@
 <!-- Library Ranges and printer-fit chips: ports of the Mac rules (LibraryQuery.Ranges, ModelReadiness, LibraryFitChips). -->
 <script src="../lib/library-ranges.js"></script>
 <script src="../lib/library-fit-chips.js"></script>
+<script src="../lib/print-history.js"></script>
+<script src="../lib/search-text.js"></script>
+<script src="../lib/library-saved-searches.js"></script>
 <!-- Send to printer, checked first (Figma 129, S1): the findings, the file-type rule they use, and the dialog. -->
 <script src="../lib/printer-upload.js"></script>
 <script src="../lib/send-checks.js"></script>
@@ -3248,6 +3292,7 @@
 <script src="../lib/zip-read.js"></script>
 <script src="../lib/mf-mesh.js"></script>
 <script src="../lib/thumbnail-extract.js"></script>
+<script src="../lib/print-fact-lines.js"></script>
 <script src="printfiles.js"></script>
 <script src="colorstudio.js"></script>
 <script src="color-planner.js"></script>
@@ -3267,6 +3312,7 @@
 <script src="invoicing.js"></script>
 <script src="app-exports.js"></script>
 <script src="logs.js"></script>
+<script src="connect-help.js"></script>
 <script src="phone-pairing.js"></script>
 <script src="settings.js"></script>
 <script src="ops-locations.js"></script>
@@ -3285,7 +3331,12 @@
 <script src="quote-pay-link.js"></script>
 <!-- Quote form for your store + customer records (after webstore-order.js and order-money.js, which customer-records.js reads as it loads). -->
 <script src="../lib/quote-form-embed.js"></script>
+<script src="../lib/quote-form-intake.js"></script>
 <script src="quote-form-embed.js"></script>
+<script src="../lib/public-quote.js"></script>
+<script src="../lib/quote-sheet.js"></script>
+<script src="quote-form-materials.js"></script>
+<script src="quote-form-auto-import.js"></script>
 <script src="../lib/customer-records.js"></script>
 <script src="../lib/customer-records-send.js"></script>
 <script src="customer-records.js"></script>

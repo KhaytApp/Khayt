@@ -42,13 +42,16 @@ struct LibraryFilterBar: View {
     let shown: Int
     let of: Int?
     @Binding var open: LibraryFilterMenu?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+            // One above the other at the accessibility text sizes: side by
+            // side split "Colou/r" (a11y audit, Dec 1 2026).
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
                 button(.colour)
                 button(.type)
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
             if !filter.isEmpty { applied }
         }
@@ -58,7 +61,7 @@ struct LibraryFilterBar: View {
         let n = menu.picks(filter).count
         return Button { open = menu } label: {
             HStack(spacing: 6) {
-                Text(menu.title).font(.khayt(14, .semibold, relativeTo: .subheadline)).foregroundStyle(KhaytDesign.ink)
+                Text(menu.title).font(.khayt(14, .semibold, relativeTo: .subheadline)).foregroundStyle(KhaytDesign.ink).fixedSize()
                 if n > 0 {
                     Text(n.formatted(.number.locale(L10n.locale)))
                         .font(.khaytMono(13, .semibold, relativeTo: .subheadline)).foregroundStyle(KhaytDesign.attention)

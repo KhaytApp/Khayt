@@ -1,1 +1,0 @@
-- **Mac: phones talk to the Mac over fewer connections.** The Mac's LAN server closed the connection after every answer, so a phone opened a new one for each request. An ordinary request now keeps it open for the next (up to five seconds idle, a hundred requests); uploads and refused requests still close after their answer.

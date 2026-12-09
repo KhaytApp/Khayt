@@ -147,11 +147,27 @@ actor BookReader {
     /// rev, so a newer upstream copy still wins and a deleted record stays
     /// deleted, but nothing only this phone holds is thrown away. The cost is
     /// re-sending records upstream already has, which it skips.
-    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws {
+    ///
+    /// Returns which of this phone's unsent edits (`collection/id`) upstream's
+    /// copy outranked and does not carry (`notKeptKeys`): the fold keeps upstream's copy, so those
+    /// edits are gone from the phone, and the caller says so.
+    /// A pull brought ANOTHER shop's book (its `settings.bookId` differs)
+    /// while this phone still holds edits of its own shop's: they are never
+    /// folded into it, and never sent to it (sync audit P1b).
+    struct OtherShopEdits: Error {}
+
+    nonisolated static func bookId(_ store: [String: JSONValue]) -> String? {
+        guard case .object(let s)? = store["settings"], case .string(let id)? = s["bookId"], !id.isEmpty else { return nil }
+        return id
+    }
+
+    @discardableResult
+    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Set<String> {
         guard book.exists else {
             try book.replace(with: upstream, scope: scope)
-            return
+            return []
         }
+        try await healSyncNotes()
         let baseline: [String: JSONValue]
         switch book.readBaseline() {
         case .held(let held): baseline = held
@@ -163,22 +179,139 @@ actor BookReader {
         // otherwise be missing from `merged`, and gone. See `CompanionBook.swap`.
         for _ in 1...3 {
             let local = try book.read()
+            let held = try ImportHold.read(book)
             var merged = upstream
             let outbox = try await Self.outbox(engine(), local: local, server: baseline)
+            if let mine = Self.bookId(local), let theirs = Self.bookId(upstream), mine != theirs,
+               !outbox.isEmpty || !ImportHold.heldKeys(held).isEmpty {
+                throw OtherShopEdits()
+            }
             if !outbox.isEmpty {
                 merged = try await engine().foldDeltas(base: upstream, deltas: [outbox.wire]).store
             }
+            // An edit handed to the owner stays as this phone has it, whatever
+            // the Mac's copy now says, until the owner's decision clears it.
+            merged = ImportHold.keep(merged, local: local, held: held)
+            // An unsent edit the fold kept over a DIFFERENT incoming copy at
+            // the same rev stays pending (sync audit P1a).
+            merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
-            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
-            if try book.swap(from: local, to: merged) {
-                book.writeBaseRevs(revs)
+            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+            // With no baseline every record looks edited: only the records
+            // this phone noted as edited are counted (#2914 N1).
+            let only = Self.countable(baseline: baseline, held: try book.baseRevs())
+            let lost: Set<String> = only?.isEmpty == true ? []
+                : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
+            // A handover while the engine folded changes what must be kept:
+            // measured again from the start (Fable review #4).
+            guard try ImportHold.read(book) == held else { continue }
+            // The notes and the baseline FIRST, then the book (sync audit
+            // P2-4), kill-safe: put back if the swap does not land, and at the
+            // next sync if the process dies between (`swapWithBaseline`).
+            if try book.swapWithBaseline(from: local, to: merged, baseline: upstream, notes: revs) {
                 book.writeScope(scope)
-                try book.replaceBaseline(with: upstream)
-                return
+                return lost
             }
         }
         throw CompanionBook.Failure.busy
+    }
+
+    /// An unsent edit of this phone's, against an incoming copy that changed
+    /// too (sync audit P1a, rule agreed with the desktop lane, Dec 6).
+    ///
+    /// The fold settles an equal rev by its tie-break, and may keep the phone's
+    /// copy. Then the baseline moves up to the incoming rev, `changesToSend`
+    /// (a rev above the baseline's) no longer sees the edit, and it sits here
+    /// unsent and unsaid, while the Mac's change (a payment) is not shown;
+    /// worse, a later edit noted from that rev would pass the Mac's stale check
+    /// and replace the payment. The phone is never the authority: its copy
+    /// takes the rev just above the incoming one, so it stays pending, and its
+    /// base-rev note stays at the rev it was made from (`baseRevs(of:)`, from
+    /// the old baseline). Sent, the Mac refuses it stale and the phone names
+    /// the loss; through the cloud it is withheld or named
+    /// (`CloudSync.staleEdits`). The rev is outside the fingerprint.
+    nonisolated static func keepConflicts(_ merged: [String: JSONValue], upstream: [String: JSONValue],
+                                          local: [String: JSONValue], edited: Set<String>) -> [String: JSONValue] {
+        var out = merged
+        for key in edited.sorted() {
+            guard var mine = ImportHold.row(out, key), let theirs = ImportHold.row(upstream, key),
+                  mine == ImportHold.row(local, key),
+                  ImportOnce.fingerprint(mine) != ImportOnce.fingerprint(theirs),
+                  case .number(let up)? = theirs["rev"], let (collection, _) = Self.split(key) else { continue }
+            var rev = 0.0
+            if case .number(let r)? = mine["rev"] { rev = r }
+            guard rev <= up else { continue }
+            mine["rev"] = .number(up + 1)
+            out = ImportHold.overlay(out, from: [collection: .array([.object(mine)])], keys: [key])
+        }
+        return out
+    }
+
+    nonisolated static func split(_ key: String) -> (String, String)? {
+        guard let slash = key.firstIndex(of: "/") else { return nil }
+        return (String(key[..<slash]), String(key[key.index(after: slash)...]))
+    }
+
+    /// Edits in `outbox` that did not survive a fold onto upstream's copy:
+    /// `result` is the book the fold made, so whichever side won is in it.
+    ///
+    /// The rev alone cannot tell (audit Dec 2, #2914 D2): the Mac skips a
+    /// record it holds at an EQUAL rev, which is also what a resend looks like
+    /// after a lost reply, or the absent-baseline resend, or the next send
+    /// after a partial skip — the edit is there. So only the fields this
+    /// phone changed (against the baseline; every field for a record the
+    /// baseline lacks) are compared, `rev` and `updatedAt` aside.
+    ///
+    /// Not kept (#2914 N1): an edit whose fields the result does not hold;
+    /// an edit to a record the result no longer has (deleted upstream); a
+    /// delete here whose record the result still has (edited upstream later,
+    /// so it came back). `only`, when given, limits the count to those
+    /// `collection/id` keys: with no baseline, the records this phone is
+    /// known to have edited (`CompanionBook.baseRevs`).
+    nonisolated static func notKept(_ outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
+                                    result: [String: JSONValue], only: Set<String>? = nil) -> Int {
+        notKeptKeys(outbox, baseline: baseline, result: result, only: only).count
+    }
+
+    /// `notKept`, as the `collection/id` of each edit not kept, so a loss
+    /// already said for a record is not said again by a second comparison
+    /// (#2933 follow-up).
+    nonisolated static func notKeptKeys(_ outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
+                                        result: [String: JSONValue], only: Set<String>? = nil) -> Set<String> {
+        func row(_ store: [String: JSONValue], _ collection: String, _ id: String) -> [String: JSONValue]? {
+            guard case .array(let rows)? = store[collection] else { return nil }
+            for case .object(let o) in rows where o["id"] == .string(id) { return o }
+            return nil
+        }
+        let stamps: Set<String> = ["rev", "updatedAt"]
+        var lost: Set<String> = []
+        for case .object(let d) in outbox.deltas {
+            guard case .string(let collection)? = d["collection"], case .object(let sent)? = d["record"],
+                  case .string(let id)? = sent["id"] else { continue }
+            let key = collection + "/" + id
+            if let only, !only.contains(key) { continue }
+            guard let kept = row(result, collection, id) else { lost.insert(key); continue }
+            let before = row(baseline, collection, id) ?? [:]
+            let changed = sent.keys.filter { !stamps.contains($0) && sent[$0] != before[$0] }
+                + before.keys.filter { !stamps.contains($0) && sent[$0] == nil }
+            if changed.contains(where: { sent[$0] != kept[$0] }) { lost.insert(key) }
+        }
+        for case .object(let t) in outbox.tombstones {
+            guard case .string(let collection)? = t["collection"], case .string(let id)? = t["id"] else { continue }
+            let key = collection + "/" + id
+            if let only, !only.contains(key) { continue }
+            if row(result, collection, id) != nil { lost.insert(key) }
+        }
+        return lost
+    }
+
+    /// Which edits `notKept` may count: all of them against a baseline; with
+    /// none, only the records this phone noted a base rev for (it edited
+    /// them), since every record would otherwise look edited. Nil = all; an
+    /// empty set = none known.
+    nonisolated static func countable(baseline: [String: JSONValue], held: [String: Double]) -> Set<String>? {
+        baseline.isEmpty ? Set(held.keys) : nil
     }
 
     /// The jobs behind Home's Owed figure, most owed first: the same jobs
@@ -199,7 +332,7 @@ actor BookReader {
             return o
         }
         let owedBy = try await engine.owedByOrder(open.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies, orders: orders)
         func text(_ v: JSONValue?) -> String {
             if case .string(let s)? = v { return s }
             return ""
@@ -277,7 +410,8 @@ actor BookReader {
         }
         let canOwe = theirs.filter { !["quote", "cancelled"].contains(text($0["status"])) }
         let owedBy = try await engine.owedByOrder(canOwe.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies,
+                                                  orders: rows("printLog"))
         let finished: Set<String> = ["completed", "delivered", "shipped", "cancelled"]
         func job(_ o: [String: JSONValue]) -> CustomerSummary.Job {
             let jid = text(o["id"])
@@ -369,7 +503,8 @@ actor BookReader {
             if case .object(let o) = $0 { return PaymentTerms.owesAtAll(o) }
             return false
         }
-        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies)
+        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies,
+                                                  orders: orders)
         let owing = owedBy.values.filter { $0 > 0.005 }
 
         // How far back the book reaches: from the SCOPE, not from the oldest
@@ -568,6 +703,55 @@ actor BookReader {
     ///
     /// Returns nil when there is no baseline: a phone that has never been given
     /// the book has not changed anything, and has nothing to say.
+    /// Before any sync reads the notes or the baseline (Dev Hub review of
+    /// #3089): a pull a kill cut short is settled, and a corrupt notes file
+    /// is put right with every pending edit judged stale, never sent as fresh
+    /// (`CompanionBook.replaceCorruptBaseRevs`). Returns how many edits were
+    /// handed to the Mac to check, nil when the notes were fine.
+    @discardableResult
+    func healSyncNotes(now: Date = Date()) async throws -> Int? {
+        // No book: nothing to settle or put right (and the gate would refuse).
+        guard book.exists else { return nil }
+        try book.settleInterruptedSwap()
+        guard book.baseRevsState == .corrupt else { return nil }
+        let baseline: [String: JSONValue]
+        switch book.readBaseline() {
+        case .held(let held): baseline = held
+        case .unreadable: throw CompanionBook.Failure.baselineUnreadable
+        case .absent: baseline = [:]
+        }
+        // Every pending edit goes to the owner (import once, item 12): held
+        // from this moment, never sent as fresh and never folded over, and
+        // the owner applies or declines each on the Mac, whose plan checks
+        // each base. Not dropped: one broken sidecar file is no reason to
+        // lose the shop's work (Dev Hub review of #3089). The base each
+        // request names is the baseline's rev, the last copy this phone saw
+        // of the Mac's; the true one is what was lost.
+        let mine = try book.read(), held = try ImportHold.read(book)
+        let local = ImportHold.sendable(mine, baseline: baseline, held: held)
+        let outbox = try await Self.outbox(engine(), local: local, server: baseline)
+        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: [:])
+        let bodies = ImportHold.requests(outbox: outbox, baseRevs: revs, local: local, measuredAt: now,
+                                         newId: { UUID().uuidString.lowercased() })
+        var keys: Set<String> = []
+        if !bodies.isEmpty {
+            // The Mac this book came from: where the owner decides.
+            let mac = UserDefaults.standard.string(forKey: "khayt.bookMacIdentity").flatMap { $0.isEmpty ? nil : $0 }
+            var all = held.filter { !$0.isReleased }
+            for body in bodies {
+                guard case .string(let id)? = body["requestId"] else { continue }
+                let request = ImportHold.Request(requestId: id, body: .object(body), macIdentityKey: mac, sentAt: now,
+                                                 accepted: false, decision: nil, clearedHere: false)
+                keys.formUnion(request.keys)
+                all.append(request)
+            }
+            // Held FIRST: a kill before the notes are replaced heals again,
+            // and finds these already held.
+            try ImportHold.write(all, to: book)
+        }
+        return try book.replaceCorruptBaseRevs(with: revs, handedOver: keys.count, now: now)
+    }
+
     func pendingChanges() async throws -> KhaytEngine.Outbox? {
         try await pendingSnapshot()?.outbox
     }
@@ -575,13 +759,22 @@ actor BookReader {
     /// The outbox AND the book it was measured from. A sender hands `book`
     /// to `CompanionBook.markSynced` once upstream has taken the outbox, so
     /// anything written here while the send was in flight stays pending.
-    func pendingSnapshot() async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
-                                             baseRevs: [String: Double])? {
+    /// `withholding`: keys held out of this send only (an expense the Mac
+    /// could not judge yet), measured at the baseline like a held one.
+    func pendingSnapshot(withholding: Set<String> = []) async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
+                                                                         baseRevs: [String: Double])? {
+        try await healSyncNotes()
         guard let baseline = book.baseline() else { return nil }
-        let local = try book.read()
+        // Held for the owner (item 12): measured as the baseline has them, so
+        // they are never sent and `markSynced` never moves past them.
+        let mine = try book.read(), held = try ImportHold.read(book)
+        let local = ImportHold.overlay(ImportHold.sendable(mine, baseline: baseline, held: held), from: baseline, keys: withholding)
         let outbox = try await Self.outbox(engine(), local: local, server: baseline)
-        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
-        book.writeBaseRevs(revs)
+        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+        // A held key's note is kept: it is not sent, but it is still this
+        // phone's edit, made from that rev.
+        try book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: try book.baseRevs(),
+                                                   frozen: ImportHold.frozen(mine, held: held).union(withholding)))
         return (outbox, local, revs)
     }
 
@@ -591,13 +784,135 @@ actor BookReader {
     /// baseline does not hold: this phone created it. Only records still in
     /// the outbox are kept, so a note for an edit upstream outranked or that
     /// went another way does not linger.
+    /// The Mac refused a send as STALE (409, `lib/sync.js staleDeltas`): these
+    /// records changed there since this phone's base. Each takes the Mac's
+    /// copy as it came down (`upstream`, just adopted), or leaves the phone
+    /// when the Mac no longer has it, so this phone's edit to it is dropped,
+    /// never re-sent over the Mac's change. No field is merged: a record is
+    /// whole, and a money field derived from another (a void's `paidAtVoid`)
+    /// would be wrong on the Mac's copy. Returns the records an edit was
+    /// really dropped from, with what the person would call them, so the
+    /// loss is said by name. Only keys with a held or baseline rev are taken:
+    /// a record this phone created is never stale, and never dropped here.
+    struct Dropped: Equatable, Sendable {
+        let key: String
+        let name: String
+        let deleted: Bool
+    }
+
+    /// The book as it was before the pull that came first: what this phone
+    /// had edited, and the base it was edited from. The pull's own fold may
+    /// already have taken the Mac's copy of a record; its edit is named too.
+    struct BeforePull: Sendable {
+        let local: [String: JSONValue]
+        let baseline: [String: JSONValue]
+        let held: [String: Double]
+    }
+
+    func beforePull() throws -> BeforePull {
+        BeforePull(local: try book.read(), baseline: book.baseline() ?? [:], held: try book.baseRevs())
+    }
+
+    /// `stale` is what the Mac named: each `collection/id`, and whether the
+    /// Mac no longer has it (its `rev` null). Only keys this phone SENT in the
+    /// refused batch are taken (`sent`): a name the phone never sent drops or
+    /// names nothing. Absence from the pull is NOT absence from the Mac: the
+    /// pull is the scope's working set (open jobs, the newest finished), so a
+    /// job the Mac changed and finished may be left out of it while still
+    /// there. Only `gone` says the Mac deleted it.
+    func takeUpstream(_ stale: [String: Bool], sent: Set<String>, from upstream: [String: JSONValue],
+                      before: BeforePull) throws -> [Dropped] {
+        let held = before.held, baseline = before.baseline
+        let keys = Set(stale.keys).intersection(sent)
+        for _ in 1...3 {
+            let local = try book.read()
+            var next = local
+            var dropped: [Dropped] = []
+            var resolved: Set<String> = []
+            for key in keys.sorted() {
+                guard let slash = key.firstIndex(of: "/") else { continue }
+                let collection = String(key[..<slash]), id = String(key[key.index(after: slash)...])
+                func row(_ store: [String: JSONValue]) -> [String: JSONValue]? {
+                    guard case .array(let rows)? = store[collection] else { return nil }
+                    for case .object(let r) in rows where r["id"] == .string(id) { return r }
+                    return nil
+                }
+                // Created here, never on the Mac: not this phone's edit OF a Mac record.
+                guard held[key] != nil || row(baseline) != nil else { continue }
+                let gone = stale[key] ?? false
+                let mine = row(before.local), now = row(local), pulled = row(upstream)
+                resolved.insert(key)
+                // On the Mac, newer, but outside what the pull brought: this
+                // phone's edit or delete of it is dropped all the same, and the
+                // record leaves the phone (it is outside the working set; the
+                // baseline does not hold it either, so leaving is not a delete).
+                let outOfScope = pulled == nil && !gone
+                // What this phone had is what the Mac has: no edit was lost.
+                if !outOfScope, mine.map(JSONValue.object) == pulled.map(JSONValue.object) { continue }
+                if now.map(JSONValue.object) != pulled.map(JSONValue.object) {
+                    guard case .array(var rows) = next[collection] ?? .array([]) else { continue }
+                    let at = rows.firstIndex { if case .object(let r) = $0 { return r["id"] == .string(id) }; return false }
+                    switch (at, pulled) {
+                    case (let at?, let theirs?): rows[at] = .object(theirs)
+                    case (let at?, nil): rows.remove(at: at)
+                    case (nil, let theirs?): rows.append(.object(theirs))
+                    case (nil, nil): break
+                    }
+                    next[collection] = .array(rows)
+                }
+                // A delete of it waiting here goes too, unless the Mac deleted
+                // it as well: the Mac's copy stands (a stale delete is a stale
+                // edit, review Dec 4; out of the pull is not deleted, #3013).
+                if !gone, case .array(let stones)? = next["tombstones"] {
+                    next["tombstones"] = .array(stones.filter {
+                        guard case .object(let t) = $0 else { return true }
+                        return !(t["collection"] == .string(collection) && t["id"] == .string(id))
+                    })
+                }
+                dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? pulled ?? row(baseline), id: id),
+                                       deleted: gone))
+            }
+            let unchanged = next == local
+            if try unchanged || book.swap(from: local, to: next) {
+                // From the revs AS THE PULL LEFT THEM, not the snapshot: the
+                // pull noted every other edit's base, and only the records
+                // resolved here lose theirs (their copy is the Mac's now, so a
+                // later edit is based on the Mac's rev). Review Dec 4, #3014;
+                // a key not resolved keeps its base (#3013 review).
+                var revs = try book.baseRevs()
+                for key in resolved { revs[key] = nil }
+                try book.writeBaseRevs(revs)
+                return dropped
+            }
+        }
+        throw CompanionBook.Failure.busy
+    }
+
+    /// What a person calls a record: a job by its project and customer, a
+    /// customer by name, anything else by its name or id.
+    nonisolated static func recordName(_ collection: String, _ record: [String: JSONValue]?, id: String) -> String {
+        func text(_ k: String) -> String? {
+            if case .string(let s)? = record?[k] { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t }
+            return nil
+        }
+        let named: [String?]
+        switch collection {
+        case "printLog": named = [text("project") ?? text("title"), text("client")]
+        case "clients": named = [text("name")]
+        // An expense has no name: what it was for, and its day.
+        case "expenses": named = [text("note") ?? text("category"), text("date")]
+        default: named = [text("name") ?? text("title") ?? text("material")]
+        }
+        let parts = named.compactMap { $0 }.map { String($0.prefix(60)) }
+        return parts.isEmpty ? id : parts.joined(separator: " · ")
+    }
+
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
-        for case .object(let d) in outbox.deltas {
-            guard case .string(let collection)? = d["collection"], case .object(let r)? = d["record"],
-                  case .string(let id)? = r["id"] else { continue }
-            let key = collection + "/" + id
+        for key in sentKeys(of: outbox).sorted() {
+            guard let slash = key.firstIndex(of: "/") else { continue }
+            let collection = String(key[..<slash]), id = String(key[key.index(after: slash)...])
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
             for case .object(let row) in rows where row["id"] == .string(id) {
@@ -606,6 +921,21 @@ actor BookReader {
             }
         }
         return out
+    }
+
+    /// Every `collection/id` an outbox carries: an edit's record, and a
+    /// delete's tombstone — both judged against the base they were made from
+    /// (the Mac checks tombstones too).
+    nonisolated static func sentKeys(of outbox: KhaytEngine.Outbox) -> Set<String> {
+        let edited: [(String, String)] = outbox.deltas.compactMap {
+            guard case .object(let d) = $0, case .string(let c)? = d["collection"], case .object(let r)? = d["record"],
+                  case .string(let id)? = r["id"] else { return nil }
+            return (c, id)
+        } + outbox.tombstones.compactMap {
+            guard case .object(let t) = $0, case .string(let c)? = t["collection"], case .string(let id)? = t["id"] else { return nil }
+            return (c, id)
+        }
+        return Set(edited.map { $0.0 + "/" + $0.1 })
     }
 
     /// The outbox with `baseRev` on each delta of a record this phone edited
@@ -620,7 +950,13 @@ actor BookReader {
             d["baseRev"] = .number(rev)
             return .object(d)
         }
-        return KhaytEngine.Outbox(deltas: deltas, tombstones: outbox.tombstones,
+        let tombstones: [JSONValue] = outbox.tombstones.map { stone in
+            guard case .object(var t) = stone, case .string(let collection)? = t["collection"],
+                  case .string(let id)? = t["id"], let rev = baseRevs[collection + "/" + id] else { return stone }
+            t["baseRev"] = .number(rev)
+            return .object(t)
+        }
+        return KhaytEngine.Outbox(deltas: deltas, tombstones: tombstones,
                                   cursor: outbox.cursor, settingsDiffer: outbox.settingsDiffer)
     }
 
@@ -690,7 +1026,16 @@ actor BookReader {
         return HeldWindow(sent: held.sent, available: available)
     }
 
-    func inventory() throws -> [InventorySpool] { try decode("inventory") }
+    /// Each spool with the shop's low-stock threshold beside it, so "low"
+    /// is the shared rule's (`InventorySpool.isLowStock`).
+    func inventory() throws -> [InventorySpool] {
+        let store = try book.read()
+        var spools: [InventorySpool] = try decode("inventory", from: store)
+        if case .object(let s)? = store["settings"], let t = ReorderRules.unitNum(s["lowStockThreshold"]) {
+            for i in spools.indices { spools[i].shopLowThreshold = t }
+        }
+        return spools
+    }
     /// The shop's clients, each under the name the shop actually calls them.
     ///
     /// The store holds `nameEn`, `nameAr`, `nameTr` — whatever the shop writes
