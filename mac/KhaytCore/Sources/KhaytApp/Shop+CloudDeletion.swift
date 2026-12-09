@@ -43,6 +43,8 @@ extension Shop {
     /// Owner-only (0600): the export is unencrypted and holds buyers' email addresses. A file that
     /// cannot be made private is not left behind readable by every account on this Mac.
     nonisolated static func writePrivately(_ data: Data, to url: URL) throws {
+        // lock: system — writes the cloud's export to the file the person just picked in a save panel;
+        // never the book, and Khayt Cloud itself decides what this sign-in may export
         try data.write(to: url, options: [.atomic])
         do { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
         catch { try? FileManager.default.removeItem(at: url); throw error }
