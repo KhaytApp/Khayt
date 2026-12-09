@@ -1708,7 +1708,9 @@ extension Shop {
     func clearPayment(_ id: Order.ID) async {
         let wrote = await writeToOneOrder(id, named: words.callIt("mac.clear_payment"), as: .person("invoicing", "edit")) { order, engine, root in
             // The book: a kept excess that was carried to another job is never deleted (#3097 review).
-            let out = try await engine.clearPayment(order: order, orders: Self.rows(root, "printLog"))
+            // Today: kept money cleared is a reversal dated today, never a removal (#3171).
+            let out = try await engine.clearPayment(order: order, orders: Self.rows(root, "printLog"),
+                                                    today: Self.localDay())
             // A voided or credited invoice (#2981 read): what was paid there
             // is owed back, so clearing it would erase that debt.
             if out.refused == "voided" {

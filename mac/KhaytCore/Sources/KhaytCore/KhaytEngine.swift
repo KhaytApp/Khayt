@@ -8057,17 +8057,22 @@ public actor KhaytEngine {
             var P = globalThis.KhaytOrderPayment;
             var before = base(P.paidBeforeVoidOf(o));
             var pavRefunds = pav && Array.isArray(pav.refunds) ? pav.refunds : [];
-            // Money received ABOVE the bill (`overpaid`, #3055): its receipts as
-            // the lib counts them (one per key) and its refunds, in the same
-            // order CashFlow.overpaidReceipts walks them.
-            var opIn = P.overpaidReceipts(o);
+            // Money received ABOVE the bill (`overpaid`, #3055): its receipts at
+            // what each FIRST received (`overpaidReceiptsGross`, #3171: a
+            // correction lowers `amount` and is dated apart), one per key, its
+            // dated reversals, and its refunds, in the same order
+            // CashFlow.overpaidReceiptsGross / overpaidReversals walk them.
+            var opIn = typeof P.overpaidReceiptsGross === 'function' ? P.overpaidReceiptsGross(o) : P.overpaidReceipts(o);
+            var opRev = typeof P.overpaidReversals === 'function' ? P.overpaidReversals(o) : [];
             var opOut = o && o.overpaid && Array.isArray(o.overpaid.refunds) ? o.overpaid.refunds : [];
-            // Row: [net, gross, k receipts, before, refunds, overpaid in,
-            //       receipts…, refunds…, overpaid receipts…, overpaid refunds…]
-            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before, pavRefunds.length, opIn.length];
+            // Row: [net, gross, k receipts, before, refunds, overpaid in, overpaid reversals,
+            //       receipts…, refunds…, overpaid receipts…, overpaid reversals…, overpaid refunds…]
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before, pavRefunds.length, opIn.length,
+                       opRev.length];
             receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
             pavRefunds.forEach(function (rf) { out.push(base(rf && rf.amount)); });
             opIn.forEach(function (rc) { out.push(base(rc && rc.amount)); });
+            opRev.forEach(function (rv) { out.push(base(rv && rv.amount)); });
             opOut.forEach(function (rf) { out.push(base(rf && rf.amount)); });
             return out;
           });
@@ -8075,16 +8080,19 @@ public actor KhaytEngine {
         """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [[Double]].self)
 
         // The row's four lists, by the counts at its head (see above).
-        func slices(_ row: [Double]) -> (receipts: [Double], refunds: [Double], opIn: [Double], opOut: [Double]) {
+        func slices(_ row: [Double]) -> (receipts: [Double], refunds: [Double], opIn: [Double], opRev: [Double],
+                                         opOut: [Double]) {
             let k = row.count > 2 ? Int(row[2]) : 0
             let r = row.count > 4 ? Int(row[4]) : 0
             let j = row.count > 5 ? Int(row[5]) : 0
-            let rest = Array(row.dropFirst(6))
+            let v = row.count > 6 ? Int(row[6]) : 0
+            let rest = Array(row.dropFirst(7))
             let receipts = Array(rest.prefix(k))
             let refunds = Array(rest.dropFirst(k).prefix(r))
             let opIn = Array(rest.dropFirst(k + r).prefix(j))
-            let opOut = Array(rest.dropFirst(k + r + j))
-            return (receipts, refunds, opIn, opOut)
+            let opRev = Array(rest.dropFirst(k + r + j).prefix(v))
+            let opOut = Array(rest.dropFirst(k + r + j + v))
+            return (receipts, refunds, opIn, opRev, opOut)
         }
         let cut = money.map(slices)
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
@@ -8093,6 +8101,7 @@ public actor KhaytEngine {
                                                refundsOut: cut.map(\.refunds),
                                                beforeIn: money.map { $0.count > 3 ? $0[3] : 0 },
                                                overpaidIn: cut.map(\.opIn),
+                                               overpaidReversed: cut.map(\.opRev),
                                                overpaidOut: cut.map(\.opOut),
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
@@ -17530,12 +17539,20 @@ public actor KhaytEngine {
     /// that, so without it (`nil`, never an empty array, which would read as "no
     /// carries") the shared rule refuses (`owed_back_moved`) rather than delete
     /// money another job is paid with.
-    public func clearPayment(order: JSONValue, orders: [JSONValue]? = nil) throws -> PaymentRecorded {
-        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.clearPayment(o,"
-                        + " Array.isArray(ARG1) ? { orders: ARG1 } : {});"
+    ///
+    /// `today`, the shop's local day (#3171): the sheet's kept money is no
+    /// longer removed but reversed ON THAT DAY (`order.overpaid.reversals`,
+    /// the receipt kept with `amount` lowered and `gross` what it received),
+    /// so a month already exported never changes. Nil leaves the rule to
+    /// read the device's own day, as before.
+    public func clearPayment(order: JSONValue, orders: [JSONValue]? = nil, today: String? = nil) throws -> PaymentRecorded {
+        try runtime.call2("(function(){var o = ARG0, c = Array.isArray(ARG1) ? { orders: ARG1 } : {};"
+                        + " if (typeof ARG2 === 'string' && ARG2) c.today = ARG2;"
+                        + " var r = KhaytOrderPayment.clearPayment(o, c);"
                         + " return { order: o, effects: r.effects.map(function(e){ return e.type; }),"
                         + " webhookEffects: [], refused: r.refused || null };})()",
-                          [order, orders.map { JSONValue.array($0) } ?? JSONValue.null], as: PaymentRecorded.self)
+                          [order, orders.map { JSONValue.array($0) } ?? JSONValue.null, today.map { .string($0) } ?? .null],
+                          as: PaymentRecorded.self)
     }
 
     // MARK: - Money paid after a void (#2960, Figma 220:151)

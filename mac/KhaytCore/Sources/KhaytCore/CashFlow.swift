@@ -86,6 +86,47 @@ public enum CashFlow {
         return out
     }
 
+    /// `KhaytOrderPayment.overpaidReceiptsGross` (#3171): each receipt at what
+    /// it FIRST received — `gross` when a correction lowered its `amount`, else
+    /// the amount — one per key, in the order written. A receipt cleared to 0
+    /// still counts here: the money did come in, on its day; its reversal is
+    /// the money that went back, on the correction's day.
+    public static func overpaidReceiptsGross(_ o: [String: JSONValue]) -> [[String: JSONValue]] {
+        guard case .object(let op)? = o["overpaid"], case .array(let list)? = op["receipts"] else { return [] }
+        var out: [[String: JSONValue]] = [], seen = Set<String>()
+        for case .object(var r) in list {
+            let gross: Double = {
+                if case .number(let g)? = r["gross"], g.isFinite { return g }
+                return num(r["amount"])
+            }()
+            guard gross > 0 else { continue }
+            let key: String = { switch r["key"] { case .none, .null?: return ""; default: return JSSemantics.text(r["key"]) } }()
+            if !key.isEmpty, seen.contains(key) { continue }
+            if !key.isEmpty { seen.insert(key) }
+            r["amount"] = .number((gross * 1000).rounded() / 1000)
+            out.append(r)
+        }
+        return out
+    }
+
+    /// `KhaytOrderPayment.overpaidReversals` (#3171): the dated corrections of
+    /// kept money (`cleared`, `taken_back`, `shrunk`), one per key, in the
+    /// order written. Anything else, or nothing to reverse, is not one.
+    public static func overpaidReversals(_ o: [String: JSONValue]) -> [[String: JSONValue]] {
+        guard case .object(let op)? = o["overpaid"], case .array(let list)? = op["reversals"] else { return [] }
+        var out: [[String: JSONValue]] = [], seen = Set<String>()
+        for case .object(let r) in list {
+            guard num(r["amount"]) > 0 else { continue }
+            let why = JSSemantics.text(r["why"])
+            guard why == "cleared" || why == "taken_back" || why == "shrunk" else { continue }
+            let key: String = { switch r["key"] { case .none, .null?: return ""; default: return JSSemantics.text(r["key"]) } }()
+            if !key.isEmpty, seen.contains(key) { continue }
+            if !key.isEmpty { seen.insert(key) }
+            out.append(r)
+        }
+        return out
+    }
+
     /// The `YYYY-MM` a stored date falls in — the first seven UTF-16 units of
     /// it, and nothing at all if it is shorter than that. No clock and no
     /// parsing, so a timezone cannot move a month.
@@ -130,6 +171,7 @@ public enum CashFlow {
                               refundsOut: [[Double]]? = nil,
                               beforeIn: [Double]? = nil,
                               overpaidIn: [[Double]]? = nil,
+                              overpaidReversed: [[Double]]? = nil,
                               overpaidOut: [[Double]]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
@@ -186,7 +228,27 @@ public enum CashFlow {
             // in, owed back, on each receipt's day (one per key); each refund of
             // it is money out on its day. Not in paidAmount, so the main loop
             // never counts it. lib/cash-flow.js, exactly.
-            for (k, rc) in overpaidReceipts(o).enumerated() {
+            //
+            // EACH CORRECTION IN ITS OWN MONTH (#3171): a receipt is counted at
+            // what it first received (`gross`), and each reversal of it on the
+            // day it was made — `cleared` and `taken_back` were money that went
+            // back, money out; `shrunk` now pays the raised price, which
+            // paidAmount below already counts, so it comes off that month's
+            // collected. A month already shown never changes.
+            for (k, rv) in overpaidReversals(o).enumerated() {
+                let base = given(overpaidReversed, index, k) ?? num(rv["amount"])
+                guard base > 0 else { continue }
+                if JSSemantics.text(rv["why"]) == "shrunk" {
+                    guard JSSemantics.truthy(rv["at"]) else { undated -= base; continue }
+                    let month = monthOf(rv["at"])
+                    if collected[month] != nil { collected[month]! -= base }
+                } else {
+                    guard JSSemantics.truthy(rv["at"]) else { undatedOut += base; continue }
+                    let month = monthOf(rv["at"])
+                    if paidOut[month] != nil { paidOut[month]! += base }
+                }
+            }
+            for (k, rc) in overpaidReceiptsGross(o).enumerated() {
                 let base = given(overpaidIn, index, k) ?? num(rc["amount"])
                 guard base > 0 else { continue }
                 guard JSSemantics.truthy(rc["at"]) else { undated += base; continue }

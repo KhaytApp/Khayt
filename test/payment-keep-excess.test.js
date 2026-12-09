@@ -76,9 +76,10 @@ test('the words: the sub-line no longer promises a refund nothing could record, 
 
 test('the Mac passes the book to Clear payment, and says why it is refused', () => {
   const engine = read('mac/KhaytCore/Sources/KhaytCore/KhaytEngine.swift');
-  assert.match(engine, /public func clearPayment\(order: JSONValue, orders: \[JSONValue\]\? = nil\)/);
+  // `today` since the #3171 follow-up: the correction's day is the shop's own (Self.localDay()).
+  assert.match(engine, /public func clearPayment\(order: JSONValue, orders: \[JSONValue\]\? = nil, today: String\? = nil\)/);
   assert.match(engine, /Array\.isArray\(ARG1\) \? \{ orders: ARG1 \} : \{\}/, 'no book is NOT an empty book');
   const money = read('mac/KhaytCore/Sources/KhaytApp/Shop+Money.swift');
-  assert.match(money, /engine\.clearPayment\(order: order, orders: Self\.rows\(root, "printLog"\)\)/);
+  assert.match(money, /engine\.clearPayment\(order: order, orders: Self\.rows\(root, "printLog"\),\s*today: Self\.localDay\(\)\)/);
   assert.match(money, /if out\.refused == "owed_back_moved" \{\s*throw MoveRefused\(sentence: self\.words\.callIt\("pay\.clear_owed_back_moved"\)\)/);
 });
