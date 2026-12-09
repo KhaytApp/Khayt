@@ -14,13 +14,26 @@ struct MachineCameraPage: View {
     @State private var at: Date?
     @State private var showingLive = false
 
+    /// The camera box's tallest on the page: 60% of the screen.
+    static var maxFrameHeight: CGFloat {
+        let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 844
+        return (screen * 0.6).rounded()
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // The frame's own ratio, whole (Figma 413:3 · A, B): never a
                 // fixed box it is cropped or turned out of. Tap: larger, live.
                 Button { showingLive = true } label: {
+                    // At most ~60% of the screen tall (Dev Hub on #3202, as the
+                    // Mac caps its card): a 90°-turned frame is narrower,
+                    // centred, with bars at the sides, and the page never
+                    // scrolls for it. The live view has the whole screen.
                     CameraFrameView(image: frame, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV)
+                        .frame(maxHeight: Self.maxFrameHeight)
+                        .frame(maxWidth: .infinity)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(KhaytDesign.sunk))
                         .overlay { if frame == nil, problem == nil { ProgressView() } }
                 }
                 .buttonStyle(.plain)
