@@ -22,6 +22,10 @@ public enum OrderFiguresRule {
     /// whole call failed. It still does, so a caller's `try?` behaves exactly as before.
     public struct NotAList: Error, Equatable { public let id: String }
 
+    /// A figure that is not a finite number (a price of "Infinity"): the engine's bridge could not carry
+    /// it back, so the old call failed, and this one fails the same way (#3182 review 4).
+    public struct NonFinite: Error, Equatable { public let id: String }
+
     // MARK: - JavaScript's numbers
 
     /// `+v || 0`.
@@ -47,7 +51,22 @@ public enum OrderFiguresRule {
         if case .object(let o)? = v { return o[k] }
         return nil
     }
-    static func isString(_ v: JSONValue?, _ s: String) -> Bool { v == .string(s) }
+    static func isString(_ v: JSONValue?, _ s: String) -> Bool {
+        if case .string(let x)? = v { return x.utf16.elementsEqual(s.utf16) }
+        return false
+    }
+    /// JavaScript's `===` on JSON values: text by UTF-16 code unit (never canonical equivalence: é and
+    /// e + U+0301 are two different ids, #3182 review 1), numbers and booleans by value, null to null, and
+    /// a list or an object never equal to anything read from elsewhere (=== compares identity).
+    static func same(_ a: JSONValue?, _ b: JSONValue?) -> Bool {
+        switch (a, b) {
+        case (.string(let x)?, .string(let y)?): return x.utf16.elementsEqual(y.utf16)
+        case (.number(let x)?, .number(let y)?): return x == y
+        case (.bool(let x)?, .bool(let y)?): return x == y
+        case (.null?, .null?), (nil, nil): return true
+        default: return false
+        }
+    }
 
     // MARK: - lib/tax.js
 
@@ -162,7 +181,7 @@ public enum OrderFiguresRule {
         if truthy(code) { return code! }
         let clientId = field(o, "clientId")
         guard truthy(clientId) else { return shopCurrency(c) }
-        let client = c.clients.first { truthy($0) && field($0, "id") == clientId }
+        let client = c.clients.first { truthy($0) && same(field($0, "id"), clientId) }
         let cur = field(client, "currency")
         return truthy(cur) ? cur! : shopCurrency(c)
     }
@@ -268,13 +287,13 @@ public enum OrderFiguresRule {
         let amount = milli(num(field(carry, "amount")))
         guard let orders = c.orders else { return 0 }
         let jobId = field(carry, "jobId")
-        guard let old = orders.first(where: { truthy($0) && field($0, "id") == jobId }) else { return 0 }
+        guard let old = orders.first(where: { truthy($0) && same(field($0, "id"), jobId) }) else { return 0 }
         if !(truthy(field(old, "voidedAt")) || truthy(field(old, "creditedAt"))) && !isString(field(carry, "sourceKind"), "overpaid") {
             return 0
         }
         let cur = field(carry, "currency")
         let oc = orderCurrency(old, c), nc = orderCurrency(job, c)
-        if !truthy(cur) || !truthy(oc) || !truthy(nc) || oc != cur || nc != cur { return 0 }
+        if !truthy(cur) || !truthy(oc) || !truthy(nc) || !same(oc, cur) || !same(nc, cur) { return 0 }
         let counts = min(amount, try roomForCarry(job, c, id: id))
         return counts + 0.0005 < amount ? milli(counts) : amount
     }
@@ -309,6 +328,10 @@ public enum OrderFiguresRule {
         for o in rows {
             guard truthy(o), truthy(field(o, "id")) else { continue }
             let id = JSSemantics.text(field(o, "id"))
+            // `out['__proto__'] = …` sets the object's prototype in JavaScript, not a key: that job had no
+            // figures. (Two ids that differ only by Unicode normalisation are two keys in JavaScript and one
+            // in a Swift dictionary; the result type cannot hold both, so the later wins, as for an equal id.)
+            if id == "__proto__" { continue }
             let own = profileForOrder(o, settings)
             let price = num(field(o, "price"))
             let split = computeTax(price, own)
@@ -317,10 +340,14 @@ public enum OrderFiguresRule {
             let owed = try owedRaw(o, c, id: id)
             let due = try dueRaw(o, c, id: id)
             let fx = num(field(o, "fxRate"))
-            out[id] = KhaytEngine.OrderFigures(
+            let figures = KhaytEngine.OrderFigures(
                 billed: billed, net: split.subtotal, tax: split.taxTotal, owed: owed, due: due,
                 earned: netOfTax(kept, own), cost: jobCost(o, overhead: true), fx: fx > 0 ? fx : 1,
                 costWithoutOverhead: jobCost(o, overhead: false))
+            let all = [figures.billed, figures.net, figures.tax, figures.owed, figures.due,
+                       figures.earned ?? 0, figures.cost ?? 0, figures.costWithoutOverhead ?? 0, figures.fx]
+            guard all.allSatisfy({ $0.isFinite }) else { throw NonFinite(id: id) }
+            out[id] = figures
         }
         return out
     }
