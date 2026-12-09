@@ -1693,6 +1693,7 @@
  "mac.move_folder": "移到…",
  "mac.move_gone": "该订单已不在账本中。",
  "mac.bnpl_settled": "这笔付款已在本机或另一台电脑上处理过。未做任何更改。",
+ "mac.bnpl_apply_over_owed": "未应用：金额超过此订单的欠款。未做任何更改。",
  "mac.bnpl_apply_refused": "未应用：这会减少此订单显示的已付金额。未做任何更改。",
  "mac.move_group_into_itself": "无法将“{name}”移到其自身内部。",
  "mac.move_groups_already": "{name} 已在那里。",
@@ -4639,5 +4640,7 @@
  "mac.pinph_why_after": "它们仍在发送店主 PIN。用数字重新配对每部手机即可恢复。",
  "mac.ms_remove_q": "移除“{name}”？",
  "mac.ms_remove_warn": "此期的形式发票已于 {date} 发出，客户仍可能付款。仍要移除吗？",
- "mac.ms_remove": "移除"
+ "mac.ms_remove": "移除",
+ "mac.cloud_own_server": "使用我自己的服务器",
+ "mac.cloud_own_server_note": "仅适用于自行运行 Khayt Cloud 的店铺。保持关闭即使用 cloud.khaytapp.com。"
 }

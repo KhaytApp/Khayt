@@ -82,6 +82,7 @@ test('FIX: a printer whose own state says it is not linked reads reconnecting, n
 
 test('the chip is the legacy value with paused told apart, over every vector', () => {
   let paused = 0;
+  let finished = 0;
   for (const c of V.cases) {
     const s = PA.machineStatus(c.machine, c.entry);
     const six = PA.legacy(s, c.entry);
@@ -91,11 +92,17 @@ test('the chip is the legacy value with paused told apart, over every vector', (
       paused++;
       assert.equal(six, 'printing', `${c.why}: paused counts as busy`);
       assert.equal(s.activity, 'paused', c.why);
+    } else if (s.link === 'online' && s.cls === 'finished') {
+      // A printer that says it finished is never shown printing (Dec 8, Baby U1),
+      // whatever progress it still reports; legacy (free or not) is unchanged.
+      finished++;
+      assert.equal(chip, 'idle', c.why);
     } else {
       assert.equal(chip, six, c.why);
     }
   }
   assert.ok(paused >= 5, `only ${paused} paused vectors`);
+  assert.ok(finished >= 10, `only ${finished} finished vectors`);
   // The plain cases, spelled out.
   const m = { id: 'M1', printerApi: { type: 'moonraker' } };
   assert.equal(PA.chip(PA.machineStatus(m, { state: 'paused', progress: 40 }), { state: 'paused', progress: 40 }), 'paused');
@@ -106,4 +113,17 @@ test('the chip is the legacy value with paused told apart, over every vector', (
   const gone = { ...miss, consecutiveFailures: 3 };
   assert.equal(PA.chip(PA.machineStatus(m, gone), gone), 'offline');
   assert.equal(PA.chip(PA.machineStatus({ ...m, isOffline: true }, miss), miss), 'offline');
+});
+
+test('printing → complete: the chip goes idle the moment Klipper says complete, at 100% (Baby U1, Dec 8)', () => {
+  const m = { id: 'MCH-baby', printerApi: { type: 'moonraker' } };
+  const during = { state: 'printing', progress: 99 };
+  const after = { state: 'complete', progress: 100 };
+  assert.equal(PA.chip(PA.machineStatus(m, during), during), 'printing');
+  assert.equal(PA.chip(PA.machineStatus(m, after), after), 'idle');
+  // Free or not is still legacy's question, and it has not moved.
+  assert.equal(PA.legacy(PA.machineStatus(m, after), after), 'printing');
+  // Cancelled at 40% reads the same: nothing is being laid down.
+  const cancelled = { state: 'cancelled', progress: 40 };
+  assert.equal(PA.chip(PA.machineStatus(m, cancelled), cancelled), 'idle');
 });

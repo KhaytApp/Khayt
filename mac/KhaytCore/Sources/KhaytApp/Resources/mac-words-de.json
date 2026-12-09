@@ -1693,6 +1693,7 @@
  "mac.move_folder": "Verschieben nach …",
  "mac.move_gone": "Dieser Auftrag ist nicht mehr im Geschäftsbuch.",
  "mac.bnpl_settled": "Diese Zahlung wurde bereits erledigt, hier oder auf einem anderen Computer. Nichts wurde geändert.",
+ "mac.bnpl_apply_over_owed": "Nicht angewendet: Der Betrag ist höher als die offene Summe dieses Auftrags. Nichts wurde geändert.",
  "mac.bnpl_apply_refused": "Nicht angewendet: Der bezahlte Betrag dieses Auftrags würde sinken. Nichts wurde geändert.",
  "mac.move_group_into_itself": "„{name}“ kann nicht in sich selbst verschoben werden.",
  "mac.move_groups_already": "{name} ist bereits dort.",
@@ -4639,5 +4640,7 @@
  "mac.pinph_why_after": "Sie senden weiterhin die PIN des Inhabers. Koppeln Sie jedes per Zahl, um es zurückzuholen.",
  "mac.ms_remove_q": "„{name}“ entfernen?",
  "mac.ms_remove_warn": "Für diesen Teil wurde am {date} eine Proforma verschickt. Der Kunde zahlt sie vielleicht noch. Trotzdem entfernen?",
- "mac.ms_remove": "Entfernen"
+ "mac.ms_remove": "Entfernen",
+ "mac.cloud_own_server": "Eigenen Server verwenden",
+ "mac.cloud_own_server_note": "Nur für eine Werkstatt mit eigener Khayt Cloud. Lass es aus, um cloud.khaytapp.com zu verwenden."
 }

@@ -1693,6 +1693,7 @@
  "mac.move_folder": "Mover a…",
  "mac.move_gone": "Ese trabajo ya no está en el libro.",
  "mac.bnpl_settled": "Este pago ya se resolvió, aquí o en otro ordenador. No ha cambiado nada.",
+ "mac.bnpl_apply_over_owed": "No se aplicó: es más de lo que debe este trabajo. No ha cambiado nada.",
  "mac.bnpl_apply_refused": "No se aplicó: reduciría lo que este trabajo muestra como pagado. No ha cambiado nada.",
  "mac.move_group_into_itself": "«{name}» no se puede mover dentro de sí mismo.",
  "mac.move_groups_already": "{name} ya está allí.",
@@ -4639,5 +4640,7 @@
  "mac.pinph_why_after": "Siguen enviando el PIN del propietario. Empareja cada uno por número para recuperarlo.",
  "mac.ms_remove_q": "¿Quitar «{name}»?",
  "mac.ms_remove_warn": "El {date} se envió una proforma por esta parte. Puede que el cliente aún la pague. ¿Quitarla de todos modos?",
- "mac.ms_remove": "Quitar"
+ "mac.ms_remove": "Quitar",
+ "mac.cloud_own_server": "Usar mi propio servidor",
+ "mac.cloud_own_server_note": "Solo para un taller con su propia Khayt Cloud. Déjalo desactivado para usar cloud.khaytapp.com."
 }

@@ -2858,7 +2858,7 @@ final class KhaytAPIClient: ObservableObject {
                                                   orders: rows, clients: clients) else { return nil }
         return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
                                        places: BookWriter.moneyPlaces(order: order, settings: settings, clients: clients),
-                                       status: due.status)
+                                       status: due.status, aboveBill: due.aboveBill)
     }
 
     /// The margin a job was priced at (`lib/order-edit.js marginOf`), from
@@ -2948,13 +2948,68 @@ final class KhaytAPIClient: ObservableObject {
     /// A manager's phone records the money RECEIVED instead
     /// (`recordPaymentReceived`): it cannot write the book.
     func recordPayment(orderId: String, totalPaid: Double, method: String) async throws {
+        _ = try await recordPayment(orderId: orderId, totalPaid: totalPaid, method: method, sheetKey: nil, answer: nil)
+    }
+
+    /// The owner's Record payment sheet (item 80 B): `sheetKey` lets the rule
+    /// ASK about a price cut below what was paid (`.asked`, nothing written);
+    /// the sheet saves again with the shop's `answer`.
+    func recordPayment(orderId: String, totalPaid: Double, method: String, sheetKey: String?,
+                       answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         let engine = try await reader.sharedEngine()
-        try await BookWriter(book: book).recordPayment(orderId: orderId, totalPaid: totalPaid,
-                                                       method: method, engine: engine)
+        let outcome = try await BookWriter(book: book).recordPayment(orderId: orderId, totalPaid: totalPaid,
+                                                                     method: method, engine: engine,
+                                                                     sheetKey: sheetKey, answer: answer)
+        if case .asked = outcome { return outcome }   // nothing written, nothing to send
         await refreshPendingCount()
         await deliverPending()
+        return outcome
+    }
+
+    #if DEBUG
+    /// Screenshots only (`-KhaytPriceCut`, the sample shop): the job paid
+    /// `by` above `price`, as after a price cut.
+    func debugPayAbovePrice(orderId: String, by: Double, price: Double) async throws {
+        guard settings.isSampleShop, let book else { return }
+        try book.updateRecord(collection: "printLog", id: orderId) { job in
+            job["paidAmount"] = .number(price + by); job["paidGross"] = .bool(true)
+            job["paymentMethod"] = .string("cash"); job["paidAt"] = .string("2026-12-01")
+            job["paymentStatus"] = .string("paid")
+        }
+    }
+    #endif
+
+    /// Record a refund the shop has made of money a job keeps owed back. The
+    /// owner's phone only: it is written to the book like a payment.
+    func recordRefund(orderId: String, amount: Double, method: String) async throws {
+        try requireBookWrite()
+        guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
+        let engine = try await reader.sharedEngine()
+        try await BookWriter(book: book).recordRefund(orderId: orderId, amount: amount, method: method, engine: engine)
+        await refreshPendingCount()
+        await deliverPending()
+    }
+
+    /// What a job keeps owed back to its customer now (lib `owedBackOf`,
+    /// through `carryFacts`: net of refunds and carries). 0 with no book.
+    func owedBack(orderId: String) async -> Double {
+        guard let book, book.exists, let reader, let store = try? book.read(),
+              case .array(let rows)? = store["printLog"],
+              let engine = try? await reader.sharedEngine() else { return 0 }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let mine = rows.filter {
+            if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+            return false
+        }
+        guard !mine.isEmpty else { return 0 }
+        // The whole book: what is owed back nets the carries other jobs point at.
+        let facts = try? await engine.carryFacts(rows, settings: settings, clients: clients)
+        return max(0, facts?[orderId]?.owedBack ?? 0)
     }
 
     /// A manager's payment: `POST /api/orders/:id/payment {amount, method}`,

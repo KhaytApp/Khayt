@@ -2032,3 +2032,20 @@
 "pair.by_number.required" = "Le Mac ne laisse plus entrer cet iPhone que s’il est associé par nombre. Votre code PIN reste correct.";
 "pair.not.other_mac.title" = "Ce n’est pas le Mac que connaît cet iPhone";
 "pair.not.other_mac.body" = "Ce Mac a peut-être été configuré à nouveau. Pour y associer cet iPhone, déconnectez-vous d’abord dans Réglages. La déconnexion supprime la copie du registre sur cet iPhone et les modifications qu’il n’a pas encore envoyées.";
+
+/* Item 80 B: a price cut below what was paid (Figma 403:3) */
+"pay.price_now" = "Prix actuel";
+"pay.already_paid" = "Déjà payé";
+"pay.price_below_gone" = "Ce travail a changé depuis la question. Vérifiez les montants et enregistrez à nouveau.";
+"pay.refund_exactly" = "Exactement la différence. Elle reste due au client tant que ceci n’est pas enregistré.";
+"pay.refund_not_now" = "Pas maintenant : garder comme dû au client";
+"pay.above_price" = "Payé au-dessus du prix";
+"pay.above_price_sub" = "Le prix a été baissé après le paiement. Rien n’est encore dû au client.";
+"pay.owed_back" = "À rembourser";
+"pay.owed_back_sub" = "Gardé pour le client, à rembourser ou à reporter sur un autre travail.";
+"pay.record_refund" = "Enregistrer un remboursement…";
+"pay.refund_refused" = "Ce remboursement ne peut pas être enregistré : il dépasse ce que ce travail doit au client.";
+"pav.refund_amount" = "Montant remboursé";
+"pav.refund_date" = "Remboursé le";
+"pav.refund_method" = "Remboursé par";
+"pav.refund_save" = "Enregistrer";

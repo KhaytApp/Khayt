@@ -1693,6 +1693,7 @@
  "mac.move_folder": "移動先…",
  "mac.move_gone": "そのジョブは、もう帳簿にありません。",
  "mac.bnpl_settled": "この支払いは、このMacまたは別のコンピュータで処理済みです。変更はありません。",
+ "mac.bnpl_apply_over_owed": "適用されませんでした：このジョブの未払い額を超えています。変更はありません。",
  "mac.bnpl_apply_refused": "適用されませんでした：このジョブの支払済み額が減ってしまいます。変更はありません。",
  "mac.move_group_into_itself": "「{name}」を自分自身の中へ移動することはできません。",
  "mac.move_groups_already": "{name} はすでにそこにあります。",
@@ -4639,5 +4640,7 @@
  "mac.pinph_why_after": "まだオーナーPINを送っています。数字でペアリングし直すと使えるようになります。",
  "mac.ms_remove_q": "「{name}」を削除しますか？",
  "mac.ms_remove_warn": "この分割のプロフォーマは {date} に送付済みです。顧客がまだ支払う可能性があります。それでも削除しますか？",
- "mac.ms_remove": "削除"
+ "mac.ms_remove": "削除",
+ "mac.cloud_own_server": "自分のサーバーを使う",
+ "mac.cloud_own_server_note": "独自の Khayt Cloud を運用しているショップのみ。cloud.khaytapp.com を使うにはオフのままにしてください。"
 }

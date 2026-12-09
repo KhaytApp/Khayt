@@ -1389,7 +1389,7 @@ async function generateCreditNote(order, creditAmount, reason) {
   }
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
-    tax: taxProfile, digits,
+    tax: taxProfile, digits, settings,
     number: cnNumber,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }

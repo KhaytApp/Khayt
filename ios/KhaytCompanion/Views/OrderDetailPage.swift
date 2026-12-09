@@ -47,6 +47,13 @@ struct OrderDetailPage: View {
     @State private var margin: BookWriter.JobMargin?
     @State private var currency: String?
     @State private var recordingPayment = false
+    /// Item 80 B: what the job keeps owed back to its customer, and its
+    /// Record refund… (Figma 403:3 · D).
+    @State private var owedBack: Double = 0
+    @State private var recordingRefund = false
+    #if DEBUG
+    static var priceCutShown = false
+    #endif
     /// The invoice and what has been taken back from it (iPhone parity phase 1).
     @State private var reversal: InvoiceReversalState?
     @State private var crediting = false
@@ -112,7 +119,12 @@ struct OrderDetailPage: View {
     }
     /// Not on an operator's phone: a payment is the owner's book or a
     /// manager's `invoicing:write` route (#2975 read).
-    private var canRecordPayment: Bool { api.mayTakePayment && (payment.map { $0.status != "paid" } ?? false) }
+    private var canRecordPayment: Bool {
+        guard api.mayTakePayment, let payment else { return false }
+        // Item 80 B: paid above a price cut since, unanswered: the owner's
+        // sheet asks what happens to the difference (Figma 403:3 · D0).
+        return payment.status != "paid" || (api.mayWriteBook && payment.aboveBill > 0)
+    }
 
     /// The customer page link for this job, when there is one to send.
     private var customerLink: URL? {
@@ -231,6 +243,14 @@ struct OrderDetailPage: View {
         .sheet(isPresented: $recordingPayment) {
             if let payment {
                 RecordPaymentSheet(orderId: order.id, state: payment, currency: currency) {
+                    await loadPayment()
+                    await onChanged()
+                }
+            }
+        }
+        .sheet(isPresented: $recordingRefund) {
+            if let payment, owedBack > 0 {
+                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, refundOnly: owedBack) {
                     await loadPayment()
                     await onChanged()
                 }
@@ -364,6 +384,8 @@ struct OrderDetailPage: View {
             JobMoneyCard(order: order, payment: payment, quote: isQuote ? quote : nil, currency: currency,
                          margin: margin,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
+                         owedBack: owedBack,
+                         onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
                          reversal: reversal,
                          onCredit: { creditPaper = CreditPaperSubject(noteId: $0) })
                 .id("money")
@@ -616,6 +638,7 @@ struct OrderDetailPage: View {
     private func loadPayment() async {
         currency = await api.orderCurrency(orderId: order.id)
         payment = await api.paymentState(orderId: order.id)
+        owedBack = await api.owedBack(orderId: order.id)
         margin = await api.jobMargin(orderId: order.id)
         reversal = await api.reversalState(orderId: order.id)
         #if DEBUG
@@ -638,6 +661,26 @@ struct OrderDetailPage: View {
             case "voided":
                 try? await api.voidInvoice(orderId: order.id, reason: "Duplicate invoice", logWaste: false)
                 await loadPayment()
+            default: break
+            }
+        }
+        // `-KhaytPriceCut card|question|refund|kept` with the sample shop and
+        // `-KhaytOpen order:<id>`: Figma 403:3's states (D0, A, C, D). The
+        // sample job is paid 150 above its price first.
+        if settings.isSampleShop, let ask = UserDefaults.standard.string(forKey: "KhaytPriceCut"), !Self.priceCutShown,
+           let payment {
+            Self.priceCutShown = true
+            try? await api.debugPayAbovePrice(orderId: order.id, by: 150, price: payment.billed)
+            await loadPayment()
+            try? await Task.sleep(for: .milliseconds(1200))
+            switch ask {
+            case "question", "refund": recordingPayment = true
+            case "kept":
+                if let p = self.payment {
+                    _ = try? await api.recordPayment(orderId: order.id, totalPaid: p.paid, method: "cash", sheetKey: "manual:debug",
+                                                     answer: .init(choice: .keep, excess: p.aboveBill))
+                    await loadPayment()
+                }
             default: break
             }
         }
@@ -1202,6 +1245,10 @@ struct JobMoneyCard: View {
     var margin: BookWriter.JobMargin? = nil
     /// Record payment, when the job owes and the phone may write.
     var onRecord: (() -> Void)? = nil
+    /// Money the job keeps owed back to its customer (item 80 B), and the
+    /// way to record its refund on the owner's phone.
+    var owedBack: Double = 0
+    var onRefund: (() -> Void)? = nil
     /// The invoice's void and credit notes, from the book.
     var reversal: InvoiceReversalState? = nil
     /// Open a credit note's paper.
@@ -1244,7 +1291,31 @@ struct JobMoneyCard: View {
                         .fontWeight(.semibold)
                         .foregroundStyle(overdue ? KhaytDesign.late : KhaytDesign.ink)
                 }
+                // Item 80 B (Figma 403:3 · D0, D): paid above a price cut since,
+                // not answered yet; then what is kept owed back for the customer.
+                if payment.aboveBill > 0 {
+                    line(L10n.tr("pay.above_price"), sub: L10n.tr("pay.above_price_sub")) {
+                        Text(payment.shown(payment.aboveBill, currency)).foregroundStyle(KhaytDesign.attention)
+                    }
+                }
+                if owedBack > 0 {
+                    line(L10n.tr("pay.owed_back"), sub: L10n.tr("pay.owed_back_sub")) {
+                        Text(payment.shown(owedBack, currency)).fontWeight(.semibold).foregroundStyle(KhaytDesign.ink)
+                    }
+                }
                 markupLine
+                if let onRefund {
+                    Divider().overlay(KhaytDesign.hairline)
+                    Button(action: onRefund) {
+                        Text(L10n.tr("pay.record_refund"))
+                            .font(.khayt(14.5, .semibold, relativeTo: .subheadline))
+                            .foregroundStyle(KhaytDesign.brand)
+                            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
                 if let onRecord {
                     Divider().overlay(KhaytDesign.hairline)
                     Button(action: onRecord) {

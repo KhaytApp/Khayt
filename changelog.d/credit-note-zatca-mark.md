@@ -1,0 +1,1 @@
+- A credit note issued on the desktop now records whether it was printed with its ZATCA QR code. Reprinting it on the iPhone shows the same paper, even if the ZATCA setting has changed since.

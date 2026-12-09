@@ -448,7 +448,8 @@ struct JobDetail: View {
             ForEach(job.heldBnpl, id: \.self) { l in
                 VStack(alignment: .leading, spacing: 6) {
                     Label(shop.words.callIt("bnpl.unapplied_line", [
-                        "service": .string(l.service), "amount": .string(Money.text(l.amount, job.currency)),
+                        "service": .string(l.service),
+                        "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency))),
                     ]), systemImage: "exclamationmark.triangle.fill")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(Khayt.late)

@@ -1632,7 +1632,7 @@ function clearPayment(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
   // The book, so an excess this job kept as owed back is checked against refunds and carries (lib rule).
-  runPaymentEffects(order, PaymentRules().clearPayment(order, { settings, clients, orders: printLog }).effects);
+  runPaymentEffects(order, PaymentRules().clearPayment(order, { today: localDateStr(), settings, clients, orders: printLog }).effects);
 }
 
 /** The payment rules, however this file happens to be loaded. */

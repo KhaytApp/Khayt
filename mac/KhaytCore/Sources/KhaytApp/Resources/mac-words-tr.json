@@ -1693,6 +1693,7 @@
  "mac.move_folder": "Şuraya taşı…",
  "mac.move_gone": "Bu iş artık defterde değil.",
  "mac.bnpl_settled": "Bu ödeme burada ya da başka bir bilgisayarda zaten sonuçlandırıldı. Hiçbir şey değişmedi.",
+ "mac.bnpl_apply_over_owed": "Uygulanmadı: bu işin borcundan fazla. Hiçbir şey değişmedi.",
  "mac.bnpl_apply_refused": "Uygulanmadı: bu işin ödenmiş tutarını düşürürdü. Hiçbir şey değişmedi.",
  "mac.move_group_into_itself": "“{name}” kendi içine taşınamaz.",
  "mac.move_groups_already": "{name} zaten orada.",
@@ -4639,5 +4640,7 @@
  "mac.pinph_why_after": "Hâlâ sahibin PIN'ini gönderiyorlar. Geri getirmek için her birini sayıyla eşleştirin.",
  "mac.ms_remove_q": "“{name}” kaldırılsın mı?",
  "mac.ms_remove_warn": "Bu parça için {date} tarihinde proforma gönderildi. Müşteri yine de ödeyebilir. Yine de kaldırılsın mı?",
- "mac.ms_remove": "Kaldır"
+ "mac.ms_remove": "Kaldır",
+ "mac.cloud_own_server": "Kendi sunucumu kullan",
+ "mac.cloud_own_server_note": "Yalnızca kendi Khayt Cloud'unu çalıştıran bir atölye için. cloud.khaytapp.com'u kullanmak için kapalı bırakın."
 }

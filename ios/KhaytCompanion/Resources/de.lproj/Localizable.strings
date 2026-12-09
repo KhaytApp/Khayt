@@ -2032,3 +2032,20 @@
 "pair.by_number.required" = "Der Mac lässt dieses iPhone nur noch per Zahl gekoppelt herein. Ihre PIN stimmt weiterhin.";
 "pair.not.other_mac.title" = "Nicht der Mac, den dieses iPhone kennt";
 "pair.not.other_mac.body" = "Dieser Mac wurde vielleicht neu eingerichtet. Um dieses iPhone mit ihm zu koppeln, melde dich zuerst in den Einstellungen ab. Das Abmelden entfernt die Kopie des Buchs auf diesem iPhone und alle Änderungen, die es noch nicht gesendet hat.";
+
+/* Item 80 B: a price cut below what was paid (Figma 403:3) */
+"pay.price_now" = "Preis jetzt";
+"pay.already_paid" = "Bereits bezahlt";
+"pay.price_below_gone" = "Der Auftrag hat sich seit der Frage geändert. Prüfe die Beträge und speichere erneut.";
+"pay.refund_exactly" = "Genau die Differenz. Sie bleibt zu erstatten, bis dies erfasst ist.";
+"pay.refund_not_now" = "Nicht jetzt: als Guthaben behalten";
+"pay.above_price" = "Über dem Preis bezahlt";
+"pay.above_price_sub" = "Der Preis wurde nach der Zahlung gesenkt. Noch ist nichts zu erstatten.";
+"pay.owed_back" = "Zu erstatten";
+"pay.owed_back_sub" = "Für den Kunden behalten, zum Erstatten oder Übertragen auf einen anderen Auftrag.";
+"pay.record_refund" = "Erstattung erfassen…";
+"pay.refund_refused" = "Diese Erstattung kann nicht erfasst werden: Sie ist höher als das, was dieser Auftrag zu erstatten hat.";
+"pav.refund_amount" = "Erstatteter Betrag";
+"pav.refund_date" = "Erstattet am";
+"pav.refund_method" = "Erstattet per";
+"pav.refund_save" = "Erstattung erfassen";

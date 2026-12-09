@@ -29,6 +29,35 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
         let plan: Bool
         let paidAfter: Double
         let unchanged: Bool
+        /// The rule's own flags for the story (#3097, #3150): overpaid money
+        /// kept (on unless false), and the sheet's "keep the rest".
+        let overpaidWrites: Bool?
+        let keepExcess: Bool?
+        let owedBack: Double?
+        let paidAt: String?
+        /// Item 80 B: the same save asked (`askOverCap`), and the answer.
+        let asked: Asked?
+        let askedRefused: String?
+        let choice: String?
+        let choiceTwice: Bool?
+        let refundCancelled: Bool?
+        let askedExcess: Double?
+        let cutAgainTo: Double?
+        let answer: Answer?
+        struct Asked: Decodable { let ask: String; let excess: Double; let bill: Double; let unchanged: Bool }
+        struct Answer: Decodable {
+            let choice: String
+            let paidAfter: Double?
+            let paidAt: String?
+            let owedBack: Double?
+            let refund: Double?
+            let refundRecorded: Int?
+            let refused: String?
+            let excessNow: Double?
+            let unchanged: Bool?
+        }
+        /// The sheet's key for this save, as the vectors' script files it.
+        var key: String { "manual:sheet:" + (typed == typed.rounded() ? String(Int(typed)) : String(typed)) }
     }
 
     private static let sharedEngine = Result { try KhaytEngine() }
@@ -37,10 +66,11 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
     /// edit (`CompanionBook.editsRefused`); these saves are a shop's own.
     override func setUp() { CompanionBook.editsRefused = nil }
 
-    /// As on the Mac (`PriceCutPaidVectorTests.needsOverpaidWrites`): the
-    /// engine's payment script keeps no overpaid money yet, so these two say
-    /// `over_owed` where the lib, with it, says `paid_above_bill`. Both refuse;
-    /// the job is unchanged either way.
+    /// The phone's SHEET keeps no overpaid money yet (`overpaidWrites` off in
+    /// the app until keep-excess, B3–B5, ships: item 80 phase 2), so these say
+    /// `over_owed` there where the lib, with it, says `paid_above_bill`. Both
+    /// refuse; the job is unchanged either way. Through the engine with each
+    /// story's own flags they replay in full (`testEveryVectorThroughThePhonesCall`).
     static let needsOverpaidWrites: Set<String> = [
         "owed-back money kept on the sheet (150, manual), price cut to 900 with 1000 paid, re-saved at the prefilled 1150 with a new date: refused, 100 would be dropped and the 150 stays owed back",
         "the same with the 150 kept from the portal: refused, 100 would be dropped",
@@ -128,14 +158,17 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
             let (job, book, settings) = try await Self.build(v, engine: engine)
             let before: JSONValue = .object(job)
             let done = try await engine.recordPayment(order: before, amount: v.typed, method: "cash",
-                                                      paidAt: "2026-12-08", today: "2026-12-08", settings: settings,
-                                                      received: v.received, orders: book, refuseOverCap: !v.received)
-            if Self.needsOverpaidWrites.contains(v.name) {
-                XCTAssertEqual(done.refused, "over_owed", v.name)
-                XCTAssertEqual(done.order, before, v.name)
-                continue
-            }
+                                                      paidAt: v.paidAt ?? "2026-12-08", today: "2026-12-08", settings: settings,
+                                                      received: v.received, orders: book, refuseOverCap: !v.received,
+                                                      overpaidWrites: v.overpaidWrites ?? true,
+                                                      keepExcessAsOwedBack: v.keepExcess ?? false, paymentKey: v.key)
             XCTAssertEqual(done.refused, v.refused, v.name)
+            XCTAssertNil(done.ask, "\(v.name): asked without askOverCap")
+            if let owed = v.owedBack {
+                var after = book; after[0] = done.order
+                let o = try await Self.owedBack(done.order, book: after, settings: settings, engine: engine)
+                XCTAssertTrue(Self.close(o, owed), "\(v.name): owed back \(o)")
+            }
             XCTAssertTrue(Self.close(done.excess, v.excess), "\(v.name): excess \(String(describing: done.excess))")
             XCTAssertTrue(Self.close(done.bill, v.bill), "\(v.name): bill \(String(describing: done.bill))")
             XCTAssertEqual(done.plan ?? false, v.plan, v.name)
@@ -144,6 +177,83 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
             XCTAssertTrue(Self.close(paid, v.paidAfter), "\(v.name): paid \(String(describing: paid))")
             XCTAssertEqual(done.order == before, v.unchanged, v.name)
         }
+    }
+
+    static func owedBack(_ job: JSONValue, book: [JSONValue], settings: [String: JSONValue],
+                         engine: KhaytEngine) async throws -> Double {
+        try await engine.raw("KhaytOrderPayment.owedBackOf(\(try json(job)), \(try json(.array(book))), {settings: \(try json(.object(settings))), orders: \(try json(.array(book)))})",
+                             as: Double.self)
+    }
+
+    /// Item 80 B through the phone's one call: with `askOverCap` the price
+    /// cut is ASKED (nothing changed, the same figures), a plan's floor stays
+    /// refused; then the shop's answer, with the figure asked about, and for
+    /// Refund now the refund recorded through the phone's refund call. As the
+    /// vectors' script runs them.
+    func testEveryStoryAskedAndAnsweredThroughThePhonesCall() async throws {
+        let engine = try Self.sharedEngine.get()
+        var answered = 0
+        for v in try Self.vectors() where !v.received {
+            let (job, book, settings) = try await Self.build(v, engine: engine)
+            let flags = (overpaid: v.overpaidWrites ?? true, keep: v.keepExcess ?? false)
+            let paidAt = v.paidAt ?? "2026-12-08"
+            let a = try await engine.recordPayment(order: .object(job), amount: v.typed, method: "cash", paidAt: paidAt,
+                                                   today: "2026-12-08", settings: settings, orders: book,
+                                                   refuseOverCap: true, askOverCap: true, overpaidWrites: flags.overpaid,
+                                                   keepExcessAsOwedBack: flags.keep, paymentKey: v.key)
+            if let asked = v.asked {
+                XCTAssertEqual(a.ask, asked.ask, v.name)
+                XCTAssertTrue(Self.close(a.excess, asked.excess), "\(v.name): asked excess")
+                XCTAssertTrue(Self.close(a.bill, asked.bill), "\(v.name): asked bill")
+                XCTAssertEqual(a.order == .object(job), asked.unchanged, "\(v.name): an ask changed the job")
+                XCTAssertNil(a.refused, v.name)
+            } else {
+                XCTAssertNil(a.ask, "\(v.name): asked, with no question")
+                XCTAssertEqual(a.refused, v.askedRefused, v.name)
+            }
+            guard let want = v.answer, let choiceName = v.choice,
+                  let choice = KhaytEngine.PriceCutAnswer.Choice(rawValue: choiceName) else { continue }
+            answered += 1
+            var asked = job
+            if let cut = v.cutAgainTo { asked["price"] = .number(cut) }
+            var book2 = book; book2[0] = .object(asked)
+            let answer = KhaytEngine.PriceCutAnswer(choice: choice, excess: v.askedExcess ?? v.asked?.excess)
+            let res = try await engine.recordPayment(order: .object(asked), amount: v.typed, method: "cash", paidAt: paidAt,
+                                                     today: "2026-12-08", settings: settings, orders: book2,
+                                                     refuseOverCap: true, overpaidWrites: flags.overpaid,
+                                                     keepExcessAsOwedBack: flags.keep, paymentKey: v.key, answer: answer)
+            if let refused = want.refused {
+                XCTAssertEqual(res.refused, refused, v.name)
+                XCTAssertTrue(Self.close(res.excess, want.excessNow), "\(v.name): the difference now")
+                XCTAssertEqual(res.order, .object(asked), "\(v.name): a refused answer wrote")
+                continue
+            }
+            XCTAssertNil(res.refused, v.name)
+            guard case .object(let after) = res.order else { XCTFail(v.name); continue }
+            XCTAssertTrue(Self.close(Self.num(after["paidAmount"]), want.paidAfter), "\(v.name): paid after")
+            if let at = want.paidAt { XCTAssertEqual(after["paidAt"], .string(at), "\(v.name): paid on") }
+            XCTAssertTrue(Self.close(res.refund, want.refund), "\(v.name): refund \(String(describing: res.refund))")
+            var current = res.order
+            if v.choiceTwice == true {
+                let again = try await engine.recordPayment(order: current, amount: v.typed, method: "cash", paidAt: paidAt,
+                                                           today: "2026-12-08", settings: settings, orders: book2,
+                                                           refuseOverCap: true, overpaidWrites: flags.overpaid,
+                                                           keepExcessAsOwedBack: flags.keep, paymentKey: v.key, answer: answer)
+                XCTAssertEqual(again.repeat, true, "\(v.name): the second answer")
+                XCTAssertEqual(again.order, current, "\(v.name): the second answer changed the job")
+            }
+            if want.refundRecorded == 1, let refund = res.refund {
+                var b = book2; b[0] = current
+                let rf = try await engine.recordRefundAfterVoid(order: current, amount: refund, at: "2026-12-08",
+                                                                method: "cash", orders: b, settings: settings)
+                XCTAssertNil(rf.refused, "\(v.name): the refund")
+                current = rf.order
+            }
+            var b = book2; b[0] = current
+            let owed = try await Self.owedBack(current, book: b, settings: settings, engine: engine)
+            XCTAssertTrue(Self.close(owed, want.owedBack), "\(v.name): owed back \(owed)")
+        }
+        XCTAssertGreaterThanOrEqual(answered, 9, "item 80 B's answered stories")
     }
 
     /// The sheet's own save, end to end on a book: a refused case writes

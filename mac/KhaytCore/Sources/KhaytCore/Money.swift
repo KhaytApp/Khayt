@@ -417,6 +417,15 @@ public struct PaymentRecorded: Decodable, Sendable {
     public var unapplied: Bool? = nil
     /// The link had been recorded before: nothing changed.
     public var `repeat`: Bool? = nil
+    /// Item 80 B: the rule ASKS rather than refuses (`paid_above_bill`, with
+    /// `paid`, `bill` and `excess`); nothing was changed. Only with askOverCap.
+    /// An answer's result: the difference kept owed back, more kept from
+    /// keep-excess, and the refund "Refund now" names (exactly the
+    /// difference). A repeated answer says `repeat`.
+    public var ask: String? = nil
+    public var kept: Double? = nil
+    public var keptExtra: Double? = nil
+    public var refund: Double? = nil
 }
 
 /// A job handed over, or a job that was not ready to be.

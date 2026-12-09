@@ -48,6 +48,21 @@ struct ClearPaymentBookTests {
         #expect(out.refused == nil)
         guard case .object(let o) = out.order else { Issue.record("no order"); return }
         #expect(o["paidAmount"] == .number(0))
-        #expect(o["overpaid"] == nil, "the sheet's kept money went with the payment")
+        // The sheet's kept money goes with the payment, as a DATED REVERSAL (#3108 phase 1): the receipt
+        // stays on its day at amount 0 with what it first received (`gross`), and `reversals` holds the
+        // correction, so a journal export that already covered the receipt's day never changes.
+        guard case .object(let op)? = o["overpaid"],
+              case .array(let receipts)? = op["receipts"], case .object(let r)? = receipts.first,
+              case .array(let reversals)? = op["reversals"], case .object(let rev)? = reversals.first
+        else { Issue.record("no overpaid receipts or reversals"); return }
+        #expect(r["amount"] == .number(0), "nothing is still kept")
+        #expect(r["gross"] == .number(50), "what it first received")
+        #expect(r["at"] == .string("2026-11-03"), "the receipt keeps its own day")
+        #expect(reversals.count == 1)
+        #expect(rev["why"] == .string("cleared"))
+        #expect(rev["amount"] == .number(50))
+        #expect(rev["of"] == .string("manual:x"))
+        // Every reader of what is kept (CashFlow.overpaidReceipts skips a receipt at 0) reads nothing kept.
+        #expect(CashFlow.overpaidReceipts(o).isEmpty, "owed back 0")
     }
 }
