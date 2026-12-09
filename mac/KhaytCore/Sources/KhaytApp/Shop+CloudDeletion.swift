@@ -91,4 +91,112 @@ extension Shop {
     func deletionDay(_ date: Date) -> String {
         words.say(date, Date.FormatStyle(date: .abbreviated, time: .omitted))
     }
+
+    // MARK: - The sync path (lib/cloud-shop-deletion.js, natively: CloudShopDeletionRule)
+
+    /// Where this Mac remembers what it was told about a deletion: per book, in this Mac's
+    /// preferences. Never in the book: it describes this device's account, not the shop's records.
+    private var deletionMemoKey: String? { source.build.map { "cloud.shopDeletion." + $0.storeURL.path } }
+    private var deletionAskedKey: String? { deletionMemoKey.map { $0 + ".asked" } }
+
+    var cloudDeletionMemo: CloudShopDeletionRule.Memo {
+        get {
+            guard let key = deletionMemoKey, let data = UserDefaults.standard.data(forKey: key),
+                  let json = try? JSONDecoder().decode(JSONValue.self, from: data) else { return .blank }
+            return CloudShopDeletionRule.Memo(json: json)
+        }
+        set {
+            // lock: system — this Mac's own memo of what the cloud said; the book is untouched
+            guard let key = deletionMemoKey else { return }
+            if newValue == .blank { UserDefaults.standard.removeObject(forKey: key) }
+            else if let data = try? JSONEncoder().encode(newValue.json) { UserDefaults.standard.set(data, forKey: key) }
+            cloudShopReadOnly = newValue.readOnly
+        }
+    }
+
+    /// Before a push: are pushes paused (a 423 and its date, or its hold)? While paused the shop is
+    /// told it is read-only and nothing is sent; the deletion is re-asked at most every 30 minutes, so
+    /// a cancel elsewhere (the web, the emailed link) resumes syncing without waiting for the date.
+    func cloudPushesPaused(now: Date = Date()) async -> Bool {
+        var memo = cloudDeletionMemo
+        cloudShopReadOnly = memo.readOnly
+        guard CloudShopDeletionRule.pushesPaused(memo, now: now) else { return false }
+        let asked = deletionAskedKey.map { UserDefaults.standard.double(forKey: $0) } ?? 0
+        if now.timeIntervalSince1970 - asked >= CloudShopDeletionRule.recheck {
+            if let key = deletionAskedKey { UserDefaults.standard.set(now.timeIntervalSince1970, forKey: key) }
+            if let status = await cloudDeletionStatus() {
+                memo = CloudShopDeletionRule.fromStatus(memo, body: Self.statusBody(status))
+                cloudDeletionMemo = memo
+            }
+        }
+        let paused = CloudShopDeletionRule.pushesPaused(memo, now: now)
+        if paused { cloudProblem = words.callIt("mac.cdel_read_only") }
+        return paused
+    }
+
+    /// A push refused with 423 shop-deleting: remember it, say read-only, and when it came at or
+    /// after its own date ask the cloud for the date the shop is held to.
+    func noteShopDeleting(deleteAfter: String?, now: Date = Date()) async {
+        let out = CloudShopDeletionRule.classify(
+            cloudDeletionMemo,
+            .init(status: 423, body: ["reason": .string(CloudShopDeletionRule.reasonDeleting),
+                                      "deleteAfter": deleteAfter.map(JSONValue.string) ?? .null]),
+            now: now)
+        cloudDeletionMemo = out.memo
+        if out.memo.heldUntil != nil, let status = await cloudDeletionStatus() {
+            cloudDeletionMemo = CloudShopDeletionRule.fromStatus(cloudDeletionMemo, body: Self.statusBody(status))
+        }
+        cloudNeedsSignIn = false
+        cloudProblem = words.callIt("mac.cdel_read_only")
+    }
+
+    /// A call the cloud refused with 401: "sign in again", unless the remembered date has passed and
+    /// the deletion check is refused too, which reads as "seems to have been deleted" (still offering
+    /// Sign in again first). Nothing local is ever cleared.
+    func noteCloudRefused(now: Date = Date()) async {
+        let memo = cloudDeletionMemo
+        let out = CloudShopDeletionRule.classify(memo, .init(status: 401), now: now)
+        guard out.kind == .check else {
+            cloudNeedsSignIn = true
+            cloudProblem = words.callIt("mac.cloud_sign_in_again")
+            return
+        }
+        let answer = await cloudDeletionCheckAnswer()
+        let after = CloudShopDeletionRule.afterCheck(memo, answer, now: now)
+        cloudDeletionMemo = after.memo
+        cloudNeedsSignIn = true
+        if after.kind == .deleted {
+            cloudShopSeemsDeleted = true
+            cloudProblem = words.callIt("mac.cdel_seems_deleted")
+        } else {
+            cloudProblem = words.callIt("mac.cloud_sign_in_again")
+        }
+    }
+
+    /// A call the cloud accepted: nothing remembered about a deletion stands.
+    func noteCloudAccepted() {
+        guard cloudDeletionMemo != .blank || cloudShopSeemsDeleted || cloudShopReadOnly else { return }
+        cloudDeletionMemo = CloudShopDeletionRule.accepted(cloudDeletionMemo)
+        cloudShopSeemsDeleted = false
+    }
+
+    /// The check asked after a 401: the deletion status, as a raw answer (401 stays 401).
+    private func cloudDeletionCheckAnswer() async -> CloudShopDeletionRule.Answer? {
+        guard let (connection, token) = await vaultSession() else { return nil }
+        return await CloudShopDeletion.checkAnswer(connection, token: token, fetch: Self.deletionFetch)
+    }
+
+    static func statusBody(_ s: CloudShopDeletion.Status) -> [String: JSONValue] {
+        var b: [String: JSONValue] = ["pending": .bool(s.pending), "canCancel": .bool(s.canCancel)]
+        if let d = s.deleteAfter { b["deleteAfter"] = .string(d) }
+        return b
+    }
+
+    /// Disconnect from Khayt Cloud after the shop seems deleted: this Mac's cloud settings go, the book
+    /// stays. No confirmation (the sign-out text, "the cloud copy stays", would not be true here).
+    func disconnectDeletedCloud() async {
+        cloudShopSeemsDeleted = false
+        cloudDeletionMemo = .blank
+        await signOutOfCloud()
+    }
 }

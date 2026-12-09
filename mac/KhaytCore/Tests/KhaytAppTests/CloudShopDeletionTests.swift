@@ -79,4 +79,45 @@ struct CloudShopDeletionTests {
             }
         }
     }
+
+    /// The sync path, by the shared rule: a 423 pauses pushes and says read-only (not an error, not
+    /// sign-in); the pause holds until its date; anything accepted forgets it; the memo is this Mac's,
+    /// in its preferences, never the book's.
+    @Test("a 423 pauses pushes until its date and says read-only; an accepted call forgets it")
+    @MainActor func shopDeletingPauses() async throws {
+        try await withPerfBook([:]) { shop, _ in
+            defer { shop.cloudDeletionMemo = .blank }
+            let now = Date(timeIntervalSince1970: 1_796_803_200)            // 9 Dec 2026
+            let date = "2026-12-23T00:00:00.000Z"
+            await shop.noteShopDeleting(deleteAfter: date, now: now)
+            #expect(shop.cloudDeletionMemo == .init(deleteAfter: date, readOnly: true))
+            #expect(shop.cloudShopReadOnly && !shop.cloudNeedsSignIn)
+            #expect(shop.cloudProblem == shop.words.callIt("mac.cdel_read_only"))
+            shop.cloudProblem = nil
+            #expect(await shop.cloudPushesPaused(now: now))
+            #expect(shop.cloudProblem == shop.words.callIt("mac.cdel_read_only"))
+            // Past the date (no hold: it came before its date), pushes are tried again.
+            #expect(!(await shop.cloudPushesPaused(now: now.addingTimeInterval(15 * 86_400))))
+            shop.noteCloudAccepted()
+            #expect(shop.cloudDeletionMemo == .blank && !shop.cloudShopReadOnly)
+            #expect(!(await shop.cloudPushesPaused(now: now)))
+        }
+    }
+
+    @Test("a 401 is sign-in-again, and never 'deleted' without the check refusing past the date")
+    @MainActor func refusedIsSignInUnlessChecked() async throws {
+        try await withPerfBook([:]) { shop, _ in
+            defer { shop.cloudDeletionMemo = .blank }
+            let now = Date(timeIntervalSince1970: 1_796_803_200)
+            // Nothing remembered: plain sign-in-again.
+            await shop.noteCloudRefused(now: now)
+            #expect(shop.cloudNeedsSignIn && !shop.cloudShopSeemsDeleted)
+            #expect(shop.cloudProblem == shop.words.callIt("mac.cloud_sign_in_again"))
+            // A date that has passed, but the check could not be asked (no session here): not proof.
+            shop.cloudDeletionMemo = .init(deleteAfter: "2026-12-01T00:00:00.000Z", readOnly: true)
+            await shop.noteCloudRefused(now: now)
+            #expect(shop.cloudNeedsSignIn && !shop.cloudShopSeemsDeleted)
+            #expect(shop.cloudDeletionMemo.deleteAfter == "2026-12-01T00:00:00.000Z")   // nothing local cleared
+        }
+    }
 }

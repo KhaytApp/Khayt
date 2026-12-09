@@ -578,9 +578,10 @@ extension Shop {
             // will not carry it.
             cloudSettingsStay = (try? await engine.changesToSend(local: mine, server: folded.store))?
                 .settingsDiffer ?? false
+            noteCloudAccepted()
         } catch let failure as CloudReader.Failure {
-            if case .unauthorised = failure { cloudNeedsSignIn = true }
-            cloudProblem = words.cloudFailure(failure)
+            if case .unauthorised = failure { await noteCloudRefused() }
+            else { cloudProblem = words.cloudFailure(failure) }
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
@@ -638,6 +639,14 @@ extension Shop {
         guard let build = source.build, let dek = cloudDek, let engine = await engineForSync() else {
             cloudProblem = words.callIt("mac.move_sample"); return
         }
+        // ── A SHOP WAITING TO BE DELETED IS READ-ONLY (cloud #268) ────────
+        //
+        // Every write answers 423 while it waits. Asking anyway, every tick, put
+        // "Khayt Cloud answered 423" on screen every few seconds. Paused here
+        // instead, by the shared rule: nothing is sent, the edits stay in the
+        // book, and the deletion is re-asked every 30 minutes so a cancel
+        // elsewhere resumes the sync.
+        if await cloudPushesPaused() { return }
         do {
             let connection = try CloudReader.connection(settingsDict)
             let token = try await Secrets.open(connection.storedToken, for: build)
@@ -678,6 +687,7 @@ extension Shop {
 
             let collections = (try? await engine.storeCollections()) ?? []
             guard !outbox.isEmpty else {
+                noteCloudAccepted()
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
                                   book: mine, cloud: folded.store, restored: restorePending)
                 // Nothing to do is not a failure. Show the fresh comparison so
@@ -757,15 +767,19 @@ extension Shop {
             // Carried up: the restored book is the cloud's now, and from here
             // the ordinary rule applies to it again.
             if restorePending, cloudSent != nil { RestoreGuard.clear(for: build.storeURL) }
+            if cloudSent != nil { noteCloudAccepted() }
             cloudCheck = CloudCompare.compare(here: mine, there: after.store,
                                               collections: collections,
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
         } catch let failure as CloudWriter.Failure {
-            if failure == .unauthorised {
-                cloudNeedsSignIn = true
-                cloudProblem = words.callIt("mac.cloud_sign_in_again")
+            if case .shopDeleting(let deleteAfter) = failure {
+                await noteShopDeleting(deleteAfter: deleteAfter)
+            } else if failure == .unauthorised {
+                // Sign in again, unless the shop's remembered deletion date has passed and the
+                // deletion check is refused too (CloudShopDeletionRule).
+                await noteCloudRefused()
             } else {
                 cloudProblem = failure.description
             }
@@ -773,8 +787,8 @@ extension Shop {
             // rather than leave a table that no longer describes anything.
             if case .moved = failure { cloudCheck = nil }
         } catch let failure as CloudReader.Failure {
-            if case .unauthorised = failure { cloudNeedsSignIn = true }
-            cloudProblem = words.cloudFailure(failure)
+            if case .unauthorised = failure { await noteCloudRefused() }
+            else { cloudProblem = words.cloudFailure(failure) }
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
@@ -884,6 +898,7 @@ extension Shop {
                 restoreHoldNote = words.callIt("mac.restore_hold_read_only")
             }
             cloudPulled = report
+            noteCloudAccepted()
             announceSyncLosses(losses, file: keepAt)
             await load(source)
 
@@ -899,8 +914,8 @@ extension Shop {
         } catch let refusal as StoreWriter.Refusal {
             cloudProblem = refusal.description
         } catch let failure as CloudReader.Failure {
-            if case .unauthorised = failure { cloudNeedsSignIn = true }
-            cloudProblem = words.cloudFailure(failure)
+            if case .unauthorised = failure { await noteCloudRefused() }
+            else { cloudProblem = words.cloudFailure(failure) }
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
@@ -1133,6 +1148,17 @@ extension Shop {
             syncTask?.cancel()
             syncStatus = .needsSignIn
             noteSync("refused: sign in again; not retrying")
+            return
+        }
+        // WAITING TO BE DELETED (a 423): not a failure, and no backoff. Asked
+        // again at the 30-minute re-check, or at its date if that comes first
+        // (CloudShopDeletionRule.resumeIn); the edits stay in the book.
+        let resume = CloudShopDeletionRule.resumeIn(cloudDeletionMemo, now: Date())
+        if resume > 0, let problem = cloudProblem {
+            syncStatus = .failing(problem)
+            noteSync("paused: shop waiting to be deleted")
+            syncFailures = 0
+            scheduleSync(after: .seconds(Int(min(resume, CloudShopDeletionRule.recheck).rounded(.up)) + 1))
             return
         }
         if let problem = cloudProblem {

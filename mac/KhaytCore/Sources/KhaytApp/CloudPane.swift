@@ -40,9 +40,19 @@ struct CloudPane: View {
                     }
                     Label(shop.syncLine.text, systemImage: shop.syncLine.symbol)
                         .foregroundStyle(shop.cloudNeedsSignIn ? Khayt.attention : .primary)
-                    if shop.cloudNeedsSignIn {
+                    // Figma 360:235 E/F: the shop seems deleted (hedged: a dead token looks the
+                    // same, so Sign in stays first), or it waits to be deleted and is read-only.
+                    if shop.cloudShopSeemsDeleted {
+                        Text(words.callIt("mac.cdel_seems_deleted"))
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if shop.cloudNeedsSignIn {
                         Text(words.callIt("mac.cloud_sign_in_again"))
                             .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if shop.cloudShopReadOnly {
+                        Text(words.callIt("mac.cdel_read_only"))
+                            .font(.caption).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(spacing: 8) {
@@ -51,6 +61,11 @@ struct CloudPane: View {
                         if shop.cloudNeedsSignIn {
                             Button(words.callIt("mac.cloud_sign_in") + "\u{2026}") { resetFirst = false; signingIn = true }
                                 .buttonStyle(.borderedProminent)
+                            if shop.cloudShopSeemsDeleted {
+                                Button(words.callIt("mac.cdel_disconnect")) {
+                                    Task { await shop.disconnectDeletedCloud() }
+                                }
+                            }
                         } else if shop.cloudUnlocked {
                             Button(words.callIt("mac.check_cloud") + "\u{2026}") { checking = true }
                         } else {

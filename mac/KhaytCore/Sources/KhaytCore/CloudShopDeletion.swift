@@ -82,6 +82,17 @@ public enum CloudShopDeletion {
         return try CloudPlans.decode(Status.self, data)
     }
 
+    /// The same GET as the check a 401 asks for (`CloudShopDeletionRule.afterCheck`): the answer raw, so
+    /// a 401 stays a 401. Nil when nothing answered at all, which is not proof of anything.
+    public static func checkAnswer(_ connection: CloudReader.Connection, token: String,
+                                   fetch: S3.Fetch) async -> CloudShopDeletionRule.Answer? {
+        guard var request = try? CloudPlans.plain(connection.url, "/v1/account/delete-shop?shopId=" + connection.shopId.uriComponent)
+        else { return nil }
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        guard let (data, response) = try? await fetch(request) else { return nil }
+        return CloudShopDeletionRule.Answer(status: S3.status(response), data: data)
+    }
+
     /// `POST /v1/account/delete-shop`: the owner, with the password and the shop's name typed twice.
     /// Refusals come back as `CloudPlans.Refusal` with the cloud's reason: `shop-name`,
     /// `confirm-name`, `password` (a 401 that is NOT sign-in-again), `owner-only`,
