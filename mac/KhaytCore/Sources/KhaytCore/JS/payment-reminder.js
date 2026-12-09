@@ -421,8 +421,21 @@ function differenceProforma(order, milestoneId, opts) {
     issuedAt: null, kind: 'difference', forMilestoneId: row.id };
 }
 
+/**
+ * May this milestone simply be removed, or does removing it need a warning (#3096 rule; the Mac's
+ * Milestones.removal in #3129, the phone's the same)? A part whose PROFORMA WENT OUT — a non-empty
+ * `issuedAt` — may already be in the customer's hands and paid against: `{ warn: issuedAt }`, the day
+ * the question names. Anything else, a due date included: 'allowed', the usual question.
+ * test/fixtures/milestone-vectors.json `removal` holds the three apps to the same answers.
+ */
+function milestoneRemoval(m) {
+  const at = m && typeof m === 'object' ? m.issuedAt : null;
+  return typeof at === 'string' && at.trim() ? { warn: at.trim() } : 'allowed';
+}
+
 const api = {
   DEFAULTS,
+  milestoneRemoval,
   reminderConfig,
   daysOverdue,
   paymentDueDate,

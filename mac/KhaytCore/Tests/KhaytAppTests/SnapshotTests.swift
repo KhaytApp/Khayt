@@ -1024,9 +1024,9 @@ import KhaytCore
             })
         }
 
-        let kit = try await engine.printParts(try row("Robot gripper"))
-        let unmeasured = try await engine.printParts(try row("Ramadan lantern"))
-        let disagreeing = try await engine.printParts(try row("Dental model set — upper"))
+        let kit = PrintFileParts.summary(try row("Robot gripper"))
+        let unmeasured = PrintFileParts.summary(try row("Ramadan lantern"))
+        let disagreeing = PrintFileParts.summary(try row("Dental model set — upper"))
         #expect(kit.totalSize != nil)
         #expect(unmeasured.totalSize == nil, "the unmeasured case must be in the picture")
         #expect(disagreeing.parts.count == 3)

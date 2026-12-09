@@ -1,7 +1,7 @@
 /**
  * E2E smoke — signing out one paired phone, in a real window.
  *
- * Two phones enrol over the real LAN server (POST /api/devices, the PIN once),
+ * Two phones pair by number over the real LAN server (POST /api/devices/pair, approved in the window),
  * then Settings → Online → LAN API lists them and "Sign out…" cuts off one:
  * its next signed request is 401 device-revoked (the phone drops its PIN and
  * asks again), and the other phone still gets in. Then once more in Arabic,
@@ -17,20 +17,35 @@ import { launchApp, dismissWizard, makeUserDataDir, switchTab, E2E_LAN_PORT, E2E
 
 const require_ = createRequire(import.meta.url);
 const Devices = require_('../lib/lan-devices.js');
+const PP = require_('../lib/main/phone-pairing.js');
 const ok = (c, m) => { if (!c) throw new Error('ASSERT FAILED: ' + m); console.log('  ✓ ' + m); };
 const shots = process.env.PHONES_SMOKE_SHOTS || '';
 const BASE = `http://127.0.0.1:${E2E_LAN_PORT}`;
 const PIN = E2E_LAN_PIN + '-8chars';
 
-// The phone's half, as docs/LAN_API.md describes it.
-async function enrol(name) {
+// The phone's half, as docs/LAN_API.md describes it: it PAIRS BY NUMBER (#3111; enrolling on the
+// owner PIN is 410 while pairing by number is on). The owner opens pairing in the window, the phone
+// offers its commitment and reveals, both screens show one number, and the owner approves it.
+async function enrol(window, name) {
   const pair = crypto.generateKeyPairSync('x25519');
   const phonePub = crypto.createPublicKey(pair.privateKey).export({ type: 'spki', format: 'der' }).subarray(12).toString('base64');
-  const res = await fetch(`${BASE}/api/devices`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-pin': PIN }, body: JSON.stringify({ publicKey: phonePub, name }) });
-  if (res.status !== 200) throw new Error(`enrol ${name}: HTTP ${res.status}`);
-  const out = await res.json();
-  const serverPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), Buffer.from(out.publicKey, 'base64')]), format: 'der', type: 'spki' });
-  return { id: out.deviceId, key: Devices.deriveDeviceKey(crypto.diffieHellman({ privateKey: pair.privateKey, publicKey: serverPub }), out.deviceId) };
+  const opened = await window.evaluate(() => window.hubAPI.phonePairOpen());
+  if (!opened || !opened.ok) throw new Error(`enrol ${name}: pairing would not open (${JSON.stringify(opened)})`);
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const offerRes = await fetch(`${BASE}/api/devices/pair`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ v: 2, commit: PP.commitment(phonePub, nonce).toString('base64'), name, app: 'Khayt', version: '1.0' }) });
+  const offer = await offerRes.json().catch(() => ({}));
+  if (offerRes.status !== 200) throw new Error(`enrol ${name}: offer HTTP ${offerRes.status}`);
+  const reveal = await fetch(`${BASE}/api/devices/pair/${offer.pairId}/reveal`, { method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-khayt-poll': offer.pollSecret }, body: JSON.stringify({ publicKey: phonePub, nonce }) });
+  if (reveal.status !== 200) throw new Error(`enrol ${name}: reveal HTTP ${reveal.status}`);
+  const check = PP.checkNumber(offer.deviceId, offer.identity, offer.publicKey, phonePub, nonce);
+  const shown = await window.evaluate(() => window.hubAPI.phonePairState());
+  if (!shown || !shown.pending || shown.pending.check !== check) throw new Error(`enrol ${name}: the two screens do not show one number`);
+  const approved = await window.evaluate((a) => window.hubAPI.phonePairApprove(a), { role: 'owner', pairId: offer.pairId, check });
+  if (!approved || !approved.ok) throw new Error(`enrol ${name}: not approved (${JSON.stringify(approved)})`);
+  const serverPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), Buffer.from(offer.publicKey, 'base64')]), format: 'der', type: 'spki' });
+  return { id: offer.deviceId, key: Devices.deriveDeviceKey(crypto.diffieHellman({ privateKey: pair.privateKey, publicKey: serverPub }), offer.deviceId) };
 }
 async function signedGet(dev, target) {
   const time = String(Math.floor(Date.now() / 1000));
@@ -71,8 +86,8 @@ try {
   ok(fs.existsSync(bookFile), 'a fresh install starting the LAN server first writes its book');
   // The enrolments below reach the server, so it started (not store_unreadable).
 
-  const kept = await enrol('Workshop iPhone');
-  const lost = await enrol('Lost iPhone');
+  const kept = await enrol(window, 'Workshop iPhone');
+  const lost = await enrol(window, 'Lost iPhone');
   ok((await signedGet(lost, '/api/orders')).status === 200, 'both phones are paired');
 
   await openLanSettings(window);

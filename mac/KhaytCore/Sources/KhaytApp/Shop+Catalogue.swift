@@ -1178,8 +1178,11 @@ extension Shop {
     var reclaimsTax: Bool { taxProfile?.isRegistered == true }
 
     /// The combined tax percentage, or zero for a shop that is not registered.
-    func taxPercent() async -> Double {
-        guard let engine, case .object(let dict) = settingsValue,
+    /// `settings`: the ones to read instead of the shop's — an issued
+    /// invoice's (`InvoiceTaxStamp.issuedSettings`, #3120).
+    func taxPercent(settings: [String: JSONValue]? = nil) async -> Double {
+        guard let engine,
+              let dict = settings ?? { if case .object(let d) = settingsValue { return d } else { return nil } }(),
               let profile = try? await engine.taxProfile(settings: dict) else { return 0 }
         return profile.totalPercent
     }

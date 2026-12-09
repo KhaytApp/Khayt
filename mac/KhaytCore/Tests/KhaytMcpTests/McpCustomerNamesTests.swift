@@ -23,7 +23,7 @@ struct McpCustomerNamesTests {
         book["settings"] = .object(settings)
 
         var orders = McpBooksTests.rows(book, "printLog")
-        // ORD-01039, KAUST's pending job — open, so open_orders says it.
+        // ORD-01039, Dune's pending job — open, so open_orders says it.
         if let at = orders.firstIndex(where: { Self.id($0) == "ORD-01039" }),
            case .object(var o) = orders[at] {
             o["project"] = .string("Souq stall sign for Sara Al-Harbi")
@@ -42,7 +42,7 @@ struct McpCustomerNamesTests {
         var files = McpBooksTests.rows(book, "printFiles")
         if case .object(var f)? = files.first {
             f["name"] = .string("Nouf Al-Dossari — wedding favour")
-            f["folder"] = .string("KAUST Prototyping Lab")
+            f["folder"] = .string("Dune Prototyping Lab")
             f["tags"] = .array([.string("hail motors"), .string("relief")])
             files[0] = .object(f)
         }
@@ -79,7 +79,7 @@ struct McpCustomerNamesTests {
         ("library_summary", [:]),
         ("search_models", ["limit": 200]),
         ("search_models", ["query": "nouf", "limit": 200]),
-        ("search_models", ["query": "kaust", "limit": 200]),
+        ("search_models", ["query": "dune", "limit": 200]),
     ]
 
     /// Everything every tool says about this book, as the assistant reads it.
@@ -173,9 +173,9 @@ struct McpCustomerNamesTests {
         // The library says the same label for the same customer.
         let models = await McpBooksTests.call(server, "search_models", ["limit": 200])
         let first = (models["models"] as? [[String: Any]])?.first { ($0["id"] as? String) != nil }
-        let kaust = "Customer \(position["CLI-8A5045"]!)"
-        #expect(open["ORD-01039"] == kaust)
-        #expect(first?["project"] as? String == kaust)
+        let dune = "Customer \(position["CLI-8A5045"]!)"
+        #expect(open["ORD-01039"] == dune)
+        #expect(first?["project"] as? String == dune)
         #expect(first?["title"] as? String == "Customer \(position["CLI-F633FC"]!) — wedding favour")
         #expect((first?["tags"] as? [String])?.contains("Customer \(position["CLI-B84866"]!)") == true)
         // A name typed inside a job's project is the same label again.
@@ -304,7 +304,7 @@ struct McpCustomerNamesTests {
         let book = McpBooksTests.sharingNames(try Self.book())
         let said = try await Self.everything(book, engine: engine)
         #expect(!said.contains("Customer "), "a label was said while names are shared")
-        for name in ["KAUST Prototyping Lab", "Jood Al-Dossari", "Abdulrahman Walk-In",
+        for name in ["Dune Prototyping Lab", "Jood Al-Dossari", "Abdulrahman Walk-In",
                      "Souq stall sign for Sara Al-Harbi", "Nouf Al-Dossari — wedding favour"] {
             #expect(said.contains(name), "\(name) is missing")
         }

@@ -270,9 +270,15 @@ async function signed(dev, method, target, body) {
   return r;
 }
 const macOk = (dev, r) => r.mac === Devices.replyMac(dev.key, r.nonce, r.status, Buffer.from(r.text));
+// A phone paired on the PIN BEFORE pairing by code was switched on (item 48, Option B): enrolled with
+// code pairing off, as such a phone was. It keeps signing afterwards; only NEW PIN pairing is retired.
 async function enrolWithPin() {
   const pair = crypto.generateKeyPairSync('x25519');
-  const r = await call('POST', '/api/devices', { headers: { 'x-khayt-pin': PIN }, body: { publicKey: rawPub(pair.privateKey), name: 'PIN phone' } });
+  const was = pairOn;
+  pairOn = false;
+  let r;
+  try { r = await call('POST', '/api/devices', { headers: { 'x-khayt-pin': PIN }, body: { publicKey: rawPub(pair.privateKey), name: 'PIN phone' } }); }
+  finally { pairOn = was; }
   assert.equal(r.status, 200, r.text);
   const shared = crypto.diffieHellman({ privateKey: pair.privateKey, publicKey: x25519Public(b64(r.json.publicKey)) });
   return { out: r.json, key: Devices.deriveDeviceKey(shared, r.json.deviceId) };
@@ -439,7 +445,10 @@ test('roles on every signed request: refused 403 role-scope, signed, before the 
   // The book, and enrolling another device, are beyond a manager.
   const book = await signed(manager, 'POST', '/api/store/deltas', { ops: [] });
   assert.deepEqual([book.status, book.json], [403, { reason: 'role-scope', required: 'book:write' }]);
-  const enrol = await signed(manager, 'POST', '/api/devices', { publicKey: phoneHalf().publicKey, name: 'x' });
+  // With code pairing off, so the role table (not the retired-PIN-pairing 410) is what answers.
+  pairOn = false;
+  let enrol;
+  try { enrol = await signed(manager, 'POST', '/api/devices', { publicKey: phoneHalf().publicKey, name: 'x' }); } finally { pairOn = true; }
   assert.deepEqual([enrol.status, enrol.json], [403, { reason: 'role-scope', required: 'owner' }], 'a route the table does not name is the owner\'s');
   assert.ok(macOk(manager, enrol));
   // The queue page, outside /api, is the owner's too.
@@ -753,4 +762,77 @@ test('POST /api/orders/{id}/printed-outside: one write (printer, time-lapse when
 test('the two routes are mapped for a phone\'s role: reading a printer\'s history, and writing a job', () => {
   assert.equal(Roles.requiredScope('/api/machines/mu1/history', 'GET'), 'machines:read');
   assert.equal(Roles.requiredScope('/api/orders/o1/printed-outside', 'POST'), 'orders:write');
+});
+
+// ── PHONES STILL ON THE PIN: SEVEN DAYS' GRACE (item 67) ─────────────────
+test('the grace: stamped once at start; during it the header and the owner list; after it 401 before the PIN; scripts and signed phones untouched', async () => {
+  pairOn = true;
+  const until = store.settings.lanApi.pinPhonesUntil;
+  assert.ok(typeof until === 'string' && Date.parse(until) > Date.now(), 'stamped at start: now + 7 days');
+  const UA = 'KhaytCompanion/202612022324 CFNetwork/3826.500.111 Darwin/25.0.0';
+  // A wrong PIN lists nothing: only a phone whose PIN passed is the owner's to see (#3111 review).
+  const stranger = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': 'not-the-pin', 'user-agent': 'KhaytCompanion/209901010000' } });
+  assert.equal(stranger.status, 401);
+  assert.ok(!(await ipc('hub:lan-pin-phones')).phones.some((p) => p.build === '209901010000'), 'a wrong PIN is not listed');
+  const res = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': PIN, 'user-agent': UA } });
+  assert.equal(res.status, 200, 'during the grace: answered as today');
+  assert.equal(res.headers.get('x-khayt-pair-by'), until);
+  const listed = await ipc('hub:lan-pin-phones');
+  assert.equal(listed.pairBy, until);
+  assert.ok(listed.phones.some((p) => p.build === '202612022324'), 'the phone is on the owner list');
+  // A script on the documented header: no header, never refused by this rule.
+  const script = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': PIN, 'user-agent': 'curl/8.7.1' } });
+  assert.equal(script.headers.get('x-khayt-pair-by'), null);
+  // After the date (a book synced with an EARLIER one moves it at once): 401 before the PIN, a wrong
+  // PIN included, and not counted.
+  store.settings.lanApi.pinPhonesUntil = '2026-01-01T00:00:00.000Z';
+  try {
+    for (const pin of [PIN, 'wrong-pin']) {
+      const r = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': pin, 'user-agent': UA } });
+      assert.equal(r.status, 401, pin);
+      assert.deepEqual(await r.json(), { reason: 'pair-by-number-required', pairBy: '2026-01-01T00:00:00.000Z', error: 'Pair this phone again by number.' });
+      assert.equal(r.headers.get('x-khayt-pair-by'), '2026-01-01T00:00:00.000Z');
+    }
+    for (let i = 0; i < 12; i++) await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': 'w' + i, 'user-agent': UA } });
+    assert.equal((await call('GET', '/api/queue', { headers: { 'x-khayt-pin': PIN } })).status, 200, 'none of those counted as a wrong PIN');
+    // A signed phone after the date: untouched.
+    const dev = await pairPhone('operator');
+    assert.equal((await signed(dev, 'GET', '/api/queue')).status, 200);
+    // A VERIFIED signature from that address takes it off the owner's list (here, the same address).
+    assert.equal((await ipc('hub:lan-pin-phones')).phones.length, 0, 'signed: off the list');
+  } finally { store.settings.lanApi.pinPhonesUntil = until; }
+});
+
+// ── PIN PAIRING FOR PHONES IS RETIRED (item 48, Option B; test/fixtures/pin-pairing-retired-vectors.json) ──
+// The fixture is the Mac lane's, byte for byte (also in the iPhone's and the Mac's PRs). LAST in this
+// file: its locked-out case trips the PIN lockout for this address.
+test('while pairing by code is on, enrolling on the PIN is 410 for every shape, enrols nothing, and counts no PIN failure', async () => {
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/pin-pairing-retired-vectors.json'), 'utf8'));
+  assert.ok(V.cases.length >= 5);
+  pairOn = true;
+  const send = (pin) => call('POST', '/api/devices', {
+    headers: pin ? { 'x-khayt-pin': pin } : {},
+    body: { publicKey: rawPub(crypto.generateKeyPairSync('x25519').privateKey), name: 'Test phone' },
+  });
+  const pinOf = { right: PIN, wrong: '00000000', none: null, 'right-locked-out': PIN, 'right-window-open': PIN };
+  const before = lanDevices.list().length;
+  const order = ['right', 'wrong', 'none', 'right-window-open', 'right-locked-out'];   // the lockout last
+  for (const kind of order) {
+    for (const c of V.cases.filter((x) => x.pin === kind)) {
+      if (kind === 'right-window-open') { asOwner(); const o = await ipc('hub:phone-pair-open'); assert.equal(o.ok, true, JSON.stringify(o)); }
+      if (kind === 'right-locked-out') {
+        // Not counted as PIN failures first: fifteen wrong ones here, and the PIN still opens a PIN route.
+        for (let i = 0; i < 15; i++) assert.equal((await send('00000000')).status, V.status);
+        assert.equal((await call('GET', '/api/queue', { headers: { 'x-khayt-pin': PIN } })).status, 200, 'the 410s were not counted against the PIN');
+        // Then really locked out, by wrong PINs elsewhere.
+        for (let i = 0; i < 12; i++) await call('GET', '/api/queue', { headers: { 'x-khayt-pin': 'wrong' + i } });
+      }
+      const r = await send(pinOf[kind]);
+      assert.equal(r.status, c.status, `${c.name}: ${r.status} ${r.text}`);
+      assert.deepEqual(r.json, V.body, c.name);
+      assert.equal(c.enrols, false);
+      assert.equal(c.countsAsWrongPin, false);
+    }
+  }
+  assert.equal(lanDevices.list().length, before, 'nothing enrolled');
 });

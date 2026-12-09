@@ -22,6 +22,12 @@ struct SpoolSheet: View {
     let existing: Spool?
     @Environment(\.dismiss) private var dismiss
 
+    #if DEBUG
+    /// What a NEW spool's form opens filled with, for the help screenshot run
+    /// only (`SnapshotHelp`). Nil everywhere else; a debug build only.
+    static var pretendNew: Spool?
+    #endif
+
     @State private var material = ""
     /// A save is on its way to the book; a second press waits for it.
     @State private var saving = false
@@ -531,6 +537,22 @@ struct SpoolSheet: View {
     private func fill() {
         guard let spool = existing else {
             locationId = shop.siteFilter ?? ""
+            #if DEBUG
+            // The help screenshot run's "New Spool, filled in": a spool the
+            // sample already has, typed in as if new. Never saved (`opened`
+            // stays nil, so nothing tells the sheet it is a correction).
+            if let like = Self.pretendNew {
+                let f = Form.opening(like, unit: shop.unit(of: like)?.unit ?? "g")
+                material = f.material
+                colourVariant = f.colourVariant
+                swatch = f.swatch
+                cost = f.cost
+                vatAmount = f.vatAmount
+                weight = f.fullWeight > 0 ? f.fullWeight : f.weight
+                unit = f.unit
+                lot = f.lot
+            }
+            #endif
             focused = true
             return
         }

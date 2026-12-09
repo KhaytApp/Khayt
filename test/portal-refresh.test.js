@@ -59,9 +59,15 @@ function original(order, settings, clients, shopField, payStatusFn, currencySymb
     payload.amount = (+order.price).toFixed(2);
     payload.currency = currencySymbol();
   }
+  // The one deliberate change since this was frozen (#3044 / #3049 reviews, Dec 5): the deposit the page
+  // asks is what is LEFT of it after payments, capped at the cash still owed once the quote has a price.
   if (isQuote && +order.cloudDeposit) {
-    payload.depositAmount = (+order.cloudDeposit).toFixed(2);
-    if (!payload.currency) payload.currency = currencySymbol();
+    const left = (+order.cloudDeposit) - (+order.paidAmount || 0);   // what is LEFT of it after payments (#3049 review)
+    const asked = +order.price > 0 ? Math.min(left, (+order.price) - (+order.paidAmount || 0)) : left;
+    if (asked > 0.005) {
+      payload.depositAmount = asked.toFixed(2);
+      if (!payload.currency) payload.currency = currencySymbol();
+    }
   }
   if (isQuote && order.cloudPayUrl) payload.payUrl = order.cloudPayUrl;
   if (!isQuote && order.status !== 'completed' && order.status !== 'delivered') {

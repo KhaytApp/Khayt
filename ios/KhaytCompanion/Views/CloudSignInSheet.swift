@@ -23,6 +23,9 @@ struct CloudSignInSheet: View {
     /// the book's, or its copy is empty. Signed in, and nothing adopted.
     @State private var refusal: CloudSync.Refusal?
     @State private var confirmAdopt = false
+    /// What replacing the shop deletes, counted as the button is tapped
+    /// (unsent, held for the owner, waiting routes), as Sign out does.
+    @State private var unsentAtAdopt: Int? = 0
 
     private var ready: Bool {
         !email.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty && !passphrase.isEmpty && !busy
@@ -69,10 +72,10 @@ struct CloudSignInSheet: View {
                 }
             }
             .confirmationDialog(L10n.tr("cloud.adopt.title"), isPresented: $confirmAdopt, titleVisibility: .visible) {
-                Button(L10n.tr("cloud.adopt.confirm"), role: .destructive) { Task { await adoptThisShop() } }
+                Button(Self.adoptLabel(unsent: unsentAtAdopt), role: .destructive) { Task { await adoptThisShop() } }
                 Button(L10n.tr("common.cancel"), role: .cancel) {}
             } message: {
-                Text(L10n.tr("cloud.adopt.message"))
+                Text(Self.adoptMessage(unsent: unsentAtAdopt, held: api.heldAtSignOut))
             }
         }
     }
@@ -92,7 +95,12 @@ struct CloudSignInSheet: View {
             }
             .disabled(busy)
             if case .wrongShop = refusal, api.mayAdoptOtherShop {
-                Button(L10n.tr("cloud.adopt.action")) { confirmAdopt = true }
+                Button(L10n.tr("cloud.adopt.action")) {
+                    Task {
+                        unsentAtAdopt = await api.unsentBeforeSignOut()
+                        confirmAdopt = true
+                    }
+                }
                     .disabled(busy)
             }
         }
@@ -154,5 +162,17 @@ struct CloudSignInSheet: View {
             }
             CompanionHaptics.warning()
         }
+    }
+
+    /// The replace button: says what it deletes when edits are waiting (sync audit P2-2).
+    static func adoptLabel(unsent: Int?) -> String {
+        guard let unsent, unsent > 0 else { return L10n.tr("cloud.adopt.confirm") }
+        return L10n.count("cloud.adopt.delete_n", unsent)
+    }
+
+    static func adoptMessage(unsent: Int?, held: Int) -> String {
+        let what = L10n.tr("cloud.adopt.message")
+        guard let unsent else { return what + "\n\n" + L10n.tr("settings.unpair.unsent_unknown") }
+        return unsent > 0 ? what + "\n\n" + L10n.count("cloud.adopt.unsent", unsent) + SettingsMacPage.heldLine(held) : what
     }
 }

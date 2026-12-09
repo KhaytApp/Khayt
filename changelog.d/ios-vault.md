@@ -1,1 +1,0 @@
-- iPhone: Khayt Vault, from the Library: the shop's sealed files with their versions, saved to the phone, and private share links made, copied or turned off — with the phone's own Khayt Cloud sign-in, nothing needed from the Mac.

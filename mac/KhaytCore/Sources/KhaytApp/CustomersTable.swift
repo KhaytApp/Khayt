@@ -389,8 +389,7 @@ struct CustomerInspector: View {
                         // repeat Owed.
                         if person.paymentTermsDays > 0 {
                             DetailLine(shop.words.callIt("mac.payment_terms"),
-                                       shop.words.callIt("mac.terms_net",
-                                                         ["n": .number(Double(person.paymentTermsDays))]),
+                                       shop.words.counting(person.paymentTermsDays, "mac.terms_net"),
                                        dim: true)
                             let late = person.overdueOwed(today: Calendar.book.dayString(Date()))
                             if late >= 0.005 {

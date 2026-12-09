@@ -41,7 +41,7 @@ struct LanCalendarParityTests {
         let js = try js()
         try check(book([
             job(["id": .string("ORD-1"), "project": .string("Turbine bracket"),
-                 "client": .string("KAUST Prototyping Lab"), "status": .string("printing"),
+                 "client": .string("Dune Prototyping Lab"), "status": .string("printing"),
                  "dueDate": .string("2026-10-02")]),
             job(["id": .string("ORD-2"), "project": .string("Lamp ×4"),
                  "client": .string("ليلى"), "status": .string("pending"),

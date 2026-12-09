@@ -41,7 +41,61 @@
     NGN: { symbol: '₦', label: 'Nigerian Naira (NGN)', pos: 'before' },
   };
 
-  const api = { CURRENCIES };
+  /**
+   * Digits after the decimal point in each currency's MINOR unit (ISO 4217): a riyal is 100
+   * halalas, a Kuwaiti dinar 1000 fils, a yen has none. Only the codes that differ from 2 are
+   * listed. Money that leaves the app as an integer count of minor units (the portal's `due`,
+   * payments design rev 3) is counted at this exponent; nothing here changes how any amount is
+   * shown.
+   */
+  const MINOR_DIGITS = { KWD: 3, BHD: 3, OMR: 3, TND: 3, IQD: 3, JOD: 3, JPY: 0, KRW: 0 };
+
+  /** The minor-unit exponent of `code`: 2 unless the table says otherwise. */
+  function minorDigits(code) {
+    const k = String(code || '').toUpperCase();
+    return Object.prototype.hasOwnProperty.call(MINOR_DIGITS, k) ? MINOR_DIGITS[k] : 2;
+  }
+
+  /**
+   * `amount` (a major-unit number, as the book stores money) as a whole count of `code`'s minor
+   * units, or null when it is not a number. ONE portable rule: sign × round-half-away-from-zero of
+   * |amount| × 10^digits, on the IEEE double, which is what Swift's `(abs(x) * scale).rounded()`
+   * computes too. So 0.29 SAR is 29 halalas (28.999…6 rounds up) and 1.005 SAR is 100 (the double
+   * is 1.00499…). Not `Math.round` on the signed value (it rounds -2.5 to -2), and not toFixed.
+   */
+  function toMinor(amount, code) {
+    // A number, or the plain decimal text of one ("12.50"); nothing else (no "0x1F", "1e3", " 5 ").
+    if (typeof amount === 'string' ? !/^-?\d+(\.\d+)?$/.test(amount) : typeof amount !== 'number') return null;
+    const n = Number(amount);
+    if (!Number.isFinite(n)) return null;
+    const scaled = Math.abs(n) * Math.pow(10, minorDigits(code));
+    const whole = Math.round(scaled);   // scaled >= 0: half away from zero, exactly (no +0.5 add to round twice)
+    if (!Number.isSafeInteger(whole)) return null;
+    return n < 0 ? -whole : whole;
+  }
+
+  /**
+   * A money figure as the app SHOWS it, in `code`: EXACTLY the minor units it is recorded and charged
+   * as (toMinor, the one rounding rule: half away from zero on the double, as Swift's `.rounded()`),
+   * written at the currency's own digits. No second rounding of its own (Dev Hub, Dec 6: the shown
+   * figure must equal the recorded one). The symbol on its side (U+0020 between); the digits plain
+   * (no grouping, a dot for the decimal, a leading minus, none on zero); the same in every language:
+   * Arabic-Indic digits are a document setting applied to the printed page, never here. Not a number
+   * shows zero. Shared so the Mac's Money.text is held to test/fixtures/money-format-vectors.json.
+   */
+  function formatMoney(amount, code) {
+    const c = String(code || 'SAR').toUpperCase();
+    const d = minorDigits(c);
+    const cur = CURRENCIES[c] || { symbol: c, pos: 'after' };
+    const minor = toMinor(amount, c);
+    const m = minor === null ? 0 : minor;
+    // From the integer itself: no float divides back into a figure.
+    const digits = String(Math.abs(m)).padStart(d + 1, '0');
+    const text = (m < 0 ? '-' : '') + (d > 0 ? digits.slice(0, -d) + '.' + digits.slice(-d) : digits);
+    return cur.pos === 'before' ? `${cur.symbol} ${text}` : `${text} ${cur.symbol}`;
+  }
+
+  const api = { CURRENCIES, MINOR_DIGITS, minorDigits, toMinor, formatMoney };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytCurrencies = api;
 

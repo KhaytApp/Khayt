@@ -47,7 +47,9 @@ struct SyncLossesSheet: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if shop.syncLossesPutBack.contains(loss.id) {
+            if loss.kind == .notImported {
+                EmptyView()
+            } else if shop.syncLossesPutBack.contains(loss.id) {
                 Label(shop.words.callIt("mac.losses_put_back_done"), systemImage: "checkmark.circle")
                     .font(.caption).foregroundStyle(Khayt.done)
             } else {
@@ -94,6 +96,7 @@ struct SyncLossesSheet: View {
         case .removed: return shop.words.callIt("mac.losses_removed")
         case .replaced: return shop.words.callIt("mac.losses_replaced")
         case .keptDeleted: return shop.words.callIt("mac.losses_kept_deleted")
+        case .notImported: return shop.words.callIt("mac.losses_not_imported")
         }
     }
 }

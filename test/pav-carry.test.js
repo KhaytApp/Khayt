@@ -13,8 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Minor digits (KhaytCurrencies): a KWD case is computed to the fils, as the app does (#3107 sweep).
+require('../lib/currencies.js');
 const M = require('../lib/order-money.js');
 const P = require('../lib/order-payment.js');
+const RD = require('../lib/record-delete.js');
 const S = require('../lib/sync.js');
 const CF = require('../lib/cash-flow.js');
 
@@ -39,6 +42,7 @@ test('the shared vectors: owed back, excess, carried in and what Fix removes', (
         assert.equal(P.clearPayment(by(a.clearPayment)).refused, a.refused, `${c.name}: clearPayment refused`);
         assert.equal(JSON.stringify(by(a.clearPayment)), before, `${c.name}: clearPayment changed nothing`);
       }
+      if (a.removeCarry) P.removeCarry(by(a.removeCarry), Object.assign({ settings, orders: book }, a.now ? { now: a.now } : {}));
     }
     for (const [id, v] of Object.entries(c.expect.owedBack)) assert.equal(P.owedBackOf(by(id), book, { settings }), v, `${c.name}: owedBack ${id}`);
     for (const [id, v] of Object.entries(c.expect.excess)) assert.equal(P.carryExcessOf(by(id), book, { settings }), v, `${c.name}: excess ${id}`);
@@ -53,6 +57,8 @@ test('the shared vectors: owed back, excess, carried in and what Fix removes', (
         assert.equal(row.paidOut, c.expect.cashFlow[m].paidOut, `${c.name}: ${m} paidOut`);
       }
     }
+    for (const [id, want] of Object.entries(c.expect.carriesRemoved || {})) assert.deepEqual(by(id).carriesRemoved || [], want, `${c.name}: carriesRemoved ${id}`);
+    for (const [id, want] of Object.entries(c.expect.deleteReason || {})) assert.equal(RD.canDeleteOrder(by(id)).reason, want, `${c.name}: deleteReason ${id}`);
   }
 });
 
@@ -130,7 +136,7 @@ test('HIGH: two computers each carry the same 300 (merged through lib/sync): "ca
   assert.equal(P.owedBackOf(V, A.printLog), 0);
   const undo = P.carriesToUndo(V, A.printLog);
   assert.deepEqual(undo.map((j) => j.id), ['N2'], 'the newer carry');
-  for (const j of undo) P.removeCarry(j, { settings });
+  for (const j of undo) P.removeCarry(j, { settings, orders: A.printLog, now: '2026-11-30T09:00:00Z' });
   assert.equal(P.carryExcessOf(V, A.printLog), 0);
   assert.equal(P.carriedInOf(A.printLog.find((j) => j.id === 'N1'), { settings, orders: A.printLog }), 300);
   assert.equal(P.carriedInOf(A.printLog.find((j) => j.id === 'N2'), { settings, orders: A.printLog }), 0);
@@ -167,7 +173,7 @@ test('MED: clearPayment keeps the carry (it is not a payment); removeCarry is th
   assert.equal(N.paidAmount, 0);
   assert.equal(P.carriedInOf(N, { settings, orders: [V, N] }), 300, 'the carry stays');
   assert.equal(M.orderOwedBase(N, { settings, orders: [V, N] }), 200);
-  const r = P.removeCarry(N, { settings });
+  const r = P.removeCarry(N, { settings, orders: [V, N], now: '2026-11-21T09:00:00Z' });
   assert.equal(r.removed.amount, 300);
   assert.equal(P.owedBackOf(V, [V, N]), 300, 'the money is owed back again');
 });
@@ -181,9 +187,9 @@ test('a carry that settles the new job fires the paid webhook through the normal
 
 test('the desktop: an explicit pick, gated by invoicing.edit; the hour-and-customer window is gone; every owedBackOf call passes the book', () => {
   const jp = read('renderer/job-page.js');
-  assert.match(jp, /function openCarryPicker\(id\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;[\s\S]*OP\.carryAfterVoid\(o, to, /);
-  assert.match(jp, /function openRefundAfterVoid\(id\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;/);
-  assert.match(jp, /function fixCarryExcess\(id\)[\s\S]*OP\.carriesToUndo\(o, book\)/);
+  assert.match(jp, /function openCarryPicker\(id\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;[\s\S]*OP\.carryOwedBack\(o, to, /);
+  assert.match(jp, /function openRefundAfterVoid\(id, amount\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;/);
+  assert.match(jp, /function fixCarryExcess\(id\)[\s\S]*OP\.carriesToUndo\(o, book, \{ settings: global\.settings, clients: global\.clients \}\)/);
   assert.match(jp, /global\.operatorCan\('invoicing', 'edit'\)/);
   const of = read('renderer/order-flows.js');
   assert.doesNotMatch(of, /pendingCarry|applyCarry|CARRY_WINDOW/);
@@ -252,12 +258,13 @@ test('without the book a carry counts 0 everywhere it is read (over-asks, never 
 
 test('the desktop: payment dialog, journal transfer, reminders and the job page read the effective carry with the book', () => {
   const of = read('renderer/order-flows.js');
-  assert.match(of, /KhaytOrderPayment\.cashDue\(order, \{ settings, orders: printLog \}\)\.cash/);
-  assert.match(of, /\}, \{ today: localDateStr\(\), settings, orders: printLog \}\);/);
+  assert.match(of, /KhaytOrderPayment\.manualCap\(order, \{ settings, clients, orders: printLog \}\)/);
+  assert.match(of, /\}, \{ today: localDateStr\(\), settings, clients, orders: printLog, refuseOverCap: true, askOverCap: true,\s*keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true \}\);/);
   // The journal: lib/journal-rows.js, fed the book by the export (test/journal-rows.test.js balances it).
   assert.match(read('renderer/integrations.js'), /KhaytJournalRows\.journalRowsFor\(o, \{[^}]*orders: printLog/);
   const jr = read('lib/journal-rows.js');
-  assert.match(jr, /OP\.effectiveCarry\(o, book, c\)/);
+  assert.match(jr, /OP\.carryProblemOf\(asMade, book, c\)/);
+  assert.doesNotMatch(jr, /effectiveCarry\(/, 'the journal never derives a row from what counts NOW (#3003 Fable read)');
   assert.match(jr, /'Transfer', desc, 'Customer Credit', booked, 0\)[\s\S]*'Transfer', desc, 'Accounts Receivable', 0, booked\)/);
   assert.match(read('lib/payment-reminder.js'), /function paidTowards\(order, orders\)[\s\S]*OP\.effectiveCarry\(order, orders\)/);
   assert.match(read('renderer/invoicing.js'), /R\.reminderAmount\(order, owed, settings, Date\.now\(\), client, printLog\)/);

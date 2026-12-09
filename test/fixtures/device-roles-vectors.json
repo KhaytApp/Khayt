@@ -21,7 +21,8 @@
    "orders:write",
    "inventory:write",
    "waste:write",
-   "machines:control"
+   "machines:control",
+   "import:write"
   ],
   "manager": [
    "queue:read",
@@ -32,6 +33,7 @@
    "inventory:write",
    "waste:write",
    "machines:control",
+   "import:write",
    "clients:read",
    "clients:write",
    "expense:write",
@@ -886,6 +888,61 @@
     "required": "owner",
     "role": "manager"
    }
+  },
+  {
+   "why": "an operator hands over its refused edits",
+   "role": "operator",
+   "path": "/api/store/import-request",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "import:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "a manager reads its import decision",
+   "role": "manager",
+   "path": "/api/store/import-request/r1",
+   "method": "GET",
+   "want": {
+    "ok": true,
+    "required": "import:write",
+    "role": "manager"
+   }
+  },
+  {
+   "why": "a viewer holds no edits to hand over",
+   "role": "viewer",
+   "path": "/api/store/import-request",
+   "method": "POST",
+   "want": {
+    "ok": false,
+    "required": "import:write",
+    "role": "viewer"
+   }
+  },
+  {
+   "why": "an operator confirms it cleared a decided import",
+   "role": "operator",
+   "path": "/api/store/import-request/r1",
+   "method": "DELETE",
+   "want": {
+    "ok": true,
+    "required": "import:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "a viewer has no import to clear",
+   "role": "viewer",
+   "path": "/api/store/import-request/r1",
+   "method": "DELETE",
+   "want": {
+    "ok": false,
+    "required": "import:write",
+    "role": "viewer"
+   }
   }
  ],
  "phonePaths": [
@@ -1113,6 +1170,16 @@
    "POST",
    "/api/waiting-list/w1/take",
    "clients:write"
+  ],
+  [
+   "POST",
+   "/api/store/import-request",
+   "import:write"
+  ],
+  [
+   "GET",
+   "/api/store/import-request/r1",
+   "import:write"
   ]
  ],
  "requests": [
@@ -1229,6 +1296,78 @@
     "ok": true,
     "required": "quote:write",
     "role": "manager"
+   }
+  },
+  {
+   "why": "an operator moves a HELD quote on (On hold, quote attached, no yes recorded): refused, it is still a quote",
+   "role": "operator",
+   "method": "PATCH",
+   "path": "/api/orders/a1b2",
+   "body": {
+    "status": "pending"
+   },
+   "job": {
+    "status": "on_hold",
+    "hasQuote": true
+   },
+   "want": {
+    "ok": false,
+    "required": "quote:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "a manager moves a HELD quote on",
+   "role": "manager",
+   "method": "PATCH",
+   "path": "/api/orders/a1b2",
+   "body": {
+    "status": "pending"
+   },
+   "job": {
+    "status": "on_hold",
+    "hasQuote": true
+   },
+   "want": {
+    "ok": true,
+    "required": "quote:write",
+    "role": "manager"
+   }
+  },
+  {
+   "why": "an operator moves a held job whose quote was ACCEPTED: an order, allowed",
+   "role": "operator",
+   "method": "PATCH",
+   "path": "/api/orders/a1b2",
+   "body": {
+    "status": "pending"
+   },
+   "job": {
+    "status": "on_hold",
+    "hasQuote": true,
+    "quoteAcceptedAt": "2026-12-01"
+   },
+   "want": {
+    "ok": true,
+    "required": "orders:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "an operator moves a held job that never had a quote: allowed",
+   "role": "operator",
+   "method": "PATCH",
+   "path": "/api/orders/a1b2",
+   "body": {
+    "status": "pending"
+   },
+   "job": {
+    "status": "on_hold"
+   },
+   "want": {
+    "ok": true,
+    "required": "orders:write",
+    "role": "operator"
    }
   },
   {

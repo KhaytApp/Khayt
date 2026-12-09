@@ -76,16 +76,19 @@ public enum LibraryHealth {
         /// file's path: its members are there or gone together, and a gone
         /// one is one thing to find, not a model each.
         public var inArchive: String?
+        /// The models the shop said this one is NOT a duplicate of (item 17,
+        /// kept on the record so it travels to every computer of the shop).
+        public var notDuplicateOf: [String]
 
         public init(id: String, title: String, presence: Presence, contentHash: String? = nil,
                     geometryKey: String? = nil, slicedMinutes: Double? = nil, slicedGrams: Double? = nil,
                     tags: [String] = [], category: String? = nil, archived: Bool = false,
-                    inArchive: String? = nil) {
+                    inArchive: String? = nil, notDuplicateOf: [String] = []) {
             self.id = id; self.title = title; self.presence = presence
             self.contentHash = contentHash; self.geometryKey = geometryKey
             self.slicedMinutes = slicedMinutes; self.slicedGrams = slicedGrams
             self.tags = tags; self.category = category; self.archived = archived
-            self.inArchive = inArchive
+            self.inArchive = inArchive; self.notDuplicateOf = notDuplicateOf
         }
 
         /// The mesh is measured: `geometryKey` with a triangle count and a
@@ -210,7 +213,7 @@ public enum LibraryHealth {
         add(.unreachable, live.filter { $0.presence == .unreachable }.map(\.id))
         add(.onlineUnmeasured, live.filter { $0.presence == .online && !$0.hasFigures }.map(\.id))
         add(.noFigures, live.filter { ![.online, .missing, .deletedByPlan, .unreachable, .web, .elsewhere].contains($0.presence) && !$0.hasFigures }.map(\.id))
-        let (same, looks) = duplicates(live)
+        let (same, looks, _) = duplicates(live)
         add(.sameFile, same.flatMap { $0 }, clusters: same)
         add(.looksSame, looks.flatMap { $0 }, clusters: looks)
         add(.tooBig, live.filter { tooBigForEveryMachine($0, machines) }.map(\.id))
@@ -249,7 +252,14 @@ public enum LibraryHealth {
     /// A geometry cluster counts only when its members hold at least two
     /// DIFFERENT files: two records of one file share a key too, and they
     /// are already the certain kind — shown once, not twice.
-    public static func duplicates(_ models: [Model]) -> (sameFile: [[String]], looksSame: [[String]]) {
+    /// `dismissed`: look-alike clusters the shop said are NOT duplicates —
+    /// every pair marked, on either side (`notDuplicateOf`). Hidden from
+    /// Library Health, listed under "Show dismissed look-alikes". A new
+    /// look-alike joining one brings it back. `lib/library-health.js
+    /// duplicates`; `test/fixtures/library-not-duplicates-vectors.json`.
+    public static func duplicates(_ models: [Model]) -> (sameFile: [[String]], looksSame: [[String]], dismissed: [[String]]) {
+        var marked: [String: Set<String>] = [:]
+        for m in models { marked[m.id, default: []].formUnion(m.notDuplicateOf) }
         var byHash: [String: [Model]] = [:], hashOrder: [String] = []
         var byKey: [String: [Model]] = [:], keyOrder: [String] = []
         for m in models {
@@ -266,14 +276,58 @@ public enum LibraryHealth {
             let ids = byHash[h]!.map(\.id)
             return Set(ids).count > 1 ? ids : nil
         }
-        let looks = keyOrder.compactMap { k -> [String]? in
+        func apart(_ ids: [String]) -> Bool {
+            for (i, a) in ids.enumerated() {
+                for b in ids[(i + 1)...] where !(marked[a]?.contains(b) ?? false) && !(marked[b]?.contains(a) ?? false) {
+                    return false
+                }
+            }
+            return true
+        }
+        var looks: [[String]] = [], dismissed: [[String]] = []
+        for k in keyOrder {
             let members = byKey[k]!
-            guard Set(members.map(\.id)).count > 1 else { return nil }
+            guard Set(members.map(\.id)).count > 1 else { continue }
             // Each record without a hash is its own file: nothing proves it
             // is the same bytes as anything.
             let files = Set(members.map { ($0.contentHash ?? "").isEmpty ? "id:" + $0.id : $0.contentHash! })
-            return files.count > 1 ? members.map(\.id) : nil
+            guard files.count > 1 else { continue }
+            let ids = members.map(\.id)
+            var seen = Set<String>(), distinct: [String] = []
+            for id in ids where seen.insert(id).inserted { distinct.append(id) }
+            if apart(distinct) { dismissed.append(ids) } else { looks.append(ids) }
         }
-        return (same, looks)
+        return (same, looks, dismissed)
+    }
+
+    /// `markNotDuplicates(current, ids)`: what each member's `notDuplicateOf`
+    /// becomes when the shop says `ids` are not duplicates — the others
+    /// added, sorted (UTF-16), without repeats or its own id. Fewer than two
+    /// distinct ids changes nothing.
+    public static func markNotDuplicates(_ current: [String: [String]], _ ids: [String]) -> [String: [String]] {
+        var seen = Set<String>(), set: [String] = []
+        for id in ids where !id.isEmpty && seen.insert(id).inserted { set.append(id) }
+        guard set.count >= 2 else { return [:] }
+        var out: [String: [String]] = [:]
+        for id in set {
+            let had = (current[id] ?? []).filter { !$0.isEmpty }
+            out[id] = sortedUnique(had + set.filter { $0 != id })
+        }
+        return out
+    }
+
+    /// `unmarkNotDuplicates(current, ids)`: "They are duplicates after all" —
+    /// the members of `ids` lose each other; other marks stay.
+    public static func unmarkNotDuplicates(_ current: [String: [String]], _ ids: [String]) -> [String: [String]] {
+        let set = Set(ids.filter { !$0.isEmpty })
+        var out: [String: [String]] = [:]
+        for id in set {
+            out[id] = sortedUnique((current[id] ?? []).filter { !$0.isEmpty && !set.contains($0) })
+        }
+        return out
+    }
+
+    static func sortedUnique(_ a: [String]) -> [String] {
+        Array(Set(a)).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
     }
 }

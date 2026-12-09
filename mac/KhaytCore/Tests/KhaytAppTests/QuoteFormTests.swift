@@ -873,13 +873,13 @@ struct QuoteFormImportTests {
     }
 }
 
-/// The DELETE says this app downloads a request's file first — and only the
-/// DELETE says it.
+/// The list and the DELETE say the same level (khayt-cloud #237): 3, one file
+/// a request, until this app imports every file of a multi-file request.
 @MainActor
 struct IntakeFileCapableTests {
     static let connection = CloudReader.Connection(url: "https://cloud.example", shopId: "shop_a1", storedToken: "")
 
-    @Test("every intake DELETE carries X-Intake-File-Capable; a list does not")
+    @Test("the intake list and DELETE both say X-Intake-File-Capable: 3")
     func header() async throws {
         var seen: [URLRequest] = []
         let fetch: CloudIntake.Fetch = { r in
@@ -891,7 +891,9 @@ struct IntakeFileCapableTests {
         _ = try await CloudIntake.list(Self.connection, token: "t", fetch: fetch)
         #expect(seen[0].value(forHTTPHeaderField: "X-Intake-File-Capable") == "3")
         #expect(seen[0].value(forHTTPHeaderField: "x-delta-capable") == "1")
-        #expect(seen[1].value(forHTTPHeaderField: "X-Intake-File-Capable") == nil)
+        #expect(seen[1].value(forHTTPHeaderField: "X-Intake-File-Capable") == "3")
+        // Not 4 until multi-file import is real: the cloud would open requests this app imports one file of.
+        #expect(CloudIntake.fileCapableLevel == "3")
     }
 
     @Test("409 file-not-downloaded is its own failure; another 409 is a refusal")

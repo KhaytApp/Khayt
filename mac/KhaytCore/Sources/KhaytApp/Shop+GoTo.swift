@@ -282,7 +282,9 @@ enum GoToCommand: String, CaseIterable {
         case .recordPayment, .editJob:
             guard let id = shop.selection, let job = shop.orders.first(where: { $0.id == id }) else { return }
             let hold = Shop.PendingHold(id: job.id, project: job.project)
-            if self == .recordPayment { shop.pendingPayment = hold } else { shop.pendingEdit = hold }
+            if self == .recordPayment, job.voided {
+                shop.moveProblem = shop.words.callIt("inv.already_voided")
+            } else if self == .recordPayment { shop.pendingPayment = hold } else { shop.pendingEdit = hold }
         case .scan: shop.scanning = true
         case .readReceipt: shop.startReadingReceipt()
         case .backUp: Task { await shop.backUpNow() }

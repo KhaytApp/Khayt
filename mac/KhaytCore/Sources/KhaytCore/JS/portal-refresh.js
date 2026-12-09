@@ -95,10 +95,20 @@
     });
   }
 
-  /** The money symbol for the shop's currency, as `renderer/currency.js` picks it. */
-  function symbolFor(settings) {
+  /**
+   * The money symbol the portal prints beside a job's figures: the JOB's currency
+   * (`orderCurrency`: the job's own, then its client's, then the shop's), as
+   * `renderer/currency.js` picks a symbol. Every figure on the page is in the job's
+   * currency, so a euro job priced 80 read "80.00 SAR" while it printed the shop's.
+   * Without the money module, or for a code the table does not know, the shop's.
+   */
+  function symbolFor(settings, order, clients) {
     const table = (sibling('KhaytCurrencies') || {}).CURRENCIES || {};
-    const cur = table[(settings || {}).currency] || table.SAR;
+    const Money = sibling('KhaytOrderMoney');
+    const code = (order && Money && typeof Money.orderCurrency === 'function')
+      ? Money.orderCurrency(order, { settings: settings || {}, clients: clients || [] }, table)
+      : (settings || {}).currency;
+    const cur = table[code] || table[(settings || {}).currency] || table.SAR;
     return cur ? cur.symbol : '';
   }
 
@@ -120,10 +130,10 @@
   }
 
   /** Paid or not, by the one rule both apps already share. */
-  function isPaid(order, settings, orders) {
+  function isPaid(order, settings, orders, clients) {
     const Pay = sibling('KhaytOrderPayment');
     // With the settings: a tax-added shop is paid at price + tax.
-    if (Pay) return Pay.statusOf(order, { settings: settings || undefined, orders }) === 'paid';
+    if (Pay) return Pay.statusOf(order, { settings: settings || undefined, clients: clients || [], orders }) === 'paid';
     return (order || {}).paymentStatus === 'paid';
   }
 
@@ -195,7 +205,8 @@
    *                              order: received, printing, finishing, done,
    *                              ready. The renderer reads them from `t()`.
    *
-   * Returns `{ kind, payload, customerEmail }`, plus `intakeId` when the job
+   * Returns `{ kind, payload, customerEmail }`, plus `due` (dueFor) when something is asked
+   * for, plus `intakeId` when the job
    * came from an intake request (the quote form's or a web-store order). It
    * is a TOP-LEVEL field of the publish body, never inside `payload` (the
    * payload is public); the server emails the customer their link once.
@@ -225,7 +236,7 @@
         // Same dead key as the ZATCA builds: the field is `addr`, per language.
         address: String(c.shopAddress || ''),
       },
-      paid: isPaid(o, c.settings, c.orders),
+      paid: isPaid(o, c.settings, c.orders, c.clients),
     };
     // A quote's last day (Cloud #190): /p says "Valid until" and, once it has
     // passed, offers no Approve/Decline. `eta` stays the job's due date, which
@@ -263,15 +274,22 @@
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? (+Money.orderGrossRaw(o, { settings }) || 0)
       : (+o.price || 0);
-    const symbol = symbolFor(settings);
+    const symbol = symbolFor(settings, o, c.clients);
+    const code = jobCode(o, c);
     if (+o.price) {
-      payload.amount = billed.toFixed(2);
+      payload.amount = pageMoney(billed, code);
       if (symbol) payload.currency = symbol;
     }
-    // Deposit, stored on the order so it survives a status auto-refresh.
-    if (isQuote && +o.cloudDeposit) {
-      payload.depositAmount = (+o.cloudDeposit).toFixed(2);
-      if (!payload.currency && symbol) payload.currency = symbol;
+    // The deposit the page's pay-deposit button charges: quoteDepositAsked, the SAME figure `due`
+    // says — what is left of the deposit after what was paid toward it, capped at the cash owed, and
+    // none past the quote's last day (the cloud's deposit block does not check expiry itself).
+    if (isQuote) {
+      const asked = quoteDepositAsked(o, c);
+      const text = asked > 0 ? pageMoney(asked, code) : '';
+      if (text && +text > 0) {
+        payload.depositAmount = text;
+        if (!payload.currency && symbol) payload.currency = symbol;
+      }
     }
     // An http(s) address only, as the balance's pay link below already was: this
     // goes onto a public page, and a `javascript:` link is not a way to pay.
@@ -282,11 +300,12 @@
     if (!isQuote && o.status !== 'completed' && o.status !== 'delivered') {
       // Against what is DUE: tax on top is owed too — except on an order
       // settled before it was (`orderDueRaw`), which owes nothing more.
-      const due = (Money && typeof Money.orderDueRaw === 'function')
-        ? (+Money.orderDueRaw(o, { settings }) || 0) : billed;
-      const balance = due - (+o.paidAmount || 0);
-      if (balance > 0.005) {
-        payload.balanceDue = balance.toFixed(2);
+      // The CASH still owed (cashOwedRaw): a gift card, a credit note or a carried credit that
+      // settled the job is not asked for again on the page.
+      const balance = cashOwedRaw(o, c);
+      const balanceText = balance > 0 ? pageMoney(balance, code) : '';
+      if (balanceText && +balanceText > 0) {
+        payload.balanceDue = balanceText;
         if (!payload.currency && symbol) payload.currency = symbol;
         const payUrl = o.cloudPayUrl || (settings.cloud && settings.cloud.lastPayUrl) || '';
         if (/^https?:\/\//i.test(payUrl)) payload.payUrl = payUrl;
@@ -323,7 +342,241 @@
       customerEmail: (client && client.email) ? String(client.email) : '',
     };
     if (typeof o.intakeId === 'string' && o.intakeId) built.intakeId = o.intakeId;
+    // What the customer is asked to pay, for the cloud's matching: beside customerEmail, never in
+    // the public payload (dueFor).
+    const due = dueFor(o, c);
+    if (due) built.due = due;
     return built;
+  }
+
+  /**
+   * The CASH a job still owes, unrounded, or 0: what is due (mode-aware, `orderDueRaw`), less credit
+   * notes, gift cards and credits carried in from a voided invoice (order-payment cashDueRaw), less
+   * what has been paid; and 0 whenever the payment rule reads the job as PAID or VOIDED, or it is CANCELLED. The page's
+   * `balanceDue` and the `due` the cloud matches against are both this, so neither asks a customer
+   * for money a gift card or a credit note already settled. Without the payment module, the old
+   * figure (what is due less what is paid).
+   */
+  function cashOwedRaw(o, ctx) {
+    const c = ctx || {};
+    if (o && o.status === 'cancelled') return 0;   // a cancelled job asks the customer for nothing
+    const settings = c.settings || {};
+    const Pay = sibling('KhaytOrderPayment');
+    const Money = sibling('KhaytOrderMoney');
+    const paid = Math.max(0, +o.paidAmount || 0);
+    if (Pay && typeof Pay.cashDueRaw === 'function') {
+      // With the customers (#3156 review): a job with no currency of its own is in its customer's, so the
+      // portal asks for exactly what the payment sheet would (a carry stamped in that currency counts).
+      const pctx = { settings, clients: Array.isArray(c.clients) ? c.clients : [], orders: c.orders };
+      // PAID, or VOIDED: a voided invoice is not asked for (money that still arrives is recorded
+      // and flagged paidAfterVoid, never requested).
+      const status = typeof Pay.statusOf === 'function' ? Pay.statusOf(o, pctx) : '';
+      if (status === 'paid' || status === 'voided') return 0;
+      return Math.max(0, Pay.cashDueRaw(o, pctx).cash - paid);
+    }
+    const due = (Money && typeof Money.orderDueRaw === 'function') ? (+Money.orderDueRaw(o, { settings, clients: Array.isArray(c.clients) ? c.clients : [] }) || 0) : (+o.price || 0);
+    return Math.max(0, due - paid);
+  }
+
+  /**
+   * The DEPOSIT a quote asks now — what its page's pay-deposit button charges and what its `due` says,
+   * one figure for both (#3049 review): the deposit LESS what has been paid toward it, capped at the
+   * cash still owed (a gift card or credit note lowers it); 0 past the quote's last day (`ctx.today`),
+   * or when nothing is left. A quote with no price yet owes nothing by the arithmetic, so only the
+   * deposit itself caps it there.
+   */
+  function quoteDepositAsked(o, c) {
+    const deposit = +o.cloudDeposit || 0;
+    if (!(deposit > 0) || quoteExpired(o, (c || {}).today)) return 0;
+    // Voided, credited or cancelled: nothing is asked, priced or not (a price-less quote would not
+    // reach cashOwedRaw's own voided answer below).
+    if (o.voidedAt || o.creditedAt || o.status === 'cancelled') return 0;
+    const left = deposit - Math.max(0, +o.paidAmount || 0);
+    const cap = +o.price > 0 ? cashOwedRaw(o, c) : Infinity;
+    const asked = Math.min(left, cap);
+    return asked > 0 ? asked : 0;
+  }
+
+  /**
+   * Money as the page prints it: from the SAME minor units `due` counts (`KhaytCurrencies.toMinor`),
+   * at the currency's own decimals — a Kuwaiti dinar's three, a yen's none — so the page and `due`
+   * never disagree by a rounding (#3049 review). '' when there is nothing to print.
+   */
+  function pageMoney(amount, code) {
+    const Cur = sibling('KhaytCurrencies');
+    if (!Cur || typeof Cur.toMinor !== 'function' || typeof Cur.minorDigits !== 'function') return (+amount || 0).toFixed(2);
+    const d = Cur.minorDigits(code);
+    const minor = Cur.toMinor(+amount || 0, code);
+    if (!Number.isSafeInteger(minor)) return '';
+    return (minor / Math.pow(10, d)).toFixed(d);
+  }
+
+  /** The JOB's currency code (orderCurrency), for counting and printing its money. */
+  function jobCode(o, c) {
+    const Money = sibling('KhaytOrderMoney');
+    const Cur = sibling('KhaytCurrencies');
+    const settings = (c || {}).settings || {};
+    return (Money && typeof Money.orderCurrency === 'function')
+      ? Money.orderCurrency(o, { settings, clients: (c || {}).clients || [] }, Cur && Cur.CURRENCIES)
+      : settings.currency;
+  }
+
+  /** Is a quote past its last day? Only when both the quote's day and today's are plain days. */
+  function quoteExpired(o, today) {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    return typeof o.quoteExpiresAt === 'string' && day.test(o.quoteExpiresAt)
+      && typeof today === 'string' && day.test(today) && o.quoteExpiresAt < today;
+  }
+
+  /**
+   * What the customer is asked to pay NOW, for the cloud to match a provider's payment against
+   * (payments design rev 3, `due`): `{ kind, minor, code }`, or null when nothing is asked.
+   *
+   * It is published TOP-LEVEL beside `customerEmail`, NEVER inside `payload`: the payload is the
+   * public page, and the cloud keeps `due` in its own column and never returns it from a public
+   * read. The figures are the ones the page already shows, so a payment through the page's own
+   * link matches what it was asked for:
+   *
+   *   a quote with a deposit (`cloudDeposit`) not yet paid, not past     deposit, the deposit
+   *     its last day (`ctx.today` vs `quoteExpiresAt`)
+   *   an accepted quote (`quoteAcceptedAt`) with nothing yet paid        total, the cash owed
+   *   an order still owing CASH (cashOwedRaw > 0)                        balance, that cash
+   *     — completed and delivered orders included: pay on delivery
+   *   a quote without a deposit; an expired quote; anything the          none
+   *     payment rule reads as paid; cancelled; voided or credited
+   *
+   * An ACCEPTED quote is an order, and the page charges an order's BALANCE (the cloud's /p shows a
+   * pay-deposit button on a quote only), so its `due` is the balance or the total, whatever
+   * `cloudDeposit` it kept: `due` says what the page actually charges (#3044 re-review).
+   *
+   * A DECLINED quote is not known to the book (a decline leaves the job a quote); the cloud,
+   * which holds the customer's answer, drops it there.
+   *
+   * `minor` is a whole count of the currency's minor units (`KhaytCurrencies.toMinor`: SAR 2,
+   * KWD 3, JPY 0); `code` is the JOB's currency (`orderCurrency`), never the shop's symbol.
+   * `ctx`: `{ settings, clients, orders, today }` (`today`: the shop's local YYYY-MM-DD; without it
+   * an expired quote cannot be told and its deposit is still published).
+   */
+  function dueFor(order, ctx) {
+    const c = ctx || {};
+    const o = order || {};
+    const settings = c.settings || {};
+    const Money = sibling('KhaytOrderMoney');
+    const Cur = sibling('KhaytCurrencies');
+    if (!Money || typeof Money.orderDueRaw !== 'function' || !Cur || typeof Cur.toMinor !== 'function') return null;
+    if (o.status === 'cancelled') return null;   // (voided and paid: cashOwedRaw is 0 below)
+    const code = typeof Money.orderCurrency === 'function'
+      ? Money.orderCurrency(o, { settings, clients: c.clients || [] }, Cur.CURRENCIES)
+      : settings.currency;
+    if (!/^[A-Z]{3}$/.test(String(code || ''))) return null;
+    const paid = Math.max(0, +o.paidAmount || 0);
+    const accepted = typeof o.quoteAcceptedAt === 'string' && !!o.quoteAcceptedAt;
+    let kind;
+    let amount;
+    if (o.status === 'quote') {
+      // The figure the page's deposit button charges (quoteDepositAsked): what is left of the deposit
+      // after what was paid, capped at the cash owed; none past the last day.
+      amount = quoteDepositAsked(o, c);
+      if (!(amount > 0)) return null;
+      kind = 'deposit';
+    } else {
+      const owed = cashOwedRaw(o, c);
+      if (!(owed > 0)) return null;   // under half a minor unit rounds to 0 below, and is none
+      kind = (accepted && !(paid > 0)) ? 'total' : 'balance';
+      amount = owed;
+    }
+    const minor = Cur.toMinor(amount, code);
+    if (!(Number.isSafeInteger(minor) && minor > 0)) return null;
+    return { kind, minor, code };
+  }
+
+  /** A republish that failed is tried again after this, doubling to the cap (Dev Hub, Dec 5). */
+  const REPUBLISH_FIRST_WAIT_MS = 60 * 1000;
+  const REPUBLISH_MAX_WAIT_MS = 60 * 60 * 1000;
+  /** The cloud REFUSING the page this many times running (a 4xx) is an answer: stop and say so. */
+  const REPUBLISH_GIVE_UP_AFTER = 5;
+
+  /**
+   * What a FAILED republish leaves on the job: the fields to assign (`undefined` = remove the field).
+   * `status`: the HTTP status, when the cloud answered one. A 4xx other than 408 or 429 is a REFUSAL:
+   * the same page would be refused again, so after REPUBLISH_GIVE_UP_AFTER of them in a row it stops
+   * (`portalRepublishGaveUp`, which the job page says) instead of retrying for ever. Anything else
+   * (no answer, 5xx, 408, 429) is retried, the wait doubling from 1 min to a 1 h cap. A refusal count
+   * restarts after any non-refusal. Pure.
+   */
+  function republishFailed(order, opts) {
+    const o = order || {};
+    const c = opts || {};
+    const now = Number(c.now) || 0;
+    const status = Number(c.status);
+    const refused = Number.isInteger(status) && status >= 400 && status < 500 && status !== 408 && status !== 429;
+    const gaveUp = o.portalRepublishGaveUp === true;
+    // GIVEN UP stays given up until a SUCCESS (#3054 review): a later refusal (a money edit on the same
+    // job, say) is just refused again, nothing owed, and the job keeps saying its page was not updated.
+    if (gaveUp && refused) {
+      return { portalRepublishOwed: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined,
+        portalRepublishRefusals: undefined, portalRepublishGaveUp: true };
+    }
+    const tries = (Number.isInteger(o.portalRepublishTries) && o.portalRepublishTries > 0 ? o.portalRepublishTries : 0) + 1;
+    const refusals = refused ? (Number.isInteger(o.portalRepublishRefusals) && o.portalRepublishRefusals > 0 ? o.portalRepublishRefusals : 0) + 1 : 0;
+    if (refusals >= REPUBLISH_GIVE_UP_AFTER) {
+      return { portalRepublishOwed: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined,
+        portalRepublishRefusals: undefined, portalRepublishGaveUp: true };
+    }
+    // Anything else (no answer, 5xx, 408, 429): retried with the growing wait. A job already given up
+    // keeps its mark while it waits (only a success clears it).
+    const wait = Math.min(REPUBLISH_FIRST_WAIT_MS * Math.pow(2, tries - 1), REPUBLISH_MAX_WAIT_MS);
+    return { portalRepublishOwed: true, portalRepublishTries: tries, portalRepublishNextAt: now + wait,
+      portalRepublishRefusals: refusals || undefined, portalRepublishGaveUp: gaveUp ? true : undefined };
+  }
+
+  /**
+   * The jobs whose customer page the cloud has REFUSED to take (portalRepublishGaveUp): for the
+   * owner's attention, not only on each job's page (#3054 review). → the jobs, in book order.
+   */
+  function pagesNotUpdated(orders) {
+    return (Array.isArray(orders) ? orders : []).filter((o) => o && o.portalRepublishGaveUp === true);
+  }
+
+  /**
+   * After the owner signs in to Khayt Cloud again: a refusal may have been an expired sign-in (401/403),
+   * so every give-up is cleared and owed ONE fresh try (#3054 review). → the fields to assign.
+   */
+  function republishAfterSignIn(order) {
+    const o = order || {};
+    if (o.portalRepublishGaveUp !== true) return {};
+    return { portalRepublishGaveUp: undefined, portalRepublishRefusals: undefined, portalRepublishTries: undefined,
+      portalRepublishNextAt: undefined, portalRepublishOwed: true };
+  }
+
+  /** What a republish that WENT THROUGH (or has nothing left to publish) clears: every retry field. */
+  function republishSettled() {
+    return { portalRepublishOwed: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined,
+      portalRepublishRefusals: undefined, portalRepublishGaveUp: undefined };
+  }
+
+  /** Is a failed republish due another try at `now`? */
+  function republishDue(order, now) {
+    const o = order || {};
+    if (o.portalRepublishOwed !== true) return false;
+    const at = Number(o.portalRepublishNextAt);
+    return !(Number.isFinite(at) && at > (Number(now) || 0));
+  }
+
+  /**
+   * The published quotes whose last day has PASSED since their page was last published, so their
+   * `due` (a deposit) must come off: nothing else republishes a quote on the day after it expires
+   * (#3044 re-review). `today`: the shop's local YYYY-MM-DD. A job is owed this ONCE per expiry
+   * date: the caller stamps `portalExpiryPublished = quoteExpiresAt` when it republishes, so a
+   * changed expiry is owed again and an unchanged one never twice. → the jobs, in book order.
+   */
+  function expiredQuotesToRepublish(orders, today) {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if (typeof today !== 'string' || !day.test(today)) return [];
+    return (Array.isArray(orders) ? orders : []).filter((o) => o && o.status === 'quote'
+      && o.cloudPublished === true && o.portalTakedownPending !== true
+      && typeof o.trackingToken === 'string' && o.trackingToken
+      && quoteExpired(o, today) && o.portalExpiryPublished !== o.quoteExpiresAt);
   }
 
   /**
@@ -354,7 +607,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, requestFor, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, REPUBLISH_GIVE_UP_AFTER, requestFor, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

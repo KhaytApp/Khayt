@@ -1,1 +1,0 @@
-- **Older copies of your data survive a locked file.** If antivirus or a sync tool holds a copy while Khayt rotates them, Khayt now keeps every copy and tries again at the next save, instead of overwriting one.

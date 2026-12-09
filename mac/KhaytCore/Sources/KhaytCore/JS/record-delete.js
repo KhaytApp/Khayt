@@ -87,6 +87,8 @@
     if (arrayOf(order.instalments).some((i) => isObj(i) && (i.paid === true || present(i.paidAt)))) return true;
     const plan = isObj(order.paymentPlan) ? order.paymentPlan : null;
     if (plan && arrayOf(plan.schedule).some((e) => isObj(e) && present(e.paidAt))) return true;
+    // A carry that was removed still moved money on its day: the journal books it and its reversal.
+    if (arrayOf(order.carriesRemoved).length > 0) return true;
     return false;
   }
 
@@ -94,13 +96,17 @@
    * May this job be deleted?
    *
    * `{ ok: true, reason: null }`, or `{ ok: false, reason }` where reason is
-   * `missing` (no such job), `invoiced` (cancel it instead) or `paid` (cancel
-   * it instead). Invoiced is answered first: it is the reason the shop has to
+   * `missing` (no such job), `invoiced` (cancel it instead), `carried` (money
+   * carried onto it from a voided invoice: remove the carry first) or `paid`
+   * (cancel it instead; a removed carry counts as money recorded). Invoiced is answered first: it is the reason the shop has to
    * act on, and a paid job almost always has a number too.
    */
   function canDeleteOrder(order) {
     if (!isObj(order)) return { ok: false, reason: 'missing' };
     if (invoiced(order)) return { ok: false, reason: 'invoiced' };
+    // Money carried onto it from a voided invoice: removing the carry first records the removal,
+    // dated, so the journal can reverse it. Deleting the job would drop the transfer silently.
+    if (isObj(order.carriedFrom) && num(order.carriedFrom.amount) > 0) return { ok: false, reason: 'carried' };
     if (paid(order)) return { ok: false, reason: 'paid' };
     return { ok: true, reason: null };
   }

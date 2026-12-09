@@ -16,9 +16,22 @@ struct PairingView: View {
 
     enum Step { case find, manual, code, approved, notPaired, pin, pull }
     /// Why pairing by number stopped (frame "Pair 3 · Denied or ran out").
-    enum NotPaired: Equatable { case denied, expired, busy, refused, unreachable }
+    enum NotPaired: Equatable { case denied, expired, busy, refused, unreachable, otherMac }
 
     @State private var step: Step = .find
+    /// Pairing again by number from the strip ("Pair this phone again by
+    /// number"), over a phone that is already paired: starts on the number,
+    /// and Cancel or the end hands back here instead of marking it paired.
+    var onDone: (() -> Void)? = nil
+    /// "Pair again" only: this Mac answered that it has no number route (an
+    /// older desktop) and this pairing was never told it pairs by number.
+    /// The sheet then offers the PIN form; nil keeps the refusal.
+    /// Returns whether it took over (true: the sheet shows its PIN form);
+    /// false keeps the refusal.
+    var onNoNumberRoute: (() async -> Bool)? = nil
+    /// The Mac answered the PIN with "pairs by number only" (410): said on
+    /// the number step, and the PIN is not offered for this Mac again.
+    @State private var pinRetired = false
     @StateObject private var browser = ShopBrowser()
     @State private var resolving: String?
     @State private var showCloudSignIn = false
@@ -68,6 +81,7 @@ struct PairingView: View {
         // enrolment is live, so pick up at the approved screen, not Find.
         .onAppear {
             if settings.pairedByCode, settings.device != nil, !settings.isPaired { step = .approved }
+            if onDone != nil, step == .find { goToCode() }
         }
         #if DEBUG
         // `-KhaytPairStep pin`: open on the PIN step, for a screenshot.
@@ -78,10 +92,14 @@ struct PairingView: View {
             }
             // `-KhaytPairStep code|approved|denied|older`: the pairing-by-number
             // screens with sample data, for comparing against the frames.
+            // `copied`: the book copied and the phone paired (help article).
             if let shot = PairShot(rawValue: UserDefaults.standard.string(forKey: "KhaytPairStep") ?? "") {
                 if settings.host.isEmpty { settings.host = "192.168.1.42" }
                 shot.apply(step: &step, notPaired: &notPaired, olderMac: &olderMac, sample: &sampleCheck,
                            role: &sampleRole)
+                // `retired`: the Mac answered the PIN with "pairs by number only".
+                if shot == .retired { pinRetired = true; settings.markPairsByNumberOnly() }
+                if shot == .copied { summary = PairShot.copiedSummary }
             }
         }
         #endif
@@ -124,7 +142,9 @@ struct PairingView: View {
                 .padding(.top, 10)
             foot(L10n.tr("pair.use_cloud.footer"))
             quietLink(L10n.tr("pair.sample")) {
-                do { try api.openSampleShop() } catch { sampleFailure = error.localizedDescription }
+                Task {
+                    do { try await api.openSampleShopIfNothingUnsent() } catch { sampleFailure = error.localizedDescription }
+                }
             }
             .padding(.top, 10)
             foot(sampleFailure ?? L10n.tr("pair.sample.footer"))
@@ -217,6 +237,7 @@ struct PairingView: View {
         settings.port = Int(found.port)
         settings.shopLabel = shop.name
         settings.serviceName = shop.id
+        settings.newPairingTarget()
         goToCode()
     }
 
@@ -254,6 +275,7 @@ struct PairingView: View {
                     settings.shopLabel = settings.host
                 }
                 settings.serviceName = ""
+                settings.newPairingTarget()
                 goToCode()
             }
             secondary(L10n.tr("pair.back")) { step = .find }
@@ -295,12 +317,32 @@ struct PairingView: View {
             // back to the PIN because something answered "no such route":
             // that is how a host on the Wi-Fi would ask for the owner PIN.
             if settings.pairedByCode, settings.macIdentityKey != nil { return stop(.refused) }
+            // Nor a pairing whose Mac has answered the route, or said it
+            // pairs by number only (item 48 option B) — nor pairing again
+            // from the strip or a sheet, which never turns to the PIN: going
+            // to the PIN step would let a paired phone's PIN and key go.
+            if !settings.pairsByNumberOnly, let onNoNumberRoute {
+                if await onNoNumberRoute() { return }
+                return stop(.refused)
+            }
+            if settings.pairsByNumberOnly || onDone != nil { return stop(.refused) }
+            // FOLLOW-UP, due Jan 4 2027 (two weekly releases after the Mac and
+            // desktop switch-on ship): remove this fallback. A Mac never seen
+            // before can still answer 404 here and be sent the PIN (accepted
+            // limit, review of #3104 item 6).
             olderMac = true; goToPin()
         case .closed: stop(.expired)
         case .busy: stop(.busy)
         case .refused: stop(.refused)
+        case .otherMac: stop(.otherMac)
         case .unreachable: stop(.unreachable)
         }
+    }
+
+    /// Paired: the board, or back to whoever opened this to pair again.
+    private func finished() {
+        settings.isPaired = true
+        onDone?()
     }
 
     private func stop(_ why: NotPaired) {
@@ -412,7 +454,11 @@ struct PairingView: View {
         VStack(alignment: .leading, spacing: 0) {
             title(L10n.tr("pair.code.title"))
             lead(L10n.tr("pair.code.body"))
-                .padding(.bottom, 22)
+                .padding(.bottom, pinRetired ? 12 : 22)
+            if pinRetired {
+                V2Note(text: L10n.tr("pair.retired"), tone: KhaytDesign.attention)
+                    .padding(.bottom, 16)
+            }
             VStack(spacing: 10) {
                 if let check = ticket?.check ?? sampleCheck {
                     Text(Self.grouped(check))
@@ -442,8 +488,13 @@ struct PairingView: View {
             .padding(.top, 16)
             foot(L10n.tr("pair.code.foot")).padding(.top, 8)
             Spacer(minLength: 18)
-            centredLink(L10n.tr("pair.code.use_pin")) { giveUpTheNumber(); olderMac = false; goToPin() }
-            tonal(L10n.tr("pair.code.cancel")) { giveUpTheNumber(); step = .find }
+            if !settings.pairsByNumberOnly, onDone == nil {
+                centredLink(L10n.tr("pair.code.use_pin")) { giveUpTheNumber(); olderMac = false; goToPin() }
+            }
+            tonal(L10n.tr("pair.code.cancel")) {
+                giveUpTheNumber()
+                if let onDone { onDone() } else { step = .find }
+            }
         }
         .task(id: ticket?.offer.pairId) {
             if let t = ticket { await waitForTheMac(t, attempt) }
@@ -488,7 +539,7 @@ struct PairingView: View {
     /// A manager or owner phone takes the book now, as the PIN flow does; a
     /// floor phone keeps none (D-P6 a) and goes straight in.
     private func afterApproval() async {
-        guard settings.mayHoldBook else { settings.isPaired = true; return }
+        guard settings.mayHoldBook else { return finished() }
         isConnecting = true
         defer { isConnecting = false }
         do {
@@ -498,7 +549,7 @@ struct PairingView: View {
         } catch {
             summary = nil
         }
-        if summary != nil { step = .pull } else { settings.isPaired = true }
+        if summary != nil { step = .pull } else { finished() }
     }
 
     private var notPairedStep: some View {
@@ -508,7 +559,8 @@ struct PairingView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.tr("pair.not.\(Self.key(notPaired)).title"))
                     .font(.khayt(15, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(notPaired == .denied || notPaired == .refused ? KhaytDesign.late : KhaytDesign.ink)
+                    .foregroundStyle(notPaired == .denied || notPaired == .refused || notPaired == .otherMac
+                                     ? KhaytDesign.late : KhaytDesign.ink)
                 Text(L10n.tr("pair.not.\(Self.key(notPaired)).body"))
                     .font(.khayt(13.5, relativeTo: .footnote))
                     .foregroundStyle(KhaytDesign.ink)
@@ -520,8 +572,10 @@ struct PairingView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
             Spacer(minLength: 18)
             primary(L10n.tr("pair.not.again")) { goToCode() }
-            centredLink(L10n.tr("pair.code.use_pin")) { olderMac = false; goToPin() }
-                .padding(.top, 8)
+            if !settings.pairsByNumberOnly, onDone == nil {
+                centredLink(L10n.tr("pair.code.use_pin")) { olderMac = false; goToPin() }
+                    .padding(.top, 8)
+            }
         }
     }
 
@@ -532,6 +586,7 @@ struct PairingView: View {
         case .busy: return "busy"
         case .refused: return "refused"
         case .unreachable: return "unreachable"
+        case .otherMac: return "other_mac"
         }
     }
 
@@ -599,9 +654,6 @@ struct PairingView: View {
     }
 
     private func connect() async {
-        // The owner PIN pairs as the owner: a number pairing left over from
-        // before must not make this a floor phone.
-        settings.pairedByCode = false
         isConnecting = true
         defer { isConnecting = false }
         do {
@@ -619,6 +671,15 @@ struct PairingView: View {
             CompanionHaptics.warning()
             return
         }
+        // The owner PIN pairs as the owner: a number pairing left over from
+        // before must not make this a floor phone. Only once the PIN is
+        // ACCEPTED (#3035 review): a wrong one used to clear the number
+        // pairing and leave its role, which then read as "no Mac".
+        settings.pairedByCode = false
+        settings.deviceRole = nil
+        // A Mac just paired: nothing is sent to it before a pull has shown
+        // whose book it keeps (sync audit P1b).
+        settings.pullBeforeSend = true
 
         // ── ENROL NOW, WHILE THE MAC'S PAIRING WINDOW IS OPEN ────────────
         //
@@ -629,6 +690,15 @@ struct PairingView: View {
         // or a failed try is not fatal: the phone enrols later by itself.
         // Enrolled, the phone lets the typed PIN go: its requests are signed.
         let result = await api.enrolWithTypedPin(name: settings.nameToSend)
+        // The Mac pairs by number only: the PIN is let go, and the number is
+        // asked for instead. Never the PIN again for this Mac.
+        if result == .retired {
+            settings.pin = ""
+            pinRetired = true
+            CompanionHaptics.warning()
+            goToCode()
+            return
+        }
         if result == .closed || result == .locked {
             failure = L10n.tr(result == .closed ? "pair.window_closed" : "pair.window_locked")
             CompanionHaptics.warning()
@@ -654,7 +724,7 @@ struct PairingView: View {
         if summary != nil {
             step = .pull
         } else {
-            settings.isPaired = true
+            finished()
         }
     }
 
@@ -684,7 +754,7 @@ struct PairingView: View {
                 }
             }
             Spacer(minLength: 18)
-            primary(L10n.tr("pair.finish")) { settings.isPaired = true }
+            primary(L10n.tr("pair.finish")) { finished() }
         }
     }
 
@@ -820,18 +890,23 @@ struct PairingView: View {
 /// The pairing-by-number screens with sample data (`-KhaytPairStep …`),
 /// DEBUG only, for comparing the built screens with the signed-off frames.
 enum PairShot: String {
-    case code, approved, viewer, denied, expired, busy, older
+    case code, approved, viewer, denied, expired, busy, older, retired, copied
+
+    /// What a shop with a history copies: the newest finished jobs only.
+    static let copiedSummary = PairingSummary(settings: true, openOrders: 12, newestFinished: 50, finishedWindowed: true,
+                                              clients: 38, inventory: 24, machines: 4, omittedAnything: true)
 
     func apply(step: inout PairingView.Step, notPaired: inout PairingView.NotPaired, olderMac: inout Bool,
                sample: inout String?, role: inout String?) {
         switch self {
-        case .code: step = .code; sample = "481207"
+        case .code, .retired: step = .code; sample = "481207"
         case .approved: step = .approved; role = "operator"
         case .viewer: step = .approved; role = "viewer"
         case .denied: step = .notPaired; notPaired = .denied
         case .expired: step = .notPaired; notPaired = .expired
         case .busy: step = .notPaired; notPaired = .busy
         case .older: step = .pin; olderMac = true
+        case .copied: step = .pull
         }
     }
 }

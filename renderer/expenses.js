@@ -57,6 +57,8 @@ function renderRecurringStrip() {
   // keeps the original's reclaimable tax and location, and the schedule moves
   // on from where it stood. Spliced in place — other screens hold this array.
   const answer = (add) => {
+    // Adding the copy is an add dated today: not into a filed VAT return. Skipping adds nothing.
+    if (add && expenseAddRefused(todayStr)) return;
     const next = ExpenseBook.comeRound(expenses, exp.id, { add, id: uid('EXP'), today: todayStr });
     if (next) expenses.splice(0, expenses.length, ...next);
     saveAll();
@@ -99,6 +101,22 @@ function setExpenseReceipt(filePath) {
 // same receipt read twice is caught instead of filed twice.
 let _expReceiptRef = null;
 
+/**
+ * May an expense dated `day` be ADDED here? Not inside a VAT return already FILED (lib/expense-book.js
+ * addRefusal, Dev Hub, Dec 5): every desktop add path asks this first, as the LAN capture does, and
+ * when refused it says why and nothing is written. `wordsKey` names a path's own message for a
+ * filed period (purchase-order receive); the rest say exp.add_filed. → true when REFUSED.
+ */
+function expenseAddRefused(day, wordsKey) {
+  const held = ExpenseBook.addRefusal(day, { settings });
+  if (!held) return false;
+  const words = held.period ? t(wordsKey || 'exp.add_filed', { period: held.period })
+    : held.refused === 'bad_date' ? t('exp.bad_date')
+    : t(held.refused === 'settings_lost' ? 'exp.settings_lost' : 'exp.no_settings');
+  toast(words, 'error', 9000);
+  return true;
+}
+
 function addExpense() {
   // The record is lib/expense-book.js's, so the Mac writes the same one. It
   // was built here from seven controls, which is why only this window could.
@@ -115,6 +133,7 @@ function addExpense() {
     locationId:  $('#exp_locationId')?.value,
   }, { id: uid('EXP'), today: localDateStr() });
   if (made.refused) { toast(t('exp.amount_required'), 'error'); return; }
+  if (expenseAddRefused(made.expense.date)) return;
   if (made.expense.receiptRef && expenses.some((e) => e && e.receiptRef === made.expense.receiptRef)) {
     toast(t('exp.receipt_duplicate'), 'error');
     return;
@@ -458,10 +477,13 @@ function openExpenseEditor(id) {
         amount: v('#eeAmount'), vatAmount: reclaims ? v('#eeVat') : expense.vatAmount, date: v('#eeDate'),
         category: v('#eeCategory'), note: v('#eeNote'), orderId: v('#eeOrder'), recurring: v('#eeRecurring'),
         receiptPath, receiptRef, locationId: v('#eeLocation') !== undefined ? v('#eeLocation') : expense.locationId,
-      }, { now: new Date().toISOString(), expenses, settings });
+      }, { now: new Date().toISOString(), today: localDateStr(), expenses, settings });
       if (out.refused === 'amount_required') { toast(t('exp.amount_required'), 'error'); return false; }
       if (out.refused === 'receipt_duplicate') { toast(t('exp.receipt_duplicate'), 'error'); return false; }
       if (out.refused === 'filed_period') { toast(t('exp.edit_filed', { period: out.period }), 'error', 7000); return false; }
+      if (out.refused === 'no_settings') { toast(t('exp.no_settings'), 'error'); return false; }
+      if (out.refused === 'settings_lost') { toast(t('exp.settings_lost'), 'error', 9000); return false; }
+      if (out.refused === 'bad_date') { toast(t('exp.bad_date'), 'error', 9000); return false; }
       if (out.refused) return false;
       const at = expenses.findIndex((e) => e && e.id === id);
       if (at < 0) return true;   // deleted meanwhile (a sync): nothing to save over
@@ -482,7 +504,12 @@ async function deleteExpense(id) {
     : t('common.delete') + '?';
   // A filed VAT return's expense stays: deleting and re-adding it would get round the edit guard.
   const held = expense ? ExpenseBook.deleteRefusal(expense, { settings }) : null;
-  if (held) { toast(t('exp.delete_filed', { period: held.period }), 'error', 7000); return; }
+  if (held) {
+    const words = held.period ? t('exp.delete_filed', { period: held.period })
+      : t(held.refused === 'settings_lost' ? 'exp.settings_lost' : held.refused === 'bad_date' ? 'exp.bad_date' : 'exp.no_settings');
+    toast(words, 'error', 9000);
+    return;
+  }
   const ok = await confirmModal(msg, { danger: true });
   if (!ok) return;
   expenses = expenses.filter(e => e.id !== id);
@@ -1091,6 +1118,7 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
     renderRecurringStrip,
     expCatLabel,
     addExpense,
+    expenseAddRefused,
     setExpenseReceipt,
     openReceiptQr,
     readReceiptCode,

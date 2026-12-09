@@ -321,7 +321,13 @@
    * moves the counter past numbers already in it (`allocateInvoiceNumber`).
    */
   function ensureInvoiceNumber(order, settings, year, orders, clients) {
-    if (!invoiceNumberOwed(order, settings)) return null;
+    if (!invoiceNumberOwed(order, settings)) {
+      // Numbered while the settings were LOST (lib/invoice-document.js stampInvoiceTax held it): stamp
+      // it now, when its number is next asked for — with real settings; still lost, it stays held.
+      if (order && typeof order === 'object' && order.invoiceTaxHeld && !order.invoiceTax
+        && (order.invoiceNumber || order.invoiceNum)) stampIssued(order, settings, clients);
+      return null;
+    }
     const n = allocateInvoiceNumber(settings, year, orders);
     order.invoiceNum = n;
     order.invoiceNumber = n;
@@ -351,6 +357,8 @@
     } else if (settings && settings.enableZatca && !order.invoiceType) {
       order.invoiceType = 'simplified';
     }
+    // The tax and the seller as issued, whether or not the customer was found (invoice-document.js).
+    if (Doc && typeof Doc.stampInvoiceTax === 'function') Doc.stampInvoiceTax(order, settings || {});
     return order;
   }
 
@@ -979,9 +987,11 @@
 
   /**
    * What `renumber` may change, taken BEFORE it runs, so a misclick can be
-   * undone (`undoRenumber`). The job's number fields and the two counters.
+   * undone (`undoRenumber`). The job's number fields and the two counters, and the tax stamp
+   * `renumber` gives a job issued before stamps existed (stampIssued, #3120 review): an undo takes
+   * it back off, as it was.
    */
-  const RENUMBER_FIELDS = ['jobNumber', 'invoiceNumber', 'invoiceNum', 'renumberedFrom'];
+  const RENUMBER_FIELDS = ['jobNumber', 'invoiceNumber', 'invoiceNum', 'renumberedFrom', 'invoiceTax', 'invoiceTaxHeld'];
   const COUNTER_FIELDS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear'];
   function renumberSnapshot(order, settings) {
     const pick = (src, keys) => {

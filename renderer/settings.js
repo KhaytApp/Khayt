@@ -1809,6 +1809,126 @@ async function openStorefrontModal() {
  *        to ask for the verification code NEXT, because the recovery key must be
  *        dealt with first and one modal cannot open over another.
  */
+/**
+ * Does this computer hold a change the cloud has not had? A record with no synced revision or a newer
+ * one (lib/sync.js), or a DELETION made after this computer last pushed its whole book (the cloud
+ * copy still has that record, so replacing this book with it would bring it back). True when it
+ * cannot tell: the safe answer, since it only decides whether to suggest replacing this book.
+ */
+function hasUnsentChanges() {
+  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return true;
+  const snap = buildStoreSnapshot();
+  let since = null;
+  try { since = localStorage.getItem(syncedAtKey()); } catch (e) { since = null; }
+  for (const tomb of (Array.isArray(snap.tombstones) ? snap.tombstones : [])) {
+    if (!tomb) continue;
+    if (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since) return true;
+  }
+  for (const coll of Object.keys(snap)) {
+    if (coll === 'settings' || coll === 'tombstones' || coll === 'meta' || !Array.isArray(snap[coll])) continue;
+    for (const rec of snap[coll]) {
+      if (!rec || typeof rec.id !== 'string') continue;
+      const synced = KhaytSync.syncedRevOf(coll, rec.id);
+      const rev = (typeof rec.rev === 'number' && rec.rev > 0) ? rec.rev : 0;
+      if (synced === null || rev > synced) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Khayt Cloud refused this device's sign-in (401: a password reset replaces the shop's token,
+ * khayt-cloud #256). The account password only: the same email and shop, a new token, and the
+ * session keeps its data key (main: hub:cloud-retoken), so nothing on this computer is replaced and
+ * what waited is sent. A sign-in for a DIFFERENT shop is refused here, never adopted.
+ */
+function openCloudSignInAgain(c) {
+  openFormModal({
+    title: t('cloud.signin_again'),
+    saveLabel: t('cloud.signin_again'),
+    sizeLg: false,
+    bodyHtml: `
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.signin_body'))}</p>
+      <label>${escapeHtml(t('cloud.email') || 'Email')}</label>
+      <input type="email" value="${escapeHtml(c.email || '')}" disabled>
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.password') || 'Account password')}</label>
+      <input type="password" id="signInAgainPass" autocomplete="current-password">
+      <p id="signInAgainError" role="alert" style="color:var(--danger);font-size:12.5px;margin:10px 0 0;" hidden></p>`,
+    async onSave(modal) {
+      const say = (msg) => { const p = modal.querySelector('#signInAgainError'); p.textContent = msg; p.hidden = false; return false; };
+      const password = modal.querySelector('#signInAgainPass').value;
+      if (!password) return say(t('cloud.need_password') || 'Account password must be 8+ chars');
+      const lr = await window.hubAPI.cloudLogin({ url: c.url, email: c.email, password });
+      if (!lr || !lr.ok) return say((lr && lr.error) || t('cloud.signin_failed'));
+      if (String(lr.shopId) !== String(c.shopId)) return say(t('cloud.signin_other_shop'));
+      settings.cloud = Object.assign({}, settings.cloud, { token: lr.token, verified: !!lr.verified, role: lr.role || settings.cloud.role });
+      saveAll();
+      const rt = await window.hubAPI.cloudRetoken({ url: c.url, shopId: c.shopId, token: lr.token });
+      if (rt && rt.ok) {
+        if (window.KhaytCloudSync) await KhaytCloudSync.signedInAgain();
+        toast(t('cloud.signin_done'), 'success');
+      } else {
+        // The open session is another shop's or another cloud's: not this one to swap. Said as that.
+        if (rt && rt.error === 'different_shop') {
+          toast(t('cloud.signin_session_other'), 'error', 12000);
+        } else {
+          // No data key in this session: the new token is saved; Unlock opens the session with it.
+          if (window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) KhaytCloudSync.configure(null);
+          toast(t('cloud.signin_unlock'), 'info', 10000);
+        }
+      }
+      renderCloudSettings();
+      return true;
+    },
+  });
+}
+
+/**
+ * "Unlock with your recovery key" (Figma 225:151): the key saved at sign-up opens the shop's data
+ * and a new sync passphrase is set (main: hub:cloud-recover; lib/sync-crypto.js recoverWithKey). The
+ * cloud copy is not touched and the same recovery key keeps working. A wrong key, a mismatch or a
+ * server that did not take the new key is said in the dialog, which stays open; nothing changes.
+ */
+function openCloudRecovery(c) {
+  openFormModal({
+    title: t('cloud.recover_title'),
+    saveLabel: t('cloud.recover_save'),
+    sizeLg: false,
+    bodyHtml: `
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.recover_body'))}</p>
+      <label>${escapeHtml(t('cloud.recover_key'))}</label>
+      <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(t('cloud.recover_key_ph'))}" dir="ltr">
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_new'))}</label>
+      <input type="password" id="recoverPass" autocomplete="new-password">
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_again'))}</label>
+      <input type="password" id="recoverPass2" autocomplete="new-password">
+      <p id="recoverError" role="alert" style="color:var(--danger);background:color-mix(in srgb, var(--danger) 10%, transparent);border-radius:6px;padding:8px 10px;font-size:12.5px;margin:10px 0 0;" hidden></p>
+      <p class="muted" style="font-size:11.5px;margin:12px 0 0;">${escapeHtml(t('cloud.recover_keeps'))}</p>`,
+    async onSave(modal) {
+      const say = (key) => { const p = modal.querySelector('#recoverError'); p.textContent = t(key); p.hidden = false; return false; };
+      // Spaces, dashes and line breaks as it was written down do not matter.
+      const key = modal.querySelector('#recoverKey').value.replace(/[\s-]+/g, '');
+      const pass = modal.querySelector('#recoverPass').value;
+      if (!key.trim()) return say('cloud.recover_wrong');
+      if (pass.length < 6) return say('cloud.recover_short');
+      if (pass !== modal.querySelector('#recoverPass2').value) return say('cloud.recover_mismatch');
+      const r = await window.hubAPI.cloudRecover({ url: c.url, shopId: c.shopId, token: c.token, keyset: c.keyset, recoveryKey: key, newPassphrase: pass });
+      if (!r || !r.ok) {
+        const why = { too_short: 'cloud.recover_short', not_saved: 'cloud.recover_not_saved', no_recovery: 'cloud.recover_none',
+          owner_only: 'cloud.recover_owner_only', changed: 'cloud.recover_changed' };
+        return say(why[r && r.error] || 'cloud.recover_wrong');
+      }
+      // The server holds the new keyset; this computer keeps it too, and the session is open.
+      settings.cloud.keyset = r.keyset;
+      saveAll();
+      toast(t('cloud.recover_done'), 'success', 10000);
+      await enableCloudAutoSync({ initialPull: true });
+      renderCloudSettings();
+      return true;
+    },
+  });
+}
+
 function showRecoveryKeyModal(recoveryKey, onDone) {
   openFormModal({
     title: t('cloud.recovery_title') || 'Save your recovery key',
@@ -1981,7 +2101,7 @@ function reportOverwrittenEdits(conflicts) {
   if (typeof toast === 'function') toast(msg, 'warning', 10000);
   try {
     console.warn('[sync] local edits overwritten by a newer version from another device:',
-      (conflicts || []).filter((c) => c && c.kind === 'remote_over_local_edit')
+      (conflicts || []).filter((c) => c && (c.kind === 'remote_over_local_edit' || c.kind === 'tie_over_local_edit'))
         .map((c) => `${c.collection}/${c.id} (local rev ${c.localRev} → incoming ${c.incomingRev})`).join(', '));
   } catch (e) { /* noop */ }
 }
@@ -2040,14 +2160,21 @@ function reportDuplicateNumbers({ force = false } = {}) {
 function openDuplicateNumbers() {
   const Doc = KhaytInvoiceDocument;
   const dups = Doc.duplicateNumbers(printLog, settings);
+  // A credit note (kind credit_note) is named as one, and is offered "New number" only when it never
+  // left the shop (not printed, not sent): a number on a customer's paper is never changed (#3075 review).
+  const action = (g, j) => {
+    if (g.kind !== 'credit_note') return `<button type="button" class="btn ghost small dupRenumber" data-id="${escapeHtml(j.id)}" data-number="${escapeHtml(g.number)}" data-year="${escapeHtml(g.year)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
+    if (j.sent) return `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dupnum.cn_out'))}</span>`;
+    return `<button type="button" class="btn ghost small dupRenumberCn" data-id="${escapeHtml(j.id)}" data-note="${escapeHtml(j.noteId)}" data-number="${escapeHtml(g.number)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
+  };
   const rows = dups.map((g) => `
       <div style="margin:10px 0;">
-        <div style="font-weight:600;font-family:var(--font-num);">${escapeHtml(g.number)}</div>
+        <div style="font-weight:600;font-family:var(--font-num);">${g.kind === 'credit_note' ? escapeHtml(t('dupnum.cn')) + ' ' : ''}${escapeHtml(g.number)}</div>
         ${g.jobs.map((j) => `
           <div style="display:flex;gap:8px;align-items:center;padding:3px 0;">
             <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(j.project || j.ref)}</span>
             <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-num);">${escapeHtml(j.date)}</span>
-            <button type="button" class="btn ghost small dupRenumber" data-id="${escapeHtml(j.id)}" data-number="${escapeHtml(g.number)}" data-year="${escapeHtml(g.year)}">${escapeHtml(t('dupnum.renumber'))}</button>
+            ${action(g, j)}
           </div>`).join('')}
       </div>`).join('');
   const overlay = appendStackedModal(`
@@ -2062,6 +2189,24 @@ function openDuplicateNumbers() {
         </div>
       </div>`);
   overlay.querySelector('#dupNumbersClose').addEventListener('click', () => overlay.remove());
+  overlay.querySelectorAll('.dupRenumberCn').forEach((btn) => btn.addEventListener('click', () => {
+    const order = printLog.find((o) => o && o.id === btn.dataset.id);
+    const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === btn.dataset.note);
+    if (!note) return;
+    const counter = { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext };
+    // Guarded: Bed Ready shares this file and has no credit notes (nor this module).
+    const Rev = typeof KhaytInvoiceReversal !== 'undefined' ? KhaytInvoiceReversal : null;
+    if (!Rev) return;
+    const r = Rev.renumberCreditNote(order, btn.dataset.note, settings, printLog);
+    if (!r.ok) { toast(t('dupnum.cn_out'), 'warning'); return; }
+    saveAll();
+    overlay.remove();
+    toast(t('dupnum.renumbered').replace(/\{old\}/g, r.old).replace('{new}', r.number), 'success', 12000, {
+      // A misclick is one Undo away: the old number back, and the counter as it was.
+      undo: () => { note.number = r.old; settings.cnNumYear = counter.cnNumYear; settings.cnNumNext = counter.cnNumNext; saveAll(); },
+    });
+    if (KhaytInvoiceDocument.duplicateNumbers(printLog, settings).length) openDuplicateNumbers();
+  }));
   overlay.querySelectorAll('.dupRenumber').forEach((btn) => btn.addEventListener('click', () => {
     const order = printLog.find((o) => o && o.id === btn.dataset.id);
     if (!order) return;
@@ -2233,6 +2378,18 @@ async function putCloudKeyset({ url, shopId, token, keyset }, whatFailed) {
   return false;
 }
 
+/**
+ * A pull was merged into the book: write the book NOW, then keep the pull's view only if that write
+ * landed (main: hub:cloud-commit-view, by the pull's id). A save that did not land DISCARDS the pull
+ * (hub:cloud-discard-pull): the backend goes back to before it, and the next pull asks again.
+ */
+async function commitOrDiscardPull(pullId) {
+  if (!window.hubAPI || typeof pullId !== 'number') return;
+  const saved = await flushSave();
+  if (saved === true) await window.hubAPI.cloudCommitView?.(pullId);
+  else await window.hubAPI.cloudDiscardPull?.(pullId);
+}
+
 function cloudSyncDeps() {
   return {
     buildSnapshot: () => buildStoreSnapshot(),
@@ -2240,8 +2397,23 @@ function cloudSyncDeps() {
     save: () => saveAll(),
     push: (snap) => window.hubAPI.cloudPush(snap),
     pull: () => window.hubAPI.cloudPull(),
+    keepLosses: (losses) => (window.hubAPI.syncKeepLosses ? window.hubAPI.syncKeepLosses(losses) : null),
+    onLossesOverflow: (n) => toast(t('sync.losses_more', { n }), 'warning', 12000),
+    // The book the pull was merged into is written NOW; only when that landed is the pulled view
+    // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
+    commitView: (pullId) => commitOrDiscardPull(pullId),
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
+    // When this computer last pushed its whole book: a deletion made after it has not reached the
+    // cloud (hasUnsentChanges). Kept on this device only, never in the book: a value in the book
+    // would be a change, and would push again.
+    onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
   };
+}
+
+/** This device's "last pushed the whole book" note, per cloud and shop. */
+function syncedAtKey() {
+  const c = settings.cloud || {};
+  return 'khayt.cloud.syncedAt.' + String(c.url || '') + '|' + String(c.shopId || '');
 }
 
 /** Turn on background auto-sync after a successful unlock. initialPull merges
@@ -2424,7 +2596,13 @@ function wireCloudSyncStatusOnce() {
     // one way out next to the badge (lib/cloud-revision-memory.js).
     const accept = document.getElementById('btnCloudAcceptRollback');
     if (accept) accept.style.display = (s === 'error' && detail && detail.code === 'CLOUD_WENT_BACKWARDS') ? '' : 'none';
-    const why = (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
+    // Khayt Cloud refused this device's sign-in (401): say so, and offer the one way back.
+    const signInAgain = s === 'error' && detail && detail.code === 'SIGN_IN_AGAIN';
+    const again = document.getElementById('btnCloudSignInAgain');
+    if (again) again.style.display = signInAgain ? '' : 'none';
+    if (signInAgain) badge.textContent = t('cloud.signin_needed');
+    const why = signInAgain ? t('cloud.signin_why')
+      : (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
       ? (t('cloud.went_backwards') || 'The cloud copy is older than one this computer has already seen, so it was not applied. If you restored the cloud on purpose, trust the older copy.')
       : (detail && detail.error)
       || (s === 'error' && window.KhaytCloudSync ? window.KhaytCloudSync.error() : '');
@@ -3230,6 +3408,18 @@ function cloudPlansHtml() {
     </div>`;
 }
 
+/**
+ * After signing in to Khayt Cloud (the owner's sign-in, or joining a team): a customer page the cloud
+ * refused may have been refused for an expired sign-in (401/403), so every give-up is cleared and owed
+ * one fresh try, which the next portal look makes (lib/portal-refresh.js republishAfterSignIn).
+ */
+function clearPortalGiveUps() {
+  if (typeof KhaytPortalRefresh === 'undefined' || !KhaytPortalRefresh.republishAfterSignIn) return;
+  for (const o of (typeof printLog !== 'undefined' ? printLog : [])) {
+    for (const [k, v] of Object.entries(KhaytPortalRefresh.republishAfterSignIn(o))) { if (v === undefined) delete o[k]; else o[k] = v; }
+  }
+}
+
 function renderCloudSettings() {
   const el = $('#cloudSettingsSection');
   if (!el) return;
@@ -3239,7 +3429,7 @@ function renderCloudSettings() {
   const syncStatus = (connected && window.KhaytCloudSync) ? cloudSyncStatusLabel(KhaytCloudSync.status()) : '';
   const showUnverified = connected && c.email && c.verified === false;
   el.innerHTML = `
-    ${connected ? `<p style="font-size:12.5px;margin:0 0 8px;">${escapeHtml(t('cloud.signed_in_as') || 'Signed in as')}: <strong>${escapeHtml(c.email || c.shopId)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(c.url || '')}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${escapeHtml(syncStatus)}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${escapeHtml(t('cloud.accept_rollback') || "Trust the cloud's older copy")}</button></p>` : ''}
+    ${connected ? `<p style="font-size:12.5px;margin:0 0 8px;">${escapeHtml(t('cloud.signed_in_as') || 'Signed in as')}: <strong>${escapeHtml(c.email || c.shopId)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(c.url || '')}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${escapeHtml(syncStatus)}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${escapeHtml(t('cloud.accept_rollback') || "Trust the cloud's older copy")}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${escapeHtml(t('cloud.signin_again'))}</button></p>` : ''}
     ${showUnverified ? `<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:12.5px;">⚠ ${escapeHtml(t('cloud.unverified') || 'Email not verified.')} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${escapeHtml(t('cloud.verify_email') || 'Verify email')}</button></div>` : ''}
     ${connected ? `<p id="cloudPlan" style="font-size:12.5px;margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
     <label>${escapeHtml(t('cloud.url') || 'Server URL')}</label>
@@ -3266,6 +3456,7 @@ function renderCloudSettings() {
       <input type="password" id="cloudPass" placeholder="${escapeHtml(t('cloud.unlock_ph') || 'enter to unlock this session')}">
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button id="btnCloudUnlock" class="btn small">${escapeHtml(t('cloud.unlock') || 'Unlock')}</button>
+        ${(settings.cloud?.role || 'owner') === 'owner' ? `<button type="button" id="btnCloudRecover" class="btn ghost small">${escapeHtml(t('cloud.recover_link'))}</button>` : ''}
         <button id="btnCloudSync" class="btn small">${escapeHtml(t('cloud.sync_now') || 'Sync now')}</button>
         <button id="btnCloudRestore" class="btn small">${escapeHtml(t('cloud.restore') || 'Restore from cloud')}</button>
         <button id="btnCloudSnapshots" class="btn small">🕑 ${escapeHtml(t('cloud.snapshots') || 'Snapshot history')}</button>
@@ -3396,6 +3587,7 @@ function renderCloudSettings() {
     }
     settings.cloud = { enabled: true, url: f.url, email: f.email, shopId: lr.shopId, token: lr.token, keyset, lastServerRev: 0, verified: !!lr.verified, role: lr.role || 'owner' };
     syncScopeToShop(); // this store now has a shop id — see app-state.js
+    clearPortalGiveUps();
     saveAll();
     const un = await window.hubAPI.cloudUnlock({ url: f.url, shopId: lr.shopId, token: lr.token, keyset, passphrase: f.pass });
     if (!un.ok) { result('✗ ' + (t('cloud.wrong_pass') || 'Wrong sync passphrase for this account'), 'var(--danger)'); renderCloudSettings(); return; }
@@ -3412,7 +3604,9 @@ function renderCloudSettings() {
     // click "Restore from cloud" (full replace) to populate, then it stays synced.
     if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps());
     renderCloudSettings();
-    toast(t('cloud.logged_in') || 'Logged in — use “Restore from cloud” to pull your data', 'success');
+    // "Restore from cloud" REPLACES this computer's book: never suggested to a computer holding
+    // changes the cloud has not had (they sync on the next save instead).
+    toast(hasUnsentChanges() ? t('cloud.logged_in_keeps') : (t('cloud.logged_in') || 'Logged in — use “Restore from cloud” to pull your data'), 'success');
   });
 
   // Join a team: accept an emailed invite → member account in the shared shop.
@@ -3431,6 +3625,7 @@ function renderCloudSettings() {
         if (!r.keyset) { toast(t('team.no_keyset') || 'The owner hasn’t set up sync yet — ask them to enable Khayt Cloud first.', 'error'); return false; }
         settings.cloud = { enabled: true, url: f.url, email: f.email, shopId: r.shopId, token: r.token, keyset: r.keyset, lastServerRev: 0, verified: false, role: r.role || 'operator' };
         syncScopeToShop(); // this store now has a shop id — see app-state.js
+        clearPortalGiveUps();
         saveAll();
         const un = await window.hubAPI.cloudUnlock({ url: f.url, shopId: r.shopId, token: r.token, keyset: r.keyset, passphrase: f.pass });
         renderCloudSettings();
@@ -3470,6 +3665,11 @@ function renderCloudSettings() {
     if (rv.emailFailed) { toast(t('cloud.email_refused') || 'The server could not send the email — contact the admin', 'error', 6000); return; }
     showVerifyEmailModal(c.url, c.email, rv.sender);
   });
+
+  el.querySelector('#btnCloudSignInAgain')?.addEventListener('click', () => openCloudSignInAgain(c));
+  // A forgotten sync passphrase: the recovery key opens the data and a new passphrase is set
+  // (Figma page 225:151, frames B, B2 and C).
+  el.querySelector('#btnCloudRecover')?.addEventListener('click', () => openCloudRecovery(c));
 
   el.querySelector('#btnCloudUnlock')?.addEventListener('click', async () => {
     const pass = el.querySelector('#cloudPass').value;
@@ -3520,25 +3720,29 @@ function renderCloudSettings() {
       else result('✗ ' + (r.error || 'pull failed'), 'var(--danger)');
       return;
     }
-    if (!r.store) { result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
-    const ok = await confirmModal(t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
-    if (!ok) return;
-    const keepCloud = Object.assign({}, settings.cloud);
+    // This pull is the book only if the restore is written (#3091 review): its view is kept then, and
+    // FORGOTTEN on a cancel or a failure, so a pull nobody took never stops the views after it from being kept.
+    const forget = () => window.hubAPI.cloudDiscardPull?.(r.pullId);
+    let committed = false;
+    if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
+    const ok = await confirmModal(replaceCountsLine(bookCounts(r.store)) || t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
+    if (!ok) { await forget(); return; }
     try {
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-      if (!replaceStoreFromSnapshot(r.store)) { toast(t('set.restore_error') || 'Restore failed — the file could not be read', 'error'); return; }
-      settings.cloud = Object.assign({}, settings.cloud, keepCloud, { lastServerRev: r.rev }); // keep this device's token/login
-      saveAll();
-      initialRender();
-      loadSettingsIntoForm();
-      applyTheme(settings.theme);
-      i18n.set(settings.lang);
+      // Main writes it in its chain, after keeping the current book in Backups; this device's
+      // token and login are kept (#3078 review: a cloud restore used to save from the window).
+      const data = await restoreThroughMain(withThisDevicesCloud(r.store, { lastServerRev: r.rev }));
+      if (!data) { await forget(); return; }
+      // Main answered only after the restored book was on disk, so the pull's view is kept now, by its
+      // id. Not through a window save, which would write the window's copy (#3078 forbids that).
+      await window.hubAPI.cloudCommitView?.(r.pullId);
+      committed = true;
       if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps()); // local now == cloud; keep it synced going forward
       renderCloudSettings();
       toast((t('cloud.restored') || 'Restored from cloud') + ' (rev ' + r.rev + ')', 'success');
+      sayKept(data);
     } catch (e) {
       console.error('cloud restore:', e);
+      if (!committed) await forget();
       toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error');
     }
   });
@@ -4447,6 +4651,44 @@ function canSignOutPhones() {
   return typeof operatorCan !== 'function' || operatorCan('settings', 'edit');
 }
 
+/**
+ * Settings → LAN: the phones still sending the owner's PIN on every request (item 67; Figma 256:151,
+ * mirroring the Mac's page 40). Shown only while there is a date and a phone seen doing it: during the
+ * seven days, "pair again by number by {date}"; after it, "refused since {date}". Main keeps the list
+ * (lib/lan-server.js hub:lan-pin-phones); a phone sends no name, so each is its address and build.
+ */
+async function renderLanPinPhones() {
+  const box = document.getElementById('lanPinPhones');
+  if (!box) return;
+  const res = await window.hubAPI?.lanPinPhones?.().catch(() => null);
+  const phones = (res && Array.isArray(res.phones)) ? res.phones : [];
+  if (!res || !res.pairBy || !phones.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const day = (iso) => { try { return new Date(iso).toLocaleDateString(localeTag(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return iso; } };
+  const when = (iso) => { try { return new Date(iso).toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+  const after = Date.now() >= Date.parse(res.pairBy);
+  const date = day(res.pairBy);
+  box.innerHTML = `
+    <label>${escapeHtml(t('lan.pinphones_head'))}</label>
+    <div role="status" style="background:color-mix(in srgb, var(--warning, #d97706) 14%, transparent);color:var(--warning-text, #92400e);border-radius:8px;padding:10px 12px;margin:6px 0 8px;font-size:12.5px;">
+      <b>${escapeHtml(t(after ? 'lan.pinphones_since' : 'lan.pinphones_by', { date }))}</b>
+      <div style="margin-top:3px;">${escapeHtml(t(after ? 'lan.pinphones_since_body' : 'lan.pinphones_by_body'))}</div>
+    </div>
+    ${phones.map((ph) => `
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;padding:4px 0;">
+        <span dir="ltr" style="font-variant-numeric:tabular-nums;">${escapeHtml(ph.address)}</span>
+        ${ph.build ? `<span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_build', { build: ph.build }))}</span>` : ''}
+        <span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_seen', { when: when(ph.lastSeen) }))}</span>
+      </div>`).join('')}
+    <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${escapeHtml(t('lan.pinphones_how'))}</div>
+    <button type="button" class="btn primary small" id="btnPinPhonesPair">${escapeHtml(t('pp.pair_btn'))}…</button>`;
+  box.hidden = false;
+  box.querySelector('#btnPinPhonesPair')?.addEventListener('click', () => {
+    if (window.KhaytPhonePairing && typeof window.KhaytPhonePairing.openDialog === 'function') {
+      window.KhaytPhonePairing.openDialog(() => { renderLanPairedPhones(); renderLanPinPhones(); });
+    }
+  });
+}
+
 async function renderLanPairedPhones() {
   const box = document.getElementById('lanPairedPhones');
   if (!box) return;
@@ -4585,9 +4827,10 @@ function renderLanApiSettings() {
         <label data-i18n="lan.webhook_token">Printer Webhook Token</label>
         <div style="display:flex;gap:6px;">
           <input type="password" id="lan_wh_token" value="${escapeHtml(secretInputValue(lan.webhookToken))}" placeholder="${escapeHtml(secretFieldPlaceholder(lan.webhookToken) || 'e.g. secret123')}" style="flex:1;" autocomplete="off">
-          <button class="btn ghost small" id="btnGenWebhookToken" title="Generate random token" aria-label="Generate random token"><span aria-hidden="true">🎲</span></button>
+          <button class="btn ghost small" id="btnGenWebhookToken" data-i18n="lan.wh_generate">Generate</button>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_token_hint">Used to authenticate printer webhook calls</div>
+        <div id="lanWhShort" role="status" style="font-size:11px;color:var(--warning, #b45309);margin-top:4px;" hidden></div>
       </div>
     </div>
     <div class="inline-pair lan-dev${devOnly(!!(lan.sallaWebhookSecret || lan.zidWebhookSecret))}" style="margin-top:10px;">
@@ -4607,7 +4850,9 @@ function renderLanApiSettings() {
       <div id="lanPairedPhones" style="font-size:13px;"></div>
       <div id="lanPairedPhonesFoot"></div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('lan.phones_hint'))}</div>
+      ${global.KhaytConnectHelp ? `<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
     </div>
+    <div id="lanPinPhones" style="margin:12px 0;" hidden></div>
     <div id="lanWebhookSection" style="display:${lan.enabled && lan.webhookToken ? 'block' : 'none'};margin:10px 0;">
       <label data-i18n="lan.printer_webhook">Printer Webhook URL</label>
       <button type="button" style="font-size:11px;color:var(--text-muted);padding:8px 10px;background:var(--bg-elev);border:none;border-radius:var(--radius);word-break:break-all;cursor:pointer;text-align:start;width:100%;" id="webhookUrlDisplay" data-i18n-title="lan.click_to_copy" data-i18n-aria="lan.click_to_copy" title="Click to copy" aria-label="Click to copy">—</button>
@@ -4671,6 +4916,7 @@ function renderLanApiSettings() {
   el.querySelector('#lan_iq_filament')?.dispatchEvent(new Event('change'));
   el.querySelector('#btnStartLan')?.addEventListener('click', startLanServer);
   renderLanPairedPhones();
+  renderLanPinPhones();
   el.querySelector('#lanPairedPhones')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-sign-out]');
     if (!btn || !canSignOutPhones()) return;
@@ -4686,11 +4932,24 @@ function renderLanApiSettings() {
     el.querySelector('#lanQrWrap').style.display = 'none';
   });
 
-  el.querySelector('#btnGenWebhookToken')?.addEventListener('click', () => {
-    const arr = new Uint8Array(16);
-    crypto.getRandomValues(arr);
-    const token = Array.from(arr).map(b => b.toString(16).padStart(2,'0')).join('');
-    el.querySelector('#lan_wh_token').value = token;
+  // A saved token under the minimum is still accepted (the printer keeps working), but said, so the owner
+  // lengthens it: a right token of 16+ passes a lockout, a shorter one does not (#3103 review).
+  window.hubAPI?.lanWebhookTokenState?.().then((st) => {
+    const note = el.querySelector('#lanWhShort');
+    if (!note || !st || !st.short) return;
+    note.textContent = t('lan.wh_token_short', { n: st.min });
+    note.hidden = false;
+  }).catch(() => { /* no note */ });
+
+  // Generate: 32 random characters made in main (lib/lan-server.js), never in the window.
+  el.querySelector('#btnGenWebhookToken')?.addEventListener('click', async () => {
+    const out = await window.hubAPI?.lanWebhookTokenGenerate?.();
+    if (!out || typeof out.token !== 'string' || !out.token) return;
+    const field = el.querySelector('#lan_wh_token');
+    field.value = out.token;
+    field.type = 'text';   // shown once, to copy into the printer; saved with the form
+    const note = el.querySelector('#lanWhShort');
+    if (note) note.hidden = true;
   });
 
   el.querySelector('#btnStartTunnel')?.addEventListener('click', () => {
@@ -6140,13 +6399,20 @@ function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
   const pinRefused = !!typedPin && typeof KhaytLanAuth !== 'undefined' && KhaytLanAuth.pinTooShort(typedPin)
     && typedPin !== String(secretInputValue(prev.pin) || '');
   if (pinRefused && restartServer) toast(t('lan.pin_min', { n: KhaytLanAuth.MIN_LAN_PIN }), 'error', 8000);
+  // A NEW printer webhook token under the shared minimum is not saved (lib/lan-auth.js MIN_WEBHOOK_TOKEN):
+  // the old one stays and the toast says why. A saved short one is left alone (the note asks for longer).
+  const whEl = section.querySelector('#lan_wh_token');
+  const typedWh = String(whEl?.value || '').trim();
+  const whMin = (typeof KhaytLanAuth !== 'undefined' && KhaytLanAuth.MIN_WEBHOOK_TOKEN) || 16;
+  const whRefused = !!typedWh && typedWh.length < whMin && typedWh !== String(secretInputValue(prev.webhookToken) || '');
+  if (whRefused && restartServer) toast(t('lan.wh_token_min', { n: whMin }), 'error', 8000);
   settings.lanApi = {
     ...prev,
     enabled: section.querySelector('#lan_enabled')?.checked ?? prev.enabled,
     port: parseInt(section.querySelector('#lan_port')?.value, 10) || 3219,
     pin: pinRefused ? prev.pin : secretInputSave(prev.pin, pinEl?.value),
     intakePin: secretInputSave(prev.intakePin, section.querySelector('#lan_intake_pin')?.value),
-    webhookToken: secretInputSave(prev.webhookToken, section.querySelector('#lan_wh_token')?.value),
+    webhookToken: whRefused ? prev.webhookToken : secretInputSave(prev.webhookToken, whEl?.value),
     sallaWebhookSecret: secretInputSave(prev.sallaWebhookSecret, section.querySelector('#lan_salla_secret')?.value),
     zidWebhookSecret: secretInputSave(prev.zidWebhookSecret, section.querySelector('#lan_zid_secret')?.value),
     tunnelEnabled: !!section.querySelector('#lan_tunnel_enabled')?.checked,
@@ -6241,6 +6507,8 @@ function applySettingsReadOnly() {
 }
 
 function saveSettingsFromPanel() {
+  // The shop has looked at its settings again: no longer 'lost on load' (lib/expense-book.js).
+  if (settings && settings.settingsLostAt) delete settings.settingsLostAt;
   if (settingsReadOnly()) { toast(t('set.readonly_note'), 'error'); return; }
   const onlineCb = document.getElementById('online_enabled');
   if (onlineCb) settings.onlineEnabled = onlineCb.checked;
@@ -6320,6 +6588,8 @@ function readSettingsForm() {
 }
 
 function saveSettingsFromForm() {
+  // The shop has looked at its settings again: no longer 'lost on load' (lib/expense-book.js).
+  if (settings && settings.settingsLostAt) delete settings.settingsLostAt;
   // The rule is lib/settings-edit.js, so the Mac app writes the same record by
   // the same clamps and defaults. It was a 240-line literal here, which is why
   // only this window could change a setting. The legacy webhook secrets are
@@ -6334,6 +6604,10 @@ function saveSettingsFromForm() {
   });
   // A calculator still showing the old shop price follows the new one.
   if (typeof seedCalcElecRate === 'function') seedCalcElecRate(elecBefore);
+  // Jobs numbered while the settings were lost were held, not stamped (lib/invoice-document.js): the
+  // shop's own save is the settings back, so they take these now (#3135 review).
+  if (typeof KhaytInvoiceDocument !== 'undefined' && typeof KhaytInvoiceDocument.releaseHeldStamps === 'function'
+    && Array.isArray(printLog)) KhaytInvoiceDocument.releaseHeldStamps(printLog, settings);
   saveAll();
   syncUpdaterOptionsFromSettings();
   i18n.set(settings.lang);
@@ -6458,21 +6732,18 @@ async function openOffsiteRestoreModal() {
       const chosen = modal.querySelector('input[name="offsiteChoice"]:checked');
       if (!chosen) return false;
       if (restoreRefusedForRole()) return false;
-      if (!(await confirmModal(t('set.restore_confirm'), { danger: true }))) return false;
+      const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value).catch(() => null) : null;
+      if (!(await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true }))) return false;
+      await settleWindowSave();
       const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
-      // The same steps as a local restore (openRestoreBackupModal).
-      const data = safeJsonParse(got.json);
+      // The same steps as a local restore (openRestoreBackupModal): main wrote it, the window reads it.
       await forgetCloudServerView();
-      if (!replaceStoreFromSnapshot(data)) { toast(t('set.restore_error'), 'error'); return false; }
-      saveAll();
-      initialRender();
-      loadSettingsIntoForm();
-      applyTheme(settings.theme);
-      i18n.set(settings.lang);
-      refreshCurrencyLabels();
+      const data = await showRestoredBook(got.json);
+      if (!data) { toast(t('set.restore_error'), 'error'); return false; }
       // Parts the staff lock put back were already said (re-review of #2609).
       if (!sayToSetAgain(data) && !(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('offsite.restored', { name: chosen.value }), 'success');
+      sayKept(data);
       return true;
     },
   });
@@ -6532,28 +6803,25 @@ async function openRestoreBackupModal() {
     async onSave(modal) {
       const chosen = modal.querySelector('input[name="backupChoice"]:checked');
       if (!chosen) return false;
-      const ok = await confirmModal(t('set.restore_confirm'), { danger: true });
+      // What is replaced by what, in counts (desktop audit item 4).
+      const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value) : null;
+      const ok = await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true });
       if (!ok) return false;
       if (restoreRefusedForRole()) return false;
       try {
+        await settleWindowSave();
         const json = await window.hubAPI.restoreBackup(chosen.value);
         if (!json) { toast(t('set.restore_error'), 'error'); return false; }
-        const data = safeJsonParse(json);
         // Local is about to go backwards; the cloud backend has to stop claiming
         // the server holds what this device last pushed.
         await forgetCloudServerView();
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-        if (!replaceStoreFromSnapshot(data)) { toast(t('set.restore_error') || 'Restore failed — the backup could not be read', 'error'); return false; }
-        saveAll();
-        initialRender();
-        loadSettingsIntoForm();
-        applyTheme(settings.theme);
-        i18n.set(settings.lang);
-        refreshCurrencyLabels();
+        // Main restored it on disk (in its chain, after the pre-restore copy); the window reads it.
+        const data = await showRestoredBook(json);
+        if (!data) { toast(t('set.restore_error') || 'Restore failed — the backup could not be read', 'error'); return false; }
         // Parts put back as they were for this role were already said (the
         // refused toast); "Restore successful" over them would contradict it.
         if (!sayToSetAgain(data) && !(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('set.restore_success'), 'success');
+        sayKept(data);
         return true;
       } catch (e) {
         console.error('restore backup failed', e);
@@ -6614,18 +6882,18 @@ async function openRestorePointsModal() {
     });
     modal.querySelectorAll('.rpRestore').forEach((b) => b.addEventListener('click', async () => {
       if (restoreRefusedForRole()) return;
-      if (!(await confirmModal(t('rp.restore_q') || 'Replace all current data with this restore point? This cannot be undone.', { danger: true }))) return;
+      const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f) : null;
+      if (!(await confirmModal(replaceCountsLine(theirs) || t('rp.restore_q') || 'Replace all current data with this restore point? This cannot be undone.', { danger: true }))) return;
+      await settleWindowSave();
       const json = await window.hubAPI.readRestorePoint(b.dataset.f);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
       try {
         // Same rollback as a backup restore, from a different folder.
         await forgetCloudServerView();
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-        const point = safeJsonParse(json);
-        if (!replaceStoreFromSnapshot(point)) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
-        saveAll(); initialRender(); loadSettingsIntoForm(); applyTheme(settings.theme); i18n.set(settings.lang); refreshCurrencyLabels();
+        const point = await showRestoredBook(json);
+        if (!point) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
         if (!sayToSetAgain(point) && !(Array.isArray(point && point.__refused) && point.__refused.length)) toast(t('set.restore_success') || 'Restored', 'success');
+        sayKept(point);
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('restore point failed', e); toast(t('set.restore_error') || 'Restore failed', 'error'); }
     }));
@@ -6646,21 +6914,15 @@ async function openRestorePointsModal() {
  *  ciphertext is decrypted in the main process with the session DEK; restoring
  *  replaces local data, then pushes it up as a new head revision. */
 async function applyCloudSnapshotRestore(store) {
-  const keepCloud = Object.assign({}, settings.cloud); // preserve this device's token/login/rev
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-  if (!replaceStoreFromSnapshot(store)) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
-  settings.cloud = Object.assign({}, settings.cloud, keepCloud);
-  saveAll();
-  initialRender();
-  loadSettingsIntoForm();
-  applyTheme(settings.theme);
-  i18n.set(settings.lang);
-  if (typeof refreshCurrencyLabels === 'function') refreshCurrencyLabels();
+  // This device's token, login and rev are kept; main writes it in its chain (#3078 review).
+  const data = await restoreThroughMain(withThisDevicesCloud(store, {}));
+  if (!data) return false;
+  sayKept(data);
   // Local now holds the restored version; push it as a new revision so every
   // device converges on it (the backend keeps its head rev, so no false conflict).
   if (window.KhaytCloudSync) { KhaytCloudSync.configure(cloudSyncDeps()); KhaytCloudSync.syncNow(); }
   renderCloudSettings();
+  return true;
 }
 
 async function openCloudSnapshotsModal() {
@@ -6690,15 +6952,18 @@ async function openCloudSnapshotsModal() {
       ${rows}`;
     body.querySelectorAll('.csRestore').forEach((b) => b.addEventListener('click', async () => {
       const rev = b.dataset.rev;
-      if (!(await confirmModal((t('cloud.snap_restore_q') || 'Replace all data on this device with version {rev} from the cloud, and sync it everywhere? This cannot be undone.').replace('{rev}', rev), { danger: true }))) return;
       b.disabled = true;
       const g = await window.hubAPI.cloudSnapshotGet({ id: b.dataset.id });
       if (!g?.ok || !g.store) {
         toast((g && g.error) || (t('cloud.restore_error') || 'Could not restore from cloud'), 'error');
         b.disabled = false; return;
       }
+      // Fetched first, so the question can say what is replaced by what.
+      const q = (t('cloud.snap_restore_q') || 'Replace all data on this device with version {rev} from the cloud, and sync it everywhere? This cannot be undone.').replace('{rev}', rev);
+      const counts = replaceCountsLine(bookCounts(g.store));
+      if (!(await confirmModal(counts ? counts + ' ' + q : q, { danger: true }))) { b.disabled = false; return; }
       try {
-        await applyCloudSnapshotRestore(g.store);
+        if (!(await applyCloudSnapshotRestore(g.store))) { b.disabled = false; return; }
         toast((t('cloud.restored') || 'Restored from cloud') + ' (' + (t('cloud.snap_rev') || 'Version').toLowerCase() + ' ' + rev + ')', 'success');
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('cloud snapshot restore:', e); toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error'); b.disabled = false; }
@@ -6924,34 +7189,114 @@ async function pruneArchivedOrders() {
 }
 
 
+/**
+ * "This replaces N jobs, M customers… with the copy's n jobs, m customers…": what a restore or an
+ * import is about to change, said before it does (desktop audit item 4). `theirs` is the incoming
+ * book's lib/book-summary.js counts; '' when they are not known.
+ */
+function replaceCountsLine(theirs) {
+  if (!theirs || typeof KhaytBookSummary === 'undefined') return '';
+  const mine = KhaytBookSummary.summarize({ printLog, clients, products, expenses });
+  return t('set.replace_counts', {
+    jobs: mine.jobs, customers: mine.customers, products: mine.products, expenses: mine.expenses,
+    njobs: theirs.jobs, ncustomers: theirs.customers, nproducts: theirs.products, nexpenses: theirs.expenses,
+  });
+}
+
 async function importData(file) {
+  let data;
+  try {
+    data = safeJsonParse(await file.text());
+  } catch (e) {
+    // A file that is not JSON at all is said, not left as an unhandled rejection (#3078 review).
+    console.error('import: not a Khayt backup', e);
+    toast(t('set.import_error') || 'Import failed — that file is not a Khayt backup', 'error');
+    return;
+  }
+  if (!data || typeof data !== 'object' || data.__corrupt || !KhaytStoreValidate.looksLikeStore(data)) {
+    toast(t('set.import_error') || 'Import failed — that file is not a Khayt backup', 'error');
+    return;
+  }
   const ok = await confirmModal(
-    t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
+    replaceCountsLine(bookCounts(data)) || t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
     { danger: true },
   );
   if (!ok) return;
-  const reader = new FileReader();
-  reader.onload = async (ev) => {
-    try {
-      const data = safeJsonParse(ev.target.result);
-      // An imported file is someone else's store, or an older copy of this one —
-      // either way the backend's claim about the server no longer describes it.
-      await forgetCloudServerView();
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-      if (!replaceStoreFromSnapshot(data)) { toast(t('set.import_error') || t('set.restore_error') || 'Import failed — that file is not a Khayt backup', 'error'); return; }
-      saveAll();
-      initialRender();
-      loadSettingsIntoForm();
-      applyTheme(settings.theme);
-      i18n.set(settings.lang);
-      toast(t('set.imported'), 'success');
-    } catch (e) {
-      console.error(e);
-      toast(t('set.import_error'), 'error');
-    }
-  };
-  reader.readAsText(file);
+  try {
+    // An imported file is someone else's store, or an older copy of this one —
+    // either way the backend's claim about the server no longer describes it.
+    await forgetCloudServerView();
+    const done = await restoreThroughMain(data, { errorKey: 'set.import_error' });
+    if (!done) return;
+    toast(t('set.imported'), 'success');
+    sayKept(done);
+  } catch (e) {
+    console.error(e);
+    toast(t('set.import_error'), 'error');
+  }
+}
+
+/** What a book holds, counted (lib/book-summary.js), or null. */
+function bookCounts(book) {
+  return (book && typeof KhaytBookSummary !== 'undefined') ? KhaytBookSummary.summarize(book) : null;
+}
+
+/** A cloud copy put back on THIS device keeps this device's login and token (and `extra`). */
+function withThisDevicesCloud(store, extra) {
+  const theirs = (store && store.settings) || {};
+  return { ...store, settings: { ...theirs, cloud: Object.assign({}, theirs.cloud, settings.cloud, extra) } };
+}
+
+/** Names the copy of the replaced book main kept in Backups. */
+function sayKept(data) {
+  if (data && data.__keptAs) toast(t('set.restore_kept', { name: data.__keptAs }), 'info', 12000);
+}
+
+/**
+ * EVERY restore and import goes through main (#3078 review): a book the window holds (an import,
+ * a cloud copy) is handed to hub:restore-snapshot, which writes it in main's write chain AFTER the
+ * current book is kept in Backups, exactly as a backup, a restore point or an off-site copy is. A
+ * copy that cannot be kept stops it: nothing is replaced. → the restored book, or null (said).
+ */
+async function restoreThroughMain(snapshot, { errorKey = 'set.restore_error' } = {}) {
+  if (!snapshot || typeof snapshot !== 'object' || !KhaytStoreValidate.looksLikeStore(snapshot)) {
+    toast(t(errorKey), 'error');
+    return null;
+  }
+  await settleWindowSave();
+  const r = await window.hubAPI.restoreSnapshot(snapshot);
+  if (!r || !r.ok) { toast(t(r && r.code === 'no_copy' ? 'set.restore_no_copy' : errorKey), 'error', 12000); return null; }
+  const data = await showRestoredBook(r.json);
+  if (!data) toast(t(errorKey), 'error');
+  return data;
+}
+
+/**
+ * Before main restores: this window's pending debounced save (app-state.js saveAll, 300 ms) is
+ * written NOW, so it lands before the restore in main's chain (and is in the pre-restore copy),
+ * never after it, where it would put the old book back under a success toast (#3078 re-check).
+ */
+async function settleWindowSave() {
+  try { await flushSave(); } catch (e) { console.error('flush before restore:', e); }
+}
+
+/**
+ * After main restored the book ON DISK: the window shows it by READING THE DISK, never by saving
+ * its own copy, so a phone's or LAN write landing just after the restore is kept, not overwritten
+ * by a window save (#3078 review). → the restored book (its __refused/__reenter/__keptAs), or null.
+ */
+async function showRestoredBook(json) {
+  const restored = safeJsonParse(json);
+  if (!replaceStoreFromSnapshot(restored)) return null;
+  await giveReplacedBookAnId();   // main writes the id on disk: a replaced book never keeps this book's
+  const fresh = await window.hubAPI.loadStore();
+  if (fresh && !fresh.__corrupt) replaceStoreFromSnapshot(fresh);
+  initialRender();
+  loadSettingsIntoForm();
+  applyTheme(settings.theme);
+  i18n.set(settings.lang);
+  if (typeof refreshCurrencyLabels === 'function') refreshCurrencyLabels();
+  return restored;
 }
 
 async function clearAppDataForReset() {
@@ -6964,6 +7309,7 @@ async function clearAppDataForReset() {
   settings = defaultSettings();
   settings.firstRun = true;
   settings.firstRunDone = false;
+  await giveReplacedBookAnId();   // a reset is a new book: no connector yes carries over
   saveAll();
 }
 

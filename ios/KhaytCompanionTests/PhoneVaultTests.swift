@@ -65,7 +65,36 @@ final class PhoneVaultTests: XCTestCase {
         XCTAssertFalse(String(describing: link).contains(secret))
         XCTAssertFalse(String(reflecting: link).contains(secret))
         XCTAssertTrue(link.url.contains(secret), "only the url spells it, for Copy and WhatsApp")
-        XCTAssertEqual(VaultLinksPage.whatsApp(link)?.host, "wa.me")
+        let wa = try XCTUnwrap(VaultLinksPage.whatsApp(link))
+        XCTAssertEqual(wa.scheme, "whatsapp", "the app's own scheme, never a web page that would log the secret")
+        XCTAssertFalse(wa.absoluteString.contains("wa.me"))
+        XCTAssertEqual(URLComponents(url: wa, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "text" })?.value,
+                       link.url, "the link arrives whole, fragment included")
+    }
+
+    /// A decrypted download's folder goes when its page does, and Sign out
+    /// sweeps any left (release review Dec 7). Nothing else is touched.
+    func testDownloadFoldersAreRemoved() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appending(path: "vault-sweep-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        func folder(_ name: String) throws -> URL {
+            let f = dir.appending(path: name, directoryHint: .isDirectory)
+            try fm.createDirectory(at: f, withIntermediateDirectories: true)
+            let file = f.appending(path: "part.3mf")
+            try Data([1]).write(to: file)
+            return file
+        }
+        let vault = try folder("vault-A"), maker = try folder("makerrun-B"), other = try folder("other-C")
+        ShopTraces.removeDownloadFolder(holding: vault, in: dir)
+        XCTAssertFalse(fm.fileExists(atPath: vault.deletingLastPathComponent().path(percentEncoded: false)))
+        ShopTraces.removeDownloadFolder(holding: other, in: dir)
+        XCTAssertTrue(fm.fileExists(atPath: other.path(percentEncoded: false)), "not one of ours")
+        ShopTraces.removeDownloadFolder(holding: maker, in: fm.temporaryDirectory)
+        XCTAssertTrue(fm.fileExists(atPath: maker.path(percentEncoded: false)), "only directly in the folder named")
+        XCTAssertEqual(ShopTraces.removeTempCopies(in: dir), 1, "Sign out sweeps a MakerRun folder left behind")
+        XCTAssertTrue(fm.fileExists(atPath: other.path(percentEncoded: false)))
     }
 
     func testTheSampleVaultAndSafeNames() {

@@ -18,6 +18,8 @@ const INTAKE = read('lib/quote-form-intake.js');
 const EMBED = read('lib/quote-form-embed.js');
 const CARD = read('renderer/quote-form-embed.js');
 const AUTO = read('renderer/quote-form-auto-import.js');
+const WA = read('lib/whatsapp-message.js');
+const WEBSTORE = read('lib/webstore-order.js');
 const INTEGRATIONS = read('renderer/integrations.js');
 const CURRENCY = read('renderer/currency.js');
 const MONEY = read('lib/order-money.js');
@@ -58,7 +60,7 @@ function app({ items = [], take = () => ({ ok: true, gone: false, attached: { fi
     cloudIntakeDelete: async (o) => { calls.push(['delete', o.id]); return del(o); },
   };
   if (on) w.localStorage.setItem('khayt.quoteForm.autoImport', '1');
-  w.eval(MONEY); w.eval(CURRENCY); w.eval(INTAKE); w.eval(EMBED); w.eval(INTEGRATIONS); w.eval(CARD); w.eval(AUTO);
+  w.eval(MONEY); w.eval(CURRENCY); w.eval(INTAKE); w.eval(EMBED); w.eval(WA); w.eval(WEBSTORE); w.eval(INTEGRATIONS); w.eval(CARD); w.eval(AUTO);
   return { w, calls, el: () => w.document.getElementById('quoteFormEmbedSection'), sw: () => w.document.getElementById('qfe_auto') };
 }
 
@@ -451,4 +453,52 @@ test('without renewal the hold runs out: what renewal prevents (the claim alone 
   const n = a.calls.filter((x) => x[0] === 'claim').length;
   await a.w.renewIntakeHolds();
   assert.equal(a.calls.filter((x) => x[0] === 'claim').length, n);
+});
+
+// ── Re-claimed while a long download runs (khayt-cloud #228) ──
+test('a long download re-claims every 3 minutes; a re-claim answered "claimed" stops the import: no quote, files dropped, the hold not released', async () => {
+  let claimAnswer = { ok: true };
+  const timers = [];
+  let tookFile = false;
+  const c = app({
+    on: true, items: [req('r1')],
+    take: () => {
+      tookFile = true;
+      // Three minutes pass while the file downloads: the re-claim runs, and another computer has it now.
+      claimAnswer = { ok: false, reason: 'claimed' };
+      for (const t of timers) if (t.ms === 3 * 60 * 1000) t.fn();
+      return { ok: true, gone: false, attached: { filename: 'Q.stl', originalName: 'bracket.stl', size: BYTES.length } };
+    },
+  });
+  c.w.setInterval = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  c.w.clearInterval = (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; };
+  const deleted = [];
+  c.w.hubAPI.deleteOrderFile = async (f) => { deleted.push(f); };
+  await shown(c);
+  withClaims(c, () => claimAnswer);
+  await c.w.quoteFormAutoImportPass();
+  await tick(); await tick();
+  assert.ok(tookFile);
+  assert.ok(timers.some((t) => t.ms === 3 * 60 * 1000), 'a 3-minute re-claim was armed while the import ran');
+  assert.ok(timers.filter((t) => t.ms === 3 * 60 * 1000).every((t) => t.cleared), 'and stopped when the import ended');
+  assert.equal(c.calls.filter((x) => x[0] === 'claim' && x[1] === 'r1').length, 2, 'the first claim, then the re-claim');
+  assert.equal(c.w.printLog.length, 0, 'no quote made');
+  assert.ok(!c.calls.some((x) => x[0] === 'save' || x[0] === 'delete'), 'nothing saved, the request not deleted');
+  assert.deepEqual(deleted, ['Q.stl'], 'the file taken is dropped');
+  assert.ok(!c.calls.some((x) => x[0] === 'release'), 'the hold is another computer\'s now: not released');
+});
+
+test('a re-claim that errors does not stop the import; a re-claim that holds lets it finish', async () => {
+  let n = 0;
+  const timers = [];
+  const c = app({
+    on: true, items: [req('r1')],
+    take: () => { for (const t of timers) if (t.ms === 3 * 60 * 1000) t.fn(); return { ok: true, gone: false, attached: { filename: 'Q.stl', originalName: 'bracket.stl', size: BYTES.length } }; },
+  });
+  c.w.setInterval = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  c.w.clearInterval = () => {};
+  await shown(c);
+  withClaims(c, () => { n++; if (n === 1) return { ok: true }; throw new Error('timeout'); });
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1, 'imported');
+  assert.equal(c.w.printLog.length, 1);
 });

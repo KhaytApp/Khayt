@@ -166,7 +166,8 @@ test('a typed price is the price, and the record says the arithmetic it replaced
   assert.equal(order.computedPrice, 1847.37, 'what the arithmetic said is kept beside the typed figure');
   assert.deepEqual(r.changes, { price: { from: 1847.37, to: 1800 } });
   assert.deepEqual(order.editHistory[0].fields, { price: { from: 1847.37, to: 1800 } });
-  assert.deepEqual(r.effects.map((e) => e.type), ['save', 'render', 'toast_saved']);
+  // A price change republishes the customer's portal page (it shows what is owed).
+  assert.deepEqual(r.effects.map((e) => e.type), ['save', 'render', 'toast_saved', 'republish_portal']);
   // A second adjustment keeps the ORIGINAL arithmetic, not the first typed figure.
   E.applyEdit(order, { price: 1750 }, { now: NOW, id: 'e2' });
   assert.equal(order.computedPrice, 1847.37);

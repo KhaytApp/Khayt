@@ -217,7 +217,10 @@ enum DeviceRole {
     /// holds every scope. Tested against `device-roles-vectors.json` so the
     /// phone never offers a button the Mac would refuse, nor hides one it allows.
     static let viewerScopes: Set<String> = ["queue:read", "machines:read", "orders:read", "inventory:read"]
-    static let operatorScopes = viewerScopes.union(["orders:write", "inventory:write", "waste:write", "machines:control"])
+    // `import:write` (item 12, "import once"): handing the owner the edits a
+    // phone made before it lost `book:write`, and reading the decision back.
+    static let operatorScopes = viewerScopes.union(["orders:write", "inventory:write", "waste:write", "machines:control",
+                                                    "import:write"])
     static let managerScopes = operatorScopes.union(["clients:read", "clients:write", "expense:write", "quote:write", "book:read",
                                                      "invoicing:write"])
 

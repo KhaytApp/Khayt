@@ -161,3 +161,33 @@ test('#2948 read: Dismiss counts EVERY listed file for the level, an expired one
   assert.match(d, /const listed = [^\n]*\.filter\(Boolean\)/);
   assert.match(d, /if \(listed\.length > 1\)/);
 });
+
+test('a several-file request giving a customer\'s email is filed on a customer of its own, with the "looks like" (#2961)', async () => {
+  const calls = stubApp(attach);
+  const modals = [];
+  Object.assign(global, {
+    clients: [{ id: 'CLI-sara', nameEn: 'Sara Example', email: 'sara@example.com', phone: '' }],
+    openFormModal: (o) => modals.push(o), localName: (c) => c.nameEn || '', escapeHtml: (v) => String(v), renderLogs() {},
+  });
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  const req = { ...THREE, id: 'IN9', payload: { ...THREE.payload, name: 'A stranger', contact: 'sara@example.com' } };
+  assert.equal(await importIntakeAsQuote(req, CLOUD), true);
+  assert.deepEqual(calls, [['take', 'f1'], ['take', 'f2'], ['take', 'f3'], ['delete', 4]], 'every file by its id, deleted at level 4');
+  const o = global.printLog[0];
+  assert.equal(o.attachedFiles.length, 3);
+  assert.notEqual(o.clientId, 'CLI-sara', 'not filed on Sara');
+  assert.equal(o.contactSuggestion.clientId, 'CLI-sara');
+  assert.equal(o.contactSuggestion.madeClientId, o.clientId);
+  assert.equal(global.clients.find((c) => c.id === o.clientId).email, 'sara@example.com');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(modals.length, 1, 'Link / Keep separate is asked');
+});
+
+test('the LIST announces level 4: this app imports every file of a several-file request (khayt-cloud #237)', async () => {
+  await withServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"items":[]}'); }, async (url, seen) => {
+    assert.deepEqual(await cc.listIntake(url, 'S', 't'), []);
+    assert.equal(seen[0].method, 'GET');
+    assert.equal(seen[0].url, '/v1/shops/S/intake');
+    assert.equal(seen[0].headers['x-intake-file-capable'], '4');
+  });
+});

@@ -11,7 +11,7 @@ struct JobSheetSaveTests {
 
     static let clients: [JSONValue] = [
         .object(["id": .string("C1"), "nameEn": .string("Najd Architects")]),
-        .object(["id": .string("C2"), "nameEn": .string("Red Sea Global")]),
+        .object(["id": .string("C2"), "nameEn": .string("Coastal Resorts Co.")]),
     ]
 
     static func saved(_ order: JSONValue, _ save: Shop.JobSave, shop: Shop, engine: KhaytEngine) async throws -> JSONValue {

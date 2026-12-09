@@ -591,6 +591,33 @@ const redactMachinesForExport = (arr) => KhaytStore.redactMachinesForExport(arr)
  * Returns true when the snapshot was applied, false when it was refused and NOTHING was
  * touched. Callers must not save or report success on false.
  */
+/**
+ * `settings.bookId` (connectors v1.1): the book's own id, the shop's identity for a computer's
+ * connector yes when it is not on Khayt Cloud. Every place this window REPLACES the book (an
+ * import, a restore, a reset) calls this: the new book keeps the id it came with, or gets a fresh
+ * one, never the old book's. So when a save holds an id it is the book's real one, and when it
+ * holds none it is a stale copy and main keeps the disk's (lib/store-io.js keepBookIdFromDisk).
+ */
+function giveReplacedBookAnId() {
+  const ok = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  if (!settings || typeof settings !== 'object') return Promise.resolve(true);
+  const candidate = ok(settings.bookId) ? settings.bookId : null;
+  // MAIN writes it (a window save never changes a valid id on disk: lib/store-io.js
+  // keepBookIdFromDisk). AWAITED before the caller saves. If it fails, the id is CLEARED, never
+  // left as the previous shop's: main clears it on disk, and this window's save sends null, which
+  // the save honours as "clear" (the book's connectors then ask again, the safe direction).
+  const failed = () => {
+    settings.bookId = null;
+    console.warn('[connectors] the replaced book could not be given its own id; its connectors will ask again on this computer');
+    return false;
+  };
+  if (!(window.hubAPI && typeof window.hubAPI.replaceBookId === 'function')) return Promise.resolve(failed());
+  return Promise.resolve(window.hubAPI.replaceBookId(candidate)).then((r) => {
+    if (r && r.ok && ok(r.bookId)) { settings.bookId = r.bookId; return true; }
+    return failed();
+  }).catch(() => failed());
+}
+
 function replaceStoreFromSnapshot(store) {
   if (!store || store.__corrupt) {
     console.error('replaceStoreFromSnapshot: refusing an empty or corrupt snapshot');
@@ -742,6 +769,15 @@ function applyStoreFromSnapshot(store) {
     if (saved && typeof saved === 'object' && !Object.prototype.hasOwnProperty.call(saved, 'enableZatca')) saved.enableZatca = true;
     settings = Object.assign({}, defaultSettings(), saved);
   }
+  // SETTINGS LOST ON LOAD (#3000 read): a book that holds records but brings no usable settings
+  // (corrupt, or missing from what was restored) runs on DEFAULTS, which do not know which VAT
+  // returns were filed. Marked on the settings, so it survives the next save and a restart, until
+  // the shop saves its settings again (settings.js); lib/expense-book.js refuses money edits till then.
+  {
+    const usable = store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings);
+    const holdsRecords = ['printLog', 'expenses', 'clients', 'inventory'].some((k) => Array.isArray(store[k]) && store[k].length > 0);
+    if (!usable && holdsRecords && settings && !settings.settingsLostAt) settings.settingsLostAt = new Date().toISOString();
+  }
   migrateLanApiSettings();
   migrateLegacyDesignTheme();
   migrateDesign2026();
@@ -853,6 +889,8 @@ function _doSave(snapshot) {
       // error, an oversized store or an unrecoverable shape — it does not reject. Only
       // inspecting rejection meant every one of those failed silently: the UI showed the
       // order saved and the shop lost the work at next launch.
+      // Refused after the quit flush (nothing written, nothing wrong): not landed, and not said.
+      if (res && res.ok === false && res.skipped) return false;
       if (res && res.ok === false) throw new Error(res.error || 'save failed');
       _saveRefusedBanner(false);   // a save landed: the book is being written again
       if (res && res.diskLow) warnDiskLowOnce(res.freeBytes);
@@ -1181,6 +1219,7 @@ function pruneExpiredNotifs() {
     _restoreRefused,
     applyStoreFromSnapshot,
     replaceStoreFromSnapshot,
+    giveReplacedBookAnId,
     ensureOrderTrackingTokens,
     saveAll,
     flushSave,

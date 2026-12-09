@@ -416,9 +416,14 @@ test('every field writer (updateStoreOnDisk / persistLanStoreUpdate) that touche
   // says which writers touch settings at all, so a new one is looked at.
   const root = path.join(__dirname, '..');
   const LISTED = {
-    'main.js': ['connectorUpdates.applyPrepared'],                    // connector updates (settings.connectorUpdates…)
+    'main.js': ['connectorUpdates.applyPrepared',                     // connector updates (settings.connectorUpdates…)
+      'settings: { ...st, bookId: id }',                                // settings.bookId when the window REPLACED the book (hub:replace-book-id)
+      'bookId: _gone'],                                                 // ...and cleared when that write failed (the safe direction)
+    'lib/main/connector-ipc.js': ['bookId: deps.newId()'],            // settings.bookId, ONCE, on the first connector confirm (#3020)
     'lib/lan-server.js': ['ApiTokens.markUsed',                       // an API token's lastUsedAt
-      'LanOwed.'],                                                    // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
+      'LanOwed.',                                                     // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
+      'EB.addRefusal',                                                // READS settings only (filed VAT returns) to refuse a phone expense; writes expenses
+      'PinPhoneGrace.stamp'],                                         // settings.lanApi.pinPhonesUntil, ONCE, never later (item 67)
     'lib/main/quote-link-keys-ipc.js': ['settings.quoteLinkKey'],
     'lib/main/quote-pay-link-sign.js': ['settings.quotePayLink'],
   };

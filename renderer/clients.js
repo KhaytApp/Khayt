@@ -642,6 +642,13 @@ async function deleteClient(clientId) {
   // Full erase: the holder comes off a SPENT gift card, and the link off the
   // customer's loyalty-ledger rows. A card with a balance keeps its name — it is
   // money the shop owes (lib/privacy.js planClientErasure).
+  // An open "looks like" that names this customer goes with it (its madeAs
+  // holds the requester's contact): lib/privacy.js clearSuggestionOrderIds.
+  const priorSuggestions = [];
+  const clearIds = new Set((plan && plan.clearSuggestionOrderIds) || []);
+  for (const o of printLog) {
+    if (o && clearIds.has(o.id) && o.contactSuggestion) { priorSuggestions.push([o, o.contactSuggestion]); delete o.contactSuggestion; }
+  }
   const priorCards = [], priorLedger = [];
   if (fullErase && plan) {
     const spent = new Set(plan.unlinkGiftCardIds || []);
@@ -681,6 +688,7 @@ async function deleteClient(clientId) {
       }
       for (const [g, to, name] of priorCards) { g.issuedTo = to; g.issuedToName = name; }
       for (const r of priorLedger) r.clientId = clientId;
+      for (const [o, sug] of priorSuggestions) o.contactSuggestion = sug;
       // Tracking pages are NOT put back: a page may already be gone, and one
       // still pending is finished off. The owner can publish again once it is.
       if (removedIntake.length) waitingList = waitingList.concat(removedIntake);
@@ -1402,7 +1410,7 @@ function checkSubscriptionBilling() {
         const invoiceNum = invoice.number;
         const jobNumber = `${settings.invPrefix || 'INV'}-${nowD.getFullYear()}-${invoice.seq4}`;
         const client = clients.find(c => c.id === sub.clientId);
-        printLog.unshift(stampJobCurrency({
+        const subJob = stampJobCurrency({
           id: ON.mintOrderId(jobNumber, crypto.getRandomValues(new Uint8Array(4))),
           jobNumber,
           invoiceNum, invoiceNumber: invoiceNum,
@@ -1417,7 +1425,11 @@ function checkSubscriptionBilling() {
           subscriptionId: sub.id, recurringCycle: cycle,
           // The amount was typed in the shop's currency (the plan's own, if
           // it has one), not the customer's.
-        }, sub.currency));
+        }, sub.currency);
+        // Issued here (its number given): the buyer, the kind, and the tax and seller it was issued
+        // with (lib/invoice-document.js stampInvoiceParty, #3120 review).
+        if (window.KhaytInvoiceDocument && KhaytInvoiceDocument.stampInvoiceParty) KhaytInvoiceDocument.stampInvoiceParty(subJob, client || null, settings);
+        printLog.unshift(subJob);
         created++;
       }
       // Advance one cycle (calendar-safe).

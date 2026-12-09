@@ -132,8 +132,16 @@ extension Words {
         case .wentBackwards(let seen, let got):
             return callIt("mac.cloud_went_backwards", ["seen": .number(Double(seen)),
                                                        "got": .number(Double(got))])
-        default:
-            return failure.description
+        // Refused sign-in: what to do, and that nothing is lost (cloud #256).
+        case .unauthorised: return callIt("mac.cloud_sign_in_again")
+        case .notConnected: return callIt("mac.cloud_err_not_connected")
+        case .badAddress(let url): return callIt("mac.cloud_err_bad_address", ["url": .string(url)])
+        case .noStoreYet: return callIt("mac.cloud_err_no_store_yet")
+        case .http(let code, let body):
+            return callIt("mac.cloud_err_answered", ["code": .string(String(code)),
+                                                 "body": .string(body.isEmpty ? "" : ": " + body)])
+        case .malformed(let what): return callIt("mac.cloud_err_malformed", ["what": .string(what)])
+        case .noBase: return callIt("mac.cloud_err_no_base")
         }
     }
 }

@@ -69,7 +69,10 @@ actor LibraryThumbs {
         Set(ids.filter { fileManager.fileExists(atPath: url($0).path) })
     }
 
-    func put(_ id: String, _ data: Data, now: Date = Date()) {
+    /// `startedUnder`: the sign-out generation the fetch began in; a picture
+    /// that arrives after Sign out is not kept (#3029 review, `ShopGate`).
+    func put(_ id: String, _ data: Data, now: Date = Date(), startedUnder: Int? = nil) {
+        if let startedUnder, !ShopGate.isCurrent(startedUnder) { return }
         let url = url(id)
         // Counted before the write, or the new picture would count twice.
         let onDisk = used ?? total()

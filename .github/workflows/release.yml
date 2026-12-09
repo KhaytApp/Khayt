@@ -417,7 +417,7 @@ jobs:
         with:
           name: windows-store-msix
           path: build/*.appx
-          retention-days: 90
+          retention-days: 7
 
   # ── Microsoft Store submission ────────────────────────────────────────────
   #
@@ -443,6 +443,13 @@ jobs:
     name: Microsoft Store submission
     needs: [create-release, build-windows]
     if: ${{ github.event_name == 'push' && needs.create-release.outputs.prerelease == 'false' }}
+    # THE OWNER APPROVES BEFORE ANYTHING GOES OUT (Turki, Dec 5). A tag builds every binary into
+    # the DRAFT release, then this job waits on the `release` environment's required reviewer.
+    # Nothing is public, and nothing reaches the Store, until he approves the run in Actions.
+    # The environment and its reviewer are repository settings (docs/RELEASE-APPROVAL.md).
+    # An environment that does not exist is created on first use WITHOUT protection, so the
+    # gate holds only once it is configured. Rejecting leaves the draft for a fresh tag.
+    environment: release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -682,6 +689,7 @@ jobs:
           path: |
             build/*.AppImage
             build/*.deb
+          retention-days: 7
 
   # ── Publish: upload Linux artifacts + mark release public ─────────────────
   publish:
@@ -709,6 +717,13 @@ jobs:
       && needs.build-linux.result == 'success'
       && (needs.build-mac.result == 'success' || needs.build-mac.result == 'skipped')
       && (needs.carry-mac-manifest.result == 'success' || needs.carry-mac-manifest.result == 'skipped') }}
+    # THE OWNER APPROVES BEFORE ANYTHING GOES OUT (Turki, Dec 5). A tag builds every binary into
+    # the DRAFT release, then this job waits on the `release` environment's required reviewer.
+    # Nothing is public, and nothing reaches the Store, until he approves the run in Actions.
+    # The environment and its reviewer are repository settings (docs/RELEASE-APPROVAL.md).
+    # An environment that does not exist is created on first use WITHOUT protection, so the
+    # gate holds only once it is configured. Rejecting leaves the draft for a fresh tag.
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: Download Linux artifacts

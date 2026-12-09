@@ -3,8 +3,8 @@ import KhaytCore
 
 /// Signing this Mac in to the shop's cloud.
 ///
-/// Four fields, and the fourth is the one that needs explaining. The server
-/// address, the account and its password are an ordinary sign-in; the sync
+/// Three fields, and the third is the one that needs explaining. The account
+/// and its password are an ordinary sign-in; the sync
 /// passphrase is not a second password but the key to the shop's own data, and
 /// it is asked for HERE rather than afterwards so that a passphrase that does
 /// not fit fails before anything is written. A token saved beside a key that
@@ -18,9 +18,16 @@ struct CloudSignInSheet: View {
     /// Open on the password reset, for Settings › Khayt Cloud's "Forgot the
     /// password?" — the address and account still prefill underneath.
     var startInReset = false
+    /// For the sheet's pictures only: the address the book would hold.
+    var savedURLForSnapshot: String? = nil
     @Environment(\.dismiss) private var dismiss
 
-    @State private var url = ""
+    /// THE SERVER IS KHAYT CLOUD (Turki: "why when signing into cloud it asks
+    /// for server?"): a fresh Mac starts on it, as the desktop and the phone
+    /// do, and the address is asked for only behind "Use my own server" — open
+    /// by itself only when the book holds an address of its own.
+    @State private var url = Shop.defaultCloudURL
+    @State private var ownServer = false
     @State private var email = ""
     @State private var password = ""
     @State private var passphrase = ""
@@ -38,14 +45,38 @@ struct CloudSignInSheet: View {
     /// to a new Mac. Filling them in means the shop confirms an address rather
     /// than retyping one.
     private func prefill() {
-        guard case .object(let cloud)? = shop.settingsDict["cloud"] else { return }
-        if url.isEmpty, case .string(let u)? = cloud["url"] { url = u }
-        if email.isEmpty, case .string(let e)? = cloud["email"] { email = e }
+        var saved = savedURLForSnapshot
+        if case .object(let cloud)? = shop.settingsDict["cloud"] {
+            if saved == nil, case .string(let u)? = cloud["url"] { saved = u }
+            if email.isEmpty, case .string(let e)? = cloud["email"] { email = e }
+        }
+        if Self.opensOwnServer(saved: saved), let saved { url = saved; ownServer = true }
         focused = email.isEmpty ? .email : .password
     }
 
+    /// The disclosure opens by itself only on an address of the shop's own:
+    /// none saved, or the default one however it is written, stays closed.
+    static func opensOwnServer(saved: String?) -> Bool {
+        guard let saved, !Self.trimmed(saved).isEmpty else { return false }
+        return !Self.isDefault(saved)
+    }
+
+    /// What is signed in to: the typed address with the disclosure open,
+    /// Khayt Cloud with it closed — whatever was typed and then hidden.
+    static func signInURL(ownServer: Bool, typed: String) -> String {
+        ownServer ? trimmed(typed) : Shop.defaultCloudURL
+    }
+
+    static func isDefault(_ url: String) -> Bool {
+        var u = trimmed(url).lowercased()
+        while u.hasSuffix("/") { u.removeLast() }
+        return u == Shop.defaultCloudURL
+    }
+
+    private static func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var ready: Bool {
-        !url.isEmpty && !email.isEmpty && !password.isEmpty
+        !Self.signInURL(ownServer: ownServer, typed: url).isEmpty && !email.isEmpty && !password.isEmpty
             && !passphrase.isEmpty && !shop.cloudBusy
     }
 
@@ -54,12 +85,6 @@ struct CloudSignInSheet: View {
             Text(shop.words.callIt("mac.cloud_sign_in")).font(.headline)
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-                GridRow {
-                    Text(shop.words.callIt("mac.cloud_server"))
-                    TextField("", text: $url)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($focused, equals: .url)
-                }
                 GridRow {
                     Text(shop.words.callIt("mac.cloud_email"))
                     TextField("", text: $email)
@@ -99,6 +124,25 @@ struct CloudSignInSheet: View {
             Button(shop.words.callIt("mac.cloud_forgot")) { resetting = true }
                 .buttonStyle(.link)
 
+            // A shop that runs its own Khayt Cloud says so here; every other
+            // shop never sees an address to type (Figma p42, 351:221).
+            DisclosureGroup(isExpanded: $ownServer) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(shop.words.callIt("mac.cloud_server"))
+                        TextField("", text: $url)
+                            .textFieldStyle(.roundedBorder)
+                            .focused($focused, equals: .url)
+                    }
+                    Text(shop.words.callIt("mac.cloud_own_server_note"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 4)
+            } label: {
+                Text(shop.words.callIt("mac.cloud_own_server"))
+            }
+
             if let problem = shop.cloudProblem {
                 Text(problem)
                     .font(.callout).foregroundStyle(Khayt.attention)
@@ -111,7 +155,7 @@ struct CloudSignInSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("mac.cloud_sign_in")) {
                     Task {
-                        await shop.signInToCloud(url: url, email: email,
+                        await shop.signInToCloud(url: Self.signInURL(ownServer: ownServer, typed: url), email: email,
                                                  password: password, passphrase: passphrase)
                         // Only on success: a sheet that closes on a refusal
                         // takes the reason with it.
@@ -209,4 +253,11 @@ struct CloudSignInSheet: View {
         .padding(18)
         .frame(width: 460)
     }
+}
+
+extension Shop {
+    /// Khayt Cloud's own address: where a Mac signs in unless the shop runs
+    /// its own. The desktop's default (renderer/app-state.js) and the phone's
+    /// (`CloudSession.defaultURL`) are the same.
+    nonisolated static let defaultCloudURL = "https://cloud.khaytapp.com"
 }

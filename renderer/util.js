@@ -25,6 +25,21 @@
     return Array.from(root.querySelectorAll(sel));
   }
 
+  /**
+ * The guard as a shared file calls it: expenses.js's expenseAddRefused. Bed Ready's page loads this
+ * file without expenses.js and keeps no VAT returns, so there (KHAYT_BEDREADY_PAGE) nothing is
+ * refused. Anywhere else a missing guard FAILS CLOSED: refused, said, and logged, never a silent add.
+   * → true when the add is REFUSED.
+   */
+  function expenseGuardRefused(day, wordsKey) {
+    const g = globalThis;   // the page's globals (in the window, globalThis IS window)
+    if (typeof g.expenseAddRefused === 'function') return g.expenseAddRefused(day, wordsKey);
+    if (g.KHAYT_BEDREADY_PAGE === true) return false;
+    console.error('[expenses] the filed-VAT guard is not loaded on this page: the add is refused');
+    if (typeof g.toast === 'function' && typeof g.t === 'function') g.toast(g.t('exp.no_settings'), 'error', 9000);
+    return true;
+  }
+
   function localDateStr(d = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
@@ -274,6 +289,7 @@
     loadJSON,
     saveJSON,
     localDateStr,
+    expenseGuardRefused,
     localMonthStr,
     escapeHtml,
     timingSafeEqualHex,

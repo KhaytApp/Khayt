@@ -35,9 +35,9 @@ test('KhaytCore sources, ios/, the workflows and the Swift package run them', ()
                    'mac/KhaytCore/Package.swift', 'mac/KhaytCore/Package.resolved']) {
     assert.equal(gate(['README.md', p]), true, p);
   }
-  // The synced copies alone are not (they move with almost every lib PR; an
-  // unsynced one is drift), but a real KhaytCore source beside them still is.
-  assert.equal(gate(['lib/order-new.js', 'mac/KhaytCore/Sources/KhaytCore/JS/order-new.js']), false);
+  // The synced copies run them too (Dev Hub, Dec 7: the #3097 money review found a Swift caller of a
+  // changed lib rule that a skipped Mac job never tested). Withdraws the Dec 1 exemption.
+  assert.equal(gate(['lib/order-new.js', 'mac/KhaytCore/Sources/KhaytCore/JS/order-new.js']), true);
   assert.equal(gate(['mac/KhaytCore/Sources/KhaytCore/JS/order-new.js', 'mac/KhaytCore/Sources/KhaytCore/Engine.swift']), true);
   // Near misses are not risky.
   assert.equal(gate(['mac/KhaytCore/Sources/KhaytApp/KhaytCoreNotes.swift', 'docs/ios/notes.md']), false);

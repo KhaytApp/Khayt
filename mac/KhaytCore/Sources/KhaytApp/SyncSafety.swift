@@ -373,6 +373,10 @@ struct SyncLoss: Codable, Identifiable, Hashable {
         case replaced
         /// Deleted here; another device's later edit to it was dropped.
         case keptDeleted
+        /// A phone's change the owner did not take ("Import once", item 12).
+        /// Never put back from here: taking it is the import sheet's, through
+        /// the Mac's own rules, not a whole record written over the book's.
+        case notImported
     }
     let kind: Kind
     let collection: String
@@ -436,10 +440,11 @@ enum SyncLosses {
                 out.append(SyncLoss(kind: .keptDeleted, collection: c, recordId: id,
                                     record: discarded, replacedBy: nil))
                 seen.insert(key)
-            } else if kind == "remote_over_local_edit" || (kind == nil && took) {
-                // `remote_over_local_edit` carries the local copy; an equal-rev
-                // tie that took the incoming one does not, so it is read from
-                // the book as it was.
+            } else if kind == "remote_over_local_edit" || kind == "tie_over_local_edit" || (kind == nil && took) {
+                // `remote_over_local_edit` and (since lib/sync.js names it)
+                // `tie_over_local_edit` carry the local copy; an older engine's
+                // equal-rev tie that took the incoming one does not, so it is
+                // read from the book as it was.
                 let mine: JSONValue? = kind == nil ? was[key].map(JSONValue.object) : conflict["discarded"]
                 guard let mine else { continue }
                 out.append(SyncLoss(kind: .replaced, collection: c, recordId: id,
@@ -578,6 +583,7 @@ struct SyncLossNotice: Equatable {
     var replaced: Int { losses.filter { $0.kind == .replaced }.count }
     var removed: Int { losses.filter { $0.kind == .removed }.count }
     var keptDeleted: Int { losses.filter { $0.kind == .keptDeleted }.count }
+    var notImported: Int { losses.filter { $0.kind == .notImported }.count }
 
     func adding(_ more: [SyncLoss], file: URL) -> SyncLossNotice {
         SyncLossNotice(files: files + [file], losses: losses + more)

@@ -1,1 +1,0 @@
-- **Mac (tests only): the keep-alive "full house" test holds its connections for as long as it needs** and checks that the oldest really gave way, so a slow CI runner no longer fails it or passes it for the wrong reason.

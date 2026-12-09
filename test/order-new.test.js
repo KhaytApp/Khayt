@@ -310,6 +310,14 @@ test('the lifted record and the original agree, all forty-five fields', () => {
       assert.equal(recordB.quoteShareStamped, true);
       delete recordB.quoteShareStamped;
     } else assert.equal(recordB.quoteShareStamped, undefined);
+    // AND A SIXTH (Dec 7): an issued job (a number given, not a quote) carries the tax and the seller
+    // it was issued with (lib/invoice-document.js stampInvoiceTax), the shop's settings of the day.
+    if (form.asQuote) assert.equal(recordB.invoiceTax, undefined, 'a quote is not issued: no stamp');
+    else {
+      // (None when the shop's settings hold only the numbering counters: never loaded, so never stamped.)
+      assert.deepEqual(recordB.invoiceTax, require('../lib/invoice-document.js').invoiceTaxOf(b.settings) || undefined);
+      delete recordB.invoiceTax;
+    }
     // AND A FOURTH (Nov 16): a cart part without an id leaves with the one
     // lib/part-ids.js owes it. The original stored it bare.
     recordA.parts.forEach((p, i) => {

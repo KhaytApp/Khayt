@@ -196,6 +196,7 @@ async function rejectQuote(orderId) {
   if (!order || !R) return;
   const verdict = R.canDeleteOrder(order);
   if (!verdict.ok) {
+    if (verdict.reason === 'carried') { toast(t('pav.carry_remove_first'), 'warning', 7000); return; }
     const cancel = await confirmModal(
       t(verdict.reason === 'paid' ? 'oe.delete_refused_paid' : 'oe.delete_refused_invoiced', { id: orderId }),
       { okText: t('oe.cancel_job') },
@@ -600,53 +601,19 @@ function appendZatcaSubmissionLog(entry) {
   ZatcaSubmit().appendZatcaSubmissionLog(z2, entry);
 }
 
-function zatcaInvoiceAmounts(order) {
-  const ts = order.timestamp
-    || (order.date && !Number.isNaN(Date.parse(`${order.date}T12:00:00`))
-      ? new Date(`${order.date}T12:00:00`).toISOString()
-      : '');
-  const price = +order.price || 0;
-  // The arithmetic lives in lib/tax.js now. It was written out by hand in ten
-  // places, all of them assuming the price INCLUDES the tax — true in the Gulf
-  // and most of Europe, false in the US and Canada, where the tax is added on
-  // top. profileFromSettings() maps a shop that has never seen the new settings
-  // onto exactly the old inclusive single-rate behaviour, so this computes the
-  // identical number for every existing shop.
-  const _taxProfile = KhaytTax.profileFromSettings(settings);
-  const _tax = KhaytTax.computeTax(price, _taxProfile);
-  const rate = _taxProfile.rates.reduce((sum, r) => sum + r.percent, 0);
-  const vatAmt = _tax.taxTotal;
-  const exVat = _tax.subtotal;
-  return { ts, price, rate, vatAmt, exVat, total: fmtMoney(price), vatAmount: fmtMoney(vatAmt), subtotal: fmtMoney(exVat) };
+/**
+ * A Phase 2 invoice's XML fields: lib/invoice-document.js zatcaXmlFields, the ONE builder for the
+ * printed invoice and the submitted one, reading the invoice as issued (#3120 review).
+ */
+function zatcaInvoiceXmlFields(order, { uuid, invoiceCounter }) {
+  return InvoiceDocument().zatcaXmlFields(order, settings, { uuid, invoiceCounter, lang: i18n.current });
 }
 
 async function prepareZatcaPhase2Payload(order) {
   const z2 = settings.zatcaPhase2 || {};
-  const { ts, price, rate, vatAmt, exVat } = zatcaInvoiceAmounts(order);
   const icv = nextZatcaIcv(order);
   const uuid = ensureZatcaUuid(order);
-  const issueDt = ts.split('T');
-  const xml = buildZatcaInvoiceXml({
-    invoiceNumber: invoiceDocNumber(order),
-    uuid,
-    issueDate: issueDt[0],
-    issueTime: (issueDt[1] || '00:00:00').split('.')[0],
-    sellerName: shopName() || '',
-    // ZATCA requires the seller's address. `settings.address` is not a key
-    // this app has ever written — the field is `addr`, per language — so every
-    // Phase-2 XML went to the authority with the street blank.
-    sellerStreet: shopField('addr') || '',
-    sellerCity: z2.city || 'Riyadh',
-    vatNumber: settings.vat || '',
-    buyerName: order.client || '',
-    total: price,
-    subtotal: exVat,
-    vatAmount: vatAmt,
-    vatRate: settings.enableVat ? rate : 0,
-    itemName: order.project || jobRef(order),
-    invoiceCounter: icv,
-    pih: z2.lastInvoiceHash || 'NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI4NjJhNGRhNjM3NWQ2OGM5',
-  });
+  const xml = buildZatcaInvoiceXml(zatcaInvoiceXmlFields(order, { uuid, invoiceCounter: icv }));
   const signResult = await window.hubAPI?.zatcaSignInvoice?.({ canonicalData: xml });
   if (!signResult?.ok) throw new Error(signResult?.error || 'Invoice signing failed');
   return {
@@ -778,16 +745,24 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // single tax invoice stays the job's; a milestone never takes an invoice
   // number or a ZATCA QR. lib/invoice-document.js prints it as one line.
   const milestone = proforma && opts.milestone ? opts.milestone : null;
+  // AN ISSUED INVOICE IS DRAWN AS ISSUED (lib/invoice-document.js issuedSettings): the tax profile,
+  // the VAT number and the seller's name and address stamped when its number was given, laid over
+  // today's settings; a job issued before the stamp draws live, as before. A proforma is not issued.
+  const S = proforma ? settings : InvoiceDocument().issuedSettings(order, settings);
+  const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
+    ? KhaytContentLanguages.read(S, base, i18n.current, S)
+    : (S[base + 'En'] || S[base + 'Ar'] || ''));
+  const sellerName = () => sellerField('biz');
   const ts = order.timestamp
     || (order.date && !Number.isNaN(Date.parse(`${order.date}T12:00:00`))
       ? new Date(`${order.date}T12:00:00`).toISOString()
       : '');
   const price    = +order.price || 0;
   const shipping = +order.shippingCost || 0;
-  // Same engine as zatcaInvoiceAmounts — see lib/tax.js. Whether the price
+  // Same engine as zatcaInvoiceXmlFields — see lib/tax.js. Whether the price
   // includes the tax or the tax is added to it is now the shop's setting rather
   // than an assumption baked into this line.
-  const _taxProfile = KhaytTax.profileFromSettings(settings);
+  const _taxProfile = KhaytTax.profileFromSettings(S);
   const _tax      = KhaytTax.computeTax(price, _taxProfile);
   const rate      = _taxProfile.rates.reduce((sum, r) => sum + r.percent, 0);
   const vatAmt    = _tax.taxTotal;
@@ -813,22 +788,22 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // to say what is missing, and the shop needs telling before it hands the
   // document over — not by noticing grey text on a PDF.
   let qrProblem = null;
-  if (settings.enableZatca && !proforma && window.hubAPI?.generateQR) {
+  if (S.enableZatca && !proforma && window.hubAPI?.generateQR) {
     // A QR missing a required tag SCANS and is invalid, which is worse than an
     // empty box: a code that reads invites no question. Refuse to draw one.
-    const ready = zatcaQrReadiness(settings);
+    const ready = zatcaQrReadiness(S, sellerName());
     // Tags 4 and 5 are riyals. A job saved in a client's currency is converted
     // at the rate stored on it; with none, there is no honest figure to state
     // and the QR is refused like a missing VAT number (lib/zatca-qr.js qrAmounts).
-    const qrMoney = ZatcaQr().qrAmounts(order, settings, { total: _tax.total, vatAmount: vatAmt });
+    const qrMoney = ZatcaQr().qrAmounts(order, S, { total: _tax.total, vatAmount: vatAmt });
     if (!qrMoney.ok) ready.missing = ready.missing.concat(qrMoney.missing);
     ready.ok = ready.ok && qrMoney.ok;
     // Phase 2 signs the job's own figures into the XML and the QR. Converting
     // the whole document belongs with the Phase 2 work, so until then a job in
     // another currency gets no Phase 2 QR rather than a EUR figure signed as
     // riyals (lib/zatca-qr.js phase2Currency).
-    const z2on = !!(settings.zatcaPhase2?.enabled && (settings.zatcaPhase2.csid || settings.zatcaPhase2.pcsid));
-    const z2cur = z2on ? ZatcaQr().phase2Currency(order, settings) : { ok: true, missing: [] };
+    const z2on = !!(S.zatcaPhase2?.enabled && (S.zatcaPhase2.csid || S.zatcaPhase2.pcsid));
+    const z2cur = z2on ? ZatcaQr().phase2Currency(order, S) : { ok: true, missing: [] };
     if (!z2cur.ok) { ready.missing = ready.missing.concat(z2cur.missing); ready.ok = false; }
     if (!ready.ok) {
       qrProblem = ready.missing.map((k) => t(k)).join(' · ');
@@ -836,38 +811,15 @@ async function renderInvoiceForOrder(order, opts = {}) {
     }
     try {
       if (!ready.ok) throw new Error('zatca-qr-not-ready');
-      const z2 = settings.zatcaPhase2;
+      const z2 = S.zatcaPhase2;
       let tlvB64;
       if (z2?.enabled && (z2.csid || z2.pcsid)) {
-        // Phase 2: generate UBL XML, sign it, build TLV with tags 1–8
-        const issueDt  = (ts || new Date().toISOString()).split('T');
-        const _z2profile = KhaytTax.profileFromSettings(settings);
-        const _z2tax = KhaytTax.computeTax(+price || 0, _z2profile);
-        const xml = buildZatcaInvoiceXml({
-          invoiceNumber: invoiceDocNumber(order),
-          uuid:          order.zatcaUuid || order.id,
-          issueDate:     issueDt[0],
-          issueTime:     (issueDt[1] || '00:00:00').split('.')[0],
-          sellerName:    shopName() || '',
-          sellerStreet:  shopField('addr') || '',   // see the note on the other XML build
-          sellerCity:    z2.city || 'Riyadh',
-          vatNumber:     settings.vat || '',
-          buyerName:     order.client || '',
-          // Through the engine like every other money path. Identical arithmetic
-          // for an inclusive shop — which is every shop that should have ZATCA
-          // on — but a Saudi shop that switched to exclusive pricing would
-          // otherwise submit a total that disagreed with its own invoice.
-          total:         _z2tax.total,
-          subtotal:      _z2tax.subtotal,
-          vatAmount:     _z2tax.taxTotal,
-          vatRate:       _z2profile.rates.reduce((sum, r) => sum + r.percent, 0),
-          itemName:      order.project || jobRef(order),
-          invoiceCounter: (z2.invoiceCounter || 0) + 1,
-          pih:           z2.lastInvoiceHash || 'NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI4NjJhNGRhNjM3NWQ2OGM5',
-        });
+        // Phase 2: generate UBL XML (the one builder the submission uses too), sign it, build TLV with tags 1–8
+        const xml = buildZatcaInvoiceXml(zatcaInvoiceXmlFields(order, {
+          uuid: order.zatcaUuid || order.id, invoiceCounter: (z2.invoiceCounter || 0) + 1 }));
         tlvB64 = await buildZatcaPhase2TLV({
-          sellerName: shopName() || '',
-          vatNumber:  settings.vat || '',
+          sellerName: sellerName() || '',
+          vatNumber:  S.vat || '',
           timestamp:  ts,
           total, vatAmount,
           canonicalData: xml,
@@ -880,7 +832,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
         }
       } else {
         // Phase 1 fallback
-        tlvB64 = buildZatcaTLV({ sellerName: shopName() || '', vatNumber: settings.vat || '', timestamp: ts,
+        tlvB64 = buildZatcaTLV({ sellerName: sellerName() || '', vatNumber: S.vat || '', timestamp: ts,
           total: fmtMoney(qrMoney.total), vatAmount: fmtMoney(qrMoney.vatAmount) });
       }
       qrSvg = await window.hubAPI.generateQR(tlvB64, { width: 140, margin: 1 });
@@ -897,9 +849,9 @@ async function renderInvoiceForOrder(order, opts = {}) {
 
   // Payment QR — EMVCo-inspired format for GCC banking apps (SARIE/Mada compatible)
   let payQrSvg = '';
-  if (settings.iban && window.hubAPI?.generateQR) {
-    const iban = settings.iban.replace(/\s+/g, '');
-    const beneName = shopName() || '';
+  if (S.iban && window.hubAPI?.generateQR) {
+    const iban = S.iban.replace(/\s+/g, '');
+    const beneName = sellerName() || '';
     // A milestone asks for its own part, tax worked out on it the way the
     // document prints it — not the whole job's price.
     const payAmt = (milestone
@@ -912,7 +864,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
     catch (e) { console.warn('Payment QR failed', e); }
   }
 
-  renderInvoice(order, { qrSvg, qrProblem, payQrSvg, total, vatAmount, subtotal, subtotalShown, vatRate: rate, shipping, proforma, milestone });
+  renderInvoice(order, { settings: S, shopField: (base, lang) => (typeof KhaytContentLanguages !== 'undefined' ? KhaytContentLanguages.read(S, base, lang || i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || '')), qrSvg, qrProblem, payQrSvg, total, vatAmount, subtotal, subtotalShown, vatRate: rate, shipping, proforma, milestone });
   if (!proforma) maybeAutoSubmitZatca(order);
 }
 
@@ -965,8 +917,10 @@ async function generateProformaInvoice(orderId) {
  * them, and because the readiness check needs the shop's name resolved through
  * the content languages — which is the app's job, not the module's.
  */
-function zatcaQrReadiness(s) {
-  return ZatcaQr().readiness(s || {}, typeof shopName === 'function' ? shopName() : '');
+function zatcaQrReadiness(s, sellerName) {
+  // An issued invoice names the seller it was issued with (lib/invoice-document.js issuedSettings).
+  const name = typeof sellerName === 'string' ? sellerName : (typeof shopName === 'function' ? shopName() : '');
+  return ZatcaQr().readiness(s || {}, name);
 }
 
 function buildZatcaTLV(fields) {
@@ -1165,6 +1119,16 @@ async function generateInvoice(id) {
 }
 
 /* --- extracted 18219-18408 --- */
+/**
+ * What a void or a credit note asks for beyond the save (lib/invoice-reversal.js): republish the
+ * customer's portal page, which shows what is owed, when the job is published.
+ */
+function runReversalEffects(order, effects) {
+  for (const e of effects || []) {
+    if (e && e.type === 'republish_portal' && typeof republishPortalIfPublished === 'function') republishPortalIfPublished(order.id);
+  }
+}
+
 async function voidInvoice(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
@@ -1208,6 +1172,7 @@ async function voidInvoice(orderId) {
       if (!out.ok) { toast(t('inv.already_voided'), 'warning'); return true; }
       if (out.waste) wasteLog.unshift(out.waste);
       saveAll();
+      runReversalEffects(order, out.effects);
       renderLogs(); renderKanban();
       toast(t('inv.voided_toast', { id: order.id }), 'success');
       return true;
@@ -1218,9 +1183,11 @@ async function voidInvoice(orderId) {
 function openCreditNoteModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
-  // What is left to credit: the price less any earlier credit notes.
-  const creditRoom = Reversal().creditRoom(order);
-  if (creditRoom < 0.01) { toast(t('cn.nothing_left'), 'warning'); return; }
+  // What is left to credit: the price less any earlier credit notes, at the job's currency's digits.
+  const cnDigits = creditNoteDigits(order);
+  const cnStep = 1 / Math.pow(10, cnDigits);
+  const creditRoom = Reversal().creditRoom(order, cnDigits);
+  if (creditRoom < cnStep) { toast(t('cn.nothing_left'), 'warning'); return; }
   let creditAmt = creditRoom;
   let reason = '';
 
@@ -1229,7 +1196,7 @@ function openCreditNoteModal(orderId) {
       ${escapeHtml(t('cn.ref_order'))}: <strong>${escapeHtml(jobRef(order))}</strong> · ${fmtOrderPrice(order.price, order)}
     </p>
     <label>${escapeHtml(t('cn.credit_amount'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
-    <input type="number" id="cnAmtInput" value="${creditAmt.toFixed(2)}" min="0.01" step="0.01" max="${creditRoom}">
+    <input type="number" id="cnAmtInput" value="${creditAmt.toFixed(cnDigits)}" min="${cnStep}" step="${cnStep}" max="${creditRoom}">
     <label style="margin-top:14px;">${escapeHtml(t('cn.reason'))}</label>
     <textarea id="cnReasonInput" rows="3" style="resize:vertical;" placeholder="${escapeHtml(t('cn.reason_ph'))}">${escapeHtml(reason)}</textarea>`;
 
@@ -1247,7 +1214,16 @@ function openCreditNoteModal(orderId) {
   });
 }
 
-function generateCreditNote(order, creditAmount, reason) {
+/**
+ * The digits a credit note's amounts are kept and printed at: two, as the invoice, what is owed, the
+ * VAT return and the journal all are today (#3132 review). A currency's own third digit comes with them
+ * all at once (#3122), never on the note alone, or the note disagrees with its own invoice.
+ */
+function creditNoteDigits() {
+  return 2;
+}
+
+async function generateCreditNote(order, creditAmount, reason) {
   // A credit note reduces the amount DUE (a refund / cancelled charge). It is
   // recorded only in creditNotes[]; paidAmount is left untouched so the credit
   // is applied exactly once — orderOwedBase and payStatus both subtract it from
@@ -1256,6 +1232,18 @@ function generateCreditNote(order, creditAmount, reason) {
   // the same credit note.
   const R = Reversal();
   const linkedClient = order.clientId ? clients.find(c => c.id === order.clientId) : null;
+  // THE INVOICE IT REVERSES, AS ISSUED (#3119): its tax, its VAT number and its seller
+  // (lib/invoice-document.js issuedSettings; a job issued before the stamp reads today's), and the
+  // job's currency digits, so the note reverses the VAT the invoice charged, to the fils.
+  // An invoice issued before stamps existed takes today's tax for this note, and is stamped with it
+  // once the note is issued (#3132 review 3; re-check E: not when the note is refused), so every later
+  // note and every reading of what is owed use one tax, not today's at each turn.
+  const stampAfter = !order.invoiceTax;
+  const S = InvoiceDocument().issuedSettings(order, settings);
+  const taxProfile = KhaytTax.profileFromSettings(S);
+  const digits = creditNoteDigits(order);
+  const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
+    ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
   // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
   // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
   // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
@@ -1271,25 +1259,54 @@ function generateCreditNote(order, creditAmount, reason) {
     currencySymbol: String(orderCurrencySymbol(order) || ''),
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
-    shopName: String(shopName() || ''),
+    shopName: String(sellerField('biz') || ''),
     invoiceDate: String(order.date || ''),
     secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+    vatNumber: String(S.vat || '').trim(),
+    shopAddress: String(sellerField('addr') || '').trim(),
   };
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    tax: taxProfile, digits, settings,
+    // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), only once
+    // the note can be issued, so a refused one uses no number.
+    number: R.creditRoom(order, digits) >= 1 / Math.pow(10, digits) ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   saveAll();
+  runReversalEffects(order, out.effects);
+  // The ZATCA QR, as the invoice draws its own (lib/invoice-reversal.js creditNoteQr: Phase 1, the
+  // note's total and VAT as positive riyals). Refused like the invoice's when a tag cannot be filled.
+  const figures = R.creditNoteFigures(order, out.note, taxProfile, digits);
+  const qr = R.creditNoteQr(order, out.note, { settings: S, sellerName: issued.shopName, vatNumber: issued.vatNumber, figures });
+  let qrSvg = '';
+  let qrProblem = null;
+  if (qr.show && !qr.ok) {
+    qrProblem = (qr.missing || []).map((k) => t(k)).join(' · ');
+    if (typeof toast === 'function') toast(t('inv.qr_not_compliant') + ' — ' + qrProblem, 'error', 12000);
+  } else if (qr.show && window.hubAPI?.generateQR) {
+    try { qrSvg = await window.hubAPI.generateQR(buildZatcaTLV(qr.fields), { width: 140, margin: 1 }); }
+    catch (e) { console.error('Credit note QR error:', e); qrProblem = t('inv.qr_failed'); }
+  }
   const area = $('#invoice-print-area');
   const doc = R.creditNoteHtml(order, out.note, {
-    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
+    t, i18n, escapeHtml, formatPrintDate, settings: S,
+    // At the job's currency's own digits (a Kuwaiti dinar has three), as the figures were worked out.
+    fmtMoney: (n) => R.roundAt(n, digits).toFixed(digits),
     shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
     currencySymbol: escapeHtml(issued.currencySymbol),
     jobRef: issued.jobRef, invoiceNumber: issued.invoiceNumber,
     clientName: issued.clientName, clientSub: issued.clientSub,
+    vatNumber: issued.vatNumber, shopAddress: issued.shopAddress,
+    taxProfile, digits, qr, qrSvg, qrProblem,
     today: localDateStr(),
   });
   area.innerHTML = doc.html;
+  // Printed: from here its number may be in the customer's hands, so it is never renumbered
+  // (lib/invoice-reversal.js renumberCreditNote refuses it).
+  out.note.printedAt = new Date().toISOString();
+  saveAll();
 
   setTimeout(() => window.print(), 80);
 }
@@ -1343,13 +1360,17 @@ function renderInvoice(order, money) {
   const area = $('#invoice-print-area');
   if (!area) return;
   const D = InvoiceDocument();
+  // The settings and the seller the invoice is drawn with: an issued invoice's own (renderInvoiceForOrder
+  // passes lib/invoice-document.js issuedSettings), else today's.
+  const docSettings = (money && money.settings) || settings;
+  const docShopField = (money && typeof money.shopField === 'function') ? money.shopField : shopField;
   const out = D.invoiceHtml(order, Object.assign({}, money, {
-    settings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney,
+    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney,
     // Neither the printed date nor the contact line under the bill-to name is
     // passed in: both are the document's own rules now, so this window and the
     // Mac app print the same invoice. `formatPrintDate` below is still the way
     // in for the other documents — delivery notes, credit notes, work orders.
-    shopField, safeBizLogo, safeCssColor, BRAND_MARK_SVG,
+    shopField: docShopField, safeBizLogo, safeCssColor, BRAND_MARK_SVG,
     orderCurrency: (typeof orderCurrency === 'function') ? orderCurrency : null,
     clientCurrency, payStatus, hijriDate, toArabicNumerals,
     // Named rather than reached for. The document used to call this window's

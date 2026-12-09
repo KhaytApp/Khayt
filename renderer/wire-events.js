@@ -1244,6 +1244,8 @@ function wireEvents() {
     const wo   = e.target.closest('[data-act="wo-log"]');
     const pay  = e.target.closest('[data-act="pay"]');
     const unp  = e.target.closest('[data-act="unpay"]');
+    const suggest = e.target.closest('[data-act="contact-suggest"]');
+    if (suggest) { if (typeof openContactSuggestion === 'function') openContactSuggestion(suggest.dataset.id); return; }
     const timeline = e.target.closest('[data-act="order-timeline"]');
     if (timeline) { openOrderTimeline(timeline.dataset.id); return; }
     const edit    = e.target.closest('[data-act="edit-log"]');
@@ -1733,6 +1735,8 @@ function wireEvents() {
     if (!btn) return;
     if (btn.dataset.act === 'maint-log') openMaintLog(btn.dataset.id);
     if (btn.dataset.act === 'edit-mach') openMachineEditor(btn.dataset.id);
+    if (btn.dataset.act === 'cam-found-on') turnOnFoundCamera(btn.dataset.id);
+    if (btn.dataset.act === 'cam-found-not-now') notNowFoundCamera(btn.dataset.id);
     if (btn.dataset.act === 'del-mach') deleteMachine(btn.dataset.id);
     if (btn.dataset.act === 'unretire-mach') unretireMachine(btn.dataset.id);
     if (btn.dataset.act === 'log-nozzle-change') logNozzleChange(btn.dataset.id);
@@ -2336,6 +2340,11 @@ function wireEvents() {
             return false;
           }
 
+          // The cost is an expense dated today. Today inside a FILED VAT return: the receipt is
+          // refused whole (stock, order and expense are written together or not at all), and
+          // says why, rather than booking into a return already sent.
+          // Fails closed if the guard is missing outside Bed Ready (expenseGuardRefused).
+          if (done.expense && expenseGuardRefused(done.expense.date, 'po.receive_filed')) return false;
           Object.assign(po, done.po);
           if (done.consumable && cons) { Object.assign(cons, done.consumable); renderConsumables(); }
           if (done.item && invItem) { Object.assign(invItem, done.item); renderInventory(); }

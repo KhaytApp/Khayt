@@ -728,11 +728,16 @@ function ensureLanNetworkAccess() {
   };
 }
 
-async function startLanServer() {
+async function startLanServer(opts) {
   syncLanApiFromFormIfPresent();
   ensureLanNetworkAccess();
   const lan = settings.lanApi || {};
   const bindLan = lan.bindLan || settings.onlineEnabled;
+  // Windows, once: say Windows is about to ask, and what to tick (renderer/connect-help.js, A).
+  // The start at launch passes { boot: true }: that server has opened before, so it is not said.
+  if (bindLan && typeof window !== 'undefined' && window.KhaytConnectHelp) {
+    try { await window.KhaytConnectHelp.beforeOpening(opts); } catch (_) { /* a notice never stops the server */ }
+  }
   // Main reads the book from disk and will not start on one without settings
   // (#2592: it used to write an empty book over one it could not read). A save
   // still waiting out saveAll's 300 ms would not be there yet, so write it now.
@@ -928,7 +933,9 @@ function exportAccountingCSV() {
   // void, money after a void as the customer's credit, refunds of it, and a carry onto this job with
   // its later adjustment), so every job balances and Customer Credit / A/R net to what the book says.
   printLog.filter(o => KhaytOrderStatus.isFinished(o)).forEach(o => {
-    const profile = KhaytTax.profileFromSettings(settings);
+    // The job's own tax, as its invoice was issued (lib/tax.js profileForOrder, #3120): today's split
+    // booked 1000 + 15% as 1200 of receivable after a move to 20%, while 1150 is owed.
+    const profile = KhaytTax.profileForOrder(o, settings);
     for (const r of KhaytJournalRows.journalRowsFor(o, {
       orders: printLog, settings, clients, currency: rowCur(o), today: localDateStr(),
       docText: escapeHtml, jobRef,
@@ -946,6 +953,8 @@ function exportAccountingCSV() {
   });
 
   downloadBlob(new Blob([rows.map(r => r.map(csvEsc).join(',')).join('\n')], { type: 'text/csv' }), 'khayt-accounting-journal.csv');
+  // Not inside the CSV (a free-text row breaks an accounting import): said once, as it downloads.
+  toast(t('an.accounting_reimport_note'), 'info', 9000);
   toast(t('notify.journal_exported'), 'success');
 }
 
@@ -1353,7 +1362,7 @@ async function aiDraftReply(orderId) {
  *  it reads, and the five timeline words. */
 function buildPortalPayload(order) {
   return KhaytPortalRefresh.payloadFor(order, {
-    settings, clients, orders: printLog,
+    settings, clients, orders: printLog, today: localDateStr(),
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1369,9 +1378,16 @@ function buildPortalPayload(order) {
 /** Keep a published portal link current: re-publish when the order changes
  *  (e.g. status advances). No-op unless the order is published + cloud is on.
  *  Fire-and-forget; never blocks the caller. */
+/**
+ * Publish the job's portal page again, when it is published. → a promise of 'published' (the cloud
+ * answered 2xx), 'skipped' (nothing to publish: not published, cloud off, trial out, no job) or
+ * 'failed' (#3049 review). A FAILED republish marks the job `portalRepublishOwed` (saved), and the
+ * portal look (renderer/portal-watch.js) tries it again until it goes through: the page and the
+ * `due` the cloud matches payments against must not stay on an old figure because one PUT failed.
+ */
 function republishPortalIfPublished(orderId) {
   const order = printLog.find(o => o.id === orderId);
-  if (!order) return;
+  if (!order) return Promise.resolve('skipped');
   // The guards are `lib/portal-refresh.js`'s now — published at all, a token to
   // publish under, cloud on with a shop id, and a portal trial that has not run
   // out. They were written out here AND in `order-status.outboundFor`, which
@@ -1381,7 +1397,7 @@ function republishPortalIfPublished(orderId) {
   // Still silent on a no: this fires on every status change, and a toast per
   // kanban drag would be its own bug.
   const req = KhaytPortalRefresh.requestFor(order, {
-    settings, clients,
+    settings, clients, orders: printLog, today: localDateStr(),
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1393,13 +1409,37 @@ function republishPortalIfPublished(orderId) {
     ],
     now: Date.now(),
   });
-  if (!req) return;
+  // Assign a lib/portal-refresh.js answer onto the job (undefined = remove), and save when it moved.
+  const settle = (fields) => {
+    let moved = false;
+    for (const [k, v] of Object.entries(fields)) {
+      if (v === undefined) { if (k in order) { delete order[k]; moved = true; } }
+      else if (order[k] !== v) { order[k] = v; moved = true; }
+    }
+    if (moved) saveAll();
+  };
+  if (!req) {
+    // Nothing to publish now (unpublished, cloud off): nothing is owed either.
+    settle(KhaytPortalRefresh.republishSettled());
+    return Promise.resolve('skipped');
+  }
   const c = settings.cloud || {};
-  Promise.resolve(window.hubAPI.cloudPublish({
+  return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
-    customerEmail: req.customerEmail, intakeId: req.intakeId,
-  })).catch((e) => console.error('portal auto-refresh:', e));
+    customerEmail: req.customerEmail, intakeId: req.intakeId, due: req.due,
+  })).then((r) => (r && r.ok ? 'published' : Promise.reject(Object.assign(new Error((r && r.error) || 'publish failed'), { status: r && r.status }))))
+    .then(() => {
+      settle(KhaytPortalRefresh.republishSettled());
+      return 'published';
+    })
+    .catch((e) => {
+      console.error('portal auto-refresh:', e);
+      // Retried later with a growing wait; refused (4xx) five times running, it stops and the job
+      // page says the customer's page was not updated (lib/portal-refresh.js republishFailed).
+      settle(KhaytPortalRefresh.republishFailed(order, { status: e && e.status, now: Date.now() }));
+      return 'failed';
+    });
 }
 
 /** Owner view + reply for an order's portal message thread (cloud). */
@@ -1546,15 +1586,18 @@ async function publishOrderToCloudPortal(orderId) {
     return;
   }
 
-  const { kind, payload, customerEmail, intakeId } = buildPortalPayload(order);
+  const { kind, payload, customerEmail, intakeId, due } = buildPortalPayload(order);
   // The dialog below speaks of a quote or an order in several places; the
   // module already decided which this is, so read it from there rather than
   // testing the status a second time.
   const isQuote = kind === 'quote';
 
-  const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId });
+  const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
-  order.cloudPublished = true; saveAll(); // track so status changes auto-refresh the link
+  order.cloudPublished = true;
+  // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
+  for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
+  saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);
   let qrHtml = '';
@@ -1651,8 +1694,14 @@ function applyPortalResponse(order, items, pubToken, opts) {
 function recordPortalDepositFrom(items, pubToken, order) {
   if (typeof KhaytPortalOwner === 'undefined' || !KhaytPortalOwner.recordPortalPayment) return;
   const out = KhaytPortalOwner.recordPortalPayment(items, pubToken, order,
-    { today: localDateStr(), settings, clients });
+    // overpaidWrites: this app keeps money received above the bill as owed back (order.overpaid).
+    { today: localDateStr(), settings, clients, orders: printLog, overpaidWrites: true });
   if (out.outcome === 'none' || out.outcome === 'already') return;
+  if (out.outcome === 'currency_mismatch') {
+    // Nothing recorded, the payment left for the owner to sort out; said once, not on every look.
+    if (!out.repeat) { saveAll(); toast(t('pay.currency_mismatch', { paid: out.paidIn, job: out.currency || '?' }), 'warning', 15000); }
+    return;
+  }
   // In the job's own currency: the portal asked for the job's own figures.
   const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
     ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
@@ -1660,6 +1709,8 @@ function recordPortalDepositFrom(items, pubToken, order) {
   if (out.outcome === 'recorded') {
     runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
     if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
+    // More came in than the bill: the rest is owed back to the customer (lib/order-payment.js overpaid).
+    if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtMoneyIn(out.overpaid, code) }), 'warning', 12000);
     // Undo for the one case the rule cannot see: the same deposit typed in by
     // hand more than a few days apart. The note stays, marked undone, so no
     // later check records it again.
@@ -1667,13 +1718,20 @@ function recordPortalDepositFrom(items, pubToken, order) {
       undo: () => {
         const back = KhaytPortalOwner.undoPortalPayment(order, out.key,
           { settings, clients, orders: printLog, now: new Date().toISOString() });
-        if (!back.ok) return;
+        if (!back.ok) {
+          if (back.refused === 'already_refunded') toast(t('pay.undo_refunded'), 'error', 9000);
+          return;
+        }
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
         toast(t('cloud.portal_deposit_undone', { amount }), 'info', 5000);
       },
     });
+  } else if (out.outcome === 'overpaid') {
+    // A confirmed second payment on a job that owed nothing: all of it is owed back.
+    runPaymentEffects(order, out.effects);
+    toast(t('pay.overpaid', { amount }), 'warning', 12000);
   } else {
     saveAll();
     const key = out.outcome === 'matched' ? 'cloud.portal_deposit_matched'
@@ -2344,23 +2402,123 @@ function trackShipment(trackingNumber, carrier) {
   }
 
   // Find-or-create a client from the request's name/contact.
+  // A STORE order goes on the customer whose email or phone it gave (phones
+  // compared with their country, `phoneKey`); anyone else is a new customer,
+  // filed as from online (lib/webstore-order.js `customerFor`, the Mac's rule
+  // too). A request somebody TYPED (the quote form, the order form) is never
+  // put on a customer already in the book: anybody can type Sara's email. It
+  // gets a customer of its own holding the contact it gave, and
+  // `contactSuggestionOf` says who it looks like, for the shop to Link or
+  // Keep separate (openContactSuggestion).
   function clientFromIntake(p) {
-    const name = (p.name || '').trim();
-    const contact = (p.contact || '').trim();
-    if (!name && !contact) return null;
-    const isEmail = /@/.test(contact);
-    if (contact) {
-      const ex = clients.find(c => isEmail
-        ? String(c.email || '').trim().toLowerCase() === contact.toLowerCase()
-        : String(c.phone || '').trim() === contact);
-      if (ex) return ex.id;
-    }
-    const created = {
-      id: uid('CLI'), nameEn: name || contact, nameAr: '',
-      phone: isEmail ? '' : contact, email: isEmail ? contact : '', source: 'online',
-    };
+    const W = webstoreApi();
+    const looksLike = W.contactSuggestionOf(p, clients);
+    const who = W.customerFor(p, looksLike ? [] : clients);
+    if (!who) return { clientId: null, suggestion: null };
+    if (who.clientId) return { clientId: who.clientId, suggestion: null };
+    // The same requester again while their first request still waits for the
+    // shop's answer: the customer made for that one, not one more duplicate.
+    // lib/webstore-order.js madeForPending, the Mac's rule too.
+    const again = looksLike ? W.madeForPending(p, { clients, printLog }) : null;
+    if (again) return { clientId: again.clientId, suggestion: { ...looksLike, madeClientId: again.clientId, madeAs: again.madeAs } };
+    const created = { id: uid('CLI'), ...who.create, source: 'online' };
+    // What it was made as, for madeCustomerUntouched when the shop Links.
+    const { id: _madeId, ...madeAs } = created;
     clients.push(created);
-    return created.id;
+    return { clientId: created.id, suggestion: looksLike ? { ...looksLike, madeClientId: created.id, madeAs } : null };
+  }
+
+  /** lib/webstore-order.js, however this file was loaded. */
+  function webstoreApi() {
+    return global.KhaytWebstoreOrder
+      || (() => { try { return require('../lib/webstore-order.js'); } catch (e) { return null; } })();
+  }
+
+  /**
+   * The job's pending "looks like" customer, when there still is one to ask
+   * about (lib/quote-followup.js contactSuggestionPending, the Mac's rule too).
+   */
+  function pendingSuggestion(order) {
+    const F = global.KhaytQuoteFollowUp
+      || (() => { try { return require('../lib/quote-followup.js'); } catch (e) { return null; } })();
+    if (!F || !F.contactSuggestionPending(order, clients)) return null;
+    const s = order.contactSuggestion;
+    return { ...s, target: clients.find((c) => c && c.id === s.clientId) };
+  }
+
+  /**
+   * "This looks like Sara, link?" — Link puts the quote on the customer the
+   * request looks like; Keep separate leaves it on its own. Closing it decides
+   * nothing: the badge stays on the job. Link is ticked first only when the
+   * request gave that customer's email AND phone, and is still the shop's to
+   * press. Nothing is linked without it.
+   */
+  function openContactSuggestion(orderId) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!s) return false;
+    const name = localName(s.target) || s.name || '';
+    const made = order.clientId ? clients.find((c) => c && c.id === order.clientId) : null;
+    const gave = [made && made.email, made && made.phone].filter(Boolean).join(' · ');
+    openFormModal({
+      title: t('intake.looks_like_title'),
+      sizeLg: false,
+      saveLabel: t('common.save'),
+      bodyHtml: `
+        <p style="margin-bottom:12px;">${escapeHtml(t('intake.looks_like_' + s.matched, { name }))}</p>
+        ${gave ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('intake.looks_like_gave', { contact: gave }))}</p>` : ''}
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;margin-bottom:8px;">
+          <input type="radio" name="contactSuggest" value="link" ${s.preselect ? 'checked' : ''} style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_link', { name }))}</span>
+        </label>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;">
+          <input type="radio" name="contactSuggest" value="keep" style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_keep'))}</span>
+        </label>`,
+      onSave(modal) {
+        const pick = modal.querySelector('input[name="contactSuggest"]:checked')?.value;
+        if (!pick) { toast(t('intake.looks_like_pick'), 'info'); return false; }
+        resolveContactSuggestion(orderId, pick === 'link');
+        return true;
+      },
+    });
+    return true;
+  }
+
+  /**
+   * The shop's answer. Link: the job goes on the customer it looked like, and
+   * the customer the import made for it is removed only when it is untouched
+   * and nothing else uses it; otherwise it stays, and the shop is told why.
+   * Keep separate: the job stays where it is. Either way the question is gone.
+   */
+  function resolveContactSuggestion(orderId, link) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!order || !order.contactSuggestion) return false;
+    if (link && s) {
+      const was = order.clientId;
+      order.clientId = s.target.id;
+      const made = s.madeClientId && s.madeClientId === was ? clients.find((c) => c && c.id === s.madeClientId) : null;
+      if (made) {
+        // lib/webstore-order.js madeClientRemovable: the Mac's decision too.
+        const book = {
+          clients, printLog,
+          waitingList: typeof waitingList !== 'undefined' ? waitingList : [],
+          waitingListHistory: typeof waitingListHistory !== 'undefined' ? waitingListHistory : [],
+          giftCards: typeof giftCards !== 'undefined' ? giftCards : [],
+          loyaltyLedger: typeof loyaltyLedger !== 'undefined' ? loyaltyLedger : [],
+        };
+        const verdict = webstoreApi().madeClientRemovable(book, order);
+        const name = localName(made) || made.email || made.phone || '';
+        if (verdict.ok) clients = clients.filter((c) => c.id !== made.id);
+        else if (verdict.reason === 'edited') toast(t('intake.looks_like_kept_edited', { name }), 'info', 8000);
+        else toast(t('intake.looks_like_kept_used', { name }), 'info', 8000);
+      }
+    }
+    delete order.contactSuggestion;
+    saveAll();
+    if (typeof renderLogs === 'function') renderLogs();
+    return true;
   }
 
   // The instant price the quote form showed the customer, signed by Khayt Cloud
@@ -2549,6 +2707,9 @@ function trackShipment(trackingNumber, carrier) {
       if (r.already) toast(t('intake.already_recorded'), 'info');
       else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
       if (typeof switchTab === 'function') switchTab('logs-tab');
+      // The question is asked once the requests list has closed (it shares
+      // the one modal mount); unanswered, it waits as the job's badge.
+      if (r.suggested) setTimeout(() => openContactSuggestion(r.jobId), 0);
       return true;
     } finally { intakeInFlight.delete(it.id); }
   }
@@ -2631,9 +2792,24 @@ function trackShipment(trackingNumber, carrier) {
         console.warn('[intake] Khayt Cloud has not answered a claim on this request for an hour; importing it unheld', it.id, cl && cl.error);
       }
     }
+    // RE-CLAIMED WHILE IT RUNS (khayt-cloud #228): a hold lasts ten minutes, and a long download
+    // can outlast it. Every RECLAIM_DURING_MS the claim is posted again from this computer, which
+    // extends this computer's own hold. A re-claim answered 'claimed' (409: the hold ran out and
+    // another computer took it) stops the import before its next file and before any quote is
+    // made; an error is simply tried again next time.
+    const guard = { lost: false };
+    let reclaim = null;
+    if (held) {
+      reclaim = setInterval(async () => {
+        let cl;
+        try { cl = await api.cloudIntakeClaim(ask); } catch (_) { cl = null; }
+        if (cl && !cl.ok && cl.reason === 'claimed') guard.lost = true;
+      }, RECLAIM_DURING_MS);
+    }
     let r;
-    try { r = await takeIntakeAsQuoteHeld(it, c, automatic); }
+    try { r = await takeIntakeAsQuoteHeld(it, c, automatic, guard); }
     finally {
+      if (reclaim) clearInterval(reclaim);
       // Let go only when NO quote was made (the file could not be taken).
       if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early') && typeof api.cloudIntakeRelease === 'function') {
         try { await api.cloudIntakeRelease(ask); } catch { /* the hold runs out by itself */ }
@@ -2650,6 +2826,9 @@ function trackShipment(trackingNumber, carrier) {
 
   // A request whose claim the cloud did not answer, since when (takeIntakeAsQuote).
   const CLAIM_ERROR_GRACE_MS = 60 * 60 * 1000;
+  // How often a claim is posted again while its import is still running (well inside the
+  // ten-minute hold, as the Mac does).
+  const RECLAIM_DURING_MS = 3 * 60 * 1000;
   const claimErrorSince = new Map();
   // Requests made quotes here and not yet deleted on Khayt Cloud: their hold
   // is renewed every few minutes, well inside its ten (claimIntake again from
@@ -2706,7 +2885,8 @@ function trackShipment(trackingNumber, carrier) {
     try { global.localStorage.setItem(IMPORTED_KEY, JSON.stringify(keep.slice(-1000))); } catch { /* storage refused: the book still knows */ }
   }
 
-  async function takeIntakeAsQuoteHeld(it, c, automatic) {
+  async function takeIntakeAsQuoteHeld(it, c, automatic, guard) {
+    const lost = () => !!(guard && guard.lost);
     const Q = global.KhaytQuoteFormIntake;
     const p = it.payload || {};
     // Already in the book — an earlier import whose delete did not go through.
@@ -2757,6 +2937,12 @@ function trackShipment(trackingNumber, carrier) {
         file: { name: meta.name, bytes: meta.bytes >= 0 ? meta.bytes : undefined, sha256: meta.sha256, ...(meta.id ? { id: meta.id } : {}) },
       });
       if (!r || !r.ok) { await discardTaken(attachedFiles); return { ok: false, code: 'file', error: (r && r.error) || 'failed' }; }
+      if (lost()) {
+        // Another computer took the request while this one downloaded: what was taken goes, no quote.
+        if (!r.gone && r.attached) attachedFiles.push({ ...r.attached, fromVisitor: true });
+        await discardTaken(attachedFiles);
+        return { ok: false, code: 'claimed' };
+      }
       if (r.gone) {
         // Gone well before the date the cloud gave for it: a storage fault,
         // and the file may still turn up. Left for a person to decide.
@@ -2769,8 +2955,9 @@ function trackShipment(trackingNumber, carrier) {
         attachedFiles.push({ ...r.attached, fromVisitor: true });
       }
     }
+    if (lost()) { await discardTaken(attachedFiles); return { ok: false, code: 'claimed' }; }
     const meta = metas[0] || null;
-    const clientId = clientFromIntake(p);
+    const { clientId, suggestion } = clientFromIntake(p);
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
@@ -2807,6 +2994,13 @@ function trackShipment(trackingNumber, carrier) {
       paidAmount: 0,
       notes: notes,
       internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      // On a customer of its own, though its email or phone is a customer
+      // already in the book: who it looks like, for the shop to Link or Keep
+      // separate (openContactSuggestion). Never linked by the import.
+      ...(suggestion ? { contactSuggestion: {
+        clientId: suggestion.clientId, name: suggestion.name, matched: suggestion.matched,
+        preselect: suggestion.preselect, madeClientId: suggestion.madeClientId, madeAs: suggestion.madeAs,
+      } } : {}),
       // Which request this came from (and when the cloud filed it), as the Mac
       // stamps it: a second pass finds it instead of making it again, and the
       // customer's quote page links back to their request (portal-refresh).
@@ -2884,7 +3078,7 @@ function trackShipment(trackingNumber, carrier) {
     rememberImported(it);
     // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
     // several-file request at level 4, which only this path sends (khayt-cloud #237).
-    return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
+    return { ok: true, jobId: order.id, soldFromShelf, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
   }
 
   /**
@@ -2964,6 +3158,8 @@ function trackShipment(trackingNumber, carrier) {
     openStoreLinesModal,
     openOrderRequestsModal,
     importIntakeAsQuote,
+    openContactSuggestion,
+    resolveContactSuggestion,
     takeIntakeAsQuote,
     renewIntakeHolds,
     intakeRefusalText,

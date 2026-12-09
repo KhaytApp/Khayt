@@ -897,19 +897,55 @@ struct BookWriter {
     /// path that exists there, so an expense with a photo still goes over the
     /// wire (and needs a desktop that serves `/api/expense`). One without is
     /// just a record, and is written here like any other.
+    /// The day an expense is filed under: today when none was read; a
+    /// receipt's own day when it is a real calendar day (the shared
+    /// `ExpenseRefusals.isExpenseDay`), a future one taken as today.
+    ///
+    /// NIL for a day that is not a real one (`2026-02-31`): it is never
+    /// quietly replaced with today, which would file last quarter's receipt
+    /// into the open period, the very thing `bad_date` fails closed on
+    /// (#3047). The sheet asks for the receipt's real date instead.
+    ///
+    /// NIL too for a day after today (a mistyped 2027): it is not quietly
+    /// made today either, which can cross a period boundary (Dev Hub, Dec 5).
+    /// Only no date at all is today.
+    nonisolated static func expenseDay(_ date: String?, now: Date = Date()) -> String? {
+        guard let d = date else { return localDay(now) }
+        return dayProblem(d, now: now) == nil ? d : nil
+    }
+
+    enum DayProblem: Equatable { case notReal, future }
+
+    /// What is wrong with a receipt's date, if anything.
+    nonisolated static func dayProblem(_ date: String?, now: Date = Date()) -> DayProblem? {
+        guard let d = date else { return nil }
+        guard d.count == 10, ExpenseRefusals.isExpenseDay(.string(d)) else { return .notReal }
+        return d > localDay(now) ? .future : nil
+    }
+
+    /// Whether a receipt's date needs the person to pick the real one.
+    nonisolated static func needsRealDay(_ date: String?, now: Date = Date()) -> Bool { dayProblem(date, now: now) != nil }
+
+    /// The refusal for a receipt date the write cannot take.
+    nonisolated static func dayRefusal(_ date: String?, now: Date = Date()) -> KhaytAPIError {
+        dayProblem(date, now: now) == .future ? .server(L10n.tr("expense.refused.future_date"))
+            : KhaytAPIClient.expenseRefused(reason: "bad_date", period: nil)
+    }
+
+    /// Throws the refusal, in this app's words, when the shared rule refuses
+    /// an expense dated `day` in this book.
+    nonisolated static func refuseExpense(day: String, store: [String: JSONValue]) throws {
+        if let refused = ExpenseRefusals.add(day: .string(day), settings: store["settings"]) {
+            throw KhaytAPIClient.expenseRefused(reason: refused.refused, period: refused.period)
+        }
+    }
+
     @discardableResult
     func addExpense(_ draft: ExpenseDraft, now: Date = Date()) throws -> [String: JSONValue] {
         let amount = draft.amount.isFinite ? max(0, draft.amount) : 0
         guard amount > 0 else { throw Refusal.noAmount }
         let category = String(draft.category.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
-        // A receipt's own day, when it was read off one — never a future day,
-        // and never anything that is not a plain yyyy-MM-dd.
-        let today = Self.localDay(now)
-        let day: String = {
-            guard let d = draft.date, d.count == 10, d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
-                  d <= today else { return today }
-            return d
-        }()
+        guard let day = Self.expenseDay(draft.date, now: now) else { throw Self.dayRefusal(draft.date, now: now) }
         var record: [String: JSONValue] = [
             "id": .string(Self.lanId("EXP", now: now)),
             "date": .string(day),
@@ -930,7 +966,12 @@ struct BookWriter {
         if let ref = draft.receiptRef?.trimmingCharacters(in: .whitespacesAndNewlines), !ref.isEmpty {
             record["receiptRef"] = .string(String(ref.prefix(300)))
         }
-        try book.insertRecord(collection: "expenses", atFront: true) { _ in record }
+        // Checked inside the same write as the insert, as the Mac does: the
+        // shared rule (`ExpenseRefusals.add`) on the book the record lands in.
+        // A day inside a filed VAT return, or a book whose settings were lost,
+        // is refused here with nothing saved, rather than queued and refused later.
+        try book.insertRecord(collection: "expenses", atFront: true,
+                              check: { try Self.refuseExpense(day: day, store: $0) }) { _ in record }
         return record
     }
 
@@ -998,18 +1039,120 @@ struct BookWriter {
         let billed: Double
         let cashDue: Double
         let paid: Double
-        var owed: Double { max(0, ((cashDue - paid) * 100).rounded() / 100) }
-        var status: String { paid >= cashDue - 0.005 ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        /// The job's currency's minor digits (a dinar's fils are 3, a yen has none).
+        var places: Int = 2
+        /// `manualCap(order).cap` (#3055): the most a typed total may be,
+        /// held in thousandths whatever the currency. Nil from a bridge that
+        /// did not say.
+        var cap: Double? = nil
+        /// lib's own `statusOf` (`CashDue.status`), the answer the book keeps.
+        /// Nil from a bridge that did not say.
+        var libStatus: String? = nil
+        /// Paid above the price now, unanswered (`CashDue.aboveBill`, item
+        /// 80 B): the money card offers Record payment for it, whose Save asks.
+        var aboveBill: Double = 0
+
+        private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
+
+        /// What is owed now beyond what is paid: `manualCap`'s `owedNow`, the
+        /// figure the rule refuses above. `cashDue` is rounded to cents, so a
+        /// dinar job read 0.005 owed after a full payment (#3142 Fable).
+        /// Shown as 0 once the job reads paid: a yen job due 3412.05 and paid
+        /// the 3412 shown owes nothing anyone can pay (#3145).
+        var owed: Double { isPaid ? 0 : shortBy }
+        private var shortBy: Double {
+            if let cap, cap.isFinite { return max(0, Self.milli(cap - paid)) }
+            return max(0, Self.milli(cashDue - paid))
+        }
+        /// lib's `statusOf` (#3145): paid when what is left is STRICTLY under
+        /// half a minor unit of the job's currency (SAR 0.005, KWD 0.0005,
+        /// JPY 0.5). Exactly half short is still partial.
+        /// Lib's answer when the bridge gave it; else the same rule on the
+        /// figures held here.
+        private var isPaid: Bool {
+            if let libStatus { return libStatus == "paid" }
+            let short = max(0, (cap.flatMap { $0.isFinite ? $0 : nil } ?? cashDue) - paid)
+            return Self.underHalfUnit(short, places: places)
+        }
+        /// lib `KhaytOrderMoney.underHalfUnit` (#3156): what is short, rounded
+        /// to a grid finer than the currency (thousandths for SAR and JPY,
+        /// ten-thousandths for KWD), against half a unit. 0.0046 riyal rounds
+        /// to exactly half and is owed; 0.49 yen is not.
+        static func underHalfUnit(_ amount: Double, places: Int) -> Bool {
+            let d = max(0, places)
+            let grid = pow(10.0, Double(max(3, d + 1)))
+            return ((amount.isFinite ? amount : 0) * grid).rounded() < 0.5 * grid / pow(10.0, Double(d))
+        }
+        /// lib's paid / partial / unpaid.
+        var status: String { isPaid ? "paid" : libStatus ?? (paid > 0 ? "partial" : "unpaid") }
+        /// What the job is due in all, as the sheet bills it: the cap, which is
+        /// what was paid plus what is owed now, else the cent figure.
+        var due: Double { cap.map { $0.isFinite ? $0 : cashDue } ?? cashDue }
+        /// "Paid in full", the sheet's opening figure: EXACTLY the cap, the
+        /// Mac's `PaymentSheet.paidInFull` keeping the exact Double. Never
+        /// rounded to the currency's digits: a yen job owing 211.6 opened on
+        /// 212 and a SAR job owing 149.935 on 149.94, both above the cap and
+        /// refused (#3142 Fable).
+        var paidInFull: Double { max(0, due) }
+        /// A figure as the sheet's box takes it: Western digits, at least the
+        /// currency's own places and as many more (up to the thousandths the
+        /// cap is held in) as it takes to write it exactly, so the box never
+        /// says more than the figure.
+        func typed(_ n: Double) -> String {
+            String(format: "%.\(shownPlaces(n))f", locale: Locale(identifier: "en_US_POSIX"), n.isFinite ? n : 0)
+        }
+        /// The places that write `n` exactly to the thousandth, never fewer
+        /// than the currency's own: 10.345 KWD, 211.6 JPY, 100.00 SAR.
+        func shownPlaces(_ n: Double) -> Int {
+            let exact = Self.milli(n.isFinite ? n : 0)
+            var p = max(0, min(places, 3))
+            while p < 3, abs((exact * pow(10.0, Double(p))).rounded() / pow(10.0, Double(p)) - exact) > 1e-9 { p += 1 }
+            return p
+        }
+        /// A figure on screen, written as exactly as the box writes it.
+        func shown(_ n: Double, _ currency: String?) -> String {
+            Money.text(n, currency, places: shownPlaces(n))
+        }
     }
 
-    /// `gross` and `cash` are `KhaytEngine.CashDue`'s figures.
-    static func paymentState(order: [String: JSONValue], gross: Double, cash: Double) -> PaymentState? {
+    /// The job's currency (else the shop's) minor digits, as
+    /// `lib/order-payment.js minorDigitsOf` reads them.
+    static func moneyPlaces(order: [String: JSONValue], settings: [String: JSONValue],
+                            clients: [JSONValue] = []) -> Int {
+        CurrencyDigits.minor(jobCurrency(order: order, settings: settings, clients: clients) ?? "")
+    }
+
+    /// The job's currency as lib `orderCurrency` picks it: the job's own,
+    /// then its customer's (matched by id, a number or a string, as lib's
+    /// `===` on the book's own values), then the shop's. Only an empty code
+    /// is none: lib takes any other (" " included) as the code, at 2 places.
+    nonisolated static func jobCurrency(order: [String: JSONValue], settings: [String: JSONValue],
+                                        clients: [JSONValue]) -> String? {
+        func text(_ v: JSONValue?) -> String? {
+            if case .string(let s)? = v, !s.isEmpty { return s }
+            return nil
+        }
+        if let c = text(order["currency"]) { return c }
+        if let id = order["clientId"], id != .null,
+           case .object(let client)? = clients.first(where: {
+               if case .object(let x) = $0, x["id"] == id { return true }
+               return false
+           }),
+           let c = text(client["currency"]) { return c }
+        return text(settings["currency"])
+    }
+
+    /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
+    static func paymentState(order: [String: JSONValue], gross: Double, cash: Double,
+                             cap: Double? = nil, places: Int = 2, status: String? = nil,
+                             aboveBill: Double? = nil) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
         guard gross > 0 else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
-        return PaymentState(billed: gross, cashDue: cash, paid: paid)
+        return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap, libStatus: status,
+                            aboveBill: max(0, aboveBill ?? 0))
     }
 
     /// Record what a customer has paid, by the shop's own rule
@@ -1029,8 +1172,43 @@ struct BookWriter {
     /// phone's change sends none either — so recording it here would be a
     /// payment the customer and the shop's integrations never hear about. The
     /// Mac refuses a payment it cannot announce; so does this, and says where.
+    /// What a save came to. `asked`: the job's price is now below what was
+    /// paid (item 80 B, `ask: paid_above_bill`) and NOTHING was written; the
+    /// sheet asks Refund now or Keep as owed back and saves again with the
+    /// answer. `kept`: the answer was worked (the job at its bill, `amount`
+    /// owed back), with `refund` to record when the answer was Refund now.
+    enum PaymentOutcome: Equatable {
+        case saved
+        case asked(PriceCutQuestion)
+        case kept(amount: Double, refund: Double?)
+        /// The same answer again: nothing changed.
+        case repeated
+    }
+
+    /// The question, with its figures and the shared catalogue's words for
+    /// them (`pay.price_below_*`), at the job's digits.
+    struct PriceCutQuestion: Equatable {
+        let paid: Double
+        let bill: Double
+        let excess: Double
+        let head: String
+        let sub: String
+        let keep: String
+        let refund: String
+    }
+
     func recordPayment(orderId: String, totalPaid: Double, method: String,
                        engine: KhaytEngine, now: Date = Date()) async throws {
+        _ = try await recordPayment(orderId: orderId, totalPaid: totalPaid, method: method, engine: engine,
+                                    now: now, sheetKey: nil, answer: nil)
+    }
+
+    /// `sheetKey`: the open sheet's own key (`manual:<uuid>`, as the desktop's
+    /// sheet makes one), so an answer is worked once and the same figure saved
+    /// twice keeps once. `answer`: the shop's answer to an `asked` save.
+    func recordPayment(orderId: String, totalPaid: Double, method: String,
+                       engine: KhaytEngine, now: Date = Date(), sheetKey: String?,
+                       answer: KhaytEngine.PriceCutAnswer?) async throws -> PaymentOutcome {
         let store = try book.read()
         guard case .array(let rows)? = store["printLog"],
               let order = rows.first(where: {
@@ -1046,25 +1224,127 @@ struct BookWriter {
         if !reaches.isEmpty { throw Refusal.paymentWouldReach(reaches.map(\.channel)) }
 
         let day = Self.localDay(now)
-        let done = try await engine.recordPayment(order: order, amount: max(0, totalPaid), method: method,
+        let total = max(0, totalPaid)
+        let done = try await engine.recordPayment(order: order, amount: total, method: method,
                                                   paidAt: day, today: day, settings: settings,
-                                                  orders: rows)
+                                                  orders: rows,
+                                                  // Typed by hand on the sheet, as on the Mac's: above
+                                                  // what is owed is refused (#3055), and a price cut
+                                                  // below what was paid never drops money (#3138).
+                                                  refuseOverCap: true,
+                                                  // The customer's currency decides the job's
+                                                  // digits, so the status saved is the card's.
+                                                  clients: clients,
+                                                  // Item 80 B: a price cut below what was paid is
+                                                  // ASKED, not refused, when the sheet can ask (it has
+                                                  // a key). Keep-excess (overpaidWrites) is phase 2.
+                                                  askOverCap: sheetKey != nil,
+                                                  paymentKey: sheetKey.map { "\($0):\(Self.keyFigure(total))" },
+                                                  answer: answer)
+        if done.ask == "paid_above_bill", let paid = done.paid, let bill = done.bill, let excess = done.excess {
+            let words = (try? await engine.translations(language: L10n.engineLanguage)) ?? [:]
+            let english = (try? await engine.translations(language: "en")) ?? [:]
+            func say(_ key: String) -> String {
+                Self.refusalSentence(words[key] ?? english[key] ?? key, done, settings: settings, clients: clients)
+            }
+            return .asked(PriceCutQuestion(paid: paid, bill: bill, excess: excess,
+                                           head: say("pay.price_below_paid_head"), sub: say("pay.price_below_paid_sub"),
+                                           keep: say("pay.price_below_keep"), refund: say("pay.price_below_refund")))
+        }
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read
         // from the shared catalogue in the app's language.
         if let code = done.refused {
-            let key = done.refusedKey ?? "pay.\(code)"
+            var key = done.refusedKey ?? "pay.\(code)"
+            // The full over_owed sentence tells the shop to "keep the rest as
+            // owed back", which this phone cannot do: its first sentence only,
+            // the cap named (#3142 Fable).
+            if key == "pay.over_owed" { key = "pay.over_owed_head" }
             let words = try? await engine.translations(language: L10n.engineLanguage)
             let english = words?[key] == nil ? try? await engine.translations(language: "en") : nil
-            throw Refusal.paymentRefused(code, words?[key] ?? english?[key] ?? key)
+            // An answer the rule has no question for any more (the job
+            // changed since the sheet asked): said in the phone's words.
+            let sentence = code == "no_question" ? L10n.tr("pay.price_below_gone") : (words?[key] ?? english?[key] ?? key)
+            throw Refusal.paymentRefused(code, Self.refusalSentence(sentence, done, settings: settings, clients: clients))
         }
-        guard case .object(let paid) = done.order else { throw Refusal.noSuchOrder }
+        if done.repeat == true { return .repeated }
+        guard case .object(let paid) = done.order, case .object(let before) = order else { throw Refusal.noSuchOrder }
+        try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book)
+        if let kept = done.kept { return .kept(amount: kept, refund: done.refund) }
+        return .saved
+    }
+
+    /// EVERY field the rule changed, as the Mac writes the job: the payment
+    /// itself, its `paymentLog` row (the phone used to copy five named fields
+    /// and dropped it), and money kept owed back (`overpaid`). A field the
+    /// rule took away is taken away.
+    nonisolated static func writeChanges(from before: [String: JSONValue], to after: [String: JSONValue],
+                                         orderId: String, book: CompanionBook) throws {
         try book.updateRecord(collection: "printLog", id: orderId) { record in
-            for key in ["paidAmount", "paidGross", "paymentMethod", "paidAt", "paymentStatus"] {
-                record[key] = paid[key] ?? .null
-            }
+            for (key, value) in after where before[key] != value { record[key] = value }
+            for key in before.keys where after[key] == nil { record[key] = nil }
         }
+    }
+
+    /// The figure in the sheet's key, as the desktop writes `${sheetKey}:${amount}`:
+    /// no trailing ".0" on a whole figure.
+    nonisolated static func keyFigure(_ n: Double) -> String {
+        n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(n)
+    }
+
+    /// RECORD a refund the shop has made of money this job keeps owed back
+    /// (lib `recordRefund`: `order.overpaid.refunds`, or a voided job's own
+    /// room). It never moves money. Refused, nothing written, with the rule's
+    /// words: nothing owed back, or more than is.
+    func recordRefund(orderId: String, amount: Double, method: String, engine: KhaytEngine,
+                      now: Date = Date()) async throws {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"],
+              let order = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }), case .object(let before) = order else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let done = try await engine.recordRefundAfterVoid(order: order, amount: amount, at: Self.localDay(now),
+                                                          method: method, orders: rows, settings: settings,
+                                                          clients: clients)
+        if let code = done.refused {
+            let key = code == "nothing_owed_back" ? "pav.nothing_owed" : "pav.\(code)"
+            let words = try? await engine.translations(language: L10n.engineLanguage)
+            let owed = done.owed.map { Money.text($0, Self.jobCurrency(order: before, settings: settings, clients: clients)) } ?? ""
+            throw Refusal.paymentRefused(code, (words?[key] ?? L10n.tr("pay.refund_refused"))
+                .replacingOccurrences(of: "{amount}", with: owed))
+        }
+        guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
+        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book)
+    }
+
+    /// The rule's refusal sentence with its figures filled in, as the Mac's
+    /// `throwIfRefused` fills them: {cap} (`over_owed`), {amount} (a plan's
+    /// floor), and {paid}, {bill}, {excess} (`paid_above_bill`, #3138). In the
+    /// JOB's currency at its minor digits (`lib/order-payment.js
+    /// minorDigitsOf`: the job's currency, its customer's, else the shop's),
+    /// so a dinar job reads 0.345, never 0.35.
+    nonisolated static func refusalSentence(_ sentence: String, _ done: PaymentRecorded,
+                                            settings: [String: JSONValue], clients: [JSONValue] = []) -> String {
+        var order: [String: JSONValue] = [:]
+        if case .object(let o) = done.order { order = o }
+        let currency = jobCurrency(order: order, settings: settings, clients: clients)
+        let places = CurrencyDigits.minor(currency ?? "")
+        var out = sentence
+        for (name, value) in [("cap", done.cap), ("amount", done.floor), ("paid", done.paid),
+                              ("bill", done.bill), ("excess", done.excess)] {
+            guard let value else { continue }
+            // Written exactly (never rounded up to the currency's places): a
+            // yen cap of 211.6 named as 212 is a figure Save refuses again.
+            let exact = PaymentState(billed: 0, cashDue: 0, paid: 0, places: places).shown(value, currency)
+            out = out.replacingOccurrences(of: "{\(name)}", with: exact)
+        }
+        return out
     }
 
     /// The Mac's list and order (`Shop.paymentMethods`, from

@@ -8,9 +8,10 @@ import KhaytCore
 ///
 /// ── DRAWN ONLY WHILE PAIRING BY CODE IS ON ───────────────────────────────
 ///
-/// `LanConnectorPairing.phoneCodeEnabled` is off until the phone that pairs by
-/// code ships. Off, Settings ▸ Online is exactly what it was (`PairedPhones`,
-/// `PairAPhone`): the PIN, one line per phone, no roles.
+/// `LanConnectorPairing.phoneCodeEnabled` is ON (item 48 B, Dec 7 2026), and
+/// the PIN path for phones is retired (410). Only a developer who turns it off
+/// sees Settings ▸ Online as it was (`PairedPhones`, `PairAPhone`): the PIN,
+/// one line per phone, no roles.
 ///
 /// ── THE VIEWS DRAW; THE SHOP DECIDES ─────────────────────────────────────
 ///

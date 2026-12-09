@@ -392,7 +392,7 @@ test('every VAT figure is derived from the netted revenue', () => {
   const vatReturn = strip(read('lib/vat-return.js'));
   assert.match(vatReturn, /const gross = revenueOf\(o\);/,
     'the VAT return must take its sales from what the caller says an order earned');
-  assert.match(vatReturn, /Tax\.computeTax\(gross, taxProfile\)/,
+  assert.match(vatReturn, /Tax\.computeTax\(gross, orderProfile\)/,
     'the VAT return must split net from VAT with the same module the invoices use');
   assert.ok(!/box1 \+= gross/.test(vatReturn),
     'box1 (standard-rated sales) must be NET of VAT — prices in Khayt include it');

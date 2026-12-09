@@ -450,3 +450,33 @@ test('Lamha: the carrier is picked by name, from exactly the catalogue\'s carrie
   // An id typed before the picker, and not one of Lamha's, is not sent.
   assert.equal(P.payloadFor(lamha, { action: 'record' }, { order: job, customer, config: Object.assign({}, config, { carrierId: '999' }) }).ok, false);
 });
+
+
+// ── v1.1: the maker's own privacy policy and terms ─────────────────────────
+// Optional in a manifest, so one signed before v1.1 keeps verifying and running
+// (the consent sheet says the maker gave none); required by Khayt's signing
+// script for every NEW review (scripts/sign-connector.js, reviewProblems).
+test('privacy and terms: https URLs, optional, shown when given (v1.1)', () => {
+  const lamha = require('../plugins/samples/lamha-shipping.json');
+  // The signed sample predates the fields: it still validates and names no links.
+  assert.equal(M.validateManifest(lamha).ok, true);
+  assert.deepEqual(M.policyLinks(lamha), { privacy: null, terms: null, given: false });
+  assert.equal(M.reviewProblems(lamha).length, 2);
+  const given = Object.assign({}, lamha, { privacy: 'https://example.com/privacy', terms: 'https://example.com/terms' });
+  assert.equal(M.validateManifest(given).ok, true);
+  assert.deepEqual(M.policyLinks(given), { privacy: 'https://example.com/privacy', terms: 'https://example.com/terms', given: true });
+  assert.deepEqual(M.reviewProblems(given), []);
+  // One link is still "given": the other shows as missing, never invented.
+  assert.deepEqual(M.policyLinks(Object.assign({}, lamha, { terms: 'https://example.com/terms' })),
+    { privacy: null, terms: 'https://example.com/terms', given: true });
+  for (const bad of ['http://example.com/p', 'javascript:alert(1)', 'https://', 'example.com/p', 42]) {
+    const r = M.validateManifest(Object.assign({}, lamha, { privacy: bad }));
+    assert.equal(r.ok, false, String(bad));
+    assert.ok(r.errors.some((e) => e.startsWith('privacy:')), String(bad));
+  }
+  // The JSON Schema the developer docs publish knows both.
+  const schema = M.manifestJsonSchema();
+  assert.ok(schema.properties.privacy && schema.properties.terms);
+  // The signed bytes include them: adding a link after signing breaks the signature.
+  assert.notEqual(M.canonicalJSON(lamha), M.canonicalJSON(given));
+});

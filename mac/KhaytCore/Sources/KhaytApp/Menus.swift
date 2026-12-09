@@ -735,7 +735,7 @@ private struct JobMenu: View {
             shop.pendingPayment = Shop.PendingHold(id: one.id, project: one.project)
         }
         .keyboardShortcut("p", modifiers: [.command, .shift])
-        .disabled(!canMove)
+        .disabled(!canMove || job?.voided == true)
         // A Tabby / Tamara pay-later link, beside Record payment: the money
         // the customer will pay, and the app records it when they have.
         if shop.offersBnpl(job) {

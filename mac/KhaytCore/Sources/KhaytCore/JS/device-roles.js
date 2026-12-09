@@ -77,12 +77,15 @@ const SCOPES = Object.freeze([
   'queue:read', 'machines:read', 'orders:read', 'inventory:read',
   'orders:write', 'inventory:write', 'waste:write', 'machines:control',
   'clients:read', 'clients:write', 'expense:write', 'quote:write', 'book:read',
-  'book:write', 'invoicing:write',
+  'book:write', 'invoicing:write', 'import:write',
 ]);
 
 /** D-P4, as decided: each role is the one below it plus its own row. */
 const VIEWER = ['queue:read', 'machines:read', 'orders:read', 'inventory:read'];
-const OPERATOR = VIEWER.concat(['orders:write', 'inventory:write', 'waste:write', 'machines:control']);
+// `import:write` (Dec 5, item 12 "import once"): handing the owner the edits
+// this phone made before it lost `book:write`, and reading the decision. Any
+// phone that can write the floor may hold such edits; the owner decides.
+const OPERATOR = VIEWER.concat(['orders:write', 'inventory:write', 'waste:write', 'machines:control', 'import:write']);
 // `invoicing:write` (Dec 3): recording a payment on a job, separate from
 // pricing it (quote:write). A manager has invoicing at the computer
 // (lib/rbac.js); refunds stay the owner's (positive amounts only).
@@ -238,6 +241,11 @@ const ROUTES = Object.freeze([
   { path: ['store'], read: 'book:read' },
   { path: ['store', 'settings'], read: 'book:read' },
   { path: ['store', 'deltas'], write: 'book:write' },
+  // Import once (item 12): a phone's refused edits handed to the owner once,
+  // and the decision read back by the phone that sent them.
+  { path: ['store', 'import-request'], write: 'import:write' },
+  // DELETE: the phone confirms it has cleared a decided request (the stub stays).
+  { path: ['store', 'import-request', 'id'], read: 'import:write', write: 'import:write' },
 ].map((r) => Object.freeze(Object.assign({}, r, { path: Object.freeze(r.path.slice()) }))));
 
 function requiredScope(path, method) {
@@ -278,6 +286,19 @@ function bodyOf(body) {
 }
 const given = (o, k) => own(o, k) && o[k] !== null && o[k] !== undefined;
 
+/**
+ * A quote still waiting for its customer: in the quote column, or held On hold
+ * with its quote attached and no yes recorded. The same rule as
+ * lib/order-new.js awaitingApproval (test/device-roles.test.js holds the two
+ * together); copied, not required, because this module loads alone on every
+ * host. A held quote moved on by status was a quote moved on unnumbered and
+ * unaccepted (#3166 review).
+ */
+function awaitingQuote(j) {
+  if (j.status === 'quote') return true;
+  return j.status === 'on_hold' && !!j.hasQuote && !j.quoteAcceptedAt && !j.clientApprovedAt;
+}
+
 /** The scope this exact request needs (see allowsRequest). */
 function requiredScopeFor(path, method, body, job) {
   const base = requiredScope(path, method);
@@ -290,7 +311,7 @@ function requiredScopeFor(path, method, body, job) {
   if (segs.length === 1) return b.status === 'quote' ? 'quote:write' : base;   // create
   if (given(b, 'status')) {
     const j = job && typeof job === 'object' ? job : null;
-    if (!j || j.status === 'quote' || b.status === 'quote') return 'quote:write';
+    if (!j || awaitingQuote(j) || b.status === 'quote') return 'quote:write';
   }
   return base;
 }
@@ -332,7 +353,7 @@ const DEFAULT_ROLE = 'operator';
 function allowsDevice(device, path, method) { return allows(roleOf(device), path, method); }
 
 const api = Object.freeze({ ROLES, SCOPES, BY_ROLE, DEFAULT_ROLE, ROUTES, roleOf, scopesFor, requiredScope, allows, allowsDevice,
-  requiredScopeFor, allowsRequest, allowsDeviceRequest, grantable, settableRoles });
+  requiredScopeFor, allowsRequest, allowsDeviceRequest, grantable, settableRoles, awaitingQuote });
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (root) root.KhaytDeviceRoles = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

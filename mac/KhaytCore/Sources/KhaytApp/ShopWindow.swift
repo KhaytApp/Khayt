@@ -101,14 +101,14 @@ struct ShopWindow: View {
                 // them there is no window title bar to put one in. See
                 // `ScreenActions`.
                 .environment(\.classicShell, false)
-                .modifier(WindowSheets(shop: shop))
+                .windowSheets(shop)
                 .overlay { goTo }
                 .overlay { jump }
         } else {
             classic
                 .environment(\.classicShell, true)
                 .windowTitleBar(hidden: false)
-                .modifier(WindowSheets(shop: shop))
+                .windowSheets(shop)
                 .overlay { goTo }
                 .overlay { jump }
         }
@@ -647,6 +647,28 @@ private struct OwedSummary: View {
 /// So the chain lives here and both shells apply it. Adding a sheet to one
 /// window and not the other is the same bug again, and there is now exactly
 /// one place to add one.
+extension View {
+    /// The window's sheets and dialogs, hung BESIDE the window's content
+    /// rather than around it.
+    ///
+    /// THE LIBRARY-SEARCH HANG (Dec 4, beta.44). `WindowSheets` is a chain of
+    /// some eighty presentation modifiers. Applied to the content, every one
+    /// of them is an ancestor of every view in the window, and SwiftUI makes
+    /// each new view by looking its inputs up in a list that grows with that
+    /// ancestry — the sample of the hang is mostly that lookup
+    /// (`PropertyList` `find`). A search that brings a screenful of new
+    /// tiles paid for the whole chain once per view in every tile: on a
+    /// 17,794-model book, 1.2–1.6 s of layout a keystroke in debug, and the
+    /// cost grew with each sheet added (half the chain removed, half the
+    /// cost; all of it removed, a quarter).
+    ///
+    /// On a background view the sheets present on the same window, read the
+    /// same environment, and are an ancestor of nothing.
+    func windowSheets(_ shop: Shop) -> some View {
+        background { Color.clear.modifier(WindowSheets(shop: shop)) }
+    }
+}
+
 struct WindowSheets: ViewModifier {
     @Bindable var shop: Shop
     @Bindable var webInbox = WebSaveInbox.shared
@@ -750,6 +772,10 @@ struct WindowSheets: ViewModifier {
             // turn of its own.
             .shopSheet(item: $shop.pendingHold) { AskFirst(shop: shop, subject: $0, kind: .hold) }
             .shopSheet(item: $shop.pendingCompletion) { CompletionSheet(shop: shop, subject: $0) }
+            // The import's review (Figma p36 A). Closed any way but Import: nothing is added.
+            .shopSheet(item: $shop.pendingImportReview, onDismiss: { shop.answerImportReview(nil) }) {
+                ImportReviewSheet(shop: shop, review: $0)
+            }
             .shopSheet(item: $shop.pendingPayment) { PaymentSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingRefundAfterVoid) { RefundAfterVoidSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingCarry) { CarryAfterVoidSheet(shop: shop, subject: $0) }
@@ -778,6 +804,9 @@ struct WindowSheets: ViewModifier {
             .shopSheet(isPresented: $shop.planningBatch) { BatchSheet(shop: shop) }
             .shopSheet(isPresented: $shop.reviewingDeposits) { DepositAuditSheet(shop: shop) }
             .shopSheet(isPresented: $shop.reviewingSyncLosses) { SyncLossesSheet(shop: shop) }
+            .shopSheet(isPresented: $shop.reviewingPortalQuestions) { PortalQuestionsSheet(shop: shop) }
+            .shopSheet(item: $shop.reviewingImport) { ref in ImportRequestSheet(shop: shop, ref: ref) }
+            .shopSheet(isPresented: $shop.reviewingImportKept) { ImportKeptSheet(shop: shop) }
             // What a slicer sent (`SlicerInboxSheet`). A job asked for from it
             // opens once this sheet has gone.
             .shopSheet(isPresented: $shop.showingSlicerInbox,
@@ -855,7 +884,7 @@ struct WindowSheets: ViewModifier {
             .confirmationDialog(
                 shop.words.callIt("plib.delete_title"),
                 // Once the plan is in: a macOS dialog is never redrawn (see `planDeletes`).
-                isPresented: Binding(get: { shop.pendingLibraryDelete != nil && shop.deletePlan != nil },
+                isPresented: Binding(get: { shop.asksDeleteQuestions && shop.pendingLibraryDelete != nil && shop.deletePlan != nil },
                                      set: { if !$0 { shop.pendingLibraryDelete = nil; shop.deletePlan = nil } }),
                 titleVisibility: .visible
             ) {
@@ -880,7 +909,7 @@ struct WindowSheets: ViewModifier {
                 // question about ten (alpha.57 snapshot).
                 shop.words.counting(shop.pendingLibraryDeletes.count, "mac.delete_many_title"),
                 // Once the plan is in — see the single question above.
-                isPresented: Binding(get: { !shop.pendingLibraryDeletes.isEmpty && shop.deletePlan != nil },
+                isPresented: Binding(get: { shop.asksDeleteQuestions && !shop.pendingLibraryDeletes.isEmpty && shop.deletePlan != nil },
                                      set: { if !$0 { shop.pendingLibraryDeletes = []; shop.deletePlan = nil } }),
                 titleVisibility: .visible
             ) {

@@ -1,1 +1,0 @@
-- **Mac: a test now makes sure the phone sees "too large" rather than a dropped connection.** When a phone sends something too big, it gets the 413 answer every time. The Mac already waits for the rest of the upload before closing, as the desktop now does too (#2969).

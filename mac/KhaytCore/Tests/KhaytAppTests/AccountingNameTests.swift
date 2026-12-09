@@ -22,8 +22,8 @@ struct AccountingNameTests {
 
     static let client = JSONValue.object([
         "id": .string("CLI-1"),
-        "nameEn": .string("KAUST Prototyping Lab"),
-        "nameAr": .string("مختبر النماذج — كاوست"),
+        "nameEn": .string("Dune Prototyping Lab"),
+        "nameAr": .string("مختبر الكثبان للنماذج"),
     ])
 
     static func order(_ id: String) -> JSONValue {
@@ -31,7 +31,7 @@ struct AccountingNameTests {
             "id": .string(id), "clientId": .string("CLI-1"),
             // Stamped in English when the job was taken — the value the export
             // used to fall through to.
-            "client": .string("KAUST Prototyping Lab"),
+            "client": .string("Dune Prototyping Lab"),
             "date": .string("2026-08-01"), "price": .number(1000),
             "status": .string("completed"), "paymentStatus": .string("paid"),
         ])
@@ -48,9 +48,9 @@ struct AccountingNameTests {
         let csv = try await engine.invoiceCsv(
             [Self.order("ORD-1")], settings: Self.settings(["ar", "en"]),
             clients: [Self.client], format: "generic", language: "ar")
-        #expect(csv.contains("مختبر النماذج — كاوست"),
+        #expect(csv.contains("مختبر الكثبان للنماذج"),
                 "the export still carries the name stamped on the order")
-        #expect(!csv.contains("KAUST Prototyping Lab"),
+        #expect(!csv.contains("Dune Prototyping Lab"),
                 "both names reached one row")
     }
 
@@ -60,7 +60,7 @@ struct AccountingNameTests {
         let csv = try await engine.invoiceCsv(
             [Self.order("ORD-2")], settings: Self.settings(["en", "ar"]),
             clients: [Self.client], format: "generic", language: "en")
-        #expect(csv.contains("KAUST Prototyping Lab"))
+        #expect(csv.contains("Dune Prototyping Lab"))
     }
 
     @Test("a shop writing neither still gets its own name on the row")
@@ -86,7 +86,7 @@ struct AccountingNameTests {
         let csv = try await engine.invoiceCsv(
             [Self.order("ORD-4")], settings: Self.settings(["en"]),
             clients: [], format: "generic", language: "en")
-        #expect(csv.contains("KAUST Prototyping Lab"))
+        #expect(csv.contains("Dune Prototyping Lab"))
     }
 
     @Test("the export asks for the reader's language rather than assuming one")

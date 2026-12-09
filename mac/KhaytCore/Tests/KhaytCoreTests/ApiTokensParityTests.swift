@@ -74,7 +74,9 @@ struct ApiTokensParityTests {
         #expect(try await engine.apiTokenScope(path: "/v1/orders/A1", method: "PATCH") == "orders:write")
         #expect(try await engine.apiTokenScope(path: "/v1/queue", method: "GET") == "orders:read")
         #expect(try await engine.apiTokenScope(path: "/v1/waiting-list/w1", method: "PATCH") == "clients:write")
-        #expect(try await engine.apiTokenScope(path: "/v1/machines", method: "POST") == "machines:read")
+        // A machine write asks for machines:write, which is not in the scopes, so no token can make one (#3072).
+        #expect(try await engine.apiTokenScope(path: "/v1/machines", method: "POST") == "machines:write")
+        #expect(try await engine.apiTokenScope(path: "/v1/machines", method: "GET") == "machines:read")
         #expect(try await engine.apiTokenScope(path: "/v1/waste", method: "POST") == nil, "waste takes the PIN")
         #expect(try await engine.apiTokenScope(path: "/v1/store", method: "GET") == nil, "the book takes the PIN")
         let minted = ApiTokens.mint(label: "Z", scopes: ["orders:read"], known: ["orders:read"], now: "x")

@@ -76,6 +76,8 @@ struct V2PrimaryButton: View {
     let title: String
     var busy = false
     var disabled = false
+    /// The brand, or `KhaytDesign.late` for a step that cannot be undone.
+    var tint: Color = KhaytDesign.brand
     let action: () -> Void
 
     var body: some View {
@@ -86,7 +88,7 @@ struct V2PrimaryButton: View {
             .font(.khayt(17, .semibold, relativeTo: .headline))
             .foregroundStyle(KhaytDesign.onBrand)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(KhaytDesign.brand.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: 14))
+            .background(tint.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
         .disabled(disabled || busy)

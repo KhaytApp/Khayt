@@ -58,14 +58,18 @@ extension LanServer {
         await lockCounters()
         defer { unlockCounters() }
         let now = Date(timeIntervalSince1970: host.lockoutClock())
-        let key = Self.throttleKey(request.remote) + ":apitok"
+        let key = Self.guessKey(request.remote) + ":apitok"
         let record = tokenFailures[key]
-        if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
-            return .open(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
-        }
+        // The token FIRST (review item 2): with guesses counted per /64, one
+        // device's wrong guesses would otherwise lock every IPv6 client on the
+        // Wi-Fi out. A right token (32 random bytes, compared in constant
+        // time) passes whatever the lockout says; only a wrong one meets it.
         var settings: [String: JSONValue]?
         if case .object(let s)? = host.store()["settings"] { settings = s }
         guard let token = ApiTokens.verify(bearer, against: ApiTokens.records(in: settings)) else {
+            if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
+                return .open(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
+            }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) { tokenFailures[key] = bumped }
             sweep(&tokenFailures, now: now)
             return .open(401, #"{"error":"invalid_token"}"#)
@@ -78,6 +82,11 @@ extension LanServer {
                             body: body)
         }
         request.tokenScoped = true
+        // The token's id (stable, never secret) and its label, as the owner named it.
+        let id: String? = { if case .string(let s)? = token["id"], !s.isEmpty { return s }; return nil }()
+        let label: String? = { if case .string(let s)? = token["label"], !s.isEmpty { return s }; return nil }()
+        let named = [id, label.map { "(" + $0 + ")" }].compactMap { $0 }.joined(separator: " ")
+        request.tokenName = named.isEmpty ? nil : named
         return nil
     }
 
@@ -128,13 +137,23 @@ extension LanServer {
         }
         if let (id, rest) = Self.restSegment(path, under: "/api/orders/") {
             if rest.isEmpty && m == "PATCH" {
-                return await restWrite(request, "orderPatch") { [.string(id), $0, self.restContext()] }
+                // `viaToken`: the shared rule refuses a token's move into or
+                // out of quote (pricing, an invoice number) — #3154 review.
+                let viaToken = request.tokenScoped
+                return await restWrite(request, "orderPatch") { [.string(id), $0, self.restContext(viaToken: viaToken)] }
             }
             // ── THE MANAGER PHONE'S ROUTES (manager-routes-contract.md) ──
             // Gated by `lib/device-roles.js` in `pinGate`, decided by
             // `lib/lan-rest.js`. The actor is the verified device, for the
             // payment's audit line; never anything the body says.
             if m == "POST" {
+                // A token is refused these by scope before it gets here
+                // (`orders:manage`, which no token can hold — #3154); and as
+                // the bed-clear route does, a route for signed phones refuses
+                // a token itself too, so a later scope change cannot open it.
+                if ["payment", "shared", "ship", "shipped"].contains(rest), request.tokenScoped {
+                    return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+                }
                 switch rest {
                 case "payment":
                     let actor = await restActor(request)
@@ -191,7 +210,7 @@ extension LanServer {
     /// tracking link, 16 for the quote approval and 4 for the id tag. With
     /// `tokens.id` present, `orderCreate` tags the id from those bytes rather
     /// than from `rand`, as it does on the desktop.
-    func restContext(withTokens: Bool = false, actor: JSONValue? = nil) -> JSONValue {
+    func restContext(withTokens: Bool = false, actor: JSONValue? = nil, viaToken: Bool = false) -> JSONValue {
         let now = host.now()
         var ctx: [String: JSONValue] = [
             "nowMs": .number((now.timeIntervalSince1970 * 1000).rounded()),
@@ -204,6 +223,7 @@ extension LanServer {
             ctx["tokens"] = .object(["tracking": bytes(16), "quoteApproval": bytes(16), "id": bytes(4)])
         }
         if let actor { ctx["actor"] = actor }
+        if viaToken { ctx["viaToken"] = .bool(true) }
         return .object(ctx)
     }
 
@@ -212,13 +232,19 @@ extension LanServer {
     /// for the PIN, a token for an API token. Read only after `pinGate`
     /// passed (the route's closure runs after it). Never from the body.
     func restActor(_ request: Request) async -> JSONValue {
+        // A token request FIRST (LAN audit, Dec 6): the device header is not
+        // verified on a bearer request, so it never names who did this. The
+        // actor is the token itself, by its own name.
+        if request.tokenScoped {
+            let who = String(("api-token:" + (request.tokenName ?? "unnamed")).prefix(128))
+            return .object(["device": .string(who), "role": .string("token")])
+        }
         if let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) {
             let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
                                                   rolesVersion: stored["rolesVersion"].flatMap(Int.init))
             let role = (try? await host.engine.deviceRole(device)) ?? "viewer"
             return .object(["device": .string(id), "role": .string(role)])
         }
-        if request.tokenScoped { return .object(["device": .string("api-token"), "role": .string("token")]) }
         return .object(["device": .string("pin"), "role": .string("owner")])
     }
 }
@@ -303,14 +329,20 @@ extension LanServer {
         return id
     }
 
+    /// A printer webhook token at least this long passes a lockout when right.
+    nonisolated static let webhookTokenPassesLockout = 16
+
     nonisolated static func printedOutsidePath(_ path: String) -> String? {
         guard let (id, rest) = restSegment(path, under: "/api/orders/"), rest == "printed-outside", !id.isEmpty else { return nil }
         return id
     }
 
+    /// The printer could not be read. The sentence is fixed: the printer's
+    /// own error text (addresses, paths, firmware strings) is never sent to
+    /// the phone (LAN audit, Dec 6, item 6).
     static func unreadable(_ error: Error) -> Response {
-        let said = String(String(describing: error).prefix(160))
-        return .json(502, jsonText(["error": .string("Could not read the printer's history: \(said)"),
+        _ = error
+        return .json(502, jsonText(["error": .string("Could not read the printer's history."),
                                     "code": .string("printer-unreadable")]))
     }
 
@@ -379,13 +411,19 @@ extension LanServer {
             return .json(404, (try? await host.engine.lanNotFoundBody(endpoints: Self.endpoints)) ?? #"{"error":"Not found"}"#)
         }
         let now = host.now()
-        let key = Self.throttleKey(request.remote) + ":wh:printer"
+        let key = Self.guessKey(request.remote) + ":wh:printer"
         let record = webhookFailures[key]
-        if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
+        let lockedOut = (try? await host.engine.lanIsLockedOut(record, now: now)) == true
+        let provided = request.headers["x-khayt-webhook-token"] ?? ""
+        let token = host.printerWebhookToken
+        // The token FIRST (review item 2), but only a token long enough not to
+        // be worth guessing passes a lockout: the owner types this one, and a
+        // short one stays behind the lockout as before.
+        let right = !token.isEmpty && Self.constantTimeEqual(provided, token)
+        if lockedOut && !(right && token.count >= Self.webhookTokenPassesLockout) {
             return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
         }
-        let provided = request.headers["x-khayt-webhook-token"] ?? ""
-        guard !host.printerWebhookToken.isEmpty, Self.constantTimeEqual(provided, host.printerWebhookToken) else {
+        guard right else {
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) { webhookFailures[key] = bumped }
             sweepWebhookFailures(now: now)
             return .json(401, #"{"error":"Unauthorized — set webhook token in Khayt LAN settings"}"#)
@@ -583,23 +621,9 @@ extension Shop {
             // The shared rule's own answer for THIS payment, on the job as it
             // was, at the total now recorded: what the owner path builds its
             // webhooks and receipt from (`Shop.recordPayment`).
-            var total = 0.0
-            if case .object(let o) = after, case .number(let n)? = o["paidAmount"] { total = n }
-            var method = ""
-            if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
-            let today = localDay()
-            let done = try await engine.recordPayment(order: before, amount: total, method: method,
-                                                      paidAt: today, today: today, settings: settings,
-                                                      orders: rows(root, "printLog"))
-            if let asked = done.webhookEffects, !asked.isEmpty {
-                owed.webhooks = (try? await engine.webhookDeliveries(
-                    order: after, effects: asked, settings: DevConnectors.withDev(settings),
-                    shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
-                    clientName: emailClientName(for: asObject(after) ?? [:], in: clients),
-                    currency: shopCurrencyOf(settings),
-                    at: ISO8601DateFormatter().string(from: Date()),
-                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
-            }
+            let (done, hooks) = try await paymentOwed(before: before, after: after, args: args, day: localDay(),
+                                                       root: root, engine: engine)
+            owed.webhooks = hooks
             owed.mail = await paymentEmail(after: done, settings: settings, clients: clients, engine: engine,
                                            statusLabel: words.callIt("mac.payment_received_label"))
             owed.accounting = true
@@ -613,6 +637,33 @@ extension Shop {
             break
         }
         return LanRestApplied(outcome: out, owed: owed)
+    }
+
+    /// The shared rule's own answer for a payment just added, on the job as it
+    /// was, at the total now recorded, dated `day`: what the owner path builds
+    /// its webhooks and receipt from (`Shop.recordPayment`). The phone's
+    /// payment route and an import's payment (`Shop+ImportSteps`) both ask it.
+    nonisolated static func paymentOwed(before: JSONValue, after: JSONValue, args: [JSONValue], day: String,
+                                        root: [String: JSONValue], engine: KhaytEngine) async throws
+        -> (PaymentRecorded, [KhaytEngine.WebhookDelivery]) {
+        let settings = Self.settings(root)
+        var total = 0.0
+        if case .object(let o) = after, case .number(let n)? = o["paidAmount"] { total = n }
+        var method = ""
+        if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
+        let done = try await engine.recordPayment(order: before, amount: total, method: method,
+                                                  paidAt: day, today: day, settings: settings,
+                                                  orders: rows(root, "printLog"), clients: rows(root, "clients"))
+        guard let asked = done.webhookEffects, !asked.isEmpty else { return (done, []) }
+        let clientName = await emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients"))
+        let currency = await shopCurrencyOf(settings)
+        let hooks = (try? await engine.webhookDeliveries(
+            order: after, effects: asked, settings: DevConnectors.withDev(settings),
+            shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
+            clientName: clientName, currency: currency,
+            at: ISO8601DateFormatter().string(from: Date()),
+            nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+        return (done, hooks)
     }
 
     /// A LAN REST write, as `lanRestWrite` runs it inside the write.
@@ -739,6 +790,7 @@ extension Shop {
         let body: JSONValue = .object(["ok": .bool(true), "order": .object([
             "id": job["id"] ?? .string(id), "status": job["status"] ?? .null,
             "quoteAcceptedAt": job["quoteAcceptedAt"] ?? .null,
+            "invoiceNumber": job["invoiceNumber"] ?? job["invoiceNum"] ?? .null,
         ])])
         return LanRestApplied(outcome: KhaytEngine.LanRestOutcome(status: 200, body: body,
                                                                   store: .object(lanRestBook(from: root))),
