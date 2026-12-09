@@ -64,9 +64,18 @@ struct PortfolioView: View {
     @State private var loaded = false
     @State private var query = ""
     @State private var open: PortfolioPhoto?
+    /// Each thumbnail decoded ONCE, when the book is read. Decoded in `body`,
+    /// a new image every render kept the grid re-rendering at 100–300% CPU,
+    /// a blank screen on most launches straight to it (Dec 9, measured: 5 of
+    /// 6 launches spun; none with the cells drawn without their images).
+    @State private var images: [String: UIImage] = [:]
 
     private var shown: [PortfolioPhoto] { KhaytAPIClient.portfolio(photos, matching: query) }
-    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 180), spacing: 10)]
+    /// Three flexible columns, never `.adaptive`: an adaptive grid in a
+    /// scroll view picks its column count from its width and its width from
+    /// its columns, and opened straight to the grid it spun in layout before
+    /// the first frame (a blank screen at 280% CPU, Dec 9 screenshots).
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
     var body: some View {
         ScrollView {
@@ -92,29 +101,47 @@ struct PortfolioView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: Text(L10n.tr(hidesClients ? "portfolio.search.jobs" : "portfolio.search")))
         .navigationDestination(item: $open) { start in
-            PortfolioViewer(photos: shown, start: start)
+            PortfolioViewer(photos: shown, start: start, images: images)
         }
         .task {
             let p = api.portfolio()
+            var decoded: [String: UIImage] = [:]
+            for item in p.photos { decoded[item.id] = UIImage(data: item.photo.thumb) }
+            images = decoded
             photos = p.photos; partial = p.partial; loaded = true
             #if DEBUG
             // `-KhaytPortfolio open`: the first photo, for screenshots.
-            if UserDefaults.standard.string(forKey: "KhaytPortfolio") == "open" { open = photos.first }
+            // After the grid has drawn, as a tap is: set in the same pass as
+            // the photos, the viewer was built from an empty list.
+            if UserDefaults.standard.string(forKey: "KhaytPortfolio") == "open" {
+                try? await Task.sleep(for: .milliseconds(900))
+                open = photos.first
+            }
             #endif
         }
     }
 
     private func cell(_ item: PortfolioPhoto) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            thumb(item.photo.thumb)
+            // The square is the empty frame's; the image only fills it, so
+            // its own size never reaches the grid's layout.
+            Color.clear
                 .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let image = images[item.id] {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else {
+                        KhaytDesign.surface
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             Text(item.project)
                 .font(.khayt(12, .medium, relativeTo: .caption))
                 .foregroundStyle(KhaytDesign.ink)
                 .lineLimit(1)
         }
-        .accessibilityElement(children: .combine)
+        // One element with its own label: the image is not read out.
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.project)
         .accessibilityAddTraits(.isButton)
     }
@@ -132,16 +159,6 @@ struct PortfolioView: View {
     }
 }
 
-/// The thumbnail's image, filled into its square.
-@ViewBuilder
-func thumb(_ data: Data) -> some View {
-    if let image = UIImage(data: data) {
-        Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).clipped()
-    } else {
-        KhaytDesign.surface
-    }
-}
-
 /// One photo, large, with its job; swipe for the next (signed frame 289:3 · C).
 /// The phone holds the book's 240 px thumbnail, so a photo shown this large
 /// is soft; the full-size photo stays on the Mac (a route for it is agreed,
@@ -152,17 +169,22 @@ struct PortfolioViewer: View {
     let photos: [PortfolioPhoto]
     @State private var current: String
     @State private var job: QueueOrder?
+    /// Decoded once, as the grid's are: never in `body`.
+    @State private var images: [String: UIImage]
 
-    init(photos: [PortfolioPhoto], start: PortfolioPhoto) {
+    init(photos: [PortfolioPhoto], start: PortfolioPhoto, images: [String: UIImage] = [:]) {
         self.photos = photos
         _current = State(initialValue: start.id)
+        var all = images
+        for item in photos where all[item.id] == nil { all[item.id] = UIImage(data: item.photo.thumb) }
+        _images = State(initialValue: all)
     }
 
     var body: some View {
         TabView(selection: $current) {
             ForEach(photos) { item in
                 VStack(alignment: .leading, spacing: 12) {
-                    if let image = UIImage(data: item.photo.thumb) {
+                    if let image = images[item.id] {
                         Image(uiImage: image).resizable().scaledToFit()
                             .frame(maxWidth: .infinity)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))

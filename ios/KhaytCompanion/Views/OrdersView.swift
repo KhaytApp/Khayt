@@ -226,9 +226,18 @@ struct OrdersView: View {
             #if DEBUG
             // `-KhaytPortfolio grid|open|history`: History, and the portfolio, for screenshots.
             if let v = UserDefaults.standard.string(forKey: "KhaytPortfolio"), !Self.portfolioShown {
-                Self.portfolioShown = true
                 segment = .history
-                if v != "history" { showPortfolio = true }
+                // After the first frame, as a tap is, and only by a view that
+                // is still on screen: the tab switch rebuilds this view, and a
+                // push from the first one was lost.
+                if v == "history" { Self.portfolioShown = true } else {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(900))
+                        guard !Self.portfolioShown else { return }
+                        Self.portfolioShown = true
+                        showPortfolio = true
+                    }
+                }
             }
             #endif
         }
