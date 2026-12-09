@@ -2032,3 +2032,20 @@
 "pair.by_number.required" = "Macは番号でペアリングしたiPhoneだけを受け入れるようになりました。PINは正しいままです。";
 "pair.not.other_mac.title" = "このiPhoneが知っているMacではありません";
 "pair.not.other_mac.body" = "このMacは設定し直された可能性があります。このiPhoneとペアリングするには、先に設定でサインアウトしてください。サインアウトすると、このiPhoneにある帳簿のコピーと、まだ送信していない変更が削除されます。";
+
+/* Item 80 B: a price cut below what was paid (Figma 403:3) */
+"pay.price_now" = "現在の価格";
+"pay.already_paid" = "支払済み";
+"pay.price_below_gone" = "確認後にこの仕事が変更されました。金額を確認して、もう一度保存してください。";
+"pay.refund_exactly" = "差額ちょうどです。記録するまで返金予定のままです。";
+"pay.refund_not_now" = "今はしない：返金待ちとして保持";
+"pay.above_price" = "価格を超えて支払済み";
+"pay.above_price_sub" = "支払い後に価格が下げられました。まだ返金予定はありません。";
+"pay.owed_back" = "返金予定";
+"pay.owed_back_sub" = "顧客のために保持中。返金するか、別の仕事に移せます。";
+"pay.record_refund" = "返金を記録…";
+"pay.refund_refused" = "この返金は記録できません：この仕事の返金予定額を超えています。";
+"pav.refund_amount" = "返金額";
+"pav.refund_date" = "返金日";
+"pav.refund_method" = "返金方法";
+"pav.refund_save" = "返金を記録";

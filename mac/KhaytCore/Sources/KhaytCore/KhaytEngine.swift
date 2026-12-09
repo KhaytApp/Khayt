@@ -14302,6 +14302,10 @@ public actor KhaytEngine {
         /// what is left is under half a minor unit, judged on the UNROUNDED
         /// sums. Nil from a bridge that did not say.
         public var status: String? = nil
+        /// Paid above the job's price now (a price cut after it was paid,
+        /// lib `paidAboveBill`'s excess, at the job's digits): what the
+        /// sheet's Save asks about (item 80 B). 0 on a payment plan's floor.
+        public var aboveBill: Double? = nil
     }
 
     /// The payment sheet's figures: what is billed, and what is already paid
@@ -14314,7 +14318,12 @@ public actor KhaytEngine {
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
                         orders: [JSONValue] = [], clients: [JSONValue] = []) throws -> CashDue {
         try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
-                        + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx); return r; })"
+                        + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx);"
+                        // Item 80 B: what was paid above the job's price now (a price cut after
+                        // it was paid), as the sheet's Save would ask about it; 0 on a plan's floor.
+                        + " if (P.paidAboveBill) { var cut = P.paidAboveBill(o, o.paidAmount,"
+                        + " Object.assign({}, ctx, {refuseOverCap: true})); r.aboveBill = cut && !cut.plan ? cut.excess : 0; }"
+                        + " return r; })"
                         + "(ARG0, {settings: ARG1, orders: ARG2, clients: ARG3})",
                           [order, .object(settings), .array(orders), .array(clients)], as: CashDue.self)
     }
@@ -17463,15 +17472,42 @@ public actor KhaytEngine {
                               settings: [String: JSONValue] = [:],
                               received: Bool = false, orders: [JSONValue] = [],
                               refuseOverCap: Bool = false,
-                              clients: [JSONValue] = []) throws -> PaymentRecorded {
+                              clients: [JSONValue] = [],
+                              askOverCap: Bool = false, overpaidWrites: Bool = false,
+                              keepExcessAsOwedBack: Bool = false,
+                              paymentKey: String? = nil,
+                              answer: PriceCutAnswer? = nil) throws -> PaymentRecorded {
         // `refuseOverCap`: a payment TYPED BY HAND above what is owed is refused
         // (`over_owed`, with the cap), as the desktop's Record payment sheet
         // does (#3055). Money a provider confirmed is never refused for it.
-        try runtime.call2(PAYMENT_SCRIPT,
-                          [order, .number(amount), .string(method), .string(paidAt), .string(today),
-                           .object(settings), .bool(received), .array(orders), .bool(refuseOverCap),
-                           .array(clients)],
-                          as: PaymentRecorded.self)
+        // `askOverCap` (item 80 B): a price cut below what was paid is ASKED
+        // (`ask: "paid_above_bill"`), not refused; `answer` is the shop's
+        // answer, worked by lib's resolvePaidAboveBill in the same crossing.
+        // All off by default: the Mac's sheet is exactly as before.
+        var opt: [String: JSONValue] = ["askOverCap": .bool(askOverCap), "overpaidWrites": .bool(overpaidWrites),
+                                        "keepExcessAsOwedBack": .bool(keepExcessAsOwedBack)]
+        if let paymentKey { opt["key"] = .string(paymentKey) }
+        if let answer {
+            var a: [String: JSONValue] = ["choice": .string(answer.choice.rawValue)]
+            if let excess = answer.excess { a["excess"] = .number(excess) }
+            opt["answer"] = .object(a)
+        }
+        return try runtime.call2(PAYMENT_SCRIPT,
+                                 [order, .number(amount), .string(method), .string(paidAt), .string(today),
+                                  .object(settings), .bool(received), .array(orders), .bool(refuseOverCap),
+                                  .array(clients), .object(opt)],
+                                 as: PaymentRecorded.self)
+    }
+
+    /// The shop's answer to `ask: "paid_above_bill"` (item 80 B): Keep the
+    /// difference as owed back, or Refund it now. `excess` is the difference
+    /// the sheet showed, so a price moved since is asked again. Pass the
+    /// sheet's `paymentKey` with it: an answer is worked once per key.
+    public struct PriceCutAnswer: Sendable, Equatable {
+        public enum Choice: String, Sendable { case keep, refund }
+        public let choice: Choice
+        public let excess: Double?
+        public init(choice: Choice, excess: Double?) { self.choice = choice; self.excess = excess }
     }
 
     /// Undo a payment: the money was never received, or was recorded against
@@ -18412,7 +18448,7 @@ function khaytPaymentShape(order, r, settings, book, clients) {
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
-  r.effects.forEach(function (e) {
+  (r.effects || []).forEach(function (e) {
     if (e.type === 'webhook' || e.type === 'order_webhook') {
       webhookEffects.push({
         kind: e.type, event: e.event,
@@ -18422,10 +18458,16 @@ function khaytPaymentShape(order, r, settings, book, clients) {
   });
   // A REFUSAL IS CARRIED, not dropped: without it a refused payment looked
   // like one recorded, on the Mac and on the phone (beta.41 follow-up).
-  var said = (r.notices || []).filter(function (n) { return n && n.type === 'refused' && n.key; })[0];
+  var said = (r.notices || []).filter(function (n) { return n && (n.type === 'refused' || n.type === 'ask') && n.key; })[0];
+  var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
   return {
     order: order,
-    effects: r.effects.map(function (e) { return e.type; }),
+    // Item 80 B: the question asked (`paid_above_bill`, ctx.askOverCap), what
+    // an answer kept owed back (and more from keep-excess), and the refund
+    // "Refund now" names. `repeat` (below) is a repeated answer too.
+    ask: typeof r.ask === 'string' ? r.ask : null,
+    kept: num(r.kept), keptExtra: num(r.keptExtra), refund: num(r.refund),
+    effects: (r.effects || []).map(function (e) { return e.type; }),
     webhookEffects: webhookEffects,
     refused: r.refused || null,
     refusedKey: said ? said.key : null,
@@ -18491,14 +18533,28 @@ private let PAYMENT_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   // `received`: money already in hand (a provider confirmed it). On a voided
   // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
   var settings = ARG5 || {}, book = ARG7 || [];
-  var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
-                                          { today: today, settings: settings, received: ARG6 === true,
-                                            // The book: a carry onto this job counts as paid (#2981).
-                                            orders: book, refuseOverCap: ARG8 === true,
-                                            // The customers: a job with no currency of its own is
-                                            // in its customer's (lib/order-money.js orderCurrency),
-                                            // so its cap and digits are that currency's (#3142).
-                                            clients: ARG9 || [] });
+  // Item 80 B (#3150), all OFF unless the host asks: `askOverCap` turns a
+  // price cut below what was paid from a refusal into a question;
+  // `overpaidWrites` (the name and meaning of the BNPL crossing's, #3160) and
+  // `keepExcessAsOwedBack` are the sheet's keep-excess (#3097); `answer`
+  // {choice, excess} is the shop's answer, worked by resolvePaidAboveBill
+  // through this same call; `key` the sheet's own (once per key).
+  var opt = ARG10 || {};
+  var pay = { amount: amount, method: method, paidAt: paidAt };
+  if (typeof opt.key === 'string') pay.key = opt.key;
+  var ctx = { today: today, settings: settings, received: ARG6 === true,
+              // The book: a carry onto this job counts as paid (#2981).
+              orders: book, refuseOverCap: ARG8 === true,
+              // The customers: a job with no currency of its own is
+              // in its customer's (lib/order-money.js orderCurrency),
+              // so its cap and digits are that currency's (#3142).
+              clients: ARG9 || [],
+              askOverCap: opt.askOverCap === true, overpaidWrites: opt.overpaidWrites === true,
+              keepExcessAsOwedBack: opt.keepExcessAsOwedBack === true };
+  var r = opt.answer
+    ? KhaytOrderPayment.resolvePaidAboveBill(order, Object.assign({}, pay, { excess: opt.answer.excess }),
+                                             opt.answer.choice, ctx)
+    : KhaytOrderPayment.recordPayment(order, pay, ctx);
   return khaytPaymentShape(order, r, settings, book, ARG9 || []);
 })()
 """

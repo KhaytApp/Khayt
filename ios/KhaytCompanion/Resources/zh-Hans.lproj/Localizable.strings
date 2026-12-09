@@ -2032,3 +2032,20 @@
 "pair.by_number.required" = "Mac 现在只允许用数字配对的 iPhone 登录。你的 PIN 仍然正确。";
 "pair.not.other_mac.title" = "不是此 iPhone 认识的那台 Mac";
 "pair.not.other_mac.body" = "这台 Mac 可能已重新设置。要将此 iPhone 与它配对，请先在设置中退出登录。退出登录会删除此 iPhone 上的账簿副本以及尚未发送的更改。";
+
+/* Item 80 B: a price cut below what was paid (Figma 403:3) */
+"pay.price_now" = "当前价格";
+"pay.already_paid" = "已付款";
+"pay.price_below_gone" = "询问后此工作已更改。请核对金额后再次保存。";
+"pay.refund_exactly" = "正好是差额。记录之前仍为应退款。";
+"pay.refund_not_now" = "暂不：保留为应退款";
+"pay.above_price" = "付款高于价格";
+"pay.above_price_sub" = "价格在付款后被下调。目前还没有应退款。";
+"pay.owed_back" = "应退还";
+"pay.owed_back_sub" = "为客户保留，可退款或转到其他工作。";
+"pay.record_refund" = "记录退款…";
+"pay.refund_refused" = "无法记录该退款：超过了此工作的应退款。";
+"pav.refund_amount" = "退款金额";
+"pav.refund_date" = "退款日期";
+"pav.refund_method" = "退款方式";
+"pav.refund_save" = "记录退款";
