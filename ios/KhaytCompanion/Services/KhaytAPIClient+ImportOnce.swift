@@ -119,8 +119,8 @@ extension KhaytAPIClient {
         guard !otherShopEdits else { throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits")) }
         bookTraffic += 1
         defer { bookTraffic -= 1 }
-        let (data, response) = try await request(path: "/api/store", method: "GET", body: nil, requiresPin: true)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+        let (data, http) = try await storeAnswer()
+        guard (200...299).contains(http.statusCode) else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
         }
         let store = try await OffMain.run { try JSONDecoder().decode(Pulled.self, from: data).store }

@@ -84,7 +84,9 @@ final class ReversalWithTheMacTests: XCTestCase {
         XCTAssertNotNil(id)
         XCTAssertEqual(try credits().count, 1)
         XCTAssertEqual(api.pendingCount, 0)
-        XCTAssertEqual(ReversalMac.asked.first, "GET /api/store", "the Mac's copy is read first")
+        // The signed "store-seal" question (`learnStoreSeal`) may go before it: a read that changes nothing.
+        XCTAssertEqual(ReversalMac.asked.first { $0 != "GET /api/devices/self" }, "GET /api/store",
+                       "the Mac's copy is read first")
     }
 
     func testNothingElseSendsOrPullsWhileTheBookIsHeld() async throws {
