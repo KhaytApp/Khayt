@@ -46,13 +46,23 @@ test('nothing keeps a second copy of the list', () => {
 });
 
 test('a ledger is added to and never overwritten', () => {
+  // The stock ledger's rows are judged at the door by its own record rules (Mac audit M3,
+  // test/stock-ledger-door.test.js), so they are given real ones here.
+  const SL = require('../lib/stock-ledger.js');
+  const BY = '6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+  const move = (n, over) => Object.assign(SL.waste({}, { wasteId: 'w' + n, draws: [{ spoolId: 's1', grams: 1 }] },
+    { by: BY, n, at: '2026-12-09T10:00:00.000Z', localDate: '2026-12-09' }).record, over);
+  const row = (ledger, id, over) => (ledger === 'stockMoves' ? move(id === 'e1' ? 1 : 2, over)
+    : ledger === 'stockSuperseded' ? Object.assign({ id, of: 'x' }, over) : Object.assign({ id }, over));
   for (const ledger of inbox.APPEND_ONLY) {
-    const local = { [ledger]: [{ id: 'e1', rev: 1, what: 'ours' }] };
-    const server = { [ledger]: [{ id: 'e1', rev: 9, what: 'theirs' }, { id: 'e2', rev: 1 }] };
+    const e1 = row(ledger, 'e1', {}).id;
+    const e2 = row(ledger, 'e2', {}).id;
+    const local = { [ledger]: [row(ledger, 'e1', { rev: 1, what: 'ours' })] };
+    const server = { [ledger]: [row(ledger, 'e1', { rev: 9, what: 'theirs' }), row(ledger, 'e2', { rev: 1 })] };
     const out = inbox.merge(local, server);
-    assert.equal(out.store[ledger].find((r) => r.id === 'e1').what, 'ours',
+    assert.equal(out.store[ledger].find((r) => r.id === e1).what, 'ours',
       `${ledger}: an entry that happened was overwritten`);
-    assert.ok(out.store[ledger].some((r) => r.id === 'e2'), `${ledger}: a new entry was dropped`);
+    assert.ok(out.store[ledger].some((r) => r.id === e2), `${ledger}: a new entry was dropped`);
   }
 });
 

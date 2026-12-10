@@ -930,7 +930,12 @@ extension Shop {
     /// each fail and say so in `moveProblem` without the payment being any
     /// less recorded, so the sheet closes on this and not on a clean banner.
     @discardableResult
-    func recordPayment(_ id: Order.ID, amount: Double, method: String, paidAt: Date) async -> Bool {
+    /// `opening`/`key`/`keepExcess`: the Record payment sheet's (#3097, money fuzz r1 #3187). With an
+    /// opening the save is read by its CHANGE from what the sheet opened at, and this app keeps money
+    /// above the bill as owed back (`overpaidWrites`): the manual sheet only, as on the desktop. The
+    /// portal's and the global flag stay off (`Shop.overpaidWrites`).
+    func recordPayment(_ id: Order.ID, amount: Double, method: String, paidAt: Date,
+                       opening: Double? = nil, key: String? = nil, keepExcess: Bool = false) async -> Bool {
         guard permitted("invoicing", "edit") else { return false }
         // A voided invoice takes no payment, from any door — the menu, the
         // row's menu, Go To, the sheet (#2954 read). Asked again on the live
@@ -967,7 +972,9 @@ extension Shop {
                 orders: Self.rows(root, "printLog"),
                 // Typed by hand in the Record payment sheet: above what is
                 // owed is refused, never silently kept as overpaid (#3055).
-                refuseOverCap: true, clients: Self.rows(root, "clients"))
+                refuseOverCap: true, clients: Self.rows(root, "clients"),
+                overpaidWrites: opening != nil, keepExcessAsOwedBack: keepExcess,
+                paymentKey: key, opening: opening)
             // Refused by the rule: nothing is written, and the shop is told why.
             try Self.throwIfRefused(done, words: self.words, settings: settings)
 
@@ -1327,6 +1334,10 @@ extension Shop {
         if let floor = done.floor {
             params["amount"] = .string(Money.text(floor, shopCurrencyOf(settings)))
             params["floor"] = .number(floor)
+        }
+        // below_kept (#3187): the money already kept as owed back, which the sentence names.
+        if let kept = done.kept {
+            params["kept"] = .string(Money.text(kept, Self.refusalCurrency(done, settings: settings)))
         }
         if let cap = done.cap {
             // In the job's currency, at its minor digits (#3142 review): the cap

@@ -618,7 +618,11 @@
     const ref = was.jobRef || c.jobRef || o.jobNumber || o.id || '';
     // The host passes its symbol escaped; the snapshot's is plain data, escaped here.
     const sym = was.currencySymbol ? esc(was.currencySymbol) : (c.currencySymbol || '');
-    const logo = c.logo || '';
+    // The one image rule the window and the other documents use (lib/shop-documents.js isDataImageUrl),
+    // asked when printing.
+    const ImageSrc = (typeof globalThis !== 'undefined' && globalThis.KhaytShopDocuments)
+      || (typeof require === 'function' ? (() => { try { return require('./shop-documents.js'); } catch (e) { return null; } })() : null);
+    const logo = ImageSrc && ImageSrc.isDataImageUrl(c.logo) ? c.logo : '';
     const project = was.project || o.project;
     const clientName = was.clientName || c.clientName || String(project || '').trim() || t('inv.walk_in');
     const clientSub = was.clientName ? (was.clientSub || '') : (c.clientSub || '');

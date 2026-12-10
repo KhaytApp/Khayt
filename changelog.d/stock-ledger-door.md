@@ -1,0 +1,1 @@
+- Stock records arriving from Khayt Cloud are now checked against the stock ledger's own rules before they are kept. A record this computer cannot read is left out (the rest of the sync goes on), and the sync says how many were skipped. Nothing changes for a book's own records.

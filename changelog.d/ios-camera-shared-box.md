@@ -1,0 +1,1 @@
+- iPhone: the printer camera uses the same box rule as the Mac (KhaytCore CameraFrameBox). A camera turned 90° now waits for its first frame in a portrait box, as on the Mac and Windows/Linux.

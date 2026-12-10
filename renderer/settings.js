@@ -2330,7 +2330,8 @@ function reportResurrectedRecords() {
  */
 function reportLegacyMoneyState() {
   const plans = (typeof KhaytPaymentPlan !== 'undefined' && KhaytPaymentPlan.overBilledPlans)
-    ? KhaytPaymentPlan.overBilledPlans(typeof printLog !== 'undefined' ? printLog : [])
+    // With the shop's settings and customers (money fuzz p2): tax on top and carries counted.
+    ? KhaytPaymentPlan.overBilledPlans(typeof printLog !== 'undefined' ? printLog : [], { settings, clients: typeof clients !== 'undefined' ? clients : [] })
     : [];
   const over = (typeof clientsOverRedeemed === 'function') ? clientsOverRedeemed() : [];
   if (!plans.length && !over.length) return;
@@ -2453,6 +2454,13 @@ function cloudSyncDeps() {
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
     commitView: (pullId) => commitOrDiscardPull(pullId),
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
+    // Stock records from another device the ledger left out (Mac audit M3): said once per record per
+    // session, as every round pulls the whole book and would name the same ones again.
+    onLedgerRefused: (list) => {
+      const seen = (cloudSyncDeps.ledgerSeen = cloudSyncDeps.ledgerSeen || new Set());
+      const fresh = list.filter((x) => { const k = x.collection + ':' + (x.id == null ? '?' : x.id) + ':' + x.reason; if (seen.has(k)) return false; seen.add(k); return true; });
+      if (fresh.length) toast(t('sync.ledger_skipped', { n: fresh.length }), 'warning', 10000);
+    },
     // When this computer last pushed its whole book: a deletion made after it has not reached the
     // cloud (hasUnsentChanges). Kept on this device only, never in the book: a value in the book
     // would be a change, and would push again.

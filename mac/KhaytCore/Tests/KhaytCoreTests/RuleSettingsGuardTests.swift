@@ -199,6 +199,9 @@ struct RuleSettingsGuardTests {
             }
         }
         // `print-library-tier` only says the word in a comment.
+        // `library-dedupe` left the bundle with #2952's port (LibraryDedupe.swift
+        // reads `settings.printLibrary.locatedHere` natively, from the WHOLE
+        // settings inside the write), so it is no longer on this list.
         #expect(naming == ["print-library-tier", "settings-edit", "store", "store-secret-paths"])
     }
 }

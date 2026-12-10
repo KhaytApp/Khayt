@@ -641,6 +641,9 @@ final class Shop {
     #endif
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
+    /// The last duplicates merge, for its Undo (`Shop+LibraryDedupe`): what
+    /// the rule changed and where each deleted copy's folder went in the Trash.
+    var lastLibraryMerge: LibraryMerge?
     /// What deleting the models in the open question would do — what stays
     /// online, what goes for good (`LibraryDelete`). Nil while it is worked out.
     var deletePlan: LibraryDeletePlan?
@@ -1159,7 +1162,11 @@ final class Shop {
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
         let sourceChanged = source != next
-        if sourceChanged { lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem() }
+        if sourceChanged {
+            lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem()
+            // A merge's Undo belongs to its book (#2952 review).
+            lastLibraryMerge = nil
+        }
         source = next
         problem = nil
         skipped = []

@@ -19,7 +19,11 @@
   const PP = () => global.KhaytPaymentPlan;
   const METHODS = ['cash', 'mada', 'transfer', 'stcpay', 'applepay', 'visa', 'other'];
   const byId = (id) => (typeof printLog !== 'undefined' ? printLog.find((o) => o && o.id === id) : null) || null;
-  const ctxOf = () => ({ settings, today: localDateStr() });
+  // The book and the customers too (money fuzz p1): what the job still owes counts a carry from a
+  // voided invoice (it needs the book) and the customer's currency (it needs the customers). Without
+  // them a row was collected in cash for money the carry had already paid.
+  const ctxOf = () => ({ settings, today: localDateStr(), orders: typeof printLog !== 'undefined' ? printLog : [],
+    clients: typeof clients !== 'undefined' ? clients : [] });
   const REASONS = ['over_owed', 'paid_row_locked', 'paid_needs_payment', 'bad_amount', 'over_billed', 'already_paid', 'quote', 'nothing_owed', 'voided', 'cancelled', 'use_recorded', 'not_covered', 'no_base', 'plan_recorded'];
   // t() answers the KEY for a missing one, so `t(k) || x` never falls back: name the known reasons.
   const reasonText = (r) => t(REASONS.includes(r.reason) ? 'ppd.refused.' + r.reason : 'js.refused_other', { over: fmt(r.over || 0) });
@@ -28,7 +32,14 @@
   function openPaymentPlanDialog(orderId) {
     const order = byId(orderId);
     if (!order || !PP() || typeof openFormModal !== 'function') return;
-    fmt = (n) => (typeof fmtOrderPrice === 'function' ? fmtOrderPrice(n, order) : fmtMoney(n));
+    // At the JOB's currency and its own places (#3227 review): a dinar plan shown at 2 places is a
+    // figure the rule then refuses.
+    const places = PP().digitsFor(order, ctxOf());
+    const M = global.KhaytOrderMoney;
+    const code = M && M.orderCurrency ? M.orderCurrency(order, ctxOf()) : (order.currency || (settings && settings.currency) || '');
+    fmt = (n) => (typeof fmtMoneyMinor === 'function' ? fmtMoneyMinor(n, code) : (typeof fmtOrderPrice === 'function' ? fmtOrderPrice(n, order) : fmtMoney(n)));
+    const step = places === 0 ? '1' : '0.' + '0'.repeat(places - 1) + '1';
+    const half = 0.5 / Math.pow(10, places);
     // The rows as the dialog holds them; written only by Save (applyPlan).
     let rows = (order.instalments || []).filter(Boolean).map((r) => Object.assign({}, r));
     let modal = null;
@@ -41,7 +52,7 @@
     };
 
     /** Each row's state as the plan stands in the dialog (lib/payment-plan.js allocate: the one rule). */
-    const alloc = () => PP().allocate(Object.assign({}, order, { instalments: rows }));
+    const alloc = () => PP().allocate(Object.assign({}, order, { instalments: rows }), ctxOf());
 
     function trial() {
       const copy = JSON.parse(JSON.stringify(order));
@@ -61,7 +72,7 @@
           <div class="pp-fields">
             <div class="js-part-name">${i + 1} · ${locked ? escapeHtml(t('ppd.due', { date: r.dueDate || '—' })) : ''}</div>
             ${locked || reopened ? '' : `<div class="js-row">
-              <label class="js-field"><span>${escapeHtml(t('ppd.amount'))}</span><input type="number" min="0" step="0.01" data-pp-amt="${i}" value="${escapeHtml(String(r.amount || 0))}"></label>
+              <label class="js-field"><span>${escapeHtml(t('ppd.amount'))}</span><input type="number" min="0" step="${step}" data-pp-amt="${i}" value="${escapeHtml(String(r.amount || 0))}"></label>
               <label class="js-field"><span>${escapeHtml(t('ppd.due_date'))}</span><input type="date" data-pp-due="${i}" value="${escapeHtml(r.dueDate || '')}"></label>
               <label class="js-field"><span>${escapeHtml(t('inst.note'))}</span><input type="text" data-pp-note="${i}" value="${escapeHtml(r.note || '')}"></label>
             </div>`}
@@ -81,7 +92,7 @@
     function summary() {
       const r = trial();
       const al = alloc();
-      const open = PP().round2(rows.filter((x, i) => !x.paid || (al.rows[i] && al.rows[i].reopened)).reduce((s, x) => s + (+x.amount || 0), 0));
+      const open = PP().roundAt(rows.filter((x, i) => !x.paid || (al.rows[i] && al.rows[i].reopened)).reduce((s, x) => s + (+x.amount || 0), 0), places);
       const line = modal.querySelector('[data-pp="summary"]');
       line.textContent = r.ok ? t('ppd.adds_up', { open: fmt(open), owed: fmt(PP().owedNow(order, ctxOf())) }) : reasonText(r);
       line.classList.toggle('is-refused', !r.ok);
@@ -93,9 +104,9 @@
       // Money recorded outside the plan pays the oldest payments first (allocate).
       const outside = al.unallocated;
       const out = modal.querySelector('[data-pp="outside"]');
-      out.textContent = outside > 0.005 ? t('ppd.outside', { amount: fmt(outside) }) : '';
-      out.hidden = !(outside > 0.005);
-      modal.querySelector('[data-pp="left"]').textContent = fmt(Math.max(0, PP().round2(open - Math.max(0, outside))));
+      out.textContent = outside >= half ? t('ppd.outside', { amount: fmt(outside) }) : '';
+      out.hidden = !(outside >= half);
+      modal.querySelector('[data-pp="left"]').textContent = fmt(Math.max(0, PP().roundAt(open - Math.max(0, outside), places)));
     }
 
     /**
@@ -107,7 +118,7 @@
     async function baseReady() {
       if (typeof order.instalmentBase === 'number') return true;
       const paidRows = rows.filter((x) => x.paid).reduce((s, x) => s + (+x.amount || 0), 0);
-      const base = PP().round2(Math.max(0, (+order.paidAmount || 0) - paidRows));
+      const base = PP().roundAt(Math.max(0, (+order.paidAmount || 0) - paidRows), places);
       return confirmModal(t('ppd.no_base_q', { amount: fmt(base) }), { okText: t('ppd.no_base_ok') });
     }
 
@@ -205,7 +216,7 @@
             if (owed <= 0) { toast(t((+order.price || 0) <= 0 ? 'inst.need_price' : 'inst.nothing_owed'), 'error'); return; }
             // Paid rows stay; the unpaid ones are replaced, after asking.
             if (rows.some((x) => !x.paid) && !(await confirmModal(t('inst.replace_q'), { danger: true }))) return;
-            const plan = PP().monthlyPlan({ owed });
+            const plan = PP().monthlyPlan({ owed, digits: PP().digitsFor(order, ctxOf()) });
             rows = rows.filter((x) => x.paid).concat(plan.map((s) => ({ id: uid('INS'), amount: s.amount, dueDate: s.dueDate, note: '', paid: false, paidAt: null })));
             draw();
           }

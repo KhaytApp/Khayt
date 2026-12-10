@@ -33,7 +33,7 @@ struct Beta34ReviewTests {
     @Test("the payment sheet closes on a written payment, and one press sends once")
     func paymentSheetClosesOnTheWrite() {
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
-        #expect(sheet.contains("let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when)"))
+        #expect(sheet.contains("let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when,"))
         #expect(sheet.contains("if wrote { shop.clearQuestion() }"))
         #expect(!sheet.contains("if shop.moveProblem == nil { shop.clearQuestion() }"),
                 "a failed email after the write left the sheet open over a recorded payment")

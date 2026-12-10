@@ -445,6 +445,9 @@ async function generateSurveyPage(orderId) {
   const surveyUrl = lanInfo?.ok ? lanInfo.url + '/api/survey' : null;
 
   const shopName = escapeHtml(shopField('biz') || 'Khayt');
+  // A value inside an inline <script> is JSON with <, > and & escaped, so no value can close the
+  // script element (lib/lan-order-page.js scriptSafeJson).
+  const scriptJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -475,7 +478,7 @@ async function generateSurveyPage(orderId) {
   <button onclick="submit()">Submit Feedback</button>
   <div class="thanks" id="thanks">🎉 Thank you for your feedback!</div>
 </div>
-<script id="survey-config" type="application/json">{"token":${JSON.stringify(token)},"orderId":${JSON.stringify(orderId)}}</script>
+<script id="survey-config" type="application/json">{"token":${scriptJson(token)},"orderId":${scriptJson(orderId)}}</script>
 <script>
   let _cfg = {};
   try {
@@ -498,7 +501,7 @@ async function generateSurveyPage(orderId) {
     const data = { token: _cfg.token, orderId: _cfg.orderId, rating, comment: document.getElementById('comment').value.trim() };
     ${surveyUrl ? `
     try {
-      const r = await fetch(${JSON.stringify(surveyUrl)}, {
+      const r = await fetch(${scriptJson(surveyUrl)}, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)

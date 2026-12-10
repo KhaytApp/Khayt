@@ -160,7 +160,10 @@ struct TimelapseProofCardTests {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Sources/KhaytApp")
         let page = try String(contentsOf: app.appending(path: "OrderInspector.swift"), encoding: .utf8)
-        #expect(page.contains("TimelapseProofCard(shop: shop, jobId: job.id)"))
+        #expect(page.contains("TimelapseProofCard(shop: shop, jobId: job.id, loaded: timelapseProof)"))
+        // The job page asks for the proof (the card's own Group is empty until it has one, and a
+        // .task on it never ran: TaskAnchorTests).
+        #expect(page.contains("timelapseProof = await shop.timelapseProof(job.id)"))
         let card = try String(contentsOf: app.appending(path: "TimelapseProofCard.swift"), encoding: .utf8)
         for call in ["shop.startKeepTimelapse(jobId)", "shop.cancelKeepTimelapse(jobId)", "shop.removeKeptTimelapse(jobId)", "shop.keptTimelapseFile(jobId)"] {
             #expect(card.contains(call), Comment(rawValue: call))

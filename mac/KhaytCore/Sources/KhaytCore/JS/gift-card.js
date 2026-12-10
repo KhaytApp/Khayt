@@ -57,13 +57,59 @@ function normaliseCode(raw) { return str(raw).trim().toUpperCase(); }
  * A card with no expiry date never expires; a blank one is not "expired today".
  */
 function status(card, today) {
-  const expires = str(card && card.expiresAt);
+  // Trimmed: an expiry of spaces is no expiry, as a blank one is (#3226 review).
+  const expires = str(card && card.expiresAt).trim();
   if (expires && str(today) && expires < str(today)) return EXPIRED;
   if (num(card && card.balance) <= 0) return USED;
   return ACTIVE;
 }
 
 function spendable(card, today) { return status(card, today) === ACTIVE; }
+
+/*
+ * A RESTORE ONTO AN EXPIRED CARD REOPENS IT (Turki, item 96 (a), Dec 10). Money a void or a full credit
+ * note gives back to a card that has already expired would otherwise be unspendable: the customer's.
+ * So the card is reopened for REOPEN_DAYS from the restore day, and its history says when, from which
+ * date to which, and why. Expired means what status() means: expiresAt BEFORE the restore day, so a
+ * card expiring that very day is still valid and keeps its date; a card with no expiry keeps none.
+ */
+const REOPEN_DAYS = 90;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** An ISO day plus n days, by the calendar (UTC, so no clock or zone moves it). */
+function addDays(day, n) {
+  const [y, m, d] = day.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  const pad = (v) => String(v).padStart(2, '0');
+  return String(t.getUTCFullYear()).padStart(4, '0') + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate());
+}
+/** A real calendar day written YYYY-MM-DD: '2026-02-30' and '2026-13-45' are not (#3226 review). */
+function isDay(s) {
+  return typeof s === 'string' && DAY.test(s) && addDays(s, 0) === s;
+}
+/**
+ * The card as a restore on `today` leaves its expiry. Pure. `why`: what gave the money back
+ * ('void' | 'credit'), and `orderId`, both written into the note. Returns { card, reopened, from, to }:
+ * the same card (not copied) when nothing changes.
+ * REFUSED LOUDLY, never a quiet "not reopened" (#3226 review): a `today` that is not a real calendar
+ * day written YYYY-MM-DD (a timestamp, a Date, '2026-02-30') returns { refused: 'bad_today' } with the
+ * card unchanged, because a quiet false would strand restored money on a card status() calls expired.
+ * An expiry of only spaces is no expiry, as status() reads it.
+ */
+function reopenOnRestore(card, today, why, orderId) {
+  const from = str(card && card.expiresAt).trim();
+  const day = typeof today === 'string' ? today : '';
+  if (!isDay(day)) return { card, reopened: false, refused: 'bad_today', from: from || null, to: from || null };
+  if (!card || !from || status({ expiresAt: from, balance: 1 }, day) !== EXPIRED) {
+    return { card, reopened: false, from: from || null, to: from || null };
+  }
+  const to = addDays(day, REOPEN_DAYS);
+  const note = { at: day, from, to, why: str(why) || 'restore' };
+  if (orderId != null && str(orderId)) note.orderId = str(orderId);
+  return {
+    card: { ...card, expiresAt: to, reopens: (Array.isArray(card.reopens) ? card.reopens : []).concat([note]) },
+    reopened: true, from, to,
+  };
+}
 
 /**
  * Issue one.
@@ -200,7 +246,7 @@ function redeem(card, order, ctx) {
 
 const api = {
   ACTIVE, USED, EXPIRED, CODE, MAX_BALANCE,
-  normaliseCode, status, spendable, newCard, redeem,
+  normaliseCode, status, spendable, reopenOnRestore, REOPEN_DAYS, newCard, redeem,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytGiftCard = api;

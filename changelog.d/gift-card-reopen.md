@@ -1,0 +1,1 @@
+- The rule for giving money back to an expired gift card (when a job is voided or fully credited) is in place: the card reopens for 90 days from that day, and its history says when, from which date and why. A card expiring that day, or not at all, keeps its date. The void and credit-note screens start using it in a following release.
