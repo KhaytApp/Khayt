@@ -171,7 +171,7 @@ struct PaymentPlanSheet: View {
             if !locked && !reopened {
                 HStack(spacing: 10) {
                     field("ppd.amount") {
-                        TextField("", value: $rows[i].amount, format: .number.precision(.fractionLength(0...3)))
+                        TextField("", value: $rows[i].amount, format: .number.precision(.fractionLength(0...3)).locale(Money.digits))
                             .multilineTextAlignment(.leading).monospacedDigit()
                             .environment(\.layoutDirection, .leftToRight)
                             .frame(width: 100)
@@ -257,7 +257,7 @@ struct PaymentPlanSheet: View {
                 set: { rows[i].dueDate = Recurring.string($0) })
     }
 
-    private static func newId() -> String { Shop.uids("INS", count: 1).first ?? "INS-\(UUID().uuidString.prefix(8))" }
+    private static func newId() -> String { Shop.uids("INS", count: 1).first ?? "INS-" + UUID().uuidString.prefix(8) }
 
     /// Paid rows stay; the unpaid ones are replaced by three monthly payments over what is owed now.
     private func monthly() {

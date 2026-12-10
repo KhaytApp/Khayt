@@ -53,10 +53,11 @@ struct PlanDraftRow: Equatable, Identifiable {
         var amount = 0.0
         switch o["amount"] {
         case .number(let n)?: amount = n
-        case .string(let s)?: amount = Double(s) ?? 0
+        // A stored string amount, as JavaScript reads it (Number(s)), never a typed field.
+        case .string?: let n = JSSemantics.number(o["amount"]); amount = n.isFinite ? n : 0
         default: break
         }
-        self.init(id: text("id") ?? "INS-\(index)", amount: amount, dueDate: text("dueDate") ?? "",
+        self.init(id: text("id") ?? "INS-" + String(index), amount: amount, dueDate: text("dueDate") ?? "",
                   note: text("note") ?? "", paid: o["paid"] == .bool(true), paidAt: text("paidAt"),
                   method: text("method"), recorded: o["recorded"] == .bool(true))
         for (k, x) in o where !Self.fields.contains(k) { rest[k] = x }
