@@ -23,7 +23,7 @@ extension LibraryEditPerfTests {
         lib["linked"] = .array(linked.map { .string($0.standardizedFileURL.path) })
         settings["printLibrary"] = .object(lib)
         root["settings"] = .object(settings)
-        let support = try PerfBook.install(root)
+        let support = try await PerfBook.install(root)
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
         let shop = Shop()
@@ -39,7 +39,7 @@ extension LibraryEditPerfTests {
         }
         await shop.settleLibraryWrites()
         await shop.load(.sample)
-        StoreReader.Build.supportFolderForTests = nil
+        PerfBook.uninstall()
         UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
         try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
     }

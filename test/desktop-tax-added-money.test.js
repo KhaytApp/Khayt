@@ -56,7 +56,7 @@ test('every desktop call site passes the settings (#1718 follow-ups)', () => {
   // The editor's plan save no longer calls collectionTotals (money review,
   // Nov 18): a row is collected by recordRowPayment, which judges what is owed
   // through lib/order-payment.js cashDue with the settings the dialog passes.
-  assert.match(r('payment-plan-dialog.js'), /const ctxOf = \(\) => \(\{ settings, today: localDateStr\(\) \}\);/, 'the plan dialog passes the settings');
+  assert.match(r('payment-plan-dialog.js'), /const ctxOf = \(\) => \(\{ settings, today: localDateStr\(\), orders:/, 'the plan dialog passes the settings');
   assert.equal(r('order-flows.js').includes('KhaytPaymentPlan.collectionTotals({'), false, 'the editor no longer collects');
   assert.match(r('invoicing.js'), /invoiceSummary\(order, _taxProfile\)\.itemsSubtotal/);
 });

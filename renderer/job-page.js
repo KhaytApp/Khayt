@@ -165,6 +165,23 @@
         <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.apply'))}</button>
           <button type="button" class="btn small" data-jp="bnpl-same" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.same_payment'))}</button></div>
       </div>`).join('');
+    // THE CREDIT NOTES ISSUED ON THIS JOB (#3174, Figma 259:351; the Mac's InvoiceBlock): its number,
+    // its day, −amount, and Print again / Send, the note AS ISSUED. A carried note (a split's share)
+    // has no number until its first print or send, which gives it one.
+    const R = global.KhaytInvoiceReversal;
+    const notes = (Array.isArray(o.creditNotes) ? o.creditNotes : []).filter((n) => n && n.id != null);
+    const cnRows = !notes.length || !R ? '' : `<div class="jp-cn-list">${notes.map((n, i) => {
+      const carried = n.carried === true && !(typeof n.number === 'string' && n.number);
+      const own = carried ? '' : R.creditNoteNumber(o, n);
+      // A note from before notes were numbered prints its job's number, so #n tells several apart.
+      const unnumbered = !(typeof n.number === 'string' && n.number);
+      const label = carried ? t('jp.cn_carried') : (unnumbered && notes.length > 1 ? `${own} #${i + 1}` : own);
+      const line = [label, carried ? '' : day(n.issuedAt || n.date) || '', '\u2212 ' + money(o, +n.amount || 0), carried ? t('jp.cn_no_number') : '']
+        .filter(Boolean).join(' · ');
+      return `<div class="jp-cn-row"><span class="jp-cn-line">${escapeHtml(line)}</span>
+        <span class="jp-cn-acts"><button type="button" class="btn ghost small" data-jp="cn-print" data-note="${escapeHtml(String(n.id))}">${escapeHtml(t('jp.cn_print_again'))}</button>
+        <button type="button" class="btn ghost small" data-jp="cn-send" data-note="${escapeHtml(String(n.id))}">${escapeHtml(t('jp.cn_send'))}</button></span></div>`;
+    }).join('')}</div>`;
     return mismatch + bnplHeld + pav + row(t('jp.price'), money(o, +o.price || 0))
       + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
       + carryRow
@@ -177,7 +194,8 @@
       + row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted')
       // A product's labour and packaging, charged once at the order level.
       + (once > 0 ? row(t('jp.labour_once'), money(o, once / fx), 'is-muted') : '')
-      + row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted');
+      + row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted')
+      + cnRows;
   }
 
   const PR = () => global.KhaytPaymentReminder;
@@ -585,6 +603,8 @@
     if (b.dataset.jp === 'ms-refresh') { refreshMilestones(); return; }
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
     if (b.dataset.jp === 'pav-refund') { openRefundAfterVoid(openId); return; }
+    if (b.dataset.jp === 'cn-print') { reprintCreditNote(openId, b.dataset.note).then(() => refreshJobPage()); return; }
+    if (b.dataset.jp === 'cn-send') { sendCreditNote(openId, b.dataset.note).then(() => refreshJobPage()); return; }
     // A fresh job and invoice for the same customer and parts; the voided one is not touched.
     if (b.dataset.jp === 'pav-reinvoice') { openReinvoiceAfterVoid(openId); return; }
     if (b.dataset.jp === 'pav-carry') { openCarryPicker(openId); return; }

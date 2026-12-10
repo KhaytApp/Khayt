@@ -1341,6 +1341,35 @@ function creditNoteDigits() {
   return 2;
 }
 
+/**
+ * AS ISSUED (lib/invoice-reversal.js `issued`): what a credit note's paper says about whom and what, as
+ * things are now. Kept on a new note, so a reprint (the Mac's #2954 "Print again") is that note, not one
+ * re-derived from the job and the customer as they are later; a reprint of an older note without one
+ * passes it as the host's values. Plain text: the lib escapes it when it prints.
+ */
+function creditNoteIssuedNow(order, S, R, linkedClient) {
+  const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
+    ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
+  return {
+    // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
+    // the linked client's name in the shop's language, else the job's own text, else walk-in.
+    // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
+    clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
+      || (order.project || '').trim() || t('inv.walk_in'),
+    clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
+    invoiceNumber: invoiceDocNumber(order) || '',
+    jobRef: jobRef(order) || '',
+    currencySymbol: String(orderCurrencySymbol(order) || ''),
+    titleKey: R.creditNoteTitleKey(order, settings),
+    project: String(order.project || ''),
+    shopName: String(sellerField('biz') || ''),
+    invoiceDate: String(order.date || ''),
+    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+    vatNumber: String(S.vat || '').trim(),
+    shopAddress: String(sellerField('addr') || '').trim(),
+  };
+}
+
 async function generateCreditNote(order, creditAmount, reason) {
   // A credit note reduces the amount DUE (a refund / cancelled charge). It is
   // recorded only in creditNotes[]; paidAmount is left untouched so the credit
@@ -1360,29 +1389,7 @@ async function generateCreditNote(order, creditAmount, reason) {
   const S = InvoiceDocument().issuedSettings(order, settings);
   const taxProfile = KhaytTax.profileFromSettings(S);
   const digits = creditNoteDigits(order);
-  const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
-    ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
-  // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
-  // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
-  // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
-  const issued = {
-    // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
-    // the linked client's name in the shop's language, else the job's own text, else walk-in.
-    // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
-    clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
-      || (order.project || '').trim() || t('inv.walk_in'),
-    clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
-    invoiceNumber: invoiceDocNumber(order) || '',
-    jobRef: jobRef(order) || '',
-    currencySymbol: String(orderCurrencySymbol(order) || ''),
-    titleKey: R.creditNoteTitleKey(order, settings),
-    project: String(order.project || ''),
-    shopName: String(sellerField('biz') || ''),
-    invoiceDate: String(order.date || ''),
-    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
-    vatNumber: String(S.vat || '').trim(),
-    shopAddress: String(sellerField('addr') || '').trim(),
-  };
+  const issued = creditNoteIssuedNow(order, S, R, linkedClient);
   // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), from main's one
   // allocator (#3166 review), and only once the note can be issued, so a refused one uses no number.
   const canIssue = R.creditRoom(order, digits) >= 1 / Math.pow(10, digits);
@@ -1405,10 +1412,27 @@ async function generateCreditNote(order, creditAmount, reason) {
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   saveAll();
   runReversalEffects(order, out.effects);
+  await renderCreditNotePaper(order, out.note, { R, S, taxProfile, digits, issued });
+  // Printed: from here its number may be in the customer's hands, so it is never renumbered
+  // (lib/invoice-reversal.js renumberCreditNote refuses it).
+  out.note.printedAt = new Date().toISOString();
+  saveAll();
+  setTimeout(() => window.print(), 80);
+}
+
+/**
+ * A credit note's paper into the print area (lib/invoice-reversal.js creditNoteHtml + its ZATCA QR).
+ * `issued` is the host's values; a note that kept its own (`note.issued`) prints those.
+ */
+async function renderCreditNotePaper(order, note, { R, S, taxProfile, digits, issued, reprint }) {
+  const kept = note && note.issued && typeof note.issued === 'object' ? note.issued : {};
+  const sellerName = kept.shopName || issued.shopName;
+  // As the paper says it (#3197 review 3): a kept VAT number, empty included, else today's.
+  const { vatNumber } = R.creditNotePaperFacts(note, issued);
   // The ZATCA QR, as the invoice draws its own (lib/invoice-reversal.js creditNoteQr: Phase 1, the
   // note's total and VAT as positive riyals). Refused like the invoice's when a tag cannot be filled.
-  const figures = R.creditNoteFigures(order, out.note, taxProfile, digits);
-  const qr = R.creditNoteQr(order, out.note, { settings: S, sellerName: issued.shopName, vatNumber: issued.vatNumber, figures });
+  const figures = R.creditNoteFigures(order, note, taxProfile, digits);
+  const qr = R.creditNoteQr(order, note, { settings: S, sellerName, vatNumber, figures });
   let qrSvg = '';
   let qrProblem = null;
   if (qr.show && !qr.ok) {
@@ -1419,7 +1443,7 @@ async function generateCreditNote(order, creditAmount, reason) {
     catch (e) { console.error('Credit note QR error:', e); qrProblem = t('inv.qr_failed'); }
   }
   const area = $('#invoice-print-area');
-  const doc = R.creditNoteHtml(order, out.note, {
+  const doc = R.creditNoteHtml(order, note, {
     t, i18n, escapeHtml, formatPrintDate, settings: S,
     // At the job's currency's own digits (a Kuwaiti dinar has three), as the figures were worked out.
     fmtMoney: (n) => R.roundAt(n, digits).toFixed(digits),
@@ -1430,14 +1454,85 @@ async function generateCreditNote(order, creditAmount, reason) {
     vatNumber: issued.vatNumber, shopAddress: issued.shopAddress,
     taxProfile, digits, qr, qrSvg, qrProblem,
     today: localDateStr(),
+    reprint: reprint === true,
   });
   area.innerHTML = doc.html;
-  // Printed: from here its number may be in the customer's hands, so it is never renumbered
-  // (lib/invoice-reversal.js renumberCreditNote refuses it).
-  out.note.printedAt = new Date().toISOString();
-  saveAll();
+}
 
+/**
+ * A credit note the book holds, ready to print or send AS ISSUED (#3174; the Mac's "Print again"). A
+ * CARRIED note (a split's share) has no number until its first print or send: main gives it one, once,
+ * in its write (lib/main/invoice-numbers.js ensureCreditNote), so the shop's one sequence is shared
+ * with the Mac and the phone. → the note, or null (said) when it could not be numbered.
+ */
+async function prepareCreditNotePaper(orderId, noteId) {
+  const order = printLog.find((o) => o && String(o.id) === String(orderId));
+  const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === String(noteId));
+  if (!note) return null;
+  const R = Reversal();
+  const S = InvoiceDocument().issuedSettings(order, settings);
+  const linkedClient = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
+  const taxProfile = KhaytTax.profileFromSettings(S);
+  const issued = creditNoteIssuedNow(order, S, R, linkedClient);
+  // A CARRIED note is numbered AND frozen at its first print or send (#3197 review 2): its date, what
+  // the paper says and its VAT, in main's write with the number, as a new note is stamped at issue.
+  const unnumbered = !(typeof note.number === 'string' && note.number);
+  if (note.carried === true && (unnumbered || !note.issuedAt)) {
+    const now = new Date().toISOString();
+    if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+      try {
+        if (typeof flushSave === 'function') await flushSave();
+        const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id, issued, tax: taxProfile });
+        if (!r || !r.number || r.number === R.creditNoteNumber(order, {})) throw new Error('no_number');
+        // The note as main saved it: the window keeps what is on disk.
+        if (r.note && typeof r.note === 'object') Object.assign(note, r.note);
+        else note.number = r.number;
+      } catch (_) { toast(t('num.alloc_failed'), 'error', 9000); return null; }
+    } else {
+      R.ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear());
+      R.freezeCarriedNote(order, note, { issued, tax: taxProfile, settings, now });
+      saveAll();
+    }
+  }
+  await renderCreditNotePaper(order, note, {
+    R, S, taxProfile, digits: creditNoteDigits(order), issued, reprint: true,
+  });
+  return { order, note };
+}
+
+/** "Print again": the note as issued, on paper. */
+async function reprintCreditNote(orderId, noteId) {
+  const got = await prepareCreditNotePaper(orderId, noteId);
+  if (!got) return;
+  if (!got.note.printedAt) { got.note.printedAt = new Date().toISOString(); saveAll(); }
   setTimeout(() => window.print(), 80);
+}
+
+/** "Send": the note as issued, as a PDF shared with the customer (as the invoice's Share does). */
+async function sendCreditNote(orderId, noteId) {
+  const got = await prepareCreditNotePaper(orderId, noteId);
+  if (!got) return;
+  const { order, note } = got;
+  await new Promise((r) => setTimeout(r, 60));
+  const number = Reversal().creditNoteNumber(order, note);
+  let pdfPath = null;
+  if (window.hubAPI?.exportPDF) {
+    try { pdfPath = await window.hubAPI.exportPDF({ askWhere: false, defaultName: `${number}.pdf` }); }
+    catch (e) { console.error(e); }
+  }
+  if (!pdfPath) { toast(t('inv.pdf_failed'), 'error', 6000); return; }
+  const client = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
+  if (!client?.phone) toast(t('inv.no_phone'), 'info', 3200);
+  // Sent only once the share has OPENED (#3197 review): a share that failed to open sent nothing.
+  let opened = false;
+  if (window.hubAPI?.shareWhatsApp) {
+    try {
+      opened = (await window.hubAPI.shareWhatsApp({ phone: client?.phone || '', message: t('cn.send_message', { number }), pdfPath })) === true;
+    } catch (e) { console.error(e); }
+  }
+  if (!opened) { toast(t('cn.share_failed'), 'error', 6000); return; }
+  // Sent: its number may be in the customer's hands (renumberCreditNote refuses it from here).
+  if (!note.sentAt) { note.sentAt = new Date().toISOString(); saveAll(); }
 }
 
 /* --- extracted 18410-18484 --- */
@@ -1578,6 +1673,8 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     sweepUnnumbered,
     allocateForNewJob,
     ensureNumberOnDisk,
+    reprintCreditNote,
+    sendCreditNote,
     ensureOrderInvoiceNumber,
     invoiceDocNumber,
     nextQuoteSeq,

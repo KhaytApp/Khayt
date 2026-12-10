@@ -216,17 +216,21 @@ function markInstallmentPaid(schedule, index, paidIso) {
  * @param {object[]} orders the print log
  * @returns {{id:string, project:string, scheduled:number, owed:number, over:number}[]}
  */
-function overBilledPlans(orders) {
+function overBilledPlans(orders, ctx) {
   if (!Array.isArray(orders)) return [];
+  // With the shop's settings and customers (money fuzz p2), what is owed is owedNow's answer: tax on
+  // top, a carry from a voided invoice and the job's own currency included. The book is `orders`.
+  const full = ctx && ctx.settings ? Object.assign({}, ctx, { orders }) : null;
   const out = [];
   for (const o of orders) {
     if (!o || typeof o !== 'object' || !Array.isArray(o.instalments) || !o.instalments.length) continue;
+    if (full && planFrozen(o)) continue;   // a voided or cancelled job's plan is not chased at all
     const paid = +o.paidAmount || 0;
     const credited = (o.creditNotes || []).reduce((s, c) => s + (+c.amount || 0), 0);
     const gift = +o.giftCardDiscount || 0;
     // Nothing was paid up front, so the plan cannot have double-counted a deposit.
-    if (paid <= 0 && credited <= 0 && gift <= 0) continue;
-    const owed = round2(Math.max(0, (+o.price || 0) - paid - credited - gift));
+    if (!full && paid <= 0 && credited <= 0 && gift <= 0) continue;
+    const owed = full ? owedNow(o, full) : round2(Math.max(0, (+o.price || 0) - paid - credited - gift));
     const outstandingRows = o.instalments.filter((i) => i && !i.paid);
     const scheduled = round2(outstandingRows.reduce((s, i) => s + (+i.amount || 0), 0));
     // A cent of rounding is not an over-bill.
@@ -599,13 +603,30 @@ function coverRow(order, rowId, ctx) {
   return { ok: true, reason: null };
 }
 
-/** The rows a reminder may chase: unpaid, not covered, due by `now`; oldest first. */
-function dueRows(order, now) {
+/**
+ * The rows a reminder may chase: unpaid, not covered, due by `now`; oldest first.
+ * Never on a voided or cancelled job (planFrozen). With `ctx` (the shop's settings, the book and the
+ * customers: money fuzz p2), only as far as the job still OWES: a job settled another way (a gift card,
+ * a credit note, a carry from a voided invoice) is chased for nothing once owedNow is 0, and for the
+ * rows that cover what is left otherwise (the row that crosses it included). Without ctx, every open
+ * due row, as before (a caller with no book cannot know).
+ */
+function dueRows(order, now, ctx) {
+  if (planFrozen(order)) return [];
   const rows = (Array.isArray(order && order.instalments) ? order.instalments : []).filter(Boolean);
   const states = allocate(order).rows;
   const today = toIsoDay(now) || toIsoDay(new Date());
-  return rows.filter((r, i) => states[i].state === 'open' && r.dueDate && toIsoDay(r.dueDate) <= today)
+  const due = rows.filter((r, i) => states[i].state === 'open' && r.dueDate && toIsoDay(r.dueDate) <= today)
     .sort((a, b) => (toIsoDay(a.dueDate) < toIsoDay(b.dueDate) ? -1 : toIsoDay(a.dueDate) > toIsoDay(b.dueDate) ? 1 : 0));
+  if (!ctx || !ctx.settings) return due;
+  let left = owedNow(order, ctx);
+  const out = [];
+  for (const r of due) {
+    if (left <= 0.005) break;
+    out.push(r);
+    left = round2(left - (Number(r.amount) || 0));
+  }
+  return out;
 }
 
 /**

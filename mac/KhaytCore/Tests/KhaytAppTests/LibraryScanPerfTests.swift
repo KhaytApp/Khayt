@@ -57,7 +57,7 @@ extension LibraryEditPerfTests {
     /// `withPerfBook`, with the drive kept online (as the shop's is) and the
     /// load-time scan left to the test — so what is timed is one whole scan.
     static func withScanBook(_ drive: URL, _ body: (Shop, URL) async throws -> Void) async throws {
-        let support = try PerfBook.install(book(linking: drive))
+        let support = try await PerfBook.install(book(linking: drive))
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
         let shop = Shop()
@@ -72,7 +72,7 @@ extension LibraryEditPerfTests {
         }
         await shop.settleLibraryWrites()
         await shop.load(.sample)
-        StoreReader.Build.supportFolderForTests = nil
+        PerfBook.uninstall()
         UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
         try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
     }

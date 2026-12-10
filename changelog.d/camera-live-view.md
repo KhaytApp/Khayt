@@ -1,0 +1,1 @@
+- Added: Click a printer's camera tile on the Machines page to open a larger live view, with the whole picture, the chamber light switch when the printer has one, and Close. The tile itself now takes the camera's own shape.

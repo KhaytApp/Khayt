@@ -706,34 +706,36 @@ never "there are none". A collection the shop simply does not have comes back as
 not an empty book: a client that accepted `{}` would replace a shop it already had
 with nothing.
 
-**Signed and sealed (since Dec 2026, #3151).** The reference is
-[`lib/lan-store-seal.js`](../lib/lan-store-seal.js), the vectors are
-`test/fixtures/lan-store-seal-vectors.json`, and the Mac's and the iPhone's code is KhaytCore
-`LanStoreSeal`. It applies to this route and to `/api/store/settings`.
+#### Signed and sealed answers (#3151)
 
-- **Signed.** Every answer to a request whose **device signature** verified carries
-  `x-khayt-reply-mac` (the reply MAC, over the bytes on the wire) and `Cache-Control: no-store`.
-  This covers the 200, the 403, the 400 and the 500. A PIN-only or API-token caller is answered as
-  before, unsigned.
-- **Sealed, when asked.** A phone that can open a sealed answer requests `?seal=1`. The request MAC
-  already covers the target, query included, so the flag can't be stripped on the Wi-Fi: removing,
-  changing or reordering it fails the MAC, and the answer is **401 `device-auth`**. The 200 body is
-  then the envelope `{"v":1,"alg":"A256GCM","nonce":b64(12),"ct":b64(ciphertext‖tag)}` under
-  HKDF-SHA256(device key, empty salt, `khayt-seal-v1`), bound to the method, the raw target, the
-  request nonce and the status. `x-khayt-sealed: 1` is only a hint, covered by no MAC. Refusals are
-  signed, never sealed.
-- **When to ask.** A Mac from before this ignores `seal=1` and answers plain and unsigned. So a phone
-  asks only once the **signed** `GET /api/devices/self` lists `"store-seal"` in `can`; it's sent to
-  any role holding `book:read`. Once a phone has seen it from a Mac, it keeps asking: a later list
-  without it is a downgrade, not a reason to stop. An mDNS TXT key would be unsigned, so it's not used
-  for this.
-- **The flag, raw.** The server takes every query parameter named exactly `seal` and compares its raw
-  value, with no decoding:
-  - none, or exactly one `seal=0`: plain;
-  - exactly one `seal=1`: sealed;
-  - anything else is **400 `{"reason":"bad-seal"}`**, with no book. That covers two `seal`s, `seal=`,
-    a bare `seal`, `seal=true` and `seal=%31`, and any `seal` from a caller with no device signature.
-- **`device-clock` is signed.** The 401 that carries the server's `now` is signed under the phone's
+A phone that can open a sealed answer asks **`GET /api/store?seal=1`** (and
+`/api/store/settings?seal=1`). The request MAC already covers the target,
+query included, so the flag cannot be removed on the network without the request
+failing (`401 device-auth`). The server verifies the raw target as it arrived,
+then reads `seal`:
+
+* no `seal`, or exactly `seal=0`: the book in the clear, signed (`x-khayt-reply-mac`);
+* exactly one `seal=1`: the book **sealed** and signed;
+* `seal` twice, any other value, or on a request with no device signature: `400 bad-seal`, no book.
+
+The sealed body is the connector envelope `{"v":1,"alg":"A256GCM","nonce","ct"}`:
+AES-256-GCM under `HKDF-SHA256(device key, empty salt, "khayt-seal-v1")`, with the
+AAD `"khayt-seal-v1\n" + METHOD + "\n" + target + "\n" + request nonce + "\n" + status`,
+so an old sealed book cannot answer a new request. The reply MAC is over the
+envelope bytes. A phone that asked refuses anything else, and never retries without `seal=1` (no fallback). The rule and its
+vectors: `lib/lan-store-seal.js`, `test/fixtures/lan-store-seal-vectors.json`
+(the Mac and the iPhone implement it in CryptoKit). Base64 is standard and padded; nothing else is read.
+
+On the Mac (the server, since #3151's Mac half):
+
+* **Every answer to a verified device is signed:** the 200, the 400, the 403 and the 500 all carry
+  `x-khayt-reply-mac` and `Cache-Control: no-store`. A refusal is signed, never sealed. A PIN-only or
+  API-token caller is answered as before, unsigned.
+* **When a phone asks.** A Mac from before this ignores `seal=1` and answers plain and unsigned. So a
+  phone asks only once the **signed** `GET /api/devices/self` lists `"store-seal"` in `can`, which is
+  sent to any role holding `book:read`. Having seen it once from a Mac, the phone keeps asking: a later
+  list without it is a downgrade, not a reason to stop. An mDNS TXT key is unsigned, so it isn't used.
+* **`device-clock` is signed.** The 401 that carries the server's `now` is signed under the phone's
   key. The request MAC is checked before the clock, so a request that couldn't prove its key gets
   `device-auth`, unsigned, and nothing on the Wi-Fi can set a phone's clock.
 

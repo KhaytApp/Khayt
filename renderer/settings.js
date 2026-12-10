@@ -2330,7 +2330,8 @@ function reportResurrectedRecords() {
  */
 function reportLegacyMoneyState() {
   const plans = (typeof KhaytPaymentPlan !== 'undefined' && KhaytPaymentPlan.overBilledPlans)
-    ? KhaytPaymentPlan.overBilledPlans(typeof printLog !== 'undefined' ? printLog : [])
+    // With the shop's settings and customers (money fuzz p2): tax on top and carries counted.
+    ? KhaytPaymentPlan.overBilledPlans(typeof printLog !== 'undefined' ? printLog : [], { settings, clients: typeof clients !== 'undefined' ? clients : [] })
     : [];
   const over = (typeof clientsOverRedeemed === 'function') ? clientsOverRedeemed() : [];
   if (!plans.length && !over.length) return;

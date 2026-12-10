@@ -641,6 +641,9 @@ final class Shop {
     #endif
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
+    /// The last duplicates merge, for its Undo (`Shop+LibraryDedupe`): what
+    /// the rule changed and where each deleted copy's folder went in the Trash.
+    var lastLibraryMerge: LibraryMerge?
     /// What deleting the models in the open question would do — what stays
     /// online, what goes for good (`LibraryDelete`). Nil while it is worked out.
     var deletePlan: LibraryDeletePlan?
@@ -1159,7 +1162,11 @@ final class Shop {
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
         let sourceChanged = source != next
-        if sourceChanged { lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem() }
+        if sourceChanged {
+            lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem()
+            // A merge's Undo belongs to its book (#2952 review).
+            lastLibraryMerge = nil
+        }
         source = next
         problem = nil
         skipped = []
@@ -3418,6 +3425,12 @@ final class Shop {
     /// The last cloud call was refused with 401: the shop must sign in again.
     /// Set by `sendToCloud`, cleared by a sync that goes through or a sign-in.
     var cloudNeedsSignIn = false
+    /// The shop waits to be deleted from Khayt Cloud (a 423 shop-deleting): pushes are paused and
+    /// edits stay here (`CloudShopDeletionRule`). The window says "read-only" instead of an error.
+    var cloudShopReadOnly = false
+    /// A 401 past the remembered deletion date, and the deletion check refused too: the shop seems to
+    /// have been deleted. Syncing stops; the book stays. Sign in again stays the first choice.
+    var cloudShopSeemsDeleted = false
     #if DEBUG
     /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
     /// refused sign-in can be driven without a network. Not in a release build.

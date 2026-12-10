@@ -51,6 +51,13 @@ struct OrderDetailPage: View {
     /// Record refund… (Figma 403:3 · D).
     @State private var owedBack: Double = 0
     @State private var recordingRefund = false
+    /// The job's payment plan on the S1 rule (Figma 408:3 · A, B): its line on
+    /// the Money card, and the plan sheet.
+    @State private var plan: PlanSheetState?
+    @State private var planning = false
+    #if DEBUG
+    static var planShown = false
+    #endif
     #if DEBUG
     static var priceCutShown = false
     #endif
@@ -248,6 +255,12 @@ struct OrderDetailPage: View {
                 }
             }
         }
+        .sheet(isPresented: $planning) {
+            PaymentPlanSheet(orderId: order.id) {
+                await loadPayment()
+                await onChanged()
+            }
+        }
         .sheet(isPresented: $recordingRefund) {
             if let payment, owedBack > 0 {
                 RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, refundOnly: owedBack) {
@@ -386,6 +399,8 @@ struct OrderDetailPage: View {
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
                          owedBack: owedBack,
                          onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
+                         plan: plan,
+                         onPlan: offersPlan ? { planning = true } : nil,
                          reversal: reversal,
                          onCredit: { creditPaper = CreditPaperSubject(noteId: $0) })
                 .id("money")
@@ -533,6 +548,9 @@ struct OrderDetailPage: View {
             Button { recordingPayment = true } label: { Label(L10n.tr("pay.modal_title"), systemImage: "banknote") }
                 .disabled(!api.canWrite)
         }
+        if offersPlan {
+            Button { planning = true } label: { Label(L10n.tr("plan.menu"), systemImage: "calendar.badge.clock") }
+        }
         if canShip, stepCodes.isDisjoint(with: ["hand_over", "ship"]) {
             Button { shipping = true } label: { Label(L10n.tr("ship.open"), systemImage: "shippingbox") }
                 .disabled(!api.canWrite)
@@ -635,9 +653,25 @@ struct OrderDetailPage: View {
         editing = await api.editState(orderId: order.id)
     }
 
+    /// Payment plan… (Figma 408:3 · A): the owner's phone, with the book, on
+    /// a job whose plan may change (lib `planFrozen`: not voided or cancelled)
+    /// and that is not a quote, as the desktop's Money card offers it.
+    private var offersPlan: Bool {
+        api.mayWriteBook && api.holdsBook && api.canWrite && !isQuote && !isCancelled && reversal?.voided != true
+            && payment != nil
+    }
+
     private func loadPayment() async {
         currency = await api.orderCurrency(orderId: order.id)
         payment = await api.paymentState(orderId: order.id)
+        plan = await api.planLine(orderId: order.id)
+        #if DEBUG
+        // `-KhaytPlan sheet` with `-KhaytOpen order:<id>`: Figma 408:3 · B, for screenshots.
+        if UserDefaults.standard.string(forKey: "KhaytPlan") == "sheet", !Self.planShown, payment != nil {
+            Self.planShown = true
+            planning = true
+        }
+        #endif
         owedBack = await api.owedBack(orderId: order.id)
         margin = await api.jobMargin(orderId: order.id)
         reversal = await api.reversalState(orderId: order.id)
@@ -1249,6 +1283,10 @@ struct JobMoneyCard: View {
     /// way to record its refund on the owner's phone.
     var owedBack: Double = 0
     var onRefund: (() -> Void)? = nil
+    /// The job's payment plan (Figma 408:3 · A): "1 of 3 paid · next …", and
+    /// the plan sheet when this phone may change it.
+    var plan: PlanSheetState? = nil
+    var onPlan: (() -> Void)? = nil
     /// The invoice's void and credit notes, from the book.
     var reversal: InvoiceReversalState? = nil
     /// Open a credit note's paper.
@@ -1303,6 +1341,7 @@ struct JobMoneyCard: View {
                         Text(payment.shown(owedBack, currency)).fontWeight(.semibold).foregroundStyle(KhaytDesign.ink)
                     }
                 }
+                if let plan { planLine(plan) }
                 markupLine
                 if let onRefund {
                     Divider().overlay(KhaytDesign.hairline)
@@ -1365,6 +1404,37 @@ struct JobMoneyCard: View {
                 .disabled(onCredit == nil)
             }
         }
+    }
+
+    /// "Payment plan · 1 of 3 paid · next 373.33 SAR on 18 Jan" (Figma 408:3 ·
+    /// A), the next date in red once it has passed; opens the plan sheet.
+    @ViewBuilder
+    private func planLine(_ plan: PlanSheetState) -> some View {
+        let next = plan.next
+        let late = next.map { !$0.dueDate.isEmpty && $0.dueDate < BookWriter.localDay(Date()) } ?? false
+        let values = ["paid": "\(plan.paidCount)", "total": "\(plan.rows.count)",
+                      "amount": Money.text(next?.amount ?? 0, plan.currency),
+                      "date": DueDateParser.display(next?.dueDate) ?? "—"]
+        let sub = PaymentPlanSheet.fill(next == nil ? "plan.line_done" : "plan.line", values)
+        Divider().overlay(KhaytDesign.hairline)
+        Button { onPlan?() } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.tr("ppd.title")).font(.khayt(15, relativeTo: .body)).foregroundStyle(KhaytDesign.ink)
+                    Text(sub).font(.khayt(12.5, relativeTo: .caption))
+                        .foregroundStyle(late ? KhaytDesign.late : KhaytDesign.note)
+                }
+                Spacer(minLength: 8)
+                if onPlan != nil {
+                    Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(KhaytDesign.note)
+                }
+            }
+            .padding(.horizontal, 14).frame(minHeight: 54)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(onPlan == nil)
     }
 
     /// "38%", or "—" where the rule cannot say (a typed price, no parts).

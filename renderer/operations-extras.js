@@ -473,8 +473,11 @@ function applyGiftCard(orderId, code) {
   // left out. A 500 order carrying a 300 credit note read 500, so redeeming
   // spent 300 of the customer's balance on money they did not owe. The card is
   // theirs; over-spending it is not a rounding difference.
+  // With the shop's settings, the book and the customers (money fuzz g1): the card is the shop's money
+  // and the debt is in the job's currency, which only these can say.
   const done = KhaytGiftCard.redeem(gc, order, {
     today: localDateStr(), now: new Date().toISOString(),
+    settings, orders: printLog, clients: typeof clients !== 'undefined' ? clients : [],
   });
   if (!done.ok) {
     const said = {
@@ -482,6 +485,7 @@ function applyGiftCard(orderId, code) {
       giftCardExpired: 'Gift card is expired',
       orderFullyCovered: 'Order is already fully covered',
       giftCardNoMoneyRule: 'Khayt cannot work out what this order owes right now.',
+      giftCardNoRate: 'This job is in another currency with no exchange rate. Set the rate first.',
     };
     const key = done.reason === 'orderFullyCovered' ? 'pay.order_fully_covered' : done.reason;
     toast(t(key) || said[done.reason] || done.reason,
@@ -494,7 +498,9 @@ function applyGiftCard(orderId, code) {
   Object.assign(gc, done.card);
   Object.assign(order, done.order);
   saveAll();
-  toast(t('giftCardAppliedAmount', { amt: fmtPrice(done.amount) }) || `Gift card applied! ${fmtPrice(done.amount)} deducted.`, 'success');
+  // What left the card, in the shop's money (the card's own).
+  const spent = typeof done.cardAmount === 'number' ? done.cardAmount : done.amount;
+  toast(t('giftCardAppliedAmount', { amt: fmtPrice(spent) }) || `Gift card applied! ${fmtPrice(spent)} deducted.`, 'success');
   return true;
 }
 

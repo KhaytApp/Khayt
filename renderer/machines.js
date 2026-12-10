@@ -1008,7 +1008,7 @@ function renderMachines() {
         ${nozzleHtml}
         ${specsHtml}
         ${(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m)) ? `
-        <div class="mach-cam" data-cam="${escapeHtml(m.id)}" style="margin-top:8px;position:relative;width:160px;height:120px;background:var(--bg-elev);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+        <div class="mach-cam" data-cam="${escapeHtml(m.id)}" role="button" tabindex="0" title="${escapeHtml(t('cam.open_live'))}" aria-label="${escapeHtml(t('cam.open_live'))}" style="margin-top:8px;position:relative;width:160px;height:90px;background:var(--bg-elev);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;">
           <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('cam.loading') || 'Camera…')}</span>
         </div>` : ''}
         ${(!retired && camLookable(m)) ? `<div class="mach-cam-found" data-cam-found="${escapeHtml(m.id)}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
@@ -1037,20 +1037,70 @@ function renderMachines() {
  * Fill any camera tiles on the machine cards with a fresh snapshot. Best-effort and
  * silent: a printer that is off or has no camera simply shows a placeholder.
  */
+// The camera tile's cap (the card's grid): 160 wide, at most 160 high.
+const CAM_TILE_MAX = { w: 160, h: 160 };
+// Each camera's last frame size, so a redraw (and the live view) start in its own shape.
+const _camFrame = new Map();
+
+/**
+ * Size a camera box and its picture by lib/webcam.js fitBox (Mac page 46): the frame's own shape,
+ * swapped for a quarter turn, 16:9 before the first frame; fit, never fill. The picture is laid out
+ * at its pre-rotation size, so once turned it fills the box.
+ */
+function sizeCameraBox(box, img, m, max) {
+  const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
+  if (!W || typeof W.fitBox !== 'function' || !box) return;
+  const f = W.fitBox(_camFrame.get(m.id) || null, m.webcam && m.webcam.rotate, max);
+  box.style.width = f.w + 'px';
+  box.style.height = f.h + 'px';
+  if (img) { img.style.width = f.imgW + 'px'; img.style.height = f.imgH + 'px'; }
+}
+
+/** Learn a camera's frame size from its first picture, then size its box to it. */
+function watchCameraFrame(box, img, m, max) {
+  if (!img) return;
+  const learn = () => {
+    if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) return;
+    _camFrame.set(m.id, { w: img.naturalWidth, h: img.naturalHeight });
+    sizeCameraBox(box, img, m, max);
+  };
+  img.addEventListener('load', learn);
+  // An MJPEG stream may not fire load on its first frame: look once it has had time to arrive.
+  setTimeout(learn, 1500);
+}
+
+/** A camera tile opens the larger live view, by click or by Enter/Space. Wired once per element. */
+function wireCameraTile(el, m) {
+  if (el.dataset.camWired) return;
+  el.dataset.camWired = '1';
+  el.addEventListener('click', () => openCameraLive(m.id));
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCameraLive(m.id); }
+  });
+}
+
 async function refreshMachineCameras() {
   const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
   if (!W || !window.hubAPI?.webcamSnapshot) return;
   for (const el of document.querySelectorAll('[data-cam]')) {
     const m = machines.find(x => x.id === el.dataset.cam);
     if (!m) continue;
+    wireCameraTile(el, m);
     try {
       const tf = W.renderTransform(m.webcam);
-      const style = `width:100%;height:100%;object-fit:cover;${tf ? `transform:${tf};` : ''}`;
+      // THE WHOLE FRAME, never cropped (Turki, Dec 9): the tile takes the frame's own shape within
+      // the card's cap, and the picture is fit (`contain`), never filled, so a wide camera's bed (the
+      // U1's) keeps its top and bottom (lib/webcam.js fitBox; the Mac's page 46).
+      const style = `flex:none;object-fit:contain;${tf ? `transform:${tf};` : ''}`;
+      sizeCameraBox(el, null, m, CAM_TILE_MAX);
       // A stream-only camera has no still to proxy — point the <img> straight at the
       // MJPEG stream, which browsers render natively. (The proxy deliberately refuses
       // to buffer a stream; see snapshotUrlFor.)
       if (!W.snapshotUrlFor(m) && m.webcam.streamUrl) {
         el.innerHTML = `<img src="${escapeHtml(m.webcam.streamUrl)}" alt="" style="${style}">`;
+        const img = el.querySelector('img');
+        sizeCameraBox(el, img, m, CAM_TILE_MAX);
+        watchCameraFrame(el, img, m, CAM_TILE_MAX);
         continue;
       }
       const r = await window.hubAPI.webcamSnapshot({ machineId: m.id });
@@ -1070,6 +1120,9 @@ async function refreshMachineCameras() {
          * so the crafted value resolves to '' instead. */
         const src = safeImageSrc(r.dataUrl);
         el.innerHTML = src ? `<img src="${src}" alt="" style="${style}">` : '';
+        const img = el.querySelector('img');
+        sizeCameraBox(el, img, m, CAM_TILE_MAX);
+        watchCameraFrame(el, img, m, CAM_TILE_MAX);
       } else {
         // "Camera offline" was shown for every failure, including the one that
         // means the opposite: the printer answered promptly, about a camera it
@@ -1084,12 +1137,111 @@ async function refreshMachineCameras() {
     } catch (e) {
       // Still must not break the machines view — but the tile was left reading "Camera…"
       // forever on a throw, while the !ok path correctly shows "Camera offline".
-      console.error('webcamSnapshot failed:', e);
+      // Never the camera's address (#3201 review): the error's name only.
+      console.error('webcamSnapshot failed:', e && e.name ? e.name : 'error');
       try {
         el.innerHTML = `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('cam.offline') || 'Camera offline')}</span>`;
       } catch (_) { /* element gone — nothing to show */ }
     }
   }
+}
+
+/**
+ * THE LARGER LIVE VIEW (desktop page 268:151, the Mac's 363:261): the printer's name, the picture fit
+ * at up to 720×480 (and inside the window), the chamber Light inside the picture when the printer has
+ * one, and Close. A stream-only camera plays its MJPEG stream; otherwise the snapshot is asked again
+ * each second while the dialog is open. Close, Esc or the backdrop end it: the timer stops, the
+ * stream's connection is dropped (src cleared), and nothing keeps asking. The camera's address is
+ * never logged.
+ */
+const CAM_LIVE_MAX = { w: 720, h: 480 };
+const CAM_LIVE_EVERY_MS = 1000;
+function openCameraLive(machineId) {
+  const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
+  const m = (typeof machines !== 'undefined' ? machines : []).find((x) => x.id === machineId);
+  if (!W || !m || !W.hasCamera(m)) return;
+  const old = document.getElementById('camLiveOverlay');
+  if (old && typeof old._close === 'function') old._close();
+  const max = {
+    w: Math.max(160, Math.min(CAM_LIVE_MAX.w, (window.innerWidth || CAM_LIVE_MAX.w) - 80)),
+    h: Math.max(90, Math.min(CAM_LIVE_MAX.h, (window.innerHeight || CAM_LIVE_MAX.h) - 200)),
+  };
+  const lightCap = machineCapability(m, 'chamber-light');
+  const hasLight = _capShown(lightCap) && !!window.hubAPI?.printerControl;
+  const lightOn = () => _switchSent.get(m.id + '|chamber-light') === true;
+  const overlay = document.createElement('div');
+  overlay.id = 'camLiveOverlay';
+  overlay.className = 'modal-backdrop confirm-modal-overlay';
+  overlay.style.zIndex = '10040';
+  overlay.innerHTML = `<div class="modal modal-form cam-live" role="dialog" aria-modal="true" aria-labelledby="camLiveTitle">
+      <div class="modal-header"><h3 id="camLiveTitle">${escapeHtml(`${m.name || ''} · ${t('cam.live')}`)}</h3></div>
+      <div class="modal-body">
+        <div class="cam-live-frame">
+          <img alt="" class="cam-live-img">
+          <span class="cam-live-msg" hidden></span>
+          ${hasLight ? `<button type="button" class="cam-live-light" aria-pressed="${lightOn() ? 'true' : 'false'}">${escapeHtml(t('mach.chamber_light'))}</button>` : ''}
+        </div>
+      </div>
+      <div class="modal-footer"><span style="flex:1"></span><button type="button" class="btn" data-cam-live="close">${escapeHtml(t('common.close'))}</button></div>
+    </div>`;
+  (document.getElementById('modalMount') || document.body).appendChild(overlay);
+  const box = overlay.querySelector('.cam-live-frame');
+  const img = overlay.querySelector('.cam-live-img');
+  const msg = overlay.querySelector('.cam-live-msg');
+  const tf = W.renderTransform(m.webcam);
+  if (tf) img.style.transform = tf;
+  sizeCameraBox(box, img, m, max);
+  watchCameraFrame(box, img, m, max);
+
+  let closed = false;
+  let timer = null;
+  const say = (text) => { msg.textContent = text || ''; msg.hidden = !text; };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (timer) { clearTimeout(timer); timer = null; }
+    // Dropping the source ends an MJPEG stream's connection; nothing is asked after this.
+    img.removeAttribute('src');
+    document.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+  };
+  overlay._close = close;
+  const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay || (e.target.closest && e.target.closest('[data-cam-live="close"]'))) close();
+  });
+  const light = overlay.querySelector('.cam-live-light');
+  if (light) {
+    light.addEventListener('click', async () => {
+      const want = !lightOn();
+      const ok = await printerSwitch(m.id, 'chamber-light', want);
+      if (ok && !closed) light.setAttribute('aria-pressed', want ? 'true' : 'false');
+    });
+  }
+
+  if (!W.snapshotUrlFor(m) && m.webcam.streamUrl) {
+    img.src = m.webcam.streamUrl;   // a property, never markup: no escaping to get wrong
+    img.addEventListener('error', () => { if (!closed) say(t('cam.offline') || 'Camera offline'); });
+    return;
+  }
+  const tick = async () => {
+    if (closed) return;
+    try {
+      const r = await window.hubAPI.webcamSnapshot({ machineId: m.id });
+      if (closed) return;
+      const src = r && r.ok && r.dataUrl ? safeImageSrc(r.dataUrl) : '';
+      if (src) { img.src = src; say(''); }
+      else say(r && r.error === 'no_frame_yet' ? (t('cam.no_frame') || 'No picture yet') : (t('cam.offline') || 'Camera offline'));
+    } catch (e) {
+      if (closed) return;
+      // Never the camera's address: the error's name only.
+      console.error('camera live view failed:', e && e.name ? e.name : 'error');
+      say(t('cam.offline') || 'Camera offline');
+    }
+    if (!closed) timer = setTimeout(tick, CAM_LIVE_EVERY_MS);
+  };
+  tick();
 }
 
 function renderMachineDropdown() {
@@ -2843,6 +2995,7 @@ function machineWearRate(m) {
     renderMachineHeads,
     openHeadLink,
     printerSwitch,
+    openCameraLive,
     // What a U1's heads' tags said, set as hub:printer-spool-tags would (tests).
     setHeadTags: (id, heads, uids) => { _headTags.set(String(id), { at: Date.now(), heads: Array.isArray(heads) ? heads : [], uids: Array.isArray(uids) ? uids : [] }); },
     updateMachinesLiveStatus,
