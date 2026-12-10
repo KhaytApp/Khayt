@@ -273,11 +273,14 @@ extension BookWriter {
         if !reaches.isEmpty { throw Refusal.paymentWouldReach(reaches.map(\.channel)) }
         let plan = try await saved(rows, c, engine: engine)
         let total: Double
+        let taken: Double
         switch PaymentPlanRules.rowPayment(plan, rowId: .string(rowId), owedNow: c.owedNow) {
         case .refused(let code):
             throw PlanRefused(code: code, sentence: await planWords(code, over: nil, c, engine: engine))
-        case .pay(_, let t):
+        case .pay(let pay, let t):
             total = t
+            // What the row will hold (#3233 review): asked of the plan before the payment moves it.
+            taken = PaymentPlanRules.taken(plan, rowId: .string(rowId), pay: pay)
         }
         // As lib's recordRowPayment calls it: the dialog's ctx, no cap refusal
         // of its own (the row's figure is already capped at what is owed).
@@ -292,7 +295,7 @@ extension BookWriter {
                                                                          settings: c.settings, clients: c.clients))
         }
         guard case .object(var after) = done.order else { throw Refusal.noSuchOrder }
-        PaymentPlanRules.stamp(&after, rowId: .string(rowId), method: method, paidAt: paidAt)
+        PaymentPlanRules.stamp(&after, rowId: .string(rowId), method: method, paidAt: paidAt, taken: taken)
         // EVERY field the payment and the plan changed: the plan, its base, the
         // payment, its status and its payment log row.
         try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book)

@@ -99,8 +99,10 @@ final class PlanChaseTests: XCTestCase {
                     switch PaymentPlanRules.rowPayment(collected, rowId: .string(row), owedNow: collectOwed ?? 0) {
                     case .refused(let code): reason = code
                     case .pay(let pay, let total):
+                        // What the row holds, read before the payment, as recordPlanRow does.
+                        let taken = PaymentPlanRules.taken(collected, rowId: .string(row), pay: pay)
                         collected["paidAmount"] = .number(total)
-                        PaymentPlanRules.stamp(&collected, rowId: .string(row), method: "cash", paidAt: today)
+                        PaymentPlanRules.stamp(&collected, rowId: .string(row), method: "cash", paidAt: today, taken: taken)
                         collectOwed = PaymentPlanRules.round2(max(0, (collectOwed ?? 0) - pay))
                     }
                     XCTAssertEqual(reason, str(said["reason"]), "\(name): \(row) refused for")

@@ -176,7 +176,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.34
       }
      }
     },
@@ -201,7 +202,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     },
@@ -226,7 +228,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     }
@@ -404,7 +407,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -603,7 +607,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     },
@@ -628,7 +633,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     }
@@ -762,7 +768,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     }
@@ -1107,7 +1114,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 1120
       }
      }
     }
@@ -1269,7 +1277,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     }
@@ -1310,7 +1319,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     }
@@ -1506,7 +1516,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 373.34
       }
      },
      "record": {
@@ -1537,7 +1548,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     },
@@ -1562,7 +1574,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     }
@@ -1581,7 +1594,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 373.34
       }
      },
      "record": {
@@ -1612,7 +1626,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     },
@@ -1637,7 +1652,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     }
@@ -1871,7 +1887,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.34
       }
      }
     },
@@ -1896,7 +1913,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     },
@@ -1921,7 +1939,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     }
@@ -1948,7 +1967,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.34
       }
      }
     },
@@ -1973,7 +1993,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     },
@@ -1998,7 +2019,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.33
       }
      }
     }
@@ -2155,7 +2177,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     },
@@ -2180,7 +2203,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     }
@@ -2382,7 +2406,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 820
       }
      }
     }
@@ -2423,7 +2448,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 820
       }
      }
     }
@@ -2696,7 +2722,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -2900,7 +2927,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -2917,7 +2945,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -2940,7 +2969,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -2973,7 +3003,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -2990,7 +3021,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -3013,7 +3045,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -3410,7 +3443,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -3849,7 +3883,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 560
       }
      }
     },
@@ -3874,7 +3909,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 560
       }
      }
     }
@@ -3901,7 +3937,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 560
       }
      }
     },
@@ -3926,7 +3963,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 560
       }
      }
     }
@@ -4198,7 +4236,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -4221,7 +4260,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -4246,7 +4286,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -4269,7 +4310,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -5490,7 +5532,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -5517,7 +5560,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -5556,7 +5600,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -5925,7 +5970,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 166.66
       }
      }
     },
@@ -6295,7 +6341,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 90
       }
      }
     },
@@ -6320,7 +6367,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 90
       }
      }
     },
@@ -6345,7 +6393,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 90
       }
      }
     }
@@ -6592,7 +6641,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     }
@@ -6910,7 +6960,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -6933,7 +6984,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 250
       }
      },
      "record": {
@@ -6986,7 +7038,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -7009,7 +7062,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 250
       }
      },
      "record": {
@@ -8558,7 +8612,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -8659,7 +8714,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 262.46
       }
      }
     }
@@ -9710,7 +9766,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 750
       }
      }
     },
@@ -9735,7 +9792,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -10600,7 +10658,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -11273,7 +11332,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -11304,7 +11364,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 333.33
       }
      }
     }
@@ -11323,7 +11384,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -11354,7 +11416,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 333.33
       }
      }
     }
@@ -11654,7 +11717,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -11677,7 +11741,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -11730,7 +11795,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -11753,7 +11819,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -12055,7 +12122,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 69.99
       }
      }
     }
@@ -12331,7 +12399,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -12370,7 +12439,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 44.32
       }
      }
     }
@@ -12411,7 +12481,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -12965,7 +13036,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 69.99
       }
      }
     },
@@ -12990,7 +13062,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 19.99
       }
      }
     },
@@ -13015,7 +13088,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 19.99
       }
      }
     }
@@ -14106,7 +14180,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -14742,7 +14817,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 750
       }
      }
     },
@@ -14767,7 +14843,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 179.88
       }
      }
     }
@@ -14794,7 +14871,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 750
       }
      }
     }
@@ -15440,7 +15518,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 50
       }
      }
     },
@@ -15465,7 +15544,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 90
       }
      }
     },
@@ -15490,7 +15570,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 90
       }
      }
     }
@@ -15640,7 +15721,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 66.66
       }
      }
     },
@@ -16078,7 +16160,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 333.33
       }
      }
     },
@@ -16103,7 +16186,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     }
@@ -16656,7 +16740,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 373.78
       }
      }
     },
@@ -16695,7 +16780,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     }
@@ -17675,7 +17761,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -17870,7 +17957,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 49.69
       }
      },
      "record": {
@@ -18096,7 +18184,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -18121,7 +18210,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -18146,7 +18236,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 1060.25
       }
      }
     }
@@ -18173,7 +18264,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -18198,7 +18290,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -18223,7 +18316,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 1060.25
       }
      }
     }
@@ -18423,7 +18517,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     },
@@ -18448,7 +18543,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -18658,7 +18754,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -18882,7 +18979,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     },
@@ -18907,7 +19005,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -19470,7 +19569,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     },
@@ -19511,7 +19611,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     },
@@ -19689,7 +19790,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 450
       }
      }
     },
@@ -20114,7 +20216,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 244.99
       }
      }
     }
@@ -20421,7 +20524,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -20444,7 +20548,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -20692,7 +20797,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 267.11
       }
      }
     }
@@ -20845,7 +20951,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -21123,7 +21230,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -21146,7 +21254,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 175
       }
      },
      "record": {
@@ -21916,7 +22025,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -21953,7 +22063,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -22991,7 +23102,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     }
@@ -23018,7 +23130,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     }
@@ -23601,7 +23714,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -23640,7 +23754,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -24193,7 +24308,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -25480,7 +25596,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 50
       }
      },
      "record": {
@@ -25765,7 +25882,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     },
@@ -25804,7 +25922,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     },
@@ -25845,7 +25964,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     },
@@ -25884,7 +26004,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     },
@@ -26071,7 +26192,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -26112,7 +26234,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -26238,7 +26361,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -26265,7 +26389,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -26712,7 +26837,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 328.59
       }
      }
     }
@@ -27551,7 +27677,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -27950,7 +28077,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     },
@@ -27975,7 +28103,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     }
@@ -28002,7 +28131,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     },
@@ -28027,7 +28157,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     }
@@ -28940,7 +29071,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -29158,7 +29290,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -29183,7 +29316,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     },
@@ -29208,7 +29342,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     },
@@ -29233,7 +29368,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 175
       }
      }
     }
@@ -29514,7 +29650,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -29539,7 +29676,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 750
       }
      }
     },
@@ -29703,7 +29841,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -29734,7 +29873,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     }
@@ -29753,7 +29893,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -29784,7 +29925,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     }
@@ -30242,7 +30384,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 50
       }
      },
      "record": {
@@ -30279,7 +30422,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -30511,7 +30655,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -30536,7 +30681,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -30561,7 +30707,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 175
       }
      }
     }
@@ -30588,7 +30735,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -30613,7 +30761,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -30638,7 +30787,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 175
       }
      }
     },
@@ -30663,7 +30813,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     }
@@ -31241,7 +31392,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 706.83
       }
      }
     },
@@ -31828,7 +31980,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     },
@@ -32307,7 +32460,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -32545,7 +32699,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 416.67
       }
      }
     },
@@ -32570,7 +32725,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     },
@@ -32973,7 +33129,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -33042,7 +33199,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -33516,7 +33674,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 49.99
       }
      }
     }
@@ -33620,7 +33779,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 150.62
       }
      },
      "record": {
@@ -33645,7 +33805,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 250
       }
      },
      "record": {
@@ -34911,7 +35072,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -36396,7 +36558,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 70
       }
      }
     },
@@ -36421,7 +36584,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -36615,7 +36779,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     }
@@ -37022,7 +37187,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 0.01
       }
      }
     },
@@ -37047,7 +37213,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     }
@@ -37249,7 +37416,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 100
       }
      },
      "record": {
@@ -37294,7 +37462,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 1060.25
       }
      }
     },
@@ -37319,7 +37488,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 1060.25
       }
      }
     }
@@ -37956,7 +38126,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 0.01
       }
      },
      "record": {
@@ -38240,7 +38411,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 706.83
       }
      }
     },
@@ -38279,7 +38451,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 1060.25
       }
      }
     }
@@ -38812,7 +38985,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     },
@@ -38851,7 +39025,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 750
       }
      }
     },
@@ -38876,7 +39051,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -39155,7 +39331,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     },
@@ -39196,7 +39373,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 250
       }
      }
     },
@@ -39619,7 +39797,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 50
       }
      }
     },
@@ -39644,7 +39823,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 89.99
       }
      }
     }
@@ -40901,7 +41081,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 245
       }
      }
     },
@@ -40926,7 +41107,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 116.67
       }
      }
     }
@@ -41575,7 +41757,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -41642,7 +41825,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 33.33
       }
      },
      "record": {
@@ -41792,7 +41976,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -41817,7 +42002,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 50
       }
      }
     }
@@ -41995,7 +42181,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 500
       }
      }
     }
@@ -42750,7 +42937,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 1060.25
       }
      }
     }
@@ -43125,7 +43313,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -43150,7 +43339,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 231.81
       }
      }
     },
@@ -43175,7 +43365,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -43216,7 +43407,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -43241,7 +43433,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -43266,7 +43459,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     },
@@ -43599,7 +43793,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 750
       }
      }
     }
@@ -43843,7 +44038,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "covered": true
+       "covered": true,
+       "taken": 250
       }
      },
      "record": {
@@ -43888,7 +44084,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 706.83
       }
      }
     },
@@ -43913,7 +44110,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 100
       }
      }
     }
@@ -44465,7 +44663,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -44492,7 +44691,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 33.33
       }
      }
     }
@@ -45748,7 +45948,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 175
       }
      }
     }
@@ -45775,7 +45976,8 @@
        "paid": true,
        "paidAt": "2026-12-09",
        "recorded": true,
-       "method": "mada"
+       "method": "mada",
+       "taken": 175
       }
      }
     }
