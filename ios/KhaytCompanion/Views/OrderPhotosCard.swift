@@ -296,7 +296,9 @@ struct RefusalNote: View {
 /// `URLSession.shared`, so a cookie or a cached picture could land in the
 /// shared stores, even after Sign out from a load still under way (Dec 10
 /// review). Decoded once into state, never in `body`. A load that finishes
-/// after Sign out (`ShopGate`) or after the view went is dropped.
+/// after Sign out (`ShopGate.generation`), after signing out of Khayt Cloud
+/// alone (`cloudGeneration`: the photo is the cloud's), or after the view
+/// went is dropped.
 struct ShopPhotoImage: View {
     let url: URL?
     @State private var image: UIImage?
@@ -312,12 +314,18 @@ struct ShopPhotoImage: View {
     private func load() async {
         image = nil
         guard let url else { return }
-        let generation = ShopGate.generation
+        let generation = ShopGate.generation, cloud = ShopGate.cloudGeneration
         guard let (data, response) = try? await ShopHTTP.session.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              !Task.isCancelled, ShopGate.isCurrent(generation) else { return }
+              !Task.isCancelled, Self.stillCurrent(generation, cloud) else { return }
         let decoded = await Task.detached(priority: .utility) { UIImage(data: data)?.preparingForDisplay() }.value
-        guard !Task.isCancelled, ShopGate.isCurrent(generation) else { return }
+        guard !Task.isCancelled, Self.stillCurrent(generation, cloud) else { return }
         image = decoded
+    }
+
+    /// Whether a photo started under these counts may still be shown: no Sign
+    /// out, and no signing out of Khayt Cloud, since it started.
+    nonisolated static func stillCurrent(_ generation: Int, _ cloud: Int) -> Bool {
+        ShopGate.isCurrent(generation) && ShopGate.cloudIsCurrent(cloud)
     }
 }

@@ -48,6 +48,8 @@ struct KhaytCompanionApp: App {
     private let activeCount: ActiveCountSender
 
     init() {
+        // A Sign out that could not delete everything: tried again first.
+        ShopTraces.retryOwedRemovals()
         let s = ConnectionSettings()
         let apiClient = KhaytAPIClient(settings: s)
         // Before anything can call out: the shop's internet switch, from the
