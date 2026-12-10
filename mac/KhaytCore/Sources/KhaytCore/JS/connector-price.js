@@ -202,20 +202,8 @@ function priceSlice(facts, ctx) {
   if (!Number.isFinite(unitCost) || unitCost < 0) return { unpriced: 'bad-facts' };
   const overheadPerHour = Math.max(0, +c.overheadPerHour || 0);
   const margin = typeof settings.defaultMargin === 'number' && Number.isFinite(settings.defaultMargin) ? Math.max(0, settings.defaultMargin) : 30;
-  const round = c.round && +c.round.step > 0 ? { step: +c.round.step, mode: c.round.mode } : null;
-  const q = P.quoteTotal({
-    baseCost: unitCost * f.qty, qty: f.qty, margin,
-    overheadPerHour, printHours: f.hours * f.qty,
-    discountPct: 0, rushEnabled: false, shippingCost: 0, extraLines: [], business: true,
-    ...(round ? { priceRound: round } : {}),
-  });
   // THE PLACES RULE (Khayt's money, lib/currencies.js minorDigits): every figure to the
   // currency's own places (SAR 2, KWD 3, JPY 0), half away from zero as toMinor rounds.
-  // The lines must add up as shown, as an invoice line does: unit × qty = total and
-  // cost + margin = total (Orca #7 real run, Dec 10: "2 × SAR 86.83" over 173.65).
-  // So an unrounded price is worked unit first and the total is that unit × qty. A price
-  // the shop rounds to a step keeps the round total it chose; its unit is total ÷ qty,
-  // and unitExact says whether that unit × qty gives the total back.
   const Cur = lib('KhaytCurrencies', './currencies.js');
   const digits = Cur && typeof Cur.minorDigits === 'function' ? Cur.minorDigits(currency) : 2;
   const scale = Math.pow(10, digits);
@@ -224,10 +212,23 @@ function priceSlice(facts, ctx) {
     const m = Cur && typeof Cur.toMinor === 'function' ? Cur.toMinor(n, currency) : Math.sign(n) * Math.round(Math.abs(n) * scale);
     return (m == null ? 0 : m) / scale;
   };
+  // A step finer than the currency's smallest unit (0.5 yen) rounds nothing the price can
+  // show, so it is not a rounding: no "rounded" for a figure the places rule made anyway.
+  const round = c.round && +c.round.step * scale >= 1 - 1e-9 ? { step: +c.round.step, mode: c.round.mode } : null;
+  const q = P.quoteTotal({
+    baseCost: unitCost * f.qty, qty: f.qty, margin,
+    overheadPerHour, printHours: f.hours * f.qty,
+    discountPct: 0, rushEnabled: false, shippingCost: 0, extraLines: [], business: true,
+    ...(round ? { priceRound: round } : {}),
+  });
+  // TOTAL FIRST, as the rest of Khayt records a job (lib/order-new.js, lib/public-quote.js):
+  // the tab's total is the total the shop's job would hold, at any qty. The unit is that total
+  // ÷ qty to the places, and unitExact says whether unit × qty gives the total back; when it
+  // does not, a tab says "about … each" rather than a sum that is off (Orca #7 real run,
+  // Dec 10: "2 × SAR 86.83" over 173.65). cost + margin = total holds as shown.
   const rounded = !!(q && q.priceSource === 'rounded');
-  const quoted = +(q && q.total) || 0;
-  const unit = places(quoted / f.qty);
-  const total = rounded ? places(quoted) : places(unit * f.qty);
+  const total = places(+(q && q.total) || 0);
+  const unit = places(total / f.qty);
   const unitExact = places(unit * f.qty) === total;
   // What it costs the shop: the part, and its overhead by the print hour
   // (a cost, as quoteTotal counts it), so the margin shown is the real one.
@@ -246,10 +247,11 @@ function priceSlice(facts, ctx) {
     cost: { unit: r4(unitAll), total: costShown },
     // The margin three ways, for a device the shop lets see the cost: of the
     // price (pct), on the cost (pctOnCost, a markup) and in money (amount).
-    // amount and pctOnCost are worked from the cost AS SHOWN (2 places), so
-    // total − cost.total is amount to the cent, and a cost that shows as 0.00
-    // states no markup: pctOnCost is absent, never 0% or a number in the
-    // hundreds of thousands.
+    // amount and pctOnCost are worked from the cost AS SHOWN (the currency's
+    // places), so total − cost.total is amount exactly, and a cost that shows
+    // as zero states no markup: pctOnCost is absent, never 0% or a number in
+    // the hundreds of thousands. cost.unit is a rate (4 places in every
+    // currency), not a figure the tab shows.
     margin: {
       pct: total > 0 ? r2((total - costTotal) / total * 100) : 0,
       ...(costShown > 0 ? { pctOnCost: r2((total - costShown) / costShown * 100) } : {}),

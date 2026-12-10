@@ -112,7 +112,7 @@
       }
     },
     {
-      "why": "qty 10: prep once for the line (labourPerLine): labour (0.25 + 0.1 x 10) x 60 / 10 = 7.50 a piece, packaging 5 / 10 = 0.50; 37.838 x 1.05 = 39.7299 a piece; 397.30 cost; 51.65 a piece x 10 = 516.50 (unit first, so the lines add up as shown)",
+      "why": "qty 10: prep once for the line (labourPerLine): labour (0.25 + 0.1 x 10) x 60 / 10 = 7.50 a piece, packaging 5 / 10 = 0.50; 37.838 x 1.05 = 39.7299 a piece; 397.30 cost, 516.49 price (total first, as the job records it): about 51.65 a piece, unitExact false",
       "facts": {
         "v": 1,
         "qty": 10,
@@ -139,8 +139,8 @@
         "currency": "SAR",
         "qty": 10,
         "unit": 51.65,
-        "total": 516.5,
-        "unitExact": true,
+        "total": 516.49,
+        "unitExact": false,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -155,7 +155,7 @@
         "margin": {
           "pct": 23.08,
           "pctOnCost": 30,
-          "amount": 119.2
+          "amount": 119.19
         }
       }
     },
@@ -856,7 +856,7 @@
       }
     },
     {
-      "why": "the places rule (Orca #7 real run, Dec 10): qty 7 is 52.82 a piece and 7 x 52.82 = 369.74, never a total rounded apart from its unit; cost 284.41 + margin 85.33 = 369.74",
+      "why": "the places rule, total first (Orca #7 real run, Dec 10): the total is the one the job would hold; cost + margin = total as shown, and unitExact says whether 7 x the unit gives it back",
       "facts": {
         "v": 1,
         "qty": 7,
@@ -882,8 +882,8 @@
         "currency": "SAR",
         "qty": 7,
         "unit": 52.82,
-        "total": 369.74,
-        "unitExact": true,
+        "total": 369.73,
+        "unitExact": false,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -898,7 +898,7 @@
         "margin": {
           "pct": 23.08,
           "pctOnCost": 30,
-          "amount": 85.33
+          "amount": 85.32
         }
       }
     },
@@ -959,7 +959,7 @@
       }
     },
     {
-      "why": "a three-place currency is worked to the fils: KWD 58.019 x 3 = 174.057",
+      "why": "a three-place currency is worked to the fils, total first",
       "facts": {
         "v": 1,
         "qty": 3,
@@ -1011,7 +1011,7 @@
       }
     },
     {
-      "why": "a currency with no minor unit is worked in whole yen: JPY 58 x 3 = 174, cost 134, margin 40",
+      "why": "a currency with no minor unit is worked in whole yen, total first",
       "facts": {
         "v": 1,
         "qty": 3,
@@ -1036,6 +1036,62 @@
       "ctx": {
         "settings": {
           "currency": "JPY"
+        }
+      },
+      "want": {
+        "currency": "JPY",
+        "qty": 3,
+        "unit": 58,
+        "total": 174,
+        "unitExact": true,
+        "rounded": false,
+        "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
+        "cost": {
+          "unit": 44.6299,
+          "total": 134
+        },
+        "margin": {
+          "pct": 23.05,
+          "pctOnCost": 29.85,
+          "amount": 40
+        }
+      }
+    },
+    {
+      "why": "a step finer than the currency's smallest unit (0.5 yen) is not a rounding: rounded is false and no step is reported",
+      "facts": {
+        "v": 1,
+        "qty": 3,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "ctx": {
+        "settings": {
+          "currency": "JPY"
+        },
+        "round": {
+          "step": 0.5,
+          "mode": "up"
         }
       },
       "want": {

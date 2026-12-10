@@ -70,7 +70,6 @@ test('every priced vector with a cost states the markup; round only with rounded
     for (const k of ['unit', 'total']) assert.equal(minor(got[k]) / scale, got[k], c.why + ': ' + k + ' to the places');
     assert.equal(minor(got.margin.amount), minor(got.total) - minor(got.cost.total), c.why + ': cost + margin = price, as shown');
     assert.equal(got.unitExact, minor(got.unit) * got.qty === minor(got.total), c.why + ': unitExact says whether unit x qty = total');
-    if (!got.rounded) assert.equal(got.unitExact, true, c.why + ': an unrounded price is worked unit first');
     assert.equal('round' in got, got.rounded === true, c.why);
   }
 });
