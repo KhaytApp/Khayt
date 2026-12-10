@@ -55,7 +55,7 @@ struct CameraAndLight: View {
         VStack(alignment: .leading, spacing: 10) {
             if machine.hasCamera, machine.inService {
                 CameraTile(frame: camera.frames[machine.id] ?? .none, webcam: machine.webcam,
-                           height: 200, words: words)
+                           height: 360, words: words)
                     .onAppear { camera.watch(machine, shop: shop) }
                     .onDisappear { camera.unwatch(machine.id) }
                 if keptAwake {

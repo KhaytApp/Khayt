@@ -908,6 +908,7 @@ final class Words {
                                   "ar": "أُعيد {weight} غ إلى المخزون — لم يعد الطلب منتهيًا، فخيوطه لم تُستهلك بعد."],
         "mac.undo_partial":  ["en": "Some of this changed since — not undone: {fields}",
                               "ar": "تغيّر بعض هذا منذ ذلك الحين — لم يُتراجع عنه: {fields}"],
+        "mac.cam_open_live": ["en": "Click to watch it larger", "ar": "انقر لتشاهدها بحجم أكبر"],
         "mac.record_gone":   ["en": "Not saved: this was deleted on another device while you were editing it.",
                               "ar": "لم يُحفظ: حُذف هذا من جهاز آخر أثناء تعديلك له."],
         "mac.move_sample":   ["en": "The sample shop cannot be changed.",
