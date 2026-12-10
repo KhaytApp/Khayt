@@ -2113,3 +2113,9 @@
 "paylink.removed" = "Removed.";
 "paylink.remove" = "Remove";
 "paylink.save" = "Save";
+
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "One change is too big to send to the Mac at once (over 1 MB). It stays on this phone; make it smaller, or make it on the Mac.";
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ camera";
+"camera.live.hint" = "Opens it larger, live";

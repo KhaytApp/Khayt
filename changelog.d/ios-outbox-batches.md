@@ -1,0 +1,1 @@
+- iPhone: changes made offline go to the Mac in batches it accepts, so a long offline session no longer gets stuck. A single change too big to send says so and stays on the phone.

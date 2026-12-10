@@ -1,0 +1,1 @@
+- Fixed: A gift card used on a job billed in another currency now takes the job's debt at the job's exchange rate. A 400 KWD job used to cost a riyal card only 400, and a 500 JPY job emptied a 500 SAR card. A job in another currency with no exchange rate now asks for one first.

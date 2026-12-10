@@ -110,9 +110,23 @@
     // after a relaunch: passed through only when given.
     const applyOpts = stampTies ? { appendOnly: APPEND_ONLY.slice(), stampTies: true } : { appendOnly: APPEND_ONLY.slice() };
     if (opts && opts.baseRevs && typeof opts.baseRevs === 'object') applyOpts.baseRevs = opts.baseRevs;
+    // THE LEDGER DOOR (Mac audit M3): stock rows from the cloud are judged by the ledger's own record
+    // rules before they are kept. The pull is the server's whole book every round, so nothing here can
+    // refuse the round (it would refuse every round for ever, #3220 review): a bad or oversized row is
+    // QUARANTINED, left out and named in ledgerRefused, and the rest of the book merges.
+    const SL = global.KhaytStockLedger
+      || (typeof require === 'function' ? (() => { try { return require('./stock-ledger.js'); } catch (e) { return null; } })() : null);
+    let ledgerRefused = [];
+    if (SL && typeof SL.doorCheck === 'function') {
+      const door = SL.doorCheck(payload.deltas, { mode: 'quarantine' });
+      payload.deltas = door.deltas;
+      ledgerRefused = door.ledgerRefused;
+    }
     const report = sync.applyDeltas(local || {}, payload, applyOpts) || {};
     return {
       store: local,
+      // Stock rows refused at the door: [{ collection, id, reason }] (id null when the row has none).
+      ledgerRefused,
       applied: report.applied || 0,
       skipped: report.skipped || 0,
       removed: report.removed || 0,

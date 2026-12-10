@@ -47,6 +47,8 @@ struct JobDetail: View {
     /// Where this app last sent the job — nil for one it never sent.
     @State private var printed: KhaytEngine.PrintedOn?
     @State private var timelapse: KhaytEngine.TimelapseLink?
+    /// The kept time-lapse (`TimelapseProofCard`).
+    @State private var timelapseProof: Shop.TimelapseProof?
 
     var body: some View {
         Group {
@@ -61,6 +63,12 @@ struct JobDetail: View {
         .task(id: job.id) {
             zatca = await shop.zatcaReporting()?.invoices.first { $0.id == job.id }
             papers = await shop.documents(for: job)
+        }
+        // Loaded HERE, on a view that is always drawn, and handed down: a .task on the child's
+        // `Group { if … }` never ran while the `if` was false, which it always was before the load,
+        // so the section never appeared (TaskOnEmptyViewTests; measured in TaskAnchorTests).
+        .task(id: job.id + "|" + shop.timelapseStamp(job.id)) {
+            timelapseProof = await shop.timelapseProof(job.id)
         }
         // Asked again when a send lands, not only when another job is picked.
         .task(id: shop.printRunsStamp(job.id)) {
@@ -130,7 +138,7 @@ struct JobDetail: View {
             }
             // "Keep as proof": the video copied into this job's own files
             // (Mac file page 25, frame 3). Shows nothing for a job with no time-lapse.
-            TimelapseProofCard(shop: shop, jobId: job.id)
+            TimelapseProofCard(shop: shop, jobId: job.id, loaded: timelapseProof)
             Divider()
             money
             if Shop.finishedStatuses.contains(job.status), job.shippingStatus != nil || shop.canMoveJobs {

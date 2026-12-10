@@ -151,7 +151,8 @@ struct TimelapseProofCard: View {
     let jobId: String
     /// A capture's stand-ins (page 25, frame 3).
     var pretend: (proof: Shop.TimelapseProof, copying: TimelapseProgress?, problem: String?)?
-    @State private var proof: Shop.TimelapseProof?
+    /// Asked by `JobDetail` (see there for why not here).
+    var loaded: Shop.TimelapseProof? = nil
     @State private var removing = false
     @State private var playing: URL?
 
@@ -191,16 +192,17 @@ struct TimelapseProofCard: View {
     }
 
     var body: some View {
-        Group {
-            if let proof = pretend?.proof ?? proof { card(proof) }
-        }
-        .task(id: shop.timelapseStamp(jobId)) { if pretend == nil { proof = await shop.timelapseProof(jobId) } }
-        .alert(words.callIt("mac.proof_remove_q"), isPresented: $removing) {
-            Button(words.callIt("mac.proof_remove_yes"), role: .destructive) { Task { await shop.removeKeptTimelapse(jobId) } }
-            Button(words.callIt("common.cancel"), role: .cancel) {}
-        } message: { Text(words.callIt("mac.proof_remove_note")) }
-        .shopSheet(item: Binding(get: { playing.map(Playing.init) }, set: { playing = $0?.url })) { p in
-            TimelapsePlayer(url: p.url, bytes: nil, words: words) { playing = nil }
+        // Nothing to draw until JobDetail has asked; the remove question and the player are only
+        // reached from the card's own buttons, so they hang on the card.
+        if let proof = pretend?.proof ?? loaded {
+            card(proof)
+                .alert(words.callIt("mac.proof_remove_q"), isPresented: $removing) {
+                    Button(words.callIt("mac.proof_remove_yes"), role: .destructive) { Task { await shop.removeKeptTimelapse(jobId) } }
+                    Button(words.callIt("common.cancel"), role: .cancel) {}
+                } message: { Text(words.callIt("mac.proof_remove_note")) }
+                .shopSheet(item: Binding(get: { playing.map(Playing.init) }, set: { playing = $0?.url })) { p in
+                    TimelapsePlayer(url: p.url, bytes: nil, words: words) { playing = nil }
+                }
         }
     }
 

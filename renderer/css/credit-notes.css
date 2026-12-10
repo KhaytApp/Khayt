@@ -1,0 +1,5 @@
+/* The credit notes issued on a job, in its Money card (#3174, Figma 259:351). */
+.jp-cn-list { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border, rgba(0,0,0,.08)); }
+.jp-cn-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.jp-cn-line { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; font-variant-numeric: tabular-nums; }
+.jp-cn-acts { display: inline-flex; gap: 4px; flex-shrink: 0; }

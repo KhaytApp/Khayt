@@ -23,6 +23,8 @@ import KhaytCore
 struct IntegrationsPane: View {
     let shop: Shop
     @AppStorage(LiveActivityPush.optInKey) private var liveActivities = false
+    /// The portal trial (`PortalTrialLine`), asked by the Form.
+    @State private var portalGate: KhaytEngine.PortalTrialGate?
 
     /// The provider settings as the directory edits them.
     struct Draft: Equatable {
@@ -138,7 +140,7 @@ struct IntegrationsPane: View {
                     ImportKeySection(shop: shop)
                     // Where the shop stands on the portal trial — only when
                     // there is one to show (`isTrialVisible`: started, or over).
-                    PortalTrialLine(shop: shop)
+                    PortalTrialLine(shop: shop, gate: portalGate)
                 }
 
                 // This Mac's own choice, OFF until the shop turns it on: the
@@ -229,6 +231,14 @@ struct IntegrationsPane: View {
                 }
             }
             .formStyle(.grouped)
+            // Loaded HERE, on a view that is always drawn, and handed down: a .task on the child's
+            // `Group { if … }` never ran while the `if` was false, which it always was before the load,
+            // so the section never appeared (TaskOnEmptyViewTests; measured in TaskAnchorTests).
+            .task(id: shop.settingsValue) {
+                var cloud: [String: JSONValue] = [:]
+                if case .object(let c)? = shop.settingsDict["cloud"] { cloud = c }
+                portalGate = try? await shop.engine?.portalTrialGate(cloud: cloud, now: Date())
+            }
             SaveBar(shop: shop, dirty: draft != original,
                     save: { Task { await shop.saveSettings(draft.form(), opened: original.form()); reset() } },
                     revert: { draft = original })
@@ -360,7 +370,8 @@ private struct StorefrontRow: View {
 /// beta, for a subscriber, or before the first publish starts the clock.
 struct PortalTrialLine: View {
     let shop: Shop
-    @State private var gate: KhaytEngine.PortalTrialGate?
+    /// Asked by `IntegrationsPane` (see there for why not here).
+    let gate: KhaytEngine.PortalTrialGate?
 
     var body: some View {
         Group {
@@ -373,11 +384,6 @@ struct PortalTrialLine: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        }
-        .task {
-            var cloud: [String: JSONValue] = [:]
-            if case .object(let c)? = shop.settingsDict["cloud"] { cloud = c }
-            gate = try? await shop.engine?.portalTrialGate(cloud: cloud, now: Date())
         }
     }
 }

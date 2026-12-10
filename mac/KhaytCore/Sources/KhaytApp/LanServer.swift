@@ -1435,7 +1435,7 @@ final class LanServer {
             // while the PIN was being checked.
             guard let window = host.pairing, window.isOpen() else { return .json(403, LanPairingWindow.closedBody) }
             guard let identity = host.identity() else { return .json(503, #"{"error":"no_identity"}"#) }
-            guard case .object(let asked)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
+            guard case .object(let asked)? = Self.body(request.body),
                   case .string(let publicKey)? = asked["publicKey"] else {
                 return .json(400, #"{"error":"publicKey"}"#)
             }
@@ -1466,7 +1466,7 @@ final class LanServer {
             guard let window = host.connectorPairing, window.isOpen() else {
                 return .json(403, LanConnectorPairing.closedBody)
             }
-            guard case .object(let asked)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) else {
+            guard case .object(let asked)? = Self.body(request.body) else {
                 return .json(400, #"{"error":"commit"}"#)
             }
             guard case .number(let v)? = asked["v"], v == 2, case .string(let commit)? = asked["commit"] else {
@@ -1503,7 +1503,7 @@ final class LanServer {
             guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing else { return .json(404, #"{"state":"unknown"}"#) }
             var publicKey = "", nonce = ""
-            if case .object(let shown)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) {
+            if case .object(let shown)? = Self.body(request.body) {
                 if case .string(let k)? = shown["publicKey"] { publicKey = k }
                 if case .string(let n)? = shown["nonce"] { nonce = n }
             }
@@ -3351,7 +3351,7 @@ final class LanServer {
         if rest.isEmpty {
             guard request.method == "POST" else { return .json(405, #"{"error":"method"}"#) }
             guard window.isOpen() else { return .json(403, LanConnectorPairing.closedBody) }
-            guard case .object(let asked)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
+            guard case .object(let asked)? = Self.body(request.body),
                   case .number(let v)? = asked["v"], v == 2, case .string(let commit)? = asked["commit"] else {
                 return .json(400, #"{"error":"commit"}"#)
             }
@@ -3397,7 +3397,7 @@ final class LanServer {
         }
         if parts.count == 2, parts[1] == "reveal", request.method == "POST" {
             var publicKey = "", nonce = ""
-            if case .object(let shown)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) {
+            if case .object(let shown)? = Self.body(request.body) {
                 if case .string(let k)? = shown["publicKey"] { publicKey = k }
                 if case .string(let n)? = shown["nonce"] { nonce = n }
             }
