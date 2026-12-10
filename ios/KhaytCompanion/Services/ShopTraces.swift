@@ -50,6 +50,11 @@ enum ShopTraces {
         // (the Mac's, the cloud's), where nothing else here looks (#3029).
         // This build keeps none there (`ShopHTTP`, `urlCache = nil`).
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
+        // And its file: removeCookies empties memory only. The store writes
+        // its file about 2 s after a cookie is set, and did not rewrite it in
+        // 45 s after the removal (probe, Dec 10), so a phone killed after Sign
+        // out read the shop's cookie back at its next launch.
+        removeCookieFiles()
         URLCache.shared.removeAllCachedResponses()
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
@@ -57,6 +62,21 @@ enum ShopTraces {
 
     /// Delete the shop's papers and quoted files from `dir`. Returns how many
     /// folders went. Anything else in the temporary folder is not ours to touch.
+    /// The cookie store's files under `Library/Cookies` (`<bundle id>.binarycookies`).
+    /// Only after the store's memory is emptied: its next save writes an empty
+    /// store. Returns how many went.
+    @discardableResult
+    nonisolated static func removeCookieFiles(
+        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+    ) -> Int {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path(percentEncoded: false))) ?? []
+        var removed = 0
+        for name in names where name.hasSuffix(".binarycookies") {
+            if (try? FileManager.default.removeItem(at: dir.appending(path: name))) != nil { removed += 1 }
+        }
+        return removed
+    }
+
     @discardableResult
     nonisolated static func removeTempCopies(in dir: URL = FileManager.default.temporaryDirectory) -> Int {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path(percentEncoded: false))) ?? []

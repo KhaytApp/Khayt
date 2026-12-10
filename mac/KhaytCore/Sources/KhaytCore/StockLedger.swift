@@ -31,6 +31,8 @@ public enum StockLedger {
     public static let checkpointKinds: Set<String> = ["checkpoint", "open", "legacy"]
     public static let maxDg = 10_000_000.0
     public static let coversCap = 2_000
+    /// The longest id a covers entry may name, in UTF-16 code units (lib/stock-ledger.js COVER_ID_MAX).
+    public static let coverIdMax = 200
     static let maxSafe = 9_007_199_254_740_991.0
 
     public typealias Record = [String: JSONValue]
@@ -263,7 +265,7 @@ public enum StockLedger {
         if checkpointKinds.contains(p.kind) {
             guard let s = obj(r["setTo"]), let sid = part(s["spoolId"]), dgOK(s["dg"]), eq(sid, p.spoolId) else { return "bad_setTo" }
             guard let cv = arr(r["covers"]), cv.count <= coversCap, cv.allSatisfy({ e in
-                guard case .object(let o) = e, let i = str(o["id"]), !i.utf16.isEmpty, let f = str(o["fp"]), isHex64(f) else { return false }
+                guard case .object(let o) = e, let i = str(o["id"]), !i.utf16.isEmpty, i.utf16.count <= coverIdMax, let f = str(o["fp"]), isHex64(f) else { return false }
                 return true
             }) else { return "bad_covers" }
         } else {

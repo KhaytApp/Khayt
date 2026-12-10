@@ -26,7 +26,7 @@
  *   settings, clients, machines, inventory
  *   docs                     this order's product documents (`docsForOrder`)
  *   shopName                 the shop's name in its content language
- *   safeBizLogo              the shop's logo as a `data:image/` URL, or ''
+ *   safeBizLogo              the shop's logo as a base64 `data:image/` URL, or '' (checked again here, isDataImageUrl)
  *   brandMark                the mark printed when there is no logo
  *   safeCssColor(v, fb)
  *   jobRef(order)            the job's readable number
@@ -39,6 +39,24 @@
  */
 (function (global) {
 
+  /*
+   * ONE RULE FOR AN IMAGE DATA URL, everywhere a picture from the book is written into src="…": these
+   * documents, the credit note (lib/invoice-reversal.js) and the window (renderer/util.js safeImageSrc,
+   * which the logo goes through), so the app and its documents never disagree about which logo shows.
+   * It lives here because this module is already loaded on every host (both windows, the Mac).
+   *
+   * The WHOLE string must be a base64 data URL of an image the apps show: png, jpeg/jpg, gif, webp or
+   * svg+xml (case-insensitive). Base64 only, anchored at both ends against the base64 alphabet, so
+   * nothing can follow the payload and no raw `<` or quote can be in it. An SVG is allowed (the logo
+   * picker offers it) because these URLs are only ever an <img src>, where an SVG's scripts never run:
+   * never inlined, never an <object>, never a CSS url().
+   */
+  const DATA_IMAGE_URL = /^data:image\/(?:png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/]*={0,2}$/i;
+  function isDataImageUrl(s) {
+    return typeof s === 'string' && DATA_IMAGE_URL.test(s);
+  }
+  // The logo as the host passed it, checked WHOLE here too.
+  const logoOf = (ctx) => (isDataImageUrl(ctx.safeBizLogo) ? ctx.safeBizLogo : '');
   const language = () => (typeof global.KhaytInvoiceLanguage !== 'undefined')
     ? global.KhaytInvoiceLanguage
     : (function () {
@@ -219,7 +237,7 @@
     const clientSub  = linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '';
     const lines = (order.parts && order.parts.length > 0) ? order.parts
       : [{ name: t('inv.services_default'), qty: 1 }];
-    const logo = ctx.safeBizLogo;
+    const logo = logoOf(ctx);
 
     return `
     <div class="inv-wrap">
@@ -321,7 +339,7 @@
           return val ? `<div class="meta-row"><span class="k">${escapeHtml(f.label)}</span><span class="v">${escapeHtml(val)}</span></div>` : '';
         }).join('')
       : '';
-    const logo = ctx.safeBizLogo;
+    const logo = logoOf(ctx);
 
     return `
     <div class="inv-wrap wo-wrap">
@@ -695,7 +713,7 @@
     const totalCredit = L.totals.credits;
     const totalVoid = L.totals.voids;
     const outstanding = L.closing;
-    const logo = ctx.safeBizLogo;
+    const logo = logoOf(ctx);
     const td = 'padding:6px 8px; font-size:12px;';
     const what = (l) => (l.kind === 'invoice' ? (l.order.project || '')
       : l.kind === 'carry' ? t('cl.stmt_line_carry', { ref: l.from ? jobRef(l.from) : '' })
@@ -809,6 +827,7 @@
   }
 
   const api = {
+    isDataImageUrl, DATA_IMAGE_URL,
     packingSlipHtml,
     deliveryNoteHtml,
     workOrderHtml,
