@@ -298,7 +298,7 @@ extension LibraryEditPerfTests {
             "client": .string("Sara"), "price": .number(100), "qty": .number(1),
             "date": .string("2026-10-23"), "parts": .array([]),
         ])])
-        let support = try PerfBook.install(root)
+        let support = try await PerfBook.install(root)
         let shop = Shop()
         do {
             await shop.load(.store(.shipped))
@@ -308,7 +308,7 @@ extension LibraryEditPerfTests {
         }
         GraphStub.remove()
         await shop.load(.sample)
-        StoreReader.Build.supportFolderForTests = nil
+        PerfBook.uninstall()
         try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
     }
 
