@@ -3698,6 +3698,464 @@
    ]
   },
   {
+   "name": "a dinar job (3 places): 33.375 × 3 is exactly 100.125, saved and every row recordable",
+   "today": "2026-12-09",
+   "order": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 100.125,
+    "paidAmount": 0,
+    "currency": "KWD"
+   },
+   "rows": [
+    {
+     "id": "k1",
+     "amount": 33.375,
+     "dueDate": "2026-12-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k2",
+     "amount": 33.375,
+     "dueDate": "2027-01-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k3",
+     "amount": 33.375,
+     "dueDate": "2027-02-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "owedNow": 100.125,
+   "allocate": {
+    "unallocated": 0,
+    "known": false,
+    "rows": [
+     {
+      "id": "k1",
+      "state": "open",
+      "part": 0,
+      "reopened": false
+     },
+     {
+      "id": "k2",
+      "state": "open",
+      "part": 0,
+      "reopened": false
+     },
+     {
+      "id": "k3",
+      "state": "open",
+      "part": 0,
+      "reopened": false
+     }
+    ]
+   },
+   "apply": {
+    "ok": true,
+    "reason": null,
+    "over": null,
+    "changed": true,
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 33.375,
+      "dueDate": "2026-12-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k2",
+      "amount": 33.375,
+      "dueDate": "2027-01-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k3",
+      "amount": 33.375,
+      "dueDate": "2027-02-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ],
+    "instalmentBase": 0
+   },
+   "trim": [
+    {
+     "id": "k1",
+     "amount": 33.375,
+     "dueDate": "2026-12-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k2",
+     "amount": 33.375,
+     "dueDate": "2027-01-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k3",
+     "amount": 33.375,
+     "dueDate": "2027-02-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "saved": {
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 33.375,
+      "dueDate": "2026-12-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k2",
+      "amount": 33.375,
+      "dueDate": "2027-01-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k3",
+      "amount": 33.375,
+      "dueDate": "2027-02-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ],
+    "instalmentBase": 0,
+    "owedNow": 100.125
+   },
+   "perRow": [
+    {
+     "id": "k1",
+     "cover": {
+      "ok": false,
+      "reason": "not_covered",
+      "row": null
+     },
+     "record": {
+      "ok": true,
+      "stage": "prep",
+      "pay": 33.375,
+      "paidAmountAfter": 33.375,
+      "orderPaidAt": "2026-12-09",
+      "row": {
+       "id": "k1",
+       "amount": 33.375,
+       "dueDate": "2026-12-10",
+       "note": "",
+       "paid": true,
+       "paidAt": "2026-12-09",
+       "recorded": true,
+       "method": "mada"
+      }
+     }
+    },
+    {
+     "id": "k2",
+     "cover": {
+      "ok": false,
+      "reason": "not_covered",
+      "row": null
+     },
+     "record": {
+      "ok": true,
+      "stage": "prep",
+      "pay": 33.375,
+      "paidAmountAfter": 33.375,
+      "orderPaidAt": "2026-12-09",
+      "row": {
+       "id": "k2",
+       "amount": 33.375,
+       "dueDate": "2027-01-10",
+       "note": "",
+       "paid": true,
+       "paidAt": "2026-12-09",
+       "recorded": true,
+       "method": "mada"
+      }
+     }
+    },
+    {
+     "id": "k3",
+     "cover": {
+      "ok": false,
+      "reason": "not_covered",
+      "row": null
+     },
+     "record": {
+      "ok": true,
+      "stage": "prep",
+      "pay": 33.375,
+      "paidAmountAfter": 33.375,
+      "orderPaidAt": "2026-12-09",
+      "row": {
+       "id": "k3",
+       "amount": 33.375,
+       "dueDate": "2027-02-10",
+       "note": "",
+       "paid": true,
+       "paidAt": "2026-12-09",
+       "recorded": true,
+       "method": "mada"
+      }
+     }
+    }
+   ],
+   "perRowStored": []
+  },
+  {
+   "name": "a yen job (no places): 333 + 333 + 334 is exactly 1000; a fractional row is not a yen",
+   "today": "2026-12-09",
+   "order": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 1000,
+    "paidAmount": 0,
+    "currency": "JPY"
+   },
+   "rows": [
+    {
+     "id": "y1",
+     "amount": 333,
+     "dueDate": "2026-12-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "y2",
+     "amount": 333,
+     "dueDate": "2027-01-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "y3",
+     "amount": 334,
+     "dueDate": "2027-02-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "owedNow": 1000,
+   "allocate": {
+    "unallocated": 0,
+    "known": false,
+    "rows": [
+     {
+      "id": "y1",
+      "state": "open",
+      "part": 0,
+      "reopened": false
+     },
+     {
+      "id": "y2",
+      "state": "open",
+      "part": 0,
+      "reopened": false
+     },
+     {
+      "id": "y3",
+      "state": "open",
+      "part": 0,
+      "reopened": false
+     }
+    ]
+   },
+   "apply": {
+    "ok": true,
+    "reason": null,
+    "over": null,
+    "changed": true,
+    "instalments": [
+     {
+      "id": "y1",
+      "amount": 333,
+      "dueDate": "2026-12-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "y2",
+      "amount": 333,
+      "dueDate": "2027-01-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "y3",
+      "amount": 334,
+      "dueDate": "2027-02-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ],
+    "instalmentBase": 0
+   },
+   "trim": [
+    {
+     "id": "y1",
+     "amount": 333,
+     "dueDate": "2026-12-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "y2",
+     "amount": 333,
+     "dueDate": "2027-01-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "y3",
+     "amount": 334,
+     "dueDate": "2027-02-10",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "saved": {
+    "instalments": [
+     {
+      "id": "y1",
+      "amount": 333,
+      "dueDate": "2026-12-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "y2",
+      "amount": 333,
+      "dueDate": "2027-01-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "y3",
+      "amount": 334,
+      "dueDate": "2027-02-10",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ],
+    "instalmentBase": 0,
+    "owedNow": 1000
+   },
+   "perRow": [
+    {
+     "id": "y1",
+     "cover": {
+      "ok": false,
+      "reason": "not_covered",
+      "row": null
+     },
+     "record": {
+      "ok": true,
+      "stage": "prep",
+      "pay": 333,
+      "paidAmountAfter": 333,
+      "orderPaidAt": "2026-12-09",
+      "row": {
+       "id": "y1",
+       "amount": 333,
+       "dueDate": "2026-12-10",
+       "note": "",
+       "paid": true,
+       "paidAt": "2026-12-09",
+       "recorded": true,
+       "method": "mada"
+      }
+     }
+    },
+    {
+     "id": "y2",
+     "cover": {
+      "ok": false,
+      "reason": "not_covered",
+      "row": null
+     },
+     "record": {
+      "ok": true,
+      "stage": "prep",
+      "pay": 333,
+      "paidAmountAfter": 333,
+      "orderPaidAt": "2026-12-09",
+      "row": {
+       "id": "y2",
+       "amount": 333,
+       "dueDate": "2027-01-10",
+       "note": "",
+       "paid": true,
+       "paidAt": "2026-12-09",
+       "recorded": true,
+       "method": "mada"
+      }
+     }
+    },
+    {
+     "id": "y3",
+     "cover": {
+      "ok": false,
+      "reason": "not_covered",
+      "row": null
+     },
+     "record": {
+      "ok": true,
+      "stage": "prep",
+      "pay": 334,
+      "paidAmountAfter": 334,
+      "orderPaidAt": "2026-12-09",
+      "row": {
+       "id": "y3",
+       "amount": 334,
+       "dueDate": "2027-02-10",
+       "note": "",
+       "paid": true,
+       "paidAt": "2026-12-09",
+       "recorded": true,
+       "method": "mada"
+      }
+     }
+    }
+   ],
+   "perRowStored": []
+  },
+  {
    "name": "a full ISO time on a due date counts by its day",
    "today": "2026-12-09",
    "order": {
@@ -45848,10 +46306,6 @@
     {
      "dueDate": "2026-05-15",
      "amount": 0.01
-    },
-    {
-     "dueDate": "2026-06-14",
-     "amount": 0
     }
    ]
   },
@@ -45899,6 +46353,75 @@
     {
      "dueDate": "2026-11-11",
      "amount": 24.99
+    }
+   ]
+  },
+  {
+   "owed": 100.125,
+   "today": "2026-12-09",
+   "digits": 3,
+   "schedule": [
+    {
+     "dueDate": "2027-01-09",
+     "amount": 33.375
+    },
+    {
+     "dueDate": "2027-02-08",
+     "amount": 33.375
+    },
+    {
+     "dueDate": "2027-03-10",
+     "amount": 33.375
+    }
+   ]
+  },
+  {
+   "owed": 1000,
+   "today": "2026-12-09",
+   "digits": 0,
+   "schedule": [
+    {
+     "dueDate": "2027-01-09",
+     "amount": 333
+    },
+    {
+     "dueDate": "2027-02-08",
+     "amount": 333
+    },
+    {
+     "dueDate": "2027-03-10",
+     "amount": 334
+    }
+   ]
+  },
+  {
+   "owed": 2,
+   "today": "2026-12-09",
+   "installments": 3,
+   "digits": 0,
+   "schedule": [
+    {
+     "dueDate": "2027-01-09",
+     "amount": 1
+    },
+    {
+     "dueDate": "2027-02-08",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "owed": 0.002,
+   "today": "2026-12-09",
+   "digits": 3,
+   "schedule": [
+    {
+     "dueDate": "2027-01-09",
+     "amount": 0.001
+    },
+    {
+     "dueDate": "2027-02-08",
+     "amount": 0.001
     }
    ]
   }
