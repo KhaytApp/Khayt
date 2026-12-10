@@ -1200,7 +1200,10 @@ final class KhaytAPIClient: ObservableObject {
             return nil
         }
         guard let pending = try await reader.pendingSnapshot(withholding: withholding), !pending.outbox.isEmpty else { return nil }
-        let (outbox, measured, baseRevs) = pending
+        let (outbox, measuredBook, baseRevs) = pending
+        // `var`: a row the Mac's doors left out is set aside in it (M3), so
+        // the baseline marked below holds what the Mac holds for that row.
+        var measured = measuredBook
 
         let body = try JSONEncoder().encode(JSONValue.object(Self.deltaBody(outbox, baseRevs: baseRevs)))
         // ── IN BATCHES THE MAC TAKES (security review, Dec 9) ──────────────
@@ -1253,6 +1256,31 @@ final class KhaytAPIClient: ObservableObject {
             return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
                                          round: staleRound, holder: holder)
         }
+        // LEDGER TOO LARGE (M3, #3237): the Mac applied NOTHING, because one
+        // ledger collection carried more than it takes in one write (50,000
+        // rows) or one row was over 1,024,000 bytes. Halved and sent again,
+        // half after half; a single row still refused can never land, so it
+        // is set aside and said, not kept to be refused at every send. The
+        // body cap above already keeps a batch under both limits, so this is
+        // the guard behind it. A strict send (a void) carries no ledger rows.
+        if http.statusCode == 413, !strict, Self.isLedgerTooLarge(data) {
+            let keys = Self.outboxKeys(outbox)
+            if keys.count > 1, batch < Self.batchesCap {
+                let later = Set(keys[(keys.count / 2)...])
+                guard let sent = try await sendPendingChanges(staleRound: staleRound, holder: holder, strict: strict,
+                                                              withholding: withholding.union(later),
+                                                              batch: batch + 1) else { return nil }
+                let rest = try await sendPendingChanges(staleRound: staleRound, holder: holder, strict: strict,
+                                                        withholding: withholding, batch: batch + 1)
+                return sent + (rest ?? 0)
+            }
+            if keys.count == 1 {
+                try setAside([keys[0]: "ledger_too_large"], measured: &measured, in: book)
+                try book.markSynced(measured, keepingNotesOf: withholding)
+                await refreshPendingCount()
+                return 0
+            }
+        }
         // One change alone over what the Mac takes: said plainly, kept here.
         if http.statusCode == 413 {
             await refreshPendingCount()
@@ -1299,6 +1327,17 @@ final class KhaytAPIClient: ObservableObject {
             await refreshPendingCount()
             throw KhaytAPIError.server(L10n.format("sync.mac_refused", refused))
         }
+        // THE MAC'S DOORS (M3, #3237): a row whose id is not safe to carry, or
+        // a ledger row the shared rule refuses, was left out of a write the
+        // Mac otherwise took, named in `idRefused` / `ledgerRefused` and
+        // counted in `skipped`, never `dropped`. It will never land, so it is
+        // set aside: said once by name on the "Not saved" strip (every field
+        // kept, so it can be entered again), and no longer a change, so it is
+        // never resent. Read by key, never from the counts: a refused NEW row
+        // has no copy on the Mac to become the baseline, so left pending it
+        // would go again, silently, at every send.
+        let doorRefused = Self.doorRefusedKeys(data, sent: BookReader.sentKeys(of: outbox))
+        if !doorRefused.isEmpty { try setAside(doorRefused, measured: &measured, in: book) }
         // A record the Mac's newer copy outranked is skipped, even with
         // nothing dropped. Part of an edit (a job's completion: the job, its
         // spools) may then have landed without the rest (audit Dec 2, sync
@@ -1341,7 +1380,8 @@ final class KhaytAPIClient: ObservableObject {
                 let only = BookReader.countable(baseline: baselineSent, held: baseRevs)
                 let lost: Set<String> = only?.isEmpty == true ? []
                     : BookReader.notKeptKeys(outbox, baseline: baselineSent, result: macStore, only: only)
-                noteNotKept(lost.subtracting(saidNotKept ?? []))
+                // A row set aside above is said already, as not saved.
+                noteNotKept(lost.subtracting(saidNotKept ?? []).subtracting(doorRefused.keys))
             }
             await refreshPendingCount()
             if notKeptCount > before {
@@ -1375,23 +1415,118 @@ final class KhaytAPIClient: ObservableObject {
         let enc = JSONEncoder()
         let empty = KhaytEngine.Outbox(deltas: [], tombstones: [], cursor: outbox.cursor, settingsDiffer: outbox.settingsDiffer)
         var size = (try? enc.encode(JSONValue.object(deltaBody(empty, baseRevs: [:]))).count) ?? 0
-        func key(_ v: JSONValue, record: Bool) -> String? {
-            guard case .object(let d) = v, case .string(let c)? = d["collection"] else { return nil }
-            if record, case .object(let r)? = d["record"], case .string(let id)? = r["id"] { return c + "/" + id }
-            if !record, case .string(let id)? = d["id"] { return c + "/" + id }
-            return nil
-        }
         var over = Set<String>()
         var took = 0
         let items = outbox.deltas.map { ($0, true) } + outbox.tombstones.map { ($0, false) }
         for (item, isRecord) in items {
-            guard let k = key(item, record: isRecord) else { continue }
+            guard let k = outboxKey(item, record: isRecord) else { continue }
             // Its JSON, a comma, and its base rev beside it.
             let n = ((try? enc.encode(item).count) ?? 0) + 64
             if !over.isEmpty || (took > 0 && size + n > limit) { over.insert(k); continue }
             size += n; took += 1
         }
         return over
+    }
+
+    /// `collection/id` of one outbox item: a delta (`record`) or a tombstone.
+    nonisolated static func outboxKey(_ v: JSONValue, record: Bool) -> String? {
+        guard case .object(let d) = v, case .string(let c)? = d["collection"] else { return nil }
+        if record, case .object(let r)? = d["record"], case .string(let id)? = r["id"] { return c + "/" + id }
+        if !record, case .string(let id)? = d["id"] { return c + "/" + id }
+        return nil
+    }
+
+    /// Every change in the outbox, in the order it is sent: the deltas, then the deletions.
+    nonisolated static func outboxKeys(_ outbox: KhaytEngine.Outbox) -> [String] {
+        outbox.deltas.compactMap { outboxKey($0, record: true) } + outbox.tombstones.compactMap { outboxKey($0, record: false) }
+    }
+
+    // ── THE MAC'S DOORS (M3, #3237; docs/LAN_API.md, POST /api/store/deltas) ──
+
+    /// A 413 for a ledger collection over what one write takes (nothing applied),
+    /// as opposed to a body over the Mac's 1 MB cap.
+    nonisolated static func isLedgerTooLarge(_ reply: Data) -> Bool {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return false }
+        return o["reason"] == .string("ledger-too-large")
+    }
+
+    /// The entries of `idRefused` and `ledgerRefused`: `{collection, id: String|null, reason}`.
+    nonisolated static func doorRefusals(_ reply: Data) -> [(collection: String, id: String?, reason: String, idDoor: Bool)] {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return [] }
+        var out: [(collection: String, id: String?, reason: String, idDoor: Bool)] = []
+        for (list, idDoor) in [("idRefused", true), ("ledgerRefused", false)] {
+            guard case .array(let rows)? = o[list] else { continue }
+            for case .object(let r) in rows {
+                guard case .string(let c)? = r["collection"], !c.isEmpty else { continue }
+                var id: String?
+                if case .string(let s)? = r["id"] { id = s }
+                var reason = idDoor ? "unsafe_id" : "refused"
+                if case .string(let s)? = r["reason"], !s.isEmpty { reason = s }
+                out.append((c, id, reason, idDoor))
+            }
+        }
+        return out
+    }
+
+    /// The changes this phone SENT that the doors refused, `collection/id` → reason.
+    /// An id the Mac names in full matches its key. `idRefused` cuts an id to 64
+    /// UTF-16 units (`LedgerDoor.idForReply`), so a cut one matches only a sent
+    /// key in the same collection whose own id is ALSO unsafe and cuts to the
+    /// same: a safe record sharing the prefix is never settled by mistake. An
+    /// entry naming nothing this phone sent (`id` null, or no match) settles nothing.
+    nonisolated static func doorRefusedKeys(_ reply: Data, sent: Set<String>) -> [String: String] {
+        var out: [String: String] = [:]
+        for r in doorRefusals(reply) {
+            guard let id = r.id else { continue }
+            let key = r.collection + "/" + id
+            if sent.contains(key) { out[key] = r.reason; continue }
+            guard r.idDoor, id.utf16.count == 64 else { continue }
+            let prefix = r.collection + "/"
+            for k in sent where k.hasPrefix(prefix) {
+                let theirs = String(k.dropFirst(prefix.count))
+                if !LedgerDoor.isSafeRecordId(.string(theirs)), LedgerDoor.idForReply(.string(theirs)) == id {
+                    out[k] = r.reason
+                }
+            }
+        }
+        return out
+    }
+
+    /// Set aside what the Mac's doors refused: each row goes back to what the
+    /// Mac holds (the baseline: the copy before this phone's edit, or nothing
+    /// for a new row), in the book and in `measured`, so it is no longer a
+    /// change and the baseline marked after holds the same. Said once on the
+    /// "Not saved" strip with every field it had. A row edited again while
+    /// the send was out is a new edit: left pending, and judged again.
+    private func setAside(_ refused: [String: String], measured: inout [String: JSONValue], in book: CompanionBook) throws {
+        guard !refused.isEmpty else { return }
+        let baseline = book.baseline() ?? [:]
+        var keys: Set<String> = []
+        var swapped = false
+        for _ in 1...3 where !swapped {
+            let local = try book.read()
+            keys = Set(refused.keys.filter {
+                ImportHold.row(local, $0) == ImportHold.row(measured, $0)
+                    && ImportHold.tombstoned(local, $0) == ImportHold.tombstoned(measured, $0)
+            })
+            let next = ImportHold.overlay(local, from: baseline, keys: keys)
+            if try next == local || book.swap(from: local, to: next) { swapped = true }
+        }
+        guard swapped else { throw CompanionBook.Failure.busy }
+        guard !keys.isEmpty else { return }
+        let sent = measured
+        measured = ImportHold.overlay(measured, from: baseline, keys: keys)
+        var revs = try book.baseRevs()
+        for key in keys { revs[key] = nil }
+        try book.writeBaseRevs(revs)
+        let lines = keys.sorted().map { key in
+            let source = ImportHold.row(sent, key) != nil ? sent : baseline
+            return NotSaved(line: Self.notSavedLine(Self.refusedName(key, in: source), RefusedRecord(key: key, reason: refused[key] ?? "", period: nil)),
+                            record: ImportHold.row(source, key).map(JSONValue.object), shop: settings.macIdentityKey)
+        }
+        notSaved += lines
+        // Said here, as not saved: never counted again as "changed on the Mac first".
+        saidNotKept?.formUnion(keys)
     }
 
     /// The body of `POST /api/store/deltas`: the outbox with its bases, and
@@ -1608,7 +1743,9 @@ final class KhaytAPIClient: ObservableObject {
             return 0
         }
         guard o["dropped"] != nil else { return 0 }   // an older Mac: `skipped` is already read as refused
-        return max(0, count("skipped") - count("dropped"))
+        // A row the doors left out is counted in `skipped` too (M3), and set
+        // aside by name (`doorRefusedKeys`): not a newer copy on the Mac.
+        return max(0, count("skipped") - count("dropped") - doorRefusals(reply).count)
     }
 
     /// A count from a reply, clamped first: `Int(1e300)` traps (#2914 D4).

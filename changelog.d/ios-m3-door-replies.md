@@ -1,0 +1,1 @@
+- iPhone: a change the Mac's checks refuse (an id it can't carry, a stock-ledger row its rules reject) is listed once under "Not saved" with all its details and is no longer sent again. Before this it could hold up the phone's other changes. A stock-ledger send too large for one write goes in halves.

@@ -517,11 +517,13 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var asked: [String] = []
     /// A route's answer, by "METHOD /path": (status, body).
     nonisolated(unsafe) static var answers: [String: (Int, String)] = [:]
+    /// A route's answer worked out from what the request carried (before `answers`).
+    nonisolated(unsafe) static var respond: [String: ([String: JSONValue]) -> (Int, String)] = [:]
     /// What each request carried, in order: its name, JSON body, Idempotency-Key.
     nonisolated(unsafe) static var sent: [(name: String, body: [String: JSONValue], key: String?)] = []
     /// The next request gets no answer at all (a lost reply).
     nonisolated(unsafe) static var dropNext = false
-    static func reset() { asked = []; answers = [:]; sent = []; dropNext = false }
+    static func reset() { asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -545,7 +547,8 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
             return
         }
         var status = 404, body = #"{"error":"Not found"}"#
-        if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
+        if let answer = Self.respond["\(method) \(path)"] { (status, body) = answer(fields) }
+        else if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
         else { switch (method, path) {
         case ("POST", "/api/store/deltas"):
             // As the Mac answers a phone without book:write (every manager;
