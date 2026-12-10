@@ -109,11 +109,23 @@ function run(c) {
   return { name: c.name, about: c.about, settings, today: TODAY, book: stored, ops: c.ops, said };
 }
 
+const ROW_TAKEN = [
+  { amount: 500 }, { amount: 500, taken: 400 }, { amount: 500, taken: 0 }, { amount: 500, taken: 600 },
+  { amount: 500, taken: -1 }, { amount: 500, taken: '400' }, { amount: 500, taken: ' 400.5 ' }, { amount: 500, taken: '' },
+  { amount: 500, taken: ' ' }, { amount: 500, taken: [] }, { amount: 500, taken: [400] }, { amount: 500, taken: true },
+  { amount: 500, taken: false }, { amount: 500, taken: null }, { amount: 500, taken: {} }, { amount: 500, taken: '4e2' },
+  { amount: 500, taken: '-1' }, { amount: 500, taken: 'abc' }, { amount: '373.34', taken: 373.34 }, { amount: 0, taken: 10 },
+  { amount: 6.125, taken: 6.1255 },
+];
+
 const vectors = {
   _about: 'scripts/write-plan-row-taken-vectors.js: what a paid plan row holds (#3233 review). recordRowPayment stamps `taken` (its payment + the outside money it absorbed), coverRow stamps the full amount; rowTaken reads taken, or the amount for a row from before. The plan_recorded floor (recordPayment), allocate, the base and collectionTotals read rowTaken. '
     + 'ctx { settings, clients: [], orders: book, today }. Ops in order on the same book: collect = recordRowPayment(N, row, { method: "cash", paidAt: today }, ctx); cover = coverRow(N, row, ctx); sheet = recordPayment(N, { amount, method: "cash", paidAt: today }, ctx); price = N.price = value. '
     + 'After each: ok, reason, paid (a collect\'s take), paidAmount, owes (owedNow), unallocated (allocate), rows [{ id, paid, taken: rowTaken }].',
   cases: CASES.map(run),
+  // rowTaken over odd stamps (#3236 review LOW): only a finite, non-negative number or a plain decimal string is a
+  // stamp, and a stamp is capped at the row's own figure; anything else reads the figure.
+  rowTaken: ROW_TAKEN.map((row) => ({ row, out: r3(PP.rowTaken(row)) })),
 };
 const text = JSON.stringify(vectors, null, 2) + '\n';
 if (process.argv.includes('--check')) {

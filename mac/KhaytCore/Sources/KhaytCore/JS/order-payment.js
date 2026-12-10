@@ -41,6 +41,17 @@
 
   const numberOf = (v) => (+v || 0);
 
+  // What a paid plan row holds: the same rule as lib/payment-plan.js rowTaken (held equal by
+  // test/plan-taken-clamp.test.js; kept here so this file does not load the plan code).
+  const TAKEN_TEXT = /^\s*\d+(?:\.\d+)?\s*$/;
+  function rowTakenOf(r) {
+    if (!r) return 0;
+    const amount = Number(r.amount) || 0;
+    const t = r.taken;
+    const has = typeof t === 'number' ? Number.isFinite(t) && t >= 0 : typeof t === 'string' && TAKEN_TEXT.test(t);
+    return has ? Math.min(Number(t), Math.max(0, amount)) : amount;
+  }
+
   /**
    * What the customer is asked for, in the order's own currency.
    *
@@ -222,7 +233,7 @@
         .filter((r) => r && r.paid && r.recorded === true && r.covered !== true)
         // What each row actually took (#3233 review: a row collected short holds `taken`, not its
         // figure); a row from before `taken` reads its amount, as it always did.
-        .reduce((sum, r) => sum + (r.taken !== null && r.taken !== undefined && r.taken !== '' && Number.isFinite(Number(r.taken)) && Number(r.taken) >= 0 ? Number(r.taken) : numberOf(r.amount)), 0)) * fUnit) / fUnit;
+        .reduce((sum, r) => sum + rowTakenOf(r), 0)) * fUnit) / fUnit;
       planFloor = { floor, half: 0.5 / fUnit };
       if (numberOf(p.amount) < floor - planFloor.half) return planRefusal(floor);
     }

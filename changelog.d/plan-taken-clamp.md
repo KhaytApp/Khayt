@@ -1,0 +1,1 @@
+- Payment plans: a row's recorded amount is only read when it is a real number, and never above the row itself, so a damaged or hand-edited book cannot inflate or blank what a plan row holds.

@@ -1125,5 +1125,155 @@
         }
       ]
     }
+  ],
+  "rowTaken": [
+    {
+      "row": {
+        "amount": 500
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": 400
+      },
+      "out": 400
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": 0
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": 600
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": -1
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "400"
+      },
+      "out": 400
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": " 400.5 "
+      },
+      "out": 400.5
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": ""
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": " "
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": []
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": [
+          400
+        ]
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": true
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": false
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": null
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": {}
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "4e2"
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "-1"
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "abc"
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": "373.34",
+        "taken": 373.34
+      },
+      "out": 373.34
+    },
+    {
+      "row": {
+        "amount": 0,
+        "taken": 10
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": 6.125,
+        "taken": 6.1255
+      },
+      "out": 6.125
+    }
   ]
 }
