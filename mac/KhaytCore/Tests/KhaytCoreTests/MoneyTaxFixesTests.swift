@@ -198,22 +198,9 @@ import Testing
 
     // MARK: - 6. a gift card and a plan
 
-    @Test("a plan covering price − gift card settles the order once collected")
-    func giftCardPlanSettles() async throws {
-        let engine = try KhaytEngine()
-        let order = Self.job("g", price: 500, cost: 10, extra: [
-            "paidAmount": .number(0), "giftCardDiscount": .number(100),
-            "instalmentBase": .number(0),
-        ])
-        let rows: [JSONValue] = [
-            .object(["amount": .number(200), "paid": .bool(true)]),
-            .object(["amount": .number(200), "paid": .bool(true)]),
-        ]
-        let out = try await engine.collectionTotals(order: order, instalments: rows,
-                                                    settings: Self.vat15)
-        #expect(out.paidAmount == 400)
-        #expect(out.paymentStatus == "paid", "it stayed partial, chasing the card's 100")
-    }
+    // "a plan covering price − gift card settles the order once collected" went with
+    // collectionTotals: a plan no longer moves cash, and what a plan may ask with a gift
+    // card on the job is plan-chase-vectors.json p2_gift_card_paid_it_all (PaymentPlanS1Tests).
 
     @Test("the payment sheet's owed counts the gift card and the credit note")
     func cashDueCountsTenders() async throws {
