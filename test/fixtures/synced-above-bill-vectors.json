@@ -1,0 +1,1526 @@
+{
+  "about": "A PRICE CUT FROM ANOTHER DEVICE left paid above the bill (#120). Written by scripts/write-synced-above-bill-vectors.js from lib/order-payment.js (settleAboveBill, answerAboveBill), lib/order-edit.js, lib/journal-rows.js and lib/cash-flow.js; do not edit by hand. Steps: settle (after a merge), answer (keep | refund), edit (a price edit here), twin (another device settles the same incoming record: `said.identical`). All at 2026-12-09T10:00Z. `after` is job A after each step: paid, kept receipts {key, amount} (the settle's key is synced:<price>:<paid before> at the job's places), refunded, owedBack, the question (aboveBillAsk), the lowering log rows {at, amount, why, key}, and for the whole book the journal's A/R, Customer Credit and Cash / Bank, and the cash flow total (the journal's cash, except in an `untouched` case: a job the rule never settles keeps what its books said; and a `heldAbove` case: the rule leaves the job paid above its bill on purpose, a payment plan's floor or a key already kept, and asks instead).",
+  "vectors": [
+    {
+      "name": "cut_synced_below_paid",
+      "about": "paid 1150, the price cut to 1000 on another device: 150 kept owed back on the merge day, the question asked; no cash moves",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "settle_twice_is_a_no_op",
+      "about": "settled, then the same merge read again: nothing more kept, nothing lowered",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "two_devices_settle_the_same_merge",
+      "about": "two devices settle the same incoming record on their own: the job comes out identical (key synced:<price>:<paid before>), so whichever wins a merge, one receipt, owed back once",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "twin"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "twin",
+          "said": {
+            "identical": true
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "tax_on_top",
+      "about": "VAT 15% on top: bill 1150, paid 1300: 150 kept",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1300,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1300,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1300.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1300.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1300.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1300,
+          "cashFlowTotal": 1300
+        }
+      ]
+    },
+    {
+      "name": "carry_in",
+      "about": "a 400 carry from voided job V + 700 cash on 1000: the carry is tendered first, 100 of the cash kept on A",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 400,
+          "paidAmount": 400,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 400,
+              "method": "cash"
+            }
+          ],
+          "voidedAt": "2026-10-06T09:00:00.000Z",
+          "paidAtVoid": 400,
+          "paidAtVoidAt": "2026-10-05"
+        },
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 700,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 700,
+              "method": "cash"
+            }
+          ],
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 400,
+            "at": "2026-10-06",
+            "id": "c1"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 100
+          },
+          "paid": 600,
+          "kept": [
+            {
+              "key": "synced:1000.00:700.00",
+              "amount": 100
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 100,
+          "ask": {
+            "key": "synced:1000.00:700.00",
+            "amount": 100,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -100,
+              "why": "price_cut",
+              "key": "synced:1000.00:700.00"
+            }
+          ],
+          "ar": 400,
+          "customerCredit": -500,
+          "journalCash": 1100,
+          "cashFlowTotal": 1100
+        }
+      ]
+    },
+    {
+      "name": "kwd",
+      "about": "KWD (3 places): 120.5 paid on 100.125: 20.375 kept to the fils",
+      "settings": {
+        "currency": "KWD",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 100.125,
+          "paidAmount": 120.5,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 120.5,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 20.375
+          },
+          "paid": 100.125,
+          "kept": [
+            {
+              "key": "synced:100.125:120.500",
+              "amount": 20.375
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 20.375,
+          "ask": {
+            "key": "synced:100.125:120.500",
+            "amount": 20.375,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -20.375,
+              "why": "price_cut",
+              "key": "synced:100.125:120.500"
+            }
+          ],
+          "ar": 0.005,
+          "customerCredit": -20.375,
+          "journalCash": 120.5,
+          "cashFlowTotal": 120.5
+        }
+      ]
+    },
+    {
+      "name": "jpy_whole_yen",
+      "about": "JPY on top (bill 11005.5), 12000 paid: the lowering is whole yen (995), paid 11005",
+      "settings": {
+        "currency": "JPY",
+        "shopName": "S",
+        "tax": {
+          "name": "Tax",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "t",
+              "label": "Tax",
+              "percent": 10
+            }
+          ]
+        }
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 10005,
+          "paidAmount": 12000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 12000,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 995
+          },
+          "paid": 11005,
+          "kept": [
+            {
+              "key": "synced:10005:12000",
+              "amount": 995
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 995,
+          "ask": {
+            "key": "synced:10005:12000",
+            "amount": 995,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -995,
+              "why": "price_cut",
+              "key": "synced:10005:12000"
+            }
+          ],
+          "ar": 1,
+          "customerCredit": -995,
+          "journalCash": 12000,
+          "cashFlowTotal": 12000
+        }
+      ]
+    },
+    {
+      "name": "existing_kept",
+      "about": "already 50 kept (manual), then a synced cut: both receipts stand, 200 owed back",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "manual:m1",
+                "at": "2026-10-05",
+                "amount": 50,
+                "method": "cash"
+              }
+            ],
+            "refunds": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "manual:m1",
+              "amount": 50
+            },
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 200,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -200,
+          "journalCash": 1200,
+          "cashFlowTotal": 1200
+        }
+      ]
+    },
+    {
+      "name": "never_on_a_quote",
+      "about": "a quote is not settled",
+      "untouched": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "quote",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": null,
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": 0,
+          "journalCash": 1150,
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "never_on_a_cancelled_job",
+      "about": "a cancelled job is not settled",
+      "untouched": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "cancelled",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": null,
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": 0,
+          "journalCash": 1150,
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "never_on_a_voided_job",
+      "about": "a voided job is owed back by its own rule, not settled",
+      "untouched": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "voidedAt": "2026-11-01T09:00:00.000Z",
+          "paidAtVoid": 1150,
+          "paidAtVoidAt": "2026-10-05"
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 1150,
+          "ask": null,
+          "loweringRows": [],
+          "ar": 0,
+          "customerCredit": -1150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "within_the_bill",
+      "about": "paid within the bill: nothing kept, no question",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 900,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 900,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 900,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": null,
+          "loweringRows": [],
+          "ar": 100,
+          "customerCredit": 0,
+          "journalCash": 900,
+          "cashFlowTotal": 900
+        }
+      ]
+    },
+    {
+      "name": "answer_keep",
+      "about": "the shop answers Keep as owed back: the question clears, 150 stays owed back",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": null,
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "answer_refund",
+      "about": "the shop answers Refund now: 150 refunded on the day, nothing owed back, cash 1000",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "refund"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "refunded": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 150,
+          "owedBack": 0,
+          "ask": null,
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "plan_floor_holds",
+      "about": "a plan of 3 × 500 with two rows recorded (floor 1000), the price cut to 800 elsewhere: paid stays 1000, nothing kept, the job marked planHeld",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 800,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ],
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-10-01",
+              "paid": true,
+              "recorded": true
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-11-01",
+              "paid": true,
+              "recorded": true
+            },
+            {
+              "id": "r3",
+              "amount": 500,
+              "dueDate": "2026-12-01"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1000,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:800.00:1000.00",
+            "amount": 200,
+            "at": "2026-12-09",
+            "planHeld": true
+          },
+          "loweringRows": [],
+          "ar": -200,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowTotal": 800
+        }
+      ]
+    },
+    {
+      "name": "plan_floor_refund_refused",
+      "about": "the same, answered Refund: refused (plan_recorded), nothing changes",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 800,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ],
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-10-01",
+              "paid": true,
+              "recorded": true
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-11-01",
+              "paid": true,
+              "recorded": true
+            },
+            {
+              "id": "r3",
+              "amount": 500,
+              "dueDate": "2026-12-01"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "refund"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1000,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:800.00:1000.00",
+            "amount": 200,
+            "at": "2026-12-09",
+            "planHeld": true
+          },
+          "loweringRows": [],
+          "ar": -200,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowTotal": 800
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": false,
+            "refused": "plan_recorded"
+          },
+          "paid": 1000,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:800.00:1000.00",
+            "amount": 200,
+            "at": "2026-12-09",
+            "planHeld": true
+          },
+          "loweringRows": [],
+          "ar": -200,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowTotal": 800
+        }
+      ]
+    },
+    {
+      "name": "no_settings_no_settle",
+      "about": "settings empty (a book whose settings are not loaded): nothing settled, no question (a tax-on-top job would read as paid above its bill)",
+      "untouched": true,
+      "settings": {},
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": null,
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": 0,
+          "journalCash": 1150,
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "counters_only_no_settle",
+      "about": "settings with the numbering counters alone: nothing settled",
+      "untouched": true,
+      "settings": {
+        "invNumNext": 4,
+        "invNumYear": 2026
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": null,
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": 0,
+          "journalCash": 1150,
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "repeated_key_still_asks",
+      "about": "the conflict's key already kept (an earlier merge), yet paid is above the bill again: nothing kept twice, the question still asked",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "synced:1000.00:1150.00",
+                "at": "2026-12-01",
+                "amount": 150,
+                "method": "cash"
+              }
+            ],
+            "refunds": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09",
+            "repeated": true
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": -150,
+          "journalCash": 1300,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "raise_after_settle",
+      "about": "settled, then the price raised here to 1100: paid stays 1000 (a raise never lowers paid, r7); 100 now owed by the customer and 150 owed back to them, both stated (netting them is the shop's answer)",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "edit",
+          "change": {
+            "price": 1100
+          }
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "edit",
+          "said": {
+            "ok": true
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 100,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    }
+  ]
+}

@@ -1583,10 +1583,12 @@ final class LanServer {
         // `pinGate` does the constant-time compare and the lockout.
         case ("/api/store", true):
             if let refused = await pinGate(request) { return refused }
+            let seal = storeSeal(request)
+            if seal.flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), seal) }
             guard let masked = try? await engine.storeForPhone(host.store()) else {
                 // Deliberately not an empty book. A phone that took `{}` for an
                 // answer would replace a shop it already had with nothing.
-                return .json(500, #"{"error":"The book could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), seal, sealing: false)
             }
             let whole = request.query["scope"] == "whole"
             // ── THE WHOLE BOOK IS THE OWNER'S (Dec 3, #2934 read) ─────────
@@ -1596,7 +1598,7 @@ final class LanServer {
             // app never asks for it, but a manager's key could. The owner PIN
             // or an owner's phone only; anyone else is told what it lacked.
             if whole, await restActor(request).ownerRole != true {
-                return signedForPhone(.json(403, #"{"reason":"role-scope","required":"owner"}"#), request)
+                return await storeAnswer(.json(403, #"{"reason":"role-scope","required":"owner"}"#), seal, sealing: false)
             }
             // OFF THE MAIN ACTOR. Cutting the book and encoding it ran right
             // here, on the main actor — and `?scope=whole` on a 15 MB book is
@@ -1605,9 +1607,9 @@ final class LanServer {
             // on a Dispatch thread (not the cooperative pool — see `PinWork`).
             let now = host.now()
             guard let body = await PinWork.run({ Self.storeBody(masked: masked, whole: whole, now: now) }) else {
-                return .json(500, #"{"error":"The book could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), seal, sealing: false)
             }
-            return .json(200, body)
+            return await storeAnswer(.json(200, body), seal, sealing: true)
 
         // ── THE SHOP'S SETTINGS, ON THEIR OWN ─────────────────────────────
         //
@@ -1626,14 +1628,16 @@ final class LanServer {
         // settings with what this says.
         case ("/api/store/settings", true):
             if let refused = await pinGate(request) { return refused }
+            let seal = storeSeal(request)
+            if seal.flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), seal) }
             guard let masked = try? await engine.storeForPhone(host.store()) else {
-                return .json(500, #"{"error":"The settings could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), seal, sealing: false)
             }
             let now = host.now()
             guard let body = await PinWork.run({ Self.settingsBody(masked: masked, now: now) }) else {
-                return .json(500, #"{"error":"The settings could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), seal, sealing: false)
             }
-            return .json(200, body)
+            return await storeAnswer(.json(200, body), seal, sealing: true)
 
         // ── AND THE WAY BACK ──────────────────────────────────────────────
         //
@@ -3331,6 +3335,88 @@ final class LanServer {
         return r
     }
 
+    // ── SIGNED AND SEALED BOOKS (#3151; ~/Khayt-proposals/lan-store-seal.md) ─────
+    //
+    // `/api/store` and `/api/store/settings` hand a phone the shop's clients and
+    // money. Over plain HTTP on the shop's Wi-Fi they went back unsigned and in
+    // the clear. Now every answer to a VERIFIED device signature is signed, and
+    // a phone that asks with `?seal=1` gets the book sealed under a key derived
+    // from its own (KhaytCore `LanStoreSeal`, held to the shared vectors). The
+    // flag is read from the target the request MAC already verified, raw: a
+    // `?seal=1` stripped on the way fails that MAC (401), never the book in the
+    // clear. A PIN-only caller or a scoped API token has no device key: any
+    // `seal` from one is 400, and without one it is answered as before.
+
+    /// What a store request asked for and who may read the answer, CAPTURED ONCE, before any await.
+    ///
+    /// ── NEVER RE-READ AFTER AN AWAIT (#3225 review, MEDIUM) ─────────────────
+    ///
+    /// The device key was looked up again when the answer was made, after the book had been cut
+    /// (`storeForPhone`, `restActor`, `PinWork`). A phone removed in that window (Remove, a PIN change,
+    /// an eviction) had no key by then, and the answer went back as it was: the plain book, unsigned, to a
+    /// request that asked `seal=1`. The review's probe leaked 140 times in 240. Now the key and the nonce
+    /// are taken with the flag, from the request that verified, and that is what the answer is sealed and
+    /// signed under, whatever happens to the device list meanwhile.
+    struct StoreSeal: Sendable {
+        struct Signer: Sendable { let key: Data; let nonce: String }
+        let flag: LanStoreSeal.Flag
+        let signer: Signer?
+        let method: String
+        let target: String
+    }
+
+    func storeSeal(_ request: Request) -> StoreSeal {
+        let target = request.target.isEmpty ? request.path : request.target
+        let signer = storeSigner(request)
+        return StoreSeal(flag: LanStoreSeal.flag(target: target, signed: signer != nil),
+                         signer: signer, method: request.method, target: target)
+    }
+
+    /// The device key and nonce of a request whose DEVICE signature verified (`pinGate` let it through on
+    /// it), or nil: a PIN, a scoped token, or no key held.
+    func storeSigner(_ request: Request) -> StoreSeal.Signer? {
+        guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+              let id = request.headers["x-khayt-device"], let nonce = request.headers["x-khayt-nonce"],
+              let key = host.devices.phoneKey(id) else { return nil }
+        return StoreSeal.Signer(key: key, nonce: nonce)
+    }
+
+    /// The answer as sent: sealed when the flag asked for it and `sealing` (the book itself: a refusal is
+    /// signed, never sealed), then signed over the bytes on the wire, for any request whose device
+    /// signature verified. A seal that cannot be made is a signed 500, never the plain book. And a request
+    /// that asked for a seal is never answered in the clear: with no signer (which `flag` rules out, said
+    /// outright here) it is a 500, unsigned and empty of the book.
+    ///
+    /// OFF THE MAIN ACTOR, like the cut and the encode before it: sealing and hashing a 15 MB book is
+    /// tens of milliseconds of window held still, on demand from any paired phone.
+    func storeAnswer(_ response: Response, _ seal: StoreSeal, sealing: Bool = false) async -> Response {
+        guard let signer = seal.signer else {
+            if seal.flag == .sealed { return .json(500, #"{"error":"The book could not be sealed"}"#) }
+            return response
+        }
+        let target = seal.target
+        let method = seal.method
+        let wantsSeal = sealing && seal.flag == .sealed && response.status == 200
+        return await PinWork.run {
+            var r = response
+            if wantsSeal {
+                guard let sealed = LanStoreSeal.seal(r.body, deviceKey: signer.key, method: method, target: target,
+                                                     nonce: signer.nonce, status: 200) else {
+                    r = .json(500, #"{"error":"The book could not be sealed"}"#)
+                    r.headers["x-khayt-reply-mac"] = LanStoreSeal.replyMac(key: signer.key, nonce: signer.nonce, status: r.status, body: r.body)
+                    r.headers["Cache-Control"] = "no-store"
+                    return r
+                }
+                r.body = sealed
+                // A hint only: no MAC covers it, and the phone never decides from it.
+                r.headers["x-khayt-sealed"] = "1"
+            }
+            r.headers["x-khayt-reply-mac"] = LanStoreSeal.replyMac(key: signer.key, nonce: signer.nonce, status: r.status, body: r.body)
+            r.headers["Cache-Control"] = "no-store"
+            return r
+        }
+    }
+
     /// `GET /api/devices/self`: what the device that signed this request is:
     /// its id, its role as the rule reads it, and the scopes that role holds.
     /// The phone draws its screens from this; the 403 above is the check.
@@ -3361,6 +3447,11 @@ final class LanServer {
         // This Mac signs every /api/store/deltas reply (#3237): a phone that has read it here, signed,
         // trusts no unsigned deltas answer from this Mac to drop a row or mark one delivered.
         can.append(.string("signs-deltas"))
+        // Sealed books (#3151): this Mac answers `/api/store?seal=1` sealed. A Mac before it ignores the
+        // flag and answers plain and unsigned, which a phone that asked refuses, so the phone asks only
+        // when this signed list says so (and, having seen it once from this Mac, keeps asking: a list
+        // without it later is a downgrade, not a reason to stop).
+        if scopes.contains("book:read") { can.append(.string("store-seal")) }
         let answer: JSONValue = .object(["deviceId": .string(id), "role": .string(role),
                                          "scopes": .array(scopes.map(JSONValue.string)),
                                          "can": .array(can)])
@@ -3552,6 +3643,21 @@ final class LanServer {
                    let key = host.devices.revokedReplyKey(headers: request.headers, method: request.method,
                                                           target: request.target.isEmpty ? request.path : request.target,
                                                           body: request.body, now: host.now()) {
+                    refusal.headers["x-khayt-reply-mac"] = Self.replyMac(key: key, nonce: nonce, status: refusal.status, body: refusal.body)
+                    refusal.headers["Cache-Control"] = "no-store"
+                }
+                // ── "YOUR CLOCK IS OFF" IS SIGNED TOO ────────────────────
+                //
+                // `device-clock` carries this Mac's `now`, and a phone resets
+                // its offset to it. Unsigned, anything on the Wi-Fi could
+                // steer a phone's clock. `verify` checks the request MAC
+                // BEFORE the skew, so on a whole request (not a large-upload
+                // head, whose MAC waits for the body) `device-clock` means the
+                // signature verified: signed under that phone's key, over its
+                // nonce. A request whose MAC failed is `device-auth`, unsigned.
+                if case .refused("device-clock", _) = verdict, !headOnly,
+                   let id = request.headers["x-khayt-device"], let nonce = request.headers["x-khayt-nonce"],
+                   let key = host.devices.phoneKey(id) {
                     refusal.headers["x-khayt-reply-mac"] = Self.replyMac(key: key, nonce: nonce, status: refusal.status, body: refusal.body)
                     refusal.headers["Cache-Control"] = "no-store"
                 }

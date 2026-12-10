@@ -30,6 +30,11 @@ struct PlanChaseVectorTests {
         V.arr(c["book"]).map { V.obj($0) }.first { $0["id"] == .string("N") } ?? [:]
     }
 
+    /// lib's `digitsFor(job, ctx)`: the case's shop settings.
+    static func places(_ c: [String: JSONValue]) -> Int {
+        R.digitsFor(job(c), settings: V.obj(c["settings"]), clients: [])
+    }
+
     @Test func theVectorsAreThere() {
         #expect(Self.cases.count >= 8)
         #expect(Self.cases.contains { V.str($0["name"]) == "p2_carry_leaves_300" })
@@ -42,7 +47,7 @@ struct PlanChaseVectorTests {
             let today = V.str(c["today"]) ?? ""
             for said in V.arr(c["said"]).map({ V.obj($0) }) where said["op"] == .string("due") {
                 let owes = V.num(said["owes"]) ?? -1
-                let ids = R.dueRows(Self.job(c), today: today, owedNow: owes).map { V.obj($0)["id"] ?? .null }
+                let ids = R.dueRows(Self.job(c), today: today, owedNow: owes, places: Self.places(c)).map { V.obj($0)["id"] ?? .null }
                 #expect(ids == V.arr(said["due"]), "\(name)")
                 checked += 1
             }
@@ -55,7 +60,7 @@ struct PlanChaseVectorTests {
         for c in Self.cases {
             let name = V.str(c["name"]) ?? "?"
             let job = Self.job(c)
-            let all = R.dueRows(job, today: V.str(c["today"]) ?? "", owedNow: nil)
+            let all = R.dueRows(job, today: V.str(c["today"]) ?? "", owedNow: nil, places: Self.places(c))
             if R.planFrozen(job) != nil { #expect(all.isEmpty, "\(name)") } else { #expect(!all.isEmpty, "\(name)") }
         }
     }

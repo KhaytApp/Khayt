@@ -122,7 +122,7 @@ final class NotificationService: UNNotificationServiceExtension {
         request.timeoutInterval = 15
         request.setValue("Bearer " + shared.token, forHTTPHeaderField: "Authorization")
         request.setValue("1", forHTTPHeaderField: "x-delta-capable")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await Self.session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               case .object(let root)? = try? JSONDecoder().decode(JSONValue.self, from: data),
               case .array(let events)? = root["events"] else { return nil }
@@ -189,4 +189,25 @@ enum BookPeek {
         else { return nil }
         return AlertIndex.badge(in: dir.appending(path: "Book"))
     }
+}
+
+extension NotificationService {
+    /// The extension's own fetch: ephemeral, with no cookie store and no HTTP
+    /// cache, and no redirect followed (it carries the cloud token). The
+    /// extension has its own container and cookie store, which the app's Sign
+    /// out never reaches, so nothing is kept to begin with (Dec 10 review).
+    /// `URLSession.shared` kept both.
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        return URLSession(configuration: config, delegate: RefuseRedirects(), delegateQueue: nil)
+    }()
+}
+
+/// A redirect is refused: the cloud's events route answers where it was asked.
+final class RefuseRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? { nil }
 }

@@ -14305,6 +14305,9 @@ public actor KhaytEngine {
         public let giftCard: Double
         /// The most cash the order can still take.
         public let cash: Double
+        /// `cashDueRaw(order).cash`: the same, UNROUNDED (cashDue is two places; a dinar job owes to
+        /// the fils). What a payment plan's `owedNow` reads (#3227). Nil from a bridge that did not say.
+        public var cashRaw: Double? = nil
         /// `manualCap(order).cap` (#3055): the most the Record payment sheet may
         /// save as the job's TOTAL paid — what recordPayment's refuseOverCap
         /// refuses above. Unrounded to cents (a dinar's fils count), and never
@@ -14330,6 +14333,7 @@ public actor KhaytEngine {
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
                         orders: [JSONValue] = [], clients: [JSONValue] = []) throws -> CashDue {
         try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
+                        + " if (P.cashDueRaw) r.cashRaw = P.cashDueRaw(o, ctx).cash;"
                         + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx);"
                         // Item 80 B: what was paid above the job's price now (a price cut after
                         // it was paid), as the sheet's Save would ask about it; 0 on a plan's floor.

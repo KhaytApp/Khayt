@@ -93,7 +93,7 @@ final class PhoneVaultTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: other.path(percentEncoded: false)), "not one of ours")
         ShopTraces.removeDownloadFolder(holding: maker, in: fm.temporaryDirectory)
         XCTAssertTrue(fm.fileExists(atPath: maker.path(percentEncoded: false)), "only directly in the folder named")
-        XCTAssertEqual(ShopTraces.removeTempCopies(in: dir), 1, "Sign out sweeps a MakerRun folder left behind")
+        XCTAssertEqual(ShopTraces.removeTempCopies(in: dir).removed, 1, "Sign out sweeps a MakerRun folder left behind")
         XCTAssertTrue(fm.fileExists(atPath: other.path(percentEncoded: false)))
     }
 

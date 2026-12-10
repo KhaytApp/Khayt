@@ -6,6 +6,9 @@
  *   - saving is lib/payment-plan.js applyPlan, which never touches paidAmount,
  *     refuses a plan over what is owed, and locks paid rows;
  *   - "Three monthly payments" is monthlyPlan over what is OWED (owedNow);
+ *   - Record payment and Covered run collectRow: on the STORED plan when the
+ *     draft is unchanged and has its base (no re-save that a carry could refuse),
+ *     otherwise the edited plan is saved first;
  *   - a row is paid only by Record payment: recordRowPayment, which records
  *     the money through lib/order-payment.js recordPayment (its clamp, its
  *     status) and hands back recordPayment's effects, run as the payment
@@ -28,6 +31,38 @@
   // t() answers the KEY for a missing one, so `t(k) || x` never falls back: name the known reasons.
   const reasonText = (r) => t(REASONS.includes(r.reason) ? 'ppd.refused.' + r.reason : 'js.refused_other', { over: fmt(r.over || 0) });
   let fmt = (n) => String(n);
+
+  /**
+   * Is the dialog's draft the plan as it is stored? Row for row, field for field (the draft starts as
+   * a copy of the stored rows; an edit, an added or a removed row makes it differ), and the plan has
+   * its starting point (instalmentBase).
+   */
+  function draftIsStored(order, rows) {
+    // A base that is not a finite, non-negative number is no base (a NaN or a negative passes typeof).
+    if (!order || !(Number.isFinite(order.instalmentBase) && order.instalmentBase >= 0)) return false;
+    const stored = (order.instalments || []).filter(Boolean);
+    if (stored.length !== rows.length) return false;
+    return stored.every((r, i) => JSON.stringify(r) === JSON.stringify(rows[i]));
+  }
+
+  /**
+   * Record or cover one row: the core of the dialog's Record payment and Covered buttons.
+   * When the draft IS the stored plan (and the base is set), the row is collected on the STORED plan
+   * without saving it again. Re-saving could be refused (over_owed: a carry or a credit note came in
+   * after the plan was made) and leave the shop unable to collect what IS still owed; the lib's
+   * recordRowPayment already takes only what is owed and refuses the rest (over_billed). A changed
+   * draft, or a plan with no base, is saved first (applyPlan), as before. The Mac and the phone use
+   * the same rule (Dev Hub, Dec 10).
+   * kind: 'record' (payment { method, paidAt }) or 'cover'. Returns the lib's answer.
+   */
+  function collectRow(order, rows, rowId, kind, payment, ctx) {
+    const PPx = PP();
+    if (!draftIsStored(order, rows)) {
+      const saved = PPx.applyPlan(order, rows, ctx);
+      if (!saved.ok) return saved;
+    }
+    return kind === 'cover' ? PPx.coverRow(order, rowId, ctx) : PPx.recordRowPayment(order, rowId, payment, ctx);
+  }
 
   function openPaymentPlanDialog(orderId) {
     const order = byId(orderId);
@@ -127,25 +162,21 @@
       if (!(await baseReady())) return;
       const row = rows[i];
       if (!row) return;
-      const saved = PP().applyPlan(order, rows, ctxOf());
-      if (!saved.ok) { toast(reasonText(saved), 'error', 6000); return; }
-      const r = PP().coverRow(order, row.id, ctxOf());
+      const r = collectRow(order, rows, row.id, 'cover', null, ctxOf());
       if (!r.ok) { toast(reasonText(r), 'error', 6000); return; }
       saveAll();
       rows = (order.instalments || []).map((x) => Object.assign({}, x));
       draw();
     }
 
-    /** Collect one row: the plan is saved first (applyPlan), then the payment is recorded (recordRowPayment). */
+    /** Collect one row (collectRow): on the stored plan, or the edited plan saved first. */
     async function record(i) {
       const row = rows[i];
       if (!row) return;
       if (!(await baseReady())) return;
       const method = await askMethod(row);
       if (!method) return;
-      const saved = PP().applyPlan(order, rows, ctxOf());
-      if (!saved.ok) { toast(reasonText(saved), 'error', 6000); return; }
-      const r = PP().recordRowPayment(order, row.id, { method: method.method, paidAt: method.paidAt }, ctxOf());
+      const r = collectRow(order, rows, row.id, 'record', { method: method.method, paidAt: method.paidAt }, ctxOf());
       if (!r.ok) { toast(reasonText(r), 'error', 6000); return; }
       if (typeof runPaymentEffects === 'function') runPaymentEffects(order, r.effects); else saveAll();
       rows = (order.instalments || []).map((x) => Object.assign({}, x));
@@ -232,4 +263,6 @@
   }
 
   global.openPaymentPlanDialog = openPaymentPlanDialog;
+  // For the tests: the rule the two buttons run (test/payment-plan-dialog-collect.test.js).
+  global.KhaytPaymentPlanDialog = Object.freeze({ draftIsStored, collectRow });
 })(typeof window !== 'undefined' ? window : globalThis);

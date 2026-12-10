@@ -27,6 +27,30 @@ public enum PaymentPlanRules {
         return JSSemantics.round(v * 100) / 100
     }
 
+    /// `roundAt(n, digits)`: lib/currencies.js toMinor's rule, `Math.round(|n| × 10^d)` with the
+    /// sign put back, then divided back (#3227 review: no nudge, so 1.005 SAR is 1.00 as everywhere).
+    /// `digits` outside 0...4 is 2.
+    public static func roundAt(_ n: Double, _ digits: Int) -> Double {
+        let d = (0...4).contains(digits) ? digits : 2
+        let m = pow(10.0, Double(d))
+        let v = n.isFinite ? n : 0
+        let whole = JSSemantics.round(abs(v) * m)
+        return (v < 0 ? -whole : whole) / m
+    }
+
+    /// `halfUnit`: half the job's smallest unit, the tolerance for every "is it covered / owed /
+    /// nothing" (#3227 review). 0.005 called a 33.330 payment enough for a 33.333 dinar row.
+    public static func halfUnit(_ places: Int) -> Double {
+        0.5 / pow(10.0, Double((0...4).contains(places) ? places : 2))
+    }
+
+    /// `digitsFor(order, ctx)`: the places of the job's currency (its own, else its customer's,
+    /// else the shop's). A plan is in the job's currency: a dinar has three, a yen none.
+    public static func digitsFor(_ order: Record, settings: [String: JSONValue], clients: [JSONValue]) -> Int {
+        let d = PortalPaymentQuestion.minorDigits(PortalPaymentQuestion.orderCurrency(order, settings: settings, clients: clients))
+        return d >= 0 ? d : 2
+    }
+
     /// `Number(v) || 0`.
     static func num(_ v: JSONValue?) -> Double {
         let n = JSSemantics.number(v)
@@ -106,6 +130,33 @@ public enum PaymentPlanRules {
         return r["recorded"] == .bool(true) ? "recorded" : "legacy"
     }
 
+    // MARK: - What a paid row holds (#3233 review)
+
+    /// `hasTaken`: the row stamps what it holds (`taken`), a number at or above 0.
+    static func hasTaken(_ r: Record) -> Bool {
+        guard let t = r["taken"], t != .null, t != .string("") else { return false }
+        let n = JSSemantics.number(t)
+        return n.isFinite && n >= 0
+    }
+
+    /// `rowTaken`: what a paid row holds: `taken`, or its amount for a row
+    /// from before (every row recorded before it reads exactly as it did).
+    /// Every sum of what the rows received reads this, never `amount`.
+    public static func rowTaken(_ r: Record) -> Double {
+        hasTaken(r) ? JSSemantics.number(r["taken"]) : num(r["amount"])
+    }
+
+    /// What `recordRowPayment` stamps as `taken`: its payment plus the money
+    /// from outside the plan the row absorbed (`part`). Short of the amount
+    /// when the job owed less than the row (a carry, a credit note). Ask it
+    /// of the job BEFORE the payment is recorded.
+    public static func taken(_ order: Record, rowId: JSONValue, pay: Double, places: Int) -> Double {
+        roundAt(pay + (allocation(order, rowId, places: places)?.part ?? 0), places)
+    }
+
+    /// `milli`: sums and comparisons with no job at hand, in thousandths (every currency's places).
+    static func milli(_ n: Double) -> Double { roundAt(n, 3) }
+
     // MARK: - Allocate
 
     public struct RowAllocation: Equatable, Sendable {
@@ -123,25 +174,27 @@ public enum PaymentPlanRules {
         public let rows: [RowAllocation]
     }
 
-    /// `allocate`: each row's state and the money recorded outside the plan.
-    public static func allocate(_ order: Record) -> Allocation {
+    /// `allocate`: each row's state and the money recorded outside the plan, judged at half the
+    /// job's smallest unit (`places`, `digitsFor`).
+    public static func allocate(_ order: Record, places: Int) -> Allocation {
+        let half = halfUnit(places)
         let rs = rows(order).map(obj)
         var known = false
         var base = 0.0
         if case .number(let b)? = order["instalmentBase"], b >= 0 { known = true; base = b }
-        let paidRows = round2(rs.filter { truthy($0["paid"]) }.reduce(0) { $0 + num($1["amount"]) })
-        var unallocated = known ? round2(num(order["paidAmount"]) - base - paidRows) : 0
+        let paidRows = milli(rs.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) })
+        var unallocated = known ? milli(num(order["paidAmount"]) - base - paidRows) : 0
         var reopened = Set<Int>()
-        if unallocated < -0.005 {
+        if unallocated < -half {
             let onlyCovered = rs.indices.filter { truthy(rs[$0]["paid"]) && rs[$0]["covered"] == .bool(true) }
                 .sorted { a, b in
                     let da = due(rs[a]), db = due(rs[b])
                     return da != db ? da > db : a > b
                 }
             for i in onlyCovered {
-                if unallocated >= -0.005 { break }
+                if unallocated >= -half { break }
                 reopened.insert(i)
-                unallocated = round2(unallocated + num(rs[i]["amount"]))
+                unallocated = milli(unallocated + rowTaken(rs[i]))
             }
         }
         var state = rs.indices.map { reopened.contains($0) ? "open" : (truthy(rs[$0]["paid"]) ? rowState(rs[$0]) : "open") }
@@ -152,9 +205,9 @@ public enum PaymentPlanRules {
         }
         var left = max(0, unallocated)
         for i in open {
-            let amount = round2(num(rs[i]["amount"]))
-            if amount > 0, left + 0.005 >= amount { state[i] = "covered"; left = round2(left - amount); continue }
-            if left > 0.005, amount > 0 { part[i] = round2(left) }
+            let amount = milli(num(rs[i]["amount"]))
+            if amount > 0, left + half >= amount { state[i] = "covered"; left = milli(left - amount); continue }
+            if left > half, amount > 0 { part[i] = milli(left) }
             break
         }
         return Allocation(unallocated: unallocated, known: known, rows: rs.indices.map {
@@ -162,22 +215,25 @@ public enum PaymentPlanRules {
         })
     }
 
-    static func allocation(_ order: Record, _ rowId: JSONValue) -> RowAllocation? {
-        allocate(order).rows.first { sameId($0.id, rowId) }
+    static func allocation(_ order: Record, _ rowId: JSONValue, places: Int) -> RowAllocation? {
+        allocate(order, places: places).rows.first { sameId($0.id, rowId) }
     }
 
-    /// `owedNow`: what the job can still take, to the cent. `cash` is
-    /// `cashDue(order).cash`, the caller's.
-    public static func owedNow(cash: Double, order: Record) -> Double {
-        round2(max(0, cash - num(order["paidAmount"])))
+    /// `owedNow`: what the job can still take, at its places. `cash` is lib's `cashDueRaw(order).cash`
+    /// (UNROUNDED: cashDue is two places, and a dinar job owes to the fils), the caller's. The cash is
+    /// rounded at the job's places FIRST, then what is paid comes off it (#3227 re-check: 771.425 less
+    /// a 307.44 deposit owes 463.99, not 463.98).
+    public static func owedNow(cash: Double, order: Record, places: Int) -> Double {
+        roundAt(max(0, roundAt(cash, places) - num(order["paidAmount"])), places)
     }
 
     // MARK: - Apply
 
     /// `keyOf`: what a paid row may not change.
     static func key(_ r: Record) -> [JSONValue] {
-        [r["id"] ?? .null, .number(round2(num(r["amount"]))), or(r["dueDate"], .string("")), or(r["note"], .string("")),
-         .bool(truthy(r["paid"])), or(r["paidAt"], .null), .bool(r["recorded"] == .bool(true)), or(r["method"], .null)]
+        [r["id"] ?? .null, .number(milli(num(r["amount"]))), or(r["dueDate"], .string("")), or(r["note"], .string("")),
+         .bool(truthy(r["paid"])), or(r["paidAt"], .null), .bool(r["recorded"] == .bool(true)), or(r["method"], .null),
+         hasTaken(r) ? .number(milli(JSSemantics.number(r["taken"]))) : .null]
     }
 
     public struct Applied: Equatable, Sendable {
@@ -191,8 +247,9 @@ public enum PaymentPlanRules {
 
     /// `applyPlan`: save the rows as the dialog holds them. Refused, nothing
     /// changes; it never touches paidAmount.
-    public static func apply(_ order: inout Record, rows draft: [JSONValue], owedNow owed: Double) -> Applied {
+    public static func apply(_ order: inout Record, rows draft: [JSONValue], owedNow owed: Double, places: Int) -> Applied {
         if let f = planFrozen(order) { return Applied(ok: false, reason: f, over: nil, changed: false) }
+        let half = halfUnit(places)
         let next = draft.filter { truthy($0) }.map(obj)
         let old = rows(order).map(obj)
         for p in old where truthy(p["paid"]) {
@@ -205,16 +262,19 @@ public enum PaymentPlanRules {
                 return Applied(ok: false, reason: "paid_needs_payment", over: nil, changed: false)
             }
             if truthy(r["paid"]) { continue }
+            // ROUNDED FIRST, at the job's places (#3227 review): 0.4 yen is a row of nothing.
             let n = JSSemantics.number(r["amount"])
-            if !n.isFinite || n <= 0 { return Applied(ok: false, reason: "bad_amount", over: nil, changed: false) }
+            if !n.isFinite || roundAt(n, places) <= 0 { return Applied(ok: false, reason: "bad_amount", over: nil, changed: false) }
         }
         var trial = order
         trial["instalments"] = .array(next.map(JSONValue.object))
-        let al = allocate(trial)
+        let al = allocate(trial, places: places)
         let outside = max(0, al.unallocated)
-        let unpaid = round2(next.indices.filter { !truthy(next[$0]["paid"]) || al.rows[$0].reopened }
-            .reduce(0) { $0 + num(next[$1]["amount"]) } - outside)
-        if unpaid > owed + 0.005 { return Applied(ok: false, reason: "over_owed", over: round2(unpaid - owed), changed: false) }
+        let unpaid = roundAt(next.indices.filter { !truthy(next[$0]["paid"]) || al.rows[$0].reopened }
+            .reduce(0) { $0 + num(next[$1]["amount"]) } - outside, places)
+        if unpaid > owed + half - 1e-9 {
+            return Applied(ok: false, reason: "over_owed", over: roundAt(unpaid - owed, places), changed: false)
+        }
         let before = [order["instalments"] ?? .null, order["instalmentBase"] ?? .null]
         if next.isEmpty {
             order.removeValue(forKey: "instalments")
@@ -223,20 +283,21 @@ public enum PaymentPlanRules {
             var hasBase = false
             if case .number? = order["instalmentBase"] { hasBase = true }
             if old.isEmpty || !hasBase {
-                let paidRows = next.filter { truthy($0["paid"]) }.reduce(0) { $0 + num($1["amount"]) }
-                order["instalmentBase"] = .number(round2(max(0, num(order["paidAmount"]) - paidRows)))
+                let paidRows = next.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) }
+                order["instalmentBase"] = .number(milli(max(0, num(order["paidAmount"]) - paidRows)))
             }
             order["instalments"] = .array(next.map { r in
                 if let same = old.first(where: { sameId($0["id"], r["id"]) && key($0) == key(r) }) { return .object(same) }
                 var out: Record = [:]
                 if let id = r["id"] { out["id"] = id }
-                out["amount"] = .number(round2(num(r["amount"])))
+                out["amount"] = .number(roundAt(num(r["amount"]), places))
                 out["dueDate"] = or(r["dueDate"], .string(""))
                 out["note"] = or(r["note"], .string(""))
                 out["paid"] = .bool(truthy(r["paid"]))
                 out["paidAt"] = or(r["paidAt"], .null)
                 if r["recorded"] == .bool(true) { out["recorded"] = .bool(true) }
                 if truthy(r["method"]) { out["method"] = r["method"] }
+                if truthy(r["paid"]), hasTaken(r) { out["taken"] = .number(roundAt(JSSemantics.number(r["taken"]), places)) }
                 return .object(out)
             })
         }
@@ -248,13 +309,15 @@ public enum PaymentPlanRules {
 
     /// `coverRow`: stamp a covered row paid; no money moves. Refused:
     /// planFrozen's reason, `missing`, `not_covered`.
-    public static func cover(_ order: inout Record, rowId: JSONValue, today: String) -> String? {
+    public static func cover(_ order: inout Record, rowId: JSONValue, today: String, places: Int) -> String? {
         if let f = planFrozen(order) { return f }
         guard case .array(var all)? = order["instalments"],
               let i = all.firstIndex(where: { truthy($0) && sameId(obj($0)["id"], rowId) }) else { return "missing" }
-        guard allocation(order, rowId)?.state == "covered" else { return "not_covered" }
+        guard allocation(order, rowId, places: places)?.state == "covered" else { return "not_covered" }
         var r = obj(all[i])
         r["paid"] = .bool(true); r["paidAt"] = .string(today); r["recorded"] = .bool(true); r["covered"] = .bool(true)
+        // Covered whole by money already recorded: it holds its full figure.
+        r["taken"] = .number(roundAt(num(r["amount"]), places))
         all[i] = .object(r)
         order["instalments"] = .array(all)
         return nil
@@ -262,30 +325,31 @@ public enum PaymentPlanRules {
 
     /// `trimToOwed`: the excess off the OLDEST unpaid rows; a row trimmed to
     /// nothing is dropped; paid rows are untouched.
-    public static func trim(_ order: Record, rows draft: [JSONValue], owedNow owed: Double) -> [JSONValue] {
+    public static func trim(_ order: Record, rows draft: [JSONValue], owedNow owed: Double, places: Int) -> [JSONValue] {
+        let half = halfUnit(places)
         var next = draft.filter { truthy($0) }.map(obj)
         var trial = order
         trial["instalments"] = .array(next.map(JSONValue.object))
-        let al = allocate(trial)
+        let al = allocate(trial, places: places)
         let unpaidIdx = next.indices.filter { !truthy(next[$0]["paid"]) || al.rows[$0].reopened }
         let asked = unpaidIdx.reduce(0) { $0 + num(next[$1]["amount"]) } - max(0, al.unallocated)
-        var excess = round2(asked - owed)
+        var excess = roundAt(asked - owed, places)
         // Nothing to trim: the rows as they came, nothing dropped (lib returns early).
-        if excess <= 0.005 { return next.map(JSONValue.object) }
+        if excess < half { return next.map(JSONValue.object) }
         do {
             let oldest = unpaidIdx.filter { !truthy(next[$0]["paid"]) }.sorted { a, b in
                 let da = due(next[a]), db = due(next[b])
                 return da != db ? da < db : a < b
             }
             for i in oldest {
-                if excess <= 0.005 { break }
-                let amount = round2(num(next[i]["amount"]))
+                if excess < half { break }
+                let amount = roundAt(num(next[i]["amount"]), places)
                 let off = min(amount, excess)
-                next[i]["amount"] = .number(round2(amount - off))
-                excess = round2(excess - off)
+                next[i]["amount"] = .number(roundAt(amount - off, places))
+                excess = roundAt(excess - off, places)
             }
         }
-        return next.filter { truthy($0["paid"]) || num($0["amount"]) > 0.005 }.map(JSONValue.object)
+        return next.filter { truthy($0["paid"]) || roundAt(num($0["amount"]), places) >= 2 * half }.map(JSONValue.object)
     }
 
     // MARK: - Record a row (the plan's part)
@@ -300,23 +364,26 @@ public enum PaymentPlanRules {
 
     /// The plan's part of `recordRowPayment`: what is left of the row (money
     /// outside the plan may pay part of it), never more than the job can take.
-    public static func rowPayment(_ order: Record, rowId: JSONValue, owedNow owed: Double) -> RowPayment {
+    public static func rowPayment(_ order: Record, rowId: JSONValue, owedNow owed: Double, places: Int) -> RowPayment {
+        let half = halfUnit(places)
         if let f = paymentFrozen(order) { return .refused(f) }
         guard let r = rows(order).map(obj).first(where: { sameId($0["id"], rowId) }) else { return .refused("missing") }
-        let al = allocation(order, rowId)
+        let al = allocation(order, rowId, places: places)
         if truthy(r["paid"]), al?.state != "open" { return .refused("already_paid") }
-        let amount = round2(num(r["amount"]))
+        let amount = roundAt(num(r["amount"]), places)
         if !(amount > 0) { return .refused("bad_amount") }
         guard case .number? = order["instalmentBase"] else { return .refused("no_base") }
         if al?.state == "covered" { return .refused("use_recorded") }
-        let pay = round2(min(round2(amount - (al?.part ?? 0)), owed))
-        if !(pay > 0.005) { return .refused("over_billed") }
-        return .pay(pay: pay, total: round2(num(order["paidAmount"]) + pay))
+        let pay = roundAt(min(roundAt(amount - (al?.part ?? 0), places), owed), places)
+        if !(pay >= 2 * half) { return .refused("over_billed") }   // at least one smallest unit
+        return .pay(pay: pay, total: roundAt(num(order["paidAmount"]) + pay, places))
     }
 
     /// After the payment was recorded (not refused): the row is paid by it.
-    /// `order` is the job as the payment left it.
-    public static func stamp(_ order: inout Record, rowId: JSONValue, method: String?, paidAt: String?) {
+    /// `order` is the job as the payment left it. `taken`: what the row now
+    /// holds (`taken(_:rowId:pay:)`, asked before the payment).
+    public static func stamp(_ order: inout Record, rowId: JSONValue, method: String?, paidAt: String?, taken: Double,
+                             places: Int) {
         guard case .array(var all)? = order["instalments"],
               let i = all.firstIndex(where: { truthy($0) && sameId(obj($0)["id"], rowId) }) else { return }
         var r = obj(all[i])
@@ -325,6 +392,7 @@ public enum PaymentPlanRules {
         r["recorded"] = .bool(true)
         r.removeValue(forKey: "covered")
         if let method, !method.isEmpty { r["method"] = .string(method) }
+        r["taken"] = .number(roundAt(taken, places))
         all[i] = .object(r)
         order["instalments"] = .array(all)
     }
@@ -336,10 +404,10 @@ public enum PaymentPlanRules {
     /// `owedNow` (lib's `ctx`: the whole book), only as far as the job still
     /// owes: none once it is 0 (a gift card, a credit note, a carry), else the
     /// oldest rows that cover what is left, the one crossing it included.
-    public static func dueRows(_ order: Record, today: String, owedNow owed: Double?) -> [JSONValue] {
+    public static func dueRows(_ order: Record, today: String, owedNow owed: Double?, places: Int) -> [JSONValue] {
         if planFrozen(order) != nil { return [] }
         let all = rows(order)
-        let states = allocate(order).rows
+        let states = allocate(order, places: places).rows
         let due = all.indices.filter { i in
             guard states[i].state == "open", let day = isoDay(obj(all[i])["dueDate"]) else { return false }
             return day <= today
@@ -354,9 +422,9 @@ public enum PaymentPlanRules {
         var left = owed
         var out: [JSONValue] = []
         for r in due {
-            if left <= 0.005 { break }
+            if left < halfUnit(places) { break }
             out.append(r)
-            left = round2(left - num(obj(r)["amount"]))
+            left = roundAt(left - num(obj(r)["amount"]), places)
         }
         return out
     }
@@ -378,11 +446,16 @@ public enum PaymentPlanRules {
         public let amount: Double
     }
 
-    /// `monthlyPlan`: the first payment a calendar month from `today` (clamped
-    /// to that month's length), the rest `intervalDays` apart; the last absorbs
-    /// the rounding, so the schedule sums to `owed` to the cent.
-    public static func monthly(owed: Double, today: String, installments: Int = 3, intervalDays: Int = 30) -> [Scheduled] {
-        let total = round2(owed.isFinite && owed > 0 ? owed : 0)
+    /// `monthlyPlan` (and `buildSchedule` under it): the first payment a calendar month from
+    /// `today` (clamped to that month's length), the rest `intervalDays` apart, at the job's places
+    /// (`digits`). Never more rows than smallest units (0.02 in three is two rows of 0.01, never a
+    /// row of nothing); a share that would starve the last row is rounded down (8 yen in 5 is
+    /// 1, 1, 1, 1, 4); the last absorbs the rounding, so the schedule sums to `owed` exactly.
+    public static func monthly(owed: Double, today: String, installments: Int = 3, intervalDays: Int = 30,
+                               digits: Int) -> [Scheduled] {
+        let r = { (n: Double) in roundAt(n, digits) }
+        let unit = 1 / pow(10.0, Double((0...4).contains(digits) ? digits : 2))
+        let total = r(r(owed.isFinite && owed > 0 ? owed : 0))
         guard total > 0, installments > 0 else { return [] }
         let p = today.prefix(10).split(separator: "-").compactMap { Int($0) }
         guard p.count == 3 else { return [] }
@@ -395,12 +468,19 @@ public enum PaymentPlanRules {
         let day = DateFormatter()
         day.calendar = utc; day.timeZone = utc.timeZone; day.locale = Locale(identifier: "en_US_POSIX")
         day.dateFormat = "yyyy-MM-dd"
-        let per = round2(total / Double(installments))
+        // Clamped as a Double first (#3239 review): an absurd total must not trap converting to Int.
+        let units = JSSemantics.round(total / unit)
+        let count = units >= Double(installments) ? installments : max(1, Int(units.isFinite ? units : 1))
+        var per = r(total / Double(count))
+        if r(total - per * Double(count - 1)) < unit - 1e-9 {
+            per = (total / Double(count) / unit + 1e-9).rounded(.down) * unit
+        }
+        per = r(per)
         var so = 0.0
         var out: [Scheduled] = []
-        for i in 0..<installments {
-            let amount = i == installments - 1 ? round2(total - so) : per
-            so = round2(so + amount)
+        for i in 0..<count {
+            let amount = i == count - 1 ? r(total - so) : per
+            so = r(so + amount)
             let d = utc.date(byAdding: .day, value: intervalDays * i, to: first)!
             out.append(Scheduled(dueDate: day.string(from: d), amount: amount))
         }
