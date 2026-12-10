@@ -78,6 +78,59 @@ final class PlanPlacesPhoneTests: XCTestCase {
         XCTAssertEqual(s.next?.id, first.id)
     }
 
+    /// #3239 review MED 1: the id-less row in FIRST place is RECORDED, as lib collects it (it was
+    /// refused `missing`): 500 taken, the row paid, and it carries its sheet id from then on.
+    func testARowWithNoIdInFirstPlaceIsRecorded() async throws {
+        let (w, book) = try writer(["id": .string("N"), "status": .string("delivered"), "price": .number(1000),
+                                    "paidAmount": .number(0), "instalmentBase": .number(0),
+                                    "instalments": .array([row(nil, 500, "2026-12-01"), row("r2", 500, "2027-01-01")])])
+        let s = try await w.planSheet(orderId: "N", engine: engine, now: noon(today))
+        let first = try XCTUnwrap(s.rows.first)
+        XCTAssertTrue(BookWriter.draftIsStored(s.rows, try job(book)), "the id-less row goes back as stored")
+        try await w.recordPlanRow(orderId: "N", rows: s.rows, rowId: first.id, method: "cash", paidAt: today,
+                                  engine: engine, now: noon(today))
+        let after = try job(book)
+        XCTAssertEqual(after["paidAmount"], .number(500))
+        let stored = PaymentPlanRules.rows(after).map { r -> [String: JSONValue] in if case .object(let o) = r { return o }; return [:] }
+        XCTAssertEqual(stored.first?["paid"], .bool(true))
+        XCTAssertEqual(stored.first?["id"], .string(first.id))
+        XCTAssertEqual(stored.last?["paid"], .bool(false), "r2 untouched")
+        // And covered: the same row, by its id, once money recorded outside the plan pays it.
+        let (w2, book2) = try writer(["id": .string("N"), "status": .string("delivered"), "price": .number(1000),
+                                      "paidAmount": .number(500), "instalmentBase": .number(0),
+                                      "instalments": .array([row(nil, 500, "2026-12-01"), row("r2", 500, "2027-01-01")])])
+        let s2 = try await w2.planSheet(orderId: "N", engine: engine, now: noon(today))
+        XCTAssertEqual(s2.state(of: s2.rows[0])?.state, "covered")
+        try await w2.coverPlanRow(orderId: "N", rows: s2.rows, rowId: s2.rows[0].id, engine: engine, now: noon(today))
+        let covered = PaymentPlanRules.rows(try job(book2)).first
+        if case .object(let o)? = covered { XCTAssertEqual(o["paid"], .bool(true)); XCTAssertEqual(o["covered"], .bool(true)) }
+        else { XCTFail("no row") }
+    }
+
+    /// #3239 review MED 1: a legacy paid row with no id in SECOND place goes back as stored, so a
+    /// save that changes another row is not refused paid_row_locked.
+    func testALegacyPaidRowWithNoIdLaterInThePlanDoesNotLockEverySave() async throws {
+        var legacy: [String: JSONValue] = ["amount": .number(300), "dueDate": .string("2026-11-01"), "note": .string(""),
+                                           "paid": .bool(true), "paidAt": .string("2026-11-02")]
+        legacy["method"] = .string("cash")
+        let (w, book) = try writer(["id": .string("N"), "status": .string("delivered"), "price": .number(1000),
+                                    "paidAmount": .number(300), "instalmentBase": .number(0),
+                                    "instalments": .array([row("r1", 400, "2026-12-01"), .object(legacy), row("r3", 300, "2027-01-01")])])
+        let s = try await w.planSheet(orderId: "N", engine: engine, now: noon(today))
+        XCTAssertNil(s.refusal, "the stored plan saves as it is: \(s.refusal ?? "")")
+        var edited = s.rows
+        edited[0].amount = 350
+        try await w.savePlan(orderId: "N", rows: edited, engine: engine, now: noon(today))
+        let rows = PaymentPlanRules.rows(try job(book))
+        XCTAssertEqual(rows[1], .object(legacy), "the paid row goes back byte for byte, still with no id")
+        if case .object(let o) = rows[0] { XCTAssertEqual(o["amount"], .number(350)) } else { XCTFail("no row") }
+    }
+
+    private func job(_ book: CompanionBook) throws -> [String: JSONValue] {
+        guard case .array(let rows)? = try book.read()["printLog"], case .object(let o)? = rows.first else { return [:] }
+        return o
+    }
+
     /// Record-on-stored: only the stored plan WITH its base is recorded on as it stands; a changed
     /// draft, or a plan with no base, is saved first and refused as before.
     func testAChangedDraftIsStillSavedFirst() async throws {

@@ -468,7 +468,9 @@ public enum PaymentPlanRules {
         let day = DateFormatter()
         day.calendar = utc; day.timeZone = utc.timeZone; day.locale = Locale(identifier: "en_US_POSIX")
         day.dateFormat = "yyyy-MM-dd"
-        let count = min(installments, max(1, Int(JSSemantics.round(total / unit))))
+        // Clamped as a Double first (#3239 review): an absurd total must not trap converting to Int.
+        let units = JSSemantics.round(total / unit)
+        let count = units >= Double(installments) ? installments : max(1, Int(units.isFinite ? units : 1))
         var per = r(total / Double(count))
         if r(total - per * Double(count - 1)) < unit - 1e-9 {
             per = (total / Double(count) / unit + 1e-9).rounded(.down) * unit
