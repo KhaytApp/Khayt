@@ -30,6 +30,32 @@ test('2. the logo is a whole base64 raster data URL or nothing, in the window an
   assert.doesNotMatch(docs, /const logo = ctx\.safeBizLogo;/);
 });
 
+test('2 (#3222 review). one image rule for the window and every document: SVG logos kept, base64 only, whole string', () => {
+  const I = require('../lib/shop-documents.js');
+  const svg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  for (const ok of [svg, 'data:image/png;base64,iVBORw0KGgo=', 'data:image/JPG;base64,AAAA', 'data:image/jpeg;base64,AAAA', 'data:image/webp;base64,', 'DATA:IMAGE/GIF;BASE64,R0lG']) {
+    assert.equal(I.isDataImageUrl(ok), true, ok.slice(0, 30));
+  }
+  for (const bad of ['data:image/svg+xml,<svg onload=x>', 'data:image/svg+xml;utf8,<svg/>', svg + '"', 'data:image/png;base64,AA AA', 'data:text/html;base64,PGI+', 'data:image/bmp;base64,AAAA', 42, null]) {
+    assert.equal(I.isDataImageUrl(bad), false, String(bad).slice(0, 30));
+  }
+  // The documents ask the same rule; nothing else decides which logo shows.
+  assert.match(read('lib/shop-documents.js'), /const logoOf = \(ctx\) => \(isDataImageUrl\(ctx\.safeBizLogo\) \? ctx\.safeBizLogo : ''\);/);
+  assert.match(read('lib/invoice-reversal.js'), /const logo = ImageSrc && ImageSrc\.isDataImageUrl\(c\.logo\) \? c\.logo : '';/);
+  assert.match(read('renderer/util.js'), /IMG\.isDataImageUrl\(s\)\) return s;/);
+  assert.doesNotMatch(read('lib/shop-documents.js'), /SAFE_IMAGE_SRC/);
+  // The window's helper gives the documents' answer for every case above.
+  const U = require('../renderer/util.js');
+  assert.equal(U.safeImageSrc(svg), svg);
+  assert.equal(U.safeImageSrc('data:image/svg+xml,<svg/>'), '');
+  // The logo is only ever an <img src>: never inlined, never an <object>, never a CSS url().
+  for (const f of ['lib/shop-documents.js', 'lib/invoice-reversal.js', 'lib/invoice-document.js', 'renderer/dashboard.js', 'renderer/analytics.js', 'renderer/settings.js']) {
+    const src = read(f);
+    assert.doesNotMatch(src, /url\(\$\{[^}]*[Ll]ogo/, f + ': a logo in a CSS url()');
+    assert.doesNotMatch(src, /<object[^>]*\$\{[^}]*[Ll]ogo/, f + ': a logo in an <object>');
+  }
+});
+
 test('5. every exported document carries its own CSP, and the scrubber reads encoded schemes and drops active elements', () => {
   const S = require('../lib/status-html.js');
   const out = S.withExportCsp('<html><head><title>t</title><meta http-equiv="refresh" content="0;url=x"></head><body></body></html>');
@@ -70,6 +96,24 @@ test('3/4. an id from outside this computer must be safe to carry; the rule keep
   assert.deepEqual(r.normalized.printLog.map((o) => o.id), ['ok']);
   assert.ok(r.warnings.some((w) => /cannot be used safely/.test(w)));
   assert.match(read('lib/store-io.js'), /normalizeStoreSnapshot\(decrypted, \{ safeIds: true \}\)/);
+});
+
+test('3 (#3222 review). a restore also leaves out NESTED elements with an unsafe id, in records and in the settings', () => {
+  const V = require('../lib/store-validate.js');
+  const book = {
+    printLog: [{ id: 'J1', status: 'done', date: '', project: '', parts: [{ id: 'p1' }, { id: 'p"2' }, { name: 'no id' }] }],
+    settings: { currency: 'SAR', jobTemplates: [{ id: 't1', name: 'A' }, { id: 't<2', name: 'B' }] },
+  };
+  const r = V.normalizeStoreSnapshot(JSON.parse(JSON.stringify(book)), { safeIds: true });
+  assert.deepEqual(r.normalized.printLog[0].parts, [{ id: 'p1' }, { name: 'no id' }]);
+  assert.deepEqual(r.normalized.settings.jobTemplates.map((x) => x.id), ['t1']);
+  assert.ok(r.warnings.some((w) => /in the settings/.test(w)));
+  // An ordinary load keeps them all.
+  const plain = V.normalizeStoreSnapshot(JSON.parse(JSON.stringify(book)));
+  assert.equal(plain.normalized.printLog[0].parts.length, 3);
+  assert.equal(plain.normalized.settings.jobTemplates.length, 2);
+  // And the template list escapes the id it writes into the page.
+  assert.match(read('renderer/build.js'), /<option value="\$\{escapeHtml\(tpl\.id\)\}">/);
 });
 
 test('3. the cloud inbox leaves out a record or tombstone with an unsafe id and names it', () => {
