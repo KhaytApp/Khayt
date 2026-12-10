@@ -884,7 +884,9 @@ must never lose a real change, and a real refusal must never wedge the outbox:
 4. **A forged 200 is closed by the phone** (`ios/m3-door-replies`). Once a phone has read `"signs-deltas"`
    from a **verified** `devices/self`, it keeps that per Mac (cleared only by a verified answer without
    it). From then on, an unsigned or unverified 2xx on this route marks nothing delivered and is retried
-   like a network error. Talking to an older Mac, or as a PIN-only phone, it behaves as before.
+   like a network error. The same holds for the 409s: an unsigned or unverified 409 `stale` or
+   `refused` pulls nothing and undoes nothing, and the changes stay pending. Talking to an older Mac,
+   or as a PIN-only phone, it behaves as before.
 
 A row Khayt's own writers make never comes near the limits (a full 2,000-cover checkpoint is about
 248 KB).
