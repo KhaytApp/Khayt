@@ -1,0 +1,1 @@
+- iPhone: the Khayt Cloud sign-in is never carried along a redirect to another address (cloud sync, the live channel and printer controls).

@@ -2226,6 +2226,12 @@ final class KhaytAPIClient: ObservableObject {
         refreshHoldsBook()
         // Spotlight, the feed, the widgets, delivered alerts, shared papers.
         ShopTraces.forget()
+        // What the session kept in memory, and the MakerRun link: nothing of
+        // this shop survives Sign out (security review, Dec 9, LOW 6).
+        thumbs.removeAllObjects()
+        ThumbnailCache.clear()
+        MakerRunCover.forget()
+        Task { await PhoneMakerRun.client.unlink() }
         floorTracesForgotten = false
         pendingCount = 0
         historyWindow = nil
@@ -4162,7 +4168,16 @@ final class KhaytAPIClient: ObservableObject {
             }
             throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
         case .clock(let now)?:
-            clockOffset = TimeInterval(now) - Date().timeIntervalSince1970
+            // Believed in full only when the Mac signed it (`x-khayt-reply-mac`
+            // over this request's nonce, as a signed refusal is); unsigned,
+            // at most `clockOffsetLimit` (security review, Dec 9, LOW 3).
+            let phoneNow = Date().timeIntervalSince1970
+            if let replyMac = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "x-khayt-reply-mac"),
+               DeviceKey.verifiesReply(device, nonce: nonce, status: 401, body: data, replyMac: replyMac) {
+                clockOffset = TimeInterval(now) - phoneNow
+            } else {
+                clockOffset = Self.clockOffset(macSays: TimeInterval(now), phone: phoneNow)
+            }
             return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType, headers: headers)
         case .replay?:
             return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType, headers: headers)
@@ -4281,6 +4296,18 @@ final class KhaytAPIClient: ObservableObject {
 
     /// The Mac's clock minus this phone's, once the Mac has said (`device-clock`).
     private var clockOffset: TimeInterval = 0
+
+    /// The most a `device-clock` answer may move this phone's signing clock.
+    /// The answer is unsigned: anything on the shop's Wi-Fi can send one, and
+    /// an unbounded offset let it push every signature hours out, into a
+    /// window it could replay later (security review, Dec 9, LOW 3).
+    nonisolated static let clockOffsetLimit: TimeInterval = 5 * 60
+
+    nonisolated static func clockOffset(macSays mac: TimeInterval, phone: TimeInterval) -> TimeInterval {
+        let offset = mac - phone
+        guard offset.isFinite else { return 0 }
+        return min(max(offset, -clockOffsetLimit), clockOffsetLimit)
+    }
 
     private func send(_ url: URL, method: String, body: Data?, auth: Auth,
                       contentType: String = "application/json",

@@ -2063,6 +2063,41 @@
 "pav.refund_method" = "Remboursé par";
 "pav.refund_save" = "Enregistrer";
 
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Échéancier";
+"ppd.due" = "échéance {date}";
+"ppd.amount" = "Montant";
+"ppd.due_date" = "Échéance";
+"ppd.method" = "Payé par";
+"ppd.date" = "Payé le";
+"ppd.paid_recorded" = "Payé {date} · {method}";
+"ppd.paid_legacy" = "Marqué payé {date} (aucun paiement enregistré)";
+"ppd.not_paid" = "Pas encore payé";
+"ppd.record" = "Enregistrer le paiement";
+"ppd.record_title" = "Enregistrer {amount}";
+"ppd.record_hint" = "Enregistre le paiement sur le travail, comme Enregistrer un paiement, et marque cette ligne payée.";
+"ppd.empty" = "Aucun paiement prévu.";
+"ppd.adds_up" = "Les paiements restants font {open} ; il reste {owed} dû.";
+"ppd.monthly" = "Trois paiements mensuels";
+"ppd.add" = "Ajouter un paiement";
+"ppd.left" = "Reste à encaisser";
+"ppd.reopened" = "Était couvert, mais l’argent derrière a été corrigé : il est de nouveau dû";
+"ppd.covered" = "Payé par de l’argent déjà enregistré";
+"ppd.cover" = "Couvert par un paiement déjà enregistré";
+"ppd.outside" = "{amount} ont été enregistrés hors échéancier ; ils couvrent d’abord les paiements les plus anciens.";
+"inst.replace_q" = "Remplacer les échéances actuelles ?";
+"inst.note" = "Note";
+"plan.menu" = "Échéancier…";
+"plan.owed_line" = "{job} · {owed} dû";
+"plan.payments" = "Paiements";
+"plan.too_much" = "Trop";
+"plan.trim" = "Ramener au montant dû";
+"plan.edit" = "Modifier";
+"plan.locked" = "Payé, verrouillé";
+"plan.line" = "{paid} sur {total} payés · prochain {amount} le {date}";
+"plan.line_done" = "{paid} sur {total} payés";
+"ppd.no_base_q" = "Cet échéancier date d’avant que Khayt garde son point de départ. Le fixer à {amount} (le payé moins les paiements payés) et continuer ?";
+"ppd.no_base_ok" = "Fixer et continuer";
 /* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
 "paylink.role" = "Seul le propriétaire ou un responsable peut modifier le lien de paiement.";
 "paylink.remove_q" = "Supprimer le lien de paiement ?";
@@ -2078,3 +2113,7 @@
 "paylink.removed" = "Supprimé.";
 "paylink.remove" = "Supprimer";
 "paylink.save" = "Enregistrer";
+
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "Caméra de %@";
+"camera.live.hint" = "L’ouvre en plus grand, en direct";

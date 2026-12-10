@@ -1,0 +1,1 @@
+- iPhone: a printer's camera is shown whole, in the frame's own shape. A camera set to turn 90° or 270° no longer loses its ends. Tap the frame to see it larger, live.

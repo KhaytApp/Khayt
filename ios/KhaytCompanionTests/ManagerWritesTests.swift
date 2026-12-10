@@ -103,6 +103,10 @@ final class ManagerWritesTests: XCTestCase {
                                                  values: ["x": .string("y")])
             }),
             ("edit sheet", { _ = try await api.editOrder(orderId: "J-1", fields: ["price": .number(9)]) }),
+            // A payment plan's writes are the owner's, as Record payment is (#3192 review).
+            ("plan save", { try await api.savePlan(orderId: "J-1", rows: [PlanRow(id: "P1", amount: 10, dueDate: "2027-01-01")]) }),
+            ("plan cover", { try await api.coverPlanRow(orderId: "J-1", rows: [], rowId: "P1") }),
+            ("plan record", { try await api.recordPlanRow(orderId: "J-1", rows: [], rowId: "P1", method: "cash", paidAt: "2026-12-09") }),
         ]
         for (name, edit) in edits {
             do {

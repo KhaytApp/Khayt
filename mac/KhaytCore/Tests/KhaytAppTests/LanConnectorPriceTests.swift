@@ -197,8 +197,10 @@ struct LanConnectorPriceTests {
             "margin": .object(["pct": .number(30), "pctOnCost": .number(42.86), "amount": .number(3),
                                "default": .number(30), "note": .string("x")]),
             "round": .object(["step": .number(5), "mode": .string("up")]),
+            "tax": .object(["name": .string("VAT"), "percent": .number(15), "included": .bool(true), "rates": .array([])]),
             "preset": .string("U1")]
         let cost = LanServer.priceAnswer(priced, grant: "cost")
+        #expect(cost["tax"] == .object(["name": .string("VAT"), "percent": .number(15), "included": .bool(true)]))
         #expect(cost["margin"] == .object(["pct": .number(30), "pctOnCost": .number(42.86), "amount": .number(3)]))
         #expect(cost["cost"] == .object(["unit": .number(7), "total": .number(7)]))
         #expect(cost["round"] == .object(["step": .number(5)]))
@@ -217,6 +219,44 @@ struct LanConnectorPriceTests {
             var p = priced; p["round"] = bad
             #expect(LanServer.priceAnswer(p, grant: "cost")["round"] == nil)
         }
+    }
+
+    /// Orca #7: the plugin says "incl. VAT 15%" or "+ VAT 15%" from the
+    /// shop's own tax, the one its invoice charges.
+    @Test("tax: the price grant sees it; only name, percent and included; included only with a rate")
+    func taxForThePlugin() {
+        let base: [String: JSONValue] = ["currency": .string("SAR"), "qty": .number(1), "unit": .number(10),
+                                         "total": .number(10), "rounded": .bool(false), "basis": .string("assumed")]
+        func tax(_ v: JSONValue) -> JSONValue? { var p = base; p["tax"] = v; return LanServer.priceAnswer(p, grant: "price")["tax"] }
+        #expect(tax(.object(["name": .string("VAT"), "percent": .number(15), "included": .bool(false)]))
+                == .object(["name": .string("VAT"), "percent": .number(15), "included": .bool(false)]))
+        #expect(tax(.object(["name": .string("VAT"), "percent": .number(0), "included": .bool(false)]))
+                == .object(["name": .string("VAT"), "percent": .number(0), "included": .bool(false)]), "no tax still says so")
+        #expect(tax(.object(["name": .string("VAT"), "percent": .number(0), "included": .bool(true)]))
+                == .object(["name": .string("VAT"), "percent": .number(0), "included": .bool(false)]), "nothing is included at 0%")
+        for bad in [JSONValue.number(15), .object(["name": .string("VAT"), "percent": .string("15"), "included": .bool(true)]),
+                    .object(["percent": .number(15), "included": .bool(true)]),
+                    .object(["name": .string("VAT"), "percent": .number(-1), "included": .bool(false)])] {
+            #expect(tax(bad) == nil, Comment(rawValue: "\(bad)"))
+        }
+        #expect(LanServer.priceAnswer(base, grant: "price")["tax"] == nil, "an older rule with no tax sends none")
+    }
+
+    /// Every case in the shared vectors: what the route hands a `price` grant
+    /// carries the rule's tax exactly, so the plugin reads what the desktop sends.
+    @Test("tax through the route equals the vectors' tax, case by case")
+    func taxMatchesVectors() throws {
+        let v = Self.obj(try Self.vectors())
+        guard case .array(let cases)? = v["cases"] else { Issue.record("no cases"); return }
+        var withTax = 0, charged = 0
+        for value in cases {
+            let want = Self.obj(Self.obj(value)["want"])
+            guard want["unpriced"] == nil else { continue }
+            withTax += 1
+            if case .number(let p)? = Self.obj(want["tax"])["percent"], p > 0 { charged += 1 }
+            #expect(LanServer.priceAnswer(want, grant: "price")["tax"] == want["tax"])
+        }
+        #expect(withTax > 0 && charged > 0, "the vectors price with and without a tax")
     }
 
     @Test("a slice the shop cannot price says why, inside prices:on")
