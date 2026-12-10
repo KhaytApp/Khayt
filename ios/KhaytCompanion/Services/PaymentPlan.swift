@@ -1,0 +1,334 @@
+import Foundation
+import KhaytCore
+
+// ── A PAYMENT PLAN ON THE S1 RULE (iPhone parity phase 2b) ──────────────────
+//
+// The phone-sized form of the desktop's S1 Payment plan dialog
+// (`renderer/payment-plan-dialog.js`, Figma desktop 108:1593/1688, rules
+// 108:1783), signed off for Turki by Dev Hub in the iPhone file (408:3).
+//
+// The plan is the schedule; money moves only through Record payment. Every
+// figure and every refusal is `lib/payment-plan.js`, ported natively to
+// `PaymentPlanRules` (KhaytCore) and proved against its shared vectors; the
+// money goes through the existing payment path (`KhaytEngine.recordPayment`):
+//   - Save is `applyPlan`: it never touches paidAmount, refuses a plan over
+//     what is owed, and locks paid rows (no edit, no remove, no untick);
+//   - "Three monthly payments" is `monthlyPlan` over what is OWED (`owedNow`);
+//   - a row is paid only by `recordRowPayment`, which records the money
+//     through `recordPayment` (its clamp, its status, the payment log);
+//   - a row money already recorded pays is stamped with `coverRow`.
+// The sheet holds the rows as a draft, as the dialog does; nothing is written
+// until Save, Mark paid or Record payment.
+
+/// One row of a plan, as the sheet holds it.
+struct PlanRow: Equatable, Identifiable {
+    var id: String
+    var amount: Double
+    var dueDate: String
+    var note: String
+    var paid: Bool
+    var paidAt: String?
+    var method: String?
+    var recorded: Bool
+    /// Anything else the row carries (`covered`), kept as it was.
+    var rest: [String: JSONValue] = [:]
+
+    init(id: String, amount: Double, dueDate: String, note: String = "", paid: Bool = false,
+         paidAt: String? = nil, method: String? = nil, recorded: Bool = false, rest: [String: JSONValue] = [:]) {
+        self.id = id; self.amount = amount; self.dueDate = dueDate; self.note = note; self.paid = paid
+        self.paidAt = paidAt; self.method = method; self.recorded = recorded; self.rest = rest
+    }
+
+    /// A row as the book stores it. An untouched paid row goes back to the
+    /// rule BYTE FOR BYTE (`raw`), so `applyPlan`'s paid-row lock sees it unchanged.
+    var raw: JSONValue?
+
+    init(_ v: JSONValue, index: Int) {
+        var o: [String: JSONValue] = [:]
+        if case .object(let x) = v { o = x }
+        func text(_ k: String) -> String? { if case .string(let s)? = o[k] { return s }; return nil }
+        var amount = 0.0
+        switch o["amount"] {
+        case .number(let n)?: amount = n
+        case .string(let s)?: amount = Double(s) ?? 0
+        default: break
+        }
+        self.init(id: text("id") ?? "INS-\(index)", amount: amount, dueDate: text("dueDate") ?? "",
+                  note: text("note") ?? "", paid: o["paid"] == .bool(true), paidAt: text("paidAt"),
+                  method: text("method"), recorded: o["recorded"] == .bool(true))
+        for (k, x) in o where !["id", "amount", "dueDate", "note", "paid", "paidAt", "method", "recorded"].contains(k) {
+            rest[k] = x
+        }
+        raw = v
+    }
+
+    /// What goes back to the rule: the stored row when nothing in it changed.
+    var json: JSONValue {
+        if let raw, PlanRow(raw, index: 0).sameFields(as: self) { return raw }
+        var o = rest
+        o["id"] = .string(id); o["amount"] = .number(amount); o["dueDate"] = .string(dueDate)
+        o["note"] = .string(note); o["paid"] = .bool(paid); o["paidAt"] = paidAt.map(JSONValue.string) ?? .null
+        if recorded { o["recorded"] = .bool(true) }
+        if let method { o["method"] = .string(method) }
+        return .object(o)
+    }
+
+    func sameFields(as other: PlanRow) -> Bool {
+        id == other.id && amount == other.amount && dueDate == other.dueDate && note == other.note
+            && paid == other.paid && paidAt == other.paidAt && method == other.method && recorded == other.recorded
+    }
+
+    static func == (a: PlanRow, b: PlanRow) -> Bool { a.sameFields(as: b) && a.rest == b.rest }
+}
+
+/// A job's plan as the sheet opens it, and what the rule says of a draft.
+struct PlanSheetState: Equatable {
+    /// `allocate` and `owedNow` for the draft (`PaymentPlanRules`).
+    struct View: Equatable {
+        var owedNow: Double
+        var unallocated: Double
+        var rows: [PaymentPlanRules.RowAllocation]
+    }
+    var rows: [PlanRow]
+    var view: View
+    /// `applyPlan` on the draft: nil when it would save, else the rule's words.
+    var refusal: String?
+    var overOwed: Bool
+    var currency: String?
+    var jobLine: String
+    var price: Double
+    /// Paid on the job as stored (`paidAmount`), for the money card.
+    var paidAmount: Double
+    var hasBase: Bool
+
+    func state(of row: PlanRow) -> PaymentPlanRules.RowAllocation? { view.rows.first { $0.id == .string(row.id) } }
+    /// The rows still to collect (unpaid, or covered rows whose money was corrected away).
+    var open: Double {
+        rows.reduce(0) { sum, r in (!r.paid || state(of: r)?.reopened == true) ? sum + r.amount : sum }
+    }
+    var stillToCollect: Double { max(0, open - max(0, view.unallocated)) }
+    var paidCount: Int { rows.filter(\.paid).count }
+    var next: PlanRow? {
+        rows.filter { !$0.paid && state(of: $0)?.state == "open" }.min { $0.dueDate < $1.dueDate }
+    }
+}
+
+extension BookWriter {
+
+    struct PlanRefused: Error, LocalizedError, Equatable {
+        let code: String
+        let sentence: String
+        var errorDescription: String? { sentence }
+    }
+
+    private struct PlanContext {
+        let order: JSONValue
+        let before: [String: JSONValue]
+        let orders: [JSONValue]
+        let settings: [String: JSONValue]
+        let clients: [JSONValue]
+        /// `owedNow`: the cash the job can take (the engine's `cashDue`, as
+        /// Record payment reads it) less what is paid.
+        let owedNow: Double
+    }
+
+    private func planContext(_ orderId: String, engine: KhaytEngine) async throws -> PlanContext {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"],
+              let order = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }), case .object(let before) = order else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let cash = try await engine.cashDue(order: order, settings: settings, orders: rows, clients: clients).cash
+        return PlanContext(order: order, before: before, orders: rows, settings: settings, clients: clients,
+                           owedNow: PaymentPlanRules.owedNow(cash: cash, order: before))
+    }
+
+    /// The rule's refusal in the shop's words: the desktop dialog's own
+    /// (`ppd.refused.<reason>`, the shared catalogue), {over} in the job's currency.
+    private func planWords(_ code: String, over: Double?, _ c: PlanContext, engine: KhaytEngine) async -> String {
+        let words = (try? await engine.translations(language: L10n.engineLanguage)) ?? [:]
+        let english = (try? await engine.translations(language: "en")) ?? [:]
+        let key: String
+        switch code {
+        case "need_price": key = "inst.need_price"
+        case "nothing_owed" where words["ppd.refused.nothing_owed"] == nil: key = "inst.nothing_owed"
+        default: key = "ppd.refused." + code
+        }
+        let sentence = words[key] ?? english[key] ?? words["js.refused_other"] ?? english["js.refused_other"] ?? code
+        let cur = Self.jobCurrency(order: c.before, settings: c.settings, clients: c.clients)
+        return sentence.replacingOccurrences(of: "{over}", with: Money.text(over ?? 0, cur))
+    }
+
+    /// The draft saved onto a copy of the job (`applyPlan`), as the dialog saves first.
+    private func saved(_ rows: [PlanRow], _ c: PlanContext, engine: KhaytEngine) async throws -> [String: JSONValue] {
+        var after = c.before
+        let applied = PaymentPlanRules.apply(&after, rows: rows.map(\.json), owedNow: c.owedNow)
+        guard applied.ok else {
+            let code = applied.reason ?? "refused"
+            throw PlanRefused(code: code, sentence: await planWords(code, over: applied.over, c, engine: engine))
+        }
+        return after
+    }
+
+    /// The job's plan as the sheet opens it, with the rule's verdict on it.
+    func planSheet(orderId: String, rows draft: [PlanRow]? = nil, engine: KhaytEngine,
+                   now: Date = Date()) async throws -> PlanSheetState {
+        let c = try await planContext(orderId, engine: engine)
+        let rows = draft ?? PaymentPlanRules.rows(c.before).enumerated().map { PlanRow($1, index: $0) }
+        var trial = c.before
+        let applied = PaymentPlanRules.apply(&trial, rows: rows.map(\.json), owedNow: c.owedNow)
+        var refusal: String?
+        if !applied.ok, let code = applied.reason { refusal = await planWords(code, over: applied.over, c, engine: engine) }
+        // The draft as it stands, whether or not it would save.
+        var shown = c.before
+        shown["instalments"] = .array(rows.map(\.json))
+        let al = PaymentPlanRules.allocate(shown)
+        func num(_ k: String) -> Double { if case .number(let n)? = c.before[k] { return n }; return 0 }
+        func text(_ k: String) -> String? { if case .string(let s)? = c.before[k], !s.isEmpty { return s }; return nil }
+        let job = [text("orderNumber") ?? orderId, text("project") ?? text("name")].compactMap { $0 }.joined(separator: " · ")
+        let base: Bool = { if case .number? = c.before["instalmentBase"] { return true }; return false }()
+        return PlanSheetState(rows: rows,
+                              view: .init(owedNow: c.owedNow, unallocated: al.unallocated, rows: al.rows),
+                              refusal: refusal, overOwed: applied.reason == "over_owed",
+                              currency: Self.jobCurrency(order: c.before, settings: c.settings, clients: c.clients),
+                              jobLine: job, price: num("price"), paidAmount: num("paidAmount"), hasBase: base)
+    }
+
+    /// "Three monthly payments": paid rows stay, the unpaid ones are replaced
+    /// by `monthlyPlan` over what is owed now (the caller asks first).
+    func monthlyRows(orderId: String, rows: [PlanRow], engine: KhaytEngine, now: Date = Date()) async throws -> [PlanRow] {
+        let c = try await planContext(orderId, engine: engine)
+        let schedule = PaymentPlanRules.monthly(owed: c.owedNow, today: Self.localDay(now))
+        guard !schedule.isEmpty else {
+            var price = 0.0
+            if case .number(let p)? = c.before["price"] { price = p }
+            let code = price > 0 ? "nothing_owed" : "need_price"
+            throw PlanRefused(code: code, sentence: await planWords(code, over: nil, c, engine: engine))
+        }
+        let stamp = Self.lanId("INS", now: now)
+        return rows.filter(\.paid) + schedule.enumerated().map { i, s in
+            PlanRow(id: "\(stamp)-\(i)", amount: s.amount, dueDate: s.dueDate)
+        }
+    }
+
+    /// `trimToOwed`: the excess off the oldest unpaid rows.
+    func trimmedRows(orderId: String, rows: [PlanRow], engine: KhaytEngine, now: Date = Date()) async throws -> [PlanRow] {
+        let c = try await planContext(orderId, engine: engine)
+        return PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow)
+            .enumerated().map { PlanRow($1, index: $0) }
+    }
+
+    /// Save the draft (`applyPlan`). Refused: nothing written, the rule's words.
+    func savePlan(orderId: String, rows: [PlanRow], engine: KhaytEngine, now: Date = Date()) async throws {
+        let c = try await planContext(orderId, engine: engine)
+        let after = try await saved(rows, c, engine: engine)
+        if after != c.before { try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book) }
+    }
+
+    /// Stamp a row that money already recorded pays (`coverRow`): no money moves.
+    func coverPlanRow(orderId: String, rows: [PlanRow], rowId: String, engine: KhaytEngine,
+                      now: Date = Date()) async throws {
+        let c = try await planContext(orderId, engine: engine)
+        var after = try await saved(rows, c, engine: engine)
+        if let code = PaymentPlanRules.cover(&after, rowId: .string(rowId), today: Self.localDay(now)) {
+            throw PlanRefused(code: code, sentence: await planWords(code, over: nil, c, engine: engine))
+        }
+        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book)
+    }
+
+    /// Collect one row (`recordRowPayment`). The plan's part is native; the
+    /// money goes through the SAME payment path as Record payment
+    /// (`KhaytEngine.recordPayment`: its clamp, its status, its payment log
+    /// row, the customer's currency). A payment the shop's settings would
+    /// announce (a receipt email, a webhook) is refused first.
+    func recordPlanRow(orderId: String, rows: [PlanRow], rowId: String, method: String, paidAt: String,
+                       engine: KhaytEngine, now: Date = Date()) async throws {
+        let c = try await planContext(orderId, engine: engine)
+        let reaches = try await engine.paymentOutbound(order: c.order, settings: c.settings, clients: c.clients)
+        if !reaches.isEmpty { throw Refusal.paymentWouldReach(reaches.map(\.channel)) }
+        let plan = try await saved(rows, c, engine: engine)
+        let total: Double
+        switch PaymentPlanRules.rowPayment(plan, rowId: .string(rowId), owedNow: c.owedNow) {
+        case .refused(let code):
+            throw PlanRefused(code: code, sentence: await planWords(code, over: nil, c, engine: engine))
+        case .pay(_, let t):
+            total = t
+        }
+        // As lib's recordRowPayment calls it: the dialog's ctx, no cap refusal
+        // of its own (the row's figure is already capped at what is owed).
+        let done = try await engine.recordPayment(order: .object(plan), amount: total, method: method,
+                                                  paidAt: paidAt, today: Self.localDay(now), settings: c.settings,
+                                                  orders: c.orders, refuseOverCap: false, clients: c.clients)
+        if let code = done.refused {
+            let key = done.refusedKey ?? "pay.\(code)"
+            let words = (try? await engine.translations(language: L10n.engineLanguage)) ?? [:]
+            let english = (try? await engine.translations(language: "en")) ?? [:]
+            throw PlanRefused(code: code, sentence: Self.refusalSentence(words[key] ?? english[key] ?? key, done,
+                                                                         settings: c.settings, clients: c.clients))
+        }
+        guard case .object(var after) = done.order else { throw Refusal.noSuchOrder }
+        PaymentPlanRules.stamp(&after, rowId: .string(rowId), method: method, paidAt: paidAt)
+        // EVERY field the payment and the plan changed: the plan, its base, the
+        // payment, its status and its payment log row.
+        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book)
+    }
+}
+
+extension KhaytAPIClient {
+
+    /// `writes`: a plan's save, cover and record are the owner's, as Record
+    /// payment is (`requireBookWrite`, #3192 review); reading it is anyone's
+    /// who holds the book.
+    private func planWriter(writes: Bool = false) async throws -> (BookWriter, KhaytEngine) {
+        if writes { try requireBookWrite() }
+        guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("reversal.needs_book")) }
+        return (BookWriter(book: book), try await reader.sharedEngine())
+    }
+
+    func planSheet(orderId: String, rows: [PlanRow]? = nil) async throws -> PlanSheetState {
+        let (w, e) = try await planWriter()
+        return try await w.planSheet(orderId: orderId, rows: rows, engine: e)
+    }
+
+    /// The plan line on the Money card: nil for a job with no plan.
+    func planLine(orderId: String) async -> PlanSheetState? {
+        guard holdsBookOnDisk, let s = try? await planSheet(orderId: orderId), !s.rows.isEmpty else { return nil }
+        return s
+    }
+
+    func monthlyRows(orderId: String, rows: [PlanRow]) async throws -> [PlanRow] {
+        let (w, e) = try await planWriter()
+        return try await w.monthlyRows(orderId: orderId, rows: rows, engine: e)
+    }
+
+    func trimmedRows(orderId: String, rows: [PlanRow]) async throws -> [PlanRow] {
+        let (w, e) = try await planWriter()
+        return try await w.trimmedRows(orderId: orderId, rows: rows, engine: e)
+    }
+
+    func savePlan(orderId: String, rows: [PlanRow]) async throws {
+        let (w, e) = try await planWriter(writes: true)
+        try await w.savePlan(orderId: orderId, rows: rows, engine: e)
+        await refreshPendingCount()
+        await deliverPending()
+    }
+
+    func coverPlanRow(orderId: String, rows: [PlanRow], rowId: String) async throws {
+        let (w, e) = try await planWriter(writes: true)
+        try await w.coverPlanRow(orderId: orderId, rows: rows, rowId: rowId, engine: e)
+        await refreshPendingCount()
+        await deliverPending()
+    }
+
+    func recordPlanRow(orderId: String, rows: [PlanRow], rowId: String, method: String, paidAt: String) async throws {
+        let (w, e) = try await planWriter(writes: true)
+        try await w.recordPlanRow(orderId: orderId, rows: rows, rowId: rowId, method: method, paidAt: paidAt, engine: e)
+        await refreshPendingCount()
+        await deliverPending()
+    }
+}

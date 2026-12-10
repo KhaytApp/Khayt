@@ -1,0 +1,367 @@
+import Foundation
+
+/// A payment plan on the S1 rule, natively: `lib/payment-plan.js` allocate,
+/// applyPlan, coverRow, trimToOwed, monthlyPlan and the plan's part of
+/// recordRowPayment, ported line for line and proved against the shared
+/// vectors (`test/fixtures/payment-plan-vectors.json`,
+/// `scripts/write-payment-plan-vectors.js`).
+///
+/// Native because the Mac runs no JavaScript (Turki, Dec 4) and the JS
+/// ceiling is shared with the phone (Dev Hub on #3192). The money itself is
+/// NOT here: a row is collected through the existing payment path
+/// (`KhaytEngine.recordPayment`), so the payment log row, the effects and the
+/// customer's currency are exactly Record payment's. `owedNow` takes the cash
+/// the job can take (`KhaytEngine.cashDue(...).cash`) from the caller.
+///
+/// Records stay `[String: JSONValue]`, so a row nobody changed goes back byte
+/// for byte (a string amount, no `dueDate` key), as the JavaScript keeps it.
+public enum PaymentPlanRules {
+
+    public typealias Record = [String: JSONValue]
+
+    // MARK: - JavaScript's arithmetic
+
+    /// `round2`: `Math.round((Number(n) || 0) * 100) / 100`.
+    public static func round2(_ n: Double) -> Double {
+        let v = n.isNaN ? 0 : n
+        return JSSemantics.round(v * 100) / 100
+    }
+
+    /// `Number(v) || 0`.
+    static func num(_ v: JSONValue?) -> Double {
+        let n = JSSemantics.number(v)
+        return n.isNaN ? 0 : n
+    }
+
+    static func truthy(_ v: JSONValue?) -> Bool { JSSemantics.truthy(v) }
+
+    /// `x || fallback`.
+    static func or(_ v: JSONValue?, _ fallback: JSONValue) -> JSONValue { truthy(v) ? v! : fallback }
+
+    /// The day part of a due date (`toIsoDay`): a `YYYY-MM-DD…` string keeps its
+    /// first ten characters; anything else falsy or unreadable has none.
+    static func isoDay(_ v: JSONValue?) -> String? {
+        guard truthy(v), case .string(let s)? = v else { return nil }
+        if s.utf8.count >= 10, s.prefix(10).wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil { return String(s.prefix(10)) }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let g = ISO8601DateFormatter()
+        guard let d = f.date(from: s) ?? g.date(from: s) else { return nil }
+        let day = DateFormatter()
+        day.calendar = Calendar(identifier: .gregorian); day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        return day.string(from: d)
+    }
+
+    static func due(_ r: Record) -> String { isoDay(r["dueDate"]) ?? "9999-12-31" }
+
+    /// The rows as stored: `(order.instalments || []).filter(Boolean)`.
+    public static func rows(_ order: Record) -> [JSONValue] {
+        guard case .array(let a)? = order["instalments"] else { return [] }
+        return a.filter { truthy($0) }
+    }
+
+    static func obj(_ v: JSONValue) -> Record { if case .object(let o) = v { return o }; return [:] }
+
+    /// `a.id === b.id`.
+    static func sameId(_ a: JSONValue?, _ b: JSONValue?) -> Bool {
+        switch (a, b) {
+        case (nil, nil): return true
+        case (.some(let x), .some(let y)): return x == y
+        default: return false
+        }
+    }
+
+    // MARK: - Frozen
+
+    /// `planFrozen`: only a voided or cancelled job stops a plan.
+    public static func planFrozen(_ o: Record) -> String? {
+        if truthy(o["voidedAt"]) { return "voided" }
+        if o["status"] == .string("cancelled") { return "cancelled" }
+        return nil
+    }
+
+    /// `paymentFrozen`: planFrozen's, a quote, or a job that can owe nothing
+    /// (`lib/order-money.js owesAtAll`, the business scope included).
+    public static func paymentFrozen(_ o: Record) -> String? {
+        if let f = planFrozen(o) { return f }
+        if o["status"] == .string("quote") { return "quote" }
+        if !owesAtAll(o) { return "nothing_owed" }
+        return nil
+    }
+
+    /// `owesAtAll` with `earns`: not a quote, cancelled, voided or credited
+    /// job, and one that is the business's (`lib/business-scope.js`: not
+    /// `nonBusiness`, not a parent replaced by the jobs it was split into).
+    static func owesAtAll(_ o: Record) -> Bool {
+        guard PaymentTerms.owesAtAll(o) else { return false }
+        if o["nonBusiness"] == .bool(true) { return false }
+        if o["status"] == .string("split"), case .array(let into)? = o["splitInto"], !into.isEmpty { return false }
+        return true
+    }
+
+    /// `rowState`: recorded, legacy (ticked paid with no payment recorded) or open.
+    public static func rowState(_ r: Record) -> String {
+        guard truthy(r["paid"]) else { return "open" }
+        return r["recorded"] == .bool(true) ? "recorded" : "legacy"
+    }
+
+    // MARK: - Allocate
+
+    public struct RowAllocation: Equatable, Sendable {
+        public let id: JSONValue?
+        /// `recorded`, `legacy`, `covered` or `open`.
+        public let state: String
+        /// What money outside the plan already pays of this row.
+        public let part: Double
+        public let reopened: Bool
+    }
+
+    public struct Allocation: Equatable, Sendable {
+        public let unallocated: Double
+        public let known: Bool
+        public let rows: [RowAllocation]
+    }
+
+    /// `allocate`: each row's state and the money recorded outside the plan.
+    public static func allocate(_ order: Record) -> Allocation {
+        let rs = rows(order).map(obj)
+        var known = false
+        var base = 0.0
+        if case .number(let b)? = order["instalmentBase"], b >= 0 { known = true; base = b }
+        let paidRows = round2(rs.filter { truthy($0["paid"]) }.reduce(0) { $0 + num($1["amount"]) })
+        var unallocated = known ? round2(num(order["paidAmount"]) - base - paidRows) : 0
+        var reopened = Set<Int>()
+        if unallocated < -0.005 {
+            let onlyCovered = rs.indices.filter { truthy(rs[$0]["paid"]) && rs[$0]["covered"] == .bool(true) }
+                .sorted { a, b in
+                    let da = due(rs[a]), db = due(rs[b])
+                    return da != db ? da > db : a > b
+                }
+            for i in onlyCovered {
+                if unallocated >= -0.005 { break }
+                reopened.insert(i)
+                unallocated = round2(unallocated + num(rs[i]["amount"]))
+            }
+        }
+        var state = rs.indices.map { reopened.contains($0) ? "open" : (truthy(rs[$0]["paid"]) ? rowState(rs[$0]) : "open") }
+        var part = Array(repeating: 0.0, count: rs.count)
+        let open = rs.indices.filter { state[$0] == "open" }.sorted { a, b in
+            let da = due(rs[a]), db = due(rs[b])
+            return da != db ? da < db : a < b
+        }
+        var left = max(0, unallocated)
+        for i in open {
+            let amount = round2(num(rs[i]["amount"]))
+            if amount > 0, left + 0.005 >= amount { state[i] = "covered"; left = round2(left - amount); continue }
+            if left > 0.005, amount > 0 { part[i] = round2(left) }
+            break
+        }
+        return Allocation(unallocated: unallocated, known: known, rows: rs.indices.map {
+            RowAllocation(id: rs[$0]["id"], state: state[$0], part: part[$0], reopened: reopened.contains($0))
+        })
+    }
+
+    static func allocation(_ order: Record, _ rowId: JSONValue) -> RowAllocation? {
+        allocate(order).rows.first { sameId($0.id, rowId) }
+    }
+
+    /// `owedNow`: what the job can still take, to the cent. `cash` is
+    /// `cashDue(order).cash`, the caller's.
+    public static func owedNow(cash: Double, order: Record) -> Double {
+        round2(max(0, cash - num(order["paidAmount"])))
+    }
+
+    // MARK: - Apply
+
+    /// `keyOf`: what a paid row may not change.
+    static func key(_ r: Record) -> [JSONValue] {
+        [r["id"] ?? .null, .number(round2(num(r["amount"]))), or(r["dueDate"], .string("")), or(r["note"], .string("")),
+         .bool(truthy(r["paid"])), or(r["paidAt"], .null), .bool(r["recorded"] == .bool(true)), or(r["method"], .null)]
+    }
+
+    public struct Applied: Equatable, Sendable {
+        public let ok: Bool
+        /// `voided`, `cancelled`, `paid_row_locked`, `paid_needs_payment`,
+        /// `bad_amount` or `over_owed`.
+        public let reason: String?
+        public let over: Double?
+        public let changed: Bool
+    }
+
+    /// `applyPlan`: save the rows as the dialog holds them. Refused, nothing
+    /// changes; it never touches paidAmount.
+    public static func apply(_ order: inout Record, rows draft: [JSONValue], owedNow owed: Double) -> Applied {
+        if let f = planFrozen(order) { return Applied(ok: false, reason: f, over: nil, changed: false) }
+        let next = draft.filter { truthy($0) }.map(obj)
+        let old = rows(order).map(obj)
+        for p in old where truthy(p["paid"]) {
+            guard let kept = next.first(where: { sameId($0["id"], p["id"]) }), key(kept) == key(p) else {
+                return Applied(ok: false, reason: "paid_row_locked", over: nil, changed: false)
+            }
+        }
+        for r in next {
+            if truthy(r["paid"]), !old.contains(where: { truthy($0["paid"]) && sameId($0["id"], r["id"]) }) {
+                return Applied(ok: false, reason: "paid_needs_payment", over: nil, changed: false)
+            }
+            if truthy(r["paid"]) { continue }
+            let n = JSSemantics.number(r["amount"])
+            if !n.isFinite || n <= 0 { return Applied(ok: false, reason: "bad_amount", over: nil, changed: false) }
+        }
+        var trial = order
+        trial["instalments"] = .array(next.map(JSONValue.object))
+        let al = allocate(trial)
+        let outside = max(0, al.unallocated)
+        let unpaid = round2(next.indices.filter { !truthy(next[$0]["paid"]) || al.rows[$0].reopened }
+            .reduce(0) { $0 + num(next[$1]["amount"]) } - outside)
+        if unpaid > owed + 0.005 { return Applied(ok: false, reason: "over_owed", over: round2(unpaid - owed), changed: false) }
+        let before = [order["instalments"] ?? .null, order["instalmentBase"] ?? .null]
+        if next.isEmpty {
+            order.removeValue(forKey: "instalments")
+            order.removeValue(forKey: "instalmentBase")
+        } else {
+            var hasBase = false
+            if case .number? = order["instalmentBase"] { hasBase = true }
+            if old.isEmpty || !hasBase {
+                let paidRows = next.filter { truthy($0["paid"]) }.reduce(0) { $0 + num($1["amount"]) }
+                order["instalmentBase"] = .number(round2(max(0, num(order["paidAmount"]) - paidRows)))
+            }
+            order["instalments"] = .array(next.map { r in
+                if let same = old.first(where: { sameId($0["id"], r["id"]) && key($0) == key(r) }) { return .object(same) }
+                var out: Record = [:]
+                if let id = r["id"] { out["id"] = id }
+                out["amount"] = .number(round2(num(r["amount"])))
+                out["dueDate"] = or(r["dueDate"], .string(""))
+                out["note"] = or(r["note"], .string(""))
+                out["paid"] = .bool(truthy(r["paid"]))
+                out["paidAt"] = or(r["paidAt"], .null)
+                if r["recorded"] == .bool(true) { out["recorded"] = .bool(true) }
+                if truthy(r["method"]) { out["method"] = r["method"] }
+                return .object(out)
+            })
+        }
+        let after = [order["instalments"] ?? .null, order["instalmentBase"] ?? .null]
+        return Applied(ok: true, reason: nil, over: nil, changed: before != after)
+    }
+
+    // MARK: - Cover, trim
+
+    /// `coverRow`: stamp a covered row paid; no money moves. Refused:
+    /// planFrozen's reason, `missing`, `not_covered`.
+    public static func cover(_ order: inout Record, rowId: JSONValue, today: String) -> String? {
+        if let f = planFrozen(order) { return f }
+        guard case .array(var all)? = order["instalments"],
+              let i = all.firstIndex(where: { truthy($0) && sameId(obj($0)["id"], rowId) }) else { return "missing" }
+        guard allocation(order, rowId)?.state == "covered" else { return "not_covered" }
+        var r = obj(all[i])
+        r["paid"] = .bool(true); r["paidAt"] = .string(today); r["recorded"] = .bool(true); r["covered"] = .bool(true)
+        all[i] = .object(r)
+        order["instalments"] = .array(all)
+        return nil
+    }
+
+    /// `trimToOwed`: the excess off the OLDEST unpaid rows; a row trimmed to
+    /// nothing is dropped; paid rows are untouched.
+    public static func trim(_ order: Record, rows draft: [JSONValue], owedNow owed: Double) -> [JSONValue] {
+        var next = draft.filter { truthy($0) }.map(obj)
+        var trial = order
+        trial["instalments"] = .array(next.map(JSONValue.object))
+        let al = allocate(trial)
+        let unpaidIdx = next.indices.filter { !truthy(next[$0]["paid"]) || al.rows[$0].reopened }
+        let asked = unpaidIdx.reduce(0) { $0 + num(next[$1]["amount"]) } - max(0, al.unallocated)
+        var excess = round2(asked - owed)
+        // Nothing to trim: the rows as they came, nothing dropped (lib returns early).
+        if excess <= 0.005 { return next.map(JSONValue.object) }
+        do {
+            let oldest = unpaidIdx.filter { !truthy(next[$0]["paid"]) }.sorted { a, b in
+                let da = due(next[a]), db = due(next[b])
+                return da != db ? da < db : a < b
+            }
+            for i in oldest {
+                if excess <= 0.005 { break }
+                let amount = round2(num(next[i]["amount"]))
+                let off = min(amount, excess)
+                next[i]["amount"] = .number(round2(amount - off))
+                excess = round2(excess - off)
+            }
+        }
+        return next.filter { truthy($0["paid"]) || num($0["amount"]) > 0.005 }.map(JSONValue.object)
+    }
+
+    // MARK: - Record a row (the plan's part)
+
+    public enum RowPayment: Equatable, Sendable {
+        /// Refused before any money: the rule's reason.
+        case refused(String)
+        /// Record `total` (paidAmount + `pay`) through the payment path, then
+        /// `stamp` the row.
+        case pay(pay: Double, total: Double)
+    }
+
+    /// The plan's part of `recordRowPayment`: what is left of the row (money
+    /// outside the plan may pay part of it), never more than the job can take.
+    public static func rowPayment(_ order: Record, rowId: JSONValue, owedNow owed: Double) -> RowPayment {
+        if let f = paymentFrozen(order) { return .refused(f) }
+        guard let r = rows(order).map(obj).first(where: { sameId($0["id"], rowId) }) else { return .refused("missing") }
+        let al = allocation(order, rowId)
+        if truthy(r["paid"]), al?.state != "open" { return .refused("already_paid") }
+        let amount = round2(num(r["amount"]))
+        if !(amount > 0) { return .refused("bad_amount") }
+        guard case .number? = order["instalmentBase"] else { return .refused("no_base") }
+        if al?.state == "covered" { return .refused("use_recorded") }
+        let pay = round2(min(round2(amount - (al?.part ?? 0)), owed))
+        if !(pay > 0.005) { return .refused("over_billed") }
+        return .pay(pay: pay, total: round2(num(order["paidAmount"]) + pay))
+    }
+
+    /// After the payment was recorded (not refused): the row is paid by it.
+    /// `order` is the job as the payment left it.
+    public static func stamp(_ order: inout Record, rowId: JSONValue, method: String?, paidAt: String?) {
+        guard case .array(var all)? = order["instalments"],
+              let i = all.firstIndex(where: { truthy($0) && sameId(obj($0)["id"], rowId) }) else { return }
+        var r = obj(all[i])
+        r["paid"] = .bool(true)
+        r["paidAt"] = truthy(order["paidAt"]) ? order["paidAt"]! : (paidAt.map(JSONValue.string) ?? .null)
+        r["recorded"] = .bool(true)
+        r.removeValue(forKey: "covered")
+        if let method, !method.isEmpty { r["method"] = .string(method) }
+        all[i] = .object(r)
+        order["instalments"] = .array(all)
+    }
+
+    // MARK: - Three monthly payments
+
+    public struct Scheduled: Equatable, Sendable {
+        public let dueDate: String
+        public let amount: Double
+    }
+
+    /// `monthlyPlan`: the first payment a calendar month from `today` (clamped
+    /// to that month's length), the rest `intervalDays` apart; the last absorbs
+    /// the rounding, so the schedule sums to `owed` to the cent.
+    public static func monthly(owed: Double, today: String, installments: Int = 3, intervalDays: Int = 30) -> [Scheduled] {
+        let total = round2(owed.isFinite && owed > 0 ? owed : 0)
+        guard total > 0, installments > 0 else { return [] }
+        let p = today.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return [] }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        // `new Date(year, month + 1, 0)`: the next month's last day.
+        let next = p[1] == 12 ? (p[0] + 1, 1) : (p[0], p[1] + 1)
+        let lastDay = utc.range(of: .day, in: .month, for: utc.date(from: DateComponents(year: next.0, month: next.1, day: 1))!)!.count
+        let first = utc.date(from: DateComponents(year: next.0, month: next.1, day: min(p[2], lastDay)))!
+        let day = DateFormatter()
+        day.calendar = utc; day.timeZone = utc.timeZone; day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        let per = round2(total / Double(installments))
+        var so = 0.0
+        var out: [Scheduled] = []
+        for i in 0..<installments {
+            let amount = i == installments - 1 ? round2(total - so) : per
+            so = round2(so + amount)
+            let d = utc.date(byAdding: .day, value: intervalDays * i, to: first)!
+            out.append(Scheduled(dueDate: day.string(from: d), amount: amount))
+        }
+        return out
+    }
+}

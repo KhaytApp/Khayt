@@ -22,6 +22,13 @@ enum ThumbnailCache {
         return image
     }
 
+    /// Sign-out: no picture of this shop's stays in memory (security review,
+    /// Dec 9, LOW 6).
+    static func clear() {
+        cache.removeAllObjects()
+        uris.removeAllObjects()
+    }
+
     /// A `data:image/…;base64,…` picture, as a product record carries it.
     /// Keyed by the text, so the base64 is not decoded on every render either.
     static func image(dataURI: String) -> UIImage? {

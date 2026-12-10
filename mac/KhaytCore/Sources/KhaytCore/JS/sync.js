@@ -952,6 +952,37 @@
       .filter((x) => x && named.has(keyOfPull(x.collection, x.id) + '\u0000' + revOf(x)));
   }
 
+  /**
+   * A FROZEN CREDIT NOTE STAYS FROZEN (#3197 re-check). A credit note is frozen when its paper is
+   * first issued: `issuedAt`, the `issued` snapshot (its QR mark inside it), its `vat` figures and its
+   * `number`. A copy of the job saved or synced from before that (a stale window save, a device that
+   * had not seen the print) holds the note without them, and taking that copy whole would unfreeze it:
+   * the next print would freeze it again under a NEW date. So for each note `winner` holds UNFROZEN (no
+   * `issuedAt`), the frozen set is taken from `other`'s note of the same id, whatever the revs. The
+   * winner's other fields are its own. → `winner`, or a copy of it when a note was taken back.
+   */
+  const FROZEN_NOTE_FIELDS = ['issuedAt', 'issued', 'vat'];
+  function keepFrozenCreditNotes(winner, other) {
+    if (!winner || typeof winner !== 'object' || !Array.isArray(winner.creditNotes)) return winner;
+    const theirs = new Map();
+    for (const n of (other && Array.isArray(other.creditNotes) ? other.creditNotes : [])) {
+      if (n && n.id != null && typeof n.issuedAt === 'string' && n.issuedAt) theirs.set(String(n.id), n);
+    }
+    if (!theirs.size) return winner;
+    let changed = false;
+    const notes = winner.creditNotes.map((n) => {
+      if (!n || n.id == null || (typeof n.issuedAt === 'string' && n.issuedAt)) return n;
+      const f = theirs.get(String(n.id));
+      if (!f) return n;
+      changed = true;
+      const next = Object.assign({}, n);
+      for (const k of FROZEN_NOTE_FIELDS) if (f[k] !== undefined) next[k] = JSON.parse(JSON.stringify(f[k]));
+      if (!(typeof next.number === 'string' && next.number) && typeof f.number === 'string' && f.number) next.number = f.number;
+      return next;
+    });
+    return changed ? Object.assign({}, winner, { creditNotes: notes }) : winner;
+  }
+
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
     const appendOnly = new Set(opts.appendOnly || []);
@@ -1069,6 +1100,7 @@
         arr.push(incoming); pushed(arr); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope); continue;
       }
       if (appendOnly.has(coll)) { result.skipped++; continue; }
+      const held = arr[i];   // this device's copy before the rule below decides
       const curRev = revOf(arr[i]);
       const inRev = revOf(incoming);
       if (inRev > curRev) {
@@ -1164,6 +1196,21 @@
           arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope);
         } else {
           result.skipped++;   // identical content — not a conflict, just a re-send
+        }
+      }
+      // A frozen credit note is never unfrozen by the copy that won (#3197 re-check), either way round.
+      // A freeze carried onto the winner is a CHANGE to it, so it is stamped above both revs (#3197
+      // re-check 2): the outbox sends a record whose rev is past the server's, so the freeze reaches the
+      // server and every device, instead of sitting here while an unfrozen copy freezes again elsewhere
+      // under a new date. No loop: the copy that comes back is the same content at the same rev (a skip).
+      if (coll === 'printLog' && arr[i]) {
+        const before = arr[i];
+        const kept = keepFrozenCreditNotes(before, before === held ? incoming : held);
+        if (kept !== before) {
+          const rev = Math.max(revOf(before), inRev) + 1;
+          arr[i] = Object.assign({}, kept, { rev });
+          noteStamped(coll, arr[i], inRev, scope);
+          (result.stamped || (result.stamped = [])).push({ collection: coll, id: incoming.id, rev, baseRev: inRev, kept: 'frozen_credit_note' });
         }
       }
     }
@@ -1378,6 +1425,7 @@
   }
 
   const api = {
+    keepFrozenCreditNotes,
     NEVER_DELETED,
     SCHEMA,
     arrayCollections,

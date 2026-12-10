@@ -1,0 +1,1 @@
+- iPhone: "Copy details" for an expense the Mac refused copies for this phone only, not to your other devices, and the copy is cleared after five minutes.
