@@ -1708,9 +1708,10 @@ final class LanServer {
             // SIGNED for a key-paired phone (#3237 review MED 2): the 200, its ledgerRefused/idRefused
             // and the 413 ledger-too-large, so nothing on the Wi-Fi can forge a refusal that makes a
             // phone set a real row aside, or a 200 that makes it think a change landed. Only when the
-            // request was signed (verified above, in pinGate); a PIN-only request is never signed.
+            // request was signed (verified above, in pinGate); a PIN-only or token-scoped request is
+            // never signed, as on every other signing route.
             let folded = await foldFromPhone(request)
-            return LanDevices.isSigned(request.headers) ? signedForPhone(folded, request) : folded
+            return !request.tokenScoped && LanDevices.isSigned(request.headers) ? signedForPhone(folded, request) : folded
 
         case ("", true), ("/", true):
             if case .object(let settings)? = host.store()["settings"], settings["onlineEnabled"] == .bool(true) {

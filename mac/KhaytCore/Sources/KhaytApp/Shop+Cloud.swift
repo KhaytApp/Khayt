@@ -911,7 +911,7 @@ extension Shop {
             cloudPulled = report
             noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
-            noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused)
+            noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused, shop: connection.shopId)
             await load(source)
 
             // Say what is true now rather than what was true before: compare
@@ -989,7 +989,7 @@ extension Shop {
         }
         cloudPulled = report
         announceSyncLosses(losses, file: keepAt)
-        noteLedgerSkipped(door.refused, idRefused: report.idRefused)
+        noteLedgerSkipped(door.refused, idRefused: report.idRefused, shop: connection.shopId)
         await load(source)
 
         // MASKED, and this is the last thing before it is sealed. The desktop's

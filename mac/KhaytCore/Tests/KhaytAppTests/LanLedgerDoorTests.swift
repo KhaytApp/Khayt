@@ -136,7 +136,7 @@ struct LanLedgerDoorTests {
         let ids: [JSONValue] = [.object(["collection": .string("clients"), "id": .string("C<1>"), "reason": .string("unsafe_id")])]
         let first = Shop()
         first.ledgerSkippedDefaults = defaults
-        first.noteLedgerSkipped(ledger, idRefused: ids)
+        first.noteLedgerSkipped(ledger, idRefused: ids, shop: "S1")
         let said = try #require(first.ledgerSkippedNote)
         #expect(said.contains(first.words.callIt("sync.ledger_skipped", ["n": .string("1")])))
         #expect(said.contains(first.words.callIt("mac.ids_skipped", ["n": .string("1")])),
@@ -144,8 +144,41 @@ struct LanLedgerDoorTests {
         // The next launch: a new Shop, the same rows from the cloud. Nothing to say.
         let next = Shop()
         next.ledgerSkippedDefaults = defaults
-        next.noteLedgerSkipped(ledger, idRefused: ids)
+        next.noteLedgerSkipped(ledger, idRefused: ids, shop: "S1")
         #expect(next.ledgerSkippedNote == nil, "the banner came back on the next launch")
+        // Another shop on this Mac has its own memory: the same row there is news.
+        let other = Shop()
+        other.ledgerSkippedDefaults = defaults
+        other.noteLedgerSkipped(ledger, idRefused: nil, shop: "S2")
+        #expect(other.ledgerSkippedNote != nil, "one shop's memory silenced another's")
+    }
+
+    @Test("more refused rows than the cap: said once, never again on later pulls")
+    func overTheCapSaidOnce() {
+        let rows = (0..<6000).map { LedgerDoor.Refused(collection: "stockMoves", id: "m\($0)", reason: "too_large") }
+        let first = Shop.remember(ledger: rows, ids: [], before: [])
+        #expect(first.ledger == 6000)
+        let second = Shop.remember(ledger: rows, ids: [], before: first.after)
+        #expect(second.ledger == 0, "the banner came back with every pull")
+        let third = Shop.remember(ledger: rows, ids: [], before: second.after)
+        #expect(third.ledger == 0)
+    }
+
+    @Test("a full memory of old rows never pushes out a row still refused")
+    func liveRowsOutliveStaleOnes() {
+        // 5,000 old keys that sort high, no longer refused; 3 live rows that sort low.
+        let stale = (0..<5000).map { "stockMoves|=z\($0)|too_large" }
+        let live = (0..<3).map { LedgerDoor.Refused(collection: "stockMoves", id: "a\($0)", reason: "too_large") }
+        let first = Shop.remember(ledger: live, ids: [], before: stale)
+        #expect(first.ledger == 3)
+        #expect(first.after.count == 5003, "this pull's 3, then the 5,000 most recent")
+        var memory = first.after
+        for _ in 0..<3 {
+            let again = Shop.remember(ledger: live, ids: [], before: memory)
+            #expect(again.ledger == 0, "a live row was forgotten and said again")
+            memory = again.after
+        }
+        #expect(memory.prefix(3).allSatisfy { $0.hasPrefix("stockMoves|=a") })
     }
 
     @Test("byte counts are JSON.stringify's: numbers as JavaScript writes them; a cut id is never over 64 units")
