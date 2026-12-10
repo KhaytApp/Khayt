@@ -92,17 +92,14 @@
     const applyOpts = stampTies ? { appendOnly: APPEND_ONLY.slice(), stampTies: true } : { appendOnly: APPEND_ONLY.slice() };
     if (opts && opts.baseRevs && typeof opts.baseRevs === 'object') applyOpts.baseRevs = opts.baseRevs;
     // THE LEDGER DOOR (Mac audit M3): stock rows from the cloud are judged by the ledger's own record
-    // rules before they are kept; a bad row is refused and named (ledgerRefused). The pull is the
-    // server's whole book, so there is no per-write row count (maxRows: null); a row past the size cap
-    // refuses the whole merge, nothing applied (the cloud is then answered by the next good push).
+    // rules before they are kept. The pull is the server's whole book every round, so nothing here can
+    // refuse the round (it would refuse every round for ever, #3220 review): a bad or oversized row is
+    // QUARANTINED, left out and named in ledgerRefused, and the rest of the book merges.
     const SL = global.KhaytStockLedger
       || (typeof require === 'function' ? (() => { try { return require('./stock-ledger.js'); } catch (e) { return null; } })() : null);
     let ledgerRefused = [];
     if (SL && typeof SL.doorCheck === 'function') {
-      const door = SL.doorCheck(payload.deltas, { maxRows: null });
-      if (!door.ok) {
-        return { store: local, applied: 0, skipped: 0, removed: 0, recorded: 0, conflicts: [], stamped: [], refused: door.body, ledgerRefused: [] };
-      }
+      const door = SL.doorCheck(payload.deltas, { mode: 'quarantine' });
       payload.deltas = door.deltas;
       ledgerRefused = door.ledgerRefused;
     }

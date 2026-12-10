@@ -34,13 +34,24 @@ test('the cloud inbox keeps a good ledger row, refuses and names a bad one, and 
   ]);
 });
 
-test('a ledger row past the size cap refuses the whole cloud merge: nothing applied', () => {
+test('the cloud merge never refuses a round: an oversized row is quarantined, the rest of the book merges (#3220 review)', () => {
   const local = { printLog: [], stockSuperseded: [] };
-  const server = { printLog: [{ id: 'J1', rev: 1 }], stockSuperseded: [{ id: 'big', of: 'x', rev: 1, pad: 'x'.repeat(SL.DOOR_ROW_BYTES) }] };
+  const server = { printLog: [{ id: 'J1', rev: 1 }], stockSuperseded: [{ id: 'big', of: 'x', rev: 1, pad: 'x'.repeat(SL.DOOR_ROW_BYTES) }, { id: 'ok', of: 'x', rev: 1 }] };
   const out = Inbox.merge(local, server);
-  assert.deepEqual(out.refused, { reason: 'ledger-too-large', collection: 'stockSuperseded' });
-  assert.equal(out.applied, 0);
-  assert.deepEqual(local.printLog, [], 'nothing of the pull was applied');
+  assert.equal(out.refused, undefined);
+  assert.deepEqual(local.printLog.map((r) => r.id), ['J1']);
+  assert.deepEqual(local.stockSuperseded.map((r) => r.id), ['ok']);
+  assert.deepEqual(out.ledgerRefused, [{ collection: 'stockSuperseded', id: 'big', reason: 'too_large' }]);
+  // The same pull again (every round pulls the whole book): the same, never a wedge.
+  const again = Inbox.merge(local, server);
+  assert.deepEqual(again.ledgerRefused, out.ledgerRefused);
+});
+
+test('the size cap is derived from COVERS_CAP, so the largest checkpoint the writers make passes', () => {
+  assert.equal(SL.DOOR_ROW_BYTES, SL.COVERS_CAP * 512);
+  const v = JSON.parse(read('test/fixtures/stock-ledger-door-vectors.json')).cases.find((c) => c.name === 'full_checkpoint_passes');
+  assert.ok(v.deltas[0].bytes < SL.DOOR_ROW_BYTES / 3, 'a full checkpoint is far inside the cap');
+  assert.equal(v.said.ok, true);
 });
 
 test('the reader and the door use one stub rule; a device\'s own book on load is still carried whole', () => {
@@ -58,12 +69,13 @@ test('both windows load the ledger rules before the cloud inbox', () => {
   }
 });
 
-test('a refused merge fails the cloud round before anything is saved, pushed or kept', () => {
-  const src = read('renderer/cloud-sync.js');
-  const at = src.indexOf('if (merged && merged.refused) {');
-  assert.ok(at > 0);
-  const block = src.slice(at, src.indexOf('}', src.indexOf('}', at) + 1) + 1);
-  assert.match(block, /return \{ ok: false, error: 'ledger-too-large'/);
-  assert.doesNotMatch(block, /commitView|save\(|push\(/);
-  assert.ok(at < src.indexOf('deps.save();', at), 'the refusal returns before the save');
+test('the sync says what was left out, once per record per session', () => {
+  const sync = read('renderer/cloud-sync.js');
+  assert.match(sync, /merged\.ledgerRefused\.length && typeof deps\.onLedgerRefused === 'function'/);
+  assert.doesNotMatch(sync, /merged\.refused/, 'nothing in the pull path refuses a round');
+  const settings = read('renderer/settings.js');
+  assert.match(settings, /onLedgerRefused: \(list\) => \{[\s\S]{0,400}if \(seen\.has\(k\)\) return false;[\s\S]{0,200}toast\(t\('sync\.ledger_skipped', \{ n: fresh\.length \}\)/);
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'pt-BR', 'tr', 'ja', 'zh']) {
+    assert.match(read('renderer/locales/' + lang + '.js'), /"sync\.ledger_skipped": "[^"]*\{n\}/, lang);
+  }
 });

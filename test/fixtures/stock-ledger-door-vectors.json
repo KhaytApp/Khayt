@@ -1,8 +1,8 @@
 {
-  "_about": "scripts/write-stock-ledger-door-vectors.js: the stock ledger doors (Mac audit M3), lib/stock-ledger.js doorCheck. Replay: rebuild each delta (a `pad` entry means record[pad.field] = pad.char repeated pad.count times), call doorCheck(deltas, maxRows given ? { maxRows } : undefined), and compare `said`. Caps: DOOR_MAX_ROWS 50000 per collection per write (the cloud pull passes null), DOOR_ROW_BYTES 262144 of UTF-8 JSON per row. Over a cap: 413 {reason: \"ledger-too-large\", collection}, nothing applied. A refused row: {collection, id (null when none), reason}.",
+  "_about": "scripts/write-stock-ledger-door-vectors.js: the stock ledger doors (Mac audit M3), lib/stock-ledger.js doorCheck. Replay: rebuild each delta (a `pad` entry means record[pad.field] = pad.char repeated pad.count times; a `covers` entry is the recipe for the full checkpoint), call doorCheck(deltas, { mode, maxRows } as given), and compare `said`. Caps: DOOR_MAX_ROWS 50000 per collection per LAN write, DOOR_ROW_BYTES 1024000 (COVERS_CAP × 512) of UTF-8 JSON per row. mode \"refuse\" (a LAN write, the default): over a cap, 413 {reason: \"ledger-too-large\", collection}, nothing applied. mode \"quarantine\" (the cloud pull, the whole book every round): no row count, and an oversized row is left out and named too_large; the round is never refused. A refused row: {collection, id (null when none), reason}.",
   "caps": {
     "maxRows": 50000,
-    "rowBytes": 262144
+    "rowBytes": 1024000
   },
   "cases": [
     {
@@ -217,8 +217,44 @@
       }
     },
     {
-      "name": "row_over_256kib_refuses_the_write",
-      "about": "one row past 256 KiB of JSON: the whole write refused, 413 ledger-too-large, nothing kept (never trimmed)",
+      "name": "full_checkpoint_passes",
+      "about": "a checkpoint at COVERS_CAP (2000) with UUID-length covered ids is a valid row well inside the size cap, on a LAN write",
+      "deltas": [
+        {
+          "collection": "stockMoves",
+          "record": {
+            "id": "checkpoint|s1|00000000-0000-4000-8000-000000999999",
+            "kind": "checkpoint",
+            "setTo": {
+              "spoolId": "s1",
+              "dg": 0
+            },
+            "after": {},
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "at": "2026-12-09T10:00:00.000Z",
+            "localDate": "2026-12-09"
+          },
+          "covers": {
+            "count": 2000,
+            "id": "'waste|' + uuid(i)",
+            "uuid": "'00000000-0000-4000-8000-' + i padded to 12",
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "bytes": 248240
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [
+          "stockMoves:checkpoint|s1|00000000-0000-4000-8000-000000999999"
+        ],
+        "ledgerRefused": []
+      }
+    },
+    {
+      "name": "row_over_the_cap_refuses_a_lan_write",
+      "about": "a LAN write (mode refuse, the default) with one row past DOOR_ROW_BYTES of JSON: the whole write refused, 413 ledger-too-large, nothing kept (never trimmed)",
       "deltas": [
         {
           "collection": "stockMoves",
@@ -251,7 +287,7 @@
           "pad": {
             "field": "pad",
             "char": "x",
-            "count": 262144
+            "count": 1024000
           }
         }
       ],
@@ -321,8 +357,9 @@
     },
     {
       "name": "cloud_pull_has_no_row_count",
-      "about": "the cloud inbox passes maxRows null (a whole-book pull): any count is judged row by row",
-      "maxRows": null,
+      "about": "the cloud pull (mode quarantine, the whole book every round): no row count; any count is judged row by row",
+      "mode": "quarantine",
+      "maxRows": 3,
       "deltas": [
         {
           "collection": "stockSuperseded",
@@ -377,8 +414,62 @@
       }
     },
     {
+      "name": "cloud_pull_quarantines_an_oversized_row",
+      "about": "the cloud pull never refuses the round (it would refuse every round for ever): an oversized row is left out and named too_large, the rest is kept",
+      "mode": "quarantine",
+      "deltas": [
+        {
+          "collection": "stockMoves",
+          "record": {
+            "id": "waste|w5",
+            "kind": "waste",
+            "wasteId": "w5",
+            "draws": [
+              {
+                "spoolId": "s1",
+                "dg": -125
+              }
+            ],
+            "after": {},
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 5,
+            "localDate": "2026-12-09",
+            "at": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "big",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pad": {
+            "field": "pad",
+            "char": "x",
+            "count": 1024000
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [
+          "stockMoves:waste|w5"
+        ],
+        "ledgerRefused": [
+          {
+            "collection": "stockSuperseded",
+            "id": "big",
+            "reason": "too_large"
+          }
+        ]
+      }
+    },
+    {
       "name": "multibyte_counts_as_utf8",
-      "about": "the size cap counts UTF-8 bytes, not characters: 132,000 Arabic letters are under 262,144 characters but 264,000 bytes, so the write is refused",
+      "about": "the size cap counts UTF-8 bytes, not characters: 520,000 Arabic letters are under 1,024,000 characters but 1,040,000 bytes, so the LAN write is refused",
       "deltas": [
         {
           "collection": "stockSuperseded",
@@ -392,7 +483,7 @@
           "pad": {
             "field": "note",
             "char": "ب",
-            "count": 132000
+            "count": 520000
           }
         }
       ],
@@ -407,7 +498,7 @@
     },
     {
       "name": "multibyte_under_the_cap",
-      "about": "the same at 100,000 letters (200,000 bytes): kept",
+      "about": "the same at 400,000 letters (800,000 bytes): kept",
       "deltas": [
         {
           "collection": "stockSuperseded",
@@ -421,7 +512,7 @@
           "pad": {
             "field": "note",
             "char": "ب",
-            "count": 100000
+            "count": 400000
           }
         }
       ],
