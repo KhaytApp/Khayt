@@ -1,0 +1,453 @@
+{
+ "_about": "scripts/write-marlin-reply-vectors.js: reading a USB Marlin printer, read-only (item 99). gate = checkCommand (the only lines Khayt may send); temps/position/sd/firmware = the parsers; classify = what a line is. Phase 3 (sending prints) is not approved: the gate allows queries only.",
+ "allowed": [
+  "M105",
+  "M155",
+  "M114",
+  "M27",
+  "M115"
+ ],
+ "gate": [
+  {
+   "line": "M105",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "line": "M114",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "line": "M27",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "line": "M115",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "line": "M155 S0",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "line": "M155 S2",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "line": "M155 S60",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "line": "M155 S61",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M155",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "G28",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "G1 X10 Y10",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M104 S200",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M140 S60",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M106 S255",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M24",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M25",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M600",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M108",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M112",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M500",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "m105",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": " M105",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M105 ",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M105 ;c",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "N1 M105*39",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M105\nG28",
+   "ok": false,
+   "reason": "control_char"
+  },
+  {
+   "line": "M105\u0000",
+   "ok": false,
+   "reason": "control_char"
+  },
+  {
+   "line": "",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M27 S5",
+   "ok": false,
+   "reason": "not_allowed"
+  }
+ ],
+ "temps": [
+  {
+   "line": "ok T:210.5 /210.0 B:60.1 /60.0 @:64 B@:127",
+   "out": {
+    "hotends": [
+     {
+      "index": 0,
+      "current": 210.5,
+      "target": 210
+     }
+    ],
+    "bed": {
+     "current": 60.1,
+     "target": 60
+    },
+    "chamber": null
+   }
+  },
+  {
+   "line": " T:20.1 /0.0 B:19.8 /0.0 @:0 B@:0",
+   "out": {
+    "hotends": [
+     {
+      "index": 0,
+      "current": 20.1,
+      "target": 0
+     }
+    ],
+    "bed": {
+     "current": 19.8,
+     "target": 0
+    },
+    "chamber": null
+   }
+  },
+  {
+   "line": "ok T0:210.5 /210.0 T1:25.0 /0.0 B:60.1 /60.0 C:30.2 /0.0 @:64 B@:127",
+   "out": {
+    "hotends": [
+     {
+      "index": 0,
+      "current": 210.5,
+      "target": 210
+     },
+     {
+      "index": 1,
+      "current": 25,
+      "target": 0
+     }
+    ],
+    "bed": {
+     "current": 60.1,
+     "target": 60
+    },
+    "chamber": {
+     "current": 30.2,
+     "target": 0
+    }
+   }
+  },
+  {
+   "line": "T:-15.0 /0.0 B:22.0 /0.0",
+   "out": {
+    "hotends": [
+     {
+      "index": 0,
+      "current": -15,
+      "target": 0
+     }
+    ],
+    "bed": {
+     "current": 22,
+     "target": 0
+    },
+    "chamber": null
+   }
+  },
+  {
+   "line": "ok",
+   "out": null
+  },
+  {
+   "line": "X:0.00 Y:0.00 Z:0.00 E:0.00",
+   "out": null
+  }
+ ],
+ "position": [
+  {
+   "line": "X:10.00 Y:20.00 Z:0.30 E:1.20 Count X:800 Y:1600 Z:120",
+   "out": {
+    "x": 10,
+    "y": 20,
+    "z": 0.3,
+    "e": 1.2
+   }
+  },
+  {
+   "line": "X:-5.50 Y:235.00 Z:10.00 E:-2.00 Count A:1 B:2 Z:3",
+   "out": {
+    "x": -5.5,
+    "y": 235,
+    "z": 10,
+    "e": -2
+   }
+  },
+  {
+   "line": "X:1.0 Y:2.0 Z:3.0",
+   "out": {
+    "x": 1,
+    "y": 2,
+    "z": 3,
+    "e": null
+   }
+  },
+  {
+   "line": "ok",
+   "out": null
+  }
+ ],
+ "sd": [
+  {
+   "line": "SD printing byte 1234/56789",
+   "out": {
+    "printing": true,
+    "byte": 1234,
+    "total": 56789,
+    "percent": 2.2
+   }
+  },
+  {
+   "line": "SD printing byte 56789/56789",
+   "out": {
+    "printing": true,
+    "byte": 56789,
+    "total": 56789,
+    "percent": 100
+   }
+  },
+  {
+   "line": "SD printing byte 0/0",
+   "out": {
+    "printing": true,
+    "byte": 0,
+    "total": 0,
+    "percent": null
+   }
+  },
+  {
+   "line": "Not SD printing",
+   "out": {
+    "printing": false,
+    "byte": null,
+    "total": null,
+    "percent": null
+   }
+  },
+  {
+   "line": "ok",
+   "out": null
+  },
+  {
+   "line": "SD init fail",
+   "out": null
+  }
+ ],
+ "firmware": [
+  {
+   "lines": [
+    "FIRMWARE_NAME:Marlin 2.1.2.1 (Oct 20 2023 10:00:00) SOURCE_CODE_URL:github.com/MarlinFirmware/Marlin PROTOCOL_VERSION:1.0 MACHINE_TYPE:Ender-3 V2 EXTRUDER_COUNT:1 UUID:cede2a2f-41a2-4748-9b12-c55c62f367ff",
+    "Cap:SERIAL_XON_XOFF:0",
+    "Cap:AUTOREPORT_TEMP:1",
+    "Cap:AUTOREPORT_POS:0",
+    "ok"
+   ],
+   "out": {
+    "name": "Marlin",
+    "version": "2.1.2.1",
+    "machineType": "Ender-3 V2",
+    "extruders": 1,
+    "caps": {
+     "SERIAL_XON_XOFF": false,
+     "AUTOREPORT_TEMP": true,
+     "AUTOREPORT_POS": false
+    }
+   }
+  },
+  {
+   "lines": [
+    "FIRMWARE_NAME:Marlin bugfix-2.1.x (Dec  1 2026) SOURCE_CODE_URL:github.com/MarlinFirmware/Marlin PROTOCOL_VERSION:1.0 MACHINE_TYPE:Prusa i3 MK3S EXTRUDER_COUNT:2",
+    "Cap:AUTOREPORT_TEMP:0"
+   ],
+   "out": {
+    "name": "Marlin",
+    "version": "bugfix-2.1.x",
+    "machineType": "Prusa i3 MK3S",
+    "extruders": 2,
+    "caps": {
+     "AUTOREPORT_TEMP": false
+    }
+   }
+  },
+  {
+   "lines": [
+    "FIRMWARE_NAME:Marlin V1.1.9 SOURCE_CODE_URL:https://github.com/MarlinFirmware/Marlin PROTOCOL_VERSION:1.0 MACHINE_TYPE:Anet A8 EXTRUDER_COUNT:1"
+   ],
+   "out": {
+    "name": "Marlin",
+    "version": "1.1.9",
+    "machineType": "Anet A8",
+    "extruders": 1,
+    "caps": {}
+   }
+  }
+ ],
+ "classify": [
+  {
+   "line": "ok",
+   "kind": "ok"
+  },
+  {
+   "line": "ok T:20.0 /0.0 B:20.0 /0.0 @:0 B@:0",
+   "kind": "temps"
+  },
+  {
+   "line": " T:20.0 /0.0 B:20.0 /0.0 @:0 B@:0",
+   "kind": "temps"
+  },
+  {
+   "line": "X:0.00 Y:0.00 Z:0.00 E:0.00 Count X:0 Y:0 Z:0",
+   "kind": "position"
+  },
+  {
+   "line": "SD printing byte 1/2",
+   "kind": "sd"
+  },
+  {
+   "line": "Not SD printing",
+   "kind": "sd"
+  },
+  {
+   "line": "FIRMWARE_NAME:Marlin 2.1.2",
+   "kind": "firmware"
+  },
+  {
+   "line": "Cap:AUTOREPORT_TEMP:1",
+   "kind": "cap"
+  },
+  {
+   "line": "echo:busy: processing",
+   "kind": "busy"
+  },
+  {
+   "line": "start",
+   "kind": "start"
+  },
+  {
+   "line": "Error:Printer halted. kill() called!",
+   "kind": "error"
+  },
+  {
+   "line": "!! Thermal runaway",
+   "kind": "error"
+  },
+  {
+   "line": "//action:paused filament_runout",
+   "kind": "runout"
+  },
+  {
+   "line": "echo:Insert filament and send M108",
+   "kind": "runout"
+  },
+  {
+   "line": "Resend: 5",
+   "kind": "resend"
+  },
+  {
+   "line": "echo:Marlin 2.1.2.1",
+   "kind": "echo"
+  },
+  {
+   "line": "echo:Unknown command: \"G28\"",
+   "kind": "echo"
+  },
+  {
+   "line": "\u0000\u0001~~",
+   "kind": "unknown"
+  },
+  {
+   "line": "",
+   "kind": "unknown"
+  },
+  {
+   "line": "wait",
+   "kind": "unknown"
+  }
+ ]
+}
