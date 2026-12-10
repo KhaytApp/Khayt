@@ -12,12 +12,17 @@ import KhaytCore
 /// Back to Library returns to the grid as it was. Reached from View ▸ Library
 /// Health and from the bottom of the Show menu.
 ///
-/// Nothing is changed by looking. Nothing is ever merged.
+/// Nothing is changed by looking. Duplicates are merged only from their
+/// side-by-side compare (`DuplicateCompareView`), by the shop's own Keep /
+/// Delete checks and an Apply that says what it will do; deleted files go to
+/// the Trash, and Undo puts them and every link back.
 struct LibraryHealthView: View {
     @Bindable var shop: Shop
     @State private var askMeasureOnline = false
     /// A group's model list opened past its first few.
     @State private var opened: Set<LibraryHealth.Kind> = []
+    /// The duplicate group open side by side (`DuplicateCompareView`).
+    @State private var comparing: DuplicateCompare?
     /// "Show N dismissed look-alikes" opened (frame 1b).
     @State private var showDismissed = false
 
@@ -58,6 +63,26 @@ struct LibraryHealthView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                // The last merge, and its Undo while it is offered (10
+                // minutes): the files back from the Trash and what the merge
+                // changed put back (`Shop.undoLibraryMerge`).
+                if let merge = shop.lastLibraryMerge {
+                    TimelineView(.periodic(from: merge.at, by: 30)) { context in
+                        if merge.undoable(at: context.date) {
+                            HStack(spacing: 10) {
+                                Label(w.callIt("mac.dup_done", ["n": .number(Double(merge.deleted.count))]),
+                                      systemImage: "checkmark.circle")
+                                    .font(.callout)
+                                Text(w.callIt("mac.dup_undo_until"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Spacer(minLength: 8)
+                                Button(w.callIt("mac.dup_undo")) { Task { await shop.undoLibraryMerge() } }
+                                    .disabled(!shop.canWrite)
+                            }
+                            .card(rail: Khayt.done)
+                        }
+                    }
+                }
                 if let note = shop.libraryHealthNote {
                     Label(note, systemImage: "info.circle")
                         .font(.callout).foregroundStyle(.secondary)
@@ -83,6 +108,8 @@ struct LibraryHealthView: View {
         // Again whenever the book changes: `files` is observed, and its
         // revision (not observed itself) tells one load from the next.
         .task(id: "\(shop.files.count)|\(shop.filesRevision)") { await shop.checkLibraryHealth() }
+        // Online deletes a merge could not finish, tried again.
+        .task { shop.dropOwedOnlineDeletes() }
         // And when a drive, share or card comes or goes: a model on it is
         // unreachable while it is away and back where it was once it returns.
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
@@ -90,6 +117,11 @@ struct LibraryHealthView: View {
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
             Task { await shop.checkLibraryHealth() }
+        }
+        // Through ShopSheets, which carries the shop's locale and calendar into the sheet (a sheet on
+        // macOS starts again from the Mac's locale).
+        .shopSheet(item: $comparing) { compare in
+            DuplicateCompareView(shop: shop, compare: compare) { comparing = nil }
         }
         .confirmationDialog(w.callIt("mac.measure_online_q"), isPresented: $askMeasureOnline) {
             Button(w.callIt("mac.measure_online")) { Task { await shop.measureOnlineFromHealth() } }
@@ -187,9 +219,15 @@ struct LibraryHealthView: View {
                         Text(set.map { titles[$0] ?? $0 }.joined(separator: "  \u{2194}  "))
                             .font(.callout).lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        // Each copy in its own column, with a Keep / Delete check.
+                        Button(w.callIt("mac.lh_side_by_side")) {
+                            comparing = DuplicateCompare(ids: set, kind: group.kind)
+                        }
+                        .controlSize(.small)
+                        .disabled(!shop.canWrite)
                         if group.kind == .looksSame {
                             // Frame 1b: looked at, and not the same (item 17).
-                            Spacer(minLength: 8)
                             Button(w.callIt("mac.lh_not_dups")) { Task { await shop.markNotDuplicates(set) } }
                                 .controlSize(.small)
                                 .disabled(!shop.canWrite)
