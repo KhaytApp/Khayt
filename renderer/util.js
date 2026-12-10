@@ -73,7 +73,11 @@
      *
      * Anchored at both ends against the base64 alphabet, so a well-formed data
      * URL has nothing left to escape and anything else is simply not one. */
-    if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/]*={0,2}$/i.test(s)) return s;
+    // The one rule, shared with the documents (lib/shop-documents.js isDataImageUrl); asked at call time,
+    // as shop-documents loads after this file. Not loaded at all: no data URL is taken.
+    const IMG = global.KhaytShopDocuments
+      || (typeof require === 'function' ? (() => { try { return require('../lib/shop-documents.js'); } catch (e) { return null; } })() : null);
+    if (IMG && typeof IMG.isDataImageUrl === 'function' && IMG.isDataImageUrl(s)) return s;
     if (/^https?:\/\//i.test(s)) return escapeHtml(s);
     if (/^file:\/\//i.test(s)) return escapeHtml(s);
     return '';

@@ -2281,7 +2281,9 @@ function openOrderEditor(orderId) {
           instListEl.innerHTML = `<div style="color:var(--text-muted); font-size:12.5px; padding:4px 0;">${escapeHtml(t('inst.unpaid'))}</div>`;
           return;
         }
-        const paidTotal = draft.instalments.filter(ins => ins.paid).reduce((s, ins) => s + (+ins.amount || 0), 0);
+        // What the paid rows hold (a row collected short holds less than its figure: rowTaken).
+        const takenOf = (ins) => (typeof KhaytPaymentPlan !== 'undefined' && KhaytPaymentPlan.rowTaken ? KhaytPaymentPlan.rowTaken(ins) : (+ins.amount || 0));
+        const paidTotal = draft.instalments.filter(ins => ins.paid).reduce((s, ins) => s + takenOf(ins), 0);
         const totalAmt  = draft.instalments.reduce((s, ins) => s + (+ins.amount || 0), 0);
         instListEl.innerHTML = `
           <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">
@@ -2334,7 +2336,9 @@ function openOrderEditor(orderId) {
         // plan generated on the 31st from skipping February, both live in
         // lib/payment-plan.js — so the macOS app offers the same plan rather
         // than a second copy of this arithmetic.
-        const schedule = KhaytPaymentPlan.monthlyPlan({ owed: total });
+        // At the job currency's places (a dinar has three, a yen none: #3192 review).
+        const places = KhaytPaymentPlan.digitsFor ? KhaytPaymentPlan.digitsFor(order, { settings, clients: typeof clients !== 'undefined' ? clients : [] }) : 2;
+        const schedule = KhaytPaymentPlan.monthlyPlan({ owed: total, digits: places });
         draft.instalments = schedule.map((s, i) => ({ id: uid('INS'), amount: s.amount, dueDate: s.dueDate, note: '', paid: false, paidAt: null }));
         // The cash the order ALREADY held when this plan was built. The save path
         // needs it to add instalment payments to the deposit rather than taking

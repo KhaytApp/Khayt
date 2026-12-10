@@ -124,7 +124,7 @@ struct PaymentPlanRulesVectorTests {
                 var after = order
                 after["paidAmount"] = .number(total)
                 after["paidAt"] = record["orderPaidAt"] ?? .null
-                R.stamp(&after, rowId: id, method: "mada", paidAt: today)
+                R.stamp(&after, rowId: id, method: "mada", paidAt: today, taken: R.taken(order, rowId: id, pay: pay))
                 let row = arr(after["instalments"]).first { obj($0)["id"] == id }
                 #expect(row == record["row"], "\(name) \(key) \(id): stamped row")
             } else if record["stage"] == .string("prep") {

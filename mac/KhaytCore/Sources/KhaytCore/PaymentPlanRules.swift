@@ -106,6 +106,33 @@ public enum PaymentPlanRules {
         return r["recorded"] == .bool(true) ? "recorded" : "legacy"
     }
 
+    // MARK: - What a paid row holds (#3233 review)
+
+    /// `hasTaken`: the row stamps what it holds (`taken`), a number at or above 0.
+    static func hasTaken(_ r: Record) -> Bool {
+        guard let t = r["taken"], t != .null, t != .string("") else { return false }
+        let n = JSSemantics.number(t)
+        return n.isFinite && n >= 0
+    }
+
+    /// `rowTaken`: what a paid row holds: `taken`, or its amount for a row
+    /// from before (every row recorded before it reads exactly as it did).
+    /// Every sum of what the rows received reads this, never `amount`.
+    public static func rowTaken(_ r: Record) -> Double {
+        hasTaken(r) ? JSSemantics.number(r["taken"]) : num(r["amount"])
+    }
+
+    /// What `recordRowPayment` stamps as `taken`: its payment plus the money
+    /// from outside the plan the row absorbed (`part`). Short of the amount
+    /// when the job owed less than the row (a carry, a credit note). Ask it
+    /// of the job BEFORE the payment is recorded.
+    public static func taken(_ order: Record, rowId: JSONValue, pay: Double) -> Double {
+        // places port: digitsFor(job). lib rounds this one at 2 today (payment-plan.js recordRowPayment).
+        round2(pay + (allocation(order, rowId)?.part ?? 0))
+    }
+
+    static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
+
     // MARK: - Allocate
 
     public struct RowAllocation: Equatable, Sendable {
@@ -129,7 +156,7 @@ public enum PaymentPlanRules {
         var known = false
         var base = 0.0
         if case .number(let b)? = order["instalmentBase"], b >= 0 { known = true; base = b }
-        let paidRows = round2(rs.filter { truthy($0["paid"]) }.reduce(0) { $0 + num($1["amount"]) })
+        let paidRows = round2(rs.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) })
         var unallocated = known ? round2(num(order["paidAmount"]) - base - paidRows) : 0
         var reopened = Set<Int>()
         if unallocated < -0.005 {
@@ -141,7 +168,7 @@ public enum PaymentPlanRules {
             for i in onlyCovered {
                 if unallocated >= -0.005 { break }
                 reopened.insert(i)
-                unallocated = round2(unallocated + num(rs[i]["amount"]))
+                unallocated = round2(unallocated + rowTaken(rs[i]))
             }
         }
         var state = rs.indices.map { reopened.contains($0) ? "open" : (truthy(rs[$0]["paid"]) ? rowState(rs[$0]) : "open") }
@@ -177,7 +204,8 @@ public enum PaymentPlanRules {
     /// `keyOf`: what a paid row may not change.
     static func key(_ r: Record) -> [JSONValue] {
         [r["id"] ?? .null, .number(round2(num(r["amount"]))), or(r["dueDate"], .string("")), or(r["note"], .string("")),
-         .bool(truthy(r["paid"])), or(r["paidAt"], .null), .bool(r["recorded"] == .bool(true)), or(r["method"], .null)]
+         .bool(truthy(r["paid"])), or(r["paidAt"], .null), .bool(r["recorded"] == .bool(true)), or(r["method"], .null),
+         hasTaken(r) ? .number(milli(JSSemantics.number(r["taken"]))) : .null]
     }
 
     public struct Applied: Equatable, Sendable {
@@ -223,7 +251,7 @@ public enum PaymentPlanRules {
             var hasBase = false
             if case .number? = order["instalmentBase"] { hasBase = true }
             if old.isEmpty || !hasBase {
-                let paidRows = next.filter { truthy($0["paid"]) }.reduce(0) { $0 + num($1["amount"]) }
+                let paidRows = next.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) }
                 order["instalmentBase"] = .number(round2(max(0, num(order["paidAmount"]) - paidRows)))
             }
             order["instalments"] = .array(next.map { r in
@@ -237,6 +265,8 @@ public enum PaymentPlanRules {
                 out["paidAt"] = or(r["paidAt"], .null)
                 if r["recorded"] == .bool(true) { out["recorded"] = .bool(true) }
                 if truthy(r["method"]) { out["method"] = r["method"] }
+                // places port: digitsFor(job), as lib's applyPlan carries it.
+                if truthy(r["paid"]), hasTaken(r) { out["taken"] = .number(round2(JSSemantics.number(r["taken"]))) }
                 return .object(out)
             })
         }
@@ -255,6 +285,8 @@ public enum PaymentPlanRules {
         guard allocation(order, rowId)?.state == "covered" else { return "not_covered" }
         var r = obj(all[i])
         r["paid"] = .bool(true); r["paidAt"] = .string(today); r["recorded"] = .bool(true); r["covered"] = .bool(true)
+        // Covered whole by money already recorded: it holds its full figure.
+        r["taken"] = .number(round2(num(r["amount"])))   // places port: digitsFor(job), as lib's coverRow
         all[i] = .object(r)
         order["instalments"] = .array(all)
         return nil
@@ -315,8 +347,9 @@ public enum PaymentPlanRules {
     }
 
     /// After the payment was recorded (not refused): the row is paid by it.
-    /// `order` is the job as the payment left it.
-    public static func stamp(_ order: inout Record, rowId: JSONValue, method: String?, paidAt: String?) {
+    /// `order` is the job as the payment left it. `taken`: what the row now
+    /// holds (`taken(_:rowId:pay:)`, asked before the payment).
+    public static func stamp(_ order: inout Record, rowId: JSONValue, method: String?, paidAt: String?, taken: Double) {
         guard case .array(var all)? = order["instalments"],
               let i = all.firstIndex(where: { truthy($0) && sameId(obj($0)["id"], rowId) }) else { return }
         var r = obj(all[i])
@@ -325,8 +358,51 @@ public enum PaymentPlanRules {
         r["recorded"] = .bool(true)
         r.removeValue(forKey: "covered")
         if let method, !method.isEmpty { r["method"] = .string(method) }
+        r["taken"] = .number(round2(taken))   // places port: digitsFor(job)
         all[i] = .object(r)
         order["instalments"] = .array(all)
+    }
+
+    // MARK: - Chase (#3216, money fuzz p2)
+
+    /// `dueRows`: the rows a reminder may chase: open (not paid, not covered),
+    /// due by `today`, oldest first. Never on a voided or cancelled job. With
+    /// `owedNow` (lib's `ctx`: the whole book), only as far as the job still
+    /// owes: none once it is 0 (a gift card, a credit note, a carry), else the
+    /// oldest rows that cover what is left, the one crossing it included.
+    public static func dueRows(_ order: Record, today: String, owedNow owed: Double?) -> [JSONValue] {
+        if planFrozen(order) != nil { return [] }
+        let all = rows(order)
+        let states = allocate(order).rows
+        let due = all.indices.filter { i in
+            guard states[i].state == "open", let day = isoDay(obj(all[i])["dueDate"]) else { return false }
+            return day <= today
+        }
+        // Array.prototype.sort is stable: equal days keep the plan's order.
+        .sorted { a, b in
+            let da = isoDay(obj(all[a])["dueDate"]) ?? "", db = isoDay(obj(all[b])["dueDate"]) ?? ""
+            return da != db ? da < db : a < b
+        }
+        .map { all[$0] }
+        guard let owed else { return due }
+        var left = owed
+        var out: [JSONValue] = []
+        for r in due {
+            if left <= 0.005 { break }
+            out.append(r)
+            left = round2(left - num(obj(r)["amount"]))
+        }
+        return out
+    }
+
+    /// `overBilledPlans` with ctx, for one job: how much more its open rows
+    /// ask than it owes (`owedNow`), or nil when it is not over (a cent of
+    /// rounding is not), the job has no plan, or it is voided or cancelled.
+    public static func overBilled(_ order: Record, owedNow owed: Double) -> Double? {
+        guard case .array(let a)? = order["instalments"], !a.isEmpty, planFrozen(order) == nil else { return nil }
+        let scheduled = round2(a.filter { truthy($0) && !truthy(obj($0)["paid"]) }.reduce(0) { $0 + num(obj($1)["amount"]) })
+        guard scheduled - owed > 0.01 else { return nil }
+        return round2(scheduled - owed)
     }
 
     // MARK: - Three monthly payments

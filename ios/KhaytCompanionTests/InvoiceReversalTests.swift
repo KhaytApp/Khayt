@@ -43,6 +43,8 @@ final class InvoiceReversalTests: XCTestCase {
                 job("V-1", "completed", price: 50, ["voidedAt": .string("2026-11-30T10:00:00.000Z")]),
                 job("P-1", "completed", price: 120, ["paidAmount": .number(120), "paymentStatus": .string("paid"),
                                                      "paidAt": .string("2026-11-29T09:00:00.000Z")]),
+                job("G-1", "completed", price: 100, ["giftCardDiscount": .number(40), "paidAmount": .number(60),
+                                                     "paymentStatus": .string("paid")]),
             ]),
             "clients": .array([.object(["id": .string("C-1"), "name": .string("Acme Robotics"), "phone": .string("+966500000000"), "rev": .number(1)])]),
             "wasteLog": .array([]),
@@ -107,6 +109,26 @@ final class InvoiceReversalTests: XCTestCase {
         } catch {
             XCTAssertEqual(error.localizedDescription, "This invoice has already been voided.")
         }
+    }
+
+    /// Interim (Dev Hub, Dec 9, #3211): a job a gift card paid part of is
+    /// voided or credited on the Mac, which gives the card's money back. The
+    /// phone shows why, and its writer refuses both, writing nothing.
+    func testAGiftCardJobIsVoidedOrCreditedOnTheMac() async throws {
+        let gift = try await state("G-1"), plain = try await state("P-1")
+        XCTAssertTrue(gift.giftCardPaid)
+        XCTAssertFalse(plain.giftCardPaid)
+        let before = try job("G-1")
+        do {
+            try await writer.voidInvoice(orderId: "G-1", reason: "", logWaste: false, engine: engine,
+                                         wasteNote: "", refused: "x")
+            XCTFail("voided on the phone")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.gift_card_on_mac")) }
+        do {
+            _ = try await writer.issueCreditNote(orderId: "G-1", amount: 10, reason: "x", engine: engine, nothingLeft: "x")
+            XCTFail("credited on the phone")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.gift_card_on_mac")) }
+        XCTAssertEqual(try job("G-1"), before, "nothing written")
     }
 
     func testACreditNoteIsNoMoreThanWhatIsLeftAndTheLastOneCreditsInFull() async throws {

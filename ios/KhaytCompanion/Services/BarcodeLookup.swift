@@ -50,7 +50,9 @@ struct BarcodeLookup {
     /// lookup" (the same note as no connection), never as "not found".
     var fetch: Fetch = { request in
         try OutboundGate.shared.require(.lookups)
-        return try await URLSession.shared.data(for: request)
+        // No cookie store and no HTTP cache (`ShopHTTP`): `URLSession.shared`
+        // kept the lookup service's cookies where Sign out had to find them.
+        return try await ShopHTTP.session.data(for: request)
     }
 
     static let endpoint = "https://api.upcitemdb.com/prod/trial/lookup"

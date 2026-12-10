@@ -1,0 +1,1 @@
+- Internal: the groundwork for reading USB-connected Marlin printers (temperatures, position, SD print progress, firmware). It is strictly read-only: Khayt can only ever send five query commands, and a test refuses everything else. A practice printer for tests simulates unplugging, reboots, noise, filament runout and halts. The screens come in a following release.

@@ -603,7 +603,20 @@ struct OrderDetailPage: View {
     private var reversalItems: some View {
         if api.mayReverseInvoices(settings), !isQuote, !isCancelled {
             if let reversal, api.holdsBook {
-                if reversal.hasInvoice {
+                if reversal.hasInvoice, reversal.giftCardPaid, !reversal.voided {
+                    // Interim (Dev Hub, Dec 9): the card's money must go back
+                    // with it, and only the Mac does that for now.
+                    Button {} label: {
+                        Text(L10n.tr("reversal.credit.menu"))
+                        Text(L10n.tr("reversal.gift_card_on_mac"))
+                    }
+                    .disabled(true)
+                    Button {} label: {
+                        Text(L10n.tr("reversal.void.menu"))
+                        Text(L10n.tr("reversal.gift_card_on_mac"))
+                    }
+                    .disabled(true)
+                } else if reversal.hasInvoice {
                     Button { crediting = true } label: {
                         Text(L10n.tr("reversal.credit.menu"))
                         Text(reversal.voided ? L10n.tr("reversal.void.already")
@@ -1411,7 +1424,7 @@ struct JobMoneyCard: View {
     @ViewBuilder
     private func planLine(_ plan: PlanSheetState) -> some View {
         let next = plan.next
-        let late = next.map { !$0.dueDate.isEmpty && $0.dueDate < BookWriter.localDay(Date()) } ?? false
+        let late = next.map { plan.late($0) } ?? false
         let values = ["paid": "\(plan.paidCount)", "total": "\(plan.rows.count)",
                       "amount": Money.text(next?.amount ?? 0, plan.currency),
                       "date": DueDateParser.display(next?.dueDate) ?? "—"]
