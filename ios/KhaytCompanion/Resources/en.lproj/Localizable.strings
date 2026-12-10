@@ -2063,6 +2063,41 @@
 "pav.refund_method" = "Refunded by";
 "pav.refund_save" = "Record refund";
 
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Payment plan";
+"ppd.due" = "due {date}";
+"ppd.amount" = "Amount";
+"ppd.due_date" = "Due date";
+"ppd.method" = "Paid by";
+"ppd.date" = "Paid on";
+"ppd.paid_recorded" = "Paid {date} · {method}";
+"ppd.paid_legacy" = "Marked paid {date} (no payment recorded)";
+"ppd.not_paid" = "Not paid yet";
+"ppd.record" = "Record payment";
+"ppd.record_title" = "Record {amount}";
+"ppd.record_hint" = "Records the payment on the job, as Record payment does, and marks this row paid.";
+"ppd.empty" = "No payments planned yet.";
+"ppd.adds_up" = "The unpaid payments come to {open}; {owed} is still owed.";
+"ppd.monthly" = "Three monthly payments";
+"ppd.add" = "Add a payment";
+"ppd.left" = "Still to collect";
+"ppd.reopened" = "Was covered, but the money behind it was corrected, so it is owed again";
+"ppd.covered" = "Paid for by money already recorded on the job";
+"ppd.cover" = "Covered by a payment already recorded";
+"ppd.outside" = "{amount} was recorded outside the plan; it pays the oldest payments first.";
+"inst.replace_q" = "Replace the current installments?";
+"inst.note" = "Note";
+"plan.menu" = "Payment plan…";
+"plan.owed_line" = "{job} · {owed} owed";
+"plan.payments" = "Payments";
+"plan.too_much" = "Too much";
+"plan.trim" = "Trim to what is owed";
+"plan.edit" = "Edit";
+"plan.locked" = "Paid, locked";
+"plan.line" = "{paid} of {total} paid · next {amount} on {date}";
+"plan.line_done" = "{paid} of {total} paid";
+"ppd.no_base_q" = "This plan was made before Khayt kept its starting point. Set it to {amount} (what is paid, less the paid payments) and go on?";
+"ppd.no_base_ok" = "Set and go on";
 /* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
 "paylink.role" = "Only the owner or a manager can change the payment link.";
 "paylink.remove_q" = "Remove the payment link?";
@@ -2081,3 +2116,6 @@
 
 /* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
 "reversal.gift_card_on_mac" = "Do this on the Mac: a gift card paid part of it.";
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ camera";
+"camera.live.hint" = "Opens it larger, live";

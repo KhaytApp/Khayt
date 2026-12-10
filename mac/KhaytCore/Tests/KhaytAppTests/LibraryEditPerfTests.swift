@@ -98,18 +98,59 @@ enum PerfBook {
     }
 
     /// Write `root` as the shipped build's book under a fresh temp support
-    /// folder, and point the app at it.
+    /// folder, and point the app at it. ONE BOOK AT A TIME, across every
+    /// suite (`PerfBookGate`): waits for the folder before taking it, and
+    /// holds it until `uninstall()`.
     @MainActor
-    static func install(_ root: [String: JSONValue]) throws -> URL {
-        // Named like the real one, so a path another test checks while this
-        // is set still reads `Application Support/khayt/`.
-        let support = FileManager.default.temporaryDirectory
-            .appending(path: "khayt-perf-\(UUID().uuidString)/Application Support")
-        let folder = support.appending(path: StoreReader.Build.shipped.rawValue)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try JSONEncoder().encode(root).write(to: folder.appending(path: "khayt-store.json"))
-        StoreReader.Build.supportFolderForTests = support
-        return support
+    static func install(_ root: [String: JSONValue]) async throws -> URL {
+        await PerfBookGate.acquire()
+        do {
+            // Named like the real one, so a path another test checks while this
+            // is set still reads `Application Support/khayt/`.
+            let support = FileManager.default.temporaryDirectory
+                .appending(path: "khayt-perf-\(UUID().uuidString)/Application Support")
+            let folder = support.appending(path: StoreReader.Build.shipped.rawValue)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(root).write(to: folder.appending(path: "khayt-store.json"))
+            StoreReader.Build.supportFolderForTests = support
+            return support
+        } catch {
+            PerfBookGate.release()
+            throw error
+        }
+    }
+
+    /// Point the app back at no test folder, and let the next suite's book in.
+    @MainActor
+    static func uninstall() {
+        StoreReader.Build.supportFolderForTests = nil
+        PerfBookGate.release()
+    }
+}
+
+/// THE TEST BOOK FOLDER IS ONE GLOBAL (Dec 10, merge-group run 48421141837).
+///
+/// `StoreReader.Build.supportFolderForTests` was written for one serialised
+/// suite; eight suites and 64 files install through it now, and suites run
+/// side by side. A suite that installed its book and then awaited
+/// `shop.load(.store(.shipped))` could load ANOTHER suite's book, set in the
+/// meantime: `CloudShopDeletionTests.memoKeyedByShop` loaded a book that was not
+/// cloud-connected, so no memo key, so `cloudShopReadOnly` stayed false, and it
+/// took an unrelated PR out of the merge queue. So the folder is taken in turn,
+/// first come first served, from `install` to `uninstall`.
+@MainActor
+enum PerfBookGate {
+    private static var held = false
+    private static var waiting: [CheckedContinuation<Void, Never>] = []
+
+    static func acquire() async {
+        guard held else { held = true; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    /// Hands the folder straight to the next waiter (still held), or frees it.
+    static func release() {
+        if waiting.isEmpty { held = false } else { waiting.removeFirst().resume() }
     }
 }
 
@@ -169,7 +210,7 @@ func withPerfBook(_ root: [String: JSONValue],
         Issue.record("refused: the perf book still says how to reach a machine: \(reachable)")
         return
     }
-    let support = try PerfBook.install(root)
+    let support = try await PerfBook.install(root)
     // Never into this Mac's own Spotlight from a test.
     let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
     UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
@@ -194,7 +235,7 @@ func withPerfBook(_ root: [String: JSONValue],
     }
     await shop.settleLibraryWrites()
     await shop.load(.sample)
-    StoreReader.Build.supportFolderForTests = nil
+    PerfBook.uninstall()
     UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
     try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
 }
@@ -548,12 +589,12 @@ struct LibraryEditPerfTests {
         }
         let clock = ContinuousClock()
         let meter = MainStallMeter()
-        let support = try PerfBook.install(book)
+        let support = try await PerfBook.install(book)
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
         let shop = Shop()
         defer {
-            StoreReader.Build.supportFolderForTests = nil
+            PerfBook.uninstall()
             UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
             try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
         }

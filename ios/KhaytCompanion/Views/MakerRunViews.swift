@@ -110,6 +110,8 @@ struct MakerRunCover: View {
     let address: String?
     @State private var image: UIImage?
     private static let cache = NSCache<NSString, UIImage>()
+    /// Sign-out: no cover stays in memory (security review, Dec 9, LOW 6).
+    static func forget() { cache.removeAllObjects() }
 
     var body: some View {
         // A fixed 4:3 frame the picture only fills: a scaled-to-fill image
