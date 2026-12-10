@@ -338,6 +338,11 @@
     // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
     const merged = global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true },
       r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {}));
+    // Stock records from another device the ledger door left out (Mac audit M3, #3220 review): the rest
+    // merged; the host says so (each record once per session, as every round pulls the whole book).
+    if (merged && Array.isArray(merged.ledgerRefused) && merged.ledgerRefused.length && typeof deps.onLedgerRefused === 'function') {
+      try { deps.onLedgerRefused(merged.ledgerRefused); } catch (e) { /* surfacing must never break the sync */ }
+    }
     if (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length) {
       const S = global.KhaytSync;
       const appendOnly = global.KhaytCloudInbox.APPEND_ONLY.slice();   // the ledgers the merge never overwrites

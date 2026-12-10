@@ -4181,6 +4181,7 @@
   "cloud.unlock_ph": "digite para desbloquear esta sessão",
   "cloud.unlock": "Desbloquear",
   "sync.losses_more": "…e outras {n} alterações desta sincronização não foram guardadas neste computador (só 500 são guardadas por vez).",
+  "sync.ledger_skipped": "{n} registros de estoque de outro dispositivo foram ignorados: este computador não consegue lê-los.",
   "cloud.signin_again": "Entrar novamente",
   "cloud.export.btn": "Baixar exportação",
   "cloud.export.helper": "Baixe primeiro o que o Khayt Cloud guarda da sua oficina: não é criptografado, então guarde em um lugar seguro.",

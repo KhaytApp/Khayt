@@ -1,0 +1,1 @@
+- Mac: a printer's camera shows the whole frame. The tile on the Machines card takes the camera's own shape instead of cutting the top and bottom of the bed off, a camera set to turn 90° is drawn whole, the Light switch sits on the picture, and clicking the picture opens it larger (Esc closes it).

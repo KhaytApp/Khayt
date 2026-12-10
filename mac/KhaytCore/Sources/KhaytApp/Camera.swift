@@ -292,73 +292,103 @@ final class Camera {
     }
 }
 
-/// A machine's camera, as the shop floor draws it.
-struct CameraTile: View {
+/// A machine's camera, as the shop floor draws it: THE WHOLE FRAME, never cut (Turki, Dec 9; Figma
+/// page 46). The picture's box takes the frame's own shape (`CameraFrameBox`, shared with the iPhone),
+/// so it fills the tile edge to edge; only when `height` caps it are there bars, at the sides. A
+/// camera turned a quarter is drawn at its unrotated size and turned BEFORE the clip, so it loses
+/// nothing. `corner` (the Light pill) sits on the picture's corner, never on a bar.
+struct CameraTile<Corner: View>: View {
     let frame: Camera.Frame
     let webcam: Machine.Webcam?
-    var height: CGFloat = 120
+    /// The most the tile may be tall. The picture keeps its shape under it.
+    var height: CGFloat = 300
     /// For the two states that say something. Optional so a preview can draw
     /// the tile without a book.
     var words: Words?
+    @ViewBuilder var corner: () -> Corner
+
+    private var rotate: Int { webcam?.rotate ?? 0 }
 
     var body: some View {
-        ZStack {
-            switch frame {
-            case .picture(let data):
-                if let image = NSImage(data: data) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        // The owner's own orientation. A camera zip-tied to a
-                        // gantry is rarely the right way up, and a picture the
-                        // shop has to tilt its head for is one it stops reading.
-                        .rotationEffect(.degrees(Double(webcam?.rotate ?? 0)))
-                        .scaleEffect(x: (webcam?.flipH ?? false) ? -1 : 1,
-                                     y: (webcam?.flipV ?? false) ? -1 : 1)
-                } else {
-                    // Bytes that are not an image the system can decode. The
-                    // module's content-type check already refused the obvious
-                    // cases; this is the one it cannot see.
-                    Placeholder(note: words?.callIt("mac.cam_unreachable"))
-                }
-            case .paused(let data):
-                // The last frame, dimmed and labelled — never drawn as live.
-                ZStack(alignment: .bottom) {
-                    if let image = NSImage(data: data) {
-                        Image(nsImage: image)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .rotationEffect(.degrees(Double(webcam?.rotate ?? 0)))
-                            .scaleEffect(x: (webcam?.flipH ?? false) ? -1 : 1,
-                                         y: (webcam?.flipV ?? false) ? -1 : 1)
-                            .saturation(0)
-                            .opacity(0.45)
-                    } else {
-                        Placeholder(note: nil)
-                    }
-                    if let note = words?.callIt("mac.cam_paused") {
-                        Text(note)
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(.regularMaterial, in: Capsule())
-                            .padding(6)
-                    }
-                }
-            case .waiting:
-                // Warming up, not broken — and it says which, in words. A
-                // registered camera that has not captured a frame is the state
-                // a shop hits the moment it plugs one in.
-                Placeholder(note: words?.callIt("mac.cam_no_frame"))
-            case .failed:
-                Placeholder(note: words?.callIt("mac.cam_unreachable"))
-            case .none:
-                Placeholder(note: nil)
+        switch frame {
+        case .picture(let data):
+            if let image = NSImage(data: data) {
+                boxed(image) { picture(image) }
+            } else {
+                // Bytes that are not an image the system can decode. The
+                // module's content-type check already refused the obvious
+                // cases; this is the one it cannot see.
+                empty(words?.callIt("mac.cam_unreachable"))
             }
+        case .paused(let data):
+            // The last frame, dimmed and labelled — never drawn as live.
+            if let image = NSImage(data: data) {
+                boxed(image) {
+                    ZStack(alignment: .bottom) {
+                        picture(image).saturation(0).opacity(0.45)
+                        if let note = words?.callIt("mac.cam_paused") {
+                            Text(note)
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(.regularMaterial, in: Capsule())
+                                .padding(6)
+                        }
+                    }
+                }
+            } else {
+                empty(words?.callIt("mac.cam_paused"))
+            }
+        case .waiting:
+            // Warming up, not broken — and it says which, in words. A
+            // registered camera that has not captured a frame is the state
+            // a shop hits the moment it plugs one in.
+            empty(words?.callIt("mac.cam_no_frame"))
+        case .failed:
+            empty(words?.callIt("mac.cam_unreachable"))
+        case .none:
+            empty(nil)
         }
-        .frame(height: height)
-        .frame(maxWidth: .infinity)
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    /// The picture's box: the frame's own shape, fit under the cap, with the corner on it. Bars (black)
+    /// fill the tile's width only when the cap made the picture narrower than the tile.
+    private func boxed<Content: View>(_ image: NSImage, @ViewBuilder _ content: () -> Content) -> some View {
+        let aspect = CameraFrameBox.aspect(width: image.size.width, height: image.size.height, rotate: rotate)
+        return content()
+            .aspectRatio(aspect, contentMode: .fit)
+            .overlay(alignment: .bottomTrailing) { corner() }
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(maxHeight: height)
+            .frame(maxWidth: .infinity)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    /// The frame, turned and flipped as the owner set it, drawn whole inside whatever box it is given:
+    /// at its unrotated size, so a quarter turn fills the box exactly once turned.
+    private func picture(_ image: NSImage) -> some View {
+        GeometryReader { g in
+            let size = CameraFrameBox.unrotated(box: g.size, rotate: rotate)
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: size.width, height: size.height)
+                // The owner's own orientation. A camera zip-tied to a
+                // gantry is rarely the right way up, and a picture the
+                // shop has to tilt its head for is one it stops reading.
+                .rotationEffect(.degrees(Double(CameraFrameBox.quarter(rotate))))
+                .scaleEffect(x: (webcam?.flipH ?? false) ? -1 : 1,
+                             y: (webcam?.flipV ?? false) ? -1 : 1)
+                .position(x: g.size.width / 2, y: g.size.height / 2)
+        }
+    }
+
+    /// No picture: the common camera shape (16:9) under the cap, so the card does not jump when the
+    /// first frame arrives.
+    private func empty(_ note: String?) -> some View {
+        Placeholder(note: note)
+            .aspectRatio(CameraFrameBox.fallback, contentMode: .fit)
+            .frame(maxHeight: height)
+            .frame(maxWidth: .infinity)
     }
 
     /// A tile with no picture in it.
@@ -386,6 +416,37 @@ struct CameraTile: View {
                 }
             }
         }
+    }
+}
+
+extension CameraTile where Corner == EmptyView {
+    init(frame: Camera.Frame, webcam: Machine.Webcam?, height: CGFloat = 300, words: Words? = nil) {
+        self.init(frame: frame, webcam: webcam, height: height, words: words) { EmptyView() }
+    }
+}
+
+/// The larger live view (Figma 46 C): the printer's camera, whole, in a sheet. Reads the live frame
+/// from the shop's cameras, so it moves as the card does. Esc closes it.
+struct CameraLiveView: View {
+    let machine: Machine
+    let shop: Shop
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(machine.name).font(.headline)
+            CameraTile(frame: shop.cameras.frames[machine.id] ?? .none, webcam: machine.webcam,
+                       height: 480, words: shop.words) {
+                ChamberLightButton(machine: machine, camera: shop.cameras, shop: shop).padding(8)
+            }
+            .frame(width: 720)
+            HStack {
+                Spacer()
+                Button(shop.words.callIt("common.close"), action: close)
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(20)
     }
 }
 
