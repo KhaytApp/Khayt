@@ -207,20 +207,22 @@
     // Nov 18). Refused, as clearPayment refuses: nothing is changed; the
     // payment is corrected where the plan's rows are.
     const rows = Array.isArray(order && order.instalments) ? order.instalments : [];
+    // The plan's floor, kept for the take-back below (null when the job has no plan).
+    let planFloor = null;
+    const planRefusal = (floor) => ({
+      refused: 'plan_recorded',
+      floor,
+      notices: [{ type: 'refused', key: 'pay.plan_recorded' }],
+      effects: [{ type: 'toast_refused', key: 'pay.plan_recorded' }],
+    });
     if (order && typeof order.instalmentBase === 'number' && rows.length) {
       // At the job's currency's digits (#3138 review: a fils plan's floor was cut to the cent).
       const fUnit = Math.pow(10, minorDigitsOf(order, c));
       const floor = Math.round((order.instalmentBase + rows
         .filter((r) => r && r.paid && r.recorded === true && r.covered !== true)
         .reduce((sum, r) => sum + numberOf(r.amount), 0)) * fUnit) / fUnit;
-      if (numberOf(p.amount) < floor - 0.5 / fUnit) {
-        return {
-          refused: 'plan_recorded',
-          floor,
-          notices: [{ type: 'refused', key: 'pay.plan_recorded' }],
-          effects: [{ type: 'toast_refused', key: 'pay.plan_recorded' }],
-        };
-      }
+      planFloor = { floor, half: 0.5 / fUnit };
+      if (numberOf(p.amount) < floor - planFloor.half) return planRefusal(floor);
     }
 
     // MONEY ALREADY PAID IS NEVER DROPPED IN SILENCE (#3109): the hand-typed sheet's save that the cap
@@ -363,6 +365,10 @@
             }
             const fromMine = Math.min(take, keptMineHeld);
             const fromPaid = Math.min(paidBefore, toUnit(take - fromMine));
+            // The plan's floor against the PAID this leaves, not the typed box (paid + kept): the take-back
+            // lowers paid, and a row still saying "paid" for money the job no longer holds is what the floor
+            // exists to stop (money fuzz p3, Dec 9; a regression from #3187). Refused before anything changes.
+            if (planFloor && toUnit(paidBefore - fromPaid) < planFloor.floor - planFloor.half) return planRefusal(planFloor.floor);
             if (fromMine >= half) {
               if (owedNow2() + half < fromMine) return moved();
               shrinkManual(order, milli(keptMine - fromMine), correctionDay(c), 'taken_back');
@@ -732,6 +738,39 @@
       logPaymentChange(order, before, after, day, order.paymentMethod, order.paidAt, { correctionAt: day, why: why || 'lowered' });
     }
     return true;
+  }
+
+  /**
+   * Money PAID above what the job is now billed (a credit note, or a cut, took the bill below it) is kept
+   * as owed back under `key`: paid is lowered to the bill on the correction day and the difference is an
+   * overpaid receipt of that day (lib/invoice-reversal.js creditNote, money fuzz r2). Nothing is lost and
+   * no cash moves: the journal books A/R → Customer Credit; the cash flow nets the two in one month.
+   * MUTATES; returns the amount kept (0 when paid is within the bill).
+   */
+  function keepAboveBill(order, ctx, key) {
+    if (!order || typeof order !== 'object' || order.voidedAt || order.creditedAt) return 0;
+    const c = ctx || {};
+    // A carry-in is tendered FIRST, at what was carried (#3191 review 2): the cash is what is kept above
+    // the bill. Read at its effective value the carry would shrink to fit the cash, hand the difference
+    // back to the voided job, and leave the journal (which books the whole carry) with this job's A/R in
+    // credit. With paid lowered here, the effective carry is the whole carry again: one answer everywhere.
+    const due0 = cashDueRaw(order, c);
+    const carriedIn = carryStands(order) ? milli(numberOf(order.carriedFrom.amount)) : 0;
+    const due = Math.max(0, numberOf(due0.gross) - numberOf(due0.credited) - numberOf(due0.giftCard) - carriedIn);
+    const paid = numberOf(order.paidAmount);
+    const unit = Math.pow(10, minorDigitsOf(order, c));
+    // The LOWERING is in whole units of the job's places (half away from zero), and paid less it is what
+    // stays paid, so the two add to exactly what came in and the payment log's row is one the journal
+    // takes (#3191 review 3: JPY 7705.5 + 3300.5 read as 11007 of 11006; re-review: a paid that already
+    // holds a fraction, 11005.5, gave a −3299.5 row that journal-rows rounds and then refuses).
+    const gap = paid - due;
+    const excess = Math.sign(gap) * Math.round(Math.abs(gap) * unit + 1e-9) / unit;
+    if (!(excess >= 0.5 / unit)) return 0;
+    const day = correctionDay(c);
+    lowerPaid(order, milli(paid - excess), c, 'price_cut');
+    addOverpaid(order, { key: String(key || 'credit'), at: day, amount: excess, method: order.paymentMethod || null });
+    order.paymentStatus = statusOf(order, c);
+    return excess;
   }
 
   function paymentLogFor(order) {
@@ -1391,7 +1430,7 @@
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
-    logPaymentChange, paymentLogFor, lowerPaid, reverseKeptReceipt, correctionDay, resolvePaidAboveBill };
+    logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, reverseKeptReceipt, correctionDay, resolvePaidAboveBill };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

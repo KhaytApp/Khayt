@@ -1,0 +1,1 @@
+- Changed: In Settings ▸ Khayt Cloud, a member's download now says it holds only their own account and devices, a member sees that only the shop's owner can cancel a waiting deletion, and cancelling when nothing is waiting says so and refreshes the banner.

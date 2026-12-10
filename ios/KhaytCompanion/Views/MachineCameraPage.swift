@@ -12,23 +12,34 @@ struct MachineCameraPage: View {
     @State private var frame: UIImage?
     @State private var problem: String?
     @State private var at: Date?
+    @State private var showingLive = false
+
+    /// The camera box's tallest on the page: 60% of the screen.
+    static var maxFrameHeight: CGFloat {
+        let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 844
+        return (screen * 0.6).rounded()
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14).fill(KhaytDesign.sunk)
-                    if let frame {
-                        Image(uiImage: frame)
-                            .resizable().scaledToFit()
-                            .rotationEffect(.degrees(Double(source.rotate)))
-                            .scaleEffect(x: source.flipH ? -1 : 1, y: source.flipV ? -1 : 1)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                    } else if problem == nil {
-                        ProgressView()
-                    }
+                // The frame's own ratio, whole (Figma 413:3 · A, B): never a
+                // fixed box it is cropped or turned out of. Tap: larger, live.
+                Button { showingLive = true } label: {
+                    // At most ~60% of the screen tall (Dev Hub on #3202, as the
+                    // Mac caps its card): a 90°-turned frame is narrower,
+                    // centred, with bars at the sides, and the page never
+                    // scrolls for it. The live view has the whole screen.
+                    CameraFrameView(image: frame, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV)
+                        .frame(maxHeight: Self.maxFrameHeight)
+                        .frame(maxWidth: .infinity)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(KhaytDesign.sunk))
+                        .overlay { if frame == nil, problem == nil { ProgressView() } }
                 }
-                .aspectRatio(4 / 3, contentMode: .fit)
+                .buttonStyle(.plain)
+                .disabled(frame == nil)
+                .accessibilityLabel(L10n.format("camera.live.label", name))
+                .accessibilityHint(L10n.tr("camera.live.hint"))
                 if let problem { V2Note(text: problem, tone: KhaytDesign.attention) }
                 if let at {
                     Text(L10n.format("camera.at", at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale))))
@@ -40,6 +51,10 @@ struct MachineCameraPage: View {
         .background(KhaytDesign.ground.ignoresSafeArea())
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $showingLive) {
+            CameraLiveView(name: name, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV,
+                           frame: $frame, at: $at) { await fetch() }
+        }
         .task {
             // While the page is open; SwiftUI cancels the task when it closes.
             while !Task.isCancelled {
@@ -50,6 +65,15 @@ struct MachineCameraPage: View {
     }
 
     private func fetch() async {
+        #if DEBUG
+        // `-KhaytOpen camera:16x9|rot90`: a drawn frame, for screenshots (Figma 413:3).
+        if source.url.scheme == "sample" {
+            frame = Self.sampleFrame(); problem = nil; at = Date()
+            // `-KhaytCameraLive YES`: the larger live view too (Figma 413:3 · C).
+            if UserDefaults.standard.bool(forKey: "KhaytCameraLive"), !Self.liveShown { Self.liveShown = true; showingLive = true }
+            return
+        }
+        #endif
         // A camera is the shop's own network (P8 `lan`): always on at a
         // private address, refused at a public one while the shop is offline.
         guard (try? OutboundGate.shared.require(.lan, url: source.url)) != nil else {
@@ -82,6 +106,33 @@ struct MachineCameraPage: View {
         }
     }
 }
+
+#if DEBUG
+extension MachineCameraPage {
+    /// A 16:9 frame, drawn: a dark bed with its top and bottom edges marked.
+    static var liveShown = false
+
+    static func sampleFrame() -> UIImage {
+        let size = CGSize(width: 1280, height: 720)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            let g = ctx.cgContext
+            UIColor(white: 0.16, alpha: 1).setFill(); g.fill(CGRect(origin: .zero, size: size))
+            UIColor(white: 0.26, alpha: 1).setStroke(); g.setLineWidth(2)
+            for x in stride(from: 0.0, through: 1280.0, by: 128.0) { g.move(to: CGPoint(x: x, y: 0)); g.addLine(to: CGPoint(x: x, y: 720)) }
+            for y in stride(from: 0.0, through: 720.0, by: 120.0) { g.move(to: CGPoint(x: 0, y: y)); g.addLine(to: CGPoint(x: 1280, y: y)) }
+            g.strokePath()
+            UIColor(red: 0.36, green: 0.67, blue: 0.43, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 430, y: 260, width: 420, height: 300), cornerRadius: 24).fill()
+            UIColor.systemRed.setFill()
+            g.fill(CGRect(x: 0, y: 0, width: 1280, height: 14)); g.fill(CGRect(x: 0, y: 706, width: 1280, height: 14))
+            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 40), .foregroundColor: UIColor.white]
+            ("bed top edge" as NSString).draw(at: CGPoint(x: 24, y: 24), withAttributes: attrs)
+            ("bed bottom edge" as NSString).draw(at: CGPoint(x: 24, y: 640), withAttributes: attrs)
+        }
+    }
+}
+#endif
 
 /// A session that follows no redirect — the rule refuses one (`redirect_refused`),
 /// because a camera on the LAN must not be able to send the request elsewhere.

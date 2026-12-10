@@ -1,0 +1,1 @@
+- A job's page now lists every credit note issued on it, with its number, date and amount, and Print again and Send buttons. Print again prints the note exactly as it was issued. Send shares the note's PDF with the customer on WhatsApp. A note carried over from a split job gets its number the first time it is printed or sent, from the same sequence the Mac and iPhone use.

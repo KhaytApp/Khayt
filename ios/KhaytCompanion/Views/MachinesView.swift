@@ -66,6 +66,10 @@ struct MachinesView: View {
     /// Debug screenshots (`-KhaytOpen care:<machine id>` / `parts`): a
     /// machine id, or "" for Parts to buy.
     @State private var openCare: String?
+    #if DEBUG
+    /// `-KhaytOpen camera:16x9|rot90`: the camera page on a drawn frame (Figma 413:3).
+    @State private var sampleCameraTurn: Int?
+    #endif
 
     @ViewBuilder
     private func jobLink(_ m: MachineLiveStatus) -> some View {
@@ -206,6 +210,12 @@ struct MachinesView: View {
                     }
                 }
             }
+            #if DEBUG
+            .navigationDestination(item: $sampleCameraTurn) { turn in
+                MachineCameraPage(name: turn == 0 ? "Bambu U1" : "Prusa MK4",
+                                  source: .init(url: URL(string: "sample://camera")!, rotate: turn, flipH: false, flipV: false))
+            }
+            #endif
             .navigationDestination(item: $openCare) { id in
                 if id.isEmpty {
                     PartsToBuyPage()
@@ -233,6 +243,7 @@ struct MachinesView: View {
             #if DEBUG
             if let id = KhaytCompanionApp.ScreenshotOpen.take("care:") { openCare = id }
             if KhaytCompanionApp.ScreenshotOpen.take("parts") != nil { openCare = "" }
+            if let shape = KhaytCompanionApp.ScreenshotOpen.take("camera:") { sampleCameraTurn = shape == "rot90" ? 90 : 0 }
             #endif
             var found: [String: KhaytAPIClient.CameraAnswer] = [:]
             for m in machines { found[m.id] = await api.camera(machineId: m.id) }

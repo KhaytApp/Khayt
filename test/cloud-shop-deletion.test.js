@@ -230,3 +230,13 @@ test('the delete button is the danger style, off until both names match and a pa
   assert.match(src, /return !!a && a === val\('#delShopName2'\)\.trim\(\) && !!val\('#delShopPass'\);/);
   assert.match(src, /id="btnCloudDeleteShop" class="btn danger small"/);
 });
+
+test('Website words (landing-words part 5): member export, owner-cancels line, 404 not-pending', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'cloud-shop-data.js'), 'utf8');
+  assert.match(src, /helper\(isOwner\(c\) \? 'cloud\.export\.helper' : 'cloud\.export\.member_note'\)/);
+  assert.match(src, /s\.canCancel && isOwner\(c\) \? '' : helper\('cloud\.del\.owner_cancels'\)/);
+  assert.match(src, /r\.ok && r\.status === 404 \? 'cloud\.del\.err\.not_pending'/);
+  const en = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'locales', 'en.js'), 'utf8');
+  assert.ok(en.includes("Only the shop's owner can cancel it."));
+  assert.ok(en.includes("There's no deletion waiting for this shop: it may already have been cancelled."));
+});

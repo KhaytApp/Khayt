@@ -66,6 +66,8 @@
     } else if (s.kind === 'pending') {
       body = line(tr('cloud.del.pending', { date: day(s.date) }))
         + `<div style="display:flex;gap:8px;flex-wrap:wrap;">${s.canCancel && isOwner(c) ? `<button type="button" id="btnCloudDeleteCancel" class="btn small">${esc(tr('cloud.del.cancel_btn'))}</button>` : ''}${exportBtn}</div>`
+        // Someone who cannot cancel is told who can (Website, landing-words part 5).
+        + (s.canCancel && isOwner(c) ? '' : helper('cloud.del.owner_cancels'))
         + helper('cloud.del.pending_help');
     } else if (s.kind === 'readonly') {
       body = line(tr('cloud.del.readonly'))
@@ -73,7 +75,8 @@
         + helper('cloud.del.readonly_help');
     } else {
       body = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${exportBtn}${isOwner(c) ? `<button type="button" id="btnCloudDeleteShop" class="btn danger small">${esc(tr('cloud.del.btn'))}</button>` : ''}</div>`
-        + helper('cloud.export.helper');
+        // A member's export is their own account, nothing of the shop (scope "account"): said as that.
+        + helper(isOwner(c) ? 'cloud.export.helper' : 'cloud.export.member_note');
     }
     return `<div id="cloudShopData" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">${body}<span id="cloudShopDataResult" role="status" style="font-size:12px;"></span></div>`;
   }
@@ -167,7 +170,7 @@
     el.querySelector('#btnCloudExport')?.addEventListener('click', async (ev) => {
       const b = ev.currentTarget; b.disabled = true;
       try {
-        const r = await global.hubAPI.cloudExport(Object.assign(args(c), { title: tr('cloud.export.btn'), message: tr('cloud.export.note') }));
+        const r = await global.hubAPI.cloudExport(Object.assign(args(c), { title: tr('cloud.export.btn'), message: tr(isOwner(c) ? 'cloud.export.note' : 'cloud.export.member_note') }));
         if (!r || !r.ok) say(el, tr('cloud.del.err.unreachable'), 'error');
         else if (r.saved) say(el, tr('cloud.export.saved'));
         else if (!r.cancelled) say(el, tr('cloud.del.err.failed'), 'error');
@@ -187,7 +190,9 @@
           return;
         }
         const key = !r || !r.ok ? 'unreachable' : (D() ? D().refusalKey({ status: r.status, body: r.body }) : 'failed');
-        say(el, tr('cloud.del.err.' + (r && r.status === 404 ? 'failed' : key)), 'error');
+        // 404 not-pending: nothing is waiting (cancelled elsewhere, maybe from the emailed link): said, and
+        // the status asked again below so the banner goes.
+        say(el, tr(r && r.ok && r.status === 404 ? 'cloud.del.err.not_pending' : 'cloud.del.err.' + key), 'error');
         await refreshStatus(c, rerender);
       } finally { b.disabled = false; }
     });

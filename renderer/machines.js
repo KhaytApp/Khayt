@@ -1045,7 +1045,13 @@ async function refreshMachineCameras() {
     if (!m) continue;
     try {
       const tf = W.renderTransform(m.webcam);
-      const style = `width:100%;height:100%;object-fit:cover;${tf ? `transform:${tf};` : ''}`;
+      // THE WHOLE FRAME, never cropped (Turki, Dec 9): `cover` cut the top and bottom of a wide
+      // camera's bed (the U1's) to fill the 4:3 tile. `contain` letterboxes it on the tile's own
+      // background. A camera turned a quarter is laid out in the tile's box turned too (120×160), so
+      // once rotated it fills the tile instead of overflowing it.
+      const quarter = [90, 270].includes(Math.abs(+(m.webcam && m.webcam.rotate) || 0) % 360);
+      const box = quarter ? 'width:120px;height:160px;flex:none;' : 'width:100%;height:100%;';
+      const style = `${box}object-fit:contain;${tf ? `transform:${tf};` : ''}`;
       // A stream-only camera has no still to proxy — point the <img> straight at the
       // MJPEG stream, which browsers render natively. (The proxy deliberately refuses
       // to buffer a stream; see snapshotUrlFor.)

@@ -1,0 +1,1 @@
+- Fixed: A printer's camera tile on the Machines page shows the whole picture instead of cropping it to fill the tile, so a wide camera no longer loses the top and bottom of the bed.

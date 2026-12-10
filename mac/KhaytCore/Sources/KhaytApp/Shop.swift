@@ -3418,6 +3418,12 @@ final class Shop {
     /// The last cloud call was refused with 401: the shop must sign in again.
     /// Set by `sendToCloud`, cleared by a sync that goes through or a sign-in.
     var cloudNeedsSignIn = false
+    /// The shop waits to be deleted from Khayt Cloud (a 423 shop-deleting): pushes are paused and
+    /// edits stay here (`CloudShopDeletionRule`). The window says "read-only" instead of an error.
+    var cloudShopReadOnly = false
+    /// A 401 past the remembered deletion date, and the deletion check refused too: the shop seems to
+    /// have been deleted. Syncing stops; the book stays. Sign in again stays the first choice.
+    var cloudShopSeemsDeleted = false
     #if DEBUG
     /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
     /// refused sign-in can be driven without a network. Not in a release build.
