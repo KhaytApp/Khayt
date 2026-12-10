@@ -493,7 +493,11 @@ function owedNow(order, ctx) {
   const P = libOf('KhaytOrderPayment', './order-payment.js');
   // Unrounded (cashDueRaw): cashDue is at two places, and a dinar job owes to the fils (#3192 review).
   const cash = P && P.cashDueRaw ? P.cashDueRaw(order, ctx).cash : P && P.cashDue ? P.cashDue(order, ctx).cash : (Number(order && order.price) || 0);
-  return roundAt(Math.max(0, cash - (Number(order && order.paidAmount) || 0)), digitsFor(order, ctx));
+  // The cash is rounded at the job's places FIRST, then what is paid comes off it (#3227 re-check): as
+  // main always did. Rounding the difference once instead put a half-halala bill 0.01 lower once a
+  // deposit came off (771.425 − 307.44 read 463.98, not 463.99), and stored plans were refused.
+  const places = digitsFor(order, ctx);
+  return roundAt(Math.max(0, roundAt(cash, places) - (Number(order && order.paidAmount) || 0)), places);
 }
 // Compared in thousandths: a dinar row's third place is part of what it is.
 const keyOf = (r) => JSON.stringify([r.id, milli(Number(r.amount) || 0), r.dueDate || '', r.note || '', !!r.paid, r.paidAt || null, r.recorded === true, r.method || null]);

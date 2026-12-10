@@ -538,6 +538,92 @@
    ]
   },
   {
+   "name": "sar_half_halala_owed_rounds_cash_first",
+   "op": "owed",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 771.425,
+    "paidAmount": 307.44,
+    "instalmentBase": 307.44,
+    "instalments": [
+     {
+      "id": "s1",
+      "amount": 232,
+      "dueDate": "2027-01-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "s2",
+      "amount": 231.99,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "result": 463.99
+  },
+  {
+   "name": "sar_half_halala_stored_plan_saves_again",
+   "op": "apply",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 771.425,
+    "paidAmount": 307.44,
+    "instalmentBase": 307.44,
+    "instalments": [
+     {
+      "id": "s1",
+      "amount": 232,
+      "dueDate": "2027-01-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "s2",
+      "amount": 231.99,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "rows": [
+    {
+     "id": "s1",
+     "amount": 232,
+     "dueDate": "2027-01-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "s2",
+     "amount": 231.99,
+     "dueDate": "2027-02-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "result": {
+    "ok": true,
+    "reason": null,
+    "over": null,
+    "instalments": [
+     232,
+     231.99
+    ]
+   }
+  },
+  {
    "name": "jpy_row_of_0_4_is_bad_amount",
    "op": "apply",
    "job": {

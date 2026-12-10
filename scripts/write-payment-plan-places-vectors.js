@@ -17,6 +17,7 @@
  *   allocate  allocate(job, ctx) → [{ id, state, part }]
  *   due       dueRows(job, today, ctx) → ids
  *   record    recordRowPayment(job, row, { method: 'cash', paidAt: today }, ctx) → { ok, reason, paid }
+ *   owed      owedNow(job, ctx): the job's cash rounded at its places FIRST, then what is paid off it
  *   node scripts/write-payment-plan-places-vectors.js [--check]
  */
 const fs = require('fs');
@@ -70,6 +71,16 @@ const CASES = [
     job: job({ price: 0.012, currency: 'KWD', instalmentBase: 0, instalments: [row('k1', 0.004), row('k2', 0.004, '2027-01-01'), row('k3', 0.004, '2027-02-01')] }), rowId: 'k1' },
   { name: 'kwd_four_fil_rows_due', op: 'due',
     job: job({ price: 0.012, currency: 'KWD', instalmentBase: 0, instalments: [row('k1', 0.004), row('k2', 0.004, '2026-12-05'), row('k3', 0.004, '2027-02-01')] }) },
+  // #3227 re-check: the cash is rounded at the job's places BEFORE what is paid comes off, as main
+  // always did. A half-halala bill (771.425 → 771.43) less a 307.44 deposit owes 463.99, and the plan
+  // stored on main (232 + 231.99) saves again unchanged.
+  { name: 'sar_half_halala_owed_rounds_cash_first', op: 'owed',
+    job: job({ price: 771.425, paidAmount: 307.44, instalmentBase: 307.44,
+      instalments: [row('s1', 232, '2027-01-01'), row('s2', 231.99, '2027-02-01')] }) },
+  { name: 'sar_half_halala_stored_plan_saves_again', op: 'apply',
+    job: job({ price: 771.425, paidAmount: 307.44, instalmentBase: 307.44,
+      instalments: [row('s1', 232, '2027-01-01'), row('s2', 231.99, '2027-02-01')] }),
+    rows: [row('s1', 232, '2027-01-01'), row('s2', 231.99, '2027-02-01')] },
   // #3227 review 3: a row that rounds to nothing is refused when saved, not saved as 0.
   { name: 'jpy_row_of_0_4_is_bad_amount', op: 'apply', job: job({ price: 1000, currency: 'JPY' }),
     rows: [row('y1', 0.4), row('y2', 999.6, '2027-01-01')] },
@@ -95,6 +106,8 @@ function run(c) {
   if (c.op === 'apply') {
     const r = PP.applyPlan(j, clone(c.rows), ctx());
     out.result = { ok: r.ok, reason: r.reason || null, over: r.over == null ? null : r.over, instalments: r.ok ? (j.instalments || []).map((x) => x.amount) : null };
+  } else if (c.op === 'owed') {
+    out.result = PP.owedNow(j, ctx());
   } else if (c.op === 'trim') {
     out.result = PP.trimToOwed(j, clone(c.rows), ctx()).map((x) => x.amount);
     out.thenApply = (() => { const k = clone(c.job); const r = PP.applyPlan(k, PP.trimToOwed(k, clone(c.rows), ctx()), ctx()); return { ok: r.ok, reason: r.reason || null }; })();
