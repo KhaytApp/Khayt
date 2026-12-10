@@ -95,3 +95,7 @@ test('#3220 follow-up: a covered id is at most COVER_ID_MAX, so a checkpoint\'s 
   assert.equal(SL.COVER_ID_MAX, V.SAFE_ID_MAX);
   assert.match(read('mac/KhaytCore/Sources/KhaytCore/StockLedger.swift'), /public static let coverIdMax = 200/);
 });
+
+test('the safe-id rule\'s shared vectors are what the rule says (regenerate with scripts/write-safe-record-id-vectors.js)', () => {
+  require('child_process').execFileSync(process.execPath, [path.join(root, 'scripts', 'write-safe-record-id-vectors.js'), '--check'], { stdio: 'pipe' });
+});
