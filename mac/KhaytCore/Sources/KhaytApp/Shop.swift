@@ -3459,6 +3459,10 @@ final class Shop {
     /// or this Mac's role can never carry it up. Said once, then the ordinary
     /// sync rule applies to the restored records again.
     var restoreHoldNote: String?
+    /// Stock records (or any record with an unsafe id) another device sent that the doors left out
+    /// (Mac audit M3): said once per record per session, like the desktop's sync.ledger_skipped.
+    var ledgerSkippedNote: String?
+    @ObservationIgnored var ledgerSkippedSeen: Set<String> = []
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []

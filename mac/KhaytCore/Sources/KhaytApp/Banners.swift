@@ -148,6 +148,12 @@ struct MoveBanners: View {
                 BannerClose(words: shop.words) { shop.restoreHoldNote = nil }
             }
         }
+        // RECORDS ANOTHER DEVICE SENT THAT THE DOORS LEFT OUT (Mac audit M3): said once each.
+        if let note = shop.ledgerSkippedNote {
+            Banner(text: note, symbol: "tray.and.arrow.down", tint: Khayt.attention) {
+                BannerClose(words: shop.words) { shop.ledgerSkippedNote = nil }
+            }
+        }
         // THE OFF-SITE BACKUP HAS BEEN FAILING FOR MORE THAN TWO DAYS. A
         // problem, not a notice: it stays until closed, and comes back on the
         // next launch if it is still true. The settings line says why.

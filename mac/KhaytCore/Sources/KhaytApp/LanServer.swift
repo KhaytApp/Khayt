@@ -2830,21 +2830,57 @@ final class LanServer {
             named($0).map { Self.phoneWritable.contains($0) && !StoreWriter.neverDeleted.contains($0) } ?? false
         }
         let dropped = (sentDeltas.count - deltas.count) + (sentTombstones.count - tombstones.count - ledgerTombstones)
+        // ── THE DOORS (Mac audit M3, lib's one rule at every door) ──────────
+        //
+        // A record or tombstone whose id cannot be carried safely (isSafeRecordId) is left out and
+        // named `unsafe_id`; then the ledger rows are judged (LedgerDoor.check, refuse mode): an
+        // invalid row is left out and named, and a write over a cap (50,000 rows of a collection, or
+        // one row past COVERS_CAP × 512 bytes) is refused WHOLE, 413 `ledger-too-large`, nothing
+        // applied. What is left out is SKIPPED, never `dropped`: a phone marks nothing synced while
+        // anything is dropped, so a row that will never land would hold its whole outbox for ever
+        // (the sync wedge #3220's review designed out). It is named in `ledgerRefused` / `idRefused`.
+        var idRefused: [LedgerDoor.Refused] = []
+        let safeDeltas = deltas.filter { d in
+            guard case .object(let o) = d, case .object(let r)? = o["record"] else { return true }
+            if LedgerDoor.isSafeRecordId(r["id"]) { return true }
+            idRefused.append(.init(collection: named(d) ?? "", id: LedgerDoor.idForReply(r["id"]), reason: "unsafe_id"))
+            return false
+        }
+        let safeTombstones = tombstones.filter { t in
+            guard case .object(let o) = t else { return true }
+            if LedgerDoor.isSafeRecordId(o["id"]) { return true }
+            idRefused.append(.init(collection: named(t) ?? "", id: LedgerDoor.idForReply(o["id"]), reason: "unsafe_id"))
+            return false
+        }
+        let doorDeltas: [JSONValue]
+        let ledgerRefused: [LedgerDoor.Refused]
+        switch LedgerDoor.check(safeDeltas, mode: .refuse) {
+        case .tooLarge(let collection):
+            return .json(413, Self.jsonText(.object(["reason": .string("ledger-too-large"), "collection": .string(collection)])))
+        case .ok(let kept, let refused):
+            doorDeltas = kept; ledgerRefused = refused
+        }
+        let doorSkipped = idRefused.count + ledgerRefused.count
+        func answer(applied: Int, skipped: Int, removed: Int) -> Response {
+            var out: [String: JSONValue] = ["applied": .number(Double(applied)), "skipped": .number(Double(skipped)),
+                                            "removed": .number(Double(removed)), "dropped": .number(Double(dropped))]
+            if !ledgerRefused.isEmpty { out["ledgerRefused"] = .array(ledgerRefused.map(\.json)) }
+            if !idRefused.isEmpty { out["idRefused"] = .array(idRefused.map(\.json)) }
+            return .json(200, Self.jsonText(.object(out)))
+        }
         var allowed: [String: JSONValue] = payload
-        allowed["deltas"] = JSONValue.array(deltas)
-        allowed["tombstones"] = JSONValue.array(tombstones)
-        guard !deltas.isEmpty || !tombstones.isEmpty else {
-            if dropped + ledgerTombstones > 0 {
-                return .json(200, #"{"applied":0,"skipped":\#(dropped + ledgerTombstones),"removed":0,"dropped":\#(dropped)}"#)
-            }
+        allowed["deltas"] = JSONValue.array(doorDeltas)
+        allowed["tombstones"] = JSONValue.array(safeTombstones)
+        guard !doorDeltas.isEmpty || !safeTombstones.isEmpty else {
             // Nothing to do, and worth answering rather than writing the book
             // to say so: a write with no change still rewrites the file and
             // still rolls `.prev`.
-            return .json(200, #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#)
+            return answer(applied: 0, skipped: dropped + ledgerTombstones + doorSkipped, removed: 0)
         }
         do {
             let folded = try await fold(allowed)
-            return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped + ledgerTombstones),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+            return answer(applied: folded.applied, skipped: folded.skipped + dropped + ledgerTombstones + doorSkipped,
+                          removed: folded.removed)
         } catch let refused as Shop.RefusedPhoneWrite {
             // An expense the filed-return rules refuse: nothing was applied.
             // The phone undoes those keys and says why; never rebases them.
