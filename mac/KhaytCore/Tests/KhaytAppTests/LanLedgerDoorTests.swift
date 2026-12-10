@@ -96,6 +96,22 @@ struct LanLedgerDoorTests {
         #expect(LedgerDoor.quarantineBook(clean).book == clean && LedgerDoor.quarantineBook(clean).refused.isEmpty)
     }
 
+    @Test("the cloud merge's own safe-id check reaches this app: an unsafe id is left out and named in idRefused (#3222)")
+    func cloudIdRefusedDecodes() async throws {
+        let engine = try KhaytEngine()
+        let server: [String: JSONValue] = ["clients": .array([
+            .object(["id": .string("C<1>"), "name": .string("Unsafe"), "rev": .number(1)]),
+            .object(["id": .string("C2"), "name": .string("Safe"), "rev": .number(1)]),
+        ])]
+        let merged = try await engine.mergeFromCloud(local: ["clients": .array([])], server: server)
+        let refused = merged.idRefused ?? []
+        #expect(refused.count == 1, "the inbox's idRefused did not reach Merged")
+        if case .object(let o)? = refused.first {
+            #expect(o["id"] == .string("C<1>") && o["reason"] == .string("unsafe_id") && o["collection"] == .string("clients"))
+        }
+        #expect(Self.ids(merged.store["clients"]) == ["C2"], "the unsafe record was merged")
+    }
+
     @Test("each skipped record is said once a session, however many pulls see it again")
     func saidOnce() {
         var seen: Set<String> = []
