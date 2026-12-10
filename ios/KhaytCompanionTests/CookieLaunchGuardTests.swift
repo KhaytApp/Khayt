@@ -36,14 +36,15 @@ final class CookieLaunchGuardTests: XCTestCase {
     }
 
     /// Wired FIRST in the app's init, before anything can touch the cookie store (which reads the
-    /// file the first time it is asked): a guard with no caller is no guard.
+    /// file the first time it is asked): the first line of code after `init() {`, comments and blank
+    /// lines skipped, so a guard commented out or moved down fails here (#3240 review).
     func testTheAppRunsTheGuardFirstAtLaunch() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let app = try String(contentsOf: root.appending(path: "KhaytCompanion/KhaytCompanionApp.swift"), encoding: .utf8)
         let start = try XCTUnwrap(app.range(of: "    init() {"))
-        let body = app[start.upperBound...]
-        let guardAt = try XCTUnwrap(body.range(of: "ShopTraces.forgetLeftCookies(signedOut: ShopTraces.signedOutOfEverything)"))
-        let first = try XCTUnwrap(body.range(of: "let s = ConnectionSettings()"))
-        XCTAssertLessThan(guardAt.lowerBound, first.lowerBound, "the guard runs before the app is set up")
+        let firstCode = app[start.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && !$0.hasPrefix("//") }
+        XCTAssertEqual(firstCode, "ShopTraces.forgetLeftCookies(signedOut: ShopTraces.signedOutOfEverything)")
     }
 }

@@ -36,6 +36,12 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     /// and the cloud's (`khayt.`), the connectors' keys (`plugin.`).
     static let keychainPrefixes = ["khayt.", "plugin."]
     /// Whether any file of the cookie store (`Library/Cookies`, whatever its name) holds `needle`.
+    static func cookieFileHolds(_ needle: String) -> Bool {
+        let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.contains { (try? Data(contentsOf: dir.appending(path: $0)))?.range(of: Data(needle.utf8)) != nil }
+    }
+
     /// What a failing run needs to tell a late write (the app's case: written AFTER Sign out) from a
     /// file never removed: each cookie file's times against the last `forget`, and what memory holds.
     static func cookieFileDiagnosis() -> String {
@@ -51,12 +57,6 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         }
         let memory = (HTTPCookieStorage.shared.cookies ?? []).map(\.name)
         return " — cookie files: \(files); cookies in memory: \(memory)"
-    }
-
-    static func cookieFileHolds(_ needle: String) -> Bool {
-        let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-        return names.contains { (try? Data(contentsOf: dir.appending(path: $0)))?.range(of: Data(needle.utf8)) != nil }
     }
     /// The ones a sign-in or a pairing leaves, checked by name after Sign out.
     private static let keychainItems = ["khayt.cloud.token", "khayt.cloud.dek", "khayt.lanDevice", "khayt.lanPin"]
@@ -82,7 +82,10 @@ final class SignOutLeavesNoShopTests: XCTestCase {
 
     func testNothingFromTheShopRemainsAfterSignOut() async throws {
         let api = try await plantShop(pairedWithMac: true)
+        // The launch guard's condition (#3240 review): paired, and signed in to the cloud, is not signed out.
+        XCTAssertFalse(ShopTraces.signedOutOfEverything, "a paired phone signed in to the cloud reads signed out")
         api.unpair()
+        XCTAssertTrue(ShopTraces.signedOutOfEverything, "after Sign out the launch guard must run")
         try await expectNoShopLeft()
         XCTAssertEqual(api.pendingCount, 0)
         XCTAssertNil(api.notKeptOnMac)
@@ -93,7 +96,10 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     func testACloudOnlyPhoneLeavingTheCloudKeepsNothing() async throws {
         let api = try await plantShop(pairedWithMac: false)
         XCTAssertTrue(api.cloudSignOutLeavesShop)
+        // Signed in to the cloud alone (no Mac) is not signed out: the guard needs BOTH gone.
+        XCTAssertFalse(ShopTraces.signedOutOfEverything, "a cloud-only phone reads signed out")
         api.leaveCloud()
+        XCTAssertTrue(ShopTraces.signedOutOfEverything, "after leaving the cloud the launch guard must run")
         try await expectNoShopLeft()
         XCTAssertNil(api.cloud)
     }
@@ -107,6 +113,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertNil(api.cloud)
         XCTAssertNil(KeychainHelper.get("khayt.cloud.token"))
         XCTAssertTrue(try CompanionBook.inSharedContainer().exists, "the Mac link still uses the book")
+        // Out of the cloud but still paired: not signed out, so the launch guard leaves the cookie file alone.
+        XCTAssertFalse(ShopTraces.signedOutOfEverything, "a phone still paired with its Mac reads signed out")
         api.unpair()
         try await expectNoShopLeft()
     }
