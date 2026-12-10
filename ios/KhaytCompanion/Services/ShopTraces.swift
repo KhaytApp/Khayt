@@ -64,7 +64,35 @@ enum ShopTraces {
         URLCache.shared.removeCachedResponses(since: .distantPast)
         lastForget = removal
         owesRetry = !removal.failed.isEmpty
+        lastForgetAt = Date()
         return removal
+    }
+
+    /// When the last `forget` ran: a test failure says whether a file it finds was written after.
+    private(set) static var lastForgetAt: Date?
+
+    /// AT LAUNCH, on a phone signed out of everything (no Mac, no Khayt Cloud): delete any cookie
+    /// file left behind. Sign out deletes it before it returns (probe, Dec 10: gone 20/20, never
+    /// back), so this is the guard for the case nobody has seen: an app killed at the wrong moment
+    /// still never starts with a shop's cookie. Called first in the app's init, before anything
+    /// touches the cookie store, which reads the file the first time it is asked.
+    ///
+    /// SAFE EVEN WHEN IT READS WRONG (#3240 review): before the phone's first unlock after a restart
+    /// the Keychain cannot be read, so a paired phone reads "signed out" here too. Deleting its cookie
+    /// file then costs nothing: nothing in the app reads the shared cookie store (every session it
+    /// makes sets `httpCookieStorage = nil`; `testNoSessionOfTheAppKeepsCookies`).
+    @discardableResult
+    nonisolated static func forgetLeftCookies(
+        signedOut: Bool,
+        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+    ) -> Removal {
+        guard signedOut else { return Removal() }
+        return removeCookieFiles(in: dir, during: "launch")
+    }
+
+    /// Signed out of everything: not paired with a Mac and no Khayt Cloud sign-in, read from storage.
+    static var signedOutOfEverything: Bool {
+        !ConnectionSettings.storedIsPaired && CloudSession.load() == nil
     }
 
     /// The last `forget`'s files: what went, and what could not. Read by the
@@ -112,9 +140,10 @@ enum ShopTraces {
     /// Only after the store's memory is emptied: its next save writes an empty
     /// store. A missing folder is nothing to remove, not a failure.
     nonisolated static func removeCookieFiles(
-        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies"),
+        during: String = "Sign out"
     ) -> Removal {
-        remove(in: dir, label: "cookies") { $0.hasSuffix(".binarycookies") }
+        remove(in: dir, label: "cookies", during: during) { $0.hasSuffix(".binarycookies") }
     }
 
     /// Delete the shop's papers and quoted files from `dir`. Anything else in
@@ -123,20 +152,22 @@ enum ShopTraces {
         remove(in: dir, label: "temp") { name in tempPrefixes.contains(where: { name.hasPrefix($0) }) }
     }
 
-    nonisolated private static func remove(in dir: URL, label: String, where match: (String) -> Bool) -> Removal {
+    /// `during`: what the log says was deleting ("Sign out", or "launch" for the launch guard).
+    nonisolated private static func remove(in dir: URL, label: String, during: String = "Sign out",
+                                           where match: (String) -> Bool) -> Removal {
         var out = Removal()
         let fm = FileManager.default
         let path = dir.path(percentEncoded: false)
         guard fm.fileExists(atPath: path) else { return out }
         let names: [String]
         do { names = try fm.contentsOfDirectory(atPath: path) } catch {
-            log.error("Sign out could not list \(label, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            log.error("\(during, privacy: .public) could not list \(label, privacy: .public): \(error.localizedDescription, privacy: .public)")
             out.failed.append(label)
             return out
         }
         for name in names where match(name) {
             do { try fm.removeItem(at: dir.appending(path: name)); out.removed += 1 } catch {
-                log.error("Sign out could not delete a \(label, privacy: .public) file: \(error.localizedDescription, privacy: .public)")
+                log.error("\(during, privacy: .public) could not delete a \(label, privacy: .public) file: \(error.localizedDescription, privacy: .public)")
                 out.failed.append(label)
             }
         }
