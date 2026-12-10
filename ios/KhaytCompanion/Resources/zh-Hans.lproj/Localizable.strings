@@ -2116,6 +2116,8 @@
 
 /* A change over the Mac's 1 MB body cap (security review, Dec 9). */
 "sync.too_big" = "有一项更改太大，无法一次发送到 Mac（超过 1 MB）。它会留在这部手机上；请缩小它，或在 Mac 上进行。";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "请在 Mac 上操作：部分款项由礼品卡支付。";
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ 的摄像头";
 "camera.live.hint" = "放大并实时查看";
