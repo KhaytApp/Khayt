@@ -102,6 +102,7 @@ test('a changed draft, or no base, is saved first, as before', () => {
   assert.equal(D.draftIsStored(order, clone(order.instalments).slice(1)), false);
   const noBase = clone(order); delete noBase.instalmentBase;
   assert.equal(D.draftIsStored(noBase, clone(noBase.instalments)), false);
+  for (const bad of [NaN, -1, Infinity, '0']) assert.equal(D.draftIsStored(Object.assign(clone(order), { instalmentBase: bad }), clone(order.instalments)), false, 'base ' + String(bad));
   // A refused save still refuses the payment and writes nothing.
   const over = Object.assign(clone(APPLY.base), clone(c.order));
   const big = clone(over.instalments); big.find((x) => !x.paid).amount = 999999;

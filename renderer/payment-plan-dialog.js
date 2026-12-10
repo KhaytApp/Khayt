@@ -38,7 +38,8 @@
    * its starting point (instalmentBase).
    */
   function draftIsStored(order, rows) {
-    if (!order || typeof order.instalmentBase !== 'number') return false;
+    // A base that is not a finite, non-negative number is no base (a NaN or a negative passes typeof).
+    if (!order || !(Number.isFinite(order.instalmentBase) && order.instalmentBase >= 0)) return false;
     const stored = (order.instalments || []).filter(Boolean);
     if (stored.length !== rows.length) return false;
     return stored.every((r, i) => JSON.stringify(r) === JSON.stringify(rows[i]));
