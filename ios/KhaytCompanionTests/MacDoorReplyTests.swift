@@ -301,6 +301,36 @@ final class MacDoorReplyTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    /// A 409 takes changes back (`stale`: the Mac's copy over this phone's
+    /// edit; `refused`: an expense undone). From a signing Mac, an unsigned
+    /// one takes nothing back: no pull, no undo, the changes stay pending.
+    func testAForged409FromASigningMacTakesNothingBack() async throws {
+        let forged: [(String, String, String)] = [
+            ("wasteLog", "W-1", #"{"error":"stale","stale":[{"collection":"wasteLog","id":"W-1","rev":9}]}"#),
+            ("expenses", "E-1", #"{"error":"refused","refused":[{"collection":"expenses","id":"E-1","reason":"filed_period","period":"2026-Q3"}]}"#),
+        ]
+        for (collection, id, body) in forged {
+            RoleMac.reset()
+            let api = owner(keyed: true)
+            signingMac()
+            RoleMac.unsigned = ["POST /api/store/deltas"]
+            if collection == "wasteLog" { try waste(id) } else {
+                try book.appendRecord(collection: "expenses", record: ["id": .string(id), "date": .string("2026-12-10"),
+                                                                      "amount": .number(40), "category": .string("other")])
+            }
+            let before = try book.read()
+            RoleMac.answers["POST /api/store/deltas"] = (409, body)
+            do { _ = try await api.sendPendingChanges(); XCTFail("\(collection): an unsigned 409 is not the Mac's") } catch {
+                XCTAssertEqual(error.localizedDescription, L10n.tr("sync.unreadable_reply"), collection)
+            }
+            XCTAssertFalse(RoleMac.asked.contains("GET /api/store"), "\(collection): nothing pulled to take the Mac's copy")
+            XCTAssertEqual(try book.read(), before, "\(collection): nothing taken back")
+            XCTAssertGreaterThan(api.pendingCount, 0, "\(collection): still to go")
+            XCTAssertTrue(api.notSaved.isEmpty, collection)
+            try book.markSynced(try book.read())
+        }
+    }
+
     func testAnOlderMacWorksAsToday() async throws {
         let api = owner(keyed: true)
         signingMac(false)   // signs /api/devices/self, but not its deltas answers

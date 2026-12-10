@@ -1283,6 +1283,14 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac's own answer to THIS request (M3): signed over its nonce,
         // under this phone's key. Only a signed answer may set a change aside.
         let signed = signing.verifies(http, data)
+        // A 409 takes changes back (`refused` undoes an expense, `stale` takes
+        // the Mac's copy over this phone's edit). From a Mac that signs its
+        // deltas answers, an unsigned one is not the Mac's: nothing is taken
+        // back, the changes stay pending and go again (Dev Hub, Dec 10).
+        if http.statusCode == 409, macSignsDeltas, signing.device != nil, !signed {
+            await refreshPendingCount()
+            throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+        }
         // STALE (409): the Mac applied NOTHING, because records in the batch
         // changed there since this phone's base (a payment taken on the Mac
         // after the pull). The same batch would be refused forever. The Mac's
