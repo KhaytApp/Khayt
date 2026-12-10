@@ -14,7 +14,7 @@ test('only the jobs this write changed, once, and never more than a card paid', 
   const card = () => ({ id: 'gc', code: 'G1', balance: 40, redeemedOrders: [{ orderId: 'J1', amount: 60 }, { orderId: 'J2', amount: 0 }] });
   const job = (over) => Object.assign({ id: 'J1', price: 100, paidAmount: 40, giftCardDiscount: 60 }, over);
   const before = { printLog: [job({})], giftCards: [card()] };
-  const after = { printLog: [job({ voidedAt: '2026-12-10T08:00:00Z' })], giftCards: [card()] };
+  const after = { printLog: [job({ voidedAt: '2026-12-17T08:00:00Z' })], giftCards: [card()] };
   const said = G.restoreChangedJobs(before, after, { now: '2026-12-10T09:00:00Z' });
   assert.equal(said.length, 1);
   assert.equal(after.giftCards[0].balance, 100);

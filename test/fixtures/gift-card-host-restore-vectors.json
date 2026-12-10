@@ -4,8 +4,8 @@
     {
       "name": "phone_voided_the_job",
       "about": "a phone voids a job a card paid 60 on: the host gives the card its 60 back, dated now, and the job records it",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -42,7 +42,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -91,7 +91,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -105,12 +105,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -120,8 +120,8 @@
     {
       "name": "credited_in_full_elsewhere",
       "about": "a full credit note made on another device: the same, from creditedAt",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -158,7 +158,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "creditedAt": "2026-12-10T08:59:00.000Z"
+            "creditedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -207,7 +207,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -221,12 +221,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "creditedAt": "2026-12-10T08:59:00.000Z",
+          "creditedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -236,8 +236,8 @@
     {
       "name": "the_reversing_device_already_gave_it_back",
       "about": "the device that voided the job held the cards and gave the money back itself (its card synced too): nothing more goes back",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -274,12 +274,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T08:59:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T08:59:00.000Z",
+                "at": "2026-12-17T08:59:00.000Z",
                 "amount": 60
               }
             ]
@@ -300,7 +300,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T08:59:00.000Z",
+                "at": "2026-12-17T08:59:00.000Z",
                 "restored": true
               }
             ]
@@ -324,7 +324,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T08:59:00.000Z",
+              "at": "2026-12-17T08:59:00.000Z",
               "restored": true
             }
           ]
@@ -338,12 +338,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T08:59:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T08:59:00.000Z",
+              "at": "2026-12-17T08:59:00.000Z",
               "amount": 60
             }
           ]
@@ -353,8 +353,8 @@
     {
       "name": "a_job_this_write_did_not_change",
       "about": "a job voided long ago, not touched by this write: left for its own write (never swept here)",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -443,8 +443,8 @@
     {
       "name": "the_card_was_deleted",
       "about": "the card that paid was deleted since: nothing can go back; the hook says cardGone and the 60 unreturned, so the shop is told",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -467,7 +467,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": []
@@ -491,7 +491,7 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestorePending": true
         }
       ]
@@ -499,8 +499,8 @@
     {
       "name": "two_cards_on_one_job",
       "about": "two cards paid 30 each: each gets its own 30 back",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -550,7 +550,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -616,7 +616,7 @@
             {
               "orderId": "J1",
               "amount": -30,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -635,7 +635,7 @@
             {
               "orderId": "J1",
               "amount": -30,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -649,12 +649,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -664,8 +664,8 @@
     {
       "name": "no_gift_card_on_the_job",
       "about": "a voided job no card paid on: nothing to do",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -688,7 +688,7 @@
             "paidAmount": 100,
             "giftCardDiscount": 0,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": []
@@ -704,15 +704,15 @@
           "paidAmount": 100,
           "giftCardDiscount": 0,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z"
+          "voidedAt": "2026-12-17T08:59:00.000Z"
         }
       ]
     },
     {
       "name": "run_twice_is_once",
       "about": "the hook run again on its own result (a retried write): nothing more goes back",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -749,7 +749,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -785,7 +785,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -799,12 +799,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -813,9 +813,9 @@
     },
     {
       "name": "expired_card_reopened",
-      "about": "the card expired on Nov 30; voided Dec 10: it gets its 60 back and is good until Mar 10 (90 days), its history saying so",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "about": "the card expired on Nov 30; voided Dec 17: it gets its 60 back and is good until Mar 17 (90 days), its history saying so",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -853,7 +853,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -888,7 +888,7 @@
             {
               "code": "G1",
               "from": "2026-11-30",
-              "to": "2027-03-10"
+              "to": "2027-03-17"
             }
           ],
           "reason": null
@@ -909,16 +909,16 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ],
-          "expiresAt": "2027-03-10",
+          "expiresAt": "2027-03-17",
           "reopens": [
             {
-              "at": "2026-12-10",
+              "at": "2026-12-17",
               "from": "2026-11-30",
-              "to": "2027-03-10",
+              "to": "2027-03-17",
               "why": "void",
               "orderId": "J1"
             }
@@ -933,12 +933,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -948,8 +948,8 @@
     {
       "name": "card_expiring_today_keeps_its_date",
       "about": "a card expiring on the restore day itself is still good: money back, date kept",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -974,7 +974,7 @@
                 "at": "2026-11-01"
               }
             ],
-            "expiresAt": "2026-12-10"
+            "expiresAt": "2026-12-17"
           }
         ]
       },
@@ -987,7 +987,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -1003,7 +1003,7 @@
                 "at": "2026-11-01"
               }
             ],
-            "expiresAt": "2026-12-10"
+            "expiresAt": "2026-12-17"
           }
         ]
       },
@@ -1037,11 +1037,11 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ],
-          "expiresAt": "2026-12-10"
+          "expiresAt": "2026-12-17"
         }
       ],
       "printLog": [
@@ -1052,12 +1052,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -1066,9 +1066,9 @@
     },
     {
       "name": "the_shop_day_not_the_utc_day",
-      "about": "late evening UTC is already Dec 11 at the shop: a card expiring Dec 10 is expired there, and is reopened from Dec 11",
-      "now": "2026-12-10T22:30:00.000Z",
-      "today": "2026-12-11",
+      "about": "late evening UTC is already Dec 18 at the shop: a card expiring Dec 17 is expired there, and is reopened from Dec 18",
+      "now": "2026-12-17T22:30:00.000Z",
+      "today": "2026-12-18",
       "before": {
         "printLog": [
           {
@@ -1093,7 +1093,7 @@
                 "at": "2026-11-01"
               }
             ],
-            "expiresAt": "2026-12-10"
+            "expiresAt": "2026-12-17"
           }
         ]
       },
@@ -1106,7 +1106,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "creditedAt": "2026-12-10T22:29:00.000Z"
+            "creditedAt": "2026-12-17T22:29:00.000Z"
           }
         ],
         "giftCards": [
@@ -1122,7 +1122,7 @@
                 "at": "2026-11-01"
               }
             ],
-            "expiresAt": "2026-12-10"
+            "expiresAt": "2026-12-17"
           }
         ]
       },
@@ -1140,8 +1140,8 @@
           "reopened": [
             {
               "code": "G1",
-              "from": "2026-12-10",
-              "to": "2027-03-11"
+              "from": "2026-12-17",
+              "to": "2027-03-18"
             }
           ],
           "reason": null
@@ -1162,16 +1162,16 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T22:30:00.000Z",
+              "at": "2026-12-17T22:30:00.000Z",
               "restored": true
             }
           ],
-          "expiresAt": "2027-03-11",
+          "expiresAt": "2027-03-18",
           "reopens": [
             {
-              "at": "2026-12-11",
-              "from": "2026-12-10",
-              "to": "2027-03-11",
+              "at": "2026-12-18",
+              "from": "2026-12-17",
+              "to": "2027-03-18",
               "why": "credit",
               "orderId": "J1"
             }
@@ -1186,12 +1186,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "creditedAt": "2026-12-10T22:29:00.000Z",
+          "creditedAt": "2026-12-17T22:29:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T22:30:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T22:30:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T22:30:00.000Z",
+              "at": "2026-12-17T22:30:00.000Z",
               "amount": 60
             }
           ]
@@ -1240,7 +1240,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -1294,7 +1294,7 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestorePending": true
         }
       ]
@@ -1341,7 +1341,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z"
+            "voidedAt": "2026-12-17T08:59:00.000Z"
           }
         ],
         "giftCards": [
@@ -1391,7 +1391,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T08:59:00.000Z",
+              "at": "2026-12-17T08:59:00.000Z",
               "restored": true
             }
           ],
@@ -1406,12 +1406,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T08:59:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T08:59:00.000Z",
+              "at": "2026-12-17T08:59:00.000Z",
               "amount": 60
             }
           ]
@@ -1421,8 +1421,8 @@
     {
       "name": "job_lost_its_restore_fields",
       "about": "the host gave the 60 back; then another device's copy of the job, made before the restore, won: the card still holds the restore, so the job's fields are rebuilt from it (rebuilt, nothing to tell), and nothing goes back twice",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -1432,12 +1432,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -1458,7 +1458,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "restored": true
               }
             ]
@@ -1474,7 +1474,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "note": "edited on the phone"
           }
         ],
@@ -1493,7 +1493,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "restored": true
               }
             ]
@@ -1525,7 +1525,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -1539,13 +1539,13 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "note": "edited on the phone",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -1555,8 +1555,8 @@
     {
       "name": "card_lost_its_restore_entry",
       "about": "the mirror: the job kept its fields but the card came back from a copy without the restore: the card gets its 60 back, and the job, which already counts it, gets no second row",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -1566,12 +1566,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -1592,7 +1592,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "restored": true
               }
             ]
@@ -1608,12 +1608,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -1665,7 +1665,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -1679,12 +1679,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -1694,8 +1694,8 @@
     {
       "name": "the_card_arrives_in_a_later_write",
       "about": "an earlier write found no card (cardGone) and marked the job waiting for one (giftCardRestorePending); the card arrives now: its 60 goes back and the mark is cleared",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -1705,7 +1705,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestorePending": true
           }
         ],
@@ -1720,7 +1720,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestorePending": true
           }
         ],
@@ -1770,7 +1770,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -1784,12 +1784,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -1799,8 +1799,8 @@
     {
       "name": "an_old_void_is_not_refunded_by_a_card_change",
       "about": "a job voided before restores existed, never restored; the card is used on another job on another device and merges in: the old void is NOT refunded as a side effect (item 104 is the shop's decision)",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -1899,8 +1899,8 @@
     {
       "name": "a_deleted_cards_row_does_not_hide_another_cards_restore",
       "about": "G1 (deleted since) gave 30 back and the job counts it; G2 gave its 30 back on another device, which the job does not count: the job is rebuilt to 60 from both rows, not told 30 could not go back",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -1910,7 +1910,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:00:00.000Z",
+            "voidedAt": "2026-12-17T08:00:00.000Z",
             "giftCardRestored": 30,
             "giftCardRestoredAt": "t1",
             "giftCardRestores": [
@@ -1932,7 +1932,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:00:00.000Z",
+            "voidedAt": "2026-12-17T08:00:00.000Z",
             "giftCardRestored": 30,
             "giftCardRestoredAt": "t1",
             "giftCardRestores": [
@@ -2005,7 +2005,7 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:00:00.000Z",
+          "voidedAt": "2026-12-17T08:00:00.000Z",
           "giftCardRestored": 60,
           "giftCardRestoredAt": "t1",
           "giftCardRestores": [
@@ -2025,8 +2025,8 @@
     {
       "name": "two_hosts_restored_the_same_money",
       "about": "two hosts each gave the 60 back from their own copy; the merge keeps one host's job and the other's card (dates differ): it is one restore, nothing is added",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [],
         "giftCards": []
@@ -2040,12 +2040,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -2066,7 +2066,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:02:00.000Z",
+                "at": "2026-12-17T09:02:00.000Z",
                 "restored": true
               }
             ]
@@ -2090,7 +2090,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:02:00.000Z",
+              "at": "2026-12-17T09:02:00.000Z",
               "restored": true
             }
           ]
@@ -2104,12 +2104,12 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
@@ -2119,8 +2119,8 @@
     {
       "name": "both_sides_agree",
       "about": "job and card both hold the restore, and the write changed the job for something else: nothing is done",
-      "now": "2026-12-10T09:00:00.000Z",
-      "today": "2026-12-10",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
       "before": {
         "printLog": [
           {
@@ -2130,12 +2130,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -2156,7 +2156,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "restored": true
               }
             ]
@@ -2172,13 +2172,13 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "voidedAt": "2026-12-17T08:59:00.000Z",
             "note": "later",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -2199,7 +2199,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "restored": true
               }
             ]
@@ -2223,7 +2223,7 @@
             {
               "orderId": "J1",
               "amount": -60,
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "restored": true
             }
           ]
@@ -2237,16 +2237,461 @@
           "paidAmount": 40,
           "giftCardDiscount": 60,
           "giftCardCode": "G1",
-          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "voidedAt": "2026-12-17T08:59:00.000Z",
           "note": "later",
           "giftCardRestored": 60,
-          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
           "giftCardRestores": [
             {
-              "at": "2026-12-10T09:00:00.000Z",
+              "at": "2026-12-17T09:00:00.000Z",
               "amount": 60
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "an_old_void_touched_by_a_merge_is_left_alone",
+      "about": "a job voided before restores began (Dec 11), never restored, edited on another device (a note) and even carrying a pending mark: nothing goes back; whether old voids are refunded is the shop's decision",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T20:00:00.000Z",
+            "giftCardRestorePending": true
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T20:00:00.000Z",
+            "giftCardRestorePending": true,
+            "note": "refund agreed by phone"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [],
+      "giftCards": [
+        {
+          "id": "gc-G1",
+          "code": "G1",
+          "balance": 40,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 60,
+              "at": "2026-11-01"
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "voidedAt": "2026-12-10T20:00:00.000Z",
+          "giftCardRestorePending": true,
+          "note": "refund agreed by phone"
+        }
+      ]
+    },
+    {
+      "name": "only_the_surviving_card_is_touched",
+      "about": "G1 was deleted (its 30 said once, the job marked pending); G2 gave its 30 back and is now used on another job: nothing is out and nothing new to count, so nothing is said again",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-17T08:00:00.000Z",
+            "giftCardRestored": 30,
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-17T09:00:00.000Z",
+                "amount": 30
+              }
+            ],
+            "giftCardRestorePending": true
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G2",
+            "code": "G2",
+            "balance": 30,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 30,
+                "at": "2026-11-02"
+              },
+              {
+                "orderId": "J1",
+                "amount": -30,
+                "at": "2026-12-17T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-17T08:00:00.000Z",
+            "giftCardRestored": 30,
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-17T09:00:00.000Z",
+                "amount": 30
+              }
+            ],
+            "giftCardRestorePending": true
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G2",
+            "code": "G2",
+            "balance": 20,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 30,
+                "at": "2026-11-02"
+              },
+              {
+                "orderId": "J1",
+                "amount": -30,
+                "at": "2026-12-17T09:00:00.000Z",
+                "restored": true
+              },
+              {
+                "orderId": "J9",
+                "amount": 10,
+                "at": "2026-12-18"
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [],
+      "giftCards": [
+        {
+          "id": "gc-G2",
+          "code": "G2",
+          "balance": 20,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 30,
+              "at": "2026-11-02"
+            },
+            {
+              "orderId": "J1",
+              "amount": -30,
+              "at": "2026-12-17T09:00:00.000Z",
+              "restored": true
+            },
+            {
+              "orderId": "J9",
+              "amount": 10,
+              "at": "2026-12-18"
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "voidedAt": "2026-12-17T08:00:00.000Z",
+          "giftCardRestored": 30,
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-12-17T09:00:00.000Z",
+              "amount": 30
+            }
+          ],
+          "giftCardRestorePending": true
+        }
+      ]
+    },
+    {
+      "name": "reversed_on_the_first_day",
+      "about": "credited in full on GIFT_RESTORE_FROM itself: restored",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "creditedAt": "2026-12-11T00:00:00.000Z"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [
+        {
+          "id": "J1",
+          "restored": [
+            {
+              "code": "G1",
+              "amount": 60
+            }
+          ],
+          "unreturned": 0,
+          "reopened": [],
+          "reason": null
+        }
+      ],
+      "giftCards": [
+        {
+          "id": "gc-G1",
+          "code": "G1",
+          "balance": 100,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 60,
+              "at": "2026-11-01"
+            },
+            {
+              "orderId": "J1",
+              "amount": -60,
+              "at": "2026-12-17T09:00:00.000Z",
+              "restored": true
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "creditedAt": "2026-12-11T00:00:00.000Z",
+          "giftCardRestored": 60,
+          "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-12-17T09:00:00.000Z",
+              "amount": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a_reversal_that_is_not_a_date",
+      "about": "a voidedAt that is not a date cannot be placed after the cutoff: left alone",
+      "now": "2026-12-17T09:00:00.000Z",
+      "today": "2026-12-17",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "yesterday"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [],
+      "giftCards": [
+        {
+          "id": "gc-G1",
+          "code": "G1",
+          "balance": 40,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 60,
+              "at": "2026-11-01"
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "voidedAt": "yesterday"
         }
       ]
     }
@@ -2263,7 +2708,7 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "x"
+            "voidedAt": "2026-12-17T08:00:00.000Z"
           }
         ],
         "giftCards": [
@@ -2281,7 +2726,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "restored": true
               }
             ]
@@ -2303,12 +2748,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "x",
+            "voidedAt": "2026-12-17T08:00:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -2345,12 +2790,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "x",
+            "voidedAt": "2026-12-17T08:00:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]
@@ -2371,7 +2816,7 @@
               {
                 "orderId": "J1",
                 "amount": -60,
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "restored": true
               }
             ]
@@ -2391,7 +2836,47 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "x"
+            "voidedAt": "2026-12-17T08:00:00.000Z"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "out": []
+    },
+    {
+      "name": "old_void_disagreeing",
+      "book": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-17T09:00:00.000Z",
+                "amount": 60
+              }
+            ],
+            "voidedAt": "2026-11-01T09:00:00.000Z"
           }
         ],
         "giftCards": [
@@ -2454,12 +2939,12 @@
             "paidAmount": 40,
             "giftCardDiscount": 60,
             "giftCardCode": "G1",
-            "voidedAt": "x",
+            "voidedAt": "2026-12-17T08:00:00.000Z",
             "giftCardRestored": 60,
-            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestoredAt": "2026-12-17T09:00:00.000Z",
             "giftCardRestores": [
               {
-                "at": "2026-12-10T09:00:00.000Z",
+                "at": "2026-12-17T09:00:00.000Z",
                 "amount": 60
               }
             ]

@@ -12,7 +12,7 @@ const vm = require('vm');
 const G = require('../lib/gift-card.js');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const AT = '2026-12-10T08:00:00.000Z';
+const AT = '2026-12-17T08:00:00.000Z';
 const card = (expiresAt, entries) => ({ id: 'gc-G1', code: 'G1', balance: 40, initialBalance: 100, expiresAt,
   redeemedOrders: entries || [{ orderId: 'J1', amount: 60, at: '2026-11-01' }] });
 const job = (over) => Object.assign({ id: 'J1', status: 'completed', price: 100, paidAmount: 40, giftCardDiscount: 60, giftCardCode: 'G1' }, over || {});
@@ -28,19 +28,19 @@ function mergeHook(book, opts) {
   const store = new Map((opts && opts.swept) ? [['khayt.giftRestoreSweep.v1.|', '1']] : []);
   const ctx = vm.createContext({ window: { KhaytGiftCard: G }, printLog: book.printLog, giftCards: book.giftCards, settings: {},
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
-    localDateStr: () => '2026-12-10', t: (k, v) => k + ':' + JSON.stringify(v), toast: (m) => toasts.push(m), Date, Array, String, Set, JSON, Object });
+    localDateStr: () => '2026-12-17', t: (k, v) => k + ':' + JSON.stringify(v), toast: (m) => toasts.push(m), Date, Array, String, Set, JSON, Object });
   vm.runInContext(src.slice(start, end) + '\nthis.hook = restoreGiftCardsAfterMerge;', ctx);
   return { run: (merged) => ctx.hook(merged), toasts, store };
 }
 
 test('cloud merge: a job the merge applied gives the card back, the card object kept, an expired card reopened', () => {
-  const book = { printLog: [job({ voidedAt: AT })], giftCards: [card('2026-12-01')] };
+  const book = { printLog: [job({ voidedAt: AT })], giftCards: [card('2026-12-08')] };
   const cardObj = book.giftCards[0];
   const h = mergeHook(book);
   h.run(touched(['printLog', 'J1']));
   assert.equal(book.giftCards[0], cardObj, 'the same card object, so an open screen keeps it');
   assert.equal(cardObj.balance, 100);
-  assert.equal(cardObj.expiresAt, '2027-03-10');
+  assert.equal(cardObj.expiresAt, '2027-03-17');
   assert.equal(book.printLog[0].giftCardRestored, 60);
   h.run(touched(['printLog', 'J1']));
   assert.equal(cardObj.balance, 100, 'the next pull gives nothing more');
