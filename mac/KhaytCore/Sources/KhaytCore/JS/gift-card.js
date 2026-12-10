@@ -306,9 +306,46 @@ function restoreOnReversal(cards, order, ctx) {
   };
 }
 
+/**
+ * THE HOST GIVES THE GIFT-CARD MONEY BACK (Dev Hub, #3211): a job voided or credited in full on a phone
+ * (a LAN write) or on another device (a cloud merge) arrives here with its gift-card money still out on
+ * the cards, because the device that reversed it may not hold the cards. The host, which holds them,
+ * runs restoreOnReversal for each job THIS WRITE CHANGED (in `after`, not the same in `before`) that is
+ * reversed, carries a gift-card discount and has not had it all back. Jobs the write did not touch are
+ * left for their own write. Repeat-safe: a card already given back (by the reversing device, or an
+ * earlier pass) has nothing left out on the job, so nothing more goes back.
+ * `after` is the book about to be saved; it is changed in place (its giftCards and the restored jobs).
+ * ctx: { now } (an ISO time, the restore entries' date). Returns [{ id, restored, unreturned, reason }]:
+ * one per job looked at, so the host can tell the shop what could not go back.
+ */
+function restoreChangedJobs(before, after, ctx) {
+  const c = ctx || {};
+  const out = [];
+  if (!after || !Array.isArray(after.printLog)) return out;
+  const prev = new Map();
+  for (const o of (before && Array.isArray(before.printLog) ? before.printLog : [])) {
+    if (o && o.id != null) prev.set(str(o.id), JSON.stringify(o));
+  }
+  for (let i = 0; i < after.printLog.length; i++) {
+    const o = after.printLog[i];
+    if (!o || o.id == null || !(o.voidedAt || o.creditedAt)) continue;
+    if (!(num(o.giftCardDiscount) > 0) || num(o.giftCardRestored) >= num(o.giftCardDiscount) - 0.0005) continue;
+    if (prev.get(str(o.id)) === JSON.stringify(o)) continue;   // not this write's
+    const r = restoreOnReversal(Array.isArray(after.giftCards) ? after.giftCards : [], o, { now: str(c.now) });
+    if (r.ok) {
+      after.giftCards = r.cards;
+      after.printLog[i] = r.order;
+      out.push({ id: str(o.id), restored: r.restored, unreturned: r.unreturned, reason: null });
+    } else {
+      out.push({ id: str(o.id), restored: [], unreturned: r.unreturned == null ? null : r.unreturned, reason: r.reason });
+    }
+  }
+  return out;
+}
+
 const api = {
   ACTIVE, USED, EXPIRED, CODE, MAX_BALANCE,
-  normaliseCode, status, spendable, reopenOnRestore, REOPEN_DAYS, newCard, redeem, restoreOnReversal,
+  normaliseCode, status, spendable, reopenOnRestore, REOPEN_DAYS, newCard, redeem, restoreOnReversal, restoreChangedJobs,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytGiftCard = api;
