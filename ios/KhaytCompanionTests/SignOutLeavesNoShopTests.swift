@@ -23,7 +23,10 @@ import UserNotifications
 @MainActor
 final class SignOutLeavesNoShopTests: XCTestCase {
     /// Unique to this test: found anywhere after Sign out, it was left behind.
-    private let marker = "Zq7SignOutMarker"
+    /// ONE MARKER PER TEST (XCTest makes an instance per test): a file or a pending cookie-store
+    /// write left by another test can never be what this one plants or finds (Dec 10: a marker
+    /// shared by the class let a cookie file from an earlier test satisfy the plant check).
+    private let marker = "Zq7SignOutMarker" + String(UUID().uuidString.prefix(8))
     private var saved: (String, Int, String, String, String, Bool, Bool)?
     private var settings: ConnectionSettings?
     private var snapshot: Snapshot?
@@ -33,6 +36,23 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     /// and the cloud's (`khayt.`), the connectors' keys (`plugin.`).
     static let keychainPrefixes = ["khayt.", "plugin."]
     /// Whether any file of the cookie store (`Library/Cookies`, whatever its name) holds `needle`.
+    /// What a failing run needs to tell a late write (the app's case: written AFTER Sign out) from a
+    /// file never removed: each cookie file's times against the last `forget`, and what memory holds.
+    static func cookieFileDiagnosis() -> String {
+        let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+        let since = ShopTraces.lastForgetAt
+        func rel(_ d: Any?) -> String {
+            guard let d = d as? Date, let since else { return "?" }
+            return String(format: "%+.2fs", d.timeIntervalSince(since))
+        }
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).map { name -> String in
+            let a = try? FileManager.default.attributesOfItem(atPath: dir.appending(path: name).path)
+            return "\(name) created \(rel(a?[.creationDate])) modified \(rel(a?[.modificationDate])) vs Sign out"
+        }
+        let memory = (HTTPCookieStorage.shared.cookies ?? []).map(\.name)
+        return " — cookie files: \(files); cookies in memory: \(memory)"
+    }
+
     static func cookieFileHolds(_ needle: String) -> Bool {
         let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
@@ -488,7 +508,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(50))
             left = try await placesHolding(marker)
         }
-        XCTAssertEqual(left, [], "the shop outlived Sign out in these places", file: file, line: line)
+        XCTAssertEqual(left, [], "the shop outlived Sign out in these places\(left.contains("cookie file") ? Self.cookieFileDiagnosis() : "")",
+                       file: file, line: line)
         XCTAssertEqual(ShopTraces.lastForget.failed, [], "Sign out could not delete these", file: file, line: line)
         // The Keychain items themselves, not only what they hold: the cloud's
         // data key carries no marker, and a sign-in is the token AND the key.

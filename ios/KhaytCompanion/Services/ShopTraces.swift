@@ -63,7 +63,30 @@ enum ShopTraces {
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
         lastForget = removal
+        lastForgetAt = Date()
         return removal
+    }
+
+    /// When the last `forget` ran: a test failure says whether a file it finds was written after.
+    private(set) static var lastForgetAt: Date?
+
+    /// AT LAUNCH, on a phone signed out of everything (no Mac, no Khayt Cloud): delete any cookie
+    /// file left behind. Sign out deletes it before it returns (probe, Dec 10: gone 20/20, never
+    /// back), so this is the guard for the case nobody has seen: an app killed at the wrong moment
+    /// still never starts with a shop's cookie. Called first in the app's init, before anything
+    /// touches the cookie store, which reads the file the first time it is asked.
+    @discardableResult
+    nonisolated static func forgetLeftCookies(
+        signedOut: Bool,
+        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+    ) -> Removal {
+        guard signedOut else { return Removal() }
+        return removeCookieFiles(in: dir)
+    }
+
+    /// Signed out of everything: not paired with a Mac and no Khayt Cloud sign-in, read from storage.
+    static var signedOutOfEverything: Bool {
+        !ConnectionSettings.storedIsPaired && CloudSession.load() == nil
     }
 
     /// The last `forget`'s files: what went, and what could not (Sign out reports it).
