@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 import KhaytCore
 @testable import KhaytCompanion
 
@@ -523,7 +524,12 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var sent: [(name: String, body: [String: JSONValue], key: String?)] = []
     /// The next request gets no answer at all (a lost reply).
     nonisolated(unsafe) static var dropNext = false
-    static func reset() { asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false }
+    /// The device key this Mac signs its answers to a SIGNED request with
+    /// (`x-khayt-reply-mac`, as `LanServer.signedForPhone`); nil signs nothing.
+    nonisolated(unsafe) static var signKey: Data?
+    /// Routes ("METHOD /path") whose answers go unsigned anyway (forged on the way).
+    nonisolated(unsafe) static var unsigned: Set<String> = []
+    static func reset() { asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false; signKey = nil; unsigned = [] }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -558,8 +564,16 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
         case ("PATCH", "/api/orders/J-1"): status = 200; body = #"{"ok":true}"#
         default: break
         } }
+        var headerFields = ["Content-Type": "application/json"]
+        if let key = Self.signKey, !Self.unsigned.contains("\(method) \(path)"),
+           request.value(forHTTPHeaderField: "x-khayt-device") != nil,
+           let nonce = request.value(forHTTPHeaderField: "x-khayt-nonce") {
+            headerFields["x-khayt-reply-mac"] = Data(HMAC<SHA256>.authenticationCode(
+                for: DeviceKey.replyText(nonce: nonce, status: status, body: Data(body.utf8)),
+                using: SymmetricKey(data: key))).base64EncodedString()
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "application/json"])!
+                                       headerFields: headerFields)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)

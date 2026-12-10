@@ -14,8 +14,11 @@ final class MacDoorReplyTests: XCTestCase {
     private var dir: URL!
     private var book: CompanionBook!
     private var settings: ConnectionSettings?
-    private var saved: (String, Int, String, Bool, Bool, String?, Bool)?
+    private var saved: (String, Int, String, Bool, Bool, String?, Bool, DeviceKey.Credential?, String)?
     private var savedNotSaved: Data?
+    private var savedSigns: String?
+    private static let key = Data(repeating: 7, count: 32)
+    private static let identity = "doors-mac-identity"
 
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory
@@ -27,6 +30,8 @@ final class MacDoorReplyTests: XCTestCase {
         PendingRoutes.clearAll()
         savedNotSaved = UserDefaults.standard.data(forKey: KhaytAPIClient.notSavedKey)
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notSavedKey)
+        savedSigns = UserDefaults.standard.string(forKey: KhaytAPIClient.signsDeltasKey)
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.signsDeltasKey)
         try book.replace(with: [
             "settings": .object(["currency": .string("SAR")]),
             "printLog": .array([]), "clients": .array([]), "wasteLog": .array([]),
@@ -35,8 +40,10 @@ final class MacDoorReplyTests: XCTestCase {
 
     override func tearDownWithError() throws {
         if let saved, let s = settings {
-            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) = saved
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode, s.device, s.macIdentityKey) = saved
         }
+        if let savedSigns { UserDefaults.standard.set(savedSigns, forKey: KhaytAPIClient.signsDeltasKey) }
+        else { UserDefaults.standard.removeObject(forKey: KhaytAPIClient.signsDeltasKey) }
         if let savedNotSaved { UserDefaults.standard.set(savedNotSaved, forKey: KhaytAPIClient.notSavedKey) }
         else { UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notSavedKey) }
         try? FileManager.default.removeItem(at: dir)
@@ -45,13 +52,30 @@ final class MacDoorReplyTests: XCTestCase {
         PendingRoutes.directoryForTesting = nil
     }
 
-    private func owner() -> KhaytAPIClient {
+    /// The owner's phone. `keyed`: paired with a device key, so its requests
+    /// are signed and the Mac (`RoleMac.signKey`) signs its answers back.
+    private func owner(keyed: Bool = false) -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
-        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode)
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode, s.device, s.macIdentityKey)
         s.host = RoleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
-        s.pairedByCode = true; s.deviceRole = "owner"
+        s.pairedByCode = true
+        if keyed {
+            s.macIdentityKey = Self.identity
+            s.device = .init(deviceId: "dev_doorsphone01", key: Self.key.base64EncodedString(), identityKey: Self.identity)
+            RoleMac.signKey = Self.key
+        } else {
+            s.device = nil
+        }
+        s.deviceRole = "owner"
         return KhaytAPIClient(settings: s, protocols: [RoleMac.self], book: book)
+    }
+
+    /// A Mac that says, signed, whether it signs its deltas answers (#3237).
+    private func signingMac(_ signs: Bool = true) {
+        RoleMac.answers["GET /api/devices/self"] = (200, signs
+            ? #"{"deviceId":"dev_doorsphone01","role":"owner","scopes":["book:write"],"can":["devices","signs-deltas"]}"#
+            : #"{"deviceId":"dev_doorsphone01","role":"owner","scopes":["book:write"],"can":["devices"]}"#)
     }
 
     private func waste(_ id: String, notes: String = "offcut") throws {
@@ -131,7 +155,8 @@ final class MacDoorReplyTests: XCTestCase {
     // MARK: - The send
 
     func testARefusedRowIsSetAsideSaidOnceAndNeverResent() async throws {
-        let api = owner()
+        let api = owner(keyed: true)
+        signingMac()
         try waste("W-1")
         try waste("W-2", notes: "the refused one")
         RoleMac.answers["POST /api/store/deltas"] = (200, #"""
@@ -180,8 +205,9 @@ final class MacDoorReplyTests: XCTestCase {
         XCTAssertTrue(api.notSaved.isEmpty, "nothing set aside: every half went")
     }
 
-    func testASingleRowStillTooLargeIsSetAside() async throws {
-        let api = owner()
+    func testASingleRowStillTooLargeIsSetAsideWhenSigned() async throws {
+        let api = owner(keyed: true)
+        signingMac()
         try waste("W-1")
         RoleMac.answers["POST /api/store/deltas"] = (413, #"{"reason":"ledger-too-large","collection":"stockMoves"}"#)
         _ = try await api.sendPendingChanges()
@@ -202,4 +228,116 @@ final class MacDoorReplyTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 1, "kept, as before: not a ledger refusal")
         XCTAssertTrue(api.notSaved.isEmpty)
     }
+
+    // MARK: - Nothing unsigned drops a change (Fable review of #3237)
+
+    func testAnUnsignedRefusalSetsNothingAside() async throws {
+        let api = owner()   // the PIN: nothing it is answered can be signed
+        try waste("W-1")
+        try waste("W-2")
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"""
+        {"applied":1,"skipped":1,"removed":0,"dropped":0,
+         "ledgerRefused":[{"collection":"wasteLog","id":"W-2","reason":"kind_mismatch"}]}
+        """#)
+        _ = try? await api.sendPendingChanges()
+        XCTAssertTrue(api.notSaved.isEmpty, "an unsigned list is not the Mac's word")
+        XCTAssertEqual(try wasteIds(), ["W-1", "W-2"], "nothing taken off this phone")
+        XCTAssertGreaterThan(api.pendingCount, 0, "W-2 is still a change, to go again")
+    }
+
+    func testAnUnsignedLedgerTooLargeForOneRowKeepsIt() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        RoleMac.unsigned = ["POST /api/store/deltas"]
+        try waste("W-1")
+        RoleMac.answers["POST /api/store/deltas"] = (413, #"{"reason":"ledger-too-large","collection":"stockMoves"}"#)
+        do { _ = try await api.sendPendingChanges(); XCTFail("said, not reported as sent") } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("sync.too_big"))
+        }
+        XCTAssertEqual(api.pendingCount, 1, "a forged refusal loses nothing")
+        XCTAssertTrue(api.notSaved.isEmpty)
+        XCTAssertEqual(try wasteIds(), ["W-1"])
+    }
+
+    func testOneChangeTooBigAloneNeverHoldsUpTheRest() async throws {
+        let api = owner()
+        try waste("W-1")
+        try waste("W-2")
+        try waste("W-3")
+        // The body cap's answer: unsigned, no collection. Any write carrying W-1 is refused.
+        RoleMac.respond["POST /api/store/deltas"] = { body in
+            guard case .array(let d)? = body["deltas"] else { return (400, "{}") }
+            let ids = d.compactMap { v -> String? in
+                if case .object(let o) = v, case .object(let r)? = o["record"], case .string(let id)? = r["id"] { return id }
+                return nil
+            }
+            if ids.contains("W-1") { return (413, #"{"ok":false,"reason":"too-large"}"#) }
+            return (200, "{\"applied\":\(ids.count),\"skipped\":0,\"removed\":0,\"dropped\":0}")
+        }
+        do { _ = try await api.sendPendingChanges(); XCTFail("the held change is said") } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("sync.too_big"))
+        }
+        XCTAssertEqual(api.pendingCount, 1, "W-2 and W-3 went; W-1 is kept, not set aside")
+        XCTAssertEqual(try wasteIds(), ["W-1", "W-2", "W-3"])
+        XCTAssertTrue(api.notSaved.isEmpty)
+    }
+
+    func testAForgedOkFromASigningMacMarksNothingDelivered() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        RoleMac.unsigned = ["POST /api/store/deltas"]
+        try waste("W-1")
+        try waste("W-2")
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)
+        do { _ = try await api.sendPendingChanges(); XCTFail("an unsigned answer is not the Mac's") } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("sync.unreadable_reply"))
+        }
+        XCTAssertTrue(api.macSignsDeltas, "learnt from the signed /api/devices/self")
+        XCTAssertEqual(api.pendingCount, 2, "nothing marked delivered")
+
+        RoleMac.unsigned = []
+        let sent = try await api.sendPendingChanges()
+        XCTAssertEqual(sent, 2, "signed: delivered")
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    func testAnOlderMacWorksAsToday() async throws {
+        let api = owner(keyed: true)
+        signingMac(false)   // signs /api/devices/self, but not its deltas answers
+        RoleMac.unsigned = ["POST /api/store/deltas"]
+        try waste("W-1")
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)
+        let sent = try await api.sendPendingChanges()
+        XCTAssertFalse(api.macSignsDeltas)
+        XCTAssertEqual(sent, 1)
+        XCTAssertEqual(api.pendingCount, 0, "delivered, as before")
+    }
+
+    func testTheCapabilityIsStickyAgainstAnythingUnverified() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSignsDeltas)
+        // Stripped on the way: unsigned, so not believed, and the flag stays.
+        RoleMac.unsigned = ["GET /api/devices/self"]
+        signingMac(false)
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSignsDeltas, "an unsigned answer never turns the check off")
+        // The Mac itself, signed, no longer says it: a real downgrade.
+        RoleMac.unsigned = []
+        await api.refreshMacCan()
+        XCTAssertFalse(api.macSignsDeltas)
+    }
+
+    func testAnOversizeLedgerRowIsFoundBeforeItIsSent() {
+        let big = String(repeating: "q", count: 1_024_100)
+        let outbox = KhaytEngine.Outbox(deltas: [
+            .object(["collection": .string("stockMoves"), "record": .object(["id": .string("waste|w9"), "note": .string(big)])]),
+            .object(["collection": .string("stockMoves"), "record": .object(["id": .string("waste|w1"), "note": .string("ok")])]),
+            .object(["collection": .string("wasteLog"), "record": .object(["id": .string("W-9"), "notes": .string(big)])]),
+        ], tombstones: [], cursor: .object([:]), settingsDiffer: false)
+        XCTAssertEqual(KhaytAPIClient.oversizeLedgerKeys(outbox), ["stockMoves/waste|w9"],
+                       "only a ledger row: a record a person can shorten is never set aside")
+    }
 }
+

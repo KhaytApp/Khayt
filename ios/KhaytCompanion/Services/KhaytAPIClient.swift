@@ -189,6 +189,9 @@ final class KhaytAPIClient: ObservableObject {
     /// scopes (`can` on `/api/devices/self`): today `network-switch`. Empty
     /// until the Mac says so, signed; never kept between launches.
     @Published private(set) var macCan: Set<String> = []
+    /// The Mac identity this launch already asked `/api/devices/self` whether
+    /// it signs its deltas answers (`learnSignsDeltas`).
+    var askedSignsDeltas: String?
 
     /// What this phone holds of the order history, when it holds only part.
     @Published private(set) var historyWindow: HeldWindow?
@@ -1142,9 +1145,45 @@ final class KhaytAPIClient: ObservableObject {
         defer { bookTraffic -= 1 }
         // Tagged: its writes after the send (`markSynced`, a stale rebase)
         // are refused if Sign out lands meanwhile (`ShopGate`).
-        return try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+        await learnSignsDeltas()
+        tooBigHeld = []
+        let sent = try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
             try await sendPendingChanges(staleRound: 0, holder: holder, strict: strict)
         }
+        // A change too big alone was held back while the rest went (M3): it
+        // is kept on this phone, and said once the send is done.
+        if !tooBigHeld.isEmpty {
+            tooBigHeld = []
+            await refreshPendingCount()
+            throw KhaytAPIError.server(L10n.tr("sync.too_big"))
+        }
+        return sent
+    }
+
+    /// Changes this send holds back because the Mac's unsigned 413 refused
+    /// each one alone: kept here, never set aside (nothing unsigned drops a
+    /// change), and out of the rest of this send so they cannot hold it up.
+    private var tooBigHeld: Set<String> = []
+
+    /// The stock ledger's collections, which the Mac's ledger door judges (M3).
+    nonisolated static let ledgerCollections: Set<String> = ["stockMoves", "stockSuperseded"]
+    /// The most one ledger row's JSON may be (LedgerDoor: 1,024,000 UTF-8 bytes).
+    nonisolated static let ledgerRowLimit = 1_024_000
+
+    /// Ledger rows in the outbox the Mac's door could never take, by this
+    /// phone's own count (`ledgerRowLimit`). Only ledger rows: a record a
+    /// person can shorten is never set aside, only held and said.
+    nonisolated static func oversizeLedgerKeys(_ outbox: KhaytEngine.Outbox) -> Set<String> {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.withoutEscapingSlashes]
+        var out = Set<String>()
+        for d in outbox.deltas {
+            guard case .object(let o) = d, case .string(let c)? = o["collection"], ledgerCollections.contains(c),
+                  let record = o["record"], let key = outboxKey(d, record: true),
+                  ((try? enc.encode(record).count) ?? 0) > ledgerRowLimit else { continue }
+            out.insert(key)
+        }
+        return out
     }
 
     /// Rounds of "stale, take the Mac's copy, send the rest" one send makes
@@ -1199,11 +1238,23 @@ final class KhaytAPIClient: ObservableObject {
             }
             return nil
         }
-        guard let pending = try await reader.pendingSnapshot(withholding: withholding), !pending.outbox.isEmpty else { return nil }
+        // What this send holds back: the caller's, and any change the Mac's
+        // 413 refused alone (`tooBigHeld`), so it does not go again this send.
+        let held = withholding.union(tooBigHeld)
+        guard let pending = try await reader.pendingSnapshot(withholding: held), !pending.outbox.isEmpty else { return nil }
         let (outbox, measuredBook, baseRevs) = pending
         // `var`: a row the Mac's doors left out is set aside in it (M3), so
         // the baseline marked below holds what the Mac holds for that row.
         var measured = measuredBook
+        // A ledger row no Mac will ever take (over the door's 1,024,000
+        // bytes): set aside before it is sent, by this phone's own count,
+        // and the rest measured again.
+        let oversize = strict ? [] : Self.oversizeLedgerKeys(outbox)
+        if !oversize.isEmpty {
+            try setAside(Dictionary(uniqueKeysWithValues: oversize.map { ($0, "ledger_too_large") }), measured: &measured, in: book)
+            return try await sendPendingChanges(staleRound: staleRound, holder: holder, strict: strict,
+                                                withholding: withholding, batch: batch + 1)
+        }
 
         let body = try JSONEncoder().encode(JSONValue.object(Self.deltaBody(outbox, baseRevs: baseRevs)))
         // ── IN BATCHES THE MAC TAKES (security review, Dec 9) ──────────────
@@ -1223,11 +1274,15 @@ final class KhaytAPIClient: ObservableObject {
                 return sent + (rest ?? 0)
             }
         }
+        let signing = Signing()
         let (data, response) = try await request(path: "/api/store/deltas", method: "POST",
-                                                 body: body, requiresPin: true)
+                                                 body: body, requiresPin: true, signing: signing)
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
         }
+        // The Mac's own answer to THIS request (M3): signed over its nonce,
+        // under this phone's key. Only a signed answer may set a change aside.
+        let signed = signing.verifies(http, data)
         // STALE (409): the Mac applied NOTHING, because records in the batch
         // changed there since this phone's base (a payment taken on the Mac
         // after the pull). The same batch would be refused forever. The Mac's
@@ -1256,14 +1311,18 @@ final class KhaytAPIClient: ObservableObject {
             return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
                                          round: staleRound, holder: holder)
         }
-        // LEDGER TOO LARGE (M3, #3237): the Mac applied NOTHING, because one
-        // ledger collection carried more than it takes in one write (50,000
-        // rows) or one row was over 1,024,000 bytes. Halved and sent again,
-        // half after half; a single row still refused can never land, so it
-        // is set aside and said, not kept to be refused at every send. The
-        // body cap above already keeps a batch under both limits, so this is
-        // the guard behind it. A strict send (a void) carries no ledger rows.
-        if http.statusCode == 413, !strict, Self.isLedgerTooLarge(data) {
+        // 413, NOTHING APPLIED (M3, #3237). Two kinds. The Mac's ledger door,
+        // SIGNED, `ledger-too-large`: one ledger collection carried more than
+        // one write takes (50,000 rows), or one row was over 1,024,000 bytes.
+        // And the body cap, refused from the request's head before anything
+        // is read, so never signed (`too-large`), which anything on the
+        // Wi-Fi could also send. Either way the batch is halved and sent half
+        // after half. A single change still refused: only a SIGNED ledger
+        // refusal sets it aside (it can never land); an unsigned one holds it
+        // back from this send, kept here and said, while the rest goes, so a
+        // forged answer loses nothing and nothing real holds up the outbox.
+        // A strict send (a void) is one change: said, as before.
+        if http.statusCode == 413, !strict {
             let keys = Self.outboxKeys(outbox)
             if keys.count > 1, batch < Self.batchesCap {
                 let later = Set(keys[(keys.count / 2)...])
@@ -1275,9 +1334,13 @@ final class KhaytAPIClient: ObservableObject {
                 return sent + (rest ?? 0)
             }
             if keys.count == 1 {
-                try setAside([keys[0]: "ledger_too_large"], measured: &measured, in: book)
-                try book.markSynced(measured, keepingNotesOf: withholding)
-                await refreshPendingCount()
+                if signed, Self.isLedgerTooLarge(data) {
+                    try setAside([keys[0]: "ledger_too_large"], measured: &measured, in: book)
+                    try book.markSynced(measured, keepingNotesOf: held)
+                    await refreshPendingCount()
+                    return 0
+                }
+                tooBigHeld.insert(keys[0])
                 return 0
             }
         }
@@ -1321,6 +1384,18 @@ final class KhaytAPIClient: ObservableObject {
             await refreshPendingCount()
             throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
         }
+        // NOT THE MAC'S WORD (M3, Dev Hub Dec 10): a Mac that said, signed,
+        // that it signs every deltas answer (`signs-deltas`) answers a signed
+        // request signed. An unsigned or forged 2xx is then something else on
+        // the Wi-Fi, and believing it would mark changes delivered that never
+        // landed, then lose them at the next pull. Nothing is marked; the
+        // changes stay pending and go again, as after a network fault. A
+        // request that went with the PIN cannot be answered signed, and a Mac
+        // that never said so is read as before.
+        if macSignsDeltas, signing.device != nil, !signed {
+            await refreshPendingCount()
+            throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+        }
         let refused = Self.refusedByMac(data, strict: strict)
         guard refused == 0 else {
             macRefused = L10n.format("sync.mac_refused", refused)
@@ -1336,7 +1411,7 @@ final class KhaytAPIClient: ObservableObject {
         // never resent. Read by key, never from the counts: a refused NEW row
         // has no copy on the Mac to become the baseline, so left pending it
         // would go again, silently, at every send.
-        let doorRefused = Self.doorRefusedKeys(data, sent: BookReader.sentKeys(of: outbox))
+        let doorRefused = signed ? Self.doorRefusedKeys(data, sent: BookReader.sentKeys(of: outbox)) : [:]
         if !doorRefused.isEmpty { try setAside(doorRefused, measured: &measured, in: book) }
         // A record the Mac's newer copy outranked is skipped, even with
         // nothing dropped. Part of an edit (a job's completion: the job, its
@@ -1366,7 +1441,7 @@ final class KhaytAPIClient: ObservableObject {
         // all but the records the round or the pull already said (their fold
         // found the Mac's copy), which would be counted twice. Per record: a
         // loss said for one edit does not hide another's (#2933 follow-up).
-        if Self.staleOnMac(data) > 0 {
+        if Self.staleOnMac(data, listsTrusted: signed) > 0 {
             let before = notKeptCount
             let baselineSent = book.baseline() ?? [:]
             var round: CloudSync.Pushed?
@@ -1394,7 +1469,7 @@ final class KhaytAPIClient: ObservableObject {
         macRefused = nil
         // The Mac has it. Only now do the two agree — up to what was sent.
         // A change held back this round (`withholding`) keeps its note.
-        try book.markSynced(measured, keepingNotesOf: withholding)
+        try book.markSynced(measured, keepingNotesOf: held)
         await refreshPendingCount()
         return outbox.count
     }
@@ -1736,7 +1811,7 @@ final class KhaytAPIClient: ObservableObject {
     /// A reply that cannot be read counts as nothing refused, as before.
     /// Records the Mac skipped beyond those it dropped: its own copy was
     /// newer (`skipped` counts both, LanServer's delta reply).
-    nonisolated static func staleOnMac(_ reply: Data) -> Int {
+    nonisolated static func staleOnMac(_ reply: Data, listsTrusted: Bool = true) -> Int {
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return 0 }
         func count(_ key: String) -> Int {
             if case .number(let n)? = o[key], n.isFinite { return Self.count(n) }
@@ -1745,7 +1820,7 @@ final class KhaytAPIClient: ObservableObject {
         guard o["dropped"] != nil else { return 0 }   // an older Mac: `skipped` is already read as refused
         // A row the doors left out is counted in `skipped` too (M3), and set
         // aside by name (`doorRefusedKeys`): not a newer copy on the Mac.
-        return max(0, count("skipped") - count("dropped") - doorRefusals(reply).count)
+        return max(0, count("skipped") - count("dropped") - (listsTrusted ? doorRefusals(reply).count : 0))
     }
 
     /// A count from a reply, clamped first: `Int(1e300)` traps (#2914 D4).
@@ -2408,6 +2483,8 @@ final class KhaytAPIClient: ObservableObject {
         followUp?.task.cancel()
         dismissNotKept()
         forgetNotSaved()
+        UserDefaults.standard.removeObject(forKey: Self.signsDeltasKey)
+        askedSignsDeltas = nil
         otherShopEdits = false
         otherShopMayConfirm = false
         otherShopName = ""
@@ -4288,17 +4365,17 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func request(path: String, method: String, body: Data?, requiresPin: Bool,
                          contentType: String = "application/json",
-                         headers: [String: String] = [:]) async throws -> (Data, URLResponse) {
+                         headers: [String: String] = [:], signing: Signing? = nil) async throws -> (Data, URLResponse) {
         guard headers[Self.idempotencyHeader] != nil else {
             return try await requestOnce(path: path, method: method, body: body, requiresPin: requiresPin,
-                                         contentType: contentType, headers: headers)
+                                         contentType: contentType, headers: headers, signing: signing)
         }
         // A keyed create the server is still working on answers 409 with
         // Retry-After: the same request, a moment later, gets its answer.
         var waits = 0
         while true {
             let answer = try await requestOnce(path: path, method: method, body: body, requiresPin: requiresPin,
-                                               contentType: contentType, headers: headers)
+                                               contentType: contentType, headers: headers, signing: signing)
             guard let wait = Self.inFlightWait(answer.1), waits < Self.inFlightTries else { return answer }
             waits += 1
             try await Task.sleep(for: .seconds(wait))
@@ -4318,8 +4395,22 @@ final class KhaytAPIClient: ObservableObject {
         return min(5, max(0.2, seconds))
     }
 
+    /// What a request was signed with, filled in by `request`: the device key
+    /// and the nonce, so its answer's `x-khayt-reply-mac` can be checked.
+    /// Both nil for a request that went with the PIN or unsigned.
+    final class Signing: @unchecked Sendable {
+        var device: DeviceKey.Credential?
+        var nonce: String?
+        /// Whether `data` is the Mac's signed answer to THIS request (`DeviceKey.verifiesReply`).
+        func verifies(_ http: HTTPURLResponse, _ data: Data) -> Bool {
+            guard let device, let nonce else { return false }
+            return DeviceKey.verifiesReply(device, nonce: nonce, status: http.statusCode, body: data,
+                                           replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac"))
+        }
+    }
+
     private func requestOnce(path: String, method: String, body: Data?, requiresPin: Bool,
-                             contentType: String, headers: [String: String]) async throws -> (Data, URLResponse) {
+                             contentType: String, headers: [String: String], signing: Signing? = nil) async throws -> (Data, URLResponse) {
         let url = try makeURL(path: path)
         guard requiresPin else { return try await send(url, method: method, body: body, auth: .none, contentType: contentType, headers: headers) }
         // Moved by hand to an address not proved yet: no request that needs
@@ -4331,6 +4422,8 @@ final class KhaytAPIClient: ObservableObject {
 
         // This request's nonce, kept: a signed refusal (#2643) is signed over it.
         let nonce = MacIdentity.nonce()
+        signing?.device = device
+        signing?.nonce = nonce
         let (data, response) = try await send(url, method: method, body: body, auth: .device(device),
                                               contentType: contentType, headers: headers, nonce: nonce)
         let status = (response as? HTTPURLResponse)?.statusCode
@@ -5013,7 +5106,44 @@ extension KhaytAPIClient {
               DeviceKey.verifiesReply(credential, nonce: nonce, status: 200, body: data,
                                       replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac")),
               case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        // Verified: the Mac's own word on whether it signs its deltas answers.
+        noteSignsDeltas(PhoneNetworkSwitch.can(.object(o)).contains(Self.signsDeltasCapability))
         return o
+    }
+
+    // MARK: - Signed deltas answers (M3, #3237)
+
+    /// In the signed `can` of `/api/devices/self` when the Mac signs every
+    /// `/api/store/deltas` answer to a key-paired phone (docs/LAN_API.md).
+    nonisolated static let signsDeltasCapability = "signs-deltas"
+    /// The Mac identity that said so, verified. Sticky: only a VERIFIED answer
+    /// without the capability clears it, so an answer stripped or forged on
+    /// the way can never turn the check below off again.
+    nonisolated static let signsDeltasKey = "khayt.macSignsDeltas"
+
+    /// Whether the paired Mac signs its deltas answers: then an unsigned one
+    /// is not the Mac's, and marks nothing delivered.
+    var macSignsDeltas: Bool {
+        let key = settings.macIdentityKey
+        return !key.isEmpty && UserDefaults.standard.string(forKey: Self.signsDeltasKey) == key
+    }
+
+    private func noteSignsDeltas(_ signs: Bool) {
+        let key = settings.macIdentityKey
+        guard !key.isEmpty else { return }
+        if signs { UserDefaults.standard.set(key, forKey: Self.signsDeltasKey) }
+        else if UserDefaults.standard.string(forKey: Self.signsDeltasKey) == key {
+            UserDefaults.standard.removeObject(forKey: Self.signsDeltasKey)
+        }
+    }
+
+    /// Before a send: once per launch per Mac, a key-paired phone asks the
+    /// signed `/api/devices/self`, which records `signs-deltas`.
+    private func learnSignsDeltas() async {
+        guard !settings.isSampleShop, let device = usableDevice, !macSignsDeltas,
+              askedSignsDeltas != settings.macIdentityKey else { return }
+        askedSignsDeltas = settings.macIdentityKey
+        _ = await deviceSelfAnswer(device)
     }
 
     // MARK: - The shop's "Make no internet calls", from the owner's phone (1B)
