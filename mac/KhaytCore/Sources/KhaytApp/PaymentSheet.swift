@@ -90,7 +90,7 @@ struct PaymentSheet: View {
                                            live: !job.voided && !job.credited,
                                            planFloor: PaymentSheetPreflight.planFloor(
                                                base: job.instalmentBase, rowCount: job.instalments.count,
-                                               recordedRows: job.instalments.filter { $0.paid && $0.recorded && !$0.covered }.map(\.amount),
+                                               recordedRows: job.instalments.filter { $0.paid && $0.recorded && !$0.covered }.map(\.held),
                                                digits: digits))
     }
     /// Save waits: over, below the kept money, or a take-back from paid not yet confirmed.

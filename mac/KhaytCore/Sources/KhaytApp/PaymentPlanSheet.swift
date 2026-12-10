@@ -155,7 +155,8 @@ struct PaymentPlanSheet: View {
                 }
                 Spacer()
                 if locked {
-                    Text(money(row.amount)).monospacedDigit().environment(\.layoutDirection, .leftToRight)
+                    // What the paid row HOLDS (`rowTaken`, #3236): 400 for a 500 row collected short.
+                    Text(money(PaymentPlanRules.rowTaken(rowRecord(row)))).monospacedDigit().environment(\.layoutDirection, .leftToRight)
                 } else {
                     if !covered {
                         Button(shop.words.callIt("ppd.record") + "\u{2026}") {

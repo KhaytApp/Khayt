@@ -505,8 +505,13 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         /// held (`covered`): such rows raise the plan's floor (lib recordPayment `plan_recorded`, #3206).
         var recorded: Bool = false
         var covered: Bool = false
+        /// What a paid row holds (`taken`, #3236): short of `amount` when the row was collected
+        /// short (a carry, a credit note). Nil on a row from before it, which holds its amount.
+        var taken: Double? = nil
+        /// lib `rowTaken`: `taken`, else the amount. Every sum of what the rows received reads this.
+        var held: Double { taken ?? amount }
 
-        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt, recorded, covered }
+        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt, recorded, covered, taken }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -519,6 +524,11 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             // `=== true` / `!== true`, as lib reads them: a non-boolean is neither.
             recorded = (try? c.decodeIfPresent(Bool.self, forKey: .recorded)) == true
             covered = (try? c.decodeIfPresent(Bool.self, forKey: .covered)) == true
+            // lib hasTaken: present, not null or "", and Number() of it a figure at or above 0.
+            if let v = try? c.decodeIfPresent(JSONValue.self, forKey: .taken), v != .null, v != .string("") {
+                let n = JSSemantics.number(v)
+                if n.isFinite, n >= 0 { taken = n }
+            }
         }
 
         init(id: String, amount: Double, dueDate: String, note: String = "",

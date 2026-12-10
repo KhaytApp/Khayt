@@ -253,9 +253,13 @@ extension Shop {
             let c = try await self.planContext(order, root, engine)
             let plan = try self.planForRow(rows, c)
             let total: Double
+            let taken: Double
             switch PaymentPlanRules.rowPayment(plan, rowId: rowId, owedNow: c.owedNow) {
             case .refused(let code): throw MoveRefused(sentence: self.planRefusal(code, currency: c.currency))
-            case .pay(_, let t): total = t
+            case .pay(let pay, let t):
+                total = t
+                // What the row holds once paid: this payment and the outside money it absorbed (#3236).
+                taken = PaymentPlanRules.taken(plan, rowId: rowId, pay: pay)
             }
             // As lib's recordRowPayment calls it: no cap refusal of its own (the
             // row's figure is already capped at what is owed).
@@ -263,7 +267,7 @@ extension Shop {
                                                             paidAt: paidAt, refuseOverCap: false,
                                                             engine: engine, root: root)
             guard case .object(var after) = done.order else { throw MoveRefused(sentence: self.words.callIt("mac.move_gone")) }
-            PaymentPlanRules.stamp(&after, rowId: rowId, method: method, paidAt: paidAt)
+            PaymentPlanRules.stamp(&after, rowId: rowId, method: method, paidAt: paidAt, taken: taken)
             outward = out
             return OneOrderEdit(order: .object(after))
         }
