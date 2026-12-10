@@ -26,18 +26,17 @@ struct PlanRowTakenVectorTests {
 
     static var cases: [[String: JSONValue]] { V.arr(root["cases"]).map { V.obj($0) } }
 
-    /// Cases at a currency's own places (KWD's three), which need the Swift
-    /// places port (digitsFor in owedNow, allocate and the stamps). Held back
-    /// by name, never silently: the places port empties this set and turns
-    /// them on. `theHeldBackCasesAreExactlyTheOnesAtOtherPlaces` keeps it honest.
-    static let heldForPlacesPort: Set<String> = ["kwd_short_take_at_three_places", "kwd_cover_at_three_places"]
+    /// Every case runs, the ones at a currency's own places too: the places
+    /// port (#3227) emptied what was held back for it.
+    static let heldForPlacesPort: Set<String> = []
 
-    @Test func theHeldBackCasesAreExactlyTheOnesAtOtherPlaces() {
+    @Test func theCasesAtOtherPlacesRunToo() {
         let notTwo = Set(Self.cases.filter { c in
             let cur = V.str(V.obj(c["settings"])["currency"]) ?? "SAR"
             return !["SAR", "USD", "EUR", "AED", "GBP"].contains(cur)
         }.compactMap { V.str($0["name"]) })
-        #expect(notTwo == Self.heldForPlacesPort, "held back: \(Self.heldForPlacesPort), not at 2 places: \(notTwo)")
+        #expect(notTwo == ["kwd_short_take_at_three_places", "kwd_cover_at_three_places"])
+        #expect(Self.heldForPlacesPort.isEmpty)
     }
 
     @Test func theVectorsAreThere() {
@@ -56,10 +55,11 @@ struct PlanRowTakenVectorTests {
             guard let at = book.firstIndex(where: { V.obj($0)["id"] == .string("N") }) else {
                 Issue.record("\(name): no job N"); continue
             }
+            let places = { (n: [String: JSONValue]) in R.digitsFor(n, settings: settings, clients: []) }
             func owed(_ n: [String: JSONValue]) async throws -> Double {
                 book[at] = .object(n)
-                let cash = try await engine.cashDue(order: .object(n), settings: settings, orders: book, clients: []).cash
-                return R.owedNow(cash: cash, order: n)
+                let due = try await engine.cashDue(order: .object(n), settings: settings, orders: book, clients: [])
+                return R.owedNow(cash: due.cashRaw ?? due.cash, order: n, places: places(n))
             }
             /// The payment sheet's save, as lib's recordPayment with ctx: the job after, or the refusal.
             func record(_ n: [String: JSONValue], total: Double) async throws -> ([String: JSONValue]?, String?) {
@@ -80,19 +80,19 @@ struct PlanRowTakenVectorTests {
                 case "collect":
                     let row = op["row"] ?? .null
                     let owedNow = try await owed(n)
-                    switch R.rowPayment(n, rowId: row, owedNow: owedNow) {
+                    switch R.rowPayment(n, rowId: row, owedNow: owedNow, places: places(n)) {
                     case .refused(let r): ok = false; reason = r
                     case .pay(let pay, let total):
-                        let taken = R.taken(n, rowId: row, pay: pay)
+                        let taken = R.taken(n, rowId: row, pay: pay, places: places(n))
                         let (after, refused) = try await record(n, total: total)
                         if let after {
                             n = after
-                            R.stamp(&n, rowId: row, method: "cash", paidAt: today, taken: taken)
+                            R.stamp(&n, rowId: row, method: "cash", paidAt: today, taken: taken, places: places(n))
                             paid = pay
                         } else { ok = false; reason = refused }
                     }
                 case "cover":
-                    if let r = R.cover(&n, rowId: op["row"] ?? .null, today: today) { ok = false; reason = r }
+                    if let r = R.cover(&n, rowId: op["row"] ?? .null, today: today, places: places(n)) { ok = false; reason = r }
                 case "sheet":
                     let (after, refused) = try await record(n, total: V.num(op["amount"]) ?? 0)
                     if let after { n = after } else { ok = false; reason = refused }
@@ -109,7 +109,7 @@ struct PlanRowTakenVectorTests {
                 #expect(abs(JSSemantics.number(n["paidAmount"]) - (V.num(want["paidAmount"]) ?? -1)) < 0.0005, "\(step): paidAmount")
                 let owesNow = try await owed(n)
                 #expect(abs(owesNow - (V.num(want["owes"]) ?? -1)) < 0.0005, "\(step): owes \(owesNow)")
-                #expect(abs(R.allocate(n).unallocated - (V.num(want["unallocated"]) ?? -1)) < 0.0005, "\(step): unallocated")
+                #expect(abs(R.allocate(n, places: places(n)).unallocated - (V.num(want["unallocated"]) ?? -1)) < 0.0005, "\(step): unallocated")
                 let rows: [JSONValue] = R.rows(n).map { V.obj($0) }.map { r in
                     let isPaid = JSSemantics.truthy(r["paid"])
                     return .object(["id": r["id"] ?? .null, "paid": .bool(isPaid),
@@ -119,7 +119,7 @@ struct PlanRowTakenVectorTests {
                 checked += 1
             }
         }
-        #expect(checked >= 17)
+        #expect(checked == 25)
     }
 
     /// A row from before `taken` reads its amount, exactly as before; a stamped

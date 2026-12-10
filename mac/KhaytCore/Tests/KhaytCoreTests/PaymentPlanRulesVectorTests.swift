@@ -29,6 +29,8 @@ struct PaymentPlanRulesVectorTests {
     static func str(_ v: JSONValue?) -> String? { if case .string(let s)? = v { return s }; return nil }
     static func arr(_ v: JSONValue?) -> [JSONValue] { if case .array(let a)? = v { return a }; return [] }
     static func obj(_ v: JSONValue?) -> [String: JSONValue] { if case .object(let o)? = v { return o }; return [:] }
+    /// lib's `digitsFor(order, ctx)` for these vectors (no shop settings: the job's own currency, else 2).
+    static func places(_ o: [String: JSONValue]) -> Int { R.digitsFor(o, settings: [:], clients: []) }
     /// JSON has no `undefined`: absent and null are the same answer.
     static func same(_ a: JSONValue?, _ b: JSONValue?) -> Bool { (a ?? .null) == (b ?? .null) }
 
@@ -41,7 +43,7 @@ struct PaymentPlanRulesVectorTests {
         for v in Self.vectors {
             var o = Self.obj(v["order"])
             o["instalments"] = .array(Self.arr(v["rows"]))
-            let got = R.allocate(o)
+            let got = R.allocate(o, places: Self.places(o))
             let want = Self.obj(v["allocate"])
             let name = Self.str(v["name"]) ?? "?"
             #expect(got.unallocated == Self.num(want["unallocated"]), "\(name): unallocated")
@@ -60,7 +62,7 @@ struct PaymentPlanRulesVectorTests {
             let name = Self.str(v["name"]) ?? "?"
             let owed = Self.num(v["owedNow"]) ?? -1
             var o = Self.obj(v["order"])
-            let got = R.apply(&o, rows: Self.arr(v["rows"]), owedNow: owed)
+            let got = R.apply(&o, rows: Self.arr(v["rows"]), owedNow: owed, places: Self.places(o))
             let want = Self.obj(v["apply"])
             #expect(.bool(got.ok) == want["ok"], "\(name): ok")
             #expect(Self.same(got.reason.map(JSONValue.string), want["reason"]), "\(name): reason \(got.reason ?? "nil")")
@@ -68,7 +70,8 @@ struct PaymentPlanRulesVectorTests {
             if got.ok { #expect(.bool(got.changed) == want["changed"], "\(name): changed") }
             #expect(Self.same(o["instalments"], want["instalments"]), "\(name): instalments")
             #expect(Self.same(o["instalmentBase"], want["instalmentBase"]), "\(name): base")
-            let trimmed = R.trim(Self.obj(v["order"]), rows: Self.arr(v["rows"]), owedNow: owed)
+            let trimmed = R.trim(Self.obj(v["order"]), rows: Self.arr(v["rows"]), owedNow: owed,
+                                 places: Self.places(Self.obj(v["order"])))
             #expect(trimmed == Self.arr(v["trim"]), "\(name): trim")
         }
     }
@@ -103,7 +106,7 @@ struct PaymentPlanRulesVectorTests {
             let id = p["id"] ?? .null
             let cover = obj(p["cover"])
             var c = order
-            let refused = R.cover(&c, rowId: id, today: today)
+            let refused = R.cover(&c, rowId: id, today: today, places: places(order))
             #expect(same(refused.map(JSONValue.string), cover["reason"]), "\(name) \(key) \(id): cover")
             if refused == nil {
                 let row = arr(c["instalments"]).first { obj($0)["id"] == id }
@@ -111,7 +114,7 @@ struct PaymentPlanRulesVectorTests {
             }
 
             let record = obj(p["record"])
-            let got = R.rowPayment(order, rowId: id, owedNow: owed)
+            let got = R.rowPayment(order, rowId: id, owedNow: owed, places: places(order))
             if record["ok"] == .bool(true) {
                 guard case .pay(let pay, let total) = got else {
                     Issue.record("\(name) \(key) \(id): refused \(got), the rule recorded")
@@ -124,7 +127,8 @@ struct PaymentPlanRulesVectorTests {
                 var after = order
                 after["paidAmount"] = .number(total)
                 after["paidAt"] = record["orderPaidAt"] ?? .null
-                R.stamp(&after, rowId: id, method: "mada", paidAt: today, taken: R.taken(order, rowId: id, pay: pay))
+                R.stamp(&after, rowId: id, method: "mada", paidAt: today,
+                        taken: R.taken(order, rowId: id, pay: pay, places: places(order)), places: places(order))
                 let row = arr(after["instalments"]).first { obj($0)["id"] == id }
                 #expect(row == record["row"], "\(name) \(key) \(id): stamped row")
             } else if record["stage"] == .string("prep") {
@@ -140,7 +144,7 @@ struct PaymentPlanRulesVectorTests {
         for m in Self.arr(Self.root["monthly"]).map({ Self.obj($0) }) {
             let got = R.monthly(owed: Self.num(m["owed"]) ?? 0, today: Self.str(m["today"]) ?? "",
                                 installments: Int(Self.num(m["installments"]) ?? 3),
-                                intervalDays: Int(Self.num(m["intervalDays"]) ?? 30))
+                                intervalDays: Int(Self.num(m["intervalDays"]) ?? 30), digits: 2)
             let want = Self.arr(m["schedule"]).map { Self.obj($0) }
                 .map { R.Scheduled(dueDate: Self.str($0["dueDate"]) ?? "", amount: Self.num($0["amount"]) ?? -1) }
             #expect(got == want, "\(String(describing: m["today"])) \(String(describing: m["owed"]))")

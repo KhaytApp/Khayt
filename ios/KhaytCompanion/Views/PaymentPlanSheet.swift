@@ -229,7 +229,7 @@ struct PaymentPlanSheet: View {
     /// the plan's paid rows, as the desktop names it.
     private var baseQuestion: String {
         let paidRows = rows.filter(\.paid).reduce(0) { $0 + $1.amount }
-        let base = PaymentPlanRules.round2(max(0, (sheet?.paidAmount ?? 0) - paidRows))
+        let base = PaymentPlanRules.roundAt(max(0, (sheet?.paidAmount ?? 0) - paidRows), sheet?.places ?? 2)
         return Self.fill("ppd.no_base_q", ["amount": money(base)])
     }
 
