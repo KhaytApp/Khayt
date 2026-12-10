@@ -132,18 +132,36 @@ public enum PaymentPlanRules {
 
     // MARK: - What a paid row holds (#3233 review)
 
-    /// `hasTaken`: the row stamps what it holds (`taken`), a number at or above 0.
+    /// `hasTaken`: the row stamps what it holds (`taken`): a finite NUMBER at or
+    /// above 0, or a plain decimal string an older book may hold
+    /// (`/^\s*\d+(?:\.\d+)?\s*$/`). Anything else (" ", [], true, an object,
+    /// a negative, "4e2") is no stamp (#3242, from #3236 review LOW).
     static func hasTaken(_ r: Record) -> Bool {
-        guard let t = r["taken"], t != .null, t != .string("") else { return false }
-        let n = JSSemantics.number(t)
-        return n.isFinite && n >= 0
+        switch r["taken"] {
+        case .number(let n)?: return n.isFinite && n >= 0
+        case .string(let s)?: return isTakenText(s)
+        default: return false
+        }
+    }
+
+    /// The JS `TAKEN_TEXT` test: JavaScript's `\s` around ASCII digits, with
+    /// an optional `.` and more ASCII digits (JS `\d` is ASCII only).
+    static func isTakenText(_ s: String) -> Bool {
+        let core = Array(s.trimmingCharacters(in: JSSemantics.jsWhitespace).unicodeScalars)
+        func digits(_ part: ArraySlice<Unicode.Scalar>) -> Bool {
+            !part.isEmpty && part.allSatisfy { ("0"..."9").contains($0) }
+        }
+        guard let dot = core.firstIndex(of: ".") else { return digits(core[...]) }
+        return digits(core[..<dot]) && digits(core[(dot + 1)...])
     }
 
     /// `rowTaken`: what a paid row holds: `taken`, or its amount for a row
     /// from before (every row recorded before it reads exactly as it did).
     /// Every sum of what the rows received reads this, never `amount`.
+    /// A stamp is never more than the row's own figure: one above it is capped.
     public static func rowTaken(_ r: Record) -> Double {
-        hasTaken(r) ? JSSemantics.number(r["taken"]) : num(r["amount"])
+        let amount = num(r["amount"])
+        return hasTaken(r) ? min(JSSemantics.number(r["taken"]), max(0, amount)) : amount
     }
 
     /// What `recordRowPayment` stamps as `taken`: its payment plus the money

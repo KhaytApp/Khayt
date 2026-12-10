@@ -39,6 +39,28 @@ struct PlanRowTakenVectorTests {
         #expect(Self.heldForPlacesPort.isEmpty)
     }
 
+    /// `rowTaken` over odd stamps (#3242): only a finite, non-negative number or
+    /// a plain decimal string is a stamp, capped at the row's own figure.
+    @Test func rowTakenMatchesLibOverOddStamps() {
+        let rows = V.arr(Self.root["rowTaken"]).map { V.obj($0) }
+        #expect(rows.count == 21)
+        for v in rows {
+            let row = V.obj(v["row"])
+            let got = (R.rowTaken(row) * 1000).rounded() / 1000
+            #expect(.number(got) == v["out"], "rowTaken(\(row))")
+        }
+    }
+
+    @Test func theEdgesTheDesktopNamed() {
+        #expect(R.rowTaken(["amount": .number(0), "taken": .number(10)]) == 0)
+        #expect(R.rowTaken(["amount": .number(500), "taken": .string("4e2")]) == 500)
+        #expect(R.rowTaken(["amount": .number(6.125), "taken": .number(6.1255)]) == 6.125)
+        #expect(R.rowTaken(["amount": .number(500), "taken": .string("\u{FEFF} 400.5\n")]) == 400.5)
+        #expect(R.rowTaken(["amount": .number(500), "taken": .string("٤٠٠")]) == 500, "JS \\d is ASCII only")
+        #expect(R.rowTaken(["amount": .number(500), "taken": .number(.infinity)]) == 500)
+        #expect(R.rowTaken(["amount": .number(500), "taken": .string("4.")]) == 500)
+    }
+
     @Test func theVectorsAreThere() {
         #expect(Self.cases.count >= 7)
         #expect(Self.cases.contains { V.str($0["name"]) == "p1_short_then_price_up" })
