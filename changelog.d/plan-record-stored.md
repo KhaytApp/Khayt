@@ -1,0 +1,1 @@
+- Payment plans: Record payment and Covered now work on the plan as saved when you have not changed it. Before, money carried in from a voided invoice (or a credit note) after the plan was made could stop you collecting what the customer still owed, with "the plan is more than what is owed".
