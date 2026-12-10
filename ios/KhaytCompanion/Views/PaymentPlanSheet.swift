@@ -68,7 +68,8 @@ struct PaymentPlanSheet: View {
                 }
             }
             .sheet(item: $recording) { row in
-                PlanRowRecorder(row: row, part: sheet?.state(of: row)?.part ?? 0, currency: sheet?.currency) { method, day in
+                PlanRowRecorder(row: row, part: sheet?.state(of: row)?.part ?? 0, owedNow: sheet?.view.owedNow,
+                                places: sheet?.places ?? 2, currency: sheet?.currency) { method, day in
                     await record(row, method: method, paidAt: day)
                 }
             }
@@ -104,7 +105,8 @@ struct PaymentPlanSheet: View {
         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
             rowCard(row, index: index, s)
         }
-        if s.view.unallocated > 0.005 {
+        // Half the job's smallest unit (#3239 review): 0.003 dinar recorded outside the plan is said.
+        if s.view.unallocated >= PaymentPlanRules.halfUnit(s.places) {
             Text(Self.fill("ppd.outside", ["amount": money(s.view.unallocated)]))
                 .font(.khayt(12.5, relativeTo: .caption)).foregroundStyle(KhaytDesign.note)
         }
@@ -229,7 +231,7 @@ struct PaymentPlanSheet: View {
     /// the plan's paid rows, as the desktop names it.
     private var baseQuestion: String {
         let paidRows = rows.filter(\.paid).reduce(0) { $0 + $1.amount }
-        let base = PaymentPlanRules.round2(max(0, (sheet?.paidAmount ?? 0) - paidRows))
+        let base = PaymentPlanRules.roundAt(max(0, (sheet?.paidAmount ?? 0) - paidRows), sheet?.places ?? 2)
         return Self.fill("ppd.no_base_q", ["amount": money(base)])
     }
 
@@ -365,11 +367,22 @@ private struct PlanRowRecorder: View {
     @Environment(\.dismiss) private var dismiss
     let row: PlanRow
     let part: Double
+    /// What the job can still take: the row records no more than this (`rowPayment`), so the title
+    /// says what will be taken, not the row's figure (#3239 review: plan-chase p1 said 500, took 400).
+    var owedNow: Double? = nil
+    var places = 2
     let currency: String?
     let record: (String, String) async -> Bool
     @State private var method = "cash"
     @State private var day = Date()
     @State private var busy = false
+
+    /// `rowPayment`'s figure: what is left of the row, never more than the job still owes.
+    private var takes: Double {
+        let left = PaymentPlanRules.roundAt(max(0, row.amount - part), places)
+        guard let owedNow else { return left }
+        return PaymentPlanRules.roundAt(min(left, owedNow), places)
+    }
 
     var body: some View {
         NavigationStack {
@@ -401,7 +414,7 @@ private struct PlanRowRecorder: View {
             }
             .editsShop()
             .background(KhaytDesign.ground.ignoresSafeArea())
-            .navigationTitle(PaymentPlanSheet.fill("ppd.record_title", ["amount": Money.text(max(0, row.amount - part), currency)]))
+            .navigationTitle(PaymentPlanSheet.fill("ppd.record_title", ["amount": Money.text(takes, currency)]))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }
