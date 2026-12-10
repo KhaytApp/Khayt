@@ -153,12 +153,17 @@ final class InvoiceReversalTests: XCTestCase {
     }
 
     func testOnlyACreditInFullOwesThePaymentBack() async throws {
+        // A part credit on a job paid in full takes the bill BELOW what was paid: the 20 above it is owed
+        // back at once (money fuzz r2, #3191, lib/order-payment.js keepAboveBill): paid 100, 20 kept.
         try await writer.issueCreditNote(orderId: "P-1", amount: 20, reason: "", engine: engine, nothingLeft: "nothing")
         XCTAssertNil(try job("P-1")["paidAtVoid"], "a part credit is not a void")
+        XCTAssertEqual(try job("P-1")["paidAmount"], .number(100), "paid lowered to the bill")
         var back = try await owedBack("P-1")
-        XCTAssertEqual(back, 0, accuracy: 0.001)
+        XCTAssertEqual(back, 20, accuracy: 0.001, "the 20 above the bill is owed back")
+        // Credited in full: it reads as voided; what stayed paid (100) is held as paid before the void,
+        // and with the 20 already kept the whole 120 is owed back, once.
         try await writer.issueCreditNote(orderId: "P-1", amount: 100, reason: "", engine: engine, nothingLeft: "nothing")
-        XCTAssertEqual(try job("P-1")["paidAtVoid"], .number(120), "credited in full reads as voided")
+        XCTAssertEqual(try job("P-1")["paidAtVoid"], .number(100), "credited in full reads as voided")
         back = try await owedBack("P-1")
         XCTAssertEqual(back, 120, accuracy: 0.001)
     }
