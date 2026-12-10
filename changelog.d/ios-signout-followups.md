@@ -1,0 +1,1 @@
+- iPhone: a job photo still loading when you sign out of Khayt Cloud is no longer shown, and a file Sign out couldn't delete is deleted at the next launch.

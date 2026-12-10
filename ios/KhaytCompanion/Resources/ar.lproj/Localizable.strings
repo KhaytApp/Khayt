@@ -2116,6 +2116,8 @@
 
 /* A change over the Mac's 1 MB body cap (security review, Dec 9). */
 "sync.too_big" = "أحد التغييرات أكبر من أن يُرسل إلى الماك دفعة واحدة (أكثر من 1 ميغابايت). يبقى على هذا الهاتف؛ صغّره أو أجرِه على الماك.";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "نفّذ هذا على الماك: دفعت بطاقة هدية جزءًا منه.";
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "كاميرا %@";
 "camera.live.hint" = "تفتحها بحجم أكبر، مباشرة";

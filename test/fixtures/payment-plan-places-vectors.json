@@ -1,0 +1,662 @@
+{
+ "_about": "scripts/write-payment-plan-places-vectors.js: payment plans at the job currency's places, half-unit tolerances and toMinor rounding (#3192 review, #3227). ctx for every job op is { settings: { currency: \"SAR\" }, today, orders: [], clients: [] }; a job's own `currency` gives its places. Kept apart from payment-plan-vectors.json until the Swift rule rounds at the job's places.",
+ "today": "2026-12-09",
+ "cases": [
+  {
+   "name": "monthly_kwd_three_places",
+   "op": "monthly",
+   "input": {
+    "owed": 100.125,
+    "today": "2026-12-09",
+    "digits": 3
+   },
+   "amounts": [
+    33.375,
+    33.375,
+    33.375
+   ]
+  },
+  {
+   "name": "monthly_jpy_no_places",
+   "op": "monthly",
+   "input": {
+    "owed": 1000,
+    "today": "2026-12-09",
+    "digits": 0
+   },
+   "amounts": [
+    333,
+    333,
+    334
+   ]
+  },
+  {
+   "name": "monthly_never_more_rows_than_units",
+   "op": "monthly",
+   "input": {
+    "owed": 2,
+    "today": "2026-12-09",
+    "installments": 3,
+    "digits": 0
+   },
+   "amounts": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "monthly_two_fils",
+   "op": "monthly",
+   "input": {
+    "owed": 0.002,
+    "today": "2026-12-09",
+    "digits": 3
+   },
+   "amounts": [
+    0.001,
+    0.001
+   ]
+  },
+  {
+   "name": "monthly_two_halalas_no_zero_row",
+   "op": "monthly",
+   "input": {
+    "owed": 0.02,
+    "today": "2026-03-15"
+   },
+   "amounts": [
+    0.01,
+    0.01
+   ]
+  },
+  {
+   "name": "round_like_toMinor_1_005_sar",
+   "op": "round",
+   "input": {
+    "n": 1.005,
+    "digits": 2,
+    "code": "SAR"
+   },
+   "roundAt": 1,
+   "toMinor": 1
+  },
+  {
+   "name": "round_like_toMinor_0_29_sar",
+   "op": "round",
+   "input": {
+    "n": 0.29,
+    "digits": 2,
+    "code": "SAR"
+   },
+   "roundAt": 0.29,
+   "toMinor": 0.29
+  },
+  {
+   "name": "round_like_toMinor_negative_half",
+   "op": "round",
+   "input": {
+    "n": -2.5,
+    "digits": 0,
+    "code": "JPY"
+   },
+   "roundAt": -3,
+   "toMinor": -3
+  },
+  {
+   "name": "round_like_toMinor_kwd",
+   "op": "round",
+   "input": {
+    "n": 33.3755,
+    "digits": 3,
+    "code": "KWD"
+   },
+   "roundAt": 33.376,
+   "toMinor": 33.376
+  },
+  {
+   "name": "kwd_plan_saves_exactly",
+   "op": "apply",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 100.125,
+    "paidAmount": 0,
+    "currency": "KWD"
+   },
+   "rows": [
+    {
+     "id": "k1",
+     "amount": 33.375,
+     "dueDate": "2026-12-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k2",
+     "amount": 33.375,
+     "dueDate": "2027-01-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k3",
+     "amount": 33.375,
+     "dueDate": "2027-02-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "result": {
+    "ok": true,
+    "reason": null,
+    "over": null,
+    "instalments": [
+     33.375,
+     33.375,
+     33.375
+    ]
+   }
+  },
+  {
+   "name": "jpy_plan_saves_exactly",
+   "op": "apply",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 1000,
+    "paidAmount": 0,
+    "currency": "JPY"
+   },
+   "rows": [
+    {
+     "id": "y1",
+     "amount": 333,
+     "dueDate": "2026-12-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "y2",
+     "amount": 333,
+     "dueDate": "2027-01-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "y3",
+     "amount": 334,
+     "dueDate": "2027-02-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "result": {
+    "ok": true,
+    "reason": null,
+    "over": null,
+    "instalments": [
+     333,
+     333,
+     334
+    ]
+   }
+  },
+  {
+   "name": "kwd_two_place_plan_is_over_owed",
+   "op": "apply",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 100.125,
+    "paidAmount": 0,
+    "currency": "KWD"
+   },
+   "rows": [
+    {
+     "id": "k1",
+     "amount": 33.38,
+     "dueDate": "2026-12-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k2",
+     "amount": 33.38,
+     "dueDate": "2027-01-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k3",
+     "amount": 33.37,
+     "dueDate": "2027-02-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "result": {
+    "ok": false,
+    "reason": "over_owed",
+    "over": 0.005,
+    "instalments": null
+   }
+  },
+  {
+   "name": "kwd_two_place_plan_trims_to_owed",
+   "op": "trim",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 100.125,
+    "paidAmount": 0,
+    "currency": "KWD"
+   },
+   "rows": [
+    {
+     "id": "k1",
+     "amount": 33.38,
+     "dueDate": "2026-12-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k2",
+     "amount": 33.38,
+     "dueDate": "2027-01-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "k3",
+     "amount": 33.37,
+     "dueDate": "2027-02-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "result": [
+    33.375,
+    33.38,
+    33.37
+   ],
+   "thenApply": {
+    "ok": true,
+    "reason": null
+   }
+  },
+  {
+   "name": "kwd_outside_payment_three_fils_short_is_not_cover",
+   "op": "allocate",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 99.999,
+    "paidAmount": 33.33,
+    "currency": "KWD",
+    "instalmentBase": 0,
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 33.333,
+      "dueDate": "2026-12-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k2",
+      "amount": 33.333,
+      "dueDate": "2027-01-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k3",
+      "amount": 33.333,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "result": [
+    {
+     "id": "k1",
+     "state": "open",
+     "part": 33.33
+    },
+    {
+     "id": "k2",
+     "state": "open",
+     "part": 0
+    },
+    {
+     "id": "k3",
+     "state": "open",
+     "part": 0
+    }
+   ]
+  },
+  {
+   "name": "kwd_outside_payment_three_fils_short_row_still_due",
+   "op": "due",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 99.999,
+    "paidAmount": 33.33,
+    "currency": "KWD",
+    "instalmentBase": 0,
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 33.333,
+      "dueDate": "2026-12-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k2",
+      "amount": 33.333,
+      "dueDate": "2027-01-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k3",
+      "amount": 33.333,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "result": [
+    "k1"
+   ]
+  },
+  {
+   "name": "kwd_four_fils_not_covered_without_money",
+   "op": "allocate",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 0.004,
+    "paidAmount": 0,
+    "currency": "KWD",
+    "instalmentBase": 0,
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 0.004,
+      "dueDate": "2026-12-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "result": [
+    {
+     "id": "k1",
+     "state": "open",
+     "part": 0
+    }
+   ]
+  },
+  {
+   "name": "kwd_four_fils_collected",
+   "op": "record",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 0.004,
+    "paidAmount": 0,
+    "currency": "KWD",
+    "instalmentBase": 0,
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 0.004,
+      "dueDate": "2026-12-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "rowId": "k1",
+   "result": {
+    "ok": true,
+    "reason": null,
+    "paid": 0.004,
+    "paidAmountAfter": 0.004
+   }
+  },
+  {
+   "name": "kwd_four_fil_rows_chased_and_collected",
+   "op": "record",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 0.012,
+    "paidAmount": 0,
+    "currency": "KWD",
+    "instalmentBase": 0,
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 0.004,
+      "dueDate": "2026-12-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k2",
+      "amount": 0.004,
+      "dueDate": "2027-01-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k3",
+      "amount": 0.004,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "rowId": "k1",
+   "result": {
+    "ok": true,
+    "reason": null,
+    "paid": 0.004,
+    "paidAmountAfter": 0.004
+   }
+  },
+  {
+   "name": "kwd_four_fil_rows_due",
+   "op": "due",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 0.012,
+    "paidAmount": 0,
+    "currency": "KWD",
+    "instalmentBase": 0,
+    "instalments": [
+     {
+      "id": "k1",
+      "amount": 0.004,
+      "dueDate": "2026-12-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k2",
+      "amount": 0.004,
+      "dueDate": "2026-12-05",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "k3",
+      "amount": 0.004,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "result": [
+    "k1",
+    "k2"
+   ]
+  },
+  {
+   "name": "sar_half_halala_owed_rounds_cash_first",
+   "op": "owed",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 771.425,
+    "paidAmount": 307.44,
+    "instalmentBase": 307.44,
+    "instalments": [
+     {
+      "id": "s1",
+      "amount": 232,
+      "dueDate": "2027-01-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "s2",
+      "amount": 231.99,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "result": 463.99
+  },
+  {
+   "name": "sar_half_halala_stored_plan_saves_again",
+   "op": "apply",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 771.425,
+    "paidAmount": 307.44,
+    "instalmentBase": 307.44,
+    "instalments": [
+     {
+      "id": "s1",
+      "amount": 232,
+      "dueDate": "2027-01-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     },
+     {
+      "id": "s2",
+      "amount": 231.99,
+      "dueDate": "2027-02-01",
+      "note": "",
+      "paid": false,
+      "paidAt": null
+     }
+    ]
+   },
+   "rows": [
+    {
+     "id": "s1",
+     "amount": 232,
+     "dueDate": "2027-01-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "s2",
+     "amount": 231.99,
+     "dueDate": "2027-02-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "result": {
+    "ok": true,
+    "reason": null,
+    "over": null,
+    "instalments": [
+     232,
+     231.99
+    ]
+   }
+  },
+  {
+   "name": "jpy_row_of_0_4_is_bad_amount",
+   "op": "apply",
+   "job": {
+    "id": "J1",
+    "status": "delivered",
+    "price": 1000,
+    "paidAmount": 0,
+    "currency": "JPY"
+   },
+   "rows": [
+    {
+     "id": "y1",
+     "amount": 0.4,
+     "dueDate": "2026-12-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    },
+    {
+     "id": "y2",
+     "amount": 999.6,
+     "dueDate": "2027-01-01",
+     "note": "",
+     "paid": false,
+     "paidAt": null
+    }
+   ],
+   "result": {
+    "ok": false,
+    "reason": "bad_amount",
+    "over": null,
+    "instalments": null
+   }
+  }
+ ]
+}

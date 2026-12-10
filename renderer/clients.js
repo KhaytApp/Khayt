@@ -340,7 +340,7 @@ async function generateIntakeForm(clientId) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${shopName} — ${t('cl.intake_title')}</title>
+<title>${escapeHtml(shopName)} — ${escapeHtml(t('cl.intake_title'))}</title>
 <style>
   body { font-family: Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 24px; color: #222; }
   .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid ${accentColor}; padding-bottom: 16px; margin-bottom: 24px; }

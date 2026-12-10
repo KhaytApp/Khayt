@@ -1,0 +1,1 @@
+- **Payment plans in the job's own currency (iPhone and Mac).** A Kuwaiti dinar plan is judged to the fils and a yen plan in whole yen, three monthly payments never include a payment of nothing, and a plan as stored can always collect the money the job still owes.

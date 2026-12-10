@@ -104,7 +104,7 @@
       const name = (client && named(client, c)) || o.client || '';
 
       if (Array.isArray(o.instalments) && o.instalments.length > 0) {
-        for (const { ins, amount } of capInstalments(o, owedOwnOf(o))) {
+        for (const { ins, amount } of capInstalments(o, owedOwnOf(o), moneyCtx)) {
           const owed = toBase(amount, o);
           if (owed <= 0) continue;
           // A plan's own dates are the agreement; the customer's terms are
@@ -152,7 +152,7 @@
    * Returns `[{ ins, amount }]`, in plan order, without the rows that come to
    * nothing.
    */
-  function capInstalments(o, owed) {
+  function capInstalments(o, owed, moneyCtx) {
     const rows = [];
     // Which rows are still OPEN, and how much of each, is lib/payment-plan.js
     // allocate (delta review, Nov 18): a row covered by money recorded outside
@@ -160,7 +160,7 @@
     // owed again (reopened), and a row part-paid from outside owes only the
     // rest. The same rule the plan dialog and the reminders read.
     const PP = planRules();
-    const al = PP && PP.allocate ? PP.allocate(o).rows : null;
+    const al = PP && PP.allocate ? PP.allocate(o, moneyCtx).rows : null;   // the job's places, its customer's currency included (#3227 re-check)
     ((o && o.instalments) || []).filter(Boolean).forEach((ins, i) => {
       if (al ? al[i].state !== 'open' : ins.paid) return;
       const amount = Math.max(0, num(ins.amount) - (al ? num(al[i].part) : 0));

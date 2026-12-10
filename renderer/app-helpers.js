@@ -499,8 +499,11 @@ function openCsvImportModal({ title, fields, onImport }) {
 
 /* safeCssColor, initials — renderer/util.js */
 function safeBizLogo() {
-  const v = settings.bizLogo;
-  return (v && v.startsWith('data:image/')) ? v : '';
+  // The WHOLE string checked (renderer/util.js safeImageSrc → lib/shop-documents.js isDataImageUrl), not just its start, and
+  // a data URL only: a logo is printed into documents whose policy loads images from data: alone. SVG
+  // is allowed (the picker offers it); the logo is only ever an <img src>, where an SVG runs nothing.
+  const v = safeImageSrc(settings.bizLogo);
+  return v.startsWith('data:image/') ? v : '';
 }
 
 

@@ -36,6 +36,8 @@ const { extractGcodeThumbnail } = require('../lib/thumbnail-extract.js');
 function safeImageSrc() {
   const ctx = vm.createContext({ globalThis: {}, console });
   ctx.globalThis = ctx;
+  // The window has the shared image rule (lib/shop-documents.js isDataImageUrl) by the time it draws.
+  vm.runInContext(fs.readFileSync(path.join(root, 'lib/shop-documents.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'renderer/util.js'), 'utf8'), ctx);
   return (ctx.globalThis.KhaytUtil || ctx.globalThis).safeImageSrc || ctx.safeImageSrc;
 }
@@ -47,8 +49,10 @@ test('a data URL is validated whole, not by its first twenty characters', () => 
     'a string that merely STARTS like a data URL is written into src="…" verbatim');
   assert.equal(f('data:image/png;base64,abc<style>.modal-footer{opacity:0}</style>'), '',
     'markup in the payload survives into the attribute');
-  // Not a picture format we render, so not a picture.
-  assert.equal(f('data:image/svg+xml;base64,PHN2Zz4='), '');
+  // A base64 SVG is a picture since the #3222 review (SVG logos are offered and kept; in <img src> an SVG
+  // runs nothing). One that is not base64 is still not one: it could carry raw markup.
+  assert.equal(f('data:image/svg+xml;base64,PHN2Zz4='), 'data:image/svg+xml;base64,PHN2Zz4=');
+  assert.equal(f('data:image/svg+xml,<svg/>'), '');
 });
 
 test('a real preview still renders', () => {

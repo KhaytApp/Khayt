@@ -1,0 +1,1 @@
+- Fixed: payment plans are worked out in the job's own currency. A Kuwaiti dinar job is split to the fils (three payments of 33.375 for 100.125, not 33.38 that add up to more), a yen job in whole yen, and a plan never has a payment of nothing.

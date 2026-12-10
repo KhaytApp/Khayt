@@ -388,6 +388,9 @@
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
     try { if (global.KhaytSync.seedIndex) global.KhaytSync.seedIndex(deps.buildSnapshot()); } catch (e) { /* non-fatal */ }
+    // A price cut that came in and left a job paid above its bill (#120): settled AFTER the baseline is
+    // seeded, so the settle is this device's own change, saved and pushed (deps.afterMerge).
+    if (typeof deps.afterMerge === 'function') { try { deps.afterMerge(merged); } catch (e) { /* never blocks the merge */ } }
     deps.save();
     await commitView(r.pullId);
     return { ok: true, rev: r.rev, merged };

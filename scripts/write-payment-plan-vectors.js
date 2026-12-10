@@ -207,7 +207,9 @@ function rowsOf(job) {
 
 const MONTHLY = [
   { owed: 1120, today: '2026-12-09' }, { owed: 1120, today: '2026-01-31' }, { owed: 100, today: '2026-12-31' },
-  { owed: 0.02, today: '2026-03-15' }, { owed: 0, today: '2026-03-15' }, { owed: 1000.01, today: '2028-01-30' },
+  // { owed: 0.02 } moved to test/fixtures/payment-plan-places-vectors.json (#3227): it now plans no
+  // zero row, which the Swift replay of this file does not do yet.
+  { owed: 0, today: '2026-03-15' }, { owed: 1000.01, today: '2028-01-30' },
   { owed: 99.99, today: '2026-08-31', installments: 4, intervalDays: 14 },
 ].map((m) => Object.assign({}, m, { schedule: PP.monthlyPlan(m).map((s) => ({ dueDate: s.dueDate, amount: s.amount })) }));
 

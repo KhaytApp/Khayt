@@ -2116,6 +2116,8 @@
 
 /* A change over the Mac's 1 MB body cap (security review, Dec 9). */
 "sync.too_big" = "One change is too big to send to the Mac at once (over 1 MB). It stays on this phone; make it smaller, or make it on the Mac.";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "Do this on the Mac: a gift card paid part of it.";
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ camera";
 "camera.live.hint" = "Opens it larger, live";

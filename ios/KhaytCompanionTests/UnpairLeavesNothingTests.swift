@@ -14,7 +14,7 @@ final class UnpairLeavesNothingTests: XCTestCase {
             try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
             try Data("x".utf8).write(to: sub.appending(path: "f.pdf"))
         }
-        XCTAssertEqual(ShopTraces.removeTempCopies(in: dir), 2)
+        XCTAssertEqual(ShopTraces.removeTempCopies(in: dir).removed, 2)
         let left = try FileManager.default.contentsOfDirectory(atPath: dir.path(percentEncoded: false))
         XCTAssertEqual(left, ["someone-elses"], "only the app's own folders go")
     }

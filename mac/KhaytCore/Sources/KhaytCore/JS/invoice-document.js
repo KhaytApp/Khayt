@@ -1240,7 +1240,7 @@ function invoiceHtml(order, ctx) {
               // covered by money already received reads paid, and a covered row whose
               // money was corrected away (stored paid, reopened) reads pending.
               const PP = typeof globalThis !== 'undefined' ? globalThis.KhaytPaymentPlan : undefined;
-              const al = PP && PP.allocate ? PP.allocate(order).rows : null;
+              const al = PP && PP.allocate ? PP.allocate(order, { settings, clients }).rows : null;   // the job's places (#3227 re-check)
               return order.instalments.filter(Boolean).map((ins, i) => ({ ins, i, paid: al ? al[i].state !== 'open' : !!ins.paid }));
             })().map(({ ins, i, paid }) => `
             <tr style="border-top:1px solid rgba(0,0,0,.06);">

@@ -2195,7 +2195,9 @@ function wireEvents() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const result = ev.target.result;
-      if (!result.startsWith('data:image/')) {
+      // Saved only when the whole data URL is a raster image (util.js safeImageSrc), so what is stored
+      // is what every document can show.
+      if (!String(safeImageSrc(result)).startsWith('data:image/')) {
         toast(t('settings.logo_invalid_type') || 'Logo must be an image file', 'error');
         return;
       }
