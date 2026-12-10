@@ -811,10 +811,46 @@ all about the 2,940 it was never given.
 equal or higher revision. An empty outbox answers `200` with all zeros without
 writing — a write with no change still rewrites the file and still rolls `.prev`.
 
+**The doors (Mac audit M3, Dec 2026).** Before the fold, every record and tombstone is held to the
+shared rules: `lib/store-validate.js` `isSafeRecordId`, then `lib/stock-ledger.js` `doorCheck` in
+refuse mode. The Mac implements both natively in KhaytCore `LedgerDoor`, against the vectors in
+`test/fixtures/safe-record-id-vectors.json` and `test/fixtures/stock-ledger-door-vectors.json`.
+
+- **A record or tombstone whose id isn't safe to carry** is left out and named in `idRefused`. A safe
+  id is 1–200 UTF-16 units with no control character and none of `< > " ' \` & \`.
+- **An invalid ledger row** (`stockMoves` by `StockLedger.validate`, `stockSuperseded` by
+  `validateSuperseded`) is left out and named in `ledgerRefused`.
+- **Both lists hold objects:** `[{"collection": String, "id": String|null, "reason": String}]`.
+  - In `idRefused`, the reason is always `unsafe_id`, and `id` is cut to 64 UTF-16 units (or `null`
+    when it isn't a string).
+  - In `ledgerRefused`, the reason is the rule's (`bad_id`, `kind_mismatch`, `bad_covers`, …; for a
+    stub, `bad_of` or `not_object`).
+  - Both keys are **absent** when empty, so a clean write's reply is unchanged.
+- **Counted in `skipped`, never in `dropped`.** A phone holds its whole outbox while anything is
+  `dropped`, and a row the door leaves out will never land, so counting it there would wedge the
+  phone. The client treats a refused row as delivered and settled, and doesn't resend it.
+
+```json
+{ "applied": 2, "skipped": 3, "removed": 0, "dropped": 0,
+  "ledgerRefused": [{ "collection": "stockMoves", "id": "waste|w2", "reason": "kind_mismatch" }],
+  "idRefused": [{ "collection": "clients", "id": "C<1>", "reason": "unsafe_id" }] }
+```
+
 **Response 400** — the payload is not `{deltas, tombstones, cursor}` with both
 arrays present. Checked before the engine sees it.
 
 **Response 405** — this Mac does not take changes from a client.
+
+**Response 413** — `{"reason":"ledger-too-large","collection":"stockMoves"|"stockSuperseded"}`, and
+nothing of the write is applied. Two limits raise it:
+
+- more than **50,000** ledger rows of one collection in one write;
+- any single ledger row whose JSON is over **1,024,000 UTF-8 bytes** (`COVERS_CAP × 512`).
+
+Halving the batch fixes the first. It doesn't fix the second: an oversized row is refused even on its
+own. So a client that still gets 413 for a batch of **one** ledger row sets that row aside as refused
+and goes on, and never resends it. A row Khayt's own writers make never comes near the limit (a full
+2,000-cover checkpoint is about 248 KB).
 
 **Response 500** — the book could not be written. Nothing was changed, and a
 client must not treat this as delivered.
