@@ -499,8 +499,10 @@ function openCsvImportModal({ title, fields, onImport }) {
 
 /* safeCssColor, initials — renderer/util.js */
 function safeBizLogo() {
-  const v = settings.bizLogo;
-  return (v && v.startsWith('data:image/')) ? v : '';
+  // The WHOLE string checked (renderer/util.js safeImageSrc), not just its start, and a data URL only:
+  // a logo is printed into documents whose policy loads images from data: alone.
+  const v = safeImageSrc(settings.bizLogo);
+  return v.startsWith('data:image/') ? v : '';
 }
 
 

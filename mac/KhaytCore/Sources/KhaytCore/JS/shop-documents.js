@@ -26,7 +26,7 @@
  *   settings, clients, machines, inventory
  *   docs                     this order's product documents (`docsForOrder`)
  *   shopName                 the shop's name in its content language
- *   safeBizLogo              the shop's logo as a `data:image/` URL, or ''
+ *   safeBizLogo              the shop's logo as a base64 raster `data:image/` URL, or '' (checked again here)
  *   brandMark                the mark printed when there is no logo
  *   safeCssColor(v, fb)
  *   jobRef(order)            the job's readable number
@@ -39,6 +39,10 @@
  */
 (function (global) {
 
+  // The logo as the host passed it, checked WHOLE here too (renderer/util.js safeImageSrc): a base64
+  // raster data URL and nothing else, so every host's documents get the same rule.
+  const SAFE_IMAGE_SRC = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+  const logoOf = (ctx) => (typeof ctx.safeBizLogo === 'string' && SAFE_IMAGE_SRC.test(ctx.safeBizLogo) ? ctx.safeBizLogo : '');
   const language = () => (typeof global.KhaytInvoiceLanguage !== 'undefined')
     ? global.KhaytInvoiceLanguage
     : (function () {
@@ -219,7 +223,7 @@
     const clientSub  = linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '';
     const lines = (order.parts && order.parts.length > 0) ? order.parts
       : [{ name: t('inv.services_default'), qty: 1 }];
-    const logo = ctx.safeBizLogo;
+    const logo = logoOf(ctx);
 
     return `
     <div class="inv-wrap">
@@ -321,7 +325,7 @@
           return val ? `<div class="meta-row"><span class="k">${escapeHtml(f.label)}</span><span class="v">${escapeHtml(val)}</span></div>` : '';
         }).join('')
       : '';
-    const logo = ctx.safeBizLogo;
+    const logo = logoOf(ctx);
 
     return `
     <div class="inv-wrap wo-wrap">
@@ -695,7 +699,7 @@
     const totalCredit = L.totals.credits;
     const totalVoid = L.totals.voids;
     const outstanding = L.closing;
-    const logo = ctx.safeBizLogo;
+    const logo = logoOf(ctx);
     const td = 'padding:6px 8px; font-size:12px;';
     const what = (l) => (l.kind === 'invoice' ? (l.order.project || '')
       : l.kind === 'carry' ? t('cl.stmt_line_carry', { ref: l.from ? jobRef(l.from) : '' })
