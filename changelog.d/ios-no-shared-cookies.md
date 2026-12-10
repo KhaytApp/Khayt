@@ -1,0 +1,1 @@
+- iPhone: the app no longer keeps cookies at all. The Mac connection, job photos, barcode lookups and the notification extension use connections with no cookie store. Sign out also cancels requests still in progress, and logs any file it could not delete.

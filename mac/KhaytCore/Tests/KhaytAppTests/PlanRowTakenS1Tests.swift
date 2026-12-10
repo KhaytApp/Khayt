@@ -99,7 +99,7 @@ extension LibraryEditPerfTests {
                         #expect(Self.s1Close(owes, w), "\(tag): owes \(owes ?? -1), want \(w)")
                     }
                     if let w = (want["unallocated"] as? NSNumber)?.doubleValue {
-                        #expect(Self.s1Close(PaymentPlanRules.allocate(after).unallocated, w), "\(tag): unallocated")
+                        #expect(Self.s1Close(PaymentPlanRules.allocate(after, places: digits).unallocated, w), "\(tag): unallocated")
                     }
                     for r in (want["rows"] as? [[String: Any]] ?? []) {
                         let rid = r["id"] as? String ?? ""
@@ -114,22 +114,10 @@ extension LibraryEditPerfTests {
                 }
             }
             }
-            // Exactly these two cases wait for the places port: any other case (a new currency, a new
-            // three-place one) runs bare, so it cannot hide behind this (#3234 re-check).
-            if !Self.waitingForPlaces.contains(name) {
-                try await replay()
-            } else {
-                // A three-place currency (KWD) waits for the places port of KhaytCore PaymentPlanRules
-                // (the iPhone lane's, Dev Hub): it still rounds the plan at 2 places (4.13 for 4.125).
-                // A known issue, so this test fails the day the port lands and the cases pass.
-                await withKnownIssue("PaymentPlanRules rounds at 2 places until the places port (\(name))") {
-                    try await replay()
-                }
-            }
+            // Every case runs, the dinar's three places too: the places port (#3239) landed.
+            try await replay()
         }
     }
-
-    static let waitingForPlaces: Set<String> = ["kwd_short_take_at_three_places", "kwd_cover_at_three_places"]
 
     @Test("a row collected short reads what it holds on the Mac: Order.PlanRow.held is taken, else the amount")
     func planRowHeld() throws {

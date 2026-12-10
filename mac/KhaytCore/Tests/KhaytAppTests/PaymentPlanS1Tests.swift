@@ -162,7 +162,7 @@ extension LibraryEditPerfTests {
                     } else { Issue.record("\(why): \(rid) missing") }
                 }
                 if let states = want["states"] as? [String: String] {
-                    for r in PaymentPlanRules.allocate(after).rows {
+                    for r in PaymentPlanRules.allocate(after, places: 2).rows {
                         if case .string(let rid)? = r.id, let w = states[rid] { #expect(r.state == w, "\(why): \(rid) is \(r.state)") }
                     }
                 }
@@ -234,7 +234,7 @@ extension LibraryEditPerfTests {
             #expect(shop.moveProblem == shop.planRefusal("over_owed", over: 200, currency: "SAR"))
             #expect(try Self.s1Job(url, "T") == order, "nothing written")
             let c = try #require(await shop.planContext("T"))
-            let trimmed = PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow)
+            let trimmed = PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
                 .enumerated().map { PlanDraftRow($1, index: $0) }
             #expect(await shop.savePlan("T", rows: trimmed))
             #expect(PaymentPlanRules.rows(try Self.s1Job(url, "T")).count == trimmed.count)

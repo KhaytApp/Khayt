@@ -2116,6 +2116,8 @@
 
 /* A change over the Mac's 1 MB body cap (security review, Dec 9). */
 "sync.too_big" = "変更の1つが大きすぎて Mac に一度に送れません（1 MB超）。この iPhone に残ります。小さくするか、Mac で行ってください。";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "Mac で行ってください：ギフトカードで一部が支払われています。";
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ のカメラ";
 "camera.live.hint" = "大きく、ライブで開きます";

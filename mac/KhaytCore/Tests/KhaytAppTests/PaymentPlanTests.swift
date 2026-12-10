@@ -45,26 +45,26 @@ struct PaymentPlanTests {
 
     @Test("the offered plan is three payments, a month out then thirty days apart")
     func planDates() {
-        let plan = PaymentPlanRules.monthly(owed: 900, today: "2026-05-10")
+        let plan = PaymentPlanRules.monthly(owed: 900, today: "2026-05-10", digits: 2)
         #expect(plan.map(\.dueDate) == ["2026-06-10", "2026-07-10", "2026-08-09"])
     }
 
     @Test("a plan made on the 31st does not skip February")
     func monthLengthIsClamped() {
-        #expect(PaymentPlanRules.monthly(owed: 300, today: "2026-01-31").first?.dueDate == "2026-02-28")
-        #expect(PaymentPlanRules.monthly(owed: 300, today: "2028-01-31").first?.dueDate == "2028-02-29")
-        #expect(PaymentPlanRules.monthly(owed: 300, today: "2026-03-31").first?.dueDate == "2026-04-30")
+        #expect(PaymentPlanRules.monthly(owed: 300, today: "2026-01-31", digits: 2).first?.dueDate == "2026-02-28")
+        #expect(PaymentPlanRules.monthly(owed: 300, today: "2028-01-31", digits: 2).first?.dueDate == "2028-02-29")
+        #expect(PaymentPlanRules.monthly(owed: 300, today: "2026-03-31", digits: 2).first?.dueDate == "2026-04-30")
     }
 
     @Test("an awkward split still adds up to what is owed")
     func planSumsExactly() {
-        let plan = PaymentPlanRules.monthly(owed: 1000.03, today: "2026-05-10")
+        let plan = PaymentPlanRules.monthly(owed: 1000.03, today: "2026-05-10", digits: 2)
         #expect(abs(plan.map(\.amount).reduce(0, +) - 1000.03) < 0.0005)
     }
 
     @Test("nothing owed is no plan, not a plan of zeroes")
     func nothingOwedIsNoPlan() {
-        #expect(PaymentPlanRules.monthly(owed: 0, today: "2026-05-10").isEmpty)
+        #expect(PaymentPlanRules.monthly(owed: 0, today: "2026-05-10", digits: 2).isEmpty)
     }
 
     // MARK: - What the plan is built ON

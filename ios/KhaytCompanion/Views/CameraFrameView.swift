@@ -1,30 +1,11 @@
 import SwiftUI
 import UIKit
-
-/// The box a printer camera's frame is shown in: the frame's own ratio,
-/// swapped when the camera is turned 90° or 270°, 16:9 until a frame is known.
-///
-/// The same rule as the Mac's (`CameraFrameBox.aspect` in KhaytCore, which the
-/// Mac lane is adding). Switch to that one when it is on main. Turki, Dec 9: the
-/// U1's bed was cut top and bottom on the Mac (a filled tile). On the phone, a
-/// camera turned 90° lost its ends: rotated after layout and clipped to the
-/// unrotated box.
-enum PhoneCameraBox {
-    static func aspect(width: CGFloat, height: CGFloat, rotate: Int) -> CGFloat {
-        guard width > 0, height > 0, width.isFinite, height.isFinite else { return 16 / 9 }
-        let turn = ((rotate % 360) + 360) % 360
-        return (turn == 90 || turn == 270) ? height / width : width / height
-    }
-
-    static func quarterTurned(_ rotate: Int) -> Bool {
-        let turn = ((rotate % 360) + 360) % 360
-        return turn == 90 || turn == 270
-    }
-}
+import KhaytCore
 
 /// One camera frame, whole: fit, never filled. The image is drawn at its
 /// unrotated size inside a box sized to the rotated one, then turned and
-/// flipped, and only then clipped, so nothing of the frame is cut.
+/// flipped, and only then clipped, so nothing of the frame is cut. The box is
+/// KhaytCore's `CameraFrameBox`, the Mac's and lib's `fitBox` rule (#3215).
 struct CameraFrameView: View {
     let image: UIImage?
     let rotate: Int
@@ -36,23 +17,21 @@ struct CameraFrameView: View {
     var body: some View {
         let size = image?.size ?? .zero
         GeometryReader { geo in
-            let turned = PhoneCameraBox.quarterTurned(rotate)
             // The frame's own size before the turn: the box's sides swapped.
-            let w = turned ? geo.size.height : geo.size.width
-            let h = turned ? geo.size.width : geo.size.height
+            let own = CameraFrameBox.unrotated(box: geo.size, rotate: rotate)
             ZStack {
                 ground
                 if let image {
                     Image(uiImage: image)
                         .resizable().scaledToFit()
-                        .frame(width: w, height: h)
+                        .frame(width: own.width, height: own.height)
                         .rotationEffect(.degrees(Double(rotate)))
                         .scaleEffect(x: flipH ? -1 : 1, y: flipV ? -1 : 1)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
         }
-        .aspectRatio(PhoneCameraBox.aspect(width: size.width, height: size.height, rotate: rotate), contentMode: .fit)
+        .aspectRatio(CameraFrameBox.aspect(width: size.width, height: size.height, rotate: rotate), contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: corner))
     }
 }

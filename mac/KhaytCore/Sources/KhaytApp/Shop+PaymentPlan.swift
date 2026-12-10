@@ -126,8 +126,16 @@ struct PlanContext {
     /// `owedNow`: the cash the job can take (`cashDue`) less what is paid.
     let owedNow: Double
     let currency: String
-    /// The currency's minor places (`CurrencyDigits.minor`): a dinar's 10.345, not 10.35.
-    var digits: Int { CurrencyDigits.minor(currency) }
+    /// The places of the job's currency (`digitsFor`, KhaytCore's shared rule): a dinar's
+    /// three, a yen's none. Every rule call reads the plan at these (#3239).
+    let places: Int
+
+    init(before: [String: JSONValue], owedNow: Double, currency: String, places: Int? = nil) {
+        self.before = before
+        self.owedNow = owedNow
+        self.currency = currency
+        self.places = places ?? CurrencyDigits.minor(currency)
+    }
 }
 
 extension Shop {
@@ -160,9 +168,11 @@ extension Shop {
     static func planContext(order: JSONValue, settings: [String: JSONValue], orders: [JSONValue],
                                         clients: [JSONValue], engine: KhaytEngine) async throws -> PlanContext {
         guard case .object(let before) = order else { throw MoveRefused(sentence: "") }
-        let cash = try await engine.cashDue(order: order, settings: settings, orders: orders, clients: clients).cash
-        return PlanContext(before: before, owedNow: PaymentPlanRules.owedNow(cash: cash, order: before),
-                           currency: planCurrency(before, settings: settings, clients: clients))
+        // UNROUNDED (cashDueRaw): cashDue is two places, and a dinar job owes to the fils (#3227).
+        let due = try await engine.cashDue(order: order, settings: settings, orders: orders, clients: clients)
+        let places = PaymentPlanRules.digitsFor(before, settings: settings, clients: clients)
+        return PlanContext(before: before, owedNow: PaymentPlanRules.owedNow(cash: due.cashRaw ?? due.cash, order: before, places: places),
+                           currency: planCurrency(before, settings: settings, clients: clients), places: places)
     }
 
     /// The plan context from the book as this app holds it, for the sheet.
@@ -185,7 +195,7 @@ extension Shop {
     /// The draft saved onto a copy of the job (`applyPlan`); refused, the rule's words.
     private func planSaved(_ rows: [PlanDraftRow], _ c: PlanContext) throws -> [String: JSONValue] {
         var after = c.before
-        let applied = PaymentPlanRules.apply(&after, rows: rows.map(\.json), owedNow: c.owedNow)
+        let applied = PaymentPlanRules.apply(&after, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
         guard applied.ok else {
             throw MoveRefused(sentence: planRefusal(applied.reason ?? "", over: applied.over, currency: c.currency))
         }
@@ -213,10 +223,10 @@ extension Shop {
         var hasBase = false
         if case .number? = c.before["instalmentBase"] { hasBase = true }
         if !(hasBase && rows.map(\.json) == PaymentPlanRules.rows(c.before)) {
-            let applied = PaymentPlanRules.apply(&plan, rows: rows.map(\.json), owedNow: c.owedNow)
+            let applied = PaymentPlanRules.apply(&plan, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
             if !applied.ok { return .refused(applied.reason ?? "") }
         }
-        return PaymentPlanRules.rowPayment(plan, rowId: rowId, owedNow: c.owedNow)
+        return PaymentPlanRules.rowPayment(plan, rowId: rowId, owedNow: c.owedNow, places: c.places)
     }
 
     /// Save the draft (`applyPlan`). Refused: nothing written, the rule's words in `moveProblem`.
@@ -234,7 +244,7 @@ extension Shop {
         await writeToOneOrder(id, named: words.callIt("ppd.cover"), as: .person("invoicing", "edit")) { order, engine, root in
             let c = try await self.planContext(order, root, engine)
             var after = try self.planForRow(rows, c)
-            if let code = PaymentPlanRules.cover(&after, rowId: rowId, today: today ?? Self.localDay()) {
+            if let code = PaymentPlanRules.cover(&after, rowId: rowId, today: today ?? Self.localDay(), places: c.places) {
                 throw MoveRefused(sentence: self.planRefusal(code, currency: c.currency))
             }
             return OneOrderEdit(order: .object(after))
@@ -254,12 +264,12 @@ extension Shop {
             let plan = try self.planForRow(rows, c)
             let total: Double
             let taken: Double
-            switch PaymentPlanRules.rowPayment(plan, rowId: rowId, owedNow: c.owedNow) {
+            switch PaymentPlanRules.rowPayment(plan, rowId: rowId, owedNow: c.owedNow, places: c.places) {
             case .refused(let code): throw MoveRefused(sentence: self.planRefusal(code, currency: c.currency))
             case .pay(let pay, let t):
                 total = t
                 // What the row holds once paid: this payment and the outside money it absorbed (#3236).
-                taken = PaymentPlanRules.taken(plan, rowId: rowId, pay: pay)
+                taken = PaymentPlanRules.taken(plan, rowId: rowId, pay: pay, places: c.places)
             }
             // As lib's recordRowPayment calls it: no cap refusal of its own (the
             // row's figure is already capped at what is owed).
@@ -267,7 +277,7 @@ extension Shop {
                                                             paidAt: paidAt, refuseOverCap: false,
                                                             engine: engine, root: root)
             guard case .object(var after) = done.order else { throw MoveRefused(sentence: self.words.callIt("mac.move_gone")) }
-            PaymentPlanRules.stamp(&after, rowId: rowId, method: method, paidAt: paidAt, taken: taken)
+            PaymentPlanRules.stamp(&after, rowId: rowId, method: method, paidAt: paidAt, taken: taken, places: c.places)
             outward = out
             return OneOrderEdit(order: .object(after))
         }

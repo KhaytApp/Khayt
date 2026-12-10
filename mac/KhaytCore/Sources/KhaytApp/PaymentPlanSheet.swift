@@ -50,6 +50,8 @@ struct PaymentPlanSheet: View {
     /// The job currency's own minor places (a dinar's 10.345), as PaymentSheet shows it.
     private var digits: Int { CurrencyDigits.minor(currency) }
     private func money(_ n: Double) -> String { Money.text(n, currency, digits: digits) }
+    /// The places the rule reads the plan at (`digitsFor`, from the context).
+    private var places: Int { context?.places ?? digits }
 
     /// The job as the draft would make it, for the rule's reading of the rows.
     private var shown: [String: JSONValue] {
@@ -57,18 +59,18 @@ struct PaymentPlanSheet: View {
         o["instalments"] = .array(rows.map(\.json))
         return o
     }
-    private var allocation: PaymentPlanRules.Allocation { PaymentPlanRules.allocate(shown) }
+    private var allocation: PaymentPlanRules.Allocation { PaymentPlanRules.allocate(shown, places: places) }
     private var applied: PaymentPlanRules.Applied? {
         guard var o = context?.before, let owed = context?.owedNow else { return nil }
-        return PaymentPlanRules.apply(&o, rows: rows.map(\.json), owedNow: owed)
+        return PaymentPlanRules.apply(&o, rows: rows.map(\.json), owedNow: owed, places: places)
     }
     private var openSum: Double {
         let al = allocation
-        return PaymentPlanRules.round2(rows.indices.reduce(0) { sum, i in
+        return PaymentPlanRules.roundAt(rows.indices.reduce(0) { sum, i in
             (!rows[i].paid || (i < al.rows.count && al.rows[i].reopened)) ? sum + rows[i].amount : sum
-        })
+        }, places)
     }
-    private var stillToCollect: Double { max(0, PaymentPlanRules.round2(openSum - max(0, allocation.unallocated))) }
+    private var stillToCollect: Double { max(0, PaymentPlanRules.roundAt(openSum - max(0, allocation.unallocated), places)) }
     private var hasBase: Bool { if case .number? = context?.before["instalmentBase"] { return true }; return false }
 
     var body: some View {
@@ -272,7 +274,7 @@ struct PaymentPlanSheet: View {
     /// forgotten. A trimmed row keeps its id, so a box still holding what was typed (1200) would show it
     /// over the draft's trimmed 1000, and Save would store 1000 under a box reading 1200 (#3234 re-check).
     static func trim(_ rows: inout [PlanDraftRow], typed: inout [String: String], _ c: PlanContext) {
-        rows = PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow)
+        rows = PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
             .enumerated().map { PlanDraftRow($1, index: $0) }
         typed = [:]
     }
@@ -311,7 +313,7 @@ struct PaymentPlanSheet: View {
     /// Paid rows stay; the unpaid ones are replaced by three monthly payments over what is owed now.
     private func monthly() {
         guard let c = context else { return }
-        let plan = PaymentPlanRules.monthly(owed: c.owedNow, today: Shop.localDay())
+        let plan = PaymentPlanRules.monthly(owed: c.owedNow, today: Shop.localDay(), digits: c.places)
         guard !plan.isEmpty else {
             shop.moveProblem = shop.planRefusal(job.price > 0 ? "nothing_owed" : "need_price", currency: currency)
             return
@@ -332,7 +334,7 @@ struct PaymentPlanSheet: View {
         let paidRows = rows.filter(\.paid).reduce(0) { $0 + $1.amount }
         var paid = 0.0
         if case .number(let p)? = context?.before["paidAmount"] { paid = p }
-        return shop.words.callIt("ppd.no_base_q", ["amount": .string(money(PaymentPlanRules.round2(max(0, paid - paidRows))))])
+        return shop.words.callIt("ppd.no_base_q", ["amount": .string(money(PaymentPlanRules.roundAt(max(0, paid - paidRows), places)))])
     }
 
     private func save() {
