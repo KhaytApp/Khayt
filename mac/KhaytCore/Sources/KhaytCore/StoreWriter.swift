@@ -744,7 +744,7 @@ public enum StoreWriter {
     }
 
     /// The old id's prefix (`PROD-`, `SUP-`, …) and a new random tail.
-    static func freshId(like old: String) -> String {
+    public static func freshId(like old: String) -> String {
         let prefix = old.firstIndex(of: "-").map { String(old[...$0]) } ?? ""
         let alphabet = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
         return prefix + String((0..<11).map { _ in alphabet.randomElement()! })

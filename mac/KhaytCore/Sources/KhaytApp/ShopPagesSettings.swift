@@ -239,7 +239,8 @@ struct HolidaysSection: View {
 /// in a month with no calls, as there.
 struct AiSpendSection: View {
     let shop: Shop
-    @State private var spend: KhaytEngine.AiSpend?
+    /// Asked by `AssistantPane` (see there for why not here).
+    let spend: KhaytEngine.AiSpend?
 
     var body: some View {
         Group {
@@ -272,10 +273,6 @@ struct AiSpendSection: View {
                     }
                 }
             }
-        }
-        .task(id: shop.settingsValue) {
-            guard let engine = shop.engine else { return }
-            spend = try? await engine.aiSpend(settings: shop.settingsDict, now: Date())
         }
     }
 }

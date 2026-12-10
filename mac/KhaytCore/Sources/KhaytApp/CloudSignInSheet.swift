@@ -73,6 +73,14 @@ struct CloudSignInSheet: View {
         return u == Shop.defaultCloudURL
     }
 
+    /// The host a typed or saved address points at, when it is not Khayt Cloud; nil for the default,
+    /// however it is written, and for nothing typed yet.
+    static func foreignHost(_ url: String) -> String? {
+        let t = trimmed(url)
+        guard !t.isEmpty, !isDefault(t) else { return nil }
+        return URLComponents(string: t)?.host.flatMap { $0.isEmpty ? nil : $0 } ?? t
+    }
+
     private static func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var ready: Bool {
@@ -137,6 +145,14 @@ struct CloudSignInSheet: View {
                     Text(shop.words.callIt("mac.cloud_own_server_note"))
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    // The address can come from the BOOK (a book carried in from elsewhere), and the
+                    // password goes wherever it points: said plainly, with the host, whenever it is
+                    // not Khayt Cloud (Mac audit LOW, Dec 9).
+                    if let host = Self.foreignHost(url) {
+                        Text(shop.words.callIt("mac.cloud_not_official", ["host": .string(host)]))
+                            .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.top, 4)
             } label: {

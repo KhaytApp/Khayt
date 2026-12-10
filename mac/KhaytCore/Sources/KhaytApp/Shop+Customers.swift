@@ -977,7 +977,7 @@ extension Shop {
                         thisGone = false
                         Self.deleteLog.error("""
                             deleted \(file.id, privacy: .public) from the book; its file \
-                            \(url.path, privacy: .private) stays: \(error.localizedDescription, privacy: .public)
+                            \(url.path, privacy: .private) stays: \(error.localizedDescription, privacy: .private)
                             """)
                     }
                 }

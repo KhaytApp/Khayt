@@ -706,6 +706,26 @@ never "there are none". A collection the shop simply does not have comes back as
 not an empty book: a client that accepted `{}` would replace a shop it already had
 with nothing.
 
+#### Signed and sealed answers (#3151)
+
+A phone that can open a sealed answer asks **`GET /api/store?seal=1`** (and
+`/api/store/settings?seal=1`). The request MAC already covers the target,
+query included, so the flag cannot be removed on the network without the request
+failing (`401 device-auth`). The server verifies the raw target as it arrived,
+then reads `seal`:
+
+* no `seal`, or exactly `seal=0`: the book in the clear, signed (`x-khayt-reply-mac`);
+* exactly one `seal=1`: the book **sealed** and signed;
+* `seal` twice, any other value, or on a request with no device signature: `400 bad-seal`, no book.
+
+The sealed body is the connector envelope `{"v":1,"alg":"A256GCM","nonce","ct"}`:
+AES-256-GCM under `HKDF-SHA256(device key, empty salt, "khayt-seal-v1")`, with the
+AAD `"khayt-seal-v1\n" + METHOD + "\n" + target + "\n" + request nonce + "\n" + status`,
+so an old sealed book cannot answer a new request. The reply MAC is over the
+envelope bytes. A phone that asked refuses anything else, and never retries without `seal=1` (no fallback). The rule and its
+vectors: `lib/lan-store-seal.js`, `test/fixtures/lan-store-seal-vectors.json`
+(the Mac and the iPhone implement it in CryptoKit). Base64 is standard and padded; nothing else is read.
+
 ### `GET /api/store/settings`
 
 The shop's settings on their own, for a client that refreshes its records
