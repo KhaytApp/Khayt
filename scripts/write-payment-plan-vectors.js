@@ -100,10 +100,6 @@ const STORIES = [
   { name: 'a total corrected below what the plan records: recordPayment refuses the next row (plan_recorded)',
     order: job({ price: 2000, paidAmount: 100, instalmentBase: 380, instalments: [paid('A', 373.34, '2026-12-18'), row('B', 500, '2027-01-18')] }),
     rows: [paid('A', 373.34, '2026-12-18'), row('B', 500, '2027-01-18')] },
-  { name: 'a dinar job (3 places): 33.375 × 3 is exactly 100.125, saved and every row recordable',
-    order: job({ price: 100.125, currency: 'KWD' }), rows: [row('k1', 33.375, '2026-12-10'), row('k2', 33.375, '2027-01-10'), row('k3', 33.375, '2027-02-10')] },
-  { name: 'a yen job (no places): 333 + 333 + 334 is exactly 1000; a fractional row is not a yen',
-    order: job({ price: 1000, currency: 'JPY' }), rows: [row('y1', 333, '2026-12-10'), row('y2', 333, '2027-01-10'), row('y3', 334, '2027-02-10')] },
   { name: 'a full ISO time on a due date counts by its day',
     order: job({ paidAmount: 380, instalmentBase: 380, instalments: [row('A', 560, '2027-01-18T10:00:00.000Z'), row('B', 560, '2027-02-18')] }),
     rows: [row('A', 560, '2027-01-18T10:00:00.000Z'), row('B', 560, '2027-02-18')] },
@@ -211,12 +207,10 @@ function rowsOf(job) {
 
 const MONTHLY = [
   { owed: 1120, today: '2026-12-09' }, { owed: 1120, today: '2026-01-31' }, { owed: 100, today: '2026-12-31' },
-  { owed: 0.02, today: '2026-03-15' }, { owed: 0, today: '2026-03-15' }, { owed: 1000.01, today: '2028-01-30' },
+  // { owed: 0.02 } moved to test/fixtures/payment-plan-places-vectors.json (#3227): it now plans no
+  // zero row, which the Swift replay of this file does not do yet.
+  { owed: 0, today: '2026-03-15' }, { owed: 1000.01, today: '2028-01-30' },
   { owed: 99.99, today: '2026-08-31', installments: 4, intervalDays: 14 },
-  // At the job currency's places (#3192 review): a dinar has three, a yen none; the last row takes the
-  // remainder, and never more rows than smallest units.
-  { owed: 100.125, today: '2026-12-09', digits: 3 }, { owed: 1000, today: '2026-12-09', digits: 0 },
-  { owed: 2, today: '2026-12-09', installments: 3, digits: 0 }, { owed: 0.002, today: '2026-12-09', digits: 3 },
 ].map((m) => Object.assign({}, m, { schedule: PP.monthlyPlan(m).map((s) => ({ dueDate: s.dueDate, amount: s.amount })) }));
 
 function build() {

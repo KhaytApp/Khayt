@@ -67,3 +67,20 @@ test('both desktop callers pass the job\'s places', () => {
   assert.match(read('renderer/payment-plan-dialog.js'), /PP\(\)\.monthlyPlan\(\{ owed, digits: PP\(\)\.digitsFor\(order, ctxOf\(\)\) \}\)/);
   assert.match(read('renderer/order-flows.js'), /KhaytPaymentPlan\.monthlyPlan\(\{ owed: total, digits: places \}\)/);
 });
+
+test('the places vectors are what the rule says (regenerate with scripts/write-payment-plan-places-vectors.js)', () => {
+  require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, '..', 'scripts', 'write-payment-plan-places-vectors.js'), '--check'], { stdio: 'pipe' });
+});
+
+test('#3227 review: roundAt is toMinor\'s rule, and the existing S1 file is main\'s less one case', () => {
+  const PP = require('../lib/payment-plan.js');
+  const Cur = require('../lib/currencies.js');
+  for (let i = 0; i < 20000; i++) {
+    const n = Math.round((Math.random() * 2000 - 1000) * 100000) / 100000;
+    for (const [code, d] of [['SAR', 2], ['KWD', 3], ['JPY', 0]]) {
+      assert.equal(PP.roundAt(n, d), Cur.toMinor(n, code) / Math.pow(10, d), n + ' ' + code);
+    }
+  }
+  const s1 = require('../test/fixtures/payment-plan-vectors.json');
+  assert.equal(s1.monthly.some((m) => m.owed === 0.02), false, 'the 0.02 case lives in the places file now');
+});

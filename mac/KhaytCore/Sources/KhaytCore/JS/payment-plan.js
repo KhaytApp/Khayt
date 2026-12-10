@@ -36,13 +36,19 @@ function round2(n) {
  * Round at `digits` places, half away from zero: a plan is in the JOB's currency, and a dinar has
  * three places and a yen none (#3192 review: a KWD 100.125 plan came out 33.38 × 3 = 100.14, a JPY
  * one 333.33).
+ * EXACTLY lib/currencies.js toMinor's rule (#3227 review): round(|n| × 10^digits) on the IEEE double,
+ * with the sign put back, then divided back. No nudge: 1.005 SAR is 1.00 here as it is in toMinor, so
+ * a plan and every other money figure round the same way.
  */
 function roundAt(n, digits) {
   const d = Number.isInteger(digits) && digits >= 0 && digits <= 4 ? digits : 2;
   const m = Math.pow(10, d);
   const v = Number(n) || 0;
-  return Math.sign(v) * Math.round(Math.abs(v) * m + 1e-9) / m;
+  const whole = Math.round(Math.abs(v) * m);
+  return (v < 0 ? -whole : whole) / m;
 }
+/** Half of the job's smallest unit: the tolerance for every "is it covered / owed / nothing" (#3227 review). */
+const halfUnit = (places) => 0.5 / Math.pow(10, Number.isInteger(places) && places >= 0 && places <= 4 ? places : 2);
 /** Sums and comparisons with no job at hand: thousandths hold every currency's places exactly. */
 const milli = (n) => roundAt(n, 3);
 
@@ -506,6 +512,8 @@ const keyOf = (r) => JSON.stringify([r.id, milli(Number(r.amount) || 0), r.dueDa
 function applyPlan(order, rows, ctx) {
   const frozen = planFrozen(order);
   if (frozen) return { ok: false, reason: frozen };
+  const places = digitsFor(order, ctx);
+  const half = halfUnit(places);
   const next = Array.isArray(rows) ? rows.filter(Boolean) : [];
   const old = Array.isArray(order.instalments) ? order.instalments.filter(Boolean) : [];
   for (const p of old.filter((r) => r.paid)) {
@@ -517,17 +525,17 @@ function applyPlan(order, rows, ctx) {
     if (r.paid) continue;  // a paid row is copied through as it was, whatever it holds
     // A payment of nothing is not a payment: recorded, it would still fire the
     // payment email, the webhook and an accounting entry (money review, Nov 18).
+    // ROUNDED FIRST, at the job's places (#3227 review): 0.4 yen is a row of nothing, so it is refused
+    // here rather than saved as 0 and refused on the next save.
     const n = Number(r.amount);
-    if (!Number.isFinite(n) || n <= 0) return { ok: false, reason: 'bad_amount' };
+    if (!Number.isFinite(n) || roundAt(n, places) <= 0) return { ok: false, reason: 'bad_amount' };
   }
   // What the unpaid rows still ask for (rows not paid, and covered rows the
   // money behind them no longer pays: reopened), less the money already
   // recorded outside the plan, which pays them down: whole rows it covers AND
   // the part of the next one.
-  const al = allocate(Object.assign({}, order, { instalments: next }));
+  const al = allocate(Object.assign({}, order, { instalments: next }), ctx);
   const outside = Math.max(0, al.unallocated);
-  const places = digitsFor(order, ctx);
-  const half = 0.5 / Math.pow(10, places);
   const unpaid = roundAt(next.filter((r, i) => !r.paid || al.rows[i].reopened).reduce((s, r) => s + (Number(r.amount) || 0), 0) - outside, places);
   const owed = owedNow(order, ctx);
   if (unpaid > owed + half - 1e-9) return { ok: false, reason: 'over_owed', over: roundAt(unpaid - owed, places) };
@@ -588,19 +596,22 @@ function applyPlan(order, rows, ctx) {
  * `part`: what money recorded outside the plan already pays of the first open
  * row it cannot cover whole; recordRowPayment takes only the rest.
  */
-function allocate(order) {
+function allocate(order, ctx) {
   const o = order || {};
+  // Half the job's smallest unit (#3227 review): 0.005 called a 33.330 payment enough for a 33.333
+  // dinar row, and 0.004 dinar owed covered with no money in.
+  const half = halfUnit(digitsFor(o, ctx));
   const rows = (Array.isArray(o.instalments) ? o.instalments : []).filter(Boolean);
   const known = typeof o.instalmentBase === 'number' && o.instalmentBase >= 0;
   const paidRows = milli(rows.filter((r) => r.paid).reduce((sum, r) => sum + (Number(r.amount) || 0), 0));
   let unallocated = known ? milli((Number(o.paidAmount) || 0) - o.instalmentBase - paidRows) : 0;
   const due = (r) => toIsoDay(r.dueDate) || '9999-12-31';
   const reopened = new Set();
-  if (unallocated < -0.005) {
+  if (unallocated < -half) {
     const onlyCovered = rows.map((r, i) => ({ r, i })).filter((x) => x.r.paid && x.r.covered === true)
       .sort((a, b) => (due(a.r) !== due(b.r) ? (due(a.r) > due(b.r) ? -1 : 1) : b.i - a.i));
     for (const { r, i } of onlyCovered) {
-      if (unallocated >= -0.005) break;
+      if (unallocated >= -half) break;
       reopened.add(i);
       unallocated = milli(unallocated + (Number(r.amount) || 0));
     }
@@ -612,14 +623,14 @@ function allocate(order) {
   let left = Math.max(0, unallocated);
   for (const { r, i } of open) {
     const amount = milli(Number(r.amount) || 0);
-    if (amount > 0 && left + 0.005 >= amount) { state[i] = 'covered'; left = milli(left - amount); continue; }
-    if (left > 0.005 && amount > 0) part[i] = milli(left);
+    if (amount > 0 && left + half >= amount) { state[i] = 'covered'; left = milli(left - amount); continue; }
+    if (left > half && amount > 0) part[i] = milli(left);
     break;
   }
   return { unallocated, known, rows: rows.map((r, i) => ({ id: r.id, state: state[i], part: part[i], reopened: reopened.has(i) })) };
 }
-const allocOf = (order, rowId) => allocate(order).rows.find((x) => x.id === rowId) || { state: null, part: 0 };
-const stateIn = (order, rowId) => allocOf(order, rowId).state;
+const allocOf = (order, rowId, ctx) => allocate(order, ctx).rows.find((x) => x.id === rowId) || { state: null, part: 0 };
+const stateIn = (order, rowId, ctx) => allocOf(order, rowId, ctx).state;
 
 /**
  * Stamp a COVERED row paid: money already recorded outside the plan pays it,
@@ -631,7 +642,7 @@ function coverRow(order, rowId, ctx) {
   if (frozen) return { ok: false, reason: frozen };
   const row = (Array.isArray(order.instalments) ? order.instalments : []).find((r) => r && r.id === rowId);
   if (!row) return { ok: false, reason: 'missing' };
-  if (stateIn(order, rowId) !== 'covered') return { ok: false, reason: 'not_covered' };
+  if (stateIn(order, rowId, ctx) !== 'covered') return { ok: false, reason: 'not_covered' };
   row.paid = true;
   row.paidAt = (ctx && ctx.today) || toIsoDay(new Date());
   row.recorded = true;
@@ -650,17 +661,19 @@ function coverRow(order, rowId, ctx) {
 function dueRows(order, now, ctx) {
   if (planFrozen(order)) return [];
   const rows = (Array.isArray(order && order.instalments) ? order.instalments : []).filter(Boolean);
-  const states = allocate(order).rows;
+  const states = allocate(order, ctx).rows;
   const today = toIsoDay(now) || toIsoDay(new Date());
   const due = rows.filter((r, i) => states[i].state === 'open' && r.dueDate && toIsoDay(r.dueDate) <= today)
     .sort((a, b) => (toIsoDay(a.dueDate) < toIsoDay(b.dueDate) ? -1 : toIsoDay(a.dueDate) > toIsoDay(b.dueDate) ? 1 : 0));
   if (!ctx || !ctx.settings) return due;
+  const places = digitsFor(order, ctx);
+  const half = halfUnit(places);
   let left = owedNow(order, ctx);
   const out = [];
   for (const r of due) {
-    if (left <= 0.005) break;
+    if (left < half) break;
     out.push(r);
-    left = round2(left - (Number(r.amount) || 0));
+    left = roundAt(left - (Number(r.amount) || 0), places);
   }
   return out;
 }
@@ -674,24 +687,26 @@ function dueRows(order, now, ctx) {
  * Returns the rows (copies); applyPlan still decides.
  */
 function trimToOwed(order, rows, ctx) {
-  const round2 = (n) => roundAt(n, digitsFor(order, ctx));   // the job's places (#3192 review)
+  const places = digitsFor(order, ctx);
+  const round2 = (n) => roundAt(n, places);   // the job's places (#3192 review)
+  const half = halfUnit(places);              // and half its smallest unit (#3227 review)
   const next = (Array.isArray(rows) ? rows : []).filter(Boolean).map((r) => Object.assign({}, r));
-  const al = allocate(Object.assign({}, order, { instalments: next }));
+  const al = allocate(Object.assign({}, order, { instalments: next }), ctx);
   const unpaidIdx = next.map((r, i) => i).filter((i) => !next[i].paid || al.rows[i].reopened);
   const asked = unpaidIdx.reduce((sum, i) => sum + (Number(next[i].amount) || 0), 0) - Math.max(0, al.unallocated);
   let excess = round2(asked - owedNow(order, ctx));
-  if (excess <= 0.005) return next;
+  if (excess < half) return next;
   const due = (r) => toIsoDay(r.dueDate) || '9999-12-31';
   const oldest = unpaidIdx.filter((i) => !next[i].paid)
     .sort((a, b) => (due(next[a]) !== due(next[b]) ? (due(next[a]) < due(next[b]) ? -1 : 1) : a - b));
   for (const i of oldest) {
-    if (excess <= 0.005) break;
+    if (excess < half) break;
     const amount = round2(Number(next[i].amount) || 0);
     const off = Math.min(amount, excess);
     next[i].amount = round2(amount - off);
     excess = round2(excess - off);
   }
-  return next.filter((r) => r.paid || (Number(r.amount) || 0) > 0.005);
+  return next.filter((r) => r.paid || roundAt(Number(r.amount) || 0, places) >= 2 * half);
 }
 
 /**
@@ -704,12 +719,14 @@ function trimToOwed(order, rows, ctx) {
  * Returns { ok, reason, effects } (recordPayment's effects, for the host).
  */
 function recordRowPayment(order, rowId, payment, ctx) {
-  const round2 = (n) => roundAt(n, digitsFor(order, ctx));   // the job's places (#3192 review)
+  const places = digitsFor(order, ctx);
+  const round2 = (n) => roundAt(n, places);   // the job's places (#3192 review)
+  const half = halfUnit(places);
   const frozen = paymentFrozen(order);
   if (frozen) return { ok: false, reason: frozen };
   const row = (Array.isArray(order.instalments) ? order.instalments : []).find((r) => r && r.id === rowId);
   if (!row) return { ok: false, reason: 'missing' };
-  const al = allocOf(order, rowId);
+  const al = allocOf(order, rowId, ctx);
   // Paid, unless it was only covered and the money behind it was corrected away (reopened).
   if (row.paid && al.state !== 'open') return { ok: false, reason: 'already_paid' };
   const amount = round2(Number(row.amount) || 0);
@@ -725,7 +742,7 @@ function recordRowPayment(order, rowId, payment, ctx) {
   // and never more than the job can still take (delta review: a part-covered
   // last row was refused for ever, and chased for ever).
   const pay = round2(Math.min(round2(amount - (al.part || 0)), owedNow(order, ctx)));
-  if (!(pay > 0.005)) return { ok: false, reason: 'over_billed' };
+  if (!(pay >= 2 * half)) return { ok: false, reason: 'over_billed' };   // at least one smallest unit
   const p = payment || {};
   const total = round2((Number(order.paidAmount) || 0) + pay);
   const out = P.recordPayment(order, { amount: total, method: p.method || null, paidAt: p.paidAt }, ctx);
