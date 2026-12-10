@@ -4673,6 +4673,7 @@
  "mac.ms_remove": "Remover",
  "mac.cloud_own_server": "Usar meu próprio servidor",
  "mac.cloud_own_server_note": "Só para uma oficina com sua própria Khayt Cloud. Deixe desligado para usar cloud.khaytapp.com.",
+ "mac.pay_job_changed": "O pagamento deste trabalho mudou em outro dispositivo. O valor agora mostra o que está em mãos; confira e salve de novo.",
  "mac.cam_open_live": "Clique para ver maior",
  "mac.cloud_not_official": "{host} não é a Khayt Cloud. Seu e-mail e sua senha serão enviados para lá.",
  "mac.cdel_data_head": "Os dados da sua oficina",
