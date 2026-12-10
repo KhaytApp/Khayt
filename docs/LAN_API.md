@@ -726,6 +726,19 @@ envelope bytes. A phone that asked refuses anything else, and never retries with
 vectors: `lib/lan-store-seal.js`, `test/fixtures/lan-store-seal-vectors.json`
 (the Mac and the iPhone implement it in CryptoKit). Base64 is standard and padded; nothing else is read.
 
+On the Mac (the server, since #3151's Mac half):
+
+* **Every answer to a verified device is signed:** the 200, the 400, the 403 and the 500 all carry
+  `x-khayt-reply-mac` and `Cache-Control: no-store`. A refusal is signed, never sealed. A PIN-only or
+  API-token caller is answered as before, unsigned.
+* **When a phone asks.** A Mac from before this ignores `seal=1` and answers plain and unsigned. So a
+  phone asks only once the **signed** `GET /api/devices/self` lists `"store-seal"` in `can`, which is
+  sent to any role holding `book:read`. Having seen it once from a Mac, the phone keeps asking: a later
+  list without it is a downgrade, not a reason to stop. An mDNS TXT key is unsigned, so it isn't used.
+* **`device-clock` is signed.** The 401 that carries the server's `now` is signed under the phone's
+  key. The request MAC is checked before the clock, so a request that couldn't prove its key gets
+  `device-auth`, unsigned, and nothing on the Wi-Fi can set a phone's clock.
+
 ### `GET /api/store/settings`
 
 The shop's settings on their own, for a client that refreshes its records

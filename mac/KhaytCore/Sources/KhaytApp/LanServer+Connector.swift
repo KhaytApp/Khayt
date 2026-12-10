@@ -358,10 +358,9 @@ extension LanServer {
     }
 
     /// `HMAC(K, "khayt-reply-v1\n" + requestNonce + "\n" + status + "\n" + sha256hex(body))`, base64.
+    /// One formula for every signed answer: KhaytCore's, which the iPhone checks with.
     nonisolated static func replyMac(key: Data, nonce: String, status: Int, body: Data) -> String {
-        let text = [connectorReplyPrefix, nonce, String(status), hex(SHA256.hash(data: body))].joined(separator: "\n")
-        return Data(HMAC<SHA256>.authenticationCode(for: Data(text.utf8), using: SymmetricKey(data: key)))
-            .base64EncodedString()
+        LanStoreSeal.replyMac(key: key, nonce: nonce, status: status, body: body)
     }
 
     func signedReply(_ response: Response, for caller: ConnectorCaller) -> Response {
