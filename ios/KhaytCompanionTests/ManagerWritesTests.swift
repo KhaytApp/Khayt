@@ -106,6 +106,10 @@ final class ManagerWritesTests: XCTestCase {
             // A void and a credit note are the owner's (security review, Dec 9, LOW 5).
             ("void invoice", { try await api.voidInvoice(orderId: "J-1", reason: "x", logWaste: false) }),
             ("credit note", { try await api.issueCreditNote(orderId: "J-1", amount: 10, reason: "x", seenRoom: 10) }),
+            // A payment plan's writes are the owner's, as Record payment is (#3192 review).
+            ("plan save", { try await api.savePlan(orderId: "J-1", rows: [PlanRow(id: "P1", amount: 10, dueDate: "2027-01-01")]) }),
+            ("plan cover", { try await api.coverPlanRow(orderId: "J-1", rows: [], rowId: "P1") }),
+            ("plan record", { try await api.recordPlanRow(orderId: "J-1", rows: [], rowId: "P1", method: "cash", paidAt: "2026-12-09") }),
         ]
         for (name, edit) in edits {
             do {

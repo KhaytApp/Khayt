@@ -2063,6 +2063,41 @@
 "pav.refund_method" = "Reembolsado por";
 "pav.refund_save" = "Registrar reembolso";
 
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Plano de pagamento";
+"ppd.due" = "vence {date}";
+"ppd.amount" = "Valor";
+"ppd.due_date" = "Vencimento";
+"ppd.method" = "Pago com";
+"ppd.date" = "Pago em";
+"ppd.paid_recorded" = "Pago {date} · {method}";
+"ppd.paid_legacy" = "Marcado como pago {date} (sem pagamento registrado)";
+"ppd.not_paid" = "Ainda não pago";
+"ppd.record" = "Registrar pagamento";
+"ppd.record_title" = "Registrar {amount}";
+"ppd.record_hint" = "Registra o pagamento no trabalho, como Registrar pagamento, e marca esta linha como paga.";
+"ppd.empty" = "Ainda não há pagamentos planejados.";
+"ppd.adds_up" = "Os pagamentos em aberto somam {open}; ainda se devem {owed}.";
+"ppd.monthly" = "Três pagamentos mensais";
+"ppd.add" = "Adicionar pagamento";
+"ppd.left" = "A receber";
+"ppd.reopened" = "Estava coberto, mas o dinheiro por trás foi corrigido, então está devido de novo";
+"ppd.covered" = "Pago com dinheiro já registrado no trabalho";
+"ppd.cover" = "Coberto por um pagamento já registrado";
+"ppd.outside" = "{amount} foram registrados fora do plano; cobrem primeiro os pagamentos mais antigos.";
+"inst.replace_q" = "Substituir as parcelas atuais?";
+"inst.note" = "Observação";
+"plan.menu" = "Plano de pagamento…";
+"plan.owed_line" = "{job} · {owed} em aberto";
+"plan.payments" = "Pagamentos";
+"plan.too_much" = "Demais";
+"plan.trim" = "Ajustar ao valor em aberto";
+"plan.edit" = "Editar";
+"plan.locked" = "Pago, bloqueado";
+"plan.line" = "{paid} de {total} pagos · próximo {amount} em {date}";
+"plan.line_done" = "{paid} de {total} pagos";
+"ppd.no_base_q" = "Este plano foi feito antes de o Khayt guardar seu ponto de partida. Definir em {amount} (o pago menos os pagamentos pagos) e seguir?";
+"ppd.no_base_ok" = "Definir e seguir";
 /* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
 "paylink.role" = "Só o dono ou um gerente pode alterar o link de pagamento.";
 "paylink.remove_q" = "Remover o link de pagamento?";
@@ -2078,3 +2113,7 @@
 "paylink.removed" = "Removido.";
 "paylink.remove" = "Remover";
 "paylink.save" = "Salvar";
+
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "Câmera de %@";
+"camera.live.hint" = "Abre maior, ao vivo";

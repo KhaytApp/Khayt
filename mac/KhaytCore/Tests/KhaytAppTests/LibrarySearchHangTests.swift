@@ -194,7 +194,7 @@ extension LibraryEditPerfTests {
         let root: [String: JSONValue] = ["printFiles": .array([]), "machines": .array([.object([
             "id": .string("M-1"), "name": .string("U1"), "vendor": .string("Snapmaker"),
             "printerApi": .object(["type": .string("moonraker"), "host": .string("printer.invalid")])])])]
-        let support = try PerfBook.install(root)
+        let support = try await PerfBook.install(root)
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
         let keySource = Secrets.keySource, keyMaker = Secrets.keyMaker
@@ -218,7 +218,7 @@ extension LibraryEditPerfTests {
         shop.printers.stop()
         await shop.settleLibraryWrites()
         await shop.load(.sample)
-        StoreReader.Build.supportFolderForTests = nil
+        PerfBook.uninstall()
         Secrets.keySource = keySource
         Secrets.keyMaker = keyMaker
         UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
