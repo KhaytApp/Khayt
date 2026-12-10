@@ -1411,7 +1411,7 @@ struct JobMoneyCard: View {
     @ViewBuilder
     private func planLine(_ plan: PlanSheetState) -> some View {
         let next = plan.next
-        let late = next.map { !$0.dueDate.isEmpty && $0.dueDate < BookWriter.localDay(Date()) } ?? false
+        let late = next.map { plan.late($0) } ?? false
         let values = ["paid": "\(plan.paidCount)", "total": "\(plan.rows.count)",
                       "amount": Money.text(next?.amount ?? 0, plan.currency),
                       "date": DueDateParser.display(next?.dueDate) ?? "—"]
