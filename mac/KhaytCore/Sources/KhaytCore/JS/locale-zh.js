@@ -4775,6 +4775,7 @@
   "applyGiftCard": "使用礼品卡",
   "giftCardAppliedAmount": "已应用礼品卡 — 扣除 {amt}",
   "giftCardExpired": "礼品卡已过期",
+  "gc.restore_unreturned": "礼品卡的 {amt} 无法退回：该卡已不存在。",
   "giftCardNoRate": "此订单使用另一种货币且没有汇率。请先设置汇率。",
   "giftCardInvalid": "礼品卡无效或余额不足",
   "giftCardEmpty": "暂未发放任何礼品卡。",
