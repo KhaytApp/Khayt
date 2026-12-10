@@ -4643,6 +4643,7 @@
  "mac.ms_remove": "Quitar",
  "mac.cloud_own_server": "Usar mi propio servidor",
  "mac.cloud_own_server_note": "Solo para un taller con su propia Khayt Cloud. Déjalo desactivado para usar cloud.khaytapp.com.",
+ "mac.cloud_not_official": "{host} no es Khayt Cloud. Tu correo y tu contraseña se enviarán allí.",
  "mac.cdel_data_head": "Los datos de tu taller",
  "mac.cdel_export_note": "Descarga lo que Khayt Cloud guarda de tu taller: tu cuenta, equipo, invitaciones, dispositivos, recibos del plan, los productos que vendes y sus ventas, los artículos publicados y las apps conectadas. Es un archivo JSON simple y no está cifrado, así que guárdalo en un lugar seguro: incluye los correos de tus compradores. Tu libro no está incluido, porque está cifrado de extremo a extremo y se queda en tus dispositivos.",
  "mac.cdel_export_member": "Descarga lo que Khayt Cloud guarda de tu propia cuenta: tu cuenta y tus dispositivos. No incluye nada del taller. Es un archivo JSON simple y no está cifrado, así que guárdalo en un lugar seguro.",

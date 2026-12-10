@@ -275,7 +275,9 @@ struct MoneyStockParityTests {
         #expect(try await engine.wasteShare(cost: 3, revenue: 0) == nil)
         let screen = try Self.source("Spending.swift")
         #expect(screen.contains("waste.pct_revenue"))
-        #expect(screen.contains("TopOrders(shop: shop, shown: shown)"))
+        // On the screen, and loaded by Summary (a .task on TopOrders' own empty Group never ran).
+        #expect(screen.contains("TopOrders(shop: shop, rows: topOrders)"))
+        #expect(screen.contains("topOrders = await TopOrders.load(shop, shown: shop.shownWaste)"))
     }
 
     // MARK: - 9. Revenue goal

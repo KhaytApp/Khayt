@@ -1,0 +1,1 @@
+- Mac: six places that never showed anything now do: a connector's turned-down events in Settings ▸ Connectors, the portal trial line in Integrations, what the assistant's key has spent this month, the top jobs by waste and the true cost of failed prints in Spending, and a job's kept time-lapse. Each waited for content that it never asked for.

@@ -414,7 +414,7 @@ extension LanServer {
 
     /// The plain bytes of a sealed body, or nil when anything about it is off.
     nonisolated static func unseal(_ sealed: Data, key: SymmetricKey, aad: Data) -> Data? {
-        guard case .object(let e)? = try? JSONDecoder().decode(JSONValue.self, from: sealed),
+        guard case .object(let e)? = Self.body(sealed),
               case .number(let v)? = e["v"], v == 1, case .string("A256GCM")? = e["alg"],
               case .string(let n)? = e["nonce"], let nonceData = Data(base64Encoded: n), nonceData.count == 12,
               case .string(let c)? = e["ct"], let ct = Data(base64Encoded: c), ct.count >= 16,
@@ -567,7 +567,7 @@ extension LanServer {
         guard plain.count <= Self.connectorPriceMaxBytes else {
             return .json(413, #"{"ok":false,"reason":"too-large"}"#)
         }
-        guard let facts = try? JSONDecoder().decode(JSONValue.self, from: plain) else {
+        guard let facts = Self.body(plain) else {
             return .json(400, #"{"ok":false,"reason":"not-json"}"#)
         }
         var answer: [String: JSONValue] = ["prices": .string("off")]
@@ -640,7 +640,7 @@ extension LanServer {
         guard plain.count <= Self.connectorMaxMetaBytes else {
             return .json(413, #"{"ok":false,"reason":"too-large"}"#)
         }
-        guard let input = try? JSONDecoder().decode(JSONValue.self, from: plain) else {
+        guard let input = Self.body(plain) else {
             return .json(400, #"{"ok":false,"reason":"not-json"}"#)
         }
         let maxFile = min(host.slicerMaxBytes, Self.maxInflate)
