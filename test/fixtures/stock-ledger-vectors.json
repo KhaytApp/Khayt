@@ -575,6 +575,52 @@
    "reason": "bad_covers"
   },
   {
+   "name": "a covered id at COVER_ID_MAX (200) is kept",
+   "record": {
+    "id": "checkpoint|S1|u",
+    "kind": "checkpoint",
+    "setTo": {
+     "spoolId": "S1",
+     "dg": 0
+    },
+    "covers": [
+     {
+      "id": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+      "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "after": {},
+    "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "n": 1,
+    "localDate": "2026-12-09",
+    "at": "2026-12-09T10:00:00.000Z"
+   },
+   "reason": null
+  },
+  {
+   "name": "a covered id one past COVER_ID_MAX is bad_covers",
+   "record": {
+    "id": "checkpoint|S1|u",
+    "kind": "checkpoint",
+    "setTo": {
+     "spoolId": "S1",
+     "dg": 0
+    },
+    "covers": [
+     {
+      "id": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+      "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "after": {},
+    "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "n": 1,
+    "localDate": "2026-12-09",
+    "at": "2026-12-09T10:00:00.000Z"
+   },
+   "reason": "bad_covers"
+  },
+  {
    "name": "a spool receipt naming a PO",
    "record": {
     "id": "receipt|spool|S1|u",

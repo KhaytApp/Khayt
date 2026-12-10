@@ -88,6 +88,9 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// never part of `paidAmount`.
     var overpaidIn: Double = 0
     var overpaidRefunded: Double = 0
+    /// The part of `overpaidIn` the Record payment sheet kept itself (`manual:` keys, #3097): only that
+    /// is taken back by lowering the sheet's figure (`PaymentSheetPreflight`).
+    var overpaidMine: Double = 0
     /// The overpaid receipts as the desktop's line says them
     /// (`overpaidReceipts`, one per key): how many, the latest day, and —
     /// with one — how it was paid (nil: online, the portal).
@@ -408,6 +411,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
                                                        case .number(let n)?: return String(n)
                                                        default: return "" } }()
                 if !key.isEmpty, !seen.insert(key).inserted { continue }
+                if key.hasPrefix("manual:") { overpaidMine += amount }
                 if case .string(let at)? = r["at"], !at.isEmpty { days.append(at) }
                 if case .string(let m)? = r["method"], !m.isEmpty { methods.append(m) } else { methods.append(nil) }
             }
@@ -497,8 +501,12 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         let note: String
         let paid: Bool
         let paidAt: String?
+        /// Paid by its own recorded payment (`recorded === true`), not merely covered by money already
+        /// held (`covered`): such rows raise the plan's floor (lib recordPayment `plan_recorded`, #3206).
+        var recorded: Bool = false
+        var covered: Bool = false
 
-        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt }
+        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt, recorded, covered }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -508,6 +516,9 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
             paid = try c.decodeIfPresent(Bool.self, forKey: .paid) ?? false
             paidAt = try c.decodeIfPresent(String.self, forKey: .paidAt)
+            // `=== true` / `!== true`, as lib reads them: a non-boolean is neither.
+            recorded = (try? c.decodeIfPresent(Bool.self, forKey: .recorded)) == true
+            covered = (try? c.decodeIfPresent(Bool.self, forKey: .covered)) == true
         }
 
         init(id: String, amount: Double, dueDate: String, note: String = "",

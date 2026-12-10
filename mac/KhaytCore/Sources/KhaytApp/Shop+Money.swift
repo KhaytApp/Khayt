@@ -930,7 +930,12 @@ extension Shop {
     /// each fail and say so in `moveProblem` without the payment being any
     /// less recorded, so the sheet closes on this and not on a clean banner.
     @discardableResult
-    func recordPayment(_ id: Order.ID, amount: Double, method: String, paidAt: Date) async -> Bool {
+    /// `opening`/`key`/`keepExcess`: the Record payment sheet's (#3097, money fuzz r1 #3187). With an
+    /// opening the save is read by its CHANGE from what the sheet opened at, and this app keeps money
+    /// above the bill as owed back (`overpaidWrites`): the manual sheet only, as on the desktop. The
+    /// portal's and the global flag stay off (`Shop.overpaidWrites`).
+    func recordPayment(_ id: Order.ID, amount: Double, method: String, paidAt: Date,
+                       opening: Double? = nil, key: String? = nil, keepExcess: Bool = false) async -> Bool {
         guard permitted("invoicing", "edit") else { return false }
         // A voided invoice takes no payment, from any door — the menu, the
         // row's menu, Go To, the sheet (#2954 read). Asked again on the live
@@ -942,10 +947,13 @@ extension Shop {
         var outward = PaymentOutward()
         let wrote = await writeToOneOrder(id, named: words.callIt("pay.modal_title"), as: .person("invoicing", "edit")) { order, engine, root in
             // Typed by hand in the Record payment sheet: above what is owed is
-            // refused, never silently kept as overpaid (#3055).
+            // refused, never silently kept as overpaid (#3055) — unless the sheet
+            // asks to keep the rest as owed back (#3097, `keepExcess`).
             let (done, out) = try await self.paymentInWrite(order: order, amount: amount, method: method,
                                                             paidAt: Self.localDay(paidAt), refuseOverCap: true,
-                                                            engine: engine, root: root)
+                                                            engine: engine, root: root,
+                                                            overpaidWrites: opening != nil, keepExcess: keepExcess,
+                                                            paymentKey: key, opening: opening)
             outward = out
             return OneOrderEdit(order: done.order)
         }
@@ -969,9 +977,12 @@ extension Shop {
     /// clamp, its status, its payment log row) and what it owes outward.
     /// Inside the write; the caller returns `done.order` (or the job as it
     /// then changes it) and hands the outward part to `afterPayment`.
+    /// `overpaidWrites`/`keepExcess`/`paymentKey`/`opening`: the Record payment sheet's (#3097); a
+    /// plan row passes none of them (its figure is already capped at what is owed).
     func paymentInWrite(order: JSONValue, amount: Double, method: String, paidAt: String,
-                        refuseOverCap: Bool, engine: KhaytEngine,
-                        root: [String: JSONValue]) async throws -> (PaymentRecorded, PaymentOutward) {
+                        refuseOverCap: Bool, engine: KhaytEngine, root: [String: JSONValue],
+                        overpaidWrites: Bool = false, keepExcess: Bool = false,
+                        paymentKey: String? = nil, opening: Double? = nil) async throws -> (PaymentRecorded, PaymentOutward) {
         var out = PaymentOutward()
         if Self.invoiceVoided(order) {
             throw MoveRefused(sentence: self.words.callIt("inv.already_voided"))
@@ -996,7 +1007,9 @@ extension Shop {
             order: order, amount: amount, method: method,
             paidAt: paidAt, today: Self.localDay(), settings: settings,
             orders: Self.rows(root, "printLog"),
-            refuseOverCap: refuseOverCap, clients: Self.rows(root, "clients"))
+            refuseOverCap: refuseOverCap, clients: Self.rows(root, "clients"),
+            overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,
+            paymentKey: paymentKey, opening: opening)
         // Refused by the rule: nothing is written, and the shop is told why.
         try Self.throwIfRefused(done, words: self.words, settings: settings)
 
@@ -1358,6 +1371,10 @@ extension Shop {
         if let floor = done.floor {
             params["amount"] = .string(Money.text(floor, shopCurrencyOf(settings)))
             params["floor"] = .number(floor)
+        }
+        // below_kept (#3187): the money already kept as owed back, which the sentence names.
+        if let kept = done.kept {
+            params["kept"] = .string(Money.text(kept, Self.refusalCurrency(done, settings: settings)))
         }
         if let cap = done.cap {
             // In the job's currency, at its minor digits (#3142 review): the cap
