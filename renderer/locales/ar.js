@@ -4024,6 +4024,8 @@
   "cam.found_turn_on": "شغّلها",
   "cam.found_not_now": "ليس الآن",
   "cam.found_on_done": "شُغّلت الكاميرا.",
+  "cam.live": "بث مباشر",
+  "cam.open_live": "افتح البث المباشر بحجم أكبر",
   "cam.loading": "الكاميرا…",
   "cam.offline": "الكاميرا غير متصلة",
   "cam.no_frame": "لا توجد صورة بعد",
