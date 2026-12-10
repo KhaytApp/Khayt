@@ -32,8 +32,12 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     /// Every Keychain item of the app's starts with one of these: the shop's
     /// and the cloud's (`khayt.`), the connectors' keys (`plugin.`).
     static let keychainPrefixes = ["khayt.", "plugin."]
-    /// The shared cookie store's file, as the file walk names it.
-    static var cookieFile: String { (Bundle.main.bundleIdentifier ?? "com.khaytapp.companion") + ".binarycookies" }
+    /// Whether any file of the cookie store (`Library/Cookies`, whatever its name) holds `needle`.
+    static func cookieFileHolds(_ needle: String) -> Bool {
+        let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.contains { (try? Data(contentsOf: dir.appending(path: $0)))?.range(of: Data(needle.utf8)) != nil }
+    }
     /// The ones a sign-in or a pairing leaves, checked by name after Sign out.
     private static let keychainItems = ["khayt.cloud.token", "khayt.cloud.dek", "khayt.lanDevice", "khayt.lanPin"]
     private static let host = "10.77.0.9"
@@ -184,7 +188,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     }
 
     /// A pull from the Mac out when Sign out lands: the Mac's answer is held
-    /// at the stub until after it.
+    /// at the stub until after it, and Sign out cancels the request.
     func testAPullFromTheMacThatComesBackAfterSignOutWritesNothing() async throws {
         let api = try await plantShop(pairedWithMac: true, protocols: [HeldMac.self])
         let book = try CompanionBook.inSharedContainer()
@@ -196,7 +200,10 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         api.unpair()
         HeldMac.hold.release()
         _ = await pull.value
-        XCTAssertTrue(HeldMac.answered, "the Mac's answer reached the phone after Sign out")
+        // Sign out cancels the request still out (Dec 10 review), so the held
+        // answer no longer reaches the phone; an answer that beat the cancel
+        // is refused by the gate (`ShopGate`). Either way nothing comes back.
+        XCTAssertTrue(HeldMac.stopped, "Sign out left the Mac's request running")
         XCTAssertFalse(book.exists, "the pull brought the shop back")
         try await expectNoShopLeft()
     }
@@ -378,7 +385,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // only the memory. Planted that fast, a quick run never saw the file;
         // a slow full run did, and failed. Waiting for it tests the real case,
         // a shop's cookie set long before Sign out, on every run.
-        expected.append(Self.cookieFile)
+        expected.append("cookie file")
         // Bounded, and long enough for a loaded simulator: the App Group's
         // defaults read back through a fresh `UserDefaults(suiteName:)` lag
         // under load (cfprefsd), which also failed this check in full runs.
@@ -418,20 +425,58 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     /// Sign out returns, not at the store's next save, which a phone killed
     /// right after Sign out never makes; the next launch read it back (Dec 10).
     func testACookieOnDiskIsGoneWhenSignOutReturns() async throws {
-        let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
-        func onDisk() -> Bool {
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-            return names.contains { (try? Data(contentsOf: dir.appending(path: $0)))?.range(of: Data(marker.utf8)) != nil }
-        }
         let cookie = try XCTUnwrap(HTTPCookie(properties: [.domain: Self.host, .path: "/", .name: "khayt", .value: marker,
                                                            .expires: Date().addingTimeInterval(3600)]))
         HTTPCookieStorage.shared.setCookie(cookie)
         let deadline = Date().addingTimeInterval(15)
-        while !onDisk(), Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertTrue(onDisk(), "the store wrote its file (the case under test)")
-        ShopTraces.forget()
-        XCTAssertFalse(onDisk(), "the shop's cookie is still in the store's file after Sign out")
+        while !Self.cookieFileHolds(marker), Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(Self.cookieFileHolds(marker), "the store wrote its file (the case under test)")
+        let removal = ShopTraces.forget()
+        XCTAssertFalse(Self.cookieFileHolds(marker), "the shop's cookie is still in the store's file after Sign out")
         XCTAssertFalse(HTTPCookieStorage.shared.cookies?.contains { $0.value == marker } ?? false)
+        XCTAssertEqual(removal.failed, [], "Sign out said what it could not delete")
+    }
+
+    /// A cookie set moments before Sign out, before the store wrote its file:
+    /// the store must not write it afterwards (Dec 10 review). Watched for 5 s,
+    /// past the store's 2 s write.
+    func testACookieSetJustBeforeSignOutNeverReachesTheFile() async throws {
+        let cookie = try XCTUnwrap(HTTPCookie(properties: [.domain: Self.host, .path: "/", .name: "khayt", .value: marker,
+                                                           .expires: Date().addingTimeInterval(3600)]))
+        HTTPCookieStorage.shared.setCookie(cookie)
+        ShopTraces.forget()
+        let until = Date().addingTimeInterval(5)
+        while Date() < until {
+            XCTAssertFalse(Self.cookieFileHolds(marker), "the store wrote the shop's cookie after Sign out")
+            if Self.cookieFileHolds(marker) { break }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    /// Nothing the phone asks for keeps a cookie (Dec 10 review): the Mac's
+    /// client, the barcode lookup and the job photos use sessions with no
+    /// cookie store, and the alert extension has its own.
+    func testNoSessionOfTheAppKeepsCookies() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func source(_ path: String) throws -> String { try String(contentsOf: root.appending(path: path), encoding: .utf8) }
+        let client = try source("KhaytCompanion/Services/KhaytAPIClient.swift")
+        let start = try XCTUnwrap(client.range(of: "let config = URLSessionConfiguration.default"))
+        let setup = client[start.lowerBound...].prefix(1400)
+        XCTAssertTrue(setup.contains("config.httpCookieStorage = nil") && setup.contains("config.httpShouldSetCookies = false"))
+        XCTAssertTrue(client.contains("self.session.getAllTasks { $0.forEach { $0.cancel() } }"), "unpair cancels what is out")
+        XCTAssertNil(ShopHTTP.session.configuration.httpCookieStorage)
+        XCTAssertFalse(ShopHTTP.session.configuration.httpShouldSetCookies)
+        for path in ["KhaytCompanion/Services/BarcodeLookup.swift", "KhaytAlerts/NotificationService.swift"] {
+            XCTAssertFalse(try source(path).contains("URLSession.shared."), path)
+        }
+        let alerts = try source("KhaytAlerts/NotificationService.swift")
+        XCTAssertTrue(alerts.contains("config.httpCookieStorage = nil"), "the extension's own store is never written")
+        // No AsyncImage anywhere: it loads through URLSession.shared.
+        let views = root.appending(path: "KhaytCompanion/Views")
+        for case let url as URL in FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil) ?? .init()
+            where url.pathExtension == "swift" {
+            XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("AsyncImage("), url.lastPathComponent)
+        }
     }
 
     /// Some of the forgetting runs in tasks (the cache is an actor, the HTTP
@@ -444,6 +489,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             left = try await placesHolding(marker)
         }
         XCTAssertEqual(left, [], "the shop outlived Sign out in these places", file: file, line: line)
+        XCTAssertEqual(ShopTraces.lastForget.failed, [], "Sign out could not delete these", file: file, line: line)
         // The Keychain items themselves, not only what they hold: the cloud's
         // data key carries no marker, and a sign-in is the token AND the key.
         for item in Self.keychainItems {
@@ -476,7 +522,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
                 guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
                       url.pathExtension != "plist" || !url.path.contains("/Preferences/"),
                       let data = try? Data(contentsOf: url), data.range(of: bytes) != nil else { continue }
-                found.append(url.lastPathComponent)
+                // The cookie store's file by where it lives, whatever the store names it.
+                found.append(url.deletingLastPathComponent().lastPathComponent == "Cookies" ? "cookie file" : url.lastPathComponent)
             }
         }
         let domains: [(String, UserDefaults?)] = [("defaults", .standard),
@@ -663,7 +710,9 @@ final class HeldMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var store: [String: JSONValue] = [:]
     nonisolated(unsafe) static var hold = Hold()
     nonisolated(unsafe) static var answered = false
-    static func reset() { store = [:]; hold = Hold(); answered = false }
+    /// URLSession stopped a request: it was cancelled before it finished.
+    nonisolated(unsafe) static var stopped = false
+    static func reset() { store = [:]; hold = Hold(); answered = false; stopped = false }
 
     private struct Pull: Encodable {
         let whole: Bool
@@ -673,7 +722,9 @@ final class HeldMac: URLProtocol, @unchecked Sendable {
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "10.77.0.9" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    /// This request's answer was sent: a stop after it is the normal end.
+    nonisolated(unsafe) private var done = false
+    override func stopLoading() { if !done { Self.stopped = true } }
     override func startLoading() {
         let path = request.url?.path ?? ""
         if request.httpMethod == "GET", path == "/api/queue" {
@@ -701,7 +752,9 @@ final class HeldMac: URLProtocol, @unchecked Sendable {
             let body = (try? JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))) ?? Data()
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
                                            headerFields: ["Content-Type": "application/json"])!
+            guard !Self.stopped else { return }
             Self.answered = true
+            done = true
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)
