@@ -207,20 +207,22 @@
     // Nov 18). Refused, as clearPayment refuses: nothing is changed; the
     // payment is corrected where the plan's rows are.
     const rows = Array.isArray(order && order.instalments) ? order.instalments : [];
+    // The plan's floor, kept for the take-back below (null when the job has no plan).
+    let planFloor = null;
+    const planRefusal = (floor) => ({
+      refused: 'plan_recorded',
+      floor,
+      notices: [{ type: 'refused', key: 'pay.plan_recorded' }],
+      effects: [{ type: 'toast_refused', key: 'pay.plan_recorded' }],
+    });
     if (order && typeof order.instalmentBase === 'number' && rows.length) {
       // At the job's currency's digits (#3138 review: a fils plan's floor was cut to the cent).
       const fUnit = Math.pow(10, minorDigitsOf(order, c));
       const floor = Math.round((order.instalmentBase + rows
         .filter((r) => r && r.paid && r.recorded === true && r.covered !== true)
         .reduce((sum, r) => sum + numberOf(r.amount), 0)) * fUnit) / fUnit;
-      if (numberOf(p.amount) < floor - 0.5 / fUnit) {
-        return {
-          refused: 'plan_recorded',
-          floor,
-          notices: [{ type: 'refused', key: 'pay.plan_recorded' }],
-          effects: [{ type: 'toast_refused', key: 'pay.plan_recorded' }],
-        };
-      }
+      planFloor = { floor, half: 0.5 / fUnit };
+      if (numberOf(p.amount) < floor - planFloor.half) return planRefusal(floor);
     }
 
     // MONEY ALREADY PAID IS NEVER DROPPED IN SILENCE (#3109): the hand-typed sheet's save that the cap
@@ -363,6 +365,10 @@
             }
             const fromMine = Math.min(take, keptMineHeld);
             const fromPaid = Math.min(paidBefore, toUnit(take - fromMine));
+            // The plan's floor against the PAID this leaves, not the typed box (paid + kept): the take-back
+            // lowers paid, and a row still saying "paid" for money the job no longer holds is what the floor
+            // exists to stop (money fuzz p3, Dec 9; a regression from #3187). Refused before anything changes.
+            if (planFloor && toUnit(paidBefore - fromPaid) < planFloor.floor - planFloor.half) return planRefusal(planFloor.floor);
             if (fromMine >= half) {
               if (owedNow2() + half < fromMine) return moved();
               shrinkManual(order, milli(keptMine - fromMine), correctionDay(c), 'taken_back');
