@@ -4901,8 +4901,11 @@ extension KhaytAPIClient {
               DeviceKey.verifiesReply(credential, nonce: nonce, status: 200, body: data,
                                       replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac")),
               case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
-        // Verified: the Mac's own word that it seals the book. Only ever SET.
-        if PhoneNetworkSwitch.can(.object(o)).contains(Self.storeSealCapability) { noteStoreSeal() }
+        // Verified: the Mac's own word that it seals the book. Only ever SET,
+        // and under the identity the verifying key was enrolled with.
+        if PhoneNetworkSwitch.can(.object(o)).contains(Self.storeSealCapability) {
+            noteStoreSeal(identity: credential.identityKey)
+        }
         return o
     }
 
@@ -4923,10 +4926,11 @@ extension KhaytAPIClient {
         return !key.isEmpty && UserDefaults.standard.string(forKey: Self.storeSealKey) == key
     }
 
-    private func noteStoreSeal() {
-        let key = settings.macIdentityKey
-        guard !key.isEmpty else { return }
-        UserDefaults.standard.set(key, forKey: Self.storeSealKey)
+    /// Recorded for `identity`, the identity key of the credential whose reply
+    /// MAC verified, and only while that is still the Mac pinned now.
+    private func noteStoreSeal(identity: String) {
+        guard !identity.isEmpty, identity == settings.macIdentityKey else { return }
+        UserDefaults.standard.set(identity, forKey: Self.storeSealKey)
     }
 
     /// Before a book read: once per launch per Mac, a key-paired phone that
@@ -4935,8 +4939,10 @@ extension KhaytAPIClient {
     private func learnStoreSeal() async {
         guard !settings.isSampleShop, let device = usableDevice, !macSealsStore,
               askedStoreSeal != settings.macIdentityKey else { return }
-        askedStoreSeal = settings.macIdentityKey
-        _ = await deviceSelfAnswer(device)
+        let identity = settings.macIdentityKey
+        // Settled for this launch only by a VERIFIED answer: a dropped or
+        // forged one leaves the question open for the next read.
+        if await deviceSelfAnswer(device) != nil { askedStoreSeal = identity }
     }
 
     /// `GET /api/store` (or `/api/store/settings`), sealed once the Mac has
@@ -4948,7 +4954,19 @@ extension KhaytAPIClient {
     /// network fault, and is never asked again without `seal=1`.
     func storeAnswer(path: String = "/api/store") async throws -> (Data, HTTPURLResponse) {
         await learnStoreSeal()
-        let sealed = macSealsStore && usableDevice != nil
+        // Decided from the sticky flag ALONE (#3241 review, MED). Not from
+        // `usableDevice`, which is nil while a hand move waits on its proof:
+        // `request` proves the move and then signs, and a plain request there
+        // was a signed plain book handed through whoever the move pointed at.
+        let sealed = macSealsStore
+        if sealed {
+            // The Mac seals, and this phone holds no key enrolled with it: a
+            // fault. Never the book in the clear, and never the PIN with seal.
+            guard let device = settings.device, device.identityKey == settings.macIdentityKey else {
+                Self.sealLog.error("sealed book refused: no-key")
+                throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
+            }
+        }
         let signing = Signing()
         let (data, response) = try await request(path: sealed ? path + "?seal=1" : path, method: "GET",
                                                  body: nil, requiresPin: true, signing: signing)

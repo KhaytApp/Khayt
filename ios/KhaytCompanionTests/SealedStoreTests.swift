@@ -12,7 +12,7 @@ final class SealedStoreTests: XCTestCase {
     private var book: CompanionBook!
     private var settings: ConnectionSettings?
     private var saved: (String, Int, String, Bool, Bool, DeviceKey.Credential?, String, String?, Bool)?
-    private static let identity = "seal-identity"
+    private static let identity = SealMac.identity
 
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appending(path: "seal-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -28,6 +28,7 @@ final class SealedStoreTests: XCTestCase {
             (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.device, s.macIdentityKey, s.deviceRole, s.pairedByCode) = saved
         }
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.storeSealKey)
+        settings?.moveUnproven = false
         try? FileManager.default.removeItem(at: dir)
         SealMac.reset()
     }
@@ -133,6 +134,7 @@ final class SealedStoreTests: XCTestCase {
             (.otherNonce, "envelope under another request's nonce"),
             (.tampered, "envelope that does not open"),
             (.unsignedEnvelope, "unsigned envelope"),
+            (.unsignedRoleRefusal, "unsigned 403 role-scope"),
         ]
         for (store, why) in cases {
             SealMac.reset(); SealMac.can = ["store-seal"]
@@ -184,13 +186,84 @@ final class SealedStoreTests: XCTestCase {
         XCTAssertEqual(SealMac.asked.last, "/api/store/settings?seal=1")
     }
 
-    func testAPinOnlyPhoneNeverAsksSealed() async {
+    /// A phone that never had a key (paired on the PIN alone) reads as before.
+    func testAPhoneThatNeverHadAKeyReadsPlain() async {
+        SealMac.can = ["store-seal"]
+        let api = client()
+        settings?.device = nil
+        let r = await pulled(api)
+        XCTAssertNil(r.error); XCTAssertTrue(r.took)
+        XCTAssertFalse(api.macSealsStore)
+        XCTAssertEqual(storeTargets, ["/api/store"])
+    }
+
+    /// Sticky, and no key enrolled with this Mac: a fault, nothing asked.
+    func testStickyWithNoUsableKeyIsAFault() async {
         SealMac.can = ["store-seal"]
         let api = client()
         await api.refreshMacCan()
+        XCTAssertTrue(api.macSealsStore)
         settings?.device = nil
+        var r = await pulled(api)
+        XCTAssertNotNil(r.error); XCTAssertFalse(r.took)
+        XCTAssertEqual(storeTargets, [], "no key: asked anyway")
+        settings?.device = .init(deviceId: "dev_sealphone01", key: SealMac.key.base64EncodedString(), identityKey: "other-mac")
+        r = await pulled(api)
+        XCTAssertNotNil(r.error); XCTAssertFalse(r.took)
+        XCTAssertEqual(storeTargets, [], "a key for another Mac: asked anyway")
+    }
+
+    /// #3241 review MED: a hand move waiting on its proof. The phone proves the
+    /// move, then asks SEALED, never a signed plain book through the new address.
+    func testAMoveWaitingOnItsProofStillAsksSealed() async {
+        SealMac.can = ["store-seal"]
+        let api = client()
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSealsStore)
+        settings?.moveUnproven = true
+        SealMac.asked = []
+        let r = await pulled(api)
+        XCTAssertNil(r.error); XCTAssertTrue(r.took)
+        XCTAssertTrue(SealMac.asked.contains { $0.hasPrefix("/api/proof") }, "the move was not proved")
+        XCTAssertEqual(storeTargets, ["/api/store?seal=1"])
+        XCTAssertEqual(settings?.moveUnproven, false)
+    }
+
+    func testAReplayRetryIsCheckedUnderItsOwnNonce() async {
+        SealMac.can = ["store-seal"]
+        let api = client()
+        await api.refreshMacCan()
+        SealMac.replayFirst = true
+        let r = await pulled(api)
+        XCTAssertNil(r.error); XCTAssertTrue(r.took)
+        XCTAssertEqual(storeTargets, ["/api/store?seal=1", "/api/store?seal=1"])
+        XCTAssertEqual(Set(SealMac.storeNonces).count, 2, "the retry reused its nonce")
+    }
+
+    /// A forged or dropped capability answer does not settle the question for the launch.
+    func testAnUnverifiedAnswerIsAskedAgain() async {
+        SealMac.can = ["store-seal"]; SealMac.forgeSelf = true
+        let api = client()
         _ = await pulled(api)
-        XCTAssertEqual(storeTargets, ["/api/store"])
+        XCTAssertFalse(api.macSealsStore)
+        SealMac.forgeSelf = false
+        _ = await pulled(api)
+        XCTAssertTrue(api.macSealsStore, "one forged answer kept the phone plain for the launch")
+        XCTAssertEqual(storeTargets, ["/api/store", "/api/store?seal=1"])
+    }
+
+    /// Two reads at once: each is signed with its own nonce and opened under it.
+    func testTwoReadsInFlightEachOpenUnderTheirOwnNonce() async throws {
+        SealMac.can = ["store-seal"]
+        let api = client()
+        await api.refreshMacCan()
+        async let a = api.storeAnswer()
+        async let b = api.storeAnswer(path: "/api/store/settings")
+        let (first, second) = try await (a, b)
+        XCTAssertEqual(first.0, SealMac.book)
+        XCTAssertEqual(second.0, SealMac.settingsBody)
+        XCTAssertEqual(Set(storeTargets), ["/api/store?seal=1", "/api/store/settings?seal=1"])
+        XCTAssertEqual(Set(SealMac.storeNonces).count, 2)
     }
 
     func testVerdictRefusesAnUnsignedRequest() {
@@ -206,15 +279,21 @@ final class SealedStoreTests: XCTestCase {
 final class SealMac: URLProtocol, @unchecked Sendable {
     static let host = "khayt-seal.invalid"
     static let key = Data(repeating: 7, count: 32)
-    enum Store { case asked, plain, signedPlain, signed(Int), otherNonce, tampered, unsignedEnvelope, roleRefusal }
+    /// The Mac's own identity (Ed25519), so a hand move can be proved (`/api/proof`).
+    static let identityKey = try! Curve25519.Signing.PrivateKey(rawRepresentation: Data(repeating: 5, count: 32))
+    static let identity = identityKey.publicKey.rawRepresentation.base64EncodedString()
+    enum Store { case asked, plain, signedPlain, signed(Int), otherNonce, tampered, unsignedEnvelope, roleRefusal, unsignedRoleRefusal }
     nonisolated(unsafe) static var can: [String] = []
     nonisolated(unsafe) static var forgeSelf = false
     /// `.asked`: as a #3225 Mac answers (sealed when asked, plain and signed when not).
     nonisolated(unsafe) static var store: Store = .asked
     nonisolated(unsafe) static var clockFirst = false
+    nonisolated(unsafe) static var replayFirst = false
     nonisolated(unsafe) static var asked: [String] = []
     nonisolated(unsafe) static var storeNonces: [String] = []
-    static func reset() { can = []; forgeSelf = false; store = .asked; clockFirst = false; asked = []; storeNonces = [] }
+    static func reset() {
+        can = []; forgeSelf = false; store = .asked; clockFirst = false; replayFirst = false; asked = []; storeNonces = []
+    }
 
     static let settingsBody = Data(#"{"settings":{"currency":"SAR"},"servedAt":"2026-12-11T09:00:00Z"}"#.utf8)
 
@@ -249,7 +328,12 @@ final class SealMac: URLProtocol, @unchecked Sendable {
         var status = 404, body = Data(#"{"error":"Not found"}"#.utf8)
         var headers = ["Content-Type": "application/json"]
         func sign(_ key: Data = SealMac.key) { headers["x-khayt-reply-mac"] = Self.replyMac(nonce: nonce, status: status, body: body, key: key) }
-        if url.path == "/api/devices/self" {
+        if url.path == "/api/proof" {
+            let n = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "nonce" }?.value ?? ""
+            let sig = (try? Self.identityKey.signature(for: MacIdentity.message(nonce: n)))?.base64EncodedString() ?? ""
+            status = 200
+            body = Data(#"{"alg":"ed25519","sig":"\#(sig)"}"#.utf8)
+        } else if url.path == "/api/devices/self" {
             status = 200
             body = (try? JSONEncoder().encode(JSONValue.object(["role": .string("owner"),
                                                                 "can": .array(Self.can.map(JSONValue.string))]))) ?? Data()
@@ -257,7 +341,11 @@ final class SealMac: URLProtocol, @unchecked Sendable {
         } else if url.path == "/api/store" || url.path == "/api/store/settings" {
             Self.storeNonces.append(nonce)
             let wantsSeal = url.query == "seal=1"
-            if Self.clockFirst {
+            if Self.replayFirst {
+                Self.replayFirst = false
+                status = 401
+                body = Data(#"{"error":"replay","reason":"device-replay"}"#.utf8)
+            } else if Self.clockFirst {
                 Self.clockFirst = false
                 status = 401
                 body = Data(#"{"error":"clock","reason":"device-clock","now":\#(Int(Date().timeIntervalSince1970))}"#.utf8)
@@ -281,6 +369,9 @@ final class SealMac: URLProtocol, @unchecked Sendable {
                     if let i = b.lastIndex(of: UInt8(ascii: "A")) { b[i] = UInt8(ascii: "B") } else { b[b.count - 3] ^= 1 }
                     body = b; sign()
                 case .unsignedEnvelope: body = sealed(under: nonce)
+                case .unsignedRoleRefusal:
+                    status = 403
+                    body = Data(#"{"error":"This phone's role cannot do that.","reason":"role-scope","required":"book:read"}"#.utf8)
                 case .roleRefusal:
                     status = 403
                     body = Data(#"{"error":"This phone's role cannot do that.","reason":"role-scope","required":"book:read"}"#.utf8)
