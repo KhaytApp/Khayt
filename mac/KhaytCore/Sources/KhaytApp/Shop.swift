@@ -3459,6 +3459,9 @@ final class Shop {
     /// or this Mac's role can never carry it up. Said once, then the ordinary
     /// sync rule applies to the restored records again.
     var restoreHoldNote: String?
+    /// How many recorded payments have had what they owe outward sent (`afterPayment`):
+    /// a plan row's payment is announced exactly once (#3234 review).
+    @ObservationIgnored var paymentsAnnounced = 0
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []

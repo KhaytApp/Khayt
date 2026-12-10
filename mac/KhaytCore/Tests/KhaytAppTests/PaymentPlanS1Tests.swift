@@ -63,7 +63,7 @@ extension LibraryEditPerfTests {
                     if kind == "collect" {
                         let rowId = try #require(op["row"] as? String)
                         let before = try Self.s1Job(url, "N")
-                        let ok = await shop.recordPlanRow("N", rows: PlanDraftRow.rows(of: before), rowId: rowId,
+                        let ok = await shop.recordPlanRow("N", rows: PlanDraftRow.rows(of: before), rowId: .string(rowId),
                                                           method: "cash", paidAt: c["today"] as? String ?? "2026-12-09")
                         let after = try Self.s1Job(url, "N")
                         #expect(ok == (want["ok"] as? Bool), "\(name) \(rowId): ok \(ok) (\(shop.moveProblem ?? "-"))")
@@ -122,11 +122,11 @@ extension LibraryEditPerfTests {
                     ok = await shop.savePlan(id, rows: rows)
                 case "record":
                     let pay = c["payment"] as? [String: Any] ?? [:]
-                    ok = await shop.recordPlanRow(id, rows: stored, rowId: c["rowId"] as? String ?? "",
+                    ok = await shop.recordPlanRow(id, rows: stored, rowId: .string(c["rowId"] as? String ?? ""),
                                                   method: pay["method"] as? String ?? "cash",
                                                   paidAt: pay["paidAt"] as? String ?? "2026-11-18")
                 default:
-                    ok = await shop.coverPlanRow(id, rows: stored, rowId: c["rowId"] as? String ?? "", today: "2026-11-18")
+                    ok = await shop.coverPlanRow(id, rows: stored, rowId: .string(c["rowId"] as? String ?? ""), today: "2026-11-18")
                 }
                 let after = try Self.s1Job(url, id)
                 #expect(ok == (want["ok"] as? Bool), "\(why): ok \(ok) (\(shop.moveProblem ?? "-"))")
@@ -170,6 +170,57 @@ extension LibraryEditPerfTests {
             }
         }
         #expect(ran >= 28, "only \(ran) cases ran")
+    }
+
+    @Test("a row with no id, or a numeric id, is recorded: the rule matches it as stored, an open id-less row is given an id first")
+    @MainActor func idlessAndNumericRows() async throws {
+        let order: [String: JSONValue] = ["id": .string("I"), "status": .string("pending"), "price": .number(1000),
+                                          "paidAmount": .number(0), "paymentStatus": .string("unpaid"), "instalmentBase": .number(0),
+                                          "instalments": .array([
+                                            .object(["amount": .number(400), "dueDate": .string("2027-01-01"), "paid": .bool(false)]),
+                                            .object(["id": .number(7), "amount": .number(600), "dueDate": .string("2027-02-01"), "paid": .bool(false)]),
+                                          ])]
+        let root: [String: JSONValue] = ["printFiles": .array([]), "printLog": .array([.object(order)]), "settings": .object([:])]
+        try await withPerfBook(root) { shop, url in
+            var rows = PlanDraftRow.rows(of: order)
+            if case .string(let minted) = rows[0].ruleId { #expect(minted.hasPrefix("INS")) } else { Issue.record("no id minted for an open row") }
+            #expect(rows[1].ruleId == .number(7), "a numeric id is matched as stored")
+            #expect(await shop.recordPlanRow("I", rows: rows, rowId: rows[0].ruleId, method: "cash", paidAt: "2026-12-10"),
+                    Comment(rawValue: shop.moveProblem ?? "-"))
+            var after = try Self.s1Job(url, "I")
+            #expect(Self.s1Number(after["paidAmount"]) == 400)
+            let first = PaymentPlanRules.rows(after).first
+            if case .object(let o)? = first { #expect(o["id"] == rows[0].ruleId && o["paid"] == .bool(true)) }
+            rows = PlanDraftRow.rows(of: after)
+            #expect(await shop.recordPlanRow("I", rows: rows, rowId: .number(7), method: "cash", paidAt: "2026-12-10"),
+                    Comment(rawValue: shop.moveProblem ?? "-"))
+            after = try Self.s1Job(url, "I")
+            #expect(Self.s1Number(after["paidAmount"]) == 1000)
+        }
+    }
+
+    @Test("Record payment… says what the rule will take, not the row's amount; a plan row's payment is announced exactly once")
+    @MainActor func recordFigureAndOnce() async throws {
+        // Base 1000, paid 1100: 100 recorded outside the plan pays part of the 373.34 row.
+        let order: [String: JSONValue] = ["id": .string("F"), "status": .string("pending"), "price": .number(2120),
+                                          "paidAmount": .number(1100), "paymentStatus": .string("partial"), "instalmentBase": .number(1000),
+                                          "instalments": .array([.object(["id": .string("A"), "amount": .number(373.34),
+                                                                          "dueDate": .string("2027-01-01"), "paid": .bool(false)])])]
+        let root: [String: JSONValue] = ["printFiles": .array([]), "printLog": .array([.object(order)]), "settings": .object([:])]
+        try await withPerfBook(root) { shop, url in
+            let c = try #require(await shop.planContext("F"))
+            let rows = PlanDraftRow.rows(of: c.before)
+            guard case .pay(let pay, _) = Shop.rowPayment(rows, rowId: .string("A"), c) else { Issue.record("refused"); return }
+            #expect(abs(pay - 273.34) < 0.0005, "the sheet must say 273.34, not 373.34")
+            let before = shop.paymentsAnnounced
+            #expect(await shop.recordPlanRow("F", rows: rows, rowId: .string("A"), method: "cash", paidAt: "2026-12-10"))
+            #expect(shop.paymentsAnnounced == before + 1, "announced exactly once")
+            #expect(abs((Self.s1Number(try Self.s1Job(url, "F")["paidAmount"]) ?? 0) - 1373.34) < 0.0005)
+            // A refused row (already paid) announces nothing.
+            #expect(await shop.recordPlanRow("F", rows: PlanDraftRow.rows(of: try Self.s1Job(url, "F")), rowId: .string("A"),
+                                             method: "cash", paidAt: "2026-12-10") == false)
+            #expect(shop.paymentsAnnounced == before + 1)
+        }
     }
 
     @Test("Save over what is owed is refused in the desktop's words and says by how much; the draft can be trimmed to fit")

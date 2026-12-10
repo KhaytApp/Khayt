@@ -159,6 +159,20 @@ struct PaymentPlanTests {
         #expect(window.contains("PaymentPlanSheet(shop: shop, job:"), "the sheet is never presented")
     }
 
+    @Test("an amount typed and clicked straight to Save reaches the draft: the box is text, read every keystroke")
+    func typedAmountReachesTheDraft() throws {
+        #expect(PaymentPlanSheet.amount(typed: "373.33") == 373.33)
+        #expect(PaymentPlanSheet.amount(typed: "٣٧٣٫٣٣") == 373.33, "Arabic digits and decimal point")
+        #expect(PaymentPlanSheet.amount(typed: "1,250.5") == 1250.5)
+        #expect(PaymentPlanSheet.amount(typed: "5o") == 0, "unreadable is 0, which the rule refuses as bad_amount")
+        #expect(PaymentPlanSheet.figure(10.345, digits: 3) == "10.345")
+        #expect(PaymentPlanSheet.figure(373.3, digits: 2) == "373.3")
+        let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/KhaytApp/PaymentPlanSheet.swift"), encoding: .utf8)
+        #expect(!sheet.contains("TextField(\"\", value: $rows"), "a value-bound box commits only on Return or Tab")
+        #expect(sheet.contains("rows[i].amount = Self.amount(typed: text)"), "the draft follows every keystroke")
+    }
+
     @Test("the sheet writes only through the S1 rule, and the plan has no JavaScript left")
     func sheetIsOnS1() throws {
         let sources = URL(fileURLWithPath: #filePath)

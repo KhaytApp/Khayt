@@ -1040,6 +1040,7 @@ extension Shop {
     /// kept it (a delivery for a payment the book then refused would be a lie
     /// told outward).
     func afterPayment(_ id: Order.ID, _ outward: PaymentOutward) async {
+        paymentsAnnounced += 1
         Telemetry.feature(.paymentRecorded, in: self)
         if let mail = outward.mail { await post(mail) }
         if !outward.owed.isEmpty { await fire(outward.owed) }

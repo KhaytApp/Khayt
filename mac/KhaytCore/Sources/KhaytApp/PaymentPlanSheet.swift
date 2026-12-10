@@ -21,7 +21,12 @@ struct PaymentPlanSheet: View {
     @State private var context: PlanContext?
     @State private var loaded = false
     /// The row whose payment is being recorded (the sheet on the sheet).
-    @State private var recording: PlanDraftRow?
+    @State private var recording: PlanRecording?
+    /// What is in each amount box AS TYPED, by row: the draft's figure follows every
+    /// keystroke (`TypedNumber.parse`), so a click straight on Save or Record payment…
+    /// takes the figure in the box. A `TextField(value:)` only commits on Return or
+    /// Tab, and Save then read the figure from before the typing (#3234 review).
+    @State private var typed: [String: String] = [:]
     /// "Three monthly payments" over unpaid rows asks first.
     @State private var replacing = false
     /// A plan from before Khayt kept its starting point: asked before Record or Covered.
@@ -42,7 +47,9 @@ struct PaymentPlanSheet: View {
     }
 
     private var currency: String { context?.currency ?? (job.currency.isEmpty ? shop.currency : job.currency) }
-    private func money(_ n: Double) -> String { Money.text(n, currency) }
+    /// The job currency's own minor places (a dinar's 10.345), as PaymentSheet shows it.
+    private var digits: Int { CurrencyDigits.minor(currency) }
+    private func money(_ n: Double) -> String { Money.text(n, currency, digits: digits) }
 
     /// The job as the draft would make it, for the rule's reading of the rows.
     private var shown: [String: JSONValue] {
@@ -120,10 +127,10 @@ struct PaymentPlanSheet: View {
             Button(shop.words.callIt("ppd.no_base_ok")) { let go = askBase; askBase = nil; go?() }
             Button(shop.words.callIt("common.cancel"), role: .cancel) { askBase = nil }
         }
-        .shopSheet(item: $recording) { row in
-            PlanRecordSheet(shop: shop, amount: row.amount, currency: currency) { method, day in
+        .shopSheet(item: $recording) { r in
+            PlanRecordSheet(shop: shop, amount: r.pay, currency: currency) { method, day in
                 recording = nil
-                act { await shop.recordPlanRow(job.id, rows: rows, rowId: row.id, method: method, paidAt: day) }
+                act { await shop.recordPlanRow(job.id, rows: rows, rowId: r.row.ruleId, method: method, paidAt: day) }
             } cancel: { recording = nil }
         }
         .task { if !preset { await reload() } }
@@ -152,7 +159,7 @@ struct PaymentPlanSheet: View {
                 } else {
                     if !covered {
                         Button(shop.words.callIt("ppd.record") + "\u{2026}") {
-                            whenBased { recording = row }
+                            whenBased { askRecord(row) }
                         }
                         .buttonStyle(.link)
                     }
@@ -164,14 +171,14 @@ struct PaymentPlanSheet: View {
             // The long "Covered by…" action has a line of its own, so it is never cut.
             if covered && !locked {
                 Button(shop.words.callIt("ppd.cover")) {
-                    whenBased { act { await shop.coverPlanRow(job.id, rows: rows, rowId: row.id) } }
+                    whenBased { act { await shop.coverPlanRow(job.id, rows: rows, rowId: row.ruleId) } }
                 }
                 .buttonStyle(.link)
             }
             if !locked && !reopened {
                 HStack(spacing: 10) {
                     field("ppd.amount") {
-                        TextField("", value: $rows[i].amount, format: .number.precision(.fractionLength(0...3)).locale(Money.digits))
+                        TextField("", text: amountText(i))
                             .multilineTextAlignment(.leading).monospacedDigit()
                             .environment(\.layoutDirection, .leftToRight)
                             .frame(width: 100)
@@ -252,6 +259,36 @@ struct PaymentPlanSheet: View {
 
     // MARK: - Doing
 
+    /// The amount box: what was typed, else the draft's figure at the currency's places.
+    private func amountText(_ i: Int) -> Binding<String> {
+        let key = rows[i].id
+        return Binding(
+            get: { typed[key] ?? Self.figure(rows[i].amount, digits: digits) },
+            set: { text in
+                typed[key] = text
+                rows[i].amount = Self.amount(typed: text)
+            })
+    }
+
+    /// A typed amount as the draft holds it: unreadable or empty is 0, which the rule
+    /// refuses as `bad_amount` ("Type each amount as a number"), never a silent old figure.
+    static func amount(typed text: String) -> Double { TypedNumber.parse(text) ?? 0 }
+
+    /// A figure for the box: up to the currency's places, no grouping, Western digits.
+    static func figure(_ n: Double, digits: Int) -> String {
+        n.formatted(.number.precision(.fractionLength(0...digits)).grouping(.never).locale(Money.digits))
+    }
+
+    /// Record payment… on a row: the sheet says what the rule will TAKE (what is left of
+    /// the row, never more than the job can take), not the row's amount; a refusal is said here.
+    private func askRecord(_ row: PlanDraftRow) {
+        guard let c = context else { return }
+        switch Shop.rowPayment(rows, rowId: row.ruleId, c) {
+        case .refused(let code): shop.moveProblem = shop.planRefusal(code, currency: currency)
+        case .pay(let pay, _): shop.moveProblem = nil; recording = PlanRecording(row: row, pay: pay)
+        }
+    }
+
     private func dayBinding(_ i: Int) -> Binding<Date> {
         Binding(get: { Recurring.day(rows[i].dueDate) ?? Date() },
                 set: { rows[i].dueDate = Recurring.string($0) })
@@ -303,7 +340,7 @@ struct PaymentPlanSheet: View {
     /// The job as the book holds it now: its rows and what it owes.
     private func reload() async {
         context = await shop.planContext(job.id)
-        if let c = context { rows = PlanDraftRow.rows(of: c.before) }
+        if let c = context { rows = PlanDraftRow.rows(of: c.before); typed = [:] }
         loaded = true
     }
 }
@@ -320,7 +357,7 @@ struct PlanRecordSheet: View {
 
     var body: some View {
         SheetFrame(width: 420) {
-            Text(shop.words.callIt("ppd.record_title", ["amount": .string(Money.text(amount, currency))])).font(.headline)
+            Text(shop.words.callIt("ppd.record_title", ["amount": .string(Money.text(amount, currency, digits: CurrencyDigits.minor(currency)))])).font(.headline)
             Text(shop.words.callIt("ppd.record_hint")).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
@@ -346,6 +383,13 @@ struct PlanRecordSheet: View {
             }
         }
     }
+}
+
+/// The row Record payment… acts on, and what it will take.
+struct PlanRecording: Identifiable {
+    let row: PlanDraftRow
+    let pay: Double
+    var id: String { row.id }
 }
 
 extension PlanDraftRow: Hashable {
