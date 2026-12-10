@@ -583,6 +583,10 @@ extension KhaytAPIClient {
     }
 
     private func withTheMac(_ change: (CompanionBook, KhaytEngine) async throws -> BookWriter.Reversed?) async throws {
+        // A void or a credit note is the owner's, as Record payment is
+        // (security review, Dec 9, LOW 5): the screens offered it only to
+        // the owner, but the call itself did not check.
+        try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("reversal.needs_book")) }
         let engine = try await reader.sharedEngine()
         // The sample shop has no Mac: its book is the whole story.
