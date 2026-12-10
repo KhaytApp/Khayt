@@ -220,7 +220,9 @@
       const fUnit = Math.pow(10, minorDigitsOf(order, c));
       const floor = Math.round((order.instalmentBase + rows
         .filter((r) => r && r.paid && r.recorded === true && r.covered !== true)
-        .reduce((sum, r) => sum + numberOf(r.amount), 0)) * fUnit) / fUnit;
+        // What each row actually took (#3233 review: a row collected short holds `taken`, not its
+        // figure); a row from before `taken` reads its amount, as it always did.
+        .reduce((sum, r) => sum + (r.taken !== null && r.taken !== undefined && r.taken !== '' && Number.isFinite(Number(r.taken)) && Number(r.taken) >= 0 ? Number(r.taken) : numberOf(r.amount)), 0)) * fUnit) / fUnit;
       planFloor = { floor, half: 0.5 / fUnit };
       if (numberOf(p.amount) < floor - planFloor.half) return planRefusal(floor);
     }

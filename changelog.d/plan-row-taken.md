@@ -1,0 +1,1 @@
+- Payment plans: a payment collected for less than its row (because the job owed less, after a carry or a credit note) now records what was actually taken. Before, the row counted as paid in full, so a later price rise could not be collected ("below what the plan recorded"), re-saving the payment was refused, and the plan could show more paid than was received.
