@@ -29,12 +29,13 @@ const Rev = require('../lib/invoice-reversal.js');
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'plan-row-taken-vectors.json');
 const TODAY = '2026-12-10';
 const SAR = { currency: 'SAR', shopName: 'S' };
+const KWD = { currency: 'KWD', shopName: 'S' };
 const r3 = (n) => Math.round((+n || 0) * 1000) / 1000;
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
-function planned(id, price, rows, over) {
+function planned(id, price, rows, over, settings) {
   const o = Object.assign({ id, status: 'completed', date: '2026-12-01', price }, over || {});
-  const r = PP.applyPlan(o, rows, { settings: SAR, today: '2026-12-01' });
+  const r = PP.applyPlan(o, rows, { settings: settings || SAR, today: '2026-12-01' });
   if (!r.ok) throw new Error('plan refused: ' + r.reason);
   return o;
 }
@@ -64,6 +65,14 @@ const CASES = [
   { name: 'part_then_collect', about: '400 from outside covers r1 (300) and 100 of r2; collecting r2 takes the 200 left and r2 holds 300 (its 200 and the 100 it absorbed), so nothing outside is counted twice',
     make: () => [planned('N', 900, [{ id: 'r1', amount: 300, dueDate: '2026-12-05' }, { id: 'r2', amount: 300, dueDate: '2026-12-06' }, { id: 'r3', amount: 300, dueDate: '2026-12-07' }])],
     ops: [{ op: 'sheet', amount: 400 }, { op: 'collect', row: 'r2' }, { op: 'collect', row: 'r3' }] },
+  { name: 'kwd_short_take_at_three_places', settings: KWD,
+    about: 'KWD (3 places): a 10.000 job with rows 6.000 and 4.000; 5.875 recorded on the sheet covers nothing whole (r1 holds 5.875 of 6), so collecting r1 takes 0.125 and it holds 6.000; the price drops to 9.875 and r2 is collected short at 3.875, stamped 3.875 (never 3.88)',
+    make: () => [planned('N', 10, [{ id: 'r1', amount: 6, dueDate: '2026-12-05' }, { id: 'r2', amount: 4, dueDate: '2026-12-06' }], null, KWD)],
+    ops: [{ op: 'sheet', amount: 5.875 }, { op: 'collect', row: 'r1' }, { op: 'price', value: 9.875 }, { op: 'collect', row: 'r2' }] },
+  { name: 'kwd_cover_at_three_places', settings: KWD,
+    about: 'KWD: 6.125 recorded on the sheet covers r1 (6.125) whole; Covered stamps it 6.125, and r2 then takes 3.875',
+    make: () => [planned('N', 10, [{ id: 'r1', amount: 6.125, dueDate: '2026-12-05' }, { id: 'r2', amount: 3.875, dueDate: '2026-12-06' }], null, KWD)],
+    ops: [{ op: 'sheet', amount: 6.125 }, { op: 'cover', row: 'r1' }, { op: 'collect', row: 'r2' }] },
   { name: 'legacy_rows_read_as_before', about: 'a book from before `taken`: r1 recorded paid at 500 with no taken reads 500, so the floor is 500 and 450 is refused plan_recorded, exactly as before',
     make: () => [{ id: 'N', status: 'completed', date: '2026-12-01', price: 1000, paidAmount: 500, paymentStatus: 'partial', instalmentBase: 0,
       instalments: [{ id: 'r1', amount: 500, dueDate: '2026-12-05', note: '', paid: true, paidAt: '2026-12-05', recorded: true, method: 'cash' },
@@ -78,9 +87,10 @@ function snapshot(N, ctx) {
 }
 
 function run(c) {
+  const settings = c.settings || SAR;
   const book = c.make();
   const stored = clone(book);
-  const ctx = { settings: SAR, clients: [], orders: book, today: TODAY };
+  const ctx = { settings, clients: [], orders: book, today: TODAY };
   const N = book.find((o) => o.id === 'N');
   const said = c.ops.map((st) => {
     let r;
@@ -96,7 +106,7 @@ function run(c) {
     const held = s.rows.reduce((t, x) => t + x.taken, 0);
     if (held > s.paidAmount - (N.instalmentBase || 0) + 0.005) throw new Error(c.name + ': the rows hold more than was received');
   }
-  return { name: c.name, about: c.about, settings: SAR, today: TODAY, book: stored, ops: c.ops, said };
+  return { name: c.name, about: c.about, settings, today: TODAY, book: stored, ops: c.ops, said };
 }
 
 const vectors = {

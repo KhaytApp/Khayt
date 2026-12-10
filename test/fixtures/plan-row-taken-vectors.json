@@ -777,6 +777,261 @@
       ]
     },
     {
+      "name": "kwd_short_take_at_three_places",
+      "about": "KWD (3 places): a 10.000 job with rows 6.000 and 4.000; 5.875 recorded on the sheet covers nothing whole (r1 holds 5.875 of 6), so collecting r1 takes 0.125 and it holds 6.000; the price drops to 9.875 and r2 is collected short at 3.875, stamped 3.875 (never 3.88)",
+      "settings": {
+        "currency": "KWD",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 10,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 6,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 4,
+              "dueDate": "2026-12-06",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "sheet",
+          "amount": 5.875
+        },
+        {
+          "op": "collect",
+          "row": "r1"
+        },
+        {
+          "op": "price",
+          "value": 9.875
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "sheet",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 5.875,
+          "owes": 4.125,
+          "unallocated": 5.875,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 0.125,
+          "paidAmount": 6,
+          "owes": 4,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "price",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 6,
+          "owes": 3.875,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 3.875,
+          "paidAmount": 9.875,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 3.875
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "kwd_cover_at_three_places",
+      "about": "KWD: 6.125 recorded on the sheet covers r1 (6.125) whole; Covered stamps it 6.125, and r2 then takes 3.875",
+      "settings": {
+        "currency": "KWD",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 10,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 6.125,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 3.875,
+              "dueDate": "2026-12-06",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "sheet",
+          "amount": 6.125
+        },
+        {
+          "op": "cover",
+          "row": "r1"
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "sheet",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 6.125,
+          "owes": 3.875,
+          "unallocated": 6.125,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "cover",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 6.125,
+          "owes": 3.875,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6.125
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 3.875,
+          "paidAmount": 10,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6.125
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 3.875
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "legacy_rows_read_as_before",
       "about": "a book from before `taken`: r1 recorded paid at 500 with no taken reads 500, so the floor is 500 and 450 is refused plan_recorded, exactly as before",
       "settings": {
