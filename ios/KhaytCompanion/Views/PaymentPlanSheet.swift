@@ -152,7 +152,7 @@ struct PaymentPlanSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(index + 1) · " + Self.fill("ppd.due", ["date": DueDateParser.display(row.dueDate) ?? "—"]))
                     .font(.khayt(15, .semibold, relativeTo: .body))
-                    .foregroundStyle(overdue(row, locked: locked) ? KhaytDesign.late : KhaytDesign.ink)
+                    .foregroundStyle(s.late(row) ? KhaytDesign.late : KhaytDesign.ink)
                 Text(stateLine(row, covered: covered, reopened: reopened))
                     .font(.khayt(12.5, relativeTo: .caption))
                     .foregroundStyle(covered ? KhaytDesign.done : KhaytDesign.note)
@@ -204,10 +204,6 @@ struct PaymentPlanSheet: View {
             return Self.fill("ppd.paid_recorded", ["date": day, "method": row.method.map { L10n.tr("pay.method.\($0)") } ?? ""])
         }
         return Self.fill("ppd.paid_legacy", ["date": day])
-    }
-
-    private func overdue(_ row: PlanRow, locked: Bool) -> Bool {
-        !locked && !row.paid && !row.dueDate.isEmpty && row.dueDate < BookWriter.localDay(Date())
     }
 
     private func pill(_ title: String, _ act: @escaping () -> Void) -> some View {

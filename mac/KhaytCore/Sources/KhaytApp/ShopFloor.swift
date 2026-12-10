@@ -196,6 +196,8 @@ struct MachineCard: View {
     let wear: NozzleWear?
     let shop: Shop
     @State private var upkeep: KhaytEngine.MaintenanceCard?
+    /// The camera's larger live view (Figma 46 C), opened by clicking the tile.
+    @State private var watchingLive = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -398,15 +400,23 @@ struct MachineCard: View {
             // mostly grey rectangles.
             if machine.hasCamera, machine.inService {
                 CameraTile(frame: camera.frames[machine.id] ?? .none, webcam: machine.webcam,
-                           words: shop.words)
+                           words: shop.words) {
+                    // On the picture's corner, never on a bar (Figma 46).
+                    ChamberLightButton(machine: machine, camera: camera, shop: shop)
+                        .padding(6)
+                }
                     // A Snapmaker camera stays awake while this is on screen
                     // (U1Camera.swift); any other camera ignores it.
                     .onAppear { camera.watch(machine, shop: shop) }
                     .onDisappear { camera.unwatch(machine.id) }
                     .task(id: machine.id) { await camera.readLight(machine, shop: shop) }
-                    .overlay(alignment: .bottomTrailing) {
-                        ChamberLightButton(machine: machine, camera: camera, shop: shop)
-                            .padding(6)
+                    // The larger live view (Figma 46 C): the whole frame, bigger.
+                    .contentShape(Rectangle())
+                    .onTapGesture { watchingLive = true }
+                    .accessibilityAddTraits(.isButton)
+                    .help(shop.words.callIt("mac.cam_open_live"))
+                    .shopSheet(isPresented: $watchingLive) {
+                        CameraLiveView(machine: machine, shop: shop) { watchingLive = false }
                     }
             }
             HStack(spacing: 8) {

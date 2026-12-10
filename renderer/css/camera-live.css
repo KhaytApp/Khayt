@@ -1,0 +1,35 @@
+/* The larger camera live view (renderer/machines.js openCameraLive; desktop Figma page 268:151). */
+.cam-live { max-width: 780px; width: auto; }
+.cam-live-frame {
+  position: relative;
+  margin: 0 auto;
+  background: #1a1a1c;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cam-live-img { flex: none; object-fit: contain; display: block; }
+.cam-live-msg {
+  position: absolute;
+  inset: auto 0 50% 0;
+  text-align: center;
+  font-size: 12px;
+  color: #d4d4d8;
+}
+.cam-live-light {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  border: 0;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(238, 238, 240, 0.85);
+  color: #1c1d22;
+  cursor: pointer;
+}
+.cam-live-light[aria-pressed="true"] { background: #fde68a; }
+.cam-live-light:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
