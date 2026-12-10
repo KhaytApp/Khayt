@@ -111,6 +111,46 @@ test('#3229 review 1: no polling in the quiet states, only a slow heartbeat', as
   assert.ok(port.written.length - before <= 130, `${port.written.length - before} lines in an hour of silence`);
 });
 
+const { OUTSTANDING_BUDGET } = require('../lib/marlin-session.js');
+
+test('#3229 re-check: a runout lasting an hour never leaves more than the budget unread', async () => {
+  const port = createFakeMarlin();
+  const s = createSession(port, { heartbeatMs: 30000 });
+  await s.start(0);
+  s.tick(1);
+  port.runout();
+  port.block();                                   // paused for the user: it reads nothing
+  for (let t = 2; t <= 3600000; t += 1000) {
+    if (t % 2000 === 2) port.busy();              // Marlin's keepalive every 2 s
+    s.tick(t);
+    assert.ok(s.outstanding <= OUTSTANDING_BUDGET, `outstanding ${s.outstanding} at ${t}`);
+  }
+  assert.ok(port.maxUnreadBytes <= OUTSTANDING_BUDGET, `unread peaked at ${port.maxUnreadBytes} bytes`);
+  assert.ok(port.written.every((l) => ALLOWED_LINE.test(l)));
+  port.unblock();                                 // the user loaded filament: the unread lines answered in order
+  assert.equal(s.outstanding, 0);
+  assert.equal(port.unreadBytes, 0);
+});
+
+test('#3229 re-check: a 10-minute heating wait stays busy through temperature lines, within the budget', async () => {
+  const port = createFakeMarlin();
+  const s = createSession(port);
+  await s.start(0);
+  s.tick(1);
+  port.block();                                   // M190 from the SD file: waiting for the bed
+  port.busy();
+  for (let t = 2; t <= 600000; t += 1000) {
+    port.autoReportTick();                        // temperatures keep coming, with no ok
+    if (t % 2000 === 2) port.busy();
+    s.tick(t);
+    assert.equal(s.state.status, 'busy', `left busy at ${t}`);
+  }
+  assert.ok(port.maxUnreadBytes <= OUTSTANDING_BUDGET, `unread peaked at ${port.maxUnreadBytes} bytes`);
+  port.unblock();
+  assert.equal(s.state.status, 'ready', 'the ok after the wait ends busy');
+  assert.equal(s.outstanding, 0);
+});
+
 test('#3229 review 4: a flood of start lines re-handshakes at most once per handshakeMinMs', async () => {
   const port = createFakeMarlin();
   const s = createSession(port, { handshakeMinMs: 10000 });
@@ -219,7 +259,9 @@ test('PHASE 2 FAULTS still read right: unplugged, rebooted, garbled, busy', asyn
     port.busy();
     assert.equal(s.state.status, 'busy');
     port.autoReportTick();
-    assert.equal(s.state.status, 'ready');
+    assert.equal(s.state.status, 'busy', 'a temperature line does not end busy');
+    s.receive('ok', 1);
+    assert.equal(s.state.status, 'ready', 'an ok does');
   }
 });
 

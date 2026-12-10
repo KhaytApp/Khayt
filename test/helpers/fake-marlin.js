@@ -10,6 +10,7 @@
  *   runout()        a filament runout: `//action:paused filament_runout` and `echo:Insert filament…`
  *   halt(msg)       a halt: `Error:<msg>` (a thermal fault, kill())
  *   busy()          `echo:busy: processing`
+ *   block()/unblock()  a heating wait or runout pause: lines are taken but not read (unreadBytes)
  *   silence(on)     stops answering (a hung board), to test not_responding
  *   advanceSd(n)    moves an SD print forward n bytes
  *
@@ -31,6 +32,9 @@ function createFakeMarlin(opts) {
   let garbleLeft = 0;
   let silent = false;
   let autoReportEvery = 0;   // seconds; 0 = off (M155 S0, or after a reboot)
+  let blocked = false;       // a heating wait, a runout pause: lines are received but not read
+  let unread = [];           // lines received while blocked, read in order when it ends
+  let maxUnreadBytes = 0;
 
   const temps = () => `T:${o.hotend.current.toFixed(2)} /${o.hotend.target.toFixed(2)} B:${o.bed.current.toFixed(2)} /${o.bed.target.toFixed(2)} @:0 B@:0`;
   const out = (line) => {
@@ -78,7 +82,10 @@ function createFakeMarlin(opts) {
     write(line) {
       if (!open) return Promise.reject(new Error('port closed'));
       written.push(line);
-      reply(line);
+      if (blocked) {
+        unread.push(line);
+        maxUnreadBytes = Math.max(maxUnreadBytes, unread.reduce((n, l) => n + l.length + 1, 0));
+      } else reply(line);
       return Promise.resolve();
     },
     onLine(fn) { lineFns.push(fn); },
@@ -94,6 +101,11 @@ function createFakeMarlin(opts) {
     halt(msg) { out('Error:' + (msg || 'Printer halted. kill() called!')); },
     busy() { out('echo:busy: processing'); },
     silence(on) { silent = on !== false; },
+    /** Blocked (M190/M109 wait, a runout pause): it still talks, but reads nothing until unblock(). */
+    block() { blocked = true; },
+    unblock() { blocked = false; const q = unread; unread = []; for (const l of q) reply(l); },
+    get unreadBytes() { return unread.reduce((n, l) => n + l.length + 1, 0); },
+    get maxUnreadBytes() { return maxUnreadBytes; },
     heat(hotend, bed) { o.hotend = { current: hotend, target: hotend }; o.bed = { current: bed, target: bed }; },
     startSd(total) { o.sd = { byte: 0, total }; },
     advanceSd(n) { if (o.sd) o.sd.byte = Math.min(o.sd.total, o.sd.byte + n); },
