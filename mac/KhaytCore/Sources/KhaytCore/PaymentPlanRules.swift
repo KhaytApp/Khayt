@@ -363,6 +363,48 @@ public enum PaymentPlanRules {
         order["instalments"] = .array(all)
     }
 
+    // MARK: - Chase (#3216, money fuzz p2)
+
+    /// `dueRows`: the rows a reminder may chase: open (not paid, not covered),
+    /// due by `today`, oldest first. Never on a voided or cancelled job. With
+    /// `owedNow` (lib's `ctx`: the whole book), only as far as the job still
+    /// owes: none once it is 0 (a gift card, a credit note, a carry), else the
+    /// oldest rows that cover what is left, the one crossing it included.
+    public static func dueRows(_ order: Record, today: String, owedNow owed: Double?) -> [JSONValue] {
+        if planFrozen(order) != nil { return [] }
+        let all = rows(order)
+        let states = allocate(order).rows
+        let due = all.indices.filter { i in
+            guard states[i].state == "open", let day = isoDay(obj(all[i])["dueDate"]) else { return false }
+            return day <= today
+        }
+        // Array.prototype.sort is stable: equal days keep the plan's order.
+        .sorted { a, b in
+            let da = isoDay(obj(all[a])["dueDate"]) ?? "", db = isoDay(obj(all[b])["dueDate"]) ?? ""
+            return da != db ? da < db : a < b
+        }
+        .map { all[$0] }
+        guard let owed else { return due }
+        var left = owed
+        var out: [JSONValue] = []
+        for r in due {
+            if left <= 0.005 { break }
+            out.append(r)
+            left = round2(left - num(obj(r)["amount"]))
+        }
+        return out
+    }
+
+    /// `overBilledPlans` with ctx, for one job: how much more its open rows
+    /// ask than it owes (`owedNow`), or nil when it is not over (a cent of
+    /// rounding is not), the job has no plan, or it is voided or cancelled.
+    public static func overBilled(_ order: Record, owedNow owed: Double) -> Double? {
+        guard case .array(let a)? = order["instalments"], !a.isEmpty, planFrozen(order) == nil else { return nil }
+        let scheduled = round2(a.filter { truthy($0) && !truthy(obj($0)["paid"]) }.reduce(0) { $0 + num(obj($1)["amount"]) })
+        guard scheduled - owed > 0.01 else { return nil }
+        return round2(scheduled - owed)
+    }
+
     // MARK: - Three monthly payments
 
     public struct Scheduled: Equatable, Sendable {

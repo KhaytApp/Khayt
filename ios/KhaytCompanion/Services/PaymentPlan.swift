@@ -100,6 +100,13 @@ struct PlanSheetState: Equatable {
     /// Paid on the job as stored (`paidAmount`), for the money card.
     var paidAmount: Double
     var hasBase: Bool
+    /// `dueRows` with the whole book (#3216): the late rows a reminder may
+    /// chase. None once the job owes nothing (a gift card, a credit note, a
+    /// carry), else only the oldest that cover what is left; never on a
+    /// voided or cancelled job.
+    var chased: Set<String> = []
+    /// `planFrozen`: a voided or cancelled job's plan asks for nothing.
+    var frozen = false
 
     func state(of row: PlanRow) -> PaymentPlanRules.RowAllocation? { view.rows.first { $0.id == .string(row.id) } }
     /// The rows still to collect (unpaid, or covered rows whose money was corrected away).
@@ -108,8 +115,16 @@ struct PlanSheetState: Equatable {
     }
     var stillToCollect: Double { max(0, open - max(0, view.unallocated)) }
     var paidCount: Int { rows.filter(\.paid).count }
+    /// The next row to collect, while the job still owes (#3216): a job
+    /// settled another way, or voided, has none, so no late "next" line.
     var next: PlanRow? {
-        rows.filter { !$0.paid && state(of: $0)?.state == "open" }.min { $0.dueDate < $1.dueDate }
+        guard !frozen, view.owedNow > 0.005 else { return nil }
+        return rows.filter { !$0.paid && state(of: $0)?.state == "open" }.min { $0.dueDate < $1.dueDate }
+    }
+    /// Shown late (red): past its date, as before, and only a row the rule
+    /// would chase (#3216), so nothing is red on a job that owes nothing.
+    func late(_ row: PlanRow, today: String = BookWriter.localDay(Date())) -> Bool {
+        chased.contains(row.id) && !row.dueDate.isEmpty && row.dueDate < today
     }
 }
 
@@ -192,11 +207,16 @@ extension BookWriter {
         func text(_ k: String) -> String? { if case .string(let s)? = c.before[k], !s.isEmpty { return s }; return nil }
         let job = [text("orderNumber") ?? orderId, text("project") ?? text("name")].compactMap { $0 }.joined(separator: " · ")
         let base: Bool = { if case .number? = c.before["instalmentBase"] { return true }; return false }()
+        let chased = PaymentPlanRules.dueRows(shown, today: Self.localDay(now), owedNow: c.owedNow).compactMap { r -> String? in
+            if case .object(let o) = r, case .string(let id)? = o["id"] { return id }
+            return nil
+        }
         return PlanSheetState(rows: rows,
                               view: .init(owedNow: c.owedNow, unallocated: al.unallocated, rows: al.rows),
                               refusal: refusal, overOwed: applied.reason == "over_owed",
                               currency: Self.jobCurrency(order: c.before, settings: c.settings, clients: c.clients),
-                              jobLine: job, price: num("price"), paidAmount: num("paidAmount"), hasBase: base)
+                              jobLine: job, price: num("price"), paidAmount: num("paidAmount"), hasBase: base,
+                              chased: Set(chased), frozen: PaymentPlanRules.planFrozen(c.before) != nil)
     }
 
     /// "Three monthly payments": paid rows stay, the unpaid ones are replaced
