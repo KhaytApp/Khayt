@@ -1583,12 +1583,12 @@ final class LanServer {
         // `pinGate` does the constant-time compare and the lockout.
         case ("/api/store", true):
             if let refused = await pinGate(request) { return refused }
-            let flag = storeSealFlag(request)
-            if flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), request, flag: flag) }
+            let seal = storeSeal(request)
+            if seal.flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), seal) }
             guard let masked = try? await engine.storeForPhone(host.store()) else {
                 // Deliberately not an empty book. A phone that took `{}` for an
                 // answer would replace a shop it already had with nothing.
-                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), request, flag: .plain)
+                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), seal, sealing: false)
             }
             let whole = request.query["scope"] == "whole"
             // ── THE WHOLE BOOK IS THE OWNER'S (Dec 3, #2934 read) ─────────
@@ -1598,7 +1598,7 @@ final class LanServer {
             // app never asks for it, but a manager's key could. The owner PIN
             // or an owner's phone only; anyone else is told what it lacked.
             if whole, await restActor(request).ownerRole != true {
-                return await storeAnswer(.json(403, #"{"reason":"role-scope","required":"owner"}"#), request, flag: .plain)
+                return await storeAnswer(.json(403, #"{"reason":"role-scope","required":"owner"}"#), seal, sealing: false)
             }
             // OFF THE MAIN ACTOR. Cutting the book and encoding it ran right
             // here, on the main actor — and `?scope=whole` on a 15 MB book is
@@ -1607,9 +1607,9 @@ final class LanServer {
             // on a Dispatch thread (not the cooperative pool — see `PinWork`).
             let now = host.now()
             guard let body = await PinWork.run({ Self.storeBody(masked: masked, whole: whole, now: now) }) else {
-                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), request, flag: .plain)
+                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), seal, sealing: false)
             }
-            return await storeAnswer(.json(200, body), request, flag: flag)
+            return await storeAnswer(.json(200, body), seal, sealing: true)
 
         // ── THE SHOP'S SETTINGS, ON THEIR OWN ─────────────────────────────
         //
@@ -1628,16 +1628,16 @@ final class LanServer {
         // settings with what this says.
         case ("/api/store/settings", true):
             if let refused = await pinGate(request) { return refused }
-            let flag = storeSealFlag(request)
-            if flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), request, flag: flag) }
+            let seal = storeSeal(request)
+            if seal.flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), seal) }
             guard let masked = try? await engine.storeForPhone(host.store()) else {
-                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), request, flag: .plain)
+                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), seal, sealing: false)
             }
             let now = host.now()
             guard let body = await PinWork.run({ Self.settingsBody(masked: masked, now: now) }) else {
-                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), request, flag: .plain)
+                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), seal, sealing: false)
             }
-            return await storeAnswer(.json(200, body), request, flag: flag)
+            return await storeAnswer(.json(200, body), seal, sealing: true)
 
         // ── AND THE WAY BACK ──────────────────────────────────────────────
         //
@@ -3305,32 +3305,56 @@ final class LanServer {
     // clear. A PIN-only caller or a scoped API token has no device key: any
     // `seal` from one is 400, and without one it is answered as before.
 
-    /// The flag on this request's raw, already-verified target.
-    func storeSealFlag(_ request: Request) -> LanStoreSeal.Flag {
-        LanStoreSeal.flag(target: request.target.isEmpty ? request.path : request.target,
-                          signed: storeSigner(request) != nil)
+    /// What a store request asked for and who may read the answer, CAPTURED ONCE, before any await.
+    ///
+    /// ── NEVER RE-READ AFTER AN AWAIT (#3225 review, MEDIUM) ─────────────────
+    ///
+    /// The device key was looked up again when the answer was made, after the book had been cut
+    /// (`storeForPhone`, `restActor`, `PinWork`). A phone removed in that window (Remove, a PIN change,
+    /// an eviction) had no key by then, and the answer went back as it was: the plain book, unsigned, to a
+    /// request that asked `seal=1`. The review's probe leaked 140 times in 240. Now the key and the nonce
+    /// are taken with the flag, from the request that verified, and that is what the answer is sealed and
+    /// signed under, whatever happens to the device list meanwhile.
+    struct StoreSeal: Sendable {
+        struct Signer: Sendable { let key: Data; let nonce: String }
+        let flag: LanStoreSeal.Flag
+        let signer: Signer?
+        let method: String
+        let target: String
+    }
+
+    func storeSeal(_ request: Request) -> StoreSeal {
+        let target = request.target.isEmpty ? request.path : request.target
+        let signer = storeSigner(request)
+        return StoreSeal(flag: LanStoreSeal.flag(target: target, signed: signer != nil),
+                         signer: signer, method: request.method, target: target)
     }
 
     /// The device key and nonce of a request whose DEVICE signature verified (`pinGate` let it through on
     /// it), or nil: a PIN, a scoped token, or no key held.
-    func storeSigner(_ request: Request) -> (key: Data, nonce: String)? {
+    func storeSigner(_ request: Request) -> StoreSeal.Signer? {
         guard !request.tokenScoped, LanDevices.isSigned(request.headers),
               let id = request.headers["x-khayt-device"], let nonce = request.headers["x-khayt-nonce"],
               let key = host.devices.phoneKey(id) else { return nil }
-        return (key, nonce)
+        return StoreSeal.Signer(key: key, nonce: nonce)
     }
 
-    /// The answer as sent: sealed when the flag asked for it (a 200 only; a refusal is signed, never
-    /// sealed), then signed over the bytes on the wire, for any request whose device signature verified.
-    /// A seal that cannot be made is a signed 500, never the plain book.
+    /// The answer as sent: sealed when the flag asked for it and `sealing` (the book itself: a refusal is
+    /// signed, never sealed), then signed over the bytes on the wire, for any request whose device
+    /// signature verified. A seal that cannot be made is a signed 500, never the plain book. And a request
+    /// that asked for a seal is never answered in the clear: with no signer (which `flag` rules out, said
+    /// outright here) it is a 500, unsigned and empty of the book.
     ///
     /// OFF THE MAIN ACTOR, like the cut and the encode before it: sealing and hashing a 15 MB book is
     /// tens of milliseconds of window held still, on demand from any paired phone.
-    func storeAnswer(_ response: Response, _ request: Request, flag: LanStoreSeal.Flag) async -> Response {
-        guard let signer = storeSigner(request) else { return response }
-        let target = request.target.isEmpty ? request.path : request.target
-        let method = request.method
-        let wantsSeal = flag == .sealed && response.status == 200
+    func storeAnswer(_ response: Response, _ seal: StoreSeal, sealing: Bool = false) async -> Response {
+        guard let signer = seal.signer else {
+            if seal.flag == .sealed { return .json(500, #"{"error":"The book could not be sealed"}"#) }
+            return response
+        }
+        let target = seal.target
+        let method = seal.method
+        let wantsSeal = sealing && seal.flag == .sealed && response.status == 200
         return await PinWork.run {
             var r = response
             if wantsSeal {

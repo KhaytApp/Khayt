@@ -113,6 +113,38 @@ struct LanStoreSealServerTests {
         }
     }
 
+    /// #3225 review (MEDIUM): the key was looked up again after the book was cut, so a phone removed in
+    /// that window (Remove, a PIN change, an eviction) got the plain book, unsigned, for `seal=1`: 140 of
+    /// 240 rounds in the review's probe. Now the key is captured with the flag; whatever happens to the
+    /// device list meanwhile, the answer is sealed under it, or refused. Never the book in the clear.
+    @Test("seal=1 never yields the plain book, even when the phone is removed mid-request")
+    func revokedMidRequest() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        var leaks = 0, sealed = 0, refused = 0
+        for round in 0..<120 {
+            let owner = try PhoneRolesTests.codePaired(bench.devices, role: "owner", name: "W\(round)")
+            let devices = bench.devices
+            let id = owner.id
+            let delayMicros = (round % 60) * 250          // 0 … 15 ms
+            DispatchQueue.global().asyncAfter(deadline: .now() + .microseconds(delayMicros)) { devices.remove(id) }
+            let headers = owner.headers("GET", "/api/store?seal=1")
+            let reply = try await bench.send("GET", "/api/store?seal=1", headers: headers, timeout: 30)
+            let text = String(decoding: reply.body, as: UTF8.self)
+            if reply.status == 200, text.contains("\"settings\"") || text.contains("printLog") { leaks += 1 }
+            else if reply.status == 200 {
+                // Sealed: and it opens under the key the phone held, for this very request.
+                #expect(reply.headers["x-khayt-sealed"] == "1", "round \(round)")
+                let verdict = LanStoreSeal.phoneVerdict(deviceKey: owner.key, method: "GET", target: "/api/store?seal=1",
+                                                        nonce: headers["x-khayt-nonce"] ?? "", status: 200,
+                                                        replyMacHeader: reply.headers["x-khayt-reply-mac"], body: reply.body)
+                if case .accept(true, _) = verdict { sealed += 1 } else { Issue.record("round \(round): \(verdict)") }
+            } else { refused += 1 }
+            devices.remove(id)
+        }
+        #expect(leaks == 0, "seal=1 answered with the plain book \(leaks) time(s) (sealed \(sealed), refused \(refused))")
+        #expect(sealed + refused == 120)
+    }
+
     @Test("a role refusal and the whole-book refusal stay signed and are never sealed")
     func refusalsSignedNotSealed() async throws {
         let bench = try await PhoneRolesTests.bench()
