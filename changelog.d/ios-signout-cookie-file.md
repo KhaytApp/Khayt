@@ -1,0 +1,1 @@
+- iPhone: Sign out now also deletes the cookie store's file. Before, the cookies were cleared from memory only, and the file kept them until the store's next save. A phone closed right after Sign out could read a shop's cookie back at its next launch.
