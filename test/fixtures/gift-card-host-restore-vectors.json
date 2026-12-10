@@ -1415,6 +1415,709 @@
           ]
         }
       ]
+    },
+    {
+      "name": "job_lost_its_restore_fields",
+      "about": "the host gave the 60 back; then another device's copy of the job, made before the restore, won: the card still holds the restore, so the job's fields are rebuilt from it (rebuilt, nothing to tell), and nothing goes back twice",
+      "now": "2026-12-10T09:00:00.000Z",
+      "today": "2026-12-10",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-10T09:00:00.000Z",
+                "amount": 60
+              }
+            ]
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 100,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              },
+              {
+                "orderId": "J1",
+                "amount": -60,
+                "at": "2026-12-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "note": "edited on the phone"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 100,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              },
+              {
+                "orderId": "J1",
+                "amount": -60,
+                "at": "2026-12-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [
+        {
+          "id": "J1",
+          "restored": [],
+          "unreturned": 0,
+          "reopened": [],
+          "reason": "rebuilt"
+        }
+      ],
+      "giftCards": [
+        {
+          "id": "gc-G1",
+          "code": "G1",
+          "balance": 100,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 60,
+              "at": "2026-11-01"
+            },
+            {
+              "orderId": "J1",
+              "amount": -60,
+              "at": "2026-12-10T09:00:00.000Z",
+              "restored": true
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "note": "edited on the phone",
+          "giftCardRestored": 60,
+          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-12-10T09:00:00.000Z",
+              "amount": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "card_lost_its_restore_entry",
+      "about": "the mirror: the job kept its fields but the card came back from a copy without the restore: the card gets its 60 back, and the job, which already counts it, gets no second row",
+      "now": "2026-12-10T09:00:00.000Z",
+      "today": "2026-12-10",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-10T09:00:00.000Z",
+                "amount": 60
+              }
+            ]
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 100,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              },
+              {
+                "orderId": "J1",
+                "amount": -60,
+                "at": "2026-12-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-10T09:00:00.000Z",
+                "amount": 60
+              }
+            ]
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [
+        {
+          "id": "J1",
+          "restored": [
+            {
+              "code": "G1",
+              "amount": 60
+            }
+          ],
+          "unreturned": 0,
+          "reopened": [],
+          "reason": null
+        }
+      ],
+      "giftCards": [
+        {
+          "id": "gc-G1",
+          "code": "G1",
+          "balance": 100,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 60,
+              "at": "2026-11-01"
+            },
+            {
+              "orderId": "J1",
+              "amount": -60,
+              "at": "2026-12-10T09:00:00.000Z",
+              "restored": true
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "giftCardRestored": 60,
+          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-12-10T09:00:00.000Z",
+              "amount": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the_card_arrives_in_a_later_write",
+      "about": "the job was voided in an earlier write, when this book had no card; the card arrives now: it is a card this write changed, so its 60 goes back",
+      "now": "2026-12-10T09:00:00.000Z",
+      "today": "2026-12-10",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z"
+          }
+        ],
+        "giftCards": []
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [
+        {
+          "id": "J1",
+          "restored": [
+            {
+              "code": "G1",
+              "amount": 60
+            }
+          ],
+          "unreturned": 0,
+          "reopened": [],
+          "reason": null
+        }
+      ],
+      "giftCards": [
+        {
+          "id": "gc-G1",
+          "code": "G1",
+          "balance": 100,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 60,
+              "at": "2026-11-01"
+            },
+            {
+              "orderId": "J1",
+              "amount": -60,
+              "at": "2026-12-10T09:00:00.000Z",
+              "restored": true
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "giftCardRestored": 60,
+          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-12-10T09:00:00.000Z",
+              "amount": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "both_sides_agree",
+      "about": "job and card both hold the restore, and the write changed the job for something else: nothing is done",
+      "now": "2026-12-10T09:00:00.000Z",
+      "today": "2026-12-10",
+      "before": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-10T09:00:00.000Z",
+                "amount": 60
+              }
+            ]
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 100,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              },
+              {
+                "orderId": "J1",
+                "amount": -60,
+                "at": "2026-12-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "2026-12-10T08:59:00.000Z",
+            "note": "later",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-10T09:00:00.000Z",
+                "amount": 60
+              }
+            ]
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 100,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              },
+              {
+                "orderId": "J1",
+                "amount": -60,
+                "at": "2026-12-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "twice": false,
+      "said": [],
+      "giftCards": [
+        {
+          "id": "gc-G1",
+          "code": "G1",
+          "balance": 100,
+          "initialBalance": 100,
+          "redeemedOrders": [
+            {
+              "orderId": "J1",
+              "amount": 60,
+              "at": "2026-11-01"
+            },
+            {
+              "orderId": "J1",
+              "amount": -60,
+              "at": "2026-12-10T09:00:00.000Z",
+              "restored": true
+            }
+          ]
+        }
+      ],
+      "printLog": [
+        {
+          "id": "J1",
+          "status": "completed",
+          "price": 100,
+          "paidAmount": 40,
+          "giftCardDiscount": 60,
+          "giftCardCode": "G1",
+          "voidedAt": "2026-12-10T08:59:00.000Z",
+          "note": "later",
+          "giftCardRestored": 60,
+          "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-12-10T09:00:00.000Z",
+              "amount": 60
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unsettled": [
+    {
+      "name": "job_lost_its_fields",
+      "book": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "x"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 100,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              },
+              {
+                "orderId": "J1",
+                "amount": -60,
+                "at": "2026-12-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "out": [
+        "J1"
+      ]
+    },
+    {
+      "name": "card_lost_its_entry",
+      "book": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "x",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-10T09:00:00.000Z",
+                "amount": 60
+              }
+            ]
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "out": [
+        "J1"
+      ]
+    },
+    {
+      "name": "agree",
+      "book": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "x",
+            "giftCardRestored": 60,
+            "giftCardRestoredAt": "2026-12-10T09:00:00.000Z",
+            "giftCardRestores": [
+              {
+                "at": "2026-12-10T09:00:00.000Z",
+                "amount": 60
+              }
+            ]
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 100,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              },
+              {
+                "orderId": "J1",
+                "amount": -60,
+                "at": "2026-12-10T09:00:00.000Z",
+                "restored": true
+              }
+            ]
+          }
+        ]
+      },
+      "out": []
+    },
+    {
+      "name": "never_restored_old_void",
+      "book": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1",
+            "voidedAt": "x"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "out": []
+    },
+    {
+      "name": "not_reversed",
+      "book": {
+        "printLog": [
+          {
+            "id": "J1",
+            "status": "completed",
+            "price": 100,
+            "paidAmount": 40,
+            "giftCardDiscount": 60,
+            "giftCardCode": "G1"
+          }
+        ],
+        "giftCards": [
+          {
+            "id": "gc-G1",
+            "code": "G1",
+            "balance": 40,
+            "initialBalance": 100,
+            "redeemedOrders": [
+              {
+                "orderId": "J1",
+                "amount": 60,
+                "at": "2026-11-01"
+              }
+            ]
+          }
+        ]
+      },
+      "out": []
     }
   ]
 }

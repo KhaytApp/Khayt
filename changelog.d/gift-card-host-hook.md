@@ -1,2 +1,2 @@
-- Gift cards: a job voided or fully credited on another device gives its gift-card money back to the cards when the change reaches this computer, through the cloud or from a phone on the shop's network, and the shop is told about any amount that could not go back.
+- Gift cards: a job voided or fully credited on another device gives its gift-card money back to the cards when the change reaches this computer through the cloud, and the shop is told about any amount that could not go back. When two devices disagree about a return that was made, the cards decide, so money is never given back twice or reported lost when it was not.
 - Gift cards: a card that gets money back after it has expired is reopened for 90 days, and its history records when and why.

@@ -41,8 +41,7 @@ test('the LAN server is handed the atomic primitive', () => {
   // Handed in as writeBookOnDisk and wrapped once (#120: each phone write's jobs are settled inside the
   // same atomic write), so every route still writes through the atomic primitive.
   assert.match(lan, /^\s*updateStoreOnDisk: writeBookOnDisk,$/m, 'lan-server no longer destructures updateStoreOnDisk');
-  // The gift-card restore (#3211) rides the same write; the window is told only after it lands.
-  assert.match(lan, /const updateStoreOnDisk = \(fn\) => \{\n\s+let gift = \[\];\n\s+const written = writeBookOnDisk\(\(cur\) => \{/, 'the wrapper no longer writes through the atomic primitive');
+  assert.match(lan, /const updateStoreOnDisk = \(fn\) => writeBookOnDisk\(\(cur\) => \{/, 'the wrapper no longer writes through the atomic primitive');
   const main = code('main.js');
   assert.match(main, /^\s*updateStoreOnDisk,$/m, 'main.js no longer passes updateStoreOnDisk through');
   assert.match(main, /getStore: \(\) => lanServerStore/,

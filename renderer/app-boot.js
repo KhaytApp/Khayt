@@ -726,26 +726,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       saveAll();
     });
   }
-  // A phone voided or credited a gift-card job and this computer gave the card money back on the write
-  // (lib/lan-server.js restoreGiftCardsOnWrite, #3211): the cards come from disk and the jobs take their
-  // restore fields, so the next save keeps them; what could not go back is said, as on a void made here.
-  window.hubAPI?.onLanGiftCardsRestored?.(async (payload) => {
-    const jobs = payload && Array.isArray(payload.jobs) ? payload.jobs : [];
-    if (jobs.some((j) => j && j.fields)) {
-      try {
-        const fresh = await window.hubAPI.loadStore();
-        if (fresh && !fresh.__corrupt && Array.isArray(fresh.giftCards)) applyStoreFromSnapshot({ giftCards: fresh.giftCards });
-      } catch (e) { console.error('lan-gift-cards-restored:', e); }
-    }
-    for (const j of jobs) {
-      const o = j && printLog.find((x) => x && String(x.id) === String(j.id));
-      if (o && j.fields && typeof j.fields === 'object') {
-        for (const k of ['giftCardRestored', 'giftCardRestoredAt', 'giftCardRestores']) if (j.fields[k] !== undefined) o[k] = j.fields[k];
-      }
-      const amount = Number(j && j.unreturned);
-      if (amount > 0.0005) toast(t('gc.restore_unreturned', { amt: typeof fmtOrderPrice === 'function' && o ? fmtOrderPrice(amount, o) : amount }), 'warning', 9000);
-    }
-  });
   if (window.hubAPI?.onLanOrderUpdated) {
     window.hubAPI.onLanOrderUpdated((payload) => {
       const { id, status } = payload;

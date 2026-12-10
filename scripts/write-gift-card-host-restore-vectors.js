@@ -20,6 +20,10 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const card = (code, balance, entries, expiresAt) => Object.assign({ id: 'gc-' + code, code, balance, initialBalance: 100, redeemedOrders: entries },
   expiresAt !== undefined ? { expiresAt } : {});
 const paid60 = () => [{ orderId: 'J1', amount: 60, at: '2026-11-01' }];
+// A restore the host made: the card's entry, and the job's fields that go with it.
+const AT = '2026-12-10T09:00:00.000Z';
+const given60 = () => paid60().concat([{ orderId: 'J1', amount: -60, at: AT, restored: true }]);
+const counted60 = { giftCardRestored: 60, giftCardRestoredAt: AT, giftCardRestores: [{ at: AT, amount: 60 }] };
 const job = (over) => Object.assign({ id: 'J1', status: 'completed', price: 100, paidAmount: 40, giftCardDiscount: 60, giftCardCode: 'G1' }, over || {});
 
 const CASES = [
@@ -68,6 +72,27 @@ const CASES = [
     now: '', today: '',
     before: { printLog: [job()], giftCards: [card('G1', 40, paid60(), null)] },
     after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [card('G1', 40, paid60(), null)] } },
+  // THE CARDS ARE THE TRUTH, NOT THE JOB'S FLAG (#3243 review MED 1): a merge can keep one side of a restore.
+  { name: 'job_lost_its_restore_fields', about: 'the host gave the 60 back; then another device\'s copy of the job, made before the restore, won: the card still holds the restore, so the job\'s fields are rebuilt from it (rebuilt, nothing to tell), and nothing goes back twice',
+    before: { printLog: [job(Object.assign({ voidedAt: '2026-12-10T08:59:00.000Z' }, counted60))], giftCards: [card('G1', 100, given60())] },
+    after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z', note: 'edited on the phone' })], giftCards: [card('G1', 100, given60())] } },
+  { name: 'card_lost_its_restore_entry', about: 'the mirror: the job kept its fields but the card came back from a copy without the restore: the card gets its 60 back, and the job, which already counts it, gets no second row',
+    before: { printLog: [job(Object.assign({ voidedAt: '2026-12-10T08:59:00.000Z' }, counted60))], giftCards: [card('G1', 100, given60())] },
+    after: { printLog: [job(Object.assign({ voidedAt: '2026-12-10T08:59:00.000Z' }, counted60))], giftCards: [card('G1', 40, paid60())] } },
+  { name: 'the_card_arrives_in_a_later_write', about: 'the job was voided in an earlier write, when this book had no card; the card arrives now: it is a card this write changed, so its 60 goes back',
+    before: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [] },
+    after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [card('G1', 40, paid60())] } },
+  { name: 'both_sides_agree', about: 'job and card both hold the restore, and the write changed the job for something else: nothing is done',
+    before: { printLog: [job(Object.assign({ voidedAt: '2026-12-10T08:59:00.000Z' }, counted60))], giftCards: [card('G1', 100, given60())] },
+    after: { printLog: [job(Object.assign({ voidedAt: '2026-12-10T08:59:00.000Z', note: 'later' }, counted60))], giftCards: [card('G1', 100, given60())] } },
+];
+// unsettledJobIds over whole books (the one-time pass): only jobs whose restore was made and that disagree.
+const UNSETTLED = [
+  { name: 'job_lost_its_fields', book: { printLog: [job({ voidedAt: 'x' })], giftCards: [card('G1', 100, given60())] } },
+  { name: 'card_lost_its_entry', book: { printLog: [job(Object.assign({ voidedAt: 'x' }, counted60))], giftCards: [card('G1', 40, paid60())] } },
+  { name: 'agree', book: { printLog: [job(Object.assign({ voidedAt: 'x' }, counted60))], giftCards: [card('G1', 100, given60())] } },
+  { name: 'never_restored_old_void', book: { printLog: [job({ voidedAt: 'x' })], giftCards: [card('G1', 40, paid60())] } },
+  { name: 'not_reversed', book: { printLog: [job()], giftCards: [card('G1', 40, paid60())] } },
 ];
 
 function run(c) {
@@ -89,6 +114,7 @@ function run(c) {
 const vectors = {
   _about: 'scripts/write-gift-card-host-restore-vectors.js: lib/gift-card.js restoreChangedJobs (the host gives gift-card money back, #3211). Replay: restoreChangedJobs(before, after, { now, today }) with after copied (it is changed in place; when twice, run it again with a fresh copy of before on the result), then compare said, giftCards and printLog.',
   cases: CASES.map(run),
+  unsettled: UNSETTLED.map((u) => ({ name: u.name, book: u.book, out: G.unsettledJobIds(clone(u.book)) })),
 };
 const text = JSON.stringify(vectors, null, 2) + '\n';
 if (process.argv.includes('--check')) {
