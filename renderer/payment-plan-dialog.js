@@ -19,7 +19,11 @@
   const PP = () => global.KhaytPaymentPlan;
   const METHODS = ['cash', 'mada', 'transfer', 'stcpay', 'applepay', 'visa', 'other'];
   const byId = (id) => (typeof printLog !== 'undefined' ? printLog.find((o) => o && o.id === id) : null) || null;
-  const ctxOf = () => ({ settings, today: localDateStr() });
+  // The book and the customers too (money fuzz p1): what the job still owes counts a carry from a
+  // voided invoice (it needs the book) and the customer's currency (it needs the customers). Without
+  // them a row was collected in cash for money the carry had already paid.
+  const ctxOf = () => ({ settings, today: localDateStr(), orders: typeof printLog !== 'undefined' ? printLog : [],
+    clients: typeof clients !== 'undefined' ? clients : [] });
   const REASONS = ['over_owed', 'paid_row_locked', 'paid_needs_payment', 'bad_amount', 'over_billed', 'already_paid', 'quote', 'nothing_owed', 'voided', 'cancelled', 'use_recorded', 'not_covered', 'no_base', 'plan_recorded'];
   // t() answers the KEY for a missing one, so `t(k) || x` never falls back: name the known reasons.
   const reasonText = (r) => t(REASONS.includes(r.reason) ? 'ppd.refused.' + r.reason : 'js.refused_other', { over: fmt(r.over || 0) });

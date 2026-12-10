@@ -1604,6 +1604,8 @@ struct AssistantPane: View {
     @State private var chosen: KhaytEngine.AiProvider?
     @State private var addressProblem: String?
     @State private var hasStoredKey = false
+    /// What the shop's key has spent this month (`AiSpendSection`), asked by the Form.
+    @State private var aiSpend: KhaytEngine.AiSpend?
 
     private var providerLabel: String {
         chosen?.label ?? providers.first { $0.id == draft.provider }?.label ?? draft.provider
@@ -1672,7 +1674,7 @@ struct AssistantPane: View {
                 }
 
                 // What the shop's key has spent this month, per feature.
-                AiSpendSection(shop: shop)
+                AiSpendSection(shop: shop, spend: aiSpend)
 
                 Section(shop.words.callIt("set.ai_provider")) {
                     row(shop.words.callIt("set.ai_provider")) {
@@ -1756,6 +1758,13 @@ struct AssistantPane: View {
                 }
             }
             .formStyle(.grouped)
+            // Loaded HERE, on a view that is always drawn, and handed down: a .task on the child's
+            // `Group { if … }` never ran while the `if` was false, which it always was before the load,
+            // so the section never appeared (TaskOnEmptyViewTests; measured in TaskAnchorTests).
+            .task(id: shop.settingsValue) {
+                guard let engine = shop.engine else { return }
+                aiSpend = try? await engine.aiSpend(settings: shop.settingsDict, now: Date())
+            }
             SaveBar(shop: shop, dirty: draft != original && addressProblem == nil,
                     save: { Task { await save() } },
                     revert: { draft = original; addressProblem = nil })

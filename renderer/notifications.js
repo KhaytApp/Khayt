@@ -174,7 +174,8 @@ function buildNotifications() {
       if (typeof payStatus === 'function' && payStatus(o) === 'paid') continue;
       // The rows still owed (lib/payment-plan.js dueRows over allocate): a row
       // already paid for by money recorded outside the plan is never chased.
-      const due = KhaytPaymentPlan.dueRows(o, today);
+      // With the shop's settings and the book (money fuzz p2): a job settled another way is not chased.
+      const due = KhaytPaymentPlan.dueRows(o, today, { settings, orders: printLog, clients: typeof clients !== 'undefined' ? clients : [] });
       if (!due.length) continue;
       const key = 'instdue:' + o.id;
       if (isDismissed(key)) continue;
