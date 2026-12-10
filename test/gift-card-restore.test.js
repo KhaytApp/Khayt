@@ -13,12 +13,14 @@ const V = require('./fixtures/gift-card-restore-vectors.json');
 
 test('restore vectors replay: each card gets back what it paid, once', () => {
   for (const v of V.vectors) {
-    const r = GC.restoreOnReversal(JSON.parse(JSON.stringify(v.before.cards)), JSON.parse(JSON.stringify(v.before.order)), { now: v.now });
+    const r = GC.restoreOnReversal(JSON.parse(JSON.stringify(v.before.cards)), JSON.parse(JSON.stringify(v.before.order)), { now: v.now, today: v.today });
     if (!v.out.ok) { assert.equal(r.reason, v.out.reason, v.name); continue; }
     assert.deepEqual(r.restored, v.out.restored, v.name);
+    assert.deepEqual(r.reopened, v.out.reopened, v.name);
+    assert.deepEqual(r.cards, v.after.cards, v.name);
     assert.deepEqual(r.cards.map((c) => c.balance), v.out.balances, v.name);
     assert.equal(r.order.giftCardRestored, v.out.giftCardRestored, v.name);
-    assert.equal(GC.restoreOnReversal(r.cards, r.order, { now: v.now }).reason, v.out.againReason, v.name);
+    assert.equal(GC.restoreOnReversal(r.cards, r.order, { now: v.now, today: v.today }).reason, v.out.againReason, v.name);
     assert.equal(r.unreturned, v.out.unreturned, v.name);
   }
   assert.doesNotThrow(() => execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'write-gift-card-restore-vectors.js'), '--check']));

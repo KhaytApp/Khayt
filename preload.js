@@ -22,6 +22,7 @@ const LAN_EVENTS = {
   onLanKanbanAdvanced: 'lan-kanban-advanced',
   onLanIntakeSubmitted: 'lan-intake-submitted',
   onLanBookUpdated: 'lan-book-updated',
+  onLanGiftCardsRestored: 'lan-gift-cards-restored',
 };
 let lanEventsOverflowed = false;
 

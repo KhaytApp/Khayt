@@ -15,8 +15,11 @@ const G = require('../lib/gift-card.js');
 
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'gift-card-host-restore-vectors.json');
 const NOW = '2026-12-10T09:00:00.000Z';
+const TODAY = '2026-12-10';   // the shop's own day (ctx.today), for reopening an expired card (item 96 (a))
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const card = (code, balance, entries) => ({ id: 'gc-' + code, code, balance, initialBalance: 100, redeemedOrders: entries });
+const card = (code, balance, entries, expiresAt) => Object.assign({ id: 'gc-' + code, code, balance, initialBalance: 100, redeemedOrders: entries },
+  expiresAt !== undefined ? { expiresAt } : {});
+const paid60 = () => [{ orderId: 'J1', amount: 60, at: '2026-11-01' }];
 const job = (over) => Object.assign({ id: 'J1', status: 'completed', price: 100, paidAmount: 40, giftCardDiscount: 60, giftCardCode: 'G1' }, over || {});
 
 const CASES = [
@@ -46,24 +49,45 @@ const CASES = [
     before: { printLog: [job()], giftCards: [card('G1', 40, [{ orderId: 'J1', amount: 60, at: '2026-11-01' }])] },
     after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [card('G1', 40, [{ orderId: 'J1', amount: 60, at: '2026-11-01' }])] },
     twice: true },
+  // An expired card the money goes back to is reopened for 90 days from the shop's day (#3226, item 96 (a)).
+  { name: 'expired_card_reopened', about: 'the card expired on Nov 30; voided Dec 10: it gets its 60 back and is good until Mar 10 (90 days), its history saying so',
+    before: { printLog: [job()], giftCards: [card('G1', 40, paid60(), '2026-11-30')] },
+    after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [card('G1', 40, paid60(), '2026-11-30')] } },
+  { name: 'card_expiring_today_keeps_its_date', about: 'a card expiring on the restore day itself is still good: money back, date kept',
+    before: { printLog: [job()], giftCards: [card('G1', 40, paid60(), '2026-12-10')] },
+    after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [card('G1', 40, paid60(), '2026-12-10')] } },
+  { name: 'the_shop_day_not_the_utc_day', about: 'late evening UTC is already Dec 11 at the shop: a card expiring Dec 10 is expired there, and is reopened from Dec 11',
+    now: '2026-12-10T22:30:00.000Z', today: '2026-12-11',
+    before: { printLog: [job()], giftCards: [card('G1', 40, paid60(), '2026-12-10')] },
+    after: { printLog: [job({ creditedAt: '2026-12-10T22:29:00.000Z' })], giftCards: [card('G1', 40, paid60(), '2026-12-10')] } },
+  { name: 'no_day_and_the_card_has_an_expiry', about: 'neither a shop day nor a time: a card with an expiry cannot be judged, so nothing goes back (bad_today) and the shop is told the 60',
+    now: '', today: '2026-02-30',
+    before: { printLog: [job()], giftCards: [card('G1', 40, paid60(), '2026-11-30')] },
+    after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [card('G1', 40, paid60(), '2026-11-30')] } },
+  { name: 'no_day_and_no_expiry', about: 'no day, but the card never expires: nothing to judge, the 60 goes back',
+    now: '', today: '',
+    before: { printLog: [job()], giftCards: [card('G1', 40, paid60(), null)] },
+    after: { printLog: [job({ voidedAt: '2026-12-10T08:59:00.000Z' })], giftCards: [card('G1', 40, paid60(), null)] } },
 ];
 
 function run(c) {
   const before = clone(c.before);
   const after = clone(c.after);
-  let said = G.restoreChangedJobs(before, after, { now: NOW });
-  if (c.twice) said = G.restoreChangedJobs(clone(c.before), after, { now: NOW });
+  const now = c.now !== undefined ? c.now : NOW;
+  const today = c.today !== undefined ? c.today : TODAY;
+  let said = G.restoreChangedJobs(before, after, { now, today });
+  if (c.twice) said = G.restoreChangedJobs(clone(c.before), after, { now, today });
   // Never more back on a card than it paid on the job.
   for (const g of after.giftCards || []) {
     const net = (g.redeemedOrders || []).filter((e) => e.orderId === 'J1').reduce((s, e) => s + e.amount, 0);
     if (net < -0.0005) throw new Error(c.name + ': card ' + g.code + ' got back more than it paid');
   }
-  return { name: c.name, about: c.about, now: NOW, before: c.before, after: c.after, twice: !!c.twice, said,
+  return { name: c.name, about: c.about, now, today, before: c.before, after: c.after, twice: !!c.twice, said,
     giftCards: after.giftCards, printLog: after.printLog };
 }
 
 const vectors = {
-  _about: 'scripts/write-gift-card-host-restore-vectors.js: lib/gift-card.js restoreChangedJobs (the host gives gift-card money back, #3211). Replay: restoreChangedJobs(before, after, { now }) with after copied (it is changed in place; when twice, run it again with a fresh copy of before on the result), then compare said, giftCards and printLog.',
+  _about: 'scripts/write-gift-card-host-restore-vectors.js: lib/gift-card.js restoreChangedJobs (the host gives gift-card money back, #3211). Replay: restoreChangedJobs(before, after, { now, today }) with after copied (it is changed in place; when twice, run it again with a fresh copy of before on the result), then compare said, giftCards and printLog.',
   cases: CASES.map(run),
 };
 const text = JSON.stringify(vectors, null, 2) + '\n';

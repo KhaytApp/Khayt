@@ -34,7 +34,8 @@ test('a phone write: only the jobs it changed are settled, and they carry the wr
 test('the LAN server settles every phone write through one wrapper; the cloud pull after the baseline is seeded', () => {
   const lan = read('lib/lan-server.js');
   assert.match(lan, /updateStoreOnDisk: writeBookOnDisk,/);
-  assert.match(lan, /const updateStoreOnDisk = \(fn\) => writeBookOnDisk\(\(cur\) => \{/);
+  // One wrapper, the settle inside the write (the gift-card restore rides the same wrapper, #3211).
+  assert.match(lan, /const updateStoreOnDisk = \(fn\) => \{\n\s+let gift = \[\];\n\s+const written = writeBookOnDisk\(\(cur\) => \{[\s\S]{0,400}settleChangedJobs\(cur, out\)/);
   const sync = read('renderer/cloud-sync.js');
   const seed = sync.indexOf('global.KhaytSync.seedIndex(deps.buildSnapshot())');
   const after = sync.indexOf("if (typeof deps.afterMerge === 'function')");

@@ -260,8 +260,10 @@ function redeem(card, order, ctx) {
  * restored, the job records only what did go back, and `unreturned` (the job's currency) says what is
  * left, for the shop to be told. Nothing went back at all: refused (`cardGone`, or `alreadyRestored`
  * when it all went back before).
+ * AN EXPIRED CARD IS REOPENED (item 96 (a), reopenOnRestore): one that gets money back after its expiry
+ * date is good for REOPEN_DAYS from the restore day, so the money is spendable. ctx: { now, today }.
  *
- * @returns {{ok: true, cards: object[], order: object, restored: {code, amount}[]}|{ok: false, reason}}
+ * @returns {{ok: true, cards: object[], order: object, restored: {code, amount}[], reopened: {code, from, to}[]}|{ok: false, reason}}
  */
 function restoreOnReversal(cards, order, ctx) {
   const c = ctx || {};
@@ -269,6 +271,14 @@ function restoreOnReversal(cards, order, ctx) {
   if (!(num(order.giftCardDiscount) > 0)) return { ok: false, reason: 'noGiftCard' };
   const id = str(order.id);
   const restored = [];
+  // A card given money back after it expired is reopened (reopenOnRestore, item 96 (a)) on the restore
+  // DAY: ctx.today (the shop's own day) when it is one, else the day of ctx.now. With neither, a card that
+  // has an expiry cannot be judged, so the restore is refused (bad_today) rather than leaving money on a
+  // card that may be expired; a card with no expiry needs no day.
+  const day = isDay(str(c.today)) ? str(c.today) : str(c.now).slice(0, 10);
+  const why = order.voidedAt ? 'void' : 'credit';
+  const reopened = [];
+  let badDay = false;
   let onJob = 0;   // what went back, in the job's currency
   const out = (Array.isArray(cards) ? cards : []).map((card) => {
     const entries = card && Array.isArray(card.redeemedOrders) ? card.redeemedOrders : [];
@@ -282,17 +292,22 @@ function restoreOnReversal(cards, order, ctx) {
     const jobNet = Math.round(mine.reduce((s, e) => s + num(e.orderAmount != null ? e.orderAmount : e.amount), 0) * 1000) / 1000;
     onJob += jobNet;
     restored.push({ code: card.code, amount: back });
-    return {
+    const given = {
       ...card,
       balance: Math.round((num(card.balance) + back) * 1000) / 1000,
       redeemedOrders: entries.concat([Object.assign({ orderId: id, amount: -back, at: str(c.now), restored: true },
         mine.some((e) => e.orderCurrency) ? { orderAmount: -jobNet } : {})]),
     };
+    const ro = reopenOnRestore(given, day, why, id);
+    if (ro.refused) { if (str(card.expiresAt).trim()) badDay = true; return given; }
+    if (ro.reopened) reopened.push({ code: card.code, from: ro.from, to: ro.to });
+    return ro.card;
   });
   const before = num(order.giftCardRestored);
   const discount = num(order.giftCardDiscount);
   if (!restored.length) return { ok: false, reason: before > 0 && before >= discount - 0.0005 ? 'alreadyRestored' : 'cardGone',
     unreturned: Math.round(Math.max(0, discount - before) * 1000) / 1000 };
+  if (badDay) return { ok: false, reason: 'bad_today', unreturned: Math.round(Math.max(0, discount - before) * 1000) / 1000 };
   const at = str(c.now) || str(order.voidedAt || order.creditedAt);
   const now = Math.min(Math.max(0, discount - before), Math.round(onJob * 1000) / 1000);
   const total = Math.round((before + now) * 1000) / 1000;
@@ -300,6 +315,8 @@ function restoreOnReversal(cards, order, ctx) {
     ok: true,
     cards: out,
     restored,
+    // Cards that had expired and were reopened for this money: [{ code, from, to }] (item 96 (a)).
+    reopened,
     unreturned: Math.round(Math.max(0, discount - total) * 1000) / 1000,
     order: { ...order, giftCardRestored: total, giftCardRestoredAt: order.giftCardRestoredAt || at,
       giftCardRestores: (Array.isArray(order.giftCardRestores) ? order.giftCardRestores : []).concat([{ at, amount: now }]) },
@@ -315,7 +332,8 @@ function restoreOnReversal(cards, order, ctx) {
  * left for their own write. Repeat-safe: a card already given back (by the reversing device, or an
  * earlier pass) has nothing left out on the job, so nothing more goes back.
  * `after` is the book about to be saved; it is changed in place (its giftCards and the restored jobs).
- * ctx: { now } (an ISO time, the restore entries' date). Returns [{ id, restored, unreturned, reason }]:
+ * ctx: { now, today } (an ISO time, the restore entries' date; the shop's day, for reopening an expired card).
+ * Returns [{ id, restored, unreturned, reopened, reason }]:
  * one per job looked at, so the host can tell the shop what could not go back.
  */
 function restoreChangedJobs(before, after, ctx) {
@@ -331,13 +349,13 @@ function restoreChangedJobs(before, after, ctx) {
     if (!o || o.id == null || !(o.voidedAt || o.creditedAt)) continue;
     if (!(num(o.giftCardDiscount) > 0) || num(o.giftCardRestored) >= num(o.giftCardDiscount) - 0.0005) continue;
     if (prev.get(str(o.id)) === JSON.stringify(o)) continue;   // not this write's
-    const r = restoreOnReversal(Array.isArray(after.giftCards) ? after.giftCards : [], o, { now: str(c.now) });
+    const r = restoreOnReversal(Array.isArray(after.giftCards) ? after.giftCards : [], o, { now: str(c.now), today: str(c.today) });
     if (r.ok) {
       after.giftCards = r.cards;
       after.printLog[i] = r.order;
-      out.push({ id: str(o.id), restored: r.restored, unreturned: r.unreturned, reason: null });
+      out.push({ id: str(o.id), restored: r.restored, unreturned: r.unreturned, reopened: r.reopened, reason: null });
     } else {
-      out.push({ id: str(o.id), restored: [], unreturned: r.unreturned == null ? null : r.unreturned, reason: r.reason });
+      out.push({ id: str(o.id), restored: [], unreturned: r.unreturned == null ? null : r.unreturned, reopened: [], reason: r.reason });
     }
   }
   return out;

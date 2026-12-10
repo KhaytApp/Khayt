@@ -2481,6 +2481,7 @@ function cloudSyncDeps() {
       const ids = new Set(((merged && merged.touched) || []).filter((x) => x && x.collection === 'printLog').map((x) => String(x.id)));
       for (const o of printLog) if (!swept || ids.has(String(o && o.id))) P.settleAboveBill(o, ctx);
       if (!swept && typeof P.settingsAreTheShops === 'function' && P.settingsAreTheShops(settings)) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
+      restoreGiftCardsAfterMerge(ids);
     },
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,
@@ -2493,6 +2494,28 @@ function cloudSyncDeps() {
       return window.hubAPI && window.hubAPI.cloudDeleteShopStatus ? window.hubAPI.cloudDeleteShopStatus({ url: c.url, shopId: c.shopId, token: c.token }) : null;
     },
   };
+}
+
+/**
+ * A job voided or credited in full on another device arrives with its gift-card money still out on the
+ * cards, when that device did not hold them (#3211, lib/gift-card.js restoreChangedJobs). This computer
+ * holds them: for the jobs the merge applied, each card gets back what it still has out on the job, and
+ * a card that had expired is reopened. Repeat-safe, so a job the other device already settled gives
+ * nothing more. What could not go back is said, as on a void made here.
+ */
+function restoreGiftCardsAfterMerge(ids) {
+  const G = window.KhaytGiftCard;
+  if (!G || typeof G.restoreChangedJobs !== 'function' || typeof printLog === 'undefined' || !Array.isArray(giftCards) || !ids || !ids.size) return;
+  // `before` holds the jobs the merge did NOT apply, as they are, so the rule looks only at the applied ones.
+  const before = { printLog: printLog.filter((o) => o && !ids.has(String(o.id))) };
+  const after = { printLog, giftCards: giftCards.slice() };
+  const said = G.restoreChangedJobs(before, after, { now: new Date().toISOString(), today: localDateStr() });
+  after.giftCards.forEach((card, i) => { if (card !== giftCards[i]) Object.assign(giftCards[i], card); });
+  for (const line of said) {
+    if (!(line.unreturned > 0.0005)) continue;
+    const o = printLog.find((x) => x && String(x.id) === line.id);
+    toast(t('gc.restore_unreturned', { amt: typeof fmtOrderPrice === 'function' && o ? fmtOrderPrice(line.unreturned, o) : line.unreturned }), 'warning', 9000);
+  }
 }
 
 /** This device's "last pushed the whole book" note, per cloud and shop. */
