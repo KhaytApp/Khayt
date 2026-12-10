@@ -280,6 +280,8 @@ function restoreOnReversal(cards, order, ctx) {
   const reopened = [];
   let badDay = false;
   let onJob = 0;   // what went back, in the job's currency
+  // One date for the card's restore entry and the job's restore row, so they can be matched later (#3243).
+  const at = str(c.now) || str(order.voidedAt || order.creditedAt);
   const out = (Array.isArray(cards) ? cards : []).map((card) => {
     const entries = card && Array.isArray(card.redeemedOrders) ? card.redeemedOrders : [];
     const mine = entries.filter((e) => e && str(e.orderId) === id);
@@ -295,7 +297,7 @@ function restoreOnReversal(cards, order, ctx) {
     const given = {
       ...card,
       balance: Math.round((num(card.balance) + back) * 1000) / 1000,
-      redeemedOrders: entries.concat([Object.assign({ orderId: id, amount: -back, at: str(c.now), restored: true },
+      redeemedOrders: entries.concat([Object.assign({ orderId: id, amount: -back, at, restored: true },
         mine.some((e) => e.orderCurrency) ? { orderAmount: -jobNet } : {})]),
     };
     const ro = reopenOnRestore(given, day, why, id);
@@ -308,7 +310,6 @@ function restoreOnReversal(cards, order, ctx) {
   if (!restored.length) return { ok: false, reason: before > 0 && before >= discount - 0.0005 ? 'alreadyRestored' : 'cardGone',
     unreturned: Math.round(Math.max(0, discount - before) * 1000) / 1000 };
   if (badDay) return { ok: false, reason: 'bad_today', unreturned: Math.round(Math.max(0, discount - before) * 1000) / 1000 };
-  const at = str(c.now) || str(order.voidedAt || order.creditedAt);
   const now = Math.min(Math.max(0, discount - before), Math.round(onJob * 1000) / 1000);
   const total = Math.round((before + now) * 1000) / 1000;
   return {
@@ -331,10 +332,11 @@ function restoreOnReversal(cards, order, ctx) {
  * What the cards say about one job (#3243 review: the CARDS are the truth, not the job's flag). `out`:
  * what the cards still have out on it, in the job's money (each card's entries for it, net of its
  * restores, never below nothing). `back`: the restores the cards hold for it, one per date, in the
- * job's money, oldest first; `backTotal` their sum.
+ * job's money, oldest first; `backTotal` their sum. `paid`: what the cards still here paid on it.
  */
 function cardsOnJob(cards, id) {
   let out = 0;
+  let paid = 0;
   const byAt = new Map();
   for (const card of Array.isArray(cards) ? cards : []) {
     const mine = (card && Array.isArray(card.redeemedOrders) ? card.redeemedOrders : []).filter((e) => e && str(e.orderId) === id);
@@ -342,14 +344,70 @@ function cardsOnJob(cards, id) {
     const jobOf = (e) => num(e.orderAmount != null ? e.orderAmount : e.amount);
     out += Math.max(0, mine.reduce((sum, e) => sum + jobOf(e), 0));
     for (const e of mine) {
-      if (e.restored !== true) continue;
+      if (e.restored !== true) { if (jobOf(e) > 0) paid += jobOf(e); continue; }
       const at = str(e.at);
       byAt.set(at, (byAt.get(at) || 0) - jobOf(e));
     }
   }
   const back = [...byAt.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .map(([at, amount]) => ({ at, amount: Math.round(amount * 1000) / 1000 })).filter((x) => x.amount > 0.0005);
-  return { out: Math.round(out * 1000) / 1000, back, backTotal: Math.round(back.reduce((sum, x) => sum + x.amount, 0) * 1000) / 1000 };
+  return { out: Math.round(out * 1000) / 1000, paid: Math.round(paid * 1000) / 1000, back, backTotal: Math.round(back.reduce((sum, x) => sum + x.amount, 0) * 1000) / 1000 };
+}
+
+/** The job's own restore rows ({ at, amount }); a job with a total and no rows reads as one row. */
+function jobRestoreRows(o) {
+  const rows = (Array.isArray(o && o.giftCardRestores) ? o.giftCardRestores : []).filter((r) => r && num(r.amount) > 0)
+    .map((r) => ({ at: str(r.at), amount: num(r.amount) }));
+  if (!rows.length && num(o && o.giftCardRestored) > 0) rows.push({ at: str(o.giftCardRestoredAt), amount: num(o.giftCardRestored) });
+  return rows;
+}
+/**
+ * The cards' restores for the job that its own rows do not count. WHAT IT SHOULD COUNT is the restores
+ * on the cards still here, plus what its own rows hold for cards deleted since, which can be no more than
+ * the discount less what the cards still here paid (#3243 review: by totals alone a deleted card's row
+ * hid another card's uncounted one; by dates alone two hosts restoring the same money counted it twice).
+ * The shortfall is taken from the card rows its own rows do not match by date, oldest first.
+ */
+function uncountedRestores(o, held) {
+  const counted = num(o.giftCardRestored);
+  const fromGone = Math.min(counted, Math.max(0, num(o.giftCardDiscount) - held.paid));
+  let need = Math.round((Math.min(num(o.giftCardDiscount), held.backTotal + fromGone) - counted) * 1000) / 1000;
+  if (!(need > 0.0005)) return [];
+  const have = new Map();
+  for (const r of jobRestoreRows(o)) have.set(r.at, (have.get(r.at) || 0) + r.amount);
+  const missing = [];
+  for (const b of held.back) {
+    const gap = Math.round((b.amount - (have.get(b.at) || 0)) * 1000) / 1000;
+    if (!(gap > 0.0005) || !(need > 0.0005)) continue;
+    const take = Math.min(gap, need);
+    missing.push({ at: b.at, amount: Math.round(((have.get(b.at) || 0) + take) * 1000) / 1000 });
+    need = Math.round((need - take) * 1000) / 1000;
+  }
+  return missing;
+}
+/** The job with the cards' uncounted restores added to its rows (never above its gift-card discount). */
+function withRestores(o, missing) {
+  const byAt = new Map();
+  for (const r of jobRestoreRows(o)) byAt.set(r.at, (byAt.get(r.at) || 0) + r.amount);
+  for (const m of missing) byAt.set(m.at, Math.max(byAt.get(m.at) || 0, m.amount));
+  const rows = [...byAt.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([at, amount]) => ({ at, amount: Math.round(amount * 1000) / 1000 }));
+  const total = Math.min(num(o.giftCardDiscount), Math.round(rows.reduce((sum, r) => sum + r.amount, 0) * 1000) / 1000);
+  return { ...o, giftCardRestored: total, giftCardRestoredAt: rows[0].at, giftCardRestores: rows };
+}
+
+/**
+ * The job marked waiting for a card (`giftCardRestorePending: true`) while some of its gift-card money is
+ * still to go back, and unmarked once it has all gone back. The same object when nothing changes.
+ */
+function settled(o, done) {
+  if (done) {
+    if (o.giftCardRestorePending === undefined) return o;
+    const { giftCardRestorePending, ...rest } = o;
+    void giftCardRestorePending;
+    return rest;
+  }
+  return o.giftCardRestorePending === true ? o : { ...o, giftCardRestorePending: true };
 }
 
 /** A reversed job a card paid on. */
@@ -370,7 +428,7 @@ function unsettledJobIds(book) {
     if (!reversedWithCard(o)) continue;
     const held = cardsOnJob(cards, str(o.id));
     const counted = num(o.giftCardRestored);
-    if ((counted > 0.0005 && held.out > 0.0005) || held.backTotal > counted + 0.0005) ids.push(str(o.id));
+    if ((counted > 0.0005 && held.out > 0.0005) || uncountedRestores(o, held).length) ids.push(str(o.id));
   }
   return ids;
 }
@@ -420,30 +478,41 @@ function restoreChangedJobs(before, after, ctx) {
     for (const id of ids) byCard.add(id);
   }
   for (const i of reversed) {
-    const o = after.printLog[i];
+    let o = after.printLog[i];
     const id = str(o.id);
     const p = prevJobs.get(id);
     const jobChanged = !(p === o || (p && JSON.stringify(p) === JSON.stringify(o)));
     if (!jobChanged && !byCard.has(id)) continue;   // not this write's
     const held = cardsOnJob(after.giftCards, id);
+    // REACHED ONLY THROUGH A CARD (#3243 review MED): acts only on a restore that was already started:
+    // the job counts some, the cards hold some, or an earlier pass marked it waiting for a card
+    // (giftCardRestorePending). An old void never restored is left alone: refunding it is the shop's
+    // decision (item 104), not a side effect of the card being used elsewhere.
+    if (!jobChanged && !(num(o.giftCardRestored) > 0.0005 || held.backTotal > 0.0005 || o.giftCardRestorePending === true)) continue;
+    // The cards' restores the job does not count, matched by date: added to its rows first.
+    const missing = uncountedRestores(o, held);
+    if (missing.length) o = withRestores(o, missing);
     const counted = num(o.giftCardRestored);
     const discount = num(o.giftCardDiscount);
-    if (!(held.out > 0.0005)) {
-      if (held.backTotal > counted + 0.0005) {
-        const total = Math.min(discount, held.backTotal);
-        after.printLog[i] = { ...o, giftCardRestored: total, giftCardRestoredAt: held.back[0].at, giftCardRestores: held.back };
+    if (!(held.out > 0.0005) && (missing.length || counted >= discount - 0.0005)) {
+      // Nothing out on the cards: the job now counts what they gave back. Rebuilt (nothing to tell), or
+      // already agreed (nothing to do).
+      if (missing.length) {
+        after.printLog[i] = settled(o, counted >= discount - 0.0005);
         out.push({ id, restored: [], unreturned: 0, reopened: [], reason: 'rebuilt' });
-        continue;
       }
-      if (counted >= discount - 0.0005) continue;   // the job counts it all, and the cards agree
+      continue;
     }
     const r = restoreOnReversal(Array.isArray(after.giftCards) ? after.giftCards : [], o, { now: str(c.now), today: str(c.today) });
+    const unreturned = r.unreturned == null ? null : r.unreturned;
     if (r.ok) {
       after.giftCards = r.cards;
-      after.printLog[i] = r.order;
-      out.push({ id, restored: r.restored, unreturned: r.unreturned, reopened: r.reopened, reason: null });
+      after.printLog[i] = settled(r.order, !(unreturned > 0.0005));
+      out.push({ id, restored: r.restored, unreturned, reopened: r.reopened, reason: null });
     } else {
-      out.push({ id, restored: [], unreturned: r.unreturned == null ? null : r.unreturned, reopened: [], reason: r.reason });
+      // Not given back (a card gone, no day): marked, so the card arriving in a later write finishes it.
+      after.printLog[i] = settled(o, !(unreturned > 0.0005));
+      out.push({ id, restored: [], unreturned, reopened: [], reason: r.reason });
     }
   }
   return out;
