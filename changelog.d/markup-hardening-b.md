@@ -1,0 +1,1 @@
+- Internal: screens can now build their markup with an `html` template that escapes every value by default, and a new check (`npm run lint:markup`) lists every place a screen writes a value into markup without escaping it. A test holds that list at today's size so it only shrinks. Nothing on screen changes.

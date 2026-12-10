@@ -1,0 +1,331 @@
+{
+  "_about": "scripts/write-gift-card-reopen-vectors.js: lib/gift-card.js reopenOnRestore (Turki item 96 (a)). Replay: reopenOnRestore(card, today, why, orderId) and compare reopened, refused (bad_today when today is not a real YYYY-MM-DD day; null otherwise), expiresAt (the card after) and reopens (the card after; null when it has none). An expiry of only spaces is no expiry.",
+  "REOPEN_DAYS": 90,
+  "cases": [
+    {
+      "name": "expired_reopens_for_90_days",
+      "about": "expired on 2026-11-30, restored on 2026-12-10: reopened until 2027-03-10, the note says when, from and to, and why",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-11-30"
+      },
+      "today": "2026-12-10",
+      "why": "void",
+      "orderId": "J1",
+      "reopened": true,
+      "refused": null,
+      "expiresAt": "2027-03-10",
+      "reopens": [
+        {
+          "at": "2026-12-10",
+          "from": "2026-11-30",
+          "to": "2027-03-10",
+          "why": "void",
+          "orderId": "J1"
+        }
+      ]
+    },
+    {
+      "name": "expiry_today_is_still_valid",
+      "about": "expires on the restore day itself: still valid (status() reads expiresAt < today), the date is unchanged, no note",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-12-10"
+      },
+      "today": "2026-12-10",
+      "why": "void",
+      "orderId": "J1",
+      "reopened": false,
+      "refused": null,
+      "expiresAt": "2026-12-10",
+      "reopens": null
+    },
+    {
+      "name": "not_expired_unchanged",
+      "about": "expires after the restore day: unchanged, even if it is sooner than 90 days away",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-12-20"
+      },
+      "today": "2026-12-10",
+      "why": "credit",
+      "orderId": "J1",
+      "reopened": false,
+      "refused": null,
+      "expiresAt": "2026-12-20",
+      "reopens": null
+    },
+    {
+      "name": "no_expiry_stays_none",
+      "about": "a card with no expiry keeps none",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": null
+      },
+      "today": "2026-12-10",
+      "why": "void",
+      "orderId": "J1",
+      "reopened": false,
+      "refused": null,
+      "expiresAt": null,
+      "reopens": null
+    },
+    {
+      "name": "blank_expiry_stays_blank",
+      "about": "a blank expiry is no expiry (status() reads it so): unchanged",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": ""
+      },
+      "today": "2026-12-10",
+      "why": "void",
+      "orderId": "J1",
+      "reopened": false,
+      "refused": null,
+      "expiresAt": "",
+      "reopens": null
+    },
+    {
+      "name": "across_a_year_end",
+      "about": "restored on 2026-12-31: reopened until 2027-03-31 (calendar days, not months)",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-06-01"
+      },
+      "today": "2026-12-31",
+      "why": "credit",
+      "orderId": "J2",
+      "reopened": true,
+      "refused": null,
+      "expiresAt": "2027-03-31",
+      "reopens": [
+        {
+          "at": "2026-12-31",
+          "from": "2026-06-01",
+          "to": "2027-03-31",
+          "why": "credit",
+          "orderId": "J2"
+        }
+      ]
+    },
+    {
+      "name": "across_a_leap_february",
+      "about": "restored on 2028-02-10 (2028 is a leap year): reopened until 2028-05-10",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2028-02-01"
+      },
+      "today": "2028-02-10",
+      "why": "void",
+      "orderId": "J3",
+      "reopened": true,
+      "refused": null,
+      "expiresAt": "2028-05-10",
+      "reopens": [
+        {
+          "at": "2028-02-10",
+          "from": "2028-02-01",
+          "to": "2028-05-10",
+          "why": "void",
+          "orderId": "J3"
+        }
+      ]
+    },
+    {
+      "name": "reopened_twice_keeps_both_notes",
+      "about": "a card reopened before, expired again and restored again: a second note is added after the first",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2027-01-01",
+        "reopens": [
+          {
+            "at": "2026-10-03",
+            "from": "2026-09-30",
+            "to": "2027-01-01",
+            "why": "void",
+            "orderId": "J0"
+          }
+        ]
+      },
+      "today": "2027-02-01",
+      "why": "credit",
+      "orderId": "J4",
+      "reopened": true,
+      "refused": null,
+      "expiresAt": "2027-05-02",
+      "reopens": [
+        {
+          "at": "2026-10-03",
+          "from": "2026-09-30",
+          "to": "2027-01-01",
+          "why": "void",
+          "orderId": "J0"
+        },
+        {
+          "at": "2027-02-01",
+          "from": "2027-01-01",
+          "to": "2027-05-02",
+          "why": "credit",
+          "orderId": "J4"
+        }
+      ]
+    },
+    {
+      "name": "no_order_id",
+      "about": "no order id given: the note carries none",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-11-30"
+      },
+      "today": "2026-12-10",
+      "why": "void",
+      "reopened": true,
+      "refused": null,
+      "expiresAt": "2027-03-10",
+      "reopens": [
+        {
+          "at": "2026-12-10",
+          "from": "2026-11-30",
+          "to": "2027-03-10",
+          "why": "void"
+        }
+      ]
+    },
+    {
+      "name": "expired_yesterday",
+      "about": "expired the day before the restore: reopened (the smallest expired gap)",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-12-09"
+      },
+      "today": "2026-12-10",
+      "why": "void",
+      "orderId": "J5",
+      "reopened": true,
+      "refused": null,
+      "expiresAt": "2027-03-10",
+      "reopens": [
+        {
+          "at": "2026-12-10",
+          "from": "2026-12-09",
+          "to": "2027-03-10",
+          "why": "void",
+          "orderId": "J5"
+        }
+      ]
+    },
+    {
+      "name": "lands_on_feb_29",
+      "about": "restored on 2027-12-01: 90 days on is 2028-02-29, a leap day",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2027-11-01"
+      },
+      "today": "2027-12-01",
+      "why": "credit",
+      "orderId": "J6",
+      "reopened": true,
+      "refused": null,
+      "expiresAt": "2028-02-29",
+      "reopens": [
+        {
+          "at": "2027-12-01",
+          "from": "2027-11-01",
+          "to": "2028-02-29",
+          "why": "credit",
+          "orderId": "J6"
+        }
+      ]
+    },
+    {
+      "name": "today_a_timestamp_is_refused",
+      "about": "a today that is a timestamp, not a day: refused bad_today, the card unchanged (never a quiet not-reopened)",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-11-30"
+      },
+      "today": "2026-12-10T09:00:00.000Z",
+      "why": "void",
+      "orderId": "J7",
+      "reopened": false,
+      "refused": "bad_today",
+      "expiresAt": "2026-11-30",
+      "reopens": null
+    },
+    {
+      "name": "today_an_impossible_day_is_refused",
+      "about": "a today shaped like a day that does not exist (30 February): refused bad_today",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-11-30"
+      },
+      "today": "2026-02-30",
+      "why": "void",
+      "orderId": "J7",
+      "reopened": false,
+      "refused": "bad_today",
+      "expiresAt": "2026-11-30",
+      "reopens": null
+    },
+    {
+      "name": "today_month_13_is_refused",
+      "about": "month 13: refused bad_today",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "2026-11-30"
+      },
+      "today": "2026-13-45",
+      "why": "void",
+      "orderId": "J7",
+      "reopened": false,
+      "refused": "bad_today",
+      "expiresAt": "2026-11-30",
+      "reopens": null
+    },
+    {
+      "name": "whitespace_expiry_is_no_expiry",
+      "about": "an expiry of only spaces is no expiry (status() trims it too): unchanged, not reopened",
+      "card": {
+        "code": "GIFT1",
+        "balance": 0,
+        "initialBalance": 100,
+        "expiresAt": "   "
+      },
+      "today": "2026-12-10",
+      "why": "void",
+      "orderId": "J8",
+      "reopened": false,
+      "refused": null,
+      "expiresAt": "   ",
+      "reopens": null
+    }
+  ]
+}
