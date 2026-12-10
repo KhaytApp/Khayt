@@ -116,7 +116,15 @@ const ROW_TAKEN = [
   { amount: 500, taken: false }, { amount: 500, taken: null }, { amount: 500, taken: {} }, { amount: 500, taken: '4e2' },
   { amount: 500, taken: '-1' }, { amount: 500, taken: 'abc' }, { amount: '373.34', taken: 373.34 }, { amount: 0, taken: 10 },
   { amount: 6.125, taken: 6.1255 },
+  // The figure itself (#3242 review LOW): a finite amount of at least nothing; a negative, a text that
+  // overflows or one that is not a number reads nothing, with or without a stamp.
+  { amount: -5 }, { amount: -5, taken: 10 }, { amount: '1e400' }, { amount: '1e400', taken: 10 }, { amount: 'abc' },
+  { amount: null }, { amount: '500' }, {},
 ];
+// Does the plan have its starting point (hasBase, #3242 review LOW)? A finite number of at least nothing.
+// (NaN and Infinity cannot travel in JSON; the tests hold them.)
+const HAS_BASE = [{ instalmentBase: 0 }, { instalmentBase: 300.005 }, { instalmentBase: -1 }, { instalmentBase: -0.001 },
+  { instalmentBase: '300' }, { instalmentBase: null }, { instalmentBase: true }, {}];
 
 const vectors = {
   _about: 'scripts/write-plan-row-taken-vectors.js: what a paid plan row holds (#3233 review). recordRowPayment stamps `taken` (its payment + the outside money it absorbed), coverRow stamps the full amount; rowTaken reads taken, or the amount for a row from before. The plan_recorded floor (recordPayment), allocate, the base and collectionTotals read rowTaken. '
@@ -126,6 +134,8 @@ const vectors = {
   // rowTaken over odd stamps (#3236 review LOW): only a finite, non-negative number or a plain decimal string is a
   // stamp, and a stamp is capped at the row's own figure; anything else reads the figure.
   rowTaken: ROW_TAKEN.map((row) => ({ row, out: r3(PP.rowTaken(row)) })),
+  // hasBase: the dialog, applyPlan (a plan without one gets one set), coverRow and recordRowPayment (no_base) read it alike.
+  hasBase: HAS_BASE.map((order) => ({ order, out: PP.hasBase(order) })),
 };
 const text = JSON.stringify(vectors, null, 2) + '\n';
 if (process.argv.includes('--check')) {
