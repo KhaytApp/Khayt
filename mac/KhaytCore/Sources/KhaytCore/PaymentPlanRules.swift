@@ -127,6 +127,7 @@ public enum PaymentPlanRules {
     /// when the job owed less than the row (a carry, a credit note). Ask it
     /// of the job BEFORE the payment is recorded.
     public static func taken(_ order: Record, rowId: JSONValue, pay: Double) -> Double {
+        // places port: digitsFor(job). lib rounds this one at 2 today (payment-plan.js recordRowPayment).
         round2(pay + (allocation(order, rowId)?.part ?? 0))
     }
 
@@ -264,6 +265,7 @@ public enum PaymentPlanRules {
                 out["paidAt"] = or(r["paidAt"], .null)
                 if r["recorded"] == .bool(true) { out["recorded"] = .bool(true) }
                 if truthy(r["method"]) { out["method"] = r["method"] }
+                // places port: digitsFor(job), as lib's applyPlan carries it.
                 if truthy(r["paid"]), hasTaken(r) { out["taken"] = .number(round2(JSSemantics.number(r["taken"]))) }
                 return .object(out)
             })
@@ -284,7 +286,7 @@ public enum PaymentPlanRules {
         var r = obj(all[i])
         r["paid"] = .bool(true); r["paidAt"] = .string(today); r["recorded"] = .bool(true); r["covered"] = .bool(true)
         // Covered whole by money already recorded: it holds its full figure.
-        r["taken"] = .number(round2(num(r["amount"])))
+        r["taken"] = .number(round2(num(r["amount"])))   // places port: digitsFor(job), as lib's coverRow
         all[i] = .object(r)
         order["instalments"] = .array(all)
         return nil
@@ -356,7 +358,7 @@ public enum PaymentPlanRules {
         r["recorded"] = .bool(true)
         r.removeValue(forKey: "covered")
         if let method, !method.isEmpty { r["method"] = .string(method) }
-        r["taken"] = .number(round2(taken))
+        r["taken"] = .number(round2(taken))   // places port: digitsFor(job)
         all[i] = .object(r)
         order["instalments"] = .array(all)
     }
