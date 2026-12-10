@@ -33,3 +33,26 @@ test('the plan_recorded floor reads each row by the same rule as rowTaken', () =
   }
   assert.ok(checked >= 15, `${checked} stamps checked against the floor`);
 });
+
+test('the dialog asks about the base applyPlan will save: paid rows read by rowTaken, not their figure', () => {
+  require('../renderer/payment-plan-dialog.js');
+  const D = globalThis.KhaytPaymentPlanDialog;
+  const ctx = { settings: { currency: 'SAR' }, clients: [], orders: [], today: '2026-12-10' };
+  // A plan from before the base was kept: r1 (500) was collected short at 400, and 300 came in outside the plan.
+  const order = { id: 'N', status: 'completed', price: 1200, paidAmount: 700, paymentStatus: 'partial',
+    instalments: [{ id: 'r1', amount: 500, taken: 400, paid: true, recorded: true }, { id: 'r2', amount: 500, paid: false }] };
+  const rows = clone(order.instalments);
+  const asked = D.noBaseFigure(order, rows, 2);
+  assert.equal(asked, 300);   // reading the figure (500) would have asked about 200
+  const saved = clone(order);
+  ctx.orders = [saved];
+  const r = PP.applyPlan(saved, rows, ctx);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(saved.instalmentBase, asked);
+  // A legacy row with no stamp reads its figure, as before; odd stamps read as no stamp.
+  assert.equal(D.noBaseFigure({ paidAmount: 700 }, [{ id: 'a', amount: 500, paid: true }], 2), 200);
+  assert.equal(D.noBaseFigure({ paidAmount: 700 }, [{ id: 'a', amount: 500, taken: ' ', paid: true }], 2), 200);
+  assert.equal(D.noBaseFigure({ paidAmount: 700 }, [{ id: 'a', amount: 500, taken: 900, paid: true }], 2), 200);
+  // Never below nothing.
+  assert.equal(D.noBaseFigure({ paidAmount: 100 }, [{ id: 'a', amount: 500, paid: true }], 2), 0);
+});
