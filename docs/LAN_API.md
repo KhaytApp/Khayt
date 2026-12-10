@@ -739,6 +739,21 @@ On the Mac (the server, since #3151's Mac half):
   key. The request MAC is checked before the clock, so a request that couldn't prove its key gets
   `device-auth`, unsigned, and nothing on the Wi-Fi can set a phone's clock.
 
+On the iPhone (the client, since #3151's phone half):
+
+* **Asks sealed only on the Mac's signed word.** A key-paired phone asks the signed
+  `GET /api/devices/self` once per launch until it sees `"store-seal"`, and remembers it per Mac
+  identity (cleared on unpair, or when the Mac signs the phone out). Until then it reads
+  `/api/store` and `/api/store/settings` as before. A PIN-only phone never sends `seal`; a phone
+  that has seen `"store-seal"` and holds no key enrolled with that Mac refuses to read at all. A
+  hand move waiting on its proof is proved first, then asked sealed.
+* **Then every answer goes through `LanStoreSeal.phoneVerdict`.** Whether it asked is read from the
+  target it signed. Only a signed envelope that opens is taken. A signed 401/403 goes the usual way.
+  Anything else (unsigned, plain, a signed 400 or 500, an envelope that does not open) is a
+  network fault, and the next read asks with `seal=1` again.
+* **A retry draws a fresh nonce.** After a signed `device-clock` or a `device-replay`, the retry is
+  signed with a new nonce, and its answer is checked under that one.
+
 ### `GET /api/store/settings`
 
 The shop's settings on their own, for a client that refreshes its records

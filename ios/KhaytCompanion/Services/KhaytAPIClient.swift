@@ -1039,11 +1039,7 @@ final class KhaytAPIClient: ObservableObject {
             // Not `.unauthorized`: the pairing screen reads that as a refused PIN.
             throw KhaytAPIError.notConfigured
         }
-        let (data, response) = try await request(path: "/api/store", method: "GET",
-                                                 body: nil, requiresPin: true)
-        guard let http = response as? HTTPURLResponse else {
-            throw KhaytAPIError.transport(URLError(.badServerResponse))
-        }
+        let (data, http) = try await storeAnswer()
         // The Mac says this phone's role does not reach the book: whatever the
         // phone believed, it is a floor phone now, and a book it holds is one
         // it may no longer have.
@@ -1778,11 +1774,7 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     private func getMacSettings() async throws -> (status: Int, data: Data) {
-        let (data, response) = try await request(path: "/api/store/settings", method: "GET",
-                                                 body: nil, requiresPin: true)
-        guard let http = response as? HTTPURLResponse else {
-            throw KhaytAPIError.transport(URLError(.badServerResponse))
-        }
+        let (data, http) = try await storeAnswer(path: "/api/store/settings")
         return (http.statusCode, data)
     }
 
@@ -4160,17 +4152,17 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func request(path: String, method: String, body: Data?, requiresPin: Bool,
                          contentType: String = "application/json",
-                         headers: [String: String] = [:]) async throws -> (Data, URLResponse) {
+                         headers: [String: String] = [:], signing: Signing? = nil) async throws -> (Data, URLResponse) {
         guard headers[Self.idempotencyHeader] != nil else {
             return try await requestOnce(path: path, method: method, body: body, requiresPin: requiresPin,
-                                         contentType: contentType, headers: headers)
+                                         contentType: contentType, headers: headers, signing: signing)
         }
         // A keyed create the server is still working on answers 409 with
         // Retry-After: the same request, a moment later, gets its answer.
         var waits = 0
         while true {
             let answer = try await requestOnce(path: path, method: method, body: body, requiresPin: requiresPin,
-                                               contentType: contentType, headers: headers)
+                                               contentType: contentType, headers: headers, signing: signing)
             guard let wait = Self.inFlightWait(answer.1), waits < Self.inFlightTries else { return answer }
             waits += 1
             try await Task.sleep(for: .seconds(wait))
@@ -4190,8 +4182,18 @@ final class KhaytAPIClient: ObservableObject {
         return min(5, max(0.2, seconds))
     }
 
+    /// What a request was signed with, filled in by `request`: the device key,
+    /// the nonce of the try that was ANSWERED (a retry draws a fresh one) and
+    /// the request-target exactly as signed, so its answer can be checked.
+    /// All nil for a request that went with the PIN or unsigned.
+    final class Signing: @unchecked Sendable {
+        var device: DeviceKey.Credential?
+        var nonce: String?
+        var target: String?
+    }
+
     private func requestOnce(path: String, method: String, body: Data?, requiresPin: Bool,
-                             contentType: String, headers: [String: String]) async throws -> (Data, URLResponse) {
+                             contentType: String, headers: [String: String], signing: Signing? = nil) async throws -> (Data, URLResponse) {
         let url = try makeURL(path: path)
         guard requiresPin else { return try await send(url, method: method, body: body, auth: .none, contentType: contentType, headers: headers) }
         // Moved by hand to an address not proved yet: no request that needs
@@ -4203,6 +4205,9 @@ final class KhaytAPIClient: ObservableObject {
 
         // This request's nonce, kept: a signed refusal (#2643) is signed over it.
         let nonce = MacIdentity.nonce()
+        signing?.device = device
+        signing?.nonce = nonce
+        signing?.target = DeviceKey.requestTarget(url)
         let (data, response) = try await send(url, method: method, body: body, auth: .device(device),
                                               contentType: contentType, headers: headers, nonce: nonce)
         let status = (response as? HTTPURLResponse)?.statusCode
@@ -4244,9 +4249,17 @@ final class KhaytAPIClient: ObservableObject {
             } else {
                 clockOffset = Self.clockOffset(macSays: TimeInterval(now), phone: phoneNow)
             }
-            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType, headers: headers)
+            // A fresh nonce for the retry, and the one its answer is signed over.
+            let again = MacIdentity.nonce()
+            signing?.nonce = again
+            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType,
+                                  headers: headers, nonce: again)
         case .replay?:
-            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType, headers: headers)
+            // A fresh nonce for the retry, and the one its answer is signed over.
+            let again = MacIdentity.nonce()
+            signing?.nonce = again
+            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType,
+                                  headers: headers, nonce: again)
         case .revoked?:
             // Signed out on the Mac: never back to the PIN, never enrol.
             //
@@ -4335,6 +4348,9 @@ final class KhaytAPIClient: ObservableObject {
     private enum Auth { case none, pin, device(DeviceKey.Credential) }
 
     /// The enrolment, while the identity that signed it is still the pinned one.
+    /// The Mac identity asked about "store-seal" this launch (`learnStoreSeal`).
+    private var askedStoreSeal: String?
+
     private var usableDevice: DeviceKey.Credential? {
         guard let device = settings.device, !device.identityKey.isEmpty,
               device.identityKey == settings.macIdentityKey, !settings.moveUnproven else { return nil }
@@ -4885,8 +4901,105 @@ extension KhaytAPIClient {
               DeviceKey.verifiesReply(credential, nonce: nonce, status: 200, body: data,
                                       replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac")),
               case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        // Verified: the Mac's own word that it seals the book. Only ever SET,
+        // and under the identity the verifying key was enrolled with.
+        if PhoneNetworkSwitch.can(.object(o)).contains(Self.storeSealCapability) {
+            noteStoreSeal(identity: credential.identityKey)
+        }
         return o
     }
+
+    // MARK: - The sealed book (#3151, #3225)
+
+    /// In the signed `can` of `/api/devices/self` when the Mac answers
+    /// `GET /api/store?seal=1` signed and sealed (docs/LAN_API.md).
+    nonisolated static let storeSealCapability = "store-seal"
+    /// The Mac identity that said so, verified. STICKY: a later answer
+    /// without it is a downgrade, never a reason to ask for the book in the
+    /// clear again. Cleared only on unpair or when the Mac signs this phone
+    /// out; a different Mac identity never matches it.
+    nonisolated static let storeSealKey = "khayt.macSealsStore"
+
+    /// Whether the paired Mac has said, signed, that it seals the book.
+    var macSealsStore: Bool {
+        let key = settings.macIdentityKey
+        return !key.isEmpty && UserDefaults.standard.string(forKey: Self.storeSealKey) == key
+    }
+
+    /// Recorded for `identity`, the identity key of the credential whose reply
+    /// MAC verified, and only while that is still the Mac pinned now.
+    private func noteStoreSeal(identity: String) {
+        guard !identity.isEmpty, identity == settings.macIdentityKey else { return }
+        UserDefaults.standard.set(identity, forKey: Self.storeSealKey)
+    }
+
+    /// Before a book read: once per launch per Mac, a key-paired phone that
+    /// has not seen "store-seal" asks the signed `/api/devices/self`. Never
+    /// mDNS: its TXT is unsigned and strippable.
+    private func learnStoreSeal() async {
+        guard !settings.isSampleShop, let device = usableDevice, !macSealsStore,
+              askedStoreSeal != settings.macIdentityKey else { return }
+        let identity = settings.macIdentityKey
+        // Settled for this launch only by a VERIFIED answer: a dropped or
+        // forged one leaves the question open for the next read.
+        if await deviceSelfAnswer(device) != nil { askedStoreSeal = identity }
+    }
+
+    /// `GET /api/store` (or `/api/store/settings`), sealed once the Mac has
+    /// said it seals. Returns the book's bytes (opened) with the answer, or the answer as it came from a
+    /// Mac that does not seal yet. Once asked with `seal=1` there is NO
+    /// FALLBACK: only a signed envelope that opens is taken; the Mac's signed
+    /// 401/403 goes on to the usual refusal handling; anything else (unsigned,
+    /// plain, a signed 400 or 500, an envelope that does not open) is a
+    /// network fault, and is never asked again without `seal=1`.
+    func storeAnswer(path: String = "/api/store") async throws -> (Data, HTTPURLResponse) {
+        await learnStoreSeal()
+        // Decided from the sticky flag ALONE (#3241 review, MED). Not from
+        // `usableDevice`, which is nil while a hand move waits on its proof:
+        // `request` proves the move and then signs, and a plain request there
+        // was a signed plain book handed through whoever the move pointed at.
+        let sealed = macSealsStore
+        if sealed {
+            // The Mac seals, and this phone holds no key enrolled with it: a
+            // fault. Never the book in the clear, and never the PIN with seal.
+            guard let device = settings.device, device.identityKey == settings.macIdentityKey else {
+                Self.sealLog.error("sealed book refused: no-key")
+                throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
+            }
+        }
+        let signing = Signing()
+        let (data, response) = try await request(path: sealed ? path + "?seal=1" : path, method: "GET",
+                                                 body: nil, requiresPin: true, signing: signing)
+        guard let http = response as? HTTPURLResponse else {
+            throw KhaytAPIError.transport(URLError(.badServerResponse))
+        }
+        guard sealed else { return (data, http) }
+        switch Self.storeVerdict(signing, status: http.statusCode,
+                                 replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac"), body: data) {
+        case .accept(_, let book):
+            return (book, http)
+        case .refusal:
+            return (data, http)
+        case .refuse(let why):
+            Self.sealLog.error("sealed book refused: \(why, privacy: .public)")
+            throw KhaytAPIError.transport(URLError(.badServerResponse))
+        }
+    }
+
+    nonisolated static let sealLog = Logger(subsystem: "com.khaytapp.companion", category: "store-seal")
+
+    /// The phone's verdict (KhaytCore `LanStoreSeal.phoneVerdict`) on the
+    /// answer to the request `signing` describes. Whether seal was asked is
+    /// read from the target the phone SIGNED, never from `x-khayt-sealed`.
+    /// Not signed with a device key (it went with the PIN): refused.
+    nonisolated static func storeVerdict(_ signing: Signing, status: Int, replyMac: String?,
+                                         body: Data) -> LanStoreSeal.Verdict {
+        guard let device = signing.device, let nonce = signing.nonce, let target = signing.target,
+              let key = Data(base64Encoded: device.key), key.count == 32 else { return .refuse("unsigned") }
+        return LanStoreSeal.phoneVerdict(deviceKey: key, method: "GET", target: target, nonce: nonce,
+                                         status: status, replyMacHeader: replyMac, body: body)
+    }
+
 
     // MARK: - The shop's "Make no internet calls", from the owner's phone (1B)
 
