@@ -3920,6 +3920,8 @@
   "cam.found_turn_on": "Turn on",
   "cam.found_not_now": "Not now",
   "cam.found_on_done": "Camera turned on.",
+  "cam.live": "live",
+  "cam.open_live": "Open the larger live view",
   "cam.loading": "Camera…",
   "cam.offline": "Camera offline",
   "cam.no_frame": "No picture yet",

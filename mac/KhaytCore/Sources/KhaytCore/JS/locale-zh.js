@@ -3919,6 +3919,8 @@
   "cam.found_turn_on": "打开",
   "cam.found_not_now": "暂不",
   "cam.found_on_done": "摄像头已打开。",
+  "cam.live": "实时",
+  "cam.open_live": "打开更大的实时画面",
   "cam.loading": "摄像头…",
   "cam.offline": "摄像头离线",
   "cam.no_frame": "暂无画面",
