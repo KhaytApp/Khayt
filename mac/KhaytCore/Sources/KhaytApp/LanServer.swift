@@ -1705,7 +1705,12 @@ final class LanServer {
                 return .json(415, #"{"error":"Content-Type must be application/json"}"#)
             }
             if let refused = await pinGate(request) { return refused }
-            return await foldFromPhone(request)
+            // SIGNED for a key-paired phone (#3237 review MED 2): the 200, its ledgerRefused/idRefused
+            // and the 413 ledger-too-large, so nothing on the Wi-Fi can forge a refusal that makes a
+            // phone set a real row aside, or a 200 that makes it think a change landed. Only when the
+            // request was signed (verified above, in pinGate); a PIN-only request is never signed.
+            let folded = await foldFromPhone(request)
+            return LanDevices.isSigned(request.headers) ? signedForPhone(folded, request) : folded
 
         case ("", true), ("/", true):
             if case .object(let settings)? = host.store()["settings"], settings["onlineEnabled"] == .bool(true) {
@@ -3352,6 +3357,9 @@ final class LanServer {
         if host.trays != nil, scopes.contains("inventory:read") { can.append(.string("trays")) }
         // The owner's read-only views (`LanServer+OwnerViews`).
         if role == "owner" { can.append(.string("devices")); can.append(.string("slicer-prices")) }
+        // This Mac signs every /api/store/deltas reply (#3237): a phone that has read it here, signed,
+        // trusts no unsigned deltas answer from this Mac to drop a row or mark one delivered.
+        can.append(.string("signs-deltas"))
         let answer: JSONValue = .object(["deviceId": .string(id), "role": .string(role),
                                          "scopes": .array(scopes.map(JSONValue.string)),
                                          "can": .array(can)])

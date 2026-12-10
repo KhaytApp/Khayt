@@ -572,7 +572,8 @@ extension Shop {
             // comparison built from those would report thirty-one as missing.
             let mine = await Shop.readBookOffMain(build.storeURL)
             let collections = (try? await engine.storeCollections()) ?? []
-            cloudCheck = CloudCompare.compare(here: mine, there: LedgerDoor.quarantineBook(folded.store).book,
+            let cloudBook = await LedgerDoor.quarantined(folded.store).book
+            cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                               collections: collections, cloudRev: reply.rev,
                                               chain: folded.chain, applied: folded.applied)
             // Asked here rather than on the send, so a shop is told about a
@@ -690,11 +691,12 @@ extension Shop {
             let collections = (try? await engine.storeCollections()) ?? []
             guard !outbox.isEmpty else {
                 noteCloudReadAccepted()
+                let cloudBook = await LedgerDoor.quarantined(folded.store).book
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
-                                  book: mine, cloud: LedgerDoor.quarantineBook(folded.store).book, restored: restorePending)
+                                  book: mine, cloud: cloudBook, restored: restorePending)
                 // Nothing to do is not a failure. Show the fresh comparison so
                 // the screen stops offering a button that would do nothing.
-                cloudCheck = CloudCompare.compare(here: mine, there: LedgerDoor.quarantineBook(folded.store).book,
+                cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                                   collections: collections, cloudRev: reply.rev,
                                                   chain: folded.chain, applied: folded.applied)
                 return
@@ -761,16 +763,20 @@ extension Shop {
             // memory is dropped and the next pull is cold.
             if let sent = cloudSent, sent.wholeStore {
                 forgetCloud()
-            } else if let sent = cloudSent {
+            }
+            // Compared as the pull compares (#3237 review LOW): the cloud's book through the door, so
+            // a skipped row reads the same after a send as after a pull. The memory keeps it whole.
+            let afterBook = await LedgerDoor.quarantined(after.store).book
+            if let sent = cloudSent, !sent.wholeStore {
                 rememberCloud(shopId: connection.shopId, rev: sent.rev, store: after.store)
                 await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
-                                        book: mine, cloud: after.store)
+                                        book: mine, cloud: afterBook)
             }
             // Carried up: the restored book is the cloud's now, and from here
             // the ordinary rule applies to it again.
             if restorePending, cloudSent != nil { RestoreGuard.clear(for: build.storeURL) }
             if cloudSent != nil { noteCloudAccepted() }
-            cloudCheck = CloudCompare.compare(here: mine, there: after.store,
+            cloudCheck = CloudCompare.compare(here: mine, there: afterBook,
                                               collections: collections,
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
@@ -867,7 +873,7 @@ extension Shop {
             var marker = liveRestoreMarker(build)
             // THE DOOR (Mac audit M3): the cloud's ledger rows judged in quarantine before they are
             // merged: an invalid or oversized row is left out and named, the round never refused.
-            let pulledDoor = LedgerDoor.quarantineBook(folded.store)
+            let pulledDoor = await LedgerDoor.quarantined(folded.store)
             await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
             let keepAt = SyncLosses.fileURL(for: build.storeURL)
             var report: KhaytEngine.Merged?
@@ -913,8 +919,8 @@ extension Shop {
             let mine = await Shop.readBookOffMain(build.storeURL)
             let collections = (try? await engine.storeCollections()) ?? []
             await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
-                                    book: mine, cloud: LedgerDoor.quarantineBook(folded.store).book)
-            cloudCheck = CloudCompare.compare(here: mine, there: LedgerDoor.quarantineBook(folded.store).book,
+                                    book: mine, cloud: pulledDoor.book)
+            cloudCheck = CloudCompare.compare(here: mine, there: pulledDoor.book,
                                               collections: collections, cloudRev: reply.rev,
                                               chain: folded.chain, applied: folded.applied)
         } catch let refusal as StoreWriter.Refusal {
@@ -958,7 +964,7 @@ extension Shop {
         // to `sync-conflicts/` before the book is replaced, and the window
         // says so. (A pending restore was already made to win by `sendToCloud`.)
         // THE DOOR (Mac audit M3), as on the pull: quarantine, never a refusal.
-        let door = LedgerDoor.quarantineBook(server)
+        let door = await LedgerDoor.quarantined(server)
         await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         var merged: KhaytEngine.Merged?
