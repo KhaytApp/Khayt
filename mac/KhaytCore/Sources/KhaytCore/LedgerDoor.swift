@@ -101,6 +101,13 @@ public enum LedgerDoor {
 
     public static let safeIdMax = 200
 
+    /// `quarantineBook`, off the caller's actor: a pull of 20,000 rows is judged on the cooperative
+    /// pool, never on the main actor (#3237 review MED 3).
+    public static func quarantined(_ book: [String: JSONValue]) async -> (book: [String: JSONValue], refused: [Refused]) {
+        let out = quarantineBook(book)
+        return (out.book, out.refused)
+    }
+
     /// 1–200 UTF-16 units (JavaScript's `.length`), none of them a control character (U+0000–U+001F,
     /// U+007F) or `< > " ' \` & \`.
     public static func isSafeRecordId(_ v: JSONValue?) -> Bool {
@@ -120,9 +127,12 @@ public enum LedgerDoor {
     }
 
     /// An id as a reply names it: a string, cut to 64 UTF-16 units as the cloud inbox cuts it, or nil.
+    /// Never more than 64: a cut that would split a surrogate pair stops one unit short (63), where
+    /// JavaScript's slice would leave half a character (#3237 review LOW).
     public static func idForReply(_ v: JSONValue?) -> String? {
         guard case .string(let id)? = v else { return nil }
-        return id.utf16.count <= 64 ? id : String(id.utf16.prefix(64)) ?? String(id.prefix(64))
+        if id.utf16.count <= 64 { return id }
+        return String(id.utf16.prefix(64)) ?? String(id.utf16.prefix(63)) ?? ""
     }
 
     static func idOf(_ r: JSONValue) -> String? {
@@ -130,10 +140,11 @@ public enum LedgerDoor {
         return id
     }
 
-    /// The UTF-8 length of the row's JSON as JSON.stringify writes it: compact, slashes unescaped.
+    /// The UTF-8 length of the row's JSON as JSON.stringify writes it: compact, strings escaped as
+    /// JavaScript escapes them, numbers as JavaScript writes them (1e+21, not JSONEncoder's 1e+16 or
+    /// 0.1 as 0.10000000000000001; #3237 review LOW). `StockLedger.canonical` is that writer; it sorts
+    /// keys, which moves no byte. No encoder per row (#3237 review MED 3).
     static func jsonBytes(_ v: JSONValue) -> Int {
-        let enc = JSONEncoder()
-        enc.outputFormatting = [.withoutEscapingSlashes]
-        return (try? enc.encode(v).count) ?? Int.max
+        StockLedger.canonical(v).utf8.count
     }
 }

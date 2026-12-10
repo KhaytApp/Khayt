@@ -112,7 +112,7 @@ struct LanLedgerDoorTests {
         #expect(Self.ids(merged.store["clients"]) == ["C2"], "the unsafe record was merged")
     }
 
-    @Test("each skipped record is said once a session, however many pulls see it again")
+    @Test("each skipped record is said once, however many pulls see it again; id-less ones count one each")
     func saidOnce() {
         var seen: Set<String> = []
         let rows: [LedgerDoor.Refused] = [.init(collection: "stockMoves", id: "waste|w2", reason: "kind_mismatch"),
@@ -120,5 +120,76 @@ struct LanLedgerDoorTests {
         #expect(Shop.newlySkipped(rows, seen: &seen) == 2)
         #expect(Shop.newlySkipped(rows, seen: &seen) == 0, "the next pull sees the same rows: nothing new to say")
         #expect(Shop.newlySkipped(rows + [.init(collection: "clients", id: "C<1>", reason: "unsafe_id")], seen: &seen) == 1)
+        // Two records with no id are two, not one (#3237 review LOW).
+        let idless: [LedgerDoor.Refused] = [.init(collection: "stockMoves", id: nil, reason: "bad_id"),
+                                            .init(collection: "stockMoves", id: nil, reason: "bad_id")]
+        #expect(Shop.newlySkipped(idless, seen: &seen) == 2)
+        #expect(Shop.newlySkipped(idless, seen: &seen) == 0)
+    }
+
+    @Test("what was said is remembered across launches; stock records and unsafe ids have words of their own")
+    func rememberedAcrossLaunches() async throws {
+        let suite = "khayt.test.door." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ledger: [LedgerDoor.Refused] = [.init(collection: "stockMoves", id: "waste|w2", reason: "kind_mismatch")]
+        let ids: [JSONValue] = [.object(["collection": .string("clients"), "id": .string("C<1>"), "reason": .string("unsafe_id")])]
+        let first = Shop()
+        first.ledgerSkippedDefaults = defaults
+        first.noteLedgerSkipped(ledger, idRefused: ids)
+        let said = try #require(first.ledgerSkippedNote)
+        #expect(said.contains(first.words.callIt("sync.ledger_skipped", ["n": .string("1")])))
+        #expect(said.contains(first.words.callIt("mac.ids_skipped", ["n": .string("1")])),
+                "a client with an unsafe id is not a stock record")
+        // The next launch: a new Shop, the same rows from the cloud. Nothing to say.
+        let next = Shop()
+        next.ledgerSkippedDefaults = defaults
+        next.noteLedgerSkipped(ledger, idRefused: ids)
+        #expect(next.ledgerSkippedNote == nil, "the banner came back on the next launch")
+    }
+
+    @Test("byte counts are JSON.stringify's: numbers as JavaScript writes them; a cut id is never over 64 units")
+    func bytesAndIds() {
+        #expect(LedgerDoor.jsonBytes(.number(1e21)) == 5, "1e+21")
+        #expect(LedgerDoor.jsonBytes(.number(0.1)) == 3)
+        #expect(LedgerDoor.jsonBytes(.number(1e16)) == 17, "10000000000000000, not 1e+16")
+        #expect(LedgerDoor.jsonBytes(.object(["a": .string("x/y")])) == 11, "slashes are not escaped")
+        let split = String(repeating: "a", count: 63) + "😀"   // 65 UTF-16 units; 64 would halve the emoji
+        let cut = LedgerDoor.idForReply(.string(split))
+        #expect((cut?.utf16.count ?? 99) <= 64)
+        #expect(cut == String(repeating: "a", count: 63))
+    }
+
+    @Test("every deltas reply is signed for a key-paired phone, the refusals and the 413 included; devices/self says so")
+    func signedForThePhone() async throws {
+        let bench = try await LanServerTests.Bench(pin: PhoneRolesTests.pin, foldsDeltas: true, rest: true)
+        defer { bench.stop() }
+        let owner = try PhoneRolesTests.codePaired(bench.devices, role: "owner", name: "Owner")
+        func post(_ text: String) async throws -> (LanServerTests.Bench.Reply, [String: String]) {
+            let body = Data(text.utf8)
+            var headers = owner.headers("POST", "/api/store/deltas", body: body)
+            headers["content-type"] = "application/json"
+            return (try await bench.send("POST", "/api/store/deltas", body: body, headers: headers, timeout: 30), headers)
+        }
+        let refusals = """
+        {"deltas":[{"collection":"stockMoves","record":\(Self.badMove)},
+                   {"collection":"clients","record":{"id":"C<1>","name":"Unsafe","rev":1}}],"tombstones":[],"cursor":null}
+        """
+        let pad = String(repeating: "x", count: LedgerDoor.rowBytes)
+        let tooLarge = #"{"deltas":[{"collection":"stockSuperseded","record":{"id":"big","of":"x","pad":"\#(pad)"}}],"tombstones":[],"cursor":null}"#
+        for (text, status) in [(refusals, 200), (tooLarge, 413)] {
+            let (reply, headers) = try await post(text)
+            #expect(reply.status == status, Comment(rawValue: String(reply.text.prefix(200))))
+            let mac = reply.headers["x-khayt-reply-mac"]
+            #expect(mac != nil && mac == LanServer.replyMac(key: owner.key, nonce: headers["x-khayt-nonce"] ?? "",
+                                                             status: reply.status, body: reply.body),
+                    "a \(status) deltas reply went out unsigned")
+        }
+        // A PIN-only push is never signed.
+        let pinOnly = try await bench.post("/api/store/deltas", json: refusals, headers: ["x-khayt-pin": PhoneRolesTests.pin])
+        #expect(pinOnly.headers["x-khayt-reply-mac"] == nil)
+        // And the phone is told, on its signed devices/self, that this Mac signs deltas.
+        let me = try await LanOwnerViewsTests.ask(bench, owner, "/api/devices/self")
+        #expect(((me.json["can"] as? [String]) ?? []).contains("signs-deltas"))
     }
 }

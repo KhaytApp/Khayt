@@ -3460,9 +3460,10 @@ final class Shop {
     /// sync rule applies to the restored records again.
     var restoreHoldNote: String?
     /// Stock records (or any record with an unsafe id) another device sent that the doors left out
-    /// (Mac audit M3): said once per record per session, like the desktop's sync.ledger_skipped.
+    /// (Mac audit M3): said once per record, remembered across launches (`Shop+LedgerDoor`).
     var ledgerSkippedNote: String?
-    @ObservationIgnored var ledgerSkippedSeen: Set<String> = []
+    /// Where the refusals already said are remembered (`Shop+LedgerDoor`); a test passes its own.
+    @ObservationIgnored var ledgerSkippedDefaults: UserDefaults = .standard
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []

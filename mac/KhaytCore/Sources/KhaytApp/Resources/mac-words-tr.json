@@ -4675,6 +4675,7 @@
  "mac.cloud_own_server_note": "Yalnızca kendi Khayt Cloud'unu çalıştıran bir atölye için. cloud.khaytapp.com'u kullanmak için kapalı bırakın.",
  "mac.pay_job_changed": "Bu işin ödemesi başka bir cihazda değişti. Tutar artık tutulan miktarı gösteriyor; kontrol edip yeniden kaydedin.",
  "mac.cam_open_live": "Daha büyük izlemek için tıklayın",
+ "mac.ids_skipped": "Başka bir cihazdan gelen {n} kayıt atlandı: kimlikleri güvenle kullanılamıyor.",
  "mac.cloud_not_official": "{host} Khayt Cloud değil. E-postanız ve parolanız oraya gönderilecek.",
  "mac.cdel_data_head": "Atölyenizin verileri",
  "mac.cdel_export_note": "Khayt Cloud'un atölyeniz için sakladıklarını indirin: hesabınız, ekibiniz, davetler, cihazlar, plan makbuzları, sattığınız ürünler ve satışları, yayımlanan öğeler ve bağlı uygulamalar. Şifrelenmemiş düz bir JSON dosyasıdır; alıcılarınızın e-posta adreslerini içerdiği için güvenli bir yerde saklayın. Defteriniz içinde değildir; uçtan uca şifrelidir ve cihazlarınızda kalır.",
