@@ -276,7 +276,7 @@ test('the desktop issues the note in the invoice\'s issued tax and draws its QR'
   assert.match(fn, /const stampAfter = !order\.invoiceTax;\s*const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);\s*const taxProfile = KhaytTax\.profileFromSettings\(S\);/, '#3132 review 3: an unstamped invoice takes today\'s tax for its first note');
   assert.match(fn, /if \(!out\.ok\) \{[^\n]*return; \}\s*if \(stampAfter && !order\.invoiceTax\) InvoiceDocument\(\)\.stampInvoiceTax\(order, settings\);/, 're-check E: and is stamped only once the note is issued');
   assert.match(fn, /tax: taxProfile, digits,/);
-  assert.match(fn, /const qr = R\.creditNoteQr\(order, out\.note, \{ settings: S, sellerName: issued\.shopName, vatNumber: issued\.vatNumber, figures \}\);/);
+  assert.match(fn, /const qr = R\.creditNoteQr\(order, note, \{ settings: S, sellerName, vatNumber, figures \}\);/);
   assert.match(fn, /qrSvg = await window\.hubAPI\.generateQR\(buildZatcaTLV\(qr\.fields\)/);
   assert.match(s, /const creditRoom = Reversal\(\)\.creditRoom\(order, cnDigits\);/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

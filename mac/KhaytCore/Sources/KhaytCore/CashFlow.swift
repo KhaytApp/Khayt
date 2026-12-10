@@ -405,13 +405,25 @@ public enum CashFlow {
                 return billed[index]
             }()
             let paid = Swift.min(Swift.max(0, num(o["paidAmount"])), gross)
+            // CREDITED IN FULL: its money is counted above, by the void path,
+            // as the journal counts it (#3191 review 1); here it would be
+            // counted twice, or divided by a float's 2e-13 of the price.
+            guard !JSSemantics.truthy(o["creditedAt"]) else { continue }
+            // Against the price AFTER its credit notes, as `revenueOf` is
+            // (money fuzz r2: 500 paid on 1000 less a 300 note read as 350),
+            // in thousandths, never as a float difference (#3191 review 1).
+            var credited = 0.0
+            if case .array(let notes)? = o["creditNotes"] {
+                for n in notes { if case .object(let cn) = n { credited += num(cn["amount"]) } }
+            }
+            let earnedOn = Swift.max(0, ((price - credited) * 1000).rounded() / 1000)
             // EACH PAYMENT IN ITS OWN MONTH (#3108 phase 2, #54) where the log is the whole story: a
             // lowering is money out in the month it was made, so clearing a November payment in December
-            // leaves November as it was. Not for a credited job (its credit nets it). Anywhere else, the
-            // rule before: the share paid, in paidAt's month.
-            if !JSSemantics.truthy(o["creditedAt"]), let log = paymentLogRows(o, cash: paid) {
+            // leaves November as it was. Anywhere else, the rule before: the share paid, in paidAt's month.
+            // Read against the price after its notes, as lib/cash-flow.js is.
+            if let log = paymentLogRows(o, cash: paid) {
                 let revenue = index < revenues.count ? revenues[index] : 0
-                let per = price > 0 ? revenue / price : 0
+                let per = earnedOn > 0 ? revenue / earnedOn : 0
                 for e in log {
                     let part = per * e.amount
                     guard !e.noDate, let at = e.at, !at.isEmpty else { undated += part; continue }
@@ -422,7 +434,7 @@ public enum CashFlow {
                 continue
             }
             guard paid > 0 else { continue }
-            let share = price > 0 ? paid / price : 0
+            let share = earnedOn > 0 ? paid / earnedOn : 0
             let amount = (index < revenues.count ? revenues[index] : 0) * share
 
             guard JSSemantics.truthy(o["paidAt"]) else { undated += amount; continue }

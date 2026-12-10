@@ -2063,6 +2063,41 @@
 "pav.refund_method" = "İade yöntemi";
 "pav.refund_save" = "İadeyi kaydet";
 
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Ödeme planı";
+"ppd.due" = "vade {date}";
+"ppd.amount" = "Tutar";
+"ppd.due_date" = "Vade tarihi";
+"ppd.method" = "Ödeme yöntemi";
+"ppd.date" = "Ödeme tarihi";
+"ppd.paid_recorded" = "Ödendi {date} · {method}";
+"ppd.paid_legacy" = "Ödendi olarak işaretlendi {date} (ödeme kaydı yok)";
+"ppd.not_paid" = "Henüz ödenmedi";
+"ppd.record" = "Ödemeyi kaydet";
+"ppd.record_title" = "{amount} kaydet";
+"ppd.record_hint" = "Ödemeyi, Ödemeyi kaydet gibi işe kaydeder ve bu satırı ödendi yapar.";
+"ppd.empty" = "Henüz planlanmış ödeme yok.";
+"ppd.adds_up" = "Ödenmemiş ödemeler {open} ediyor; borç {owed}.";
+"ppd.monthly" = "Üç aylık ödeme";
+"ppd.add" = "Ödeme ekle";
+"ppd.left" = "Tahsil edilecek";
+"ppd.reopened" = "Karşılanmıştı ama arkasındaki para düzeltildi, yeniden borç";
+"ppd.covered" = "İşe kayıtlı parayla ödendi";
+"ppd.cover" = "Kayıtlı bir ödemeyle karşılandı";
+"ppd.outside" = "Plan dışında {amount} kaydedildi; önce en eski ödemeleri karşılar.";
+"inst.replace_q" = "Mevcut taksitler değiştirilsin mi?";
+"inst.note" = "Not";
+"plan.menu" = "Ödeme planı…";
+"plan.owed_line" = "{job} · {owed} borç";
+"plan.payments" = "Ödemeler";
+"plan.too_much" = "Fazla";
+"plan.trim" = "Borca göre kısalt";
+"plan.edit" = "Düzenle";
+"plan.locked" = "Ödendi, kilitli";
+"plan.line" = "{total} ödemeden {paid} ödendi · sonraki {amount}, {date}";
+"plan.line_done" = "{total} ödemeden {paid} ödendi";
+"ppd.no_base_q" = "Bu plan, Khayt başlangıç noktasını tutmadan önce yapıldı. {amount} olarak ayarlanıp (ödenen eksi ödenmiş taksitler) devam edilsin mi?";
+"ppd.no_base_ok" = "Ayarla ve devam et";
 /* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
 "paylink.role" = "Ödeme bağlantısını yalnızca sahip veya bir yönetici değiştirebilir.";
 "paylink.remove_q" = "Ödeme bağlantısı kaldırılsın mı?";
@@ -2078,3 +2113,7 @@
 "paylink.removed" = "Kaldırıldı.";
 "paylink.remove" = "Kaldır";
 "paylink.save" = "Kaydet";
+
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ kamerası";
+"camera.live.hint" = "Daha büyük, canlı açar";

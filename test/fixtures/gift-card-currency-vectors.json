@@ -1,0 +1,350 @@
+{
+  "about": "lib/gift-card.js redeem(card, order, { settings, orders, clients }) on a job billed in another currency: the card (the shop's money) falls by cardAmount, the job's debt by amount in its own currency (orderToBase at the job's saved fxRate, else Settings'), each at its currency's digits; a card covering the whole debt clears it exactly; a foreign job with no rate is refused giftCardNoRate. Written by scripts/write-gift-card-currency-vectors.js.",
+  "vectors": [
+    {
+      "name": "a riyal job: unchanged (min of the balance and the debt)",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 500,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 300
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 300,
+        "cardAmount": 300,
+        "cardBalance": 200,
+        "giftCardDiscount": 300,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 300,
+          "at": "2026-12-09T09:00:00Z"
+        },
+        "owedAfter": 0
+      }
+    },
+    {
+      "name": "a dinar job (saved rate 12.2), the card covers part: 500 SAR off the card, 40.984 KWD off the debt",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 500,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 400,
+        "currency": "KWD",
+        "fxRate": 12.2
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 40.984,
+        "cardAmount": 500,
+        "cardBalance": 0,
+        "giftCardDiscount": 40.984,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 500,
+          "at": "2026-12-09T09:00:00Z",
+          "orderAmount": 40.984,
+          "orderCurrency": "KWD"
+        },
+        "owedAfter": 359.016
+      }
+    },
+    {
+      "name": "a dinar job, the card covers it all: 4880 SAR off the card, the whole 400 KWD",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 5000,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 400,
+        "currency": "KWD",
+        "fxRate": 12.2
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 400,
+        "cardAmount": 4880,
+        "cardBalance": 120,
+        "giftCardDiscount": 400,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 4880,
+          "at": "2026-12-09T09:00:00Z",
+          "orderAmount": 400,
+          "orderCurrency": "KWD"
+        },
+        "owedAfter": 0
+      }
+    },
+    {
+      "name": "a yen job, the card covers it all: 12.50 SAR off the card, 500 JPY",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 500,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 500,
+        "currency": "JPY",
+        "fxRate": 0.025
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 500,
+        "cardAmount": 12.5,
+        "cardBalance": 487.5,
+        "giftCardDiscount": 500,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 12.5,
+          "at": "2026-12-09T09:00:00Z",
+          "orderAmount": 500,
+          "orderCurrency": "JPY"
+        },
+        "owedAfter": 0
+      }
+    },
+    {
+      "name": "a yen job, the card covers part: 10 SAR off the card, 400 JPY (whole yen)",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 10,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 500,
+        "currency": "JPY",
+        "fxRate": 0.025
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 400,
+        "cardAmount": 10,
+        "cardBalance": 0,
+        "giftCardDiscount": 400,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 10,
+          "at": "2026-12-09T09:00:00Z",
+          "orderAmount": 400,
+          "orderCurrency": "JPY"
+        },
+        "owedAfter": 100
+      }
+    },
+    {
+      "name": "a job in its customer's currency (no currency of its own), at Settings' rate",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 500,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 100,
+        "clientId": "c1"
+      },
+      "clients": [
+        {
+          "id": "c1",
+          "currency": "USD"
+        }
+      ],
+      "out": {
+        "ok": true,
+        "amount": 100,
+        "cardAmount": 375,
+        "cardBalance": 125,
+        "giftCardDiscount": 100,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 375,
+          "at": "2026-12-09T09:00:00Z",
+          "orderAmount": 100,
+          "orderCurrency": "USD"
+        },
+        "owedAfter": 0
+      }
+    },
+    {
+      "name": "a dinar job with a 100 KWD credit note: the card pays what is still owed (300 KWD = 3660 SAR)",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 5000,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 400,
+        "currency": "KWD",
+        "fxRate": 12.2,
+        "creditNotes": [
+          {
+            "id": "n",
+            "amount": 100
+          }
+        ]
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 300,
+        "cardAmount": 3660,
+        "cardBalance": 1340,
+        "giftCardDiscount": 300,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 3660,
+          "at": "2026-12-09T09:00:00Z",
+          "orderAmount": 300,
+          "orderCurrency": "KWD"
+        },
+        "owedAfter": 0
+      }
+    },
+    {
+      "name": "a foreign job with no rate anywhere: refused, never read 1:1",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 500,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 400,
+        "currency": "GBP"
+      },
+      "clients": [],
+      "out": {
+        "ok": false,
+        "reason": "giftCardNoRate"
+      }
+    },
+    {
+      "name": "a genuine 1:1 rate (an AED job saved at 1): a rate, not missing",
+      "settings": {
+        "currency": "SAR",
+        "exchangeRates": {
+          "KWD": 12.2,
+          "JPY": 0.025,
+          "USD": 3.75
+        }
+      },
+      "balance": 500,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 200,
+        "currency": "AED",
+        "fxRate": 1
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 200,
+        "cardAmount": 200,
+        "cardBalance": 300,
+        "giftCardDiscount": 200,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 200,
+          "at": "2026-12-09T09:00:00Z",
+          "orderAmount": 200,
+          "orderCurrency": "AED"
+        },
+        "owedAfter": 0
+      }
+    },
+    {
+      "name": "a yen shop, 22732.5 owed: the card falls by whole yen",
+      "settings": {
+        "currency": "JPY"
+      },
+      "balance": 50000,
+      "order": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-12-01",
+        "price": 22732.5
+      },
+      "clients": [],
+      "out": {
+        "ok": true,
+        "amount": 22733,
+        "cardAmount": 22733,
+        "cardBalance": 27267,
+        "giftCardDiscount": 22733,
+        "redeemed": {
+          "orderId": "J",
+          "amount": 22733,
+          "at": "2026-12-09T09:00:00Z"
+        },
+        "owedAfter": 0
+      }
+    }
+  ]
+}

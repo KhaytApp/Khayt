@@ -144,7 +144,7 @@ extension KhaytAPIClient {
         // Listening before sending, so a quick answer is not missed.
         let answer = Task { await PrinterReplies.shared.wait(for: id, seconds: 45) }
         await Task.yield()
-        let status = ((try? await URLSession.shared.data(for: request))?.1 as? HTTPURLResponse)?.statusCode ?? 0
+        let status = ((try? await ShopHTTP.session.data(for: request))?.1 as? HTTPURLResponse)?.statusCode ?? 0
         if status != 200 {
             PrinterReplies.shared.settle(id, .failed(status == 403 ? "read-only" : "unreachable"))
         }
