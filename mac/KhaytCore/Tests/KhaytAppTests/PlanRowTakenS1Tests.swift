@@ -114,7 +114,9 @@ extension LibraryEditPerfTests {
                 }
             }
             }
-            if digits == 2 {
+            // Exactly these two cases wait for the places port: any other case (a new currency, a new
+            // three-place one) runs bare, so it cannot hide behind this (#3234 re-check).
+            if !Self.waitingForPlaces.contains(name) {
                 try await replay()
             } else {
                 // A three-place currency (KWD) waits for the places port of KhaytCore PaymentPlanRules
@@ -126,6 +128,8 @@ extension LibraryEditPerfTests {
             }
         }
     }
+
+    static let waitingForPlaces: Set<String> = ["kwd_short_take_at_three_places", "kwd_cover_at_three_places"]
 
     @Test("a row collected short reads what it holds on the Mac: Order.PlanRow.held is taken, else the amount")
     func planRowHeld() throws {

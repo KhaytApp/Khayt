@@ -245,10 +245,7 @@ struct PaymentPlanSheet: View {
                         .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                     if a.reason == "over_owed", let c = context {
-                        Button(shop.words.callIt("ppd.trim")) {
-                            rows = PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow)
-                                .enumerated().map { PlanDraftRow($1, index: $0) }
-                        }
+                        Button(shop.words.callIt("ppd.trim")) { Self.trim(&rows, typed: &typed, c) }
                     }
                 }
                 .padding(10)
@@ -264,11 +261,25 @@ struct PaymentPlanSheet: View {
     private func amountText(_ i: Int) -> Binding<String> {
         let key = rows[i].id
         return Binding(
-            get: { typed[key] ?? Self.figure(rows[i].amount, digits: digits) },
+            get: { Self.boxText(rows[i], typed: typed, digits: digits) },
             set: { text in
                 typed[key] = text
                 rows[i].amount = Self.amount(typed: text)
             })
+    }
+
+    /// "Use the trimmed amounts" (`trimToOwed`): the rows replaced AND what was typed in their boxes
+    /// forgotten. A trimmed row keeps its id, so a box still holding what was typed (1200) would show it
+    /// over the draft's trimmed 1000, and Save would store 1000 under a box reading 1200 (#3234 re-check).
+    static func trim(_ rows: inout [PlanDraftRow], typed: inout [String: String], _ c: PlanContext) {
+        rows = PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow)
+            .enumerated().map { PlanDraftRow($1, index: $0) }
+        typed = [:]
+    }
+
+    /// The box's text: what was typed, else the draft's figure. Static, so a test reads what the box shows.
+    static func boxText(_ row: PlanDraftRow, typed: [String: String], digits: Int) -> String {
+        typed[row.id] ?? figure(row.amount, digits: digits)
     }
 
     /// A typed amount as the draft holds it: unreadable or empty is 0, which the rule
@@ -307,6 +318,7 @@ struct PaymentPlanSheet: View {
         }
         let ids = Shop.uids("INS", count: plan.count)
         rows = rows.filter(\.paid) + zip(plan, ids).map { PlanDraftRow(id: $1, amount: $0.amount, dueDate: $0.dueDate) }
+        typed = [:]
     }
 
     /// A plan from before the base was kept is asked about before a row is

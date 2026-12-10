@@ -173,6 +173,24 @@ struct PaymentPlanTests {
         #expect(sheet.contains("rows[i].amount = Self.amount(typed: text)"), "the draft follows every keystroke")
     }
 
+    @Test("Trim forgets what was typed: the box shows the trimmed figure Save will store")
+    func trimForgetsTyped() {
+        // Owed 1000; 1200 typed into row C; Trim.
+        let before: [String: JSONValue] = ["id": .string("T"), "price": .number(1000), "paidAmount": .number(0),
+                                           "instalmentBase": .number(0)]
+        let c = PlanContext(before: before, owedNow: 1000, currency: "SAR")
+        var rows = [PlanDraftRow(id: "C", amount: 1200, dueDate: "2027-01-01")]
+        var typed = ["C": "1200"]
+        PaymentPlanSheet.trim(&rows, typed: &typed, c)
+        #expect(rows.count == 1 && rows[0].amount == 1000)
+        #expect(typed.isEmpty)
+        #expect(PaymentPlanSheet.boxText(rows[0], typed: typed, digits: 2) == "1000", "the box must read what Save stores")
+        let sheet = try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/KhaytApp/PaymentPlanSheet.swift"), encoding: .utf8)
+        #expect(sheet?.contains("Button(shop.words.callIt(\"ppd.trim\")) { Self.trim(&rows, typed: &typed, c) }") == true,
+                "the Trim button must run the helper this test proves")
+    }
+
     @Test("the sheet writes only through the S1 rule, and the plan has no JavaScript left")
     func sheetIsOnS1() throws {
         let sources = URL(fileURLWithPath: #filePath)
