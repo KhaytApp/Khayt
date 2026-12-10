@@ -1,0 +1,1 @@
+- Stock records arriving from Khayt Cloud are now checked against the stock ledger's own rules before they are kept: a malformed record is left out and named, and an oversized one stops that sync round instead of being stored. Nothing changes for a book's own records.

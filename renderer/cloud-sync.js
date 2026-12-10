@@ -338,6 +338,12 @@
     // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
     const merged = global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true },
       r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {}));
+    // A stock row past the ledger door's size cap (Mac audit M3): nothing was merged; the round fails
+    // as any refused pull does: nothing is saved or pushed from it, and the pulled view is NOT kept
+    // (commitView would save and keep it), so the next round reads the server whole again.
+    if (merged && merged.refused) {
+      return { ok: false, error: 'ledger-too-large', reason: merged.refused.reason, collection: merged.refused.collection };
+    }
     if (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length) {
       const S = global.KhaytSync;
       const appendOnly = global.KhaytCloudInbox.APPEND_ONLY.slice();   // the ledgers the merge never overwrites

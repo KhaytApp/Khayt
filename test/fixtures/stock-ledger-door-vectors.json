@@ -1,0 +1,437 @@
+{
+  "_about": "scripts/write-stock-ledger-door-vectors.js: the stock ledger doors (Mac audit M3), lib/stock-ledger.js doorCheck. Replay: rebuild each delta (a `pad` entry means record[pad.field] = pad.char repeated pad.count times), call doorCheck(deltas, maxRows given ? { maxRows } : undefined), and compare `said`. Caps: DOOR_MAX_ROWS 50000 per collection per write (the cloud pull passes null), DOOR_ROW_BYTES 262144 of UTF-8 JSON per row. Over a cap: 413 {reason: \"ledger-too-large\", collection}, nothing applied. A refused row: {collection, id (null when none), reason}.",
+  "caps": {
+    "maxRows": 50000,
+    "rowBytes": 262144
+  },
+  "cases": [
+    {
+      "name": "good_rows_kept",
+      "about": "a valid move and a valid stub are kept; a job row passes untouched",
+      "deltas": [
+        {
+          "collection": "stockMoves",
+          "record": {
+            "id": "waste|w1",
+            "kind": "waste",
+            "wasteId": "w1",
+            "draws": [
+              {
+                "spoolId": "s1",
+                "dg": -125
+              }
+            ],
+            "after": {},
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "localDate": "2026-12-09",
+            "at": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "x|6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b|1",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "J1",
+            "rev": 2
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [
+          "stockMoves:waste|w1",
+          "stockSuperseded:x|6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b|1",
+          "printLog:J1"
+        ],
+        "ledgerRefused": []
+      }
+    },
+    {
+      "name": "bad_move_refused_and_named",
+      "about": "a move whose kind does not match its id is refused (kind_mismatch) and named; the rest of the write is kept",
+      "deltas": [
+        {
+          "collection": "stockMoves",
+          "record": {
+            "id": "waste|w2",
+            "kind": "receipt",
+            "wasteId": "w2",
+            "draws": [
+              {
+                "spoolId": "s1",
+                "dg": -125
+              }
+            ],
+            "after": {},
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 2,
+            "localDate": "2026-12-09",
+            "at": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        {
+          "collection": "stockMoves",
+          "record": {
+            "id": "waste|w3",
+            "kind": "waste",
+            "wasteId": "w3",
+            "draws": [
+              {
+                "spoolId": "s1",
+                "dg": -125
+              }
+            ],
+            "after": {},
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 3,
+            "localDate": "2026-12-09",
+            "at": "2026-12-09T10:00:00.000Z"
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [
+          "stockMoves:waste|w3"
+        ],
+        "ledgerRefused": [
+          {
+            "collection": "stockMoves",
+            "id": "waste|w2",
+            "reason": "kind_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "move_without_id",
+      "about": "a move with no id: refused bad_id, named with id null",
+      "deltas": [
+        {
+          "collection": "stockMoves",
+          "record": {
+            "kind": "waste"
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [],
+        "ledgerRefused": [
+          {
+            "collection": "stockMoves",
+            "id": null,
+            "reason": "bad_id"
+          }
+        ]
+      }
+    },
+    {
+      "name": "not_an_object",
+      "about": "a row that is not an object: refused not_object, id null",
+      "deltas": [
+        {
+          "collection": "stockMoves",
+          "record": "oops"
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": [
+            1,
+            2
+          ]
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [],
+        "ledgerRefused": [
+          {
+            "collection": "stockMoves",
+            "id": null,
+            "reason": "not_object"
+          },
+          {
+            "collection": "stockSuperseded",
+            "id": null,
+            "reason": "not_object"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stub_without_id",
+      "about": "a stub with no id (its sync key): refused bad_id",
+      "deltas": [
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "of": "x"
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [],
+        "ledgerRefused": [
+          {
+            "collection": "stockSuperseded",
+            "id": null,
+            "reason": "bad_id"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stub_without_of",
+      "about": "a stub with an empty `of`: refused bad_of",
+      "deltas": [
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s1",
+            "of": ""
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [],
+        "ledgerRefused": [
+          {
+            "collection": "stockSuperseded",
+            "id": "s1",
+            "reason": "bad_of"
+          }
+        ]
+      }
+    },
+    {
+      "name": "row_over_256kib_refuses_the_write",
+      "about": "one row past 256 KiB of JSON: the whole write refused, 413 ledger-too-large, nothing kept (never trimmed)",
+      "deltas": [
+        {
+          "collection": "stockMoves",
+          "record": {
+            "id": "waste|w4",
+            "kind": "waste",
+            "wasteId": "w4",
+            "draws": [
+              {
+                "spoolId": "s1",
+                "dg": -125
+              }
+            ],
+            "after": {},
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 4,
+            "localDate": "2026-12-09",
+            "at": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "big",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pad": {
+            "field": "pad",
+            "char": "x",
+            "count": 262144
+          }
+        }
+      ],
+      "said": {
+        "ok": false,
+        "status": 413,
+        "body": {
+          "reason": "ledger-too-large",
+          "collection": "stockSuperseded"
+        }
+      }
+    },
+    {
+      "name": "too_many_rows_refuses_the_write",
+      "about": "more rows in one collection than the cap (maxRows 3 here; the default is 50,000): 413, nothing kept",
+      "maxRows": 3,
+      "deltas": [
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s1",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s2",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s3",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s4",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      ],
+      "said": {
+        "ok": false,
+        "status": 413,
+        "body": {
+          "reason": "ledger-too-large",
+          "collection": "stockSuperseded"
+        }
+      }
+    },
+    {
+      "name": "cloud_pull_has_no_row_count",
+      "about": "the cloud inbox passes maxRows null (a whole-book pull): any count is judged row by row",
+      "maxRows": null,
+      "deltas": [
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s1",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s2",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s3",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "s4",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [
+          "stockSuperseded:s1",
+          "stockSuperseded:s2",
+          "stockSuperseded:s3",
+          "stockSuperseded:s4"
+        ],
+        "ledgerRefused": []
+      }
+    },
+    {
+      "name": "multibyte_counts_as_utf8",
+      "about": "the size cap counts UTF-8 bytes, not characters: 132,000 Arabic letters are under 262,144 characters but 264,000 bytes, so the write is refused",
+      "deltas": [
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "ar",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pad": {
+            "field": "note",
+            "char": "ب",
+            "count": 132000
+          }
+        }
+      ],
+      "said": {
+        "ok": false,
+        "status": 413,
+        "body": {
+          "reason": "ledger-too-large",
+          "collection": "stockSuperseded"
+        }
+      }
+    },
+    {
+      "name": "multibyte_under_the_cap",
+      "about": "the same at 100,000 letters (200,000 bytes): kept",
+      "deltas": [
+        {
+          "collection": "stockSuperseded",
+          "record": {
+            "id": "ar",
+            "of": "x",
+            "by": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+            "n": 1,
+            "fp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pad": {
+            "field": "note",
+            "char": "ب",
+            "count": 100000
+          }
+        }
+      ],
+      "said": {
+        "ok": true,
+        "keptIds": [
+          "stockSuperseded:ar"
+        ],
+        "ledgerRefused": []
+      }
+    }
+  ]
+}
