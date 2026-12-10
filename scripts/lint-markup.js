@@ -1,21 +1,27 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * MARKUP LINT (markup hardening PR B, Dec 10): every place the renderer writes markup — an assignment
- * to innerHTML / outerHTML, insertAdjacentHTML(…, markup), document.write(markup) — is read as a
- * syntax tree, and each value it interpolates is judged:
+ * MARKUP LINT (markup hardening PR B, Dec 10): every place the renderer (renderer/**, themes and Bed
+ * Ready included) writes markup is read as a syntax tree, and each value it puts there is judged.
  *
- *   SAFE   an html`…` result (lib/html-tag.js), rawHtml(…), escapeHtml(…) and the other escapers,
- *          a translation t(…) (the locale files are checked separately), a number literal, a value
- *          that cannot be text (Number(…), .toFixed(…), .length, a count), a nested template whose
- *          own values are all safe, or a ternary / || / ?? / && whose branches all are;
+ * THE SINKS: an assignment to innerHTML / outerHTML / srcdoc (also el['innerHTML']), Object.assign(el,
+ * { innerHTML: … }), insertAdjacentHTML(…, markup), setHTMLUnsafe(markup),
+ * createContextualFragment(markup), parseFromString(markup, …), document.write(ln)(markup).
+ *
+ *   SAFE   an html`…` result (lib/html-tag.js), escapeHtml(…) and the other escapers, a translation
+ *          t('key') WITH NO VARIABLES (i18n substitutes variables unescaped, so t('k', { … }) is open),
+ *          a number literal, a value that cannot be text (Number(…), .toFixed(…), .length), a nested
+ *          template whose own values are all safe, or a ternary / || / ?? / && whose branches all are;
  *   OPEN   anything else: a variable, a property, a call not on the list. Often it is markup built
  *          elsewhere and escaped there; the lint cannot tell, so the way to say so is html`…`.
+ *   RAW    every rawHtml(…) call, wherever it is: the one way to vouch for markup, so each is counted.
  *
- * Warn mode (the default): it prints every open value as file:line and exits 0. The ceiling in
- * test/markup-lint.test.js holds the total at what it is today, so it can only go down; at 0 the test
- * becomes the error. `--json` prints the findings as JSON; `--strict` exits 1 on any.
- *   node scripts/lint-markup.js [--json] [--strict] [files…]
+ * Warn mode (the default): it prints every finding as file:line and exits 0. The per-file baseline in
+ * test/fixtures/markup-lint-baseline.json (test/markup-lint.test.js) holds each file at what it is
+ * today, so fixing one place cannot pay for a new one elsewhere; a file that does not parse fails the
+ * test. `--json` prints the findings as JSON; `--strict` exits 1 on any; `--write-baseline` rewrites
+ * the baseline (only ever to lower it: the test refuses a rise).
+ *   node scripts/lint-markup.js [--json] [--strict] [--write-baseline] [files…]
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +30,7 @@ const walk = require('acorn-walk');
 
 const ROOT = path.join(__dirname, '..');
 const ESCAPERS = new Set(['escapeHtml', 'esc', 'escapeAttr', 'escAttr', 'attr', 'lanEscapeHtml', 'safeImageSrc', 'safeHttpUrl',
-  'safeCssColor', 'rawHtml', 'scriptSafeJson', 'scriptJson', 'encodeURIComponent']);
+  'safeCssColor', 'scriptSafeJson', 'scriptJson', 'encodeURIComponent']);
 const TRANSLATE = new Set(['t', 'tr', 'tt', '_t']);
 const NUMERIC = new Set(['Number', 'parseInt', 'parseFloat', 'Math.round', 'Math.floor', 'Math.ceil', 'Math.max', 'Math.min', 'Math.abs']);
 const NUMERIC_METHODS = new Set(['toFixed', 'toPrecision']);
@@ -46,7 +52,15 @@ function safe(node) {
     case 'CallExpression': {
       const n = calleeName(node.callee);
       const last = n.split('.').pop();
-      if (ESCAPERS.has(last) || TRANSLATE.has(n) || NUMERIC.has(n)) return true;
+      // An escaper called by its own name (or as Khayt*.name): a method that merely shares the name on
+      // some other object (obj.attr(x)) is not one.
+      const own = node.callee.type === 'Identifier' || (node.callee.type === 'MemberExpression' && /^Khayt/.test(calleeName(node.callee.object)));
+      if ((own && ESCAPERS.has(last)) || NUMERIC.has(n)) return true;
+      // A translation is safe only for a key written in the source and no variables: i18n substitutes
+      // variables unescaped and gives the key back on a miss (#3228 review).
+      if (TRANSLATE.has(n)) return node.arguments.length === 1 && node.arguments[0].type === 'Literal' && typeof node.arguments[0].value === 'string';
+      // rawHtml is the author vouching; it is counted on its own (RAW), not judged here.
+      if (last === 'rawHtml') return true;
       if (NUMERIC_METHODS.has(last)) return true;
       if (last === 'join' && node.callee.type === 'MemberExpression') return safeArray(node.callee.object);
       return false;
@@ -79,49 +93,92 @@ function lintFile(file) {
   const src = fs.readFileSync(file, 'utf8');
   let ast;
   try { ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script', locations: true, allowHashBang: true }); } catch (e) {
-    try { ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true }); } catch (e2) { return [{ file, line: 0, sink: 'parse', what: e2.message }]; }
+    try { ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true }); } catch (e2) {
+      // Not a finding to count: a file the lint cannot read is a file it cannot vouch for (#3228 review).
+      const err = new Error('markup lint cannot parse ' + path.relative(ROOT, file) + ': ' + e2.message);
+      err.parse = true;
+      throw err;
+    }
   }
   const out = [];
   const rel = path.relative(ROOT, file);
   const report = (sink, value) => {
     for (const p of openParts(value)) out.push({ file: rel, line: p.loc.start.line, sink, what: src.slice(p.start, Math.min(p.end, p.start + 80)) });
   };
+  const SINK_PROPS = new Set(['innerHTML', 'outerHTML', 'srcdoc']);
+  const propName = (m) => (m.type !== 'MemberExpression' ? null
+    : !m.computed ? m.property.name
+      : m.property.type === 'Literal' && typeof m.property.value === 'string' ? m.property.value : null);
   walk.simple(ast, {
     AssignmentExpression(n) {
-      if (n.left.type === 'MemberExpression' && !n.left.computed && (n.left.property.name === 'innerHTML' || n.left.property.name === 'outerHTML')) {
-        report(n.left.property.name, n.right);
-      }
+      const prop = propName(n.left);
+      if (prop && SINK_PROPS.has(prop)) report(prop, n.right);
     },
     CallExpression(n) {
       const name = calleeName(n.callee);
-      if (name.endsWith('insertAdjacentHTML')) report('insertAdjacentHTML', n.arguments[1]);
+      const last = n.callee.type === 'MemberExpression' ? propName(n.callee) : name;
+      if (last === 'insertAdjacentHTML') report('insertAdjacentHTML', n.arguments[1]);
+      else if (last === 'setHTMLUnsafe' || last === 'createContextualFragment' || last === 'parseFromString') report(last, n.arguments[0]);
       else if (name === 'document.write' || name === 'document.writeln') report(name, n.arguments[0]);
+      else if (name === 'Object.assign') {
+        for (const a of n.arguments.slice(1)) {
+          if (a && a.type === 'ObjectExpression') {
+            for (const pr of a.properties) {
+              const key = pr.type === 'Property' ? (pr.key.type === 'Identifier' ? pr.key.name : pr.key.value) : null;
+              if (key && SINK_PROPS.has(key)) report('Object.assign ' + key, pr.value);
+            }
+          }
+        }
+      }
+      // Every rawHtml(…) is counted: vouching for markup is allowed, but never silently.
+      if (last === 'rawHtml' || name === 'rawHtml') out.push({ file: rel, line: n.loc.start.line, sink: 'rawHtml', what: src.slice(n.start, Math.min(n.end, n.start + 80)) });
     },
   });
   return out;
 }
 
+/** Every .js under renderer/ (themes, Bed Ready), but not the locale data files. */
+function rendererFiles(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (e.name !== 'locales' && e.name !== 'node_modules') out.push(...rendererFiles(p)); }
+    else if (e.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
 function files(args) {
   const named = args.filter((a) => !a.startsWith('--'));
   if (named.length) return named.map((f) => path.resolve(f));
-  const dir = path.join(ROOT, 'renderer');
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => path.join(dir, f)).sort();
+  return rendererFiles(path.join(ROOT, 'renderer')).sort();
 }
 
 function run(args) {
-  const findings = files(args).flatMap(lintFile);
-  return findings;
+  return files(args || []).flatMap(lintFile);
 }
+
+/** Findings counted per file (the baseline's shape). */
+function perFile(findings) {
+  const c = {};
+  for (const f of findings) c[f.file] = (c[f.file] || 0) + 1;
+  return Object.fromEntries(Object.keys(c).sort().map((k) => [k, c[k]]));
+}
+
+const BASELINE = path.join(ROOT, 'test', 'fixtures', 'markup-lint-baseline.json');
 
 if (require.main === module) {
   const args = process.argv.slice(2);
   const findings = run(args);
-  if (args.includes('--json')) process.stdout.write(JSON.stringify(findings, null, 1) + '\n');
+  if (args.includes('--write-baseline')) {
+    fs.writeFileSync(BASELINE, JSON.stringify(perFile(findings), null, 1) + '\n');
+    console.log('wrote ' + path.relative(ROOT, BASELINE));
+  } else if (args.includes('--json')) process.stdout.write(JSON.stringify(findings, null, 1) + '\n');
   else {
     for (const f of findings) console.log(`${f.file}:${f.line}  ${f.sink}  ${f.what.replace(/\s+/g, ' ')}`);
-    console.log(`markup lint: ${findings.length} open value(s) in markup (warn: use html\`…\` or escape)`);
+    const raw = findings.filter((f) => f.sink === 'rawHtml').length;
+    console.log(`markup lint: ${findings.length - raw} open value(s) in markup, ${raw} rawHtml use(s) (warn: use html\`…\` or escape)`);
   }
   if (args.includes('--strict') && findings.length) process.exit(1);
 }
 
-module.exports = { lintFile, run, safe };
+module.exports = { lintFile, run, safe, perFile, BASELINE };
