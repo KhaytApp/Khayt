@@ -31,3 +31,17 @@ test('pure: the card passed in is never changed', () => {
   G.reopenOnRestore(card, '2026-12-10', 'credit', 'J1');
   assert.equal(JSON.stringify(card), before);
 });
+
+test('#3226 review: a today that is not a real day is refused loudly; a whitespace expiry is no expiry', () => {
+  const card = { code: 'A', balance: 0, expiresAt: '2026-11-30' };
+  for (const bad of ['2026-12-10T09:00:00.000Z', new Date('2026-12-10T00:00:00Z'), '2026-02-30', '2026-13-45', '', null, undefined]) {
+    const r = G.reopenOnRestore(card, bad, 'void', 'J1');
+    assert.equal(r.refused, 'bad_today', String(bad));
+    assert.equal(r.reopened, false);
+    assert.equal(r.card, card, 'the card unchanged');
+  }
+  assert.equal(G.reopenOnRestore(card, '2026-12-10', 'void', 'J1').refused, undefined, 'a good day is not refused');
+  const blank = { code: 'B', balance: 5, expiresAt: '   ' };
+  assert.equal(G.status(blank, '2026-12-10'), 'active', 'status() reads spaces as no expiry');
+  assert.equal(G.reopenOnRestore(blank, '2026-12-10', 'void', 'J1').reopened, false);
+});
