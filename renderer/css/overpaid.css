@@ -4,3 +4,11 @@
   background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 12.5px; }
 .pay-over[hidden] { display: none; }
 .pay-over b { font-size: 13px; font-weight: 600; }
+
+/* A price cut from another device left this job paid above its bill (#120, Figma 263:151 A2): the excess
+   is already kept as owed back, so nothing is wrong. The question is an ATTENTION (amber) box, not an
+   alert; the owed-back amount keeps its own colour in the rows below. */
+.jp-ask { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; margin-bottom: 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--warning, #f5a623) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning, #f5a623) 60%, transparent); color: var(--text); font-size: 12.5px; }
+.jp-ask .jp-actions { margin-top: 2px; }

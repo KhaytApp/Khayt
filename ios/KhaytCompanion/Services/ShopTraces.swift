@@ -63,15 +63,46 @@ enum ShopTraces {
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
         lastForget = removal
+        owesRetry = !removal.failed.isEmpty
         return removal
     }
 
-    /// The last `forget`'s files: what went, and what could not (Sign out reports it).
+    /// The last `forget`'s files: what went, and what could not. Read by the
+    /// tests; nothing is shown for it. A delete that failed is logged, and
+    /// tried again at the next launch (`retryOwedRemovals`), which is what
+    /// actually clears it: the shop could do nothing about it on screen
+    /// (Dev Hub, Dec 10).
     private(set) static var lastForget = Removal()
+
+    /// Set when a `forget` could not delete everything; cleared once a retry
+    /// gets it all. A plain flag, nothing of the shop's.
+    nonisolated static let retryKey = "khayt.signout.retryRemovals"
+    nonisolated static var owesRetry: Bool {
+        get { UserDefaults.standard.bool(forKey: retryKey) }
+        set { if newValue { UserDefaults.standard.set(true, forKey: retryKey) } else { UserDefaults.standard.removeObject(forKey: retryKey) } }
+    }
+
+    /// At launch, before anything writes a temporary file: the deletes a
+    /// Sign out could not do, tried again (the cookie store's files and the
+    /// shop's papers). Nil when none were owed.
+    @discardableResult
+    nonisolated static func retryOwedRemovals(
+        cookies: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies"),
+        temp: URL = FileManager.default.temporaryDirectory
+    ) -> Removal? {
+        guard owesRetry else { return nil }
+        var removal = removeTempCopies(in: temp)
+        let more = removeCookieFiles(in: cookies)
+        removal.removed += more.removed
+        removal.failed += more.failed
+        if removal.failed.isEmpty { owesRetry = false }
+        else { log.error("Sign out's deletes still failed at launch: \(removal.failed.count, privacy: .public)") }
+        return removal
+    }
 
     /// What a delete in `forget` could not do: a file it found and could not
     /// remove, or a folder it could not list. Never silent (Dec 10 review):
-    /// logged, and counted in `lastForget` for Sign out to report.
+    /// logged, counted in `lastForget`, and tried again at the next launch.
     struct Removal: Equatable, Sendable {
         var removed = 0
         var failed: [String] = []

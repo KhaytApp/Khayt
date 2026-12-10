@@ -703,7 +703,8 @@ struct LanServerTests {
             .deletingLastPathComponent()
             .appending(path: "Sources/KhaytApp/LanServer.swift"))
         let route = try #require(src.range(of: #"case ("/api/store", true):"#))
-        let body = String(src[route.lowerBound...].prefix(1800))
+        // 2400: the route also reads the seal flag (#3151) before the book is cut.
+        let body = String(src[route.lowerBound...].prefix(2400))
         #expect(body.contains("await PinWork.run({ Self.storeBody("), "the book is cut on the main actor again")
         #expect(!body.contains("BookScope.take("), "the cut is back inline in the route")
     }
