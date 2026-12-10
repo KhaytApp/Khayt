@@ -1742,7 +1742,7 @@ function renderQuoteTemplates() {
   const prev = sel.value;
   sel.innerHTML = [
     `<option value="">${escapeHtml(t('calc.tpl.none'))}</option>`,
-    ...templates.map(tpl => `<option value="${tpl.id}">${escapeHtml(tpl.name)}</option>`)
+    ...templates.map(tpl => `<option value="${escapeHtml(tpl.id)}">${escapeHtml(tpl.name)}</option>`)
   ].join('');
   if (templates.find(tpl => tpl.id === prev)) sel.value = prev;
   updateDeleteTplBtn();

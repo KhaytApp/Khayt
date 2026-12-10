@@ -239,7 +239,7 @@ const BEDREADY_LINK_ARM_WINDOW_MS = 10 * 60 * 1000; // 10 min to finish signing 
 let bedreadyLinkNonce = '';
 const { registerZatcaCrypto } = require('./lib/zatca-crypto');
 const { wrapHubIpc } = require('./lib/ipc-guard');
-const { sanitizeHtmlForFile, redactStatusHtmlClientRow } = require('./lib/status-html');
+const { sanitizeHtmlForFile, redactStatusHtmlClientRow, withExportCsp, prepareInteractiveHtmlForFile } = require('./lib/status-html');
 const { hashPin: hashPinSalted, verifyPin, isManagedHash, needsUpgrade } = require('./lib/pin-hash');
 
 // FLAVOR / isBedReady / FLAVOR_NAME are resolved at the top of this file (needed
@@ -2443,9 +2443,11 @@ ipcMain.handle('hub:save-html', async (_e, html, filename, opts = {}) => {
   const baseName = String(filename || 'status').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[^.]*$/, '');
   const safeName = (baseName || 'status') + '.html';
   const fullPath = path.join(tmpDir, safeName);
+  // Every exported document carries its own Content-Security-Policy (lib/status-html.js withExportCsp);
+  // an interactive one (the survey) keeps its inline script under the interactive policy.
   const content = opts?.interactive
-    ? String(html || '').replace(/\bhref\s*=\s*["']?\s*javascript:/gi, 'href="blocked:')
-    : sanitizeHtmlForFile(html);
+    ? prepareInteractiveHtmlForFile(html)
+    : withExportCsp(sanitizeHtmlForFile(html));
   await fs.promises.writeFile(fullPath, content, 'utf8');
   await shell.openPath(fullPath);
   return fullPath;
