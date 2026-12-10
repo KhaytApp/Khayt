@@ -188,7 +188,7 @@ test('a carry that settles the new job fires the paid webhook through the normal
 test('the desktop: an explicit pick, gated by invoicing.edit; the hour-and-customer window is gone; every owedBackOf call passes the book', () => {
   const jp = read('renderer/job-page.js');
   assert.match(jp, /function openCarryPicker\(id\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;[\s\S]*OP\.carryOwedBack\(o, to, /);
-  assert.match(jp, /function openRefundAfterVoid\(id, amount\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;/);
+  assert.match(jp, /function openRefundAfterVoid\(id, amount(?:, afterRecorded)?\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;/);
   assert.match(jp, /function fixCarryExcess\(id\)[\s\S]*OP\.carriesToUndo\(o, book, \{ settings: global\.settings, clients: global\.clients \}\)/);
   assert.match(jp, /global\.operatorCan\('invoicing', 'edit'\)/);
   const of = read('renderer/order-flows.js');

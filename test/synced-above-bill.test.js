@@ -1,0 +1,102 @@
+'use strict';
+// #120: a price cut from another device (a cloud pull, a phone's LAN write) that leaves paid above the
+// bill is kept owed back at once and the shop is asked (lib/order-payment.js settleAboveBill).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+for (const f of ['tax', 'currencies', 'business-scope', 'order-money', 'pricing', 'order-new']) require('../lib/' + f + '.js');
+const P = require('../lib/order-payment.js');
+const { settleChangedJobs } = require('../lib/lan-server.js');
+
+const root = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const job = (over) => Object.assign({ id: 'A', status: 'completed', date: '2026-10-01', price: 1000, paidAmount: 1150, paidGross: true,
+  paidAt: '2026-10-05', paymentMethod: 'cash', paymentLog: [{ at: '2026-10-05', amount: 1150, method: 'cash' }] }, over || {});
+
+test('the shared vectors are what the rules say (regenerate with scripts/write-synced-above-bill-vectors.js)', { timeout: 60000 }, () => {
+  execFileSync(process.execPath, [path.join(root, 'scripts', 'write-synced-above-bill-vectors.js'), '--check'], { stdio: 'pipe', env: Object.assign({}, process.env, { TZ: 'UTC' }) });
+});
+
+test('a phone write: only the jobs it changed are settled, and they carry the write', () => {
+  const untouched = job({ id: 'B' });            // paid above its bill too, but not in this write
+  const cur = { settings: { currency: 'SAR' }, printLog: [job(), untouched], clients: [] };
+  const next = { ...cur, printLog: [Object.assign({}, cur.printLog[0], { price: 1000, rev: 5 }), untouched] };
+  assert.equal(settleChangedJobs(cur, next), 1);
+  assert.equal(next.printLog[0].paidAmount, 1000);
+  assert.equal(next.printLog[0].aboveBillAsk.amount, 150);
+  assert.equal(next.printLog[0].aboveBillAsk.key, 'synced:1000.00:1150.00');
+  assert.equal(untouched.paidAmount, 1150, 'a job the write did not change is left for its own write');
+  assert.equal(settleChangedJobs(cur, cur), 0, 'a write that changed nothing settles nothing');
+});
+
+test('the LAN server settles every phone write through one wrapper; the cloud pull after the baseline is seeded', () => {
+  const lan = read('lib/lan-server.js');
+  assert.match(lan, /updateStoreOnDisk: writeBookOnDisk,/);
+  assert.match(lan, /const updateStoreOnDisk = \(fn\) => writeBookOnDisk\(\(cur\) => \{/);
+  const sync = read('renderer/cloud-sync.js');
+  const seed = sync.indexOf('global.KhaytSync.seedIndex(deps.buildSnapshot())');
+  const after = sync.indexOf("if (typeof deps.afterMerge === 'function')");
+  const save = sync.indexOf('deps.save();', after);
+  assert.ok(seed > 0 && after > seed && save > after, 'seed, then settle, then save: the settle is pushed as this device\'s change');
+  assert.match(read('renderer/settings.js'), /afterMerge: \(merged\) => \{[\s\S]{0,1400}P\.settleAboveBill\(o, ctx\)/);
+});
+
+test('a key already kept is never kept again, and nothing is lowered for it', () => {
+  const o = job();
+  assert.equal(P.settleAboveBill(o, { settings: { currency: 'SAR' }, orders: [o] }), 150);
+  const again = Object.assign(job(), { overpaid: JSON.parse(JSON.stringify(o.overpaid)) });
+  assert.equal(P.keepAboveBill(again, { settings: { currency: 'SAR' }, orders: [again] }, 'synced:1000.00:1150.00'), 0);
+  assert.equal(again.paidAmount, 1150, 'not lowered: the receipt was already there');
+});
+
+test('the job page asks once (Figma 263:151 A2): amber, Refund with the amount, Keep; a recorded refund answers it', () => {
+  const src = read('renderer/job-page.js');
+  assert.match(src, /const ask = !reversed && !planHeld && o\.aboveBillAsk && \+o\.aboveBillAsk\.amount > 0 && owedBack > 0 \? o\.aboveBillAsk : null;/);
+  // A plan holding the money (#3213 review 1): the plan's words and a dismiss, no Refund.
+  assert.match(src, /const planHtml = planHeld \? `<div class="jp-ask" role="status"><span>\$\{escapeHtml\(t\('jp\.above_plan_held'/);
+  assert.match(src, /<div class="jp-ask" role="status">/);
+  assert.match(src, /data-jp="above-refund">\$\{escapeHtml\(t\('jp\.above_refund', \{ amount: askAmount \}\)\)\}/);
+  assert.match(src, /const pav = askHtml \|\| pavCard;/, 'the question stands in for the owed-back card until answered');
+  assert.match(src, /openRefundAfterVoid\(openId, \+j\.aboveBillAsk\.amount, \(x\) => \{ delete x\.aboveBillAsk; \}\)/);
+  assert.match(src, /if \(typeof afterRecorded === 'function'\) afterRecorded\(o\);\s*if \(typeof global\.saveAll === 'function'\) global\.saveAll\(\);/);
+  assert.match(src, /OP\.answerAboveBill\(j, 'keep'/);
+  assert.match(read('renderer/css/overpaid.css'), /\.jp-ask \{[^}]*--warning/);
+  const en = read('renderer/locales/en.js');
+  assert.ok(en.includes(`"jp.above_ask": "{amount} was paid above the bill after a price change on another device ({date}). It's kept as owed back for now."`));
+});
+
+// #3213 review 1, for #3191's path too: a credit note on a job with a payment plan never lowers paid below
+// the plan's recorded rows; the job is marked planHeld instead.
+test('a credit note on a planned job keeps the plan floor: paid not lowered, the job marked planHeld', () => {
+  const R = require('../lib/invoice-reversal.js');
+  const settings = { currency: 'SAR', shopName: 'S' };
+  const o = { id: 'P', status: 'completed', date: '2026-10-01', price: 1500, paidAmount: 1000, paidGross: true, paidAt: '2026-10-05',
+    instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-01', paid: true, recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-01', paid: true, recorded: true },
+      { id: 'r3', amount: 500, dueDate: '2026-12-01' }] };
+  const out = R.creditNote(o, { amount: 700, reason: 'returned', now: '2026-12-09T10:00:00.000Z', id: 'CN-1', settings, orders: [o], clients: [] });
+  assert.equal(out.ok, true);
+  assert.equal(o.paidAmount, 1000, 'paid stays at the plan floor');
+  assert.equal(P.overpaidIn(o), 0, 'nothing kept owed back while the plan holds it');
+  assert.equal(o.aboveBillAsk && o.aboveBillAsk.planHeld, true, 'the shop is told');
+  assert.equal(P.answerAboveBill(o, 'refund', { settings, orders: [o] }).refused, 'plan_recorded');
+});
+
+test('the cloud pull settles only the jobs the merge applied, plus one first pass per device', () => {
+  const src = read('renderer/settings.js');
+  assert.match(src, /const ids = new Set\(\(\(merged && merged\.touched\) \|\| \[\]\)\.filter\(\(x\) => x && x\.collection === 'printLog'\)/);
+  assert.match(src, /if \(!swept \|\| ids\.has\(String\(o && o\.id\)\)\) P\.settleAboveBill\(o, ctx\);/);
+  // The first pass is marked done only when it ran on the shop's own settings, and per shop and host.
+  assert.match(src, /const sweptKey = 'khayt\.aboveBillSweep\.v1\.' \+ String\(cs\.url \|\| ''\) \+ '\|' \+ String\(cs\.shopId \|\| ''\);/);
+  assert.match(src, /if \(!swept && typeof P\.settingsAreTheShops === 'function' && P\.settingsAreTheShops\(settings\)\) \{ try \{ localStorage\.setItem\(sweptKey, '1'\)/);
+  assert.equal(P.settingsAreTheShops({}), false);
+  assert.equal(P.settingsAreTheShops({ invNumNext: 3 }), false);
+  assert.equal(P.settingsAreTheShops({ currency: 'SAR' }), true);
+  const S = require('../lib/sync.js');
+  const local = { printLog: [{ id: 'A', rev: 1, price: 1 }, { id: 'B', rev: 1, price: 1 }] };
+  const r = S.applyDeltas(local, { deltas: [{ collection: 'printLog', record: { id: 'B', rev: 2, price: 2 } }], tombstones: [] });
+  assert.deepEqual(r.touched, [{ collection: 'printLog', id: 'B' }], 'the merge names what it applied');
+});

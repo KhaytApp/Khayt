@@ -138,6 +138,8 @@
       conflicts: report.conflicts || [],
       // Ties settled by stamping (stampTies only): each is a local change to push.
       stamped: report.stamped || [],
+      // The records the merge applied, for a host that acts on them (#3213 review).
+      touched: report.touched || [],
       // Records and tombstones left out for an id that cannot be used safely: [{ collection, id, reason }].
       idRefused,
     };
