@@ -152,6 +152,51 @@
    "line": "M27 S5",
    "ok": false,
    "reason": "not_allowed"
+  },
+  {
+   "line": "M0105",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M155 S061",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M155 S٥",
+   "ok": false,
+   "reason": "not_ascii"
+  },
+  {
+   "line": "M105 ",
+   "ok": false,
+   "reason": "not_ascii"
+  },
+  {
+   "line": "M105 ",
+   "ok": false,
+   "reason": "not_ascii"
+  },
+  {
+   "line": "M114 R",
+   "ok": false,
+   "reason": "not_allowed"
+  },
+  {
+   "line": "M155 S５",
+   "ok": false,
+   "reason": "not_ascii"
+  },
+  {
+   "line": "Ｍ105",
+   "ok": false,
+   "reason": "not_ascii"
+  },
+  {
+   "line": "M105",
+   "ok": false,
+   "reason": "not_ascii"
   }
  ],
  "temps": [
@@ -369,6 +414,14 @@
   }
  ],
  "classify": [
+  {
+   "line": "echo:  M412 S1 ; Filament runout sensor ON",
+   "kind": "echo"
+  },
+  {
+   "line": "//action:out_of_filament",
+   "kind": "runout"
+  },
   {
    "line": "ok",
    "kind": "ok"
