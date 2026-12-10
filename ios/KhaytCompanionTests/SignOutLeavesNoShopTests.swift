@@ -32,6 +32,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     /// Every Keychain item of the app's starts with one of these: the shop's
     /// and the cloud's (`khayt.`), the connectors' keys (`plugin.`).
     static let keychainPrefixes = ["khayt.", "plugin."]
+    /// The shared cookie store's file, as the file walk names it.
+    static var cookieFile: String { (Bundle.main.bundleIdentifier ?? "com.khaytapp.companion") + ".binarycookies" }
     /// The ones a sign-in or a pairing leaves, checked by name after Sign out.
     private static let keychainItems = ["khayt.cloud.token", "khayt.cloud.dek", "khayt.lanDevice", "khayt.lanPin"]
     private static let host = "10.77.0.9"
@@ -371,7 +373,16 @@ final class SignOutLeavesNoShopTests: XCTestCase {
                         "Spotlight", "HTTP cache", "cookies", "pending-manager-routes.json",
                         "group defaults: khayt.widget.snapshot"]
         if pairedWithMac { expected += ["Keychain: khayt.lanPin", "Keychain: khayt.lanDevice"] }
-        let deadline = Date().addingTimeInterval(5)
+        // The cookie ON DISK too, not only in memory (Dec 10): the store writes
+        // its file about 2 s after a cookie is set, and Sign out used to empty
+        // only the memory. Planted that fast, a quick run never saw the file;
+        // a slow full run did, and failed. Waiting for it tests the real case,
+        // a shop's cookie set long before Sign out, on every run.
+        expected.append(Self.cookieFile)
+        // Bounded, and long enough for a loaded simulator: the App Group's
+        // defaults read back through a fresh `UserDefaults(suiteName:)` lag
+        // under load (cfprefsd), which also failed this check in full runs.
+        let deadline = Date().addingTimeInterval(15)
         var planted = try await placesHolding(marker, memoryCache: true)
         while !expected.allSatisfy(planted.contains), Date() < deadline {
             try await Task.sleep(for: .milliseconds(50))
@@ -400,6 +411,27 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         let traces = try source("ShopTraces")
         XCTAssertTrue(traces.contains("URLCache.shared.removeAllCachedResponses()"))
         XCTAssertTrue(traces.contains("HTTPCookieStorage.shared.removeCookies(since: .distantPast)"))
+        XCTAssertTrue(traces.contains("removeCookieFiles()"), "and the store's file, not only its memory")
+    }
+
+    /// A cookie already written to the store's file is gone from it the moment
+    /// Sign out returns, not at the store's next save, which a phone killed
+    /// right after Sign out never makes; the next launch read it back (Dec 10).
+    func testACookieOnDiskIsGoneWhenSignOutReturns() async throws {
+        let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+        func onDisk() -> Bool {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+            return names.contains { (try? Data(contentsOf: dir.appending(path: $0)))?.range(of: Data(marker.utf8)) != nil }
+        }
+        let cookie = try XCTUnwrap(HTTPCookie(properties: [.domain: Self.host, .path: "/", .name: "khayt", .value: marker,
+                                                           .expires: Date().addingTimeInterval(3600)]))
+        HTTPCookieStorage.shared.setCookie(cookie)
+        let deadline = Date().addingTimeInterval(15)
+        while !onDisk(), Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(onDisk(), "the store wrote its file (the case under test)")
+        ShopTraces.forget()
+        XCTAssertFalse(onDisk(), "the shop's cookie is still in the store's file after Sign out")
+        XCTAssertFalse(HTTPCookieStorage.shared.cookies?.contains { $0.value == marker } ?? false)
     }
 
     /// Some of the forgetting runs in tasks (the cache is an actor, the HTTP

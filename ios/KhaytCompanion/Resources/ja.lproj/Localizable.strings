@@ -2114,6 +2114,8 @@
 "paylink.remove" = "削除";
 "paylink.save" = "保存";
 
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "変更の1つが大きすぎて Mac に一度に送れません（1 MB超）。この iPhone に残ります。小さくするか、Mac で行ってください。";
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ のカメラ";
 "camera.live.hint" = "大きく、ライブで開きます";
