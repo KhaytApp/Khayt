@@ -92,6 +92,7 @@
         "qty": 1,
         "unit": 76.22,
         "total": 76.22,
+        "unitExact": true,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -111,7 +112,7 @@
       }
     },
     {
-      "why": "qty 10: prep once for the line (labourPerLine): labour (0.25 + 0.1 x 10) x 60 / 10 = 7.50 a piece, packaging 5 / 10 = 0.50; 37.838 x 1.05 = 39.7299 a piece; 397.30 cost, 516.49 price",
+      "why": "qty 10: prep once for the line (labourPerLine): labour (0.25 + 0.1 x 10) x 60 / 10 = 7.50 a piece, packaging 5 / 10 = 0.50; 37.838 x 1.05 = 39.7299 a piece; 397.30 cost, 516.49 price (total first, as the job records it): about 51.65 a piece, unitExact false",
       "facts": {
         "v": 1,
         "qty": 10,
@@ -139,6 +140,7 @@
         "qty": 10,
         "unit": 51.65,
         "total": 516.49,
+        "unitExact": false,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -186,6 +188,7 @@
         "qty": 1,
         "unit": 151.39,
         "total": 151.39,
+        "unitExact": true,
         "rounded": false,
         "basis": "assumed",
         "tax": {
@@ -239,6 +242,7 @@
         "qty": 1,
         "unit": 75.14,
         "total": 75.14,
+        "unitExact": true,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -359,6 +363,7 @@
         "qty": 1,
         "unit": 60.12,
         "total": 60.12,
+        "unitExact": true,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -544,6 +549,7 @@
         "qty": 1,
         "unit": 80,
         "total": 80,
+        "unitExact": true,
         "rounded": true,
         "basis": "measured",
         "tax": {
@@ -596,6 +602,7 @@
         "qty": 1,
         "unit": 114.96,
         "total": 114.96,
+        "unitExact": true,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -709,6 +716,7 @@
         "qty": 1,
         "unit": 0.01,
         "total": 0.01,
+        "unitExact": true,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -760,6 +768,7 @@
         "qty": 1,
         "unit": 76.22,
         "total": 76.22,
+        "unitExact": true,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -827,6 +836,7 @@
         "qty": 1,
         "unit": 76.22,
         "total": 76.22,
+        "unitExact": true,
         "rounded": false,
         "basis": "measured",
         "tax": {
@@ -842,6 +852,269 @@
           "pct": 23.08,
           "pctOnCost": 30,
           "amount": 17.59
+        }
+      }
+    },
+    {
+      "why": "the places rule, total first (Orca #7 real run, Dec 10): the total is the one the job would hold; cost + margin = total as shown, and unitExact says whether 7 x the unit gives it back",
+      "facts": {
+        "v": 1,
+        "qty": 7,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "want": {
+        "currency": "SAR",
+        "qty": 7,
+        "unit": 52.82,
+        "total": 369.73,
+        "unitExact": false,
+        "rounded": false,
+        "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
+        "cost": {
+          "unit": 40.6299,
+          "total": 284.41
+        },
+        "margin": {
+          "pct": 23.08,
+          "pctOnCost": 30,
+          "amount": 85.32
+        }
+      }
+    },
+    {
+      "why": "a price rounded to a step keeps the round total the shop chose (175.00 for 3); its unit 58.33 does not give it back, and unitExact says so",
+      "facts": {
+        "v": 1,
+        "qty": 3,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "ctx": {
+        "round": {
+          "step": 5,
+          "mode": "up"
+        }
+      },
+      "want": {
+        "currency": "SAR",
+        "qty": 3,
+        "unit": 58.33,
+        "total": 175,
+        "unitExact": false,
+        "rounded": true,
+        "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
+        "cost": {
+          "unit": 44.6299,
+          "total": 133.89
+        },
+        "margin": {
+          "pct": 23.49,
+          "pctOnCost": 30.7,
+          "amount": 41.11
+        },
+        "round": {
+          "step": 5
+        }
+      }
+    },
+    {
+      "why": "a three-place currency is worked to the fils, total first",
+      "facts": {
+        "v": 1,
+        "qty": 3,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "ctx": {
+        "settings": {
+          "currency": "KWD"
+        }
+      },
+      "want": {
+        "currency": "KWD",
+        "qty": 3,
+        "unit": 58.019,
+        "total": 174.057,
+        "unitExact": true,
+        "rounded": false,
+        "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
+        "cost": {
+          "unit": 44.6299,
+          "total": 133.89
+        },
+        "margin": {
+          "pct": 23.08,
+          "pctOnCost": 30,
+          "amount": 40.167
+        }
+      }
+    },
+    {
+      "why": "a currency with no minor unit is worked in whole yen, total first",
+      "facts": {
+        "v": 1,
+        "qty": 3,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "ctx": {
+        "settings": {
+          "currency": "JPY"
+        }
+      },
+      "want": {
+        "currency": "JPY",
+        "qty": 3,
+        "unit": 58,
+        "total": 174,
+        "unitExact": true,
+        "rounded": false,
+        "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
+        "cost": {
+          "unit": 44.6299,
+          "total": 134
+        },
+        "margin": {
+          "pct": 23.05,
+          "pctOnCost": 29.85,
+          "amount": 40
+        }
+      }
+    },
+    {
+      "why": "a step finer than the currency's smallest unit (0.5 yen) is not a rounding: rounded is false and no step is reported",
+      "facts": {
+        "v": 1,
+        "qty": 3,
+        "timeSec": 53640,
+        "layers": 412,
+        "toolchanges": 0,
+        "filaments": [
+          {
+            "slot": 1,
+            "type": "PLA",
+            "colour": "#1E1E1E",
+            "grams": 272.4
+          }
+        ],
+        "printer": {
+          "preset": "Snapmaker U1 0.4 nozzle"
+        },
+        "process": {
+          "preset": "0.20mm Standard"
+        }
+      },
+      "ctx": {
+        "settings": {
+          "currency": "JPY"
+        },
+        "round": {
+          "step": 0.5,
+          "mode": "up"
+        }
+      },
+      "want": {
+        "currency": "JPY",
+        "qty": 3,
+        "unit": 58,
+        "total": 174,
+        "unitExact": true,
+        "rounded": false,
+        "basis": "measured",
+        "tax": {
+          "name": "VAT",
+          "percent": 0,
+          "included": false
+        },
+        "cost": {
+          "unit": 44.6299,
+          "total": 134
+        },
+        "margin": {
+          "pct": 23.05,
+          "pctOnCost": 29.85,
+          "amount": 40
         }
       }
     }
