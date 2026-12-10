@@ -57,7 +57,11 @@ final class MacDoorReplyTests: XCTestCase {
     private func owner(keyed: Bool = false) -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
-        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode, s.device, s.macIdentityKey)
+        // The settings as they were before this test, saved once: a test
+        // that makes a second phone must not save the first one's changes.
+        if saved == nil {
+            saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode, s.device, s.macIdentityKey)
+        }
         s.host = RoleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
         s.pairedByCode = true
         if keyed {
