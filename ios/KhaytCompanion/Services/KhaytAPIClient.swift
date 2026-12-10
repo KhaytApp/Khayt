@@ -719,6 +719,13 @@ final class KhaytAPIClient: ObservableObject {
         // whole book from `/api/store`, the library's pictures) on disk where
         // Sign out never looked (privacy ticket Dec 5, #3029).
         config.urlCache = nil
+        // No cookies either: the Mac sets `khayt_lan` and `khayt_intake` for
+        // its browser pages, which this app never opens; every request here
+        // carries the PIN or this phone's signature. Kept in the shared store,
+        // a cookie outlived Sign out (Dec 10 review), and one could land after
+        // it from a request still under way.
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
         if !protocols.isEmpty { config.protocolClasses = protocols + (config.protocolClasses ?? []) }
         // Every request to the Mac carries the PIN or this phone's signature,
         // so none may follow a redirect to another host — see `NoRedirects`.
@@ -2269,6 +2276,8 @@ final class KhaytAPIClient: ObservableObject {
         cloudRound?.task.cancel()
         delivering?.task.cancel()
         followUp?.task.cancel()
+        // Every request still out to the Mac, too: nothing it brings back is the phone's any more.
+        self.session.getAllTasks { $0.forEach { $0.cancel() } }
         dismissNotKept()
         forgetNotSaved()
         otherShopEdits = false

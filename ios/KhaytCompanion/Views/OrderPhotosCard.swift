@@ -143,10 +143,7 @@ struct OrderPhotosCard: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(photos) { photo in
-                    AsyncImage(url: api.photoURL(photo)) { phase in
-                        if let image = phase.image { image.resizable().scaledToFill() }
-                        else { KhaytDesign.ground }
-                    }
+                    ShopPhotoImage(url: api.photoURL(photo))
                     .frame(width: 84, height: 84)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .contextMenu {
@@ -291,5 +288,36 @@ struct RefusalNote: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A job photo from the cloud, loaded on the shop's own session (`ShopHTTP`:
+/// no cookie store, no HTTP cache). `AsyncImage` loaded through
+/// `URLSession.shared`, so a cookie or a cached picture could land in the
+/// shared stores, even after Sign out from a load still under way (Dec 10
+/// review). Decoded once into state, never in `body`. A load that finishes
+/// after Sign out (`ShopGate`) or after the view went is dropped.
+struct ShopPhotoImage: View {
+    let url: URL?
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { KhaytDesign.ground }
+        }
+        .task(id: url) { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .khaytSignedOut)) { _ in image = nil }
+    }
+
+    private func load() async {
+        image = nil
+        guard let url else { return }
+        let generation = ShopGate.generation
+        guard let (data, response) = try? await ShopHTTP.session.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              !Task.isCancelled, ShopGate.isCurrent(generation) else { return }
+        let decoded = await Task.detached(priority: .utility) { UIImage(data: data)?.preparingForDisplay() }.value
+        guard !Task.isCancelled, ShopGate.isCurrent(generation) else { return }
+        image = decoded
     }
 }
