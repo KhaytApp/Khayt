@@ -40,6 +40,26 @@ test('plan-chase: every collect op through the dialog says what the lib says', (
   assert.ok(replayed >= 2, 'the p1 collects were replayed');
 });
 
+test('with #3236: p1 through the dialog stamps what r1 took (400), and a later price rise collects on the stored plan', () => {
+  const c = CHASE.cases.find((x) => x.name === 'p1_collect_rows_after_a_carry');
+  const book = clone(c.book);
+  const N = book.find((o) => o.id === 'N');
+  const ctx = { settings: c.settings, clients: [], orders: book, today: c.today };
+  const r1 = D.collectRow(N, clone(N.instalments), 'r1', 'record', { method: 'cash', paidAt: c.today }, ctx);
+  assert.equal(r1.ok, true, r1.reason);
+  const row1 = N.instalments.find((x) => x.id === 'r1');
+  assert.equal(row1.taken, 400, 'r1 holds the 400 it took, not its 500');
+  assert.equal(PP.rowTaken(row1), 400);
+  // The price goes up by 50: the unchanged draft collects r2 on the stored plan, and the floor (400) lets it.
+  N.price = 1050;
+  assert.equal(D.draftIsStored(N, clone(N.instalments)), true);
+  const r2 = D.collectRow(N, clone(N.instalments), 'r2', 'record', { method: 'cash', paidAt: c.today }, ctx);
+  assert.equal(r2.ok, true, r2.reason);
+  assert.equal(r2.paid, 50);
+  assert.equal(N.paidAmount, 450);
+  assert.equal(N.instalments.find((x) => x.id === 'r2').taken, 50);
+});
+
 test('plan-chase p1: the old save-first path is what refused the 400 still owed', () => {
   const c = CHASE.cases.find((x) => x.name === 'p1_collect_rows_after_a_carry');
   const book = clone(c.book);
