@@ -5079,6 +5079,8 @@ final class Words {
         "mac.cloud_own_server":    ["en": "Use my own server", "ar": "استخدام خادم خاص بي"],
         "mac.cloud_own_server_note": ["en": "Only for a shop that runs its own Khayt Cloud. Leave it off to use cloud.khaytapp.com.",
                                       "ar": "فقط لمتجر يشغّل سحابة خيط خاصة به. اتركه مغلقًا لاستخدام cloud.khaytapp.com."],
+        "mac.cloud_not_official": ["en": "{host} is not Khayt Cloud. Your email and password will be sent there.",
+                                   "ar": "{host} ليس سحابة خيط. سيُرسَل بريدك الإلكتروني وكلمة المرور إليه."],
         "mac.cloud_reset_title":   ["en": "Reset the account password", "ar": "إعادة تعيين كلمة مرور الحساب"],
         "mac.cloud_reset_send":    ["en": "Email me a code", "ar": "أرسل لي رمزاً"],
         "mac.cloud_reset_sent":    ["en": "If that address has an account, a code is on its way to {email}.",

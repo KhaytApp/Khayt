@@ -30,6 +30,9 @@ struct ConnectorSettings: View {
     @State private var drafts: [String: [String: String]] = [:]
     /// The update sheet, opened only from Review update.
     @State private var reviewing: ConnectorUpdateReview?
+    /// Each connector's turned-down events (`ConnectorFailedEvents`), by plugin id.
+    @State private var failed: [String: [ConnectorFailedEvents.Item]] = [:]
+    private struct FailedAsk: Equatable { let settings: JSONValue; let ids: [String] }
 
     private var mayWrite: Bool { shop.lockAllows("settings", "edit") && shop.source.build != nil }
 
@@ -56,6 +59,14 @@ struct ConnectorSettings: View {
             }
         }
         .disabled(!mayWrite)
+        // Loaded HERE, on a view that is always drawn, and handed down: a .task on the child's
+        // `Group { if … }` never ran while the `if` was false, which it always was before the load,
+        // so the section never appeared (TaskOnEmptyViewTests; measured in TaskAnchorTests).
+        .task(id: FailedAsk(settings: shop.settingsValue, ids: rows.map(\.id))) {
+            var all: [String: [ConnectorFailedEvents.Item]] = [:]
+            for id in rows.map(\.id) { all[id] = await shop.failedConnectorEvents(pluginId: id) }
+            failed = all
+        }
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: importingDev ? Self.devTypes : [.json]) { picked in
             guard case .success(let url) = picked else { return }
@@ -165,7 +176,9 @@ struct ConnectorSettings: View {
             }
             // Events this connector's service turned down: kept, with its words,
             // until the shop retries or dismisses them (`withFailed`).
-            ConnectorFailedEvents(shop: shop, pluginId: row.id)
+            ConnectorFailedEvents(shop: shop, items: failed[row.id] ?? []) {
+                failed[row.id] = await shop.failedConnectorEvents(pluginId: row.id)
+            }
             if row.state == "on" || row.state == "off" {
                 if row.keysMissing {
                     Text(shop.words.callIt("plg.keys_missing")).font(.caption).foregroundStyle(Khayt.attention)
@@ -416,9 +429,11 @@ enum ConnectorsSwitch {
 /// what the service said, Retry and Dismiss. Never retried on their own: the
 /// same request would be turned down the same way until the shop fixes why.
 struct ConnectorFailedEvents: View {
+    typealias Item = (delivery: String, event: String, orderId: String, at: String, message: String)
     let shop: Shop
-    let pluginId: String
-    @State private var items: [(delivery: String, event: String, orderId: String, at: String, message: String)] = []
+    /// Loaded by `ConnectorSettings` (see there for why not here).
+    let items: [Item]
+    let reload: @MainActor () async -> Void
 
     var body: some View {
         Group {
@@ -448,10 +463,7 @@ struct ConnectorFailedEvents: View {
                 }
             }
         }
-        .task(id: shop.settingsValue) { await reload() }
     }
-
-    private func reload() async { items = await shop.failedConnectorEvents(pluginId: pluginId) }
 }
 
 /// The connector update sheet (Figma 70:284; the desktop's is 52:2434, from
