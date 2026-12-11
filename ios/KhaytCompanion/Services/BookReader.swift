@@ -663,12 +663,11 @@ actor BookReader {
     }
 
     /// The shop's own day, not UTC — `completedToday` means today where the shop is.
+    /// From the calendar's fields, as the Mac's `Shop.localDay`: those
+    /// truncate, where a DateFormatter rounds to the millisecond first and
+    /// writes 23:59:59.9996 as the next day (#3256).
     nonisolated static func today(_ now: Date = Date()) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: now)
+        BookWriter.localDay(now)
     }
 
     // MARK: - What this phone has changed and the Mac has not seen
