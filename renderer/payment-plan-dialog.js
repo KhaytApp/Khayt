@@ -109,30 +109,30 @@
     function draw() {
       const list = modal.querySelector('[data-pp="rows"]');
       const states = alloc().rows;
-      list.innerHTML = rows.length ? rows.map((r, i) => {
+      list.innerHTML = html`${rows.length ? rows.map((r, i) => {
         // A covered row whose money was corrected away is owed again (reopened):
         // it takes a payment like an open one, though it is stored paid.
         const reopened = !!(states[i] && states[i].reopened);
         const locked = !!r.paid && !reopened;
         const covered = states[i] && states[i].state === 'covered';
-        return `<div class="js-part pp-row${locked ? ' is-paid' : ''}" data-i="${i}">
+        return html`<div class="js-part pp-row${locked ? ' is-paid' : ''}" data-i="${i}">
           <div class="pp-fields">
-            <div class="js-part-name">${i + 1} · ${locked ? escapeHtml(t('ppd.due', { date: r.dueDate || '—' })) : ''}</div>
-            ${locked || reopened ? '' : `<div class="js-row">
-              <label class="js-field"><span>${escapeHtml(t('ppd.amount'))}</span><input type="number" min="0" step="${step}" data-pp-amt="${i}" value="${escapeHtml(String(r.amount || 0))}"></label>
-              <label class="js-field"><span>${escapeHtml(t('ppd.due_date'))}</span><input type="date" data-pp-due="${i}" value="${escapeHtml(r.dueDate || '')}"></label>
-              <label class="js-field"><span>${escapeHtml(t('inst.note'))}</span><input type="text" data-pp-note="${i}" value="${escapeHtml(r.note || '')}"></label>
+            <div class="js-part-name">${i + 1} · ${locked ? t('ppd.due', { date: r.dueDate || '—' }) : ''}</div>
+            ${locked || reopened ? '' : html`<div class="js-row">
+              <label class="js-field"><span>${t('ppd.amount')}</span><input type="number" min="0" step="${step}" data-pp-amt="${i}" value="${String(r.amount || 0)}"></label>
+              <label class="js-field"><span>${t('ppd.due_date')}</span><input type="date" data-pp-due="${i}" value="${r.dueDate || ''}"></label>
+              <label class="js-field"><span>${t('inst.note')}</span><input type="text" data-pp-note="${i}" value="${r.note || ''}"></label>
             </div>`}
-            <div class="js-hint">${escapeHtml(covered ? t('ppd.covered') : reopened ? t('ppd.reopened') : stateLine(r))}</div>
+            <div class="js-hint">${covered ? t('ppd.covered') : reopened ? t('ppd.reopened') : stateLine(r)}</div>
           </div>
           <div class="js-part-acts">
-            ${locked ? `<span class="js-amt">${escapeHtml(fmt(+r.amount || 0))}</span>` : `
+            ${locked ? html`<span class="js-amt">${fmt(+r.amount || 0)}</span>` : html`
               ${covered
-                ? `<button type="button" class="linkish" data-pp="cover" data-i="${i}">${escapeHtml(t('ppd.cover'))}</button>`
-                : `<button type="button" class="linkish" data-pp="record" data-i="${i}">${escapeHtml(t('ppd.record'))}</button>`}
-              ${reopened ? '' : `<button type="button" class="linkish" data-pp="remove" data-i="${i}">${escapeHtml(t('jpc.remove'))}</button>`}`}
+                ? html`<button type="button" class="linkish" data-pp="cover" data-i="${i}">${t('ppd.cover')}</button>`
+                : html`<button type="button" class="linkish" data-pp="record" data-i="${i}">${t('ppd.record')}</button>`}
+              ${reopened ? '' : html`<button type="button" class="linkish" data-pp="remove" data-i="${i}">${t('jpc.remove')}</button>`}`}
           </div></div>`;
-      }).join('') : `<p class="js-hint">${escapeHtml(t('ppd.empty'))}</p>`;
+      }) : html`<p class="js-hint">${t('ppd.empty')}</p>`}`;
       summary();
     }
 

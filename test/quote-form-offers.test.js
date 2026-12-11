@@ -72,6 +72,8 @@ test('the picker: groups Inventory by material, and saves the ticked colours of 
   box.inventory = s.inventory;
   box.KhaytQuoteSheet = QS;
   vm.createContext(box);
+  // html`…` first, as index.html loads it (#128).
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'lib/html-tag.js'), 'utf8'), box);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/quote-form-materials.js'), 'utf8'), box);
   const M = box.KhaytQuoteFormMaterials;
   assert.deepEqual(M.materials().map((g) => g.material), ['Nylon CF', 'PETG', 'PLA']);

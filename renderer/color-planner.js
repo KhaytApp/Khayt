@@ -29,7 +29,7 @@
   }
   function swatch(hex, size) {
     const s = size || 18;
-    return `<span class="cs-swatch" style="background:${safeCssColor(hex, '#888')};width:${s}px;height:${s}px;"></span>`;
+    return html`<span class="cs-swatch" style="background:${safeCssColor(hex, '#888')};width:${s}px;height:${s}px;"></span>`;
   }
   const costPerGram = (it) => CP().costPerGram(it);
   const money = (n) => (typeof fmtMoney === 'function' ? fmtMoney(n) : (Math.round(n * 100) / 100).toFixed(2));
@@ -89,14 +89,13 @@
       if (!slots.length) return '';
       const chips = slots.map((s, idx) => {
         const it = cands.find((x) => x.id === s.filamentId);
-        return `<div class="cp-slot${idx >= AMS_SLOTS ? ' overflow' : ''}"><span class="cp-slot-n">${idx + 1}</span>${swatch(it ? it.color : '#888', 15)}<span class="cp-slot-name">${escapeHtml(it ? filamentLabel(it) : '?')}</span></div>`;
-      }).join('');
+        return html`<div class="cp-slot${idx >= AMS_SLOTS ? ' overflow' : ''}"><span class="cp-slot-n">${idx + 1}</span>${swatch(it ? it.color : '#888', 15)}<span class="cp-slot-name">${it ? filamentLabel(it) : '?'}</span></div>`;
+      });
       const note = slots.length <= AMS_SLOTS
-        ? (t('plan.slot_single', { n: slots.length }) || `${slots.length} filament(s) load in one AMS set — no manual swaps.`)
-        : (t('plan.slot_over', { max: AMS_SLOTS, rest: slots.length - AMS_SLOTS }) || `More than ${AMS_SLOTS} colours — load slots 1–${AMS_SLOTS}, then swap the remaining ${slots.length - AMS_SLOTS} by hand.`);
-      return `<div class="cp-slotmap-head">🎚 ${escapeHtml(t('plan.slotmap_head') || 'AMS / slot map')}</div>`
-        + `<div class="cp-slots">${chips}</div>`
-        + `<div class="cp-slot-note">${escapeHtml(note)}</div>`;
+        ? (t('plan.slot_single', { n: slots.length }) || html`${slots.length} filament(s) load in one AMS set — no manual swaps.`)
+        : (t('plan.slot_over', { max: AMS_SLOTS, rest: slots.length - AMS_SLOTS }) || html`More than ${AMS_SLOTS} colours — load slots 1–${AMS_SLOTS}, then swap the remaining ${slots.length - AMS_SLOTS} by hand.`);
+      // One template: SafeHtml joined with + is a plain string again, and the sink would escape it.
+      return html`<div class="cp-slotmap-head">🎚 ${t('plan.slotmap_head') || 'AMS / slot map'}</div><div class="cp-slots">${chips}</div><div class="cp-slot-note">${note}</div>`;
     };
 
     openFormModal({
@@ -122,7 +121,7 @@
           const sw = modal.querySelector('#cpSwaps');
           if (sw) sw.textContent = rec.swapCount > 0 ? `· ↔ ${rec.swapCount} ${t('plib.swaps') || 'swaps'}` : '';
           const sm = modal.querySelector('#cpSlotMap');
-          if (sm) sm.innerHTML = slotMapHtml();
+          if (sm) sm.innerHTML = html`${slotMapHtml()}`;
         };
         modal.querySelectorAll('.cp-fil').forEach((sel) => {
           sel.onchange = () => { plan[+sel.dataset.i].filamentId = sel.value; recompute(); };

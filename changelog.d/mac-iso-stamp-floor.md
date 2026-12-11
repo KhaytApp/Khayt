@@ -1,0 +1,1 @@
+- Mac: a time the Mac writes into the book is never later than the moment it records. One written in the last half-millisecond of a day used to read as the next day (at the year's end, the next year); it now matches the desktop to the millisecond.

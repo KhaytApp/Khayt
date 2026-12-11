@@ -489,7 +489,7 @@ final class MacDoorReplyTests: XCTestCase {
             XCTAssertEqual(error.localizedDescription, L10n.tr("sync.unreadable_reply"))
         }
         XCTAssertFalse(RoleMac.asked.contains("POST \(KhaytAPIClient.importRequestPath)"), "nothing handed to the owner")
-        XCTAssertNil(api.macRefused)
+        XCTAssertEqual(api.macRefused, L10n.tr("sync.unreadable_reply"), "said as unreadable, never in the role's words")
         XCTAssertEqual(api.pendingCount, 1, "still to go")
     }
 
@@ -547,6 +547,41 @@ final class MacDoorReplyTests: XCTestCase {
         XCTAssertFalse(RoleMac.asked.contains("GET /api/store"), "nothing pulled")
         XCTAssertEqual(try book.read(), before, "nothing taken back")
         XCTAssertEqual(api.pendingCount, 1, "still to go")
+    }
+
+    // MARK: - #3253 review follow-ups
+
+    /// A background round drops the thrown error (`try?`): the unreadable
+    /// answer is still said in the pending banner, and a good send clears it.
+    func testAnUnreadableAnswerInABackgroundRoundIsSaid() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSignsDeltas)
+        RoleMac.unsigned = ["POST /api/store/deltas"]
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)
+        try waste("W-1")
+        await api.deliverPending()
+        XCTAssertEqual(api.pendingCount, 1, "nothing marked delivered")
+        XCTAssertEqual(api.macRefused, L10n.tr("sync.unreadable_reply"), "said, not only counted")
+
+        RoleMac.unsigned = []
+        await api.deliverPending()
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertNil(api.macRefused, "a good send clears it")
+    }
+
+    /// A Mac that stops signing its deltas answers (a downgrade) is healed by
+    /// the role refresh every round already makes: its verified devices/self
+    /// without the capability clears the flag, with no unpair.
+    func testTheRoleRefreshHealsADowngradedMac() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSignsDeltas)
+        signingMac(false)
+        await api.refreshDeviceRole()
+        XCTAssertFalse(api.macSignsDeltas, "the Mac's own signed word clears it")
     }
 
     func testAnOversizeLedgerRowIsFoundBeforeItIsSent() {
