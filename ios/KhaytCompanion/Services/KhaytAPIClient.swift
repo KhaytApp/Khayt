@@ -3296,11 +3296,13 @@ final class KhaytAPIClient: ObservableObject {
     /// Answer the question a price cut from another device left on a job
     /// (#120, item 105): "keep", or "refund" recorded by `method`. The owner's
     /// phone only; lib's `answerAboveBill` decides everything.
-    func answerAboveBill(orderId: String, answer: String, method: String? = nil) async throws {
+    func answerAboveBill(orderId: String, answer: String, method: String? = nil,
+                         shown: (key: String, amount: Double)) async throws {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         let engine = try await reader.sharedEngine()
-        try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method, engine: engine)
+        try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
+                                                         shown: shown, engine: engine)
         await refreshPendingCount()
         await deliverPending()
     }

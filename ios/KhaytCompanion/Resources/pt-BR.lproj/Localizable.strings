@@ -2137,3 +2137,4 @@
 "above.plan_not_now" = "Agora não";
 "above.plan_base" = "Este plano começou com mais já pago do que a nova fatura, então as parcelas não comportam a diferença. A pergunta continua no pedido.";
 "above.plan_recorded" = "O plano de pagamento deste trabalho registra mais do que isso como pago. Corrija primeiro os pagamentos do plano.";
+"above.changed" = "Isso mudou desde que foi mostrado: outro dispositivo alterou o preço ou o pagamento. Nada foi registrado; agora é mostrado como está.";

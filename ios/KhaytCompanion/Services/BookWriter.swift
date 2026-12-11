@@ -1163,14 +1163,24 @@ struct BookWriter {
 
         static func of(_ ask: KhaytEngine.AboveBillAsk?, aboveNow: Double?, owedBack: Double?) -> AboveQuestion? {
             guard let ask, ask.amount > 0 else { return nil }
+            let above = max(0, aboveNow ?? 0)
+            let owed = max(0, owedBack ?? 0)
             if ask.planHeld == true {
                 // Said while the job is still above its bill: a stale mark (the
-                // rows corrected since) is not.
-                guard (aboveNow ?? 1) > 0 else { return nil }
-                return AboveQuestion(kind: .plan, amount: ask.amount, at: ask.at, key: ask.key)
+                // rows corrected since) is not. The amount is what is above the
+                // bill NOW, which is what keepFromPlan keeps (#3275 review MED 1:
+                // a second cut synced before a settle raised it past the mark).
+                guard above > 0 else { return nil }
+                return AboveQuestion(kind: .plan, amount: above, at: ask.at, key: ask.key)
             }
-            let owed = max(0, owedBack ?? 0)
-            if ask.repeated == true { return AboveQuestion(kind: .again, amount: ask.amount, at: ask.at, key: ask.key) }
+            if ask.repeated == true {
+                // Answering first keeps what is above the bill NOW
+                // (keepRepeatedAsk); with nothing above it any more, at most what
+                // is still owed back. Settled elsewhere already: nothing to ask.
+                let amount = above > 0 ? above : min(ask.amount, owed)
+                guard amount > 0 else { return nil }
+                return AboveQuestion(kind: .again, amount: amount, at: ask.at, key: ask.key)
+            }
             guard owed > 0 else { return nil }
             return AboveQuestion(kind: .asked, amount: min(ask.amount, owed), at: ask.at, key: ask.key)
         }
@@ -1336,7 +1346,14 @@ struct BookWriter {
     /// the engine, written as any edit. "keep" keeps it owed back (a plan's:
     /// its newest recorded rows collected short); "refund" records the refund
     /// `method`, today. Refused: nothing is written, said in the desktop's words.
-    func answerAboveBill(orderId: String, answer: String, method: String? = nil, engine: KhaytEngine,
+    ///
+    /// BOUND TO WHAT THE SHOP SAW (#3275 review MED 1): `shown` is the
+    /// question's key and the amount its line and button said. If the book's
+    /// question is another one now, or the rule would keep or refund a
+    /// different amount (a second cut synced in since the page read it),
+    /// nothing is written and `changed` is thrown, so the page reads again.
+    func answerAboveBill(orderId: String, answer: String, method: String? = nil,
+                         shown: (key: String, amount: Double), engine: KhaytEngine,
                          now: Date = Date()) async throws {
         let store = try book.read()
         guard case .array(let rows)? = store["printLog"],
@@ -1348,11 +1365,22 @@ struct BookWriter {
         if case .object(let st)? = store["settings"] { settings = st }
         var clients: [JSONValue] = []
         if case .array(let c)? = store["clients"] { clients = c }
+        // Answered already (another device, or a second tap): nothing to do.
+        guard case .object(let ask)? = before["aboveBillAsk"] else { return }
+        if ask["key"] != .string(shown.key) { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
         let done = try await engine.answerAboveBill(order: order, answer: answer, orders: rows, settings: settings,
                                                     clients: clients, today: Self.localDay(now), method: method)
         if !done.ok {
             let code = done.refused ?? "not_kept"
+            if code == "no_question" { return }
             throw Refusal.paymentRefused(code, L10n.tr(Self.aboveRefusalKey(code, answer: answer)))
+        }
+        // What the rule acted on is what was shown, to the thousandth.
+        if let moved = done.refunded ?? done.kept, abs(moved - shown.amount) >= 0.0005 {
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        }
+        if answer == "refund", done.refunded == nil || (done.refunded ?? 0) <= 0 {
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
         guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
         try Self.writeChanges(from: before, to: after, orderId: orderId, book: book)

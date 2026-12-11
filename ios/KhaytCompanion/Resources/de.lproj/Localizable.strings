@@ -2137,3 +2137,4 @@
 "above.plan_not_now" = "Nicht jetzt";
 "above.plan_base" = "Dieser Plan begann mit mehr bereits Bezahltem als die neue Rechnung, daher können seine Raten die Differenz nicht auffangen. Die Frage bleibt am Auftrag.";
 "above.plan_recorded" = "Der Zahlungsplan dieses Auftrags verbucht mehr als das als bezahlt. Zuerst die Planzahlungen korrigieren.";
+"above.changed" = "Das hat sich seit der Anzeige geändert: Ein anderes Gerät hat den Preis oder die Zahlung geändert. Es wurde nichts verbucht; es wird jetzt neu angezeigt.";

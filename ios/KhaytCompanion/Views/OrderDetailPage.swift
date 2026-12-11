@@ -55,6 +55,8 @@ struct OrderDetailPage: View {
     @State private var refundingAbove: AboveRefund?
     /// Plan questions folded by Not now (their keys), for as long as this page is open.
     @State private var aboveLater: Set<String> = []
+    /// An answer is being written (#3275 review LOW 1).
+    @State private var answeringAbove = false
     /// The job's payment plan on the S1 rule (Figma 408:3 · A, B): its line on
     /// the Money card, and the plan sheet.
     @State private var plan: PlanSheetState?
@@ -266,10 +268,10 @@ struct OrderDetailPage: View {
                 await onChanged()
             }
         }
-        .sheet(item: $refundingAbove) { due in
+        .sheet(item: $refundingAbove, onDismiss: { Task { await loadPayment() } }) { due in
             if let payment {
                 RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, refundOnly: due.amount,
-                                   answersAboveBill: true) {
+                                   answersAboveBill: (key: due.key, amount: due.amount)) {
                     await loadPayment()
                     await onChanged()
                 }
@@ -409,27 +411,34 @@ struct OrderDetailPage: View {
     /// with the question's amount, whose save answers it; Keep answers it now;
     /// Not now folds a plan's buttons until the job is opened again.
     private func answerAbove(_ choice: String) {
-        guard let q = payment?.question else { return }
-        switch choice {
-        case "later": aboveLater.insert(q.key)
-        case "refund": refundingAbove = AboveRefund(amount: q.amount)
-        default:
-            Task {
-                do {
-                    try await api.answerAboveBill(orderId: order.id, answer: "keep")
-                    errorMessage = nil
-                    CompanionHaptics.success()
-                } catch {
-                    errorMessage = error.localizedDescription
-                    CompanionHaptics.warning()
-                }
+        guard let q = payment?.question, !answeringAbove else { return }
+        if choice == "later" { aboveLater.insert(q.key); return }
+        answeringAbove = true
+        Task {
+            defer { answeringAbove = false }
+            if choice == "refund" {
+                // Read again first (#3275 review LOW 3): a question answered or
+                // changed elsewhere is not opened at its old amount.
                 await loadPayment()
-                await onChanged()
+                if let now = payment?.question, now.key == q.key, now.amount > 0 {
+                    refundingAbove = AboveRefund(key: now.key, amount: now.amount)
+                }
+                return
             }
+            do {
+                try await api.answerAboveBill(orderId: order.id, answer: "keep", shown: (q.key, q.amount))
+                errorMessage = nil
+                CompanionHaptics.success()
+            } catch {
+                errorMessage = error.localizedDescription
+                CompanionHaptics.warning()
+            }
+            await loadPayment()
+            await onChanged()
         }
     }
 
-    struct AboveRefund: Identifiable { let amount: Double; var id: Double { amount } }
+    struct AboveRefund: Identifiable { let key: String; let amount: Double; var id: String { key } }
 
     @ViewBuilder
     private var moneyRegion: some View {
@@ -441,6 +450,7 @@ struct OrderDetailPage: View {
                          onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
                          onAnswer: api.mayWriteBook && api.canWrite ? { answerAbove($0) } : nil,
                          questionFolded: payment?.question.map { aboveLater.contains($0.key) } ?? false,
+                         answering: answeringAbove,
                          plan: plan,
                          onPlan: offersPlan ? { planning = true } : nil,
                          reversal: reversal,
@@ -1349,6 +1359,8 @@ struct JobMoneyCard: View {
     var onAnswer: ((String) -> Void)? = nil
     /// A plan's question folded by Not now, until the job is opened again.
     var questionFolded = false
+    /// An answer is being written: the buttons wait (a second tap is not a second answer).
+    var answering = false
     /// The job's payment plan (Figma 408:3 · A): "1 of 3 paid · next …", and
     /// the plan sheet when this phone may change it.
     var plan: PlanSheetState? = nil
@@ -1410,7 +1422,7 @@ struct JobMoneyCard: View {
                 if let q = payment.question { aboveQuestion(q, payment) }
                 if let plan { planLine(plan) }
                 markupLine
-                if let onRefund {
+                if let onRefund, payment.question == nil {
                     Divider().overlay(KhaytDesign.hairline)
                     Button(action: onRefund) {
                         Text(L10n.tr("pay.record_refund"))
@@ -1528,12 +1540,12 @@ struct JobMoneyCard: View {
             if let onAnswer, !(q.kind == .plan && questionFolded) {
                 if q.kind == .plan {
                     V2PrimaryButton(title: L10n.tr("above.plan_keep").replacingOccurrences(of: "{amount}", with: amount),
-                                    busy: false, disabled: false) { onAnswer("keep") }
+                                    busy: answering, disabled: answering) { onAnswer("keep") }
                     aboveLink(L10n.tr("above.plan_not_now")) { onAnswer("later") }
                 } else {
                     V2PrimaryButton(title: L10n.tr("above.refund").replacingOccurrences(of: "{amount}", with: amount),
-                                    busy: false, disabled: false) { onAnswer("refund") }
-                    aboveLink(L10n.tr("above.keep")) { onAnswer("keep") }
+                                    busy: answering, disabled: answering) { onAnswer("refund") }
+                    aboveLink(L10n.tr("above.keep")) { onAnswer("keep") }.disabled(answering)
                 }
             }
         }

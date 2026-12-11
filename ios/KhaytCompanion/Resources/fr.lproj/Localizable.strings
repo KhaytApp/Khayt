@@ -2137,3 +2137,4 @@
 "above.plan_not_now" = "Pas maintenant";
 "above.plan_base" = "Ce plan a commencé avec plus de déjà payé que la nouvelle facture, donc ses échéances ne peuvent pas absorber la différence. La question reste sur la commande.";
 "above.plan_recorded" = "L’échéancier de ce travail enregistre plus que cela comme payé. Corrigez d’abord ses paiements.";
+"above.changed" = "Cela a changé depuis l’affichage : un autre appareil a modifié le prix ou le paiement. Rien n’a été enregistré ; c’est affiché à nouveau tel quel.";

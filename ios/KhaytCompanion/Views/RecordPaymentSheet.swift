@@ -38,7 +38,9 @@ struct RecordPaymentSheet: View {
     var refundOnly: Double? = nil
     /// Opened from a synced cut's question (#120): the refund is that
     /// question's answer, recorded by lib's `answerAboveBill`.
-    var answersAboveBill = false
+    /// The question's key and the amount it said: the save is refused as
+    /// `changed` if the rule would refund anything else (#3275 review).
+    var answersAboveBill: (key: String, amount: Double)? = nil
     let onSaved: () async -> Void
 
     @State private var amount = ""
@@ -299,8 +301,8 @@ struct RecordPaymentSheet: View {
         error = nil
         defer { isSaving = false }
         do {
-            if answersAboveBill {
-                try await api.answerAboveBill(orderId: orderId, answer: "refund", method: refundMethod)
+            if let shown = answersAboveBill {
+                try await api.answerAboveBill(orderId: orderId, answer: "refund", method: refundMethod, shown: shown)
             } else {
                 try await api.recordRefund(orderId: orderId, amount: amount, method: refundMethod)
             }

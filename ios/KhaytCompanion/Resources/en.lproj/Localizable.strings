@@ -2137,3 +2137,4 @@
 "above.plan_not_now" = "Not now";
 "above.plan_base" = "This plan started from more than the new bill was already paid, so its instalments can't make room for the difference. The question stays on the job.";
 "above.plan_recorded" = "This job’s payment plan records more than that as paid. Correct the plan’s payments first.";
+"above.changed" = "This changed since it was shown: another device moved the price or the payment. Nothing was recorded; it's shown again as it is now.";

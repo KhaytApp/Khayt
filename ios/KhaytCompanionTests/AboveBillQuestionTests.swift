@@ -217,6 +217,12 @@ final class AboveBillQuestionTests: XCTestCase {
         var plan = plain; plan.planHeld = true
         XCTAssertEqual(Q.of(plan, aboveNow: 150, owedBack: 0)?.kind, .plan)
         XCTAssertNil(Q.of(plan, aboveNow: 0, owedBack: 0), "a stale plan mark is not said")
+        // #3275 review MED 1: a plan's and a repeated question say what is
+        // above the bill NOW (what lib keeps or refunds), not the mark's figure.
+        XCTAssertEqual(Q.of(plan, aboveNow: 250, owedBack: 0)?.amount, 250)
+        XCTAssertEqual(Q.of(again, aboveNow: 250, owedBack: 0)?.amount, 250)
+        XCTAssertEqual(Q.of(again, aboveNow: 0, owedBack: 100)?.amount, 100, "nothing above: at most what is owed back")
+        XCTAssertNil(Q.of(again, aboveNow: 0, owedBack: 0), "settled elsewhere already: nothing to ask")
         XCTAssertNil(Q.of(KhaytEngine.AboveBillAsk(key: "k", amount: 0, at: nil), aboveNow: 0, owedBack: 150))
     }
 
