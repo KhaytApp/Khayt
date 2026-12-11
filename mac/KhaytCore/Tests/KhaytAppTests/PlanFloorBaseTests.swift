@@ -89,4 +89,20 @@ import KhaytCore
         #expect(order.instalmentBase == nil)
         #expect(order.instalments.count == 1)
     }
+
+    @MainActor @Test("a text base survives a payment write untouched: the Mac never re-encodes a job from its model")
+    func textBaseSurvivesAWrite() async throws {
+        var root = OrderToolsTests.book()
+        var jobs = Shop.rows(root, "printLog")
+        if case .object(var o) = jobs[0] { o["instalmentBase"] = .string("300"); jobs[0] = .object(o) }
+        root["printLog"] = .array(jobs)
+        try await withPerfBook(root) { shop, url in
+            #expect(shop.orders.first { $0.id == "ORD-1" }?.instalmentBase == nil)
+            #expect(await shop.recordPayment("ORD-1", amount: 10, method: "cash", paidAt: Date()))
+            let (_, after) = try StoreWriter.readBook(url)
+            let job = OrderToolsTests.job(after)
+            #expect(job["instalmentBase"] == .string("300"))
+            #expect(job["paidAmount"] == .number(10))
+        }
+    }
 }
