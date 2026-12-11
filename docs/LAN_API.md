@@ -839,10 +839,85 @@ all about the 2,940 it was never given.
 equal or higher revision. An empty outbox answers `200` with all zeros without
 writing — a write with no change still rewrites the file and still rolls `.prev`.
 
+**The doors (Mac audit M3, Dec 2026).** Before the fold, every record and tombstone is held to the
+shared rules: `lib/store-validate.js` `isSafeRecordId`, then `lib/stock-ledger.js` `doorCheck` in
+refuse mode. The Mac implements both natively in KhaytCore `LedgerDoor`, against the vectors in
+`test/fixtures/safe-record-id-vectors.json` and `test/fixtures/stock-ledger-door-vectors.json`.
+
+- **A record or tombstone whose id isn't safe to carry** is left out and named in `idRefused`. A safe
+  id is 1–200 UTF-16 units with no control character and none of `< > " ' \` & \`.
+- **An invalid ledger row** (`stockMoves` by `StockLedger.validate`, `stockSuperseded` by
+  `validateSuperseded`) is left out and named in `ledgerRefused`.
+- **Both lists hold objects:** `[{"collection": String, "id": String|null, "reason": String}]`.
+  - In `idRefused`, the reason is always `unsafe_id`, and `id` is cut to 64 UTF-16 units (or `null`
+    when it isn't a string).
+  - In `ledgerRefused`, the reason is the rule's (`bad_id`, `kind_mismatch`, `bad_covers`, …; for a
+    stub, `bad_of` or `not_object`).
+  - Both keys are **absent** when empty, so a clean write's reply is unchanged.
+- **Counted in `skipped`, never in `dropped`.** A phone holds its whole outbox while anything is
+  `dropped`, and a row the door leaves out will never land, so counting it there would wedge the
+  phone. The client treats a refused row as delivered and settled, and doesn't resend it.
+
+```json
+{ "applied": 2, "skipped": 3, "removed": 0, "dropped": 0,
+  "ledgerRefused": [{ "collection": "stockMoves", "id": "waste|w2", "reason": "kind_mismatch" }],
+  "idRefused": [{ "collection": "clients", "id": "C<1>", "reason": "unsafe_id" }] }
+```
+
 **Response 400** — the payload is not `{deltas, tombstones, cursor}` with both
 arrays present. Checked before the engine sees it.
 
 **Response 405** — this Mac does not take changes from a client.
+
+**Response 413: two shapes.**
+
+- **`{"reason":"ledger-too-large","collection":"stockMoves"|"stockSuperseded"}`** comes from the ledger
+  door, and nothing of the write is applied. It is **signed** (see below). Two limits raise it:
+  - more than **50,000** ledger rows of one collection in one write;
+  - any single ledger row whose JSON is over **1,024,000 UTF-8 bytes** (`COVERS_CAP × 512`), counted as
+    `JSON.stringify` writes it.
+
+  Halving the batch fixes the first. It doesn't fix the second: an oversized row is refused even alone.
+- **`{"ok":false,"reason":"too-large"}`** is the server's body cap (1,048,576 bytes). It is decided from
+  the request head **before** the body is read, so no door has run and it is **not signed**. It means
+  only "split the batch". A conforming phone never meets it, because its own batches stay under
+  900,000 bytes (#3203).
+
+**Signing (Dec 2026, #3237).** For a key-paired phone, every reply the fold gives on this route is
+signed, whatever its status: the 200 (with or without `ledgerRefused`/`idRefused`), the 409 `stale` and
+the 409 `refused` (with `handlesRefused`, which makes the phone take back expense changes), the 413
+`ledger-too-large`, and the 400/405/500. The signature is
+`x-khayt-reply-mac` = `replyMac(key, request nonce, status, body)`, as `signedForPhone` signs every other
+phone answer. A reply is signed only when the request carried a device signature, and on this route that
+signature has already been verified before the fold runs. A PIN-only request is never signed. This Mac
+says so in `GET /api/devices/self`: `can` includes **`"signs-deltas"`**.
+
+**What a phone may set aside** (agreed with the iPhone lane). A refusal anyone on the Wi-Fi could forge
+must never lose a real change, and a real refusal must never wedge the outbox:
+
+1. The phone sets a row aside **only** on:
+   - a **signed** 413 `ledger-too-large` for a batch of **one** ledger row;
+   - a **signed** `ledgerRefused`/`idRefused` entry, matched by collection and id. A cut id (64 UTF-16
+     units) is matched only against an outbox id of the same collection that itself fails
+     `isSafeRecordId`.
+   - its own pre-send check, and only for a **ledger** row whose JSON is over 1,024,000 bytes.
+2. A **non-ledger** record over the phone's 900,000-byte body cap is **not** set aside: it is a person's
+   real edit (a long note, say). It is held back from the send, kept on the phone and said "too big",
+   and everything else still goes.
+3. An **unsigned** answer never drops anything:
+   - an unsigned 413 of either shape means "split the batch", and a lone change is held back and kept;
+   - an unsigned `ledgerRefused`/`idRefused` sets nothing aside: those rows stay pending;
+   - so a PIN-only phone, or a Mac before #3237, resends a refused row harmlessly. It is never lost, and
+     the outbox is never blocked.
+4. **A forged 200 is closed by the phone** (`ios/m3-door-replies`). Once a phone has read `"signs-deltas"`
+   from a **verified** `devices/self`, it keeps that per Mac (cleared only by a verified answer without
+   it). From then on, an unsigned or unverified 2xx on this route marks nothing delivered and is retried
+   like a network error. The same holds for the 409s: an unsigned or unverified 409 `stale` or
+   `refused` pulls nothing and undoes nothing, and the changes stay pending. Talking to an older Mac,
+   or as a PIN-only phone, it behaves as before.
+
+A row Khayt's own writers make never comes near the limits (a full 2,000-cover checkpoint is about
+248 KB).
 
 **Response 500** — the book could not be written. Nothing was changed, and a
 client must not treat this as delivered.
