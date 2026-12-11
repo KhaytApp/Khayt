@@ -60,7 +60,7 @@
  "renderer/themes/vivid/screens.js": 7,
  "renderer/themes/workbench/screens.js": 9,
  "renderer/themes/workbench/shell.js": 2,
- "renderer/update-ui.js": 2,
+ "renderer/update-ui.js": 1,
  "renderer/views.js": 8,
  "renderer/wire-events.js": 3
 }
