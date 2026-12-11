@@ -311,9 +311,9 @@
     if (!accentEl || !reg()) return;
     const design = reg().normalizeDesignId(designId);
     const set = reg().accentsForTheme(design);
-    accentEl.innerHTML = Object.entries(set).map(([id, a]) =>
-      `<option value="${id}">${escapeHtml(tr(a.labelKey, a.label || id))}</option>`,
-    ).join('');
+    accentEl.innerHTML = html`${Object.entries(set).map(([id, a]) =>
+      html`<option value="${id}">${tr(a.labelKey, a.label || id)}</option>`,
+    )}`;
   }
 
   const api = {
