@@ -1,0 +1,2 @@
+- Payment plans: a row's recorded amount is only read when it is a real number, and never above the row itself, so a damaged or hand-edited book cannot inflate or blank what a plan row holds.
+- Payment plans: when an older plan is given its starting point, the figure the dialog asks about is the one that is saved, counting a row collected short at what it actually took.
