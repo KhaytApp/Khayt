@@ -2669,6 +2669,7 @@
   "jp.above_ask_again": "{amount} está pago de novo acima da fatura após uma mudança de preço em outro dispositivo ({date}); a mesma mudança já foi acertada uma vez. Reembolse ou mantenha como valor a devolver ao cliente.",
   "jp.above_refund": "Devolver {amount}…",
   "jp.above_keep": "Manter como valor a devolver",
+  "jp.above_not_kept": "Ainda não foi possível manter como valor a devolver, então continua no pedido. Tente de novo ou corrija o pagamento na tela de pagamento.",
   "jp.above_plan_held": "O plano de pagamento deste pedido registra {amount} a mais que a nova fatura. Corrija as parcelas do plano para acertar.",
   "jp.overpaid_line_many": "{amount} entraram acima da fatura em {n} pagamentos (o último em {date}).",
   "jp.overpaid_online": "pagamento online",
