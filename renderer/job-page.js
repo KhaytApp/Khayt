@@ -134,12 +134,20 @@
     // owed-back card until answered (then the card is as any other: frame A3).
     // A payment plan holding the money (#3213 review 1): nothing was kept, so there is nothing to refund
     // here; the shop is told the plan's rows are what to correct, and can only dismiss it.
-    const planHeld = !reversed && o.aboveBillAsk && o.aboveBillAsk.planHeld === true && +o.aboveBillAsk.amount > 0;
-    const ask = !reversed && !planHeld && o.aboveBillAsk && +o.aboveBillAsk.amount > 0 && owedBack > 0 ? o.aboveBillAsk : null;
-    const askAmount = ask ? money(o, Math.min(+ask.amount, owedBack)) : '';
-    const planHtml = planHeld ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_plan_held', { amount: money(o, +o.aboveBillAsk.amount) }))}</span>
-        ${mayEditInvoicing() ? `<div class="jp-actions"><button type="button" class="btn small" data-jp="above-keep">${escapeHtml(t('common.close'))}</button></div>` : ''}</div>` : '';
-    const askHtml = planHtml || (ask ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_ask', { amount: askAmount, date: day(ask.at) || '' }))}</span>
+    // Said while the job is still above its bill (a stale mark, the rows since corrected, is not), with no
+    // dismiss: the question stays until the money is put right (#3246 review; item 105 is its way out).
+    const OPa = global.KhaytOrderPayment;
+    const stillAbove = !OPa || !OPa.aboveBillNow || OPa.aboveBillNow(o, { settings: global.settings, clients: global.clients }) > 0;
+    const planHeld = !reversed && o.aboveBillAsk && o.aboveBillAsk.planHeld === true && +o.aboveBillAsk.amount > 0 && stillAbove;
+    // A REPEATED question (the conflict's key kept by an earlier merge, the job above its bill again) is asked
+    // even with nothing owed back: answering first keeps what is above the bill now (keepRepeatedAsk,
+    // #3213 follow-up b), so its whole amount is what Refund and Keep act on.
+    const marked = !!(o.aboveBillAsk && o.aboveBillAsk.planHeld === true);   // the plan's, said above or not at all
+    const again = !reversed && !marked && o.aboveBillAsk && o.aboveBillAsk.repeated === true;
+    const ask = !reversed && !marked && o.aboveBillAsk && +o.aboveBillAsk.amount > 0 && (owedBack > 0 || again) ? o.aboveBillAsk : null;
+    const askAmount = ask ? money(o, again ? +ask.amount : Math.min(+ask.amount, owedBack)) : '';
+    const planHtml = planHeld ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_plan_held', { amount: money(o, +o.aboveBillAsk.amount) }))}</span></div>` : '';
+    const askHtml = planHtml || (ask ? `<div class="jp-ask" role="status"><span>${escapeHtml(t(again ? 'jp.above_ask_again' : 'jp.above_ask', { amount: askAmount, date: day(ask.at) || '' }))}</span>
         ${mayEditInvoicing() ? `<div class="jp-actions"><button type="button" class="btn primary small" data-jp="above-refund">${escapeHtml(t('jp.above_refund', { amount: askAmount }))}</button>
         <button type="button" class="btn small" data-jp="above-keep">${escapeHtml(t('jp.above_keep'))}</button></div>` : ''}</div>` : '');
     const pavCard = (owedBack > 0 || excess > 0) && lines.length ? `<div class="jp-pav" role="alert">
@@ -623,9 +631,35 @@
     if (b.dataset.jp === 'above-refund' || b.dataset.jp === 'above-keep') {
       const j = byId(openId);
       if (!j || !j.aboveBillAsk || !mayEditInvoicing()) return;
-      if (b.dataset.jp === 'above-refund') { openRefundAfterVoid(openId, +j.aboveBillAsk.amount, (x) => { delete x.aboveBillAsk; }); return; }
       const OP = global.KhaytOrderPayment;
-      if (OP && OP.answerAboveBill) OP.answerAboveBill(j, 'keep', { settings: global.settings, clients: global.clients, orders: global.printLog || [] });
+      const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [] };
+      if (b.dataset.jp === 'above-refund') {
+        // A repeated question keeps what is above the bill before the refund sheet opens (saved, so
+        // a closed sheet leaves it owed back, asked as an ordinary question); a plan's floor holding it
+        // turns the question into the plan's.
+        if (j.aboveBillAsk.repeated === true && OP && OP.keepRepeatedAsk) {
+          const r = OP.keepRepeatedAsk(j, ctx);
+          if (r.kept > 0 || r.refused) {
+            if (typeof global.saveAll === 'function') global.saveAll();
+            render();   // the question now reads as an ordinary one (or the plan's), whatever the sheet does
+          }
+          if (r.refused) return;
+          // Nothing above the bill any more (the question was stale): it is cleared, nothing to refund.
+          if (!(r.kept > 0)) {
+            if (OP.answerAboveBill) OP.answerAboveBill(j, 'keep', ctx);
+            if (typeof global.saveAll === 'function') global.saveAll();
+            render();
+            return;
+          }
+        }
+        openRefundAfterVoid(openId, +j.aboveBillAsk.amount, (x) => { delete x.aboveBillAsk; });
+        return;
+      }
+      const out = OP && OP.answerAboveBill ? OP.answerAboveBill(j, 'keep', ctx) : null;
+      // Refused (#3246 review LOW 2): the question stays, and the shop is told why.
+      if (out && out.refused && typeof global.toast === 'function') {
+        global.toast(t(out.refused === 'plan_recorded' ? 'pay.plan_recorded' : 'jp.above_not_kept'), 'error', 8000);
+      }
       if (typeof global.saveAll === 'function') global.saveAll();
       render();
       return;

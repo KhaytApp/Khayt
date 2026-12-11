@@ -3143,9 +3143,13 @@ extension Shop {
             // record it puts back (the stack is also dropped on every change of
             // who is signed in — see `lockSessionId`).
             guard self.permittedRestoring(snapshot.map(\.collection)) else { return nil }
+            let cardMoved = self.words.callIt("mac.undo_gift_moved")
             do {
                 let outcome = try await StoreWriter.updateOffMain(build) { root in
-                    Self.undoing(snapshot, in: &root)
+                    let outcome = Self.undoing(snapshot, in: &root)
+                    // A gift card moved since (spent, restored): refused whole, nothing written.
+                    if !outcome.refusedCards.isEmpty { throw MoveRefused(sentence: cardMoved) }
+                    return outcome
                 }
                 self.moveProblem = nil
                 if let partial = Self.partialUndoSentence(outcome.notUndone, words: self.words) {

@@ -1,0 +1,1 @@
+- Subscriptions: opening the Subscriptions window, or pausing, resuming or ending a plan in it, no longer stamps the newest job's invoice with the buyer and tax of that moment; a subscription bill is still stamped when it is issued

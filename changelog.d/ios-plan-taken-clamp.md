@@ -1,0 +1,2 @@
+- **Payment plans read a row's recorded amount the same way on the iPhone and the Mac as on the desktop.** Only a real figure counts, never above the row itself, and the iPhone's question when an older plan gets its starting point shows the figure that is saved.
+  A plan's starting point counts only when it is a real figure of 0 or more, and a row's own figure only when it is above 0 (as the desktop reads them since #3245); the iPhone's starting-point question is asked to the thousandth, as it is saved.

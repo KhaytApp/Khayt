@@ -161,12 +161,12 @@
     // Off may always be pressed: a book holding "on" from a build that allowed it must be able to take it back.
     const disabled = st.busy || (!ready && !on);
     let status = '';
-    if (on && !connected()) status = `<p class="settings-field-hint">${escapeHtml(t('cr.needs_cloud'))}</p>`;
-    else if (st.said) status = `<p class="settings-field-hint${st.problem ? ' qfe-problem' : ''}"${st.problem ? ' role="alert"' : ''}>${escapeHtml(st.said)}</p>`;
-    el.innerHTML = `<div class="settings-section-head">${escapeHtml(t('cr.title'))}</div>
-      <div class="qfe-switch-row"><button type="button" class="iu-switch${on ? ' on' : ''}" id="cr_enable" role="switch" aria-checked="${on}" aria-label="${escapeHtml(t('cr.enable'))}" title="${escapeHtml(t('cr.enable'))}"${disabled ? ' disabled' : ''}><span class="iu-knob"></span></button>
-        <label for="cr_enable" class="qfe-switch-label">${escapeHtml(t('cr.enable'))}</label></div>
-      <p class="settings-field-hint">${escapeHtml(t('cr.hint'))}</p>${status}`;
+    if (on && !connected()) status = html`<p class="settings-field-hint">${t('cr.needs_cloud')}</p>`;
+    else if (st.said) status = html`<p class="settings-field-hint${st.problem ? ' qfe-problem' : ''}"${st.problem ? html` role="alert"` : ''}>${st.said}</p>`;
+    el.innerHTML = html`<div class="settings-section-head">${t('cr.title')}</div>
+      <div class="qfe-switch-row"><button type="button" class="iu-switch${on ? ' on' : ''}" id="cr_enable" role="switch" aria-checked="${String(on)}" aria-label="${t('cr.enable')}" title="${t('cr.enable')}"${disabled ? html` disabled` : ''}><span class="iu-knob"></span></button>
+        <label for="cr_enable" class="qfe-switch-label">${t('cr.enable')}</label></div>
+      <p class="settings-field-hint">${t('cr.hint')}</p>${status}`;
   }
 
   document.addEventListener('click', (e) => {

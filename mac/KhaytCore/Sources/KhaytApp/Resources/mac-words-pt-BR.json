@@ -4675,6 +4675,8 @@
  "mac.cloud_own_server_note": "Só para uma oficina com sua própria Khayt Cloud. Deixe desligado para usar cloud.khaytapp.com.",
  "mac.pay_job_changed": "O pagamento deste trabalho mudou em outro dispositivo. O valor agora mostra o que está em mãos; confira e salve de novo.",
  "mac.cam_open_live": "Clique para ver maior",
+ "mac.undo_gift_moved": "Não desfeito: um cartão-presente disto foi usado ou recebeu dinheiro de volta desde então. Desfazer agora contaria o dinheiro do cartão duas vezes.",
+ "mac.ids_skipped": "{n} registros de outro dispositivo foram ignorados: seus IDs não podem ser usados com segurança.",
  "mac.cloud_not_official": "{host} não é a Khayt Cloud. Seu e-mail e sua senha serão enviados para lá.",
  "mac.cdel_data_head": "Os dados da sua oficina",
  "mac.cdel_export_note": "Baixe o que o Khayt Cloud guarda da sua oficina: sua conta, equipe, convites, dispositivos, recibos do plano, os produtos que você vende e suas vendas, itens publicados e apps conectados. É um arquivo JSON simples e não criptografado, então guarde-o em um lugar seguro: ele inclui os e-mails dos seus compradores. Seu livro não está nele, porque é criptografado de ponta a ponta e fica nos seus dispositivos.",

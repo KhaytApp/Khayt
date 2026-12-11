@@ -4,9 +4,10 @@
 (function (global) {
   /** Shared line icon, or nothing — never an emoji. See renderer/icons.js. */
   const _wIco = (name, size) => {
+    // renderer/icons.js iconHtml: the glyph as markup html`…` keeps (#128).
     const svg = (typeof window !== 'undefined' && window.KhaytIcons)
-      ? window.KhaytIcons.icon(name, size || 15) : '';
-    return svg ? `<span class="pf-ico" aria-hidden="true">${svg}</span>` : '';
+      ? window.KhaytIcons.iconHtml(name, size || 15) : '';
+    return svg ? html`<span class="pf-ico" aria-hidden="true">${svg}</span>` : '';
   };
 
   /**
@@ -35,39 +36,39 @@ function renderWaitingList() {
   const priorityLabels = { urgent: '🔴', high: '🟠', normal: '🔵', low: '⚪' };
   const today = localDateStr();
 
-  el.innerHTML = sorted.map(item => {
+  el.innerHTML = html`${sorted.map(item => {
     const client = (biz && item.clientId) ? clients.find(c => c.id === item.clientId) : null;
     const clientName = client ? localName(client) : '';
     const dot = priorityLabels[item.priority] || '🔵';
     const isDueReminder = Q().reminderDue(item, today);
-    return `<div class="waiting-item" data-id="${item.id}" style="${isDueReminder ? 'border-inline-start: 3px solid var(--primary);' : ''}">
+    return html`<div class="waiting-item" data-id="${item.id}" style="${isDueReminder ? 'border-inline-start: 3px solid var(--primary);' : ''}">
       <div class="waiting-item-left">
         <span style="font-size:14px;">${dot}</span>
         <div>
-          <div class="waiting-item-project">${escapeHtml(item.project || t('waiting.untitled'))}${item.status === 'reminded' ? ` <span style="font-size:10px;background:var(--primary);color:#fff;padding:1px 5px;border-radius:3px;">${escapeHtml(t('waiting.status_reminded') || 'reminded')}</span>` : ''}</div>
-          ${clientName ? `<div class="waiting-item-client">👤 ${escapeHtml(clientName)}</div>` : ''}
-          ${item.notes ? `<div class="waiting-item-notes">${escapeHtml(item.notes)}</div>` : ''}
-          ${(biz && (item.estValue || item.estimatedValue)) ? `<div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('waiting.est_prefix') || 'Est.')} ${fmtPrice(+(item.estValue || item.estimatedValue))}</div>` : ''}
-          ${isDueReminder ? `<div style="font-size:11px;color:var(--primary);">⏰ Reminder due: ${escapeHtml(item.reminderDate)}</div>` : ''}
+          <div class="waiting-item-project">${item.project || t('waiting.untitled')}${item.status === 'reminded' ? html` <span style="font-size:10px;background:var(--primary);color:#fff;padding:1px 5px;border-radius:3px;">${t('waiting.status_reminded') || 'reminded'}</span>` : ''}</div>
+          ${clientName ? html`<div class="waiting-item-client">👤 ${clientName}</div>` : ''}
+          ${item.notes ? html`<div class="waiting-item-notes">${item.notes}</div>` : ''}
+          ${(biz && (item.estValue || item.estimatedValue)) ? html`<div style="font-size:11px;color:var(--text-muted);">${t('waiting.est_prefix') || 'Est.'} ${fmtPrice(+(item.estValue || item.estimatedValue))}</div>` : ''}
+          ${isDueReminder ? html`<div style="font-size:11px;color:var(--primary);">⏰ Reminder due: ${item.reminderDate}</div>` : ''}
         </div>
       </div>
       <!-- Promoting the enquiry is what this row is FOR, so it leads. Delete
            used to sit two buttons along from it, in a row that wrapped. -->
       <div class="act waiting-item-actions">
-        <button class="btn small primary" data-act="waiting-promote" data-id="${item.id}" title="${escapeHtml(settings.mode !== 'professional' ? (t('waiting.promote_calc') || t('waiting.promote')) : t('waiting.promote'))}">${_wIco('forward')}${escapeHtml(settings.mode !== 'professional' ? (t('waiting.promote_calc') || 'Quote in calculator') : t('waiting.promote'))}</button>
-        <button class="btn small ghost" data-act="waiting-remind" data-id="${item.id}">${_wIco('message')}${escapeHtml(t('waiting.remind') || 'Remind')}</button>
+        <button class="btn small primary" data-act="waiting-promote" data-id="${item.id}" title="${settings.mode !== 'professional' ? (t('waiting.promote_calc') || t('waiting.promote')) : t('waiting.promote')}">${_wIco('forward')}${settings.mode !== 'professional' ? (t('waiting.promote_calc') || 'Quote in calculator') : t('waiting.promote')}</button>
+        <button class="btn small ghost" data-act="waiting-remind" data-id="${item.id}">${_wIco('message')}${t('waiting.remind') || 'Remind'}</button>
         <details class="ovf act-end">
-          <summary class="btn small ghost icon" role="button" aria-label="${escapeHtml(t('common.more') || 'More actions')}" title="${escapeHtml(t('common.more') || 'More actions')}">${_wIco('more', 16)}</summary>
+          <summary class="btn small ghost icon" role="button" aria-label="${t('common.more') || 'More actions'}" title="${t('common.more') || 'More actions'}">${_wIco('more', 16)}</summary>
           <div class="ovf-menu">
-            <button data-act="waiting-decline" data-id="${item.id}">${_wIco('cross')}${escapeHtml(t('waiting.decline') || 'Decline')}</button>
-            <button data-act="waiting-edit" data-id="${item.id}">${_wIco('pencil')}${escapeHtml(t('common.edit'))}</button>
+            <button data-act="waiting-decline" data-id="${item.id}">${_wIco('cross')}${t('waiting.decline') || 'Decline'}</button>
+            <button data-act="waiting-edit" data-id="${item.id}">${_wIco('pencil')}${t('common.edit')}</button>
             <div class="ovf-sep"></div>
-            <button class="danger" data-act="waiting-del" data-id="${item.id}" aria-label="${escapeHtml(`${t('common.delete') || 'Delete'} ${item.project || t('waiting.untitled')}`)}" title="${escapeHtml(`${t('common.delete') || 'Delete'} ${item.project || t('waiting.untitled')}`)}">${_wIco('trash')}${escapeHtml(t('common.delete') || 'Delete')}</button>
+            <button class="danger" data-act="waiting-del" data-id="${item.id}" aria-label="${html`${t('common.delete') || 'Delete'} ${item.project || t('waiting.untitled')}`}" title="${html`${t('common.delete') || 'Delete'} ${item.project || t('waiting.untitled')}`}">${_wIco('trash')}${t('common.delete') || 'Delete'}</button>
           </div>
         </details>
       </div>
     </div>`;
-  }).join('');
+  })}`;
 }
 
 function openWaitingItemEditor(itemId = null) {
@@ -201,31 +202,31 @@ function renderWaitingFunnel() {
   const declPct  = totalAdded > 0 ? (declined  / totalAdded * 100) : 0;
   const actPct   = totalAdded > 0 ? (active    / totalAdded * 100) : 0;
 
-  el.innerHTML = `
-    <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span><span>${escapeHtml(t('waiting.funnel_title') || 'Waiting List Funnel')}</span></h3>
+  el.innerHTML = html`
+    <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span><span>${t('waiting.funnel_title') || 'Waiting List Funnel'}</span></h3>
     <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:14px;">
       <div style="flex:1;min-width:100px;text-align:center;">
         <div style="font-size:22px;font-weight:700;">${totalAdded}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('waiting.funnel_total') || 'Total Added')}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${t('waiting.funnel_total') || 'Total Added'}</div>
       </div>
       <div style="flex:1;min-width:100px;text-align:center;">
         <div style="font-size:22px;font-weight:700;color:var(--primary);">${active}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('waiting.funnel_active') || 'Active')}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${t('waiting.funnel_active') || 'Active'}</div>
       </div>
       <div style="flex:1;min-width:100px;text-align:center;">
         <div style="font-size:22px;font-weight:700;color:#22c55e;">${converted}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('waiting.funnel_converted') || 'Converted')} (${convRate}%)</div>
+        <div style="font-size:11px;color:var(--text-muted);">${t('waiting.funnel_converted') || 'Converted'} (${convRate}%)</div>
       </div>
       <div style="flex:1;min-width:100px;text-align:center;">
         <div style="font-size:22px;font-weight:700;color:var(--danger);">${declined}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('waiting.funnel_declined') || 'Declined')}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${t('waiting.funnel_declined') || 'Declined'}</div>
       </div>
-      ${biz ? `<div style="flex:1;min-width:120px;text-align:center;">
+      ${biz ? html`<div style="flex:1;min-width:120px;text-align:center;">
         <div style="font-size:16px;font-weight:700;color:#f59e0b;">${fmtPrice(pipeline)}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('waiting.funnel_pipeline') || 'Pipeline Value')}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${t('waiting.funnel_pipeline') || 'Pipeline Value'}</div>
       </div>` : ''}
     </div>
-    ${totalAdded > 0 ? `
+    ${totalAdded > 0 ? html`
     <div style="height:10px;border-radius:5px;overflow:hidden;display:flex;margin-top:4px;">
       <div style="width:${convPct.toFixed(1)}%;background:#22c55e;" title="Converted: ${converted}"></div>
       <div style="width:${declPct.toFixed(1)}%;background:var(--danger);" title="Declined: ${declined}"></div>

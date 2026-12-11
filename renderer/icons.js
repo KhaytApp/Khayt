@@ -109,13 +109,29 @@
    * @returns {string} inline SVG, or '' for an unknown name (never a broken tag)
    */
   function icon(name, size) {
-    const d = PATHS[name];
+    // Own keys only: "constructor", "toString", "__proto__" are not glyphs, and this feeds the one vouched SVG.
+    const d = Object.hasOwn(PATHS, name) ? PATHS[name] : '';
     if (!d) return '';
     const s = (+size > 0) ? +size : 15;
     return `<svg class="khayt-ico" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none"`
       + ` stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"`
       + ` aria-hidden="true" focusable="false">${d}</svg>`;
   }
+
+  /**
+   * The same glyph as markup html`…` puts in as it is (lib/html-tag.js): the one place an icon is
+   * vouched for (#128). The SVG is built here from PATHS and a number, never from a caller's text;
+   * an unknown name is ''.
+   * @param {string} name  one of PATHS
+   * @param {number} [size=15]
+   */
+  function iconHtml(name, size) {
+    const svg = icon(name, size);
+    if (!svg) return '';
+    return HT().rawHtml(svg);
+  }
+  // The tag (lib/html-tag.js), at call time: index.html and bedready.html load it after this file.
+  const HT = () => global.KhaytHtml || require('../lib/html-tag.js');
 
   /**
    * Fill every [data-khayt-icon] element under `root` with its glyph. Lets
@@ -128,14 +144,15 @@
     const scope = root || (typeof document !== 'undefined' ? document : null);
     if (!scope || !scope.querySelectorAll) return;
     scope.querySelectorAll('[data-khayt-icon]:not([data-icon-done])').forEach((el) => {
-      const svg = icon(el.getAttribute('data-khayt-icon'), +el.getAttribute('data-icon-size') || 15);
+      const svg = iconHtml(el.getAttribute('data-khayt-icon'), +el.getAttribute('data-icon-size') || 15);
       if (!svg) return;
-      el.insertAdjacentHTML('afterbegin', svg);
+      const { html } = HT();
+      el.insertAdjacentHTML('afterbegin', html`${svg}`);
       el.setAttribute('data-icon-done', '1');
     });
   }
 
-  const api = { icon, hydrateIcons, PATHS };
+  const api = { icon, iconHtml, hydrateIcons, PATHS };
   Object.assign(global, { khaytIcon: icon });
   global.KhaytIcons = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
