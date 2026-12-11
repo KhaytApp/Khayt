@@ -363,6 +363,26 @@ final class MacDoorReplyTests: XCTestCase {
         XCTAssertFalse(api.macSignsDeltas)
     }
 
+    /// Settled for the launch only by a VERIFIED answer (as the sealed book's
+    /// question, #3241 review): a stripped devices/self leaves it open, and the
+    /// next send asks again and learns it.
+    func testAForgedDevicesSelfLeavesTheQuestionOpen() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        RoleMac.unsigned = ["GET /api/devices/self"]
+        try waste("W-1")
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)
+        _ = try await api.sendPendingChanges()
+        XCTAssertFalse(api.macSignsDeltas, "an unsigned answer teaches nothing")
+        XCTAssertNil(api.askedSignsDeltas, "and does not settle the question")
+
+        RoleMac.unsigned = []
+        try waste("W-2")
+        _ = try await api.sendPendingChanges()
+        XCTAssertTrue(api.macSignsDeltas, "asked again, signed: learnt")
+        XCTAssertEqual(api.askedSignsDeltas, Self.identity)
+    }
+
     func testAnOversizeLedgerRowIsFoundBeforeItIsSent() {
         let big = String(repeating: "q", count: 1_024_100)
         let outbox = KhaytEngine.Outbox(deltas: [
