@@ -132,18 +132,51 @@ public enum PaymentPlanRules {
 
     // MARK: - What a paid row holds (#3233 review)
 
-    /// `hasTaken`: the row stamps what it holds (`taken`), a number at or above 0.
+    /// `hasTaken`: the row stamps what it holds (`taken`): a finite NUMBER at or
+    /// above 0, or a plain decimal string an older book may hold
+    /// (`/^\s*\d+(?:\.\d+)?\s*$/`). Anything else (" ", [], true, an object,
+    /// a negative, "4e2") is no stamp (#3242, from #3236 review LOW).
     static func hasTaken(_ r: Record) -> Bool {
-        guard let t = r["taken"], t != .null, t != .string("") else { return false }
-        let n = JSSemantics.number(t)
-        return n.isFinite && n >= 0
+        switch r["taken"] {
+        case .number(let n)?: return n.isFinite && n >= 0
+        case .string(let s)?: return isTakenText(s)
+        default: return false
+        }
+    }
+
+    /// The JS `TAKEN_TEXT` test: JavaScript's `\s` around ASCII digits, with
+    /// an optional `.` and more ASCII digits (JS `\d` is ASCII only).
+    static func isTakenText(_ s: String) -> Bool {
+        let core = Array(s.trimmingCharacters(in: JSSemantics.jsWhitespace).unicodeScalars)
+        func digits(_ part: ArraySlice<Unicode.Scalar>) -> Bool {
+            !part.isEmpty && part.allSatisfy { ("0"..."9").contains($0) }
+        }
+        guard let dot = core.firstIndex(of: ".") else { return digits(core[...]) }
+        return digits(core[..<dot]) && digits(core[(dot + 1)...])
     }
 
     /// `rowTaken`: what a paid row holds: `taken`, or its amount for a row
     /// from before (every row recorded before it reads exactly as it did).
     /// Every sum of what the rows received reads this, never `amount`.
+    /// A stamp is never more than the row's own figure: one above it is capped.
     public static func rowTaken(_ r: Record) -> Double {
-        hasTaken(r) ? JSSemantics.number(r["taken"]) : num(r["amount"])
+        let amount = rowFigure(r)
+        return hasTaken(r) ? min(JSSemantics.number(r["taken"]), amount) : amount
+    }
+
+    /// `rowFigure`: a row's amount as `rowTaken` reads it, only a finite figure above nothing, else 0
+    /// (#3245): a negative read negative, and a text that overflows (`"1e400"`) read infinity.
+    static func rowFigure(_ r: Record) -> Double {
+        let n = JSSemantics.number(r["amount"])
+        return n.isFinite && n > 0 ? n : 0
+    }
+
+    /// `hasBase`: the plan has its starting point, a finite `instalmentBase` NUMBER at or above 0
+    /// (#3245). A negative (or a text) is no base: allocate, apply (re-bases it) and the row payment
+    /// read it alike.
+    public static func hasBase(_ order: Record) -> Bool {
+        if case .number(let b)? = order["instalmentBase"] { return b.isFinite && b >= 0 }
+        return false
     }
 
     /// What `recordRowPayment` stamps as `taken`: its payment plus the money
@@ -181,7 +214,7 @@ public enum PaymentPlanRules {
         let rs = rows(order).map(obj)
         var known = false
         var base = 0.0
-        if case .number(let b)? = order["instalmentBase"], b >= 0 { known = true; base = b }
+        if hasBase(order) { known = true; base = num(order["instalmentBase"]) }
         let paidRows = milli(rs.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) })
         var unallocated = known ? milli(num(order["paidAmount"]) - base - paidRows) : 0
         var reopened = Set<Int>()
@@ -280,9 +313,7 @@ public enum PaymentPlanRules {
             order.removeValue(forKey: "instalments")
             order.removeValue(forKey: "instalmentBase")
         } else {
-            var hasBase = false
-            if case .number? = order["instalmentBase"] { hasBase = true }
-            if old.isEmpty || !hasBase {
+            if old.isEmpty || !hasBase(order) {
                 let paidRows = next.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) }
                 order["instalmentBase"] = .number(milli(max(0, num(order["paidAmount"]) - paidRows)))
             }
@@ -372,7 +403,7 @@ public enum PaymentPlanRules {
         if truthy(r["paid"]), al?.state != "open" { return .refused("already_paid") }
         let amount = roundAt(num(r["amount"]), places)
         if !(amount > 0) { return .refused("bad_amount") }
-        guard case .number? = order["instalmentBase"] else { return .refused("no_base") }
+        guard hasBase(order) else { return .refused("no_base") }
         if al?.state == "covered" { return .refused("use_recorded") }
         let pay = roundAt(min(roundAt(amount - (al?.part ?? 0), places), owed), places)
         if !(pay >= 2 * half) { return .refused("over_billed") }   // at least one smallest unit
