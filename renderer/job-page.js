@@ -279,7 +279,7 @@
     const refreshBtn = Math.abs(g.unissuedDiff) >= 0.01
       ? html`<button type="button" class="btn" data-jp="ms-refresh">${t(unsent > 1 ? 'jp.ms.update_many' : 'jp.ms.update_one')}</button>` : '';
     return html`<section class="card jp-card jp-milestones"><h3 class="jp-card-head">${t('jp.milestones')} · ${rows.length}</h3>
-        ${banner}${lines}${total}${refreshBtn || sendBtns ? html`<div class="jp-actions">${refreshBtn}${sendBtns}</div>` : ''}</section>`;
+        ${banner}${lines}${total}${refreshBtn || sendBtns.length ? html`<div class="jp-actions">${refreshBtn}${sendBtns}</div>` : ''}</section>`;
   }
 
   function activityHtml(o) {
@@ -364,7 +364,7 @@
         </div>
       </header>
       ${blocked ? html`<p class="jp-blocked" id="jpBlocked">${t('jp.blocked.' + blocked.blocked.code)}</p>` : ''}
-      ${track ? html`<ol class="card jp-track">${track}</ol>` : ''}
+      ${track.length ? html`<ol class="card jp-track">${track}</ol>` : ''}
       <div class="jp-grid">
         <section class="card jp-card"><h3 class="jp-card-head">${t('jp.parts')} · ${(o.parts || []).length}</h3>${partsHtml(o)}</section>
         <section class="card jp-card"><h3 class="jp-card-head">${t('jp.money')}</h3>${moneyHtml(o, steps)}
