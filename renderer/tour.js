@@ -20,7 +20,6 @@
   ];
 
   const tr = (k) => (typeof t === 'function' ? t(k) : k);
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function finish() {
     const el = document.getElementById('khaytTourOverlay');
@@ -46,16 +45,16 @@
       const s = steps[i];
       if (typeof switchTab === 'function') { try { switchTab(s.tab); } catch (e) { /* ignore */ } }
       const last = i === steps.length - 1;
-      overlay.innerHTML = `
-        <div role="dialog" aria-modal="true" aria-label="${esc(tr('tour.title'))}" style="background:var(--bg-card,#1a1d24);color:var(--text,#e8eaed);border:1px solid var(--border,#2a2e38);border-radius:16px;max-width:440px;width:100%;padding:22px 24px;box-shadow:0 12px 40px rgba(0,0,0,.4);">
-          <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted,#9aa0aa);">${esc(tr('tour.title'))} · ${i + 1}/${steps.length}</div>
-          <h2 style="font-size:19px;margin:6px 0 8px;">${esc(tr(s.title))}</h2>
-          <p style="font-size:14px;line-height:1.55;color:var(--text-soft,#c8ccd2);margin:0 0 18px;">${esc(tr(s.body))}</p>
+      overlay.innerHTML = html`
+        <div role="dialog" aria-modal="true" aria-label="${tr('tour.title')}" style="background:var(--bg-card,#1a1d24);color:var(--text,#e8eaed);border:1px solid var(--border,#2a2e38);border-radius:16px;max-width:440px;width:100%;padding:22px 24px;box-shadow:0 12px 40px rgba(0,0,0,.4);">
+          <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted,#9aa0aa);">${tr('tour.title')} · ${i + 1}/${steps.length}</div>
+          <h2 style="font-size:19px;margin:6px 0 8px;">${tr(s.title)}</h2>
+          <p style="font-size:14px;line-height:1.55;color:var(--text-soft,#c8ccd2);margin:0 0 18px;">${tr(s.body)}</p>
           <div style="display:flex;gap:8px;align-items:center;">
-            <button type="button" id="tourSkip" class="btn ghost small" style="margin:0;">${esc(tr('tour.skip'))}</button>
+            <button type="button" id="tourSkip" class="btn ghost small" style="margin:0;">${tr('tour.skip')}</button>
             <span style="flex:1;"></span>
-            ${i > 0 ? `<button type="button" id="tourBack" class="btn ghost small" style="margin:0;">${esc(tr('tour.back'))}</button>` : ''}
-            <button type="button" id="tourNext" class="btn primary small" style="margin:0;">${esc(last ? tr('tour.done') : tr('tour.next'))}</button>
+            ${i > 0 ? `<button type="button" id="tourBack" class="btn ghost small" style="margin:0;">${tr('tour.back')}</button>` : ''}
+            <button type="button" id="tourNext" class="btn primary small" style="margin:0;">${last ? tr('tour.done') : tr('tour.next')}</button>
           </div>
         </div>`;
       overlay.querySelector('#tourSkip').onclick = finish;

@@ -873,13 +873,18 @@ public enum StoreWriter {
     }
 
     /// `new Date().toISOString()` — millisecond precision, always UTC, always Z.
+    ///
+    /// Floored to the millisecond first, as JavaScript's time value is. DateFormatter ROUNDS to the
+    /// millisecond before it splits the fields, so 23:59:59.9996 on Dec 31 was written as the next
+    /// year's 00:00:00.000: a stamp after the moment it records, on another day, month and year.
     public static func iso(_ date: Date) -> String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "UTC")
         f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
-        return f.string(from: date)
+        let ms = (date.timeIntervalSince1970 * 1000).rounded(.down)
+        return f.string(from: Date(timeIntervalSince1970: ms / 1000))
     }
 
     /// A record put back as it was, but moving forward.

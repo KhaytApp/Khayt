@@ -910,6 +910,8 @@ final class Words {
                               "ar": "تغيّر بعض هذا منذ ذلك الحين — لم يُتراجع عنه: {fields}"],
         "mac.pay_job_changed": ["en": "This job's payment changed on another device. The amount now shows what is held; check it and save again.", "ar": "تغيّر دفع هذا الطلب على جهاز آخر. يعرض المبلغ الآن ما هو محتفَظ به؛ راجعه واحفظ مرة أخرى."],
         "mac.cam_open_live": ["en": "Click to watch it larger", "ar": "انقر لتشاهدها بحجم أكبر"],
+        "mac.ends_at": ["en": "Ends {when}", "ar": "تنتهي \u{2068}{when}\u{2069}"],
+        "mac.ends_tomorrow": ["en": "tomorrow {time}", "ar": "غدًا \u{2068}{time}\u{2069}"],
         "mac.undo_gift_moved": ["en": "Not undone: a gift card on this has been used or given money back since. Undoing it now would count the card's money twice.",
                               "ar": "لم يُتراجع عنه: استُخدمت بطاقة هدية في هذا أو أُعيد إليها مال منذ ذلك الحين. التراجع الآن سيحسب مال البطاقة مرتين."],
         "mac.ids_skipped": ["en": "{n} records from another device were skipped: their ids can't be used safely.", "ar": "تُخُطّيت {n} من السجلات القادمة من جهاز آخر: لا يمكن استخدام معرّفاتها بأمان."],

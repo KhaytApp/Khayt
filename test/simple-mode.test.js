@@ -7,6 +7,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
+require('../lib/html-tag.js');   // html`…`, a global as index.html loads it (#128)
 const SM = require('../renderer/simple-mode.js');
 const { SIMPLE_MAP } = require('../lib/feature-tiers.js');
 
@@ -63,14 +64,15 @@ test('the gated panel follows S4 card 2: names the screen, says Simple, offers t
   }[k] || k);
   global.escapeHtml = (s) => String(s).replace(/</g, '&lt;');
   try {
-    const html = SM.gatedHtml('<Team>', 'team');
-    assert.match(html, /&lt;Team> is part of Professional/);
+    // html`…` (#128): escaped by the tag, whatever escapeHtml says.
+    const html = String(SM.gatedHtml('<Team>', 'team'));
+    assert.match(html, /&lt;Team&gt; is part of Professional/);
     assert.match(html, /This shop is set to Simple\.<\/p>/);
     assert.match(html, /data-act="sm-switch-pro"/);
     assert.doesNotMatch(html, /sm-open-simple/, 'no "Open …" without a Simple equivalent');
     // With an equivalent: its line, and a secondary button before the switch.
     SM.EQUIVALENTS.team = { line: 'sm.eq_test', name: 'tab.money', tab: 'analytics-tab' };
-    const withEq = SM.gatedHtml('Team', 'team');
+    const withEq = String(SM.gatedHtml('Team', 'team'));
     assert.match(withEq, /This shop is set to Simple\. The Money page has what is owed\./);
     assert.ok(withEq.indexOf('sm-open-simple') > 0 && withEq.indexOf('sm-open-simple') < withEq.indexOf('sm-switch-pro'));
     assert.match(withEq, />Open Money</);

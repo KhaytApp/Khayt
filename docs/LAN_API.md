@@ -915,6 +915,11 @@ must never lose a real change, and a real refusal must never wedge the outbox:
    like a network error. The same holds for the 409s: an unsigned or unverified 409 `stale` or
    `refused` pulls nothing and undoes nothing, and the changes stay pending. Talking to an older Mac,
    or as a PIN-only phone, it behaves as before.
+   A Mac that stops signing (moved back to an older build) is a fault, so the flag does not lapse on
+   its own. It heals at the phone's next refresh: the role check every round already makes is a
+   signed `devices/self`, and a verified answer without `"signs-deltas"` clears the flag. Unpairing,
+   or Forget this Mac, also clears it. Until then the phone says "The Mac's answer couldn't be read"
+   in its pending banner, and its edits stay on the phone.
 
 A row Khayt's own writers make never comes near the limits (a full 2,000-cover checkpoint is about
 248 KB).

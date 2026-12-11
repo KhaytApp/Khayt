@@ -377,6 +377,9 @@ struct MachineCards: View {
                                 .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
+                    if let ends = EndsAtText.reading(status, words: words) {
+                        Text(verbatim: ends).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                    }
                 } else if let line = quietLine(quiet) {
                     // Why it is quiet, in the one rule's words (`Shop.quiet`) —
                     // but not the pill's word again: "Under service" sat in the

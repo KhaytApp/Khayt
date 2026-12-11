@@ -2091,6 +2091,10 @@ private struct Live: View {
                         .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
+            if let ends = EndsAtText.reading(status, words: shop.words) {
+                Text(verbatim: ends).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
             // WHY it is paused or failed, when the printer says (a Bambu's
             // print_error / HMS notice, `lib/bambu-faults.js`). Bambu's own
             // sentence and the code to look it up by — the code is what the
