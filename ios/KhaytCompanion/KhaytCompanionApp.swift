@@ -48,6 +48,9 @@ struct KhaytCompanionApp: App {
     private let activeCount: ActiveCountSender
 
     init() {
+        // First, before anything touches the cookie store: a phone signed out of everything keeps no
+        // shop cookie on disk, whatever moment a past run was killed at (Dev Hub, Dec 10).
+        ShopTraces.forgetLeftCookies(signedOut: ShopTraces.signedOutOfEverything)
         // A Sign out that could not delete everything: tried again first.
         ShopTraces.retryOwedRemovals()
         let s = ConnectionSettings()

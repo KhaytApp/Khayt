@@ -1,9 +1,10 @@
 {
-  "about": "lib/gift-card.js restoreOnReversal(cards, order, { now }): a job voided or credited in full gives each card back what it paid on the job (its redeemedOrders for the job, net of earlier restores), in the card's own money, as a negative entry { restored: true }; the job records giftCardRestored (its own currency) and giftCardRestoredAt, which lib/journal-rows.js books as Dr Accounts Receivable / Cr Gift Card Liability on that day. Once only. Written by scripts/write-gift-card-restore-vectors.js.",
+  "about": "lib/gift-card.js restoreOnReversal(cards, order, { now, today }): a job voided or credited in full gives each card back what it paid on the job (its redeemedOrders for the job, net of earlier restores), in the card's own money, as a negative entry { restored: true }, and a card that had expired is reopened for 90 days from today (reopened); the job records giftCardRestored (its own currency) and giftCardRestoredAt, which lib/journal-rows.js books as Dr Accounts Receivable / Cr Gift Card Liability on that day. Once only. Written by scripts/write-gift-card-restore-vectors.js.",
   "vectors": [
     {
       "name": "voided: 600 by gift card + 400 cash on a 1000 job → the card gets its 600 back",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {
@@ -55,6 +56,7 @@
           }
         ],
         "unreturned": 0,
+        "reopened": [],
         "balances": [
           600
         ],
@@ -122,6 +124,7 @@
     {
       "name": "credited in full: a 300 job paid by a 500 card → the card gets its 300 back",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {
@@ -169,6 +172,7 @@
           }
         ],
         "unreturned": 0,
+        "reopened": [],
         "balances": [
           500
         ],
@@ -232,6 +236,7 @@
     {
       "name": "two cards on one job: each gets back what it paid",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {
@@ -300,6 +305,7 @@
           }
         ],
         "unreturned": 0,
+        "reopened": [],
         "balances": [
           300,
           500
@@ -387,6 +393,7 @@
     {
       "name": "two cards, one deleted since: only the card still there gets its share back, and the job records only that",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {
@@ -434,6 +441,7 @@
           }
         ],
         "unreturned": 300,
+        "reopened": [],
         "balances": [
           500
         ],
@@ -497,6 +505,7 @@
     {
       "name": "every card that paid deleted since: refused (cardGone), nothing changes",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {
@@ -539,6 +548,7 @@
     {
       "name": "a credit note in full after a void: already restored at the void, nothing twice",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {
@@ -602,6 +612,7 @@
     {
       "name": "not voided or credited: nothing given back",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {
@@ -638,8 +649,136 @@
       "after": null
     },
     {
+      "name": "voided after the card expired: the card gets its 300 back and is reopened for 90 days from the restore day",
+      "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
+      "before": {
+        "cards": [
+          {
+            "id": "GIFTR",
+            "code": "GIFTR",
+            "initialBalance": 500,
+            "balance": 200,
+            "issuedTo": null,
+            "issuedToName": "",
+            "issuedAt": "2026-10-01T09:00:00Z",
+            "expiresAt": "2026-10-05",
+            "redeemedOrders": [
+              {
+                "orderId": "R",
+                "amount": 300,
+                "at": "2026-10-02T09:00:00Z"
+              }
+            ]
+          }
+        ],
+        "order": {
+          "id": "R",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 300,
+          "giftCardCode": "GIFTR",
+          "giftCardDiscount": 300,
+          "voidedAt": "2026-10-10T09:00:00.000Z",
+          "voidedReason": "cancelled",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-10-10T09:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "out": {
+        "ok": true,
+        "restored": [
+          {
+            "code": "GIFTR",
+            "amount": 300
+          }
+        ],
+        "unreturned": 0,
+        "reopened": [
+          {
+            "code": "GIFTR",
+            "from": "2026-10-05",
+            "to": "2027-01-08"
+          }
+        ],
+        "balances": [
+          500
+        ],
+        "giftCardRestored": 300,
+        "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+        "againReason": "alreadyRestored"
+      },
+      "after": {
+        "cards": [
+          {
+            "id": "GIFTR",
+            "code": "GIFTR",
+            "initialBalance": 500,
+            "balance": 500,
+            "issuedTo": null,
+            "issuedToName": "",
+            "issuedAt": "2026-10-01T09:00:00Z",
+            "expiresAt": "2027-01-08",
+            "redeemedOrders": [
+              {
+                "orderId": "R",
+                "amount": 300,
+                "at": "2026-10-02T09:00:00Z"
+              },
+              {
+                "orderId": "R",
+                "amount": -300,
+                "at": "2026-10-10T09:00:00.000Z",
+                "restored": true
+              }
+            ],
+            "reopens": [
+              {
+                "at": "2026-10-10",
+                "from": "2026-10-05",
+                "to": "2027-01-08",
+                "why": "void",
+                "orderId": "R"
+              }
+            ]
+          }
+        ],
+        "order": {
+          "id": "R",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 300,
+          "giftCardCode": "GIFTR",
+          "giftCardDiscount": 300,
+          "voidedAt": "2026-10-10T09:00:00.000Z",
+          "voidedReason": "cancelled",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-10-10T09:00:00.000Z"
+            }
+          ],
+          "giftCardRestored": 300,
+          "giftCardRestoredAt": "2026-10-10T09:00:00.000Z",
+          "giftCardRestores": [
+            {
+              "at": "2026-10-10T09:00:00.000Z",
+              "amount": 300
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "voided, no card on it: nothing to give back",
       "now": "2026-10-10T09:00:00.000Z",
+      "today": "2026-10-10",
       "before": {
         "cards": [
           {

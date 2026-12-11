@@ -1,0 +1,1 @@
+- **iPhone: a phone signed out of everything starts with no shop cookie.** At launch, a signed-out phone deletes any cookie file a past run left behind, so an app closed at the wrong moment never keeps a shop's cookie.

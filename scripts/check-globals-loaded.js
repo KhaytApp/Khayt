@@ -131,6 +131,9 @@ const KNOWN_ABSENT = {
     // "New number" button does nothing, so the money code is deliberately not loaded there.
     ['KhaytInvoiceReversal', 'lib/invoice-document.js'],
     ['KhaytInvoiceReversal', 'renderer/settings.js'],
+    // Gift cards are Khayt's business feature: Bed Ready holds none, so the cloud merge's gift-card
+    // restore (#3211, restoreGiftCardsAfterMerge) is a guarded read that does nothing there.
+    ['KhaytGiftCard', 'renderer/settings.js'],
   ],
 };
 
