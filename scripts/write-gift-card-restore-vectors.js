@@ -17,6 +17,7 @@ const JR = require('../lib/journal-rows.js');
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'gift-card-restore-vectors.json');
 const SHOP = { currency: 'SAR', exchangeRates: { KWD: 12.2 } };
 const NOW = '2026-10-10T09:00:00.000Z';
+const TODAY = '2026-10-10';   // the shop's day: a card given money back after it expired reopens from it (item 96 (a))
 
 function card(code, balance) { return GC.newCard({ code, initialBalance: balance }, { existing: [], id: code, now: '2026-10-01T09:00:00Z' }).card; }
 function redeem(c, o, opts) {
@@ -77,6 +78,13 @@ const STORIES = [
     const c = card('GIFTN', 500); redeem(c, o);
     return { cards: [c], o };
   }],
+  ['voided after the card expired: the card gets its 300 back and is reopened for 90 days from the restore day', () => {
+    const o = { id: 'R', status: 'completed', date: '2026-10-01', price: 300 };
+    const c = card('GIFTR', 500); redeem(c, o);
+    c.expiresAt = '2026-10-05';
+    Rev.voidInvoice(o, { reason: 'cancelled', now: NOW, today: '2026-10-10' });
+    return { cards: [c], o };
+  }],
   ['voided, no card on it: nothing to give back', () => {
     const o = { id: 'X', status: 'completed', date: '2026-10-01', price: 300, paidAmount: 300, paidAt: '2026-10-02' };
     Rev.voidInvoice(o, { reason: 'cancelled', now: NOW, today: '2026-10-10' });
@@ -86,10 +94,10 @@ const STORIES = [
 const vectors = STORIES.map(([name, make]) => {
   const { cards, o } = make();
   const before = { cards: JSON.parse(JSON.stringify(cards)), order: JSON.parse(JSON.stringify(o)) };
-  const r = GC.restoreOnReversal(cards, o, { now: NOW });
+  const r = GC.restoreOnReversal(cards, o, { now: NOW, today: TODAY });
   const after = r.ok ? { cards: r.cards, order: r.order } : null;
-  const again = r.ok ? GC.restoreOnReversal(r.cards, r.order, { now: NOW }) : null;
-  return { name, now: NOW, before, out: r.ok ? { ok: true, restored: r.restored, unreturned: r.unreturned,
+  const again = r.ok ? GC.restoreOnReversal(r.cards, r.order, { now: NOW, today: TODAY }) : null;
+  return { name, now: NOW, today: TODAY, before, out: r.ok ? { ok: true, restored: r.restored, unreturned: r.unreturned, reopened: r.reopened,
     balances: r.cards.map((c) => c.balance), giftCardRestored: r.order.giftCardRestored, giftCardRestoredAt: r.order.giftCardRestoredAt,
     againReason: again && again.reason } : { ok: false, reason: r.reason, unreturned: r.unreturned }, after };
 });
@@ -103,7 +111,7 @@ for (const v of vectors) {
   }
 }
 const text = JSON.stringify({
-  about: 'lib/gift-card.js restoreOnReversal(cards, order, { now }): a job voided or credited in full gives each card back what it paid on the job (its redeemedOrders for the job, net of earlier restores), in the card\'s own money, as a negative entry { restored: true }; the job records giftCardRestored (its own currency) and giftCardRestoredAt, which lib/journal-rows.js books as Dr Accounts Receivable / Cr Gift Card Liability on that day. Once only. Written by scripts/write-gift-card-restore-vectors.js.',
+  about: 'lib/gift-card.js restoreOnReversal(cards, order, { now, today }): a job voided or credited in full gives each card back what it paid on the job (its redeemedOrders for the job, net of earlier restores), in the card\'s own money, as a negative entry { restored: true }, and a card that had expired is reopened for 90 days from today (reopened); the job records giftCardRestored (its own currency) and giftCardRestoredAt, which lib/journal-rows.js books as Dr Accounts Receivable / Cr Gift Card Liability on that day. Once only. Written by scripts/write-gift-card-restore-vectors.js.',
   vectors,
 }, null, 2) + '\n';
 if (process.argv.includes('--check')) {

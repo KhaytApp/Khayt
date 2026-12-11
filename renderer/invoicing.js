@@ -1254,7 +1254,8 @@ function runReversalEffects(order, effects) {
  */
 function restoreGiftCardsOnReversal(order) {
   if (typeof KhaytGiftCard === 'undefined' || typeof KhaytGiftCard.restoreOnReversal !== 'function') return false;
-  const r = KhaytGiftCard.restoreOnReversal(giftCards, order, { now: new Date().toISOString() });
+  // today: the shop's day, from which a card that had expired is reopened (item 96 (a)).
+  const r = KhaytGiftCard.restoreOnReversal(giftCards, order, { now: new Date().toISOString(), today: localDateStr() });
   // What could not go back is SAID, never silent (#3211 review): the card no longer exists. It stays
   // repairable: a later void or credit gives back whatever a card still has out on the job.
   if (r.unreturned > 0.0005 && typeof toast === 'function') {
