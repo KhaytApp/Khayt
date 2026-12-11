@@ -1541,13 +1541,14 @@ struct BookWriter {
     }
 
     /// `localDay()` in `lib/lan-server.js`: the calendar day where the shop is.
-    static func localDay(_ date: Date, in zone: TimeZone = .current) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = zone
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
+    /// Built from the calendar's fields, as the Mac's `Shop.localDay` and
+    /// `BookCalendar`: they truncate, where a DateFormatter rounds to the
+    /// millisecond first and writes 23:59:59.9996 as the next day (#3256).
+    nonisolated static func localDay(_ date: Date, in zone: TimeZone = .current) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     // MARK: - Raising an order
