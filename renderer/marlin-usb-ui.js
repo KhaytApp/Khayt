@@ -178,7 +178,7 @@
     function connectorFor(id) {
       let c = connectors.get(id);
       if (!c) {
-        c = Usb.createConnector(Object.assign({ serial: e.serial, ask, now }, e.connectorEnv || {}));
+        c = Usb.createConnector(Object.assign({ serial: e.serial, ask, now, enabled: on }, e.connectorEnv || {}));
         c.onChange((v) => {
           if (v.state && v.state.lastLineAt != null) seen.set(id, v.state.lastLineAt);
           paint(id);
@@ -202,8 +202,9 @@
 
     /** Every USB card on screen, after the machines list is drawn. */
     function paintAll() {
-      // The preview switched off: every open port is closed, not just hidden.
-      if (!on()) for (const c of connectors.values()) if (c.phase !== 'idle') c.disconnect();
+      // The preview switched off: every port is closed and given up (forget), not just hidden, so this
+      // window keeps no grant for it (#3272 review: a port Electron granted for the session is out of main's reach).
+      if (!on()) for (const c of connectors.values()) if (c.phase !== 'idle' || c.port) c.forget();
       if (!doc) return;
       for (const el of doc.querySelectorAll('[data-usb-card]')) paint(el.getAttribute('data-usb-card'));
     }
@@ -218,7 +219,7 @@
       if (!again) picking++;
       let r;
       try { r = await c.connect({ port: again || undefined, baudRate: baudOf(machine) }); } finally { if (!again) picking--; }
-      if (!r.ok && r.reason !== 'cancelled' && r.reason !== 'no_port' && e.toast) e.toast(t(r.reason === 'open_failed' ? 'usb.err_open' : 'usb.err_serial'), 'error');
+      if (!r.ok && r.reason !== 'cancelled' && r.reason !== 'no_port' && r.reason !== 'off' && e.toast) e.toast(t(r.reason === 'open_failed' ? 'usb.err_open' : 'usb.err_serial'), 'error');
       paint(id);
       return r;
     }

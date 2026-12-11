@@ -9694,7 +9694,9 @@ app.whenReady().then(() => {
   // Web Serial (item 103, a USB Marlin printer, read-only): the app window's top page only, and only the
   // port the shop picks on Khayt's own sheet; grants live in memory (lib/main/serial-permission.js).
   // Off unless Settings → Connected Printers → "USB printers (preview)" is on, read here from the book main
-  // already holds, so a renderer bug cannot reach a port with the switch off.
+  // already holds: with the switch off main grants no port and asks no question. A port with no serial
+  // number is one Electron grants for the session itself, out of main's reach; renderer/marlin-usb.js
+  // refuses to open any port while the switch is off and forgets its port when it goes off.
   const SerialGate = require('./lib/main/serial-permission').createSerialGate({
     enabled: () => !!(lanServerStore && lanServerStore.settings && lanServerStore.settings.usbPrinters === true),
     appContents: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
@@ -9707,7 +9709,7 @@ app.whenReady().then(() => {
   });
   session.defaultSession.on('select-serial-port', (event, portList, webContents, callback) => SerialGate.select(event, portList, webContents, callback));
   session.defaultSession.setDevicePermissionHandler((details) => SerialGate.device(details));
-  ipcMain.on('serial:chosen', (e, nonce, portId) => { SerialGate.answer(e.sender, nonce, portId); });
+  ipcMain.on('serial:chosen', (e, nonce, portId) => { SerialGate.answer(e.sender, nonce, portId, e.senderFrame); });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

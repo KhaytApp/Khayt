@@ -98,6 +98,14 @@
     let port = null;
     let phase = 'idle';   // idle | picking | asking | opening | open
     let offDisconnect = null;
+    // Each connect is one generation; Disconnect (or forget) starts a new one, so a connect still asking
+    // or opening when the shop disconnected never goes on to open, or keeps, the port (#3272 review).
+    let gen = 0;
+    // THE WINDOW'S OWN GATE (#3272 review): env.enabled() is the preview switch. A port with no serial
+    // number is granted by Electron for the session without asking main, so main's gate cannot refuse it;
+    // this one does: no open while the switch is off, checked before the chooser, after the question and
+    // after the open. No enabled given means on (the tests' practice printer).
+    const allowed = () => { try { return typeof e.enabled !== 'function' || e.enabled() === true; } catch (err) { return false; } };
     const emit = () => { for (const fn of listeners) { try { fn(view()); } catch (err) { /* a listener never breaks it */ } } };
     const view = () => ({ phase, state: session ? session.state : null, port });
 
@@ -109,21 +117,36 @@
     async function connect(opts) {
       const o = opts || {};
       if (phase !== 'idle') return { ok: false, reason: 'busy' };
+      if (!allowed()) return { ok: false, reason: 'off' };
       if (!e.serial || typeof e.serial.requestPort !== 'function') return { ok: false, reason: 'no_serial' };
       const baudRate = BAUD_RATES.includes(o.baudRate) ? o.baudRate : DEFAULT_BAUD;
+      const g = ++gen;
+      const stale = () => g !== gen;
       let picked = o.port || null;
       if (!picked) {
         phase = 'picking'; emit();
         try { picked = await e.serial.requestPort(); } catch (err) { picked = null; }
+        if (stale()) return { ok: false, reason: 'cancelled' };
         if (!picked) { phase = 'idle'; emit(); return { ok: false, reason: 'no_port' }; }
       }
       // BEFORE EVERY OPEN: only a plain `true` connects. Anything else, a throw included, is Cancel.
       phase = 'asking'; emit();
       let yes = false;
       try { yes = (await (typeof e.ask === 'function' ? e.ask(picked) : false)) === true; } catch (err) { yes = false; }
-      if (!yes) { phase = 'idle'; emit(); return { ok: false, reason: 'cancelled' }; }
+      // Disconnected while asking: that generation is over, and the phase is already the disconnect's.
+      if (stale()) return { ok: false, reason: 'cancelled' };
+      if (!yes || !allowed()) { phase = 'idle'; emit(); return { ok: false, reason: 'cancelled' }; }
       phase = 'opening'; emit();
-      try { await picked.open({ baudRate }); } catch (err) { phase = 'idle'; emit(); return { ok: false, reason: 'open_failed', error: String(err && err.message || err) }; }
+      try { await picked.open({ baudRate }); } catch (err) {
+        if (stale()) return { ok: false, reason: 'cancelled' };
+        phase = 'idle'; emit(); return { ok: false, reason: 'open_failed', error: String(err && err.message || err) };
+      }
+      // Disconnected (or switched off) while the port opened: it is closed again, never kept.
+      if (stale() || !allowed()) {
+        Promise.resolve().then(() => picked.close()).catch(() => {});
+        if (!stale()) { phase = 'idle'; emit(); }
+        return { ok: false, reason: 'cancelled' };
+      }
       port = picked;
       const transport = (e.transport || webSerialTransport)(picked);
       session = Session.createSession(transport, e.sessionOptions);
@@ -147,15 +170,30 @@
 
     /** The shop's Disconnect (or the window closing): the port is closed and the tick cleared. */
     function disconnect() {
+      gen++;
       stop();
       if (session) session.close();
       phase = 'idle';
       emit();
     }
 
+    /**
+     * The preview switch turned off: disconnect, and give up the port, so this window holds no grant for
+     * it (port.forget(), where Electron has it; a port Electron granted for the session is otherwise kept
+     * until the app quits). The next connect goes back through the chooser.
+     */
+    function forget() {
+      const p = port;
+      disconnect();
+      port = null;
+      if (p && typeof p.forget === 'function') Promise.resolve().then(() => p.forget()).catch(() => {});
+      emit();
+    }
+
     return {
       connect,
       disconnect,
+      forget,
       get phase() { return phase; },
       get session() { return session; },
       get port() { return port; },
