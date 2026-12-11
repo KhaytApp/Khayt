@@ -89,6 +89,39 @@ struct PlanRowTakenVectorTests {
         #expect(R.rowTaken(["amount": .number(500), "taken": .string("4.")]) == 500)
     }
 
+    /// `floorBase` (#3245): the plan_recorded floor reads the base by hasBase (NaN, a negative or
+    /// Infinity count 0) and the recorded rows' sum still stands, through the engine's recordPayment
+    /// that the phone and the Mac call.
+    @Test func floorBaseRunsAsLibRunsIt() async throws {
+        let engine = try KhaytEngine()
+        let floors = V.arr(Self.root["floorBase"]).map { V.obj($0) }
+        #expect(floors.compactMap { V.str($0["base"]) } == ["NaN", "-50", "Infinity", "0", "50"])
+        let today = V.str(Self.cases.first?["today"]) ?? ""
+        let settings: [String: JSONValue] = ["currency": .string("SAR"), "shopName": .string("S")]
+        // NaN and Infinity cannot be in a Swift book: JSON has no such numbers, so the engine
+        // cannot be handed one (they reach lib only from a JS-side store). The rest replay.
+        for f in floors where !["NaN", "Infinity"].contains(V.str(f["base"]) ?? "") {
+            let base = V.str(f["base"]) ?? "?"
+            let row1: JSONValue = .object(["id": .string("r1"), "amount": .number(500), "dueDate": .string("2026-12-05"),
+                                           "note": .string(""), "paid": .bool(true), "paidAt": .string("2026-12-05"),
+                                           "recorded": .bool(true), "method": .string("cash")])
+            let row2: JSONValue = .object(["id": .string("r2"), "amount": .number(500), "dueDate": .string("2026-12-08"),
+                                           "note": .string(""), "paid": .bool(false), "paidAt": .null])
+            let order: JSONValue = .object(["id": .string("N"), "status": .string("completed"), "date": .string("2026-12-01"),
+                                            "price": .number(1000), "paidAmount": .number(500),
+                                            "paymentStatus": .string("partial"),
+                                            "instalmentBase": .number(Double(base) ?? 0),
+                                            "instalments": .array([row1, row2])])
+            for save in V.arr(f["saves"]).map({ V.obj($0) }) {
+                let amount = JSSemantics.number(save["amount"])
+                let done = try await engine.recordPayment(order: order, amount: amount, method: "cash", paidAt: today,
+                                                    today: today, settings: settings, orders: [order], clients: [])
+                #expect(done.refused.map(JSONValue.string) ?? .null == save["refused"], "\(base) \(amount)")
+                if done.refused != nil { #expect(done.floor.map(JSONValue.number) == save["floor"], "\(base) floor") }
+            }
+        }
+    }
+
     @Test func theVectorsAreThere() {
         #expect(Self.cases.count >= 7)
         #expect(Self.cases.contains { V.str($0["name"]) == "p1_short_then_price_up" })
