@@ -4675,6 +4675,7 @@
  "mac.cloud_own_server_note": "Solo para un taller con su propia Khayt Cloud. Déjalo desactivado para usar cloud.khaytapp.com.",
  "mac.pay_job_changed": "El pago de este trabajo cambió en otro dispositivo. El importe muestra ahora lo que se tiene; revísalo y vuelve a guardar.",
  "mac.cam_open_live": "Haz clic para verlo más grande",
+ "mac.undo_gift_moved": "No se deshizo: una tarjeta regalo de esto se ha usado o ha recibido dinero de vuelta desde entonces. Deshacerlo ahora contaría dos veces el dinero de la tarjeta.",
  "mac.cloud_not_official": "{host} no es Khayt Cloud. Tu correo y tu contraseña se enviarán allí.",
  "mac.cdel_data_head": "Los datos de tu taller",
  "mac.cdel_export_note": "Descarga lo que Khayt Cloud guarda de tu taller: tu cuenta, equipo, invitaciones, dispositivos, recibos del plan, los productos que vendes y sus ventas, los artículos publicados y las apps conectadas. Es un archivo JSON simple y no está cifrado, así que guárdalo en un lugar seguro: incluye los correos de tus compradores. Tu libro no está incluido, porque está cifrado de extremo a extremo y se queda en tus dispositivos.",

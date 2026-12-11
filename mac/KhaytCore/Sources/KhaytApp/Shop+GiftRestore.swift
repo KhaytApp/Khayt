@@ -21,23 +21,48 @@ extension Shop {
                                  unreturned: GiftUnreturned?, settings live: [String: JSONValue],
                                  into undo: inout [ChangedRecord]) -> JSONValue {
         let cards = rows(root, "giftCards")
-        let r = GiftCardRestore.onReversal(cards: cards, order: job, now: .string(LanServer.isoNow(now)))
+        let r = GiftCardRestore.onReversal(cards: cards, order: job, now: .string(StoreWriter.iso(now)))
+        // The cards are written by id, so every card given money back must be one this book names
+        // alone (#3244 review): one with no id, a number for an id or an id two cards share would be
+        // skipped while the job was still stamped as having given it back. Then nothing is written
+        // and the whole of it is said, as for a card that is gone.
+        var trial = root
+        var written: [ChangedRecord] = []
+        var wrote = false
+        if r.ok, r.order != nil {
+            let changedAt = cards.indices.filter { r.cards[$0] != cards[$0] }
+            let ids = cards.compactMap(recordId)
+            let named = changedAt.allSatisfy { i in
+                guard let id = recordId(cards[i]), !id.isEmpty else { return false }
+                return ids.filter { $0 == id }.count == 1
+            }
+            if named {
+                write(&trial, "giftCards", changed: r.cards, before: cards, into: &written)
+                wrote = !changedAt.isEmpty && written.count == changedAt.count
+            }
+        }
         // What could not go back is SAID, never silent, refused or not (#3211 review): it stays
         // repairable, since a later reversal gives back whatever a card still has out on the job.
-        if let left = r.unreturned, left > 0.0005, let unreturned {
+        let left: Double? = {
+            guard r.ok, !wrote, case .object(let o) = job else { return r.unreturned }
+            return max(0, JSSemantics.number(o["giftCardDiscount"]) - JSSemantics.number(o["giftCardRestored"] ?? .number(0)))
+        }()
+        if let left, left > 0.0005, let unreturned {
             unreturned.amount = left
             let own: String? = { if case .object(let o) = job { return plainString(o["currency"]) }; return nil }()
             unreturned.currency = own.flatMap { $0.isEmpty ? nil : $0 } ?? shopCurrencyOf(live)
         }
-        guard r.ok, let after = r.order else { return job }
-        write(&root, "giftCards", changed: r.cards, before: cards, into: &undo)
+        guard wrote, let after = r.order else { return job }
+        root = trial
+        undo += written
         return after
     }
 
     /// The sentence for money a reversal could not give back, in the job's currency.
     func sayGiftUnreturned(_ left: GiftUnreturned) {
         guard left.amount > 0.0005 else { return }
-        moveNotices.append(words.callIt("gc.restore_unreturned",
-                                        ["amt": .string(Money.text(left.amount, left.currency))]))
+        // At the currency's own places (#3244 review): a dinar's 12.345, a yen's 1200.
+        let amount = Money.text(left.amount, left.currency, digits: CurrencyDigits.minor(left.currency))
+        moveNotices.append(words.callIt("gc.restore_unreturned", ["amt": .string(amount)]))
     }
 }

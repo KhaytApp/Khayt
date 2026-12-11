@@ -74,6 +74,47 @@ extension Shop {
         /// Fields (and records) left alone because they had changed since,
         /// in a form a person can read: `weight (INV-1)`.
         var notUndone: [String] = []
+        /// Gift cards this change set moved that have moved again since (spent on another job,
+        /// restored by another reversal). Non-empty: NOTHING was undone (`giftCardsMoved`).
+        var refusedCards: [String] = []
+    }
+
+    /// The collection gift cards live in.
+    nonisolated static let undoGiftCardsCollection = "giftCards"
+
+    /// The gift cards in `snapshot` that are no longer as the action left them: their balance is not
+    /// the one it wrote, an entry it added to `redeemedOrders` is gone, or one it took out is back.
+    ///
+    /// A card and the job it paid are ONE unit to an undo (#3244 review, HIGH). Field by field, a
+    /// void undone after its card was spent elsewhere (0 -> 100 by the restore, then 60 spent on
+    /// another job: 40) put the job's 100 discount back and trimmed the restore entry, but left the
+    /// 40, since the balance had been written since: a 100 card that had paid 160 and still held
+    /// 40, and voiding the job again gave another 100. Put back by the delta instead it read -60.
+    /// So when any card has moved, the whole undo is refused and nothing is written. A redo is the
+    /// same check the other way round.
+    nonisolated static func giftCardsMoved(_ snapshot: [ChangedRecord], in root: [String: JSONValue]) -> [String] {
+        let cards = rows(root, undoGiftCardsCollection)
+        func list(_ v: JSONValue?) -> [JSONValue] { if case .array(let l)? = v { return l }; return [] }
+        var moved: [String] = []
+        for change in snapshot where change.collection == undoGiftCardsCollection && change.kind == .edited {
+            guard let now = change.now else { moved.append(change.id); continue }
+            guard let row = cards.first(where: { recordId($0) == change.id }),
+                  case .object(let current) = row else { moved.append(change.id); continue }
+            let sameBalance: Bool = {
+                guard let a = number(current["balance"]), let b = number(now["balance"]) else {
+                    return current["balance"] == now["balance"]
+                }
+                return abs(a - b) < 0.0005
+            }()
+            let was = list(change.was["redeemedOrders"]), wrote = list(now["redeemedOrders"])
+            let present = list(current["redeemedOrders"])
+            let addedStands = removing(subtracting(was, from: wrote), from: present) != nil
+            let removedStaysOut = subtracting(wrote, from: was).allSatisfy { v in
+                present.filter { $0 == v }.count <= wrote.filter { $0 == v }.count
+            }
+            if !(sameBalance && addedStands && removedStaysOut) { moved.append(change.id) }
+        }
+        return moved
     }
 
     /// Fill in what the action wrote, from the book as the write left it.
@@ -218,6 +259,9 @@ extension Shop {
     nonisolated static func undoing(_ snapshot: [ChangedRecord],
                         in root: inout [String: JSONValue]) -> UndoOutcome {
         var outcome = UndoOutcome()
+        // A gift card moved since: the job and its cards stand or fall together, so nothing goes back.
+        let movedCards = giftCardsMoved(snapshot, in: root)
+        guard movedCards.isEmpty else { outcome.refusedCards = movedCards; return outcome }
         // Collections in the order the action first touched them, so a redo
         // lists its records the same way.
         var order: [String] = []

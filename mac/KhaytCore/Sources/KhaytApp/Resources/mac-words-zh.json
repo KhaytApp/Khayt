@@ -4675,6 +4675,7 @@
  "mac.cloud_own_server_note": "仅适用于自行运行 Khayt Cloud 的店铺。保持关闭即使用 cloud.khaytapp.com。",
  "mac.pay_job_changed": "此订单的付款已在其他设备上更改。金额现在显示当前持有的数额；请核对后再次保存。",
  "mac.cam_open_live": "点击以放大观看",
+ "mac.undo_gift_moved": "未撤销：此后这张礼品卡已被使用或已退回款项。现在撤销会把卡上的钱算两次。",
  "mac.cloud_not_official": "{host} 不是 Khayt Cloud。您的电子邮件和密码将发送到那里。",
  "mac.cdel_data_head": "你的店铺数据",
  "mac.cdel_export_note": "下载 Khayt Cloud 为你的店铺保存的内容：你的账户、团队、邀请、设备、套餐收据、你销售的产品及其销售记录、已发布的项目和已连接的应用。这是一个未加密的普通 JSON 文件，其中包含买家的电子邮箱，请妥善保管。你的账本不在其中，因为它经过端到端加密，只保存在你的设备上。",

@@ -4675,6 +4675,7 @@
  "mac.cloud_own_server_note": "Nur für eine Werkstatt mit eigener Khayt Cloud. Lass es aus, um cloud.khaytapp.com zu verwenden.",
  "mac.pay_job_changed": "Die Zahlung dieses Auftrags wurde auf einem anderen Gerät geändert. Der Betrag zeigt jetzt, was gehalten wird; prüfen Sie ihn und speichern Sie erneut.",
  "mac.cam_open_live": "Klicken, um es größer anzusehen",
+ "mac.undo_gift_moved": "Nicht rückgängig gemacht: Ein Gutschein darauf wurde seitdem verwendet oder hat Geld zurückbekommen. Jetzt rückgängig gemacht, würde das Guthaben doppelt gezählt.",
  "mac.cloud_not_official": "{host} ist nicht Khayt Cloud. Deine E-Mail und dein Passwort werden dorthin gesendet.",
  "mac.cdel_data_head": "Daten Ihrer Werkstatt",
  "mac.cdel_export_note": "Laden Sie herunter, was Khayt Cloud für Ihre Werkstatt speichert: Ihr Konto, Team, Einladungen, Geräte, Tarifbelege, die Produkte, die Sie verkaufen, und deren Verkäufe, veröffentlichte Artikel und verbundene Apps. Es ist eine einfache, unverschlüsselte JSON-Datei. Bewahren Sie sie sicher auf: Sie enthält die E-Mail-Adressen Ihrer Käufer. Ihr Buch ist nicht enthalten, denn es ist Ende-zu-Ende-verschlüsselt und bleibt auf Ihren Geräten.",

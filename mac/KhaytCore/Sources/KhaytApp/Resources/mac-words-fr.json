@@ -4675,6 +4675,7 @@
  "mac.cloud_own_server_note": "Seulement pour un atelier qui a sa propre Khayt Cloud. Laissez-le fermé pour utiliser cloud.khaytapp.com.",
  "mac.pay_job_changed": "Le paiement de ce travail a changé sur un autre appareil. Le montant indique maintenant ce qui est détenu ; vérifiez-le et enregistrez à nouveau.",
  "mac.cam_open_live": "Cliquez pour le voir en plus grand",
+ "mac.undo_gift_moved": "Non annulé : une carte cadeau liée a été utilisée ou recréditée depuis. L'annuler maintenant compterait deux fois l'argent de la carte.",
  "mac.cloud_not_official": "{host} n’est pas Khayt Cloud. Votre e-mail et votre mot de passe y seront envoyés.",
  "mac.cdel_data_head": "Les données de votre atelier",
  "mac.cdel_export_note": "Téléchargez ce que Khayt Cloud conserve pour votre atelier : votre compte, l'équipe, les invitations, les appareils, les reçus d'abonnement, les produits que vous vendez et leurs ventes, les articles publiés et les apps connectées. C'est un simple fichier JSON non chiffré : gardez-le en lieu sûr, il contient les adresses e-mail de vos acheteurs. Votre registre n'y est pas, car il est chiffré de bout en bout et reste sur vos appareils.",
