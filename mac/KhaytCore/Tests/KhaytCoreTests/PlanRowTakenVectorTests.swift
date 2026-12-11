@@ -43,12 +43,40 @@ struct PlanRowTakenVectorTests {
     /// a plain decimal string is a stamp, capped at the row's own figure.
     @Test func rowTakenMatchesLibOverOddStamps() {
         let rows = V.arr(Self.root["rowTaken"]).map { V.obj($0) }
-        #expect(rows.count == 21)
+        #expect(rows.count == 29)
         for v in rows {
             let row = V.obj(v["row"])
             let got = (R.rowTaken(row) * 1000).rounded() / 1000
             #expect(.number(got) == v["out"], "rowTaken(\(row))")
         }
+    }
+
+    /// `hasBase` (#3245): only a finite `instalmentBase` number at or above 0.
+    @Test func hasBaseMatchesLib() {
+        let bases = V.arr(Self.root["hasBase"]).map { V.obj($0) }
+        #expect(bases.count == 8)
+        for v in bases {
+            let order = V.obj(v["order"])
+            #expect(.bool(R.hasBase(order)) == v["out"], "hasBase(\(order))")
+        }
+    }
+
+    /// A negative base is no base on every path (#3245): allocate does not know
+    /// the money outside the plan, a row payment is refused, and apply re-bases it.
+    @Test func aNegativeBaseIsNoBaseEverywhere() {
+        let paid: JSONValue = .object(["id": .string("A"), "amount": .number(400), "paid": .bool(true)])
+        let open: JSONValue = .object(["id": .string("B"), "amount": .number(600), "paid": .bool(false)])
+        let order: [String: JSONValue] = ["id": .string("o1"), "price": .number(1000), "paidAmount": .number(700),
+                                          "instalments": .array([paid, open]), "instalmentBase": .number(-1)]
+        #expect(R.allocate(order, places: 2).known == false)
+        if case .refused(let why) = R.rowPayment(order, rowId: .string("B"), owedNow: 300, places: 2) {
+            #expect(why == "no_base")
+        } else { Issue.record("a negative base took a row payment") }
+        var applied = order
+        _ = R.apply(&applied, rows: [paid, open], owedNow: 600, places: 2)
+        #expect(applied["instalmentBase"] == .number(300), "re-based: paid less what the paid rows hold")
+        #expect(R.rowTaken(["amount": .string("1e400"), "taken": .number(10)]) == 0, "an overflowing figure is 0")
+        #expect(R.rowTaken(["amount": .number(-5), "taken": .number(10)]) == 0)
     }
 
     @Test func theEdgesTheDesktopNamed() {

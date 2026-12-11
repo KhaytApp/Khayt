@@ -244,7 +244,7 @@ extension BookWriter {
 
     /// The draft is the stored plan: the same rows, each as stored, and the plan has its base.
     static func draftIsStored(_ rows: [PlanRow], _ before: [String: JSONValue]) -> Bool {
-        guard case .number? = before["instalmentBase"] else { return false }
+        guard PaymentPlanRules.hasBase(before) else { return false }
         return rows.map(\.json) == PaymentPlanRules.rows(before)
     }
 
@@ -264,7 +264,7 @@ extension BookWriter {
         func num(_ k: String) -> Double { if case .number(let n)? = c.before[k] { return n }; return 0 }
         func text(_ k: String) -> String? { if case .string(let s)? = c.before[k], !s.isEmpty { return s }; return nil }
         let job = [text("orderNumber") ?? orderId, text("project") ?? text("name")].compactMap { $0 }.joined(separator: " · ")
-        let base: Bool = { if case .number? = c.before["instalmentBase"] { return true }; return false }()
+        let base = PaymentPlanRules.hasBase(c.before)
         // By each row's place in the draft, not its stored id: a row with no id of its own is chased
         // (and shown late) too (#3230 review).
         let drafts = rows.map(\.json)

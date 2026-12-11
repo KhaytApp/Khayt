@@ -10,18 +10,24 @@ final class PlanNoBaseFigureTests: XCTestCase {
     func testARowCollectedShortCountsWhatItTook() {
         let rows = [row(["id": .string("A"), "amount": .number(500), "paid": .bool(true), "taken": .number(300)], at: 0),
                     row(["id": .string("B"), "amount": .number(500), "paid": .bool(false)], at: 1)]
-        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 800, rows: rows, places: 2), 500)
+        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 800, rows: rows), 500)
     }
 
     func testAnOddStampReadsTheAmountAndABigOneIsCapped() {
         let rows = [row(["id": .string("A"), "amount": .number(500), "paid": .bool(true), "taken": .string(" ")], at: 0),
                     row(["id": .string("B"), "amount": .number(200), "paid": .bool(true), "taken": .number(900)], at: 1)]
-        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 1000, rows: rows, places: 2), 300)
+        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 1000, rows: rows), 300)
     }
 
-    func testNeverBelowZeroAndAtTheJobsPlaces() {
+    func testNeverBelowZeroAndAtAThousandth() {
         let rows = [row(["id": .string("A"), "amount": .number(1.2345), "paid": .bool(true)], at: 0)]
-        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 1, rows: rows, places: 3), 0)
-        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 2, rows: rows, places: 3), 0.766)
+        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 1, rows: rows), 0)
+        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 2, rows: rows), 0.766)
+    }
+
+    /// #3245: asked at applyPlan's precision, not the job's places (300.01 asked, 300.005 saved).
+    func testAskedAsApplyPlanSavesIt() {
+        let rows = [row(["id": .string("A"), "amount": .number(400), "paid": .bool(true)], at: 0)]
+        XCTAssertEqual(PaymentPlanSheet.noBaseFigure(paidAmount: 700.005, rows: rows), 300.005)
     }
 }

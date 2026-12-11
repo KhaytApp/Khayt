@@ -160,8 +160,23 @@ public enum PaymentPlanRules {
     /// Every sum of what the rows received reads this, never `amount`.
     /// A stamp is never more than the row's own figure: one above it is capped.
     public static func rowTaken(_ r: Record) -> Double {
-        let amount = num(r["amount"])
-        return hasTaken(r) ? min(JSSemantics.number(r["taken"]), max(0, amount)) : amount
+        let amount = rowFigure(r)
+        return hasTaken(r) ? min(JSSemantics.number(r["taken"]), amount) : amount
+    }
+
+    /// `rowFigure`: a row's amount as `rowTaken` reads it, only a finite figure above nothing, else 0
+    /// (#3245): a negative read negative, and a text that overflows (`"1e400"`) read infinity.
+    static func rowFigure(_ r: Record) -> Double {
+        let n = JSSemantics.number(r["amount"])
+        return n.isFinite && n > 0 ? n : 0
+    }
+
+    /// `hasBase`: the plan has its starting point, a finite `instalmentBase` NUMBER at or above 0
+    /// (#3245). A negative (or a text) is no base: allocate, apply (re-bases it) and the row payment
+    /// read it alike.
+    public static func hasBase(_ order: Record) -> Bool {
+        if case .number(let b)? = order["instalmentBase"] { return b.isFinite && b >= 0 }
+        return false
     }
 
     /// What `recordRowPayment` stamps as `taken`: its payment plus the money
@@ -199,7 +214,7 @@ public enum PaymentPlanRules {
         let rs = rows(order).map(obj)
         var known = false
         var base = 0.0
-        if case .number(let b)? = order["instalmentBase"], b >= 0 { known = true; base = b }
+        if hasBase(order) { known = true; base = num(order["instalmentBase"]) }
         let paidRows = milli(rs.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) })
         var unallocated = known ? milli(num(order["paidAmount"]) - base - paidRows) : 0
         var reopened = Set<Int>()
@@ -298,9 +313,7 @@ public enum PaymentPlanRules {
             order.removeValue(forKey: "instalments")
             order.removeValue(forKey: "instalmentBase")
         } else {
-            var hasBase = false
-            if case .number? = order["instalmentBase"] { hasBase = true }
-            if old.isEmpty || !hasBase {
+            if old.isEmpty || !hasBase(order) {
                 let paidRows = next.filter { truthy($0["paid"]) }.reduce(0) { $0 + rowTaken($1) }
                 order["instalmentBase"] = .number(milli(max(0, num(order["paidAmount"]) - paidRows)))
             }
@@ -390,7 +403,7 @@ public enum PaymentPlanRules {
         if truthy(r["paid"]), al?.state != "open" { return .refused("already_paid") }
         let amount = roundAt(num(r["amount"]), places)
         if !(amount > 0) { return .refused("bad_amount") }
-        guard case .number? = order["instalmentBase"] else { return .refused("no_base") }
+        guard hasBase(order) else { return .refused("no_base") }
         if al?.state == "covered" { return .refused("use_recorded") }
         let pay = roundAt(min(roundAt(amount - (al?.part ?? 0), places), owed), places)
         if !(pay >= 2 * half) { return .refused("over_billed") }   // at least one smallest unit

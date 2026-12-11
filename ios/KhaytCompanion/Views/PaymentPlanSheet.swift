@@ -229,19 +229,21 @@ struct PaymentPlanSheet: View {
 
     /// The starting point the save will set (`applyPlan`): what is paid, less
     /// what each paid row holds (`rowTaken`), as the desktop names it, so the
-    /// figure asked is the one saved (#3242: a row collected short holds less).
+    /// figure asked is the one saved (#3242: a row collected short holds less),
+    /// at applyPlan's own precision, a thousandth (#3245: at the job's places
+    /// 700.005 less 400 asked 300.01 and saved 300.005).
     private var baseQuestion: String {
-        let base = Self.noBaseFigure(paidAmount: sheet?.paidAmount ?? 0, rows: rows, places: sheet?.places ?? 2)
+        let base = Self.noBaseFigure(paidAmount: sheet?.paidAmount ?? 0, rows: rows)
         return Self.fill("ppd.no_base_q", ["amount": money(base)])
     }
 
     /// The desktop dialog's `noBaseFigure`.
-    static func noBaseFigure(paidAmount: Double, rows: [PlanRow], places: Int) -> Double {
+    static func noBaseFigure(paidAmount: Double, rows: [PlanRow]) -> Double {
         let paidRows = rows.filter(\.paid).reduce(0.0) { sum, row in
             guard case .object(let o) = row.json else { return sum }
             return sum + PaymentPlanRules.rowTaken(o)
         }
-        return PaymentPlanRules.roundAt(max(0, paidAmount - paidRows), places)
+        return PaymentPlanRules.roundAt(max(0, paidAmount - paidRows), 3)
     }
 
     private func money(_ n: Double) -> String { Money.text(n, sheet?.currency) }
