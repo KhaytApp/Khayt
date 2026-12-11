@@ -1599,9 +1599,13 @@ final class KhaytAPIClient: ObservableObject {
             if try next == local || book.swap(from: local, to: next) { swapped = true }
         }
         guard swapped else { throw CompanionBook.Failure.busy }
-        guard !keys.isEmpty else { return }
         let sent = measured
-        measured = ImportHold.overlay(measured, from: baseline, keys: keys)
+        // EVERY refused key goes back to the baseline in `measured`, the row
+        // edited again too (#3248 review LOW-1): the Mac holds none of what was
+        // sent, so the baseline marked after must not hold the refused copy,
+        // or the new edit would be diffed against a row the Mac never took.
+        measured = ImportHold.overlay(measured, from: baseline, keys: Set(refused.keys))
+        guard !keys.isEmpty else { return }
         var revs = try book.baseRevs()
         for key in keys { revs[key] = nil }
         try book.writeBaseRevs(revs)

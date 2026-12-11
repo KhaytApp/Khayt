@@ -533,7 +533,16 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var signKey: Data?
     /// Routes ("METHOD /path") whose answers go unsigned anyway (forged on the way).
     nonisolated(unsafe) static var unsigned: Set<String> = []
-    static func reset() { asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false; signKey = nil; unsigned = [] }
+    /// Routes whose answers carry a reply MAC under the WRONG key (forged, not just stripped).
+    nonisolated(unsafe) static var wrongMac: Set<String> = []
+    /// Routes answered once with the Mac's signed `device-clock` 401 before their real answer.
+    nonisolated(unsafe) static var clockFirst: Set<String> = []
+    /// The nonce each request was signed with, in order.
+    nonisolated(unsafe) static var nonces: [(name: String, nonce: String)] = []
+    static func reset() {
+        asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false; signKey = nil; unsigned = []
+        wrongMac = []; clockFirst = []; nonces = []
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -556,8 +565,13 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
             return
         }
+        if let nonce = request.value(forHTTPHeaderField: "x-khayt-nonce") { Self.nonces.append(("\(method) \(path)", nonce)) }
         var status = 404, body = #"{"error":"Not found"}"#
-        if let answer = Self.respond["\(method) \(path)"] { (status, body) = answer(fields) }
+        if Self.clockFirst.remove("\(method) \(path)") != nil {
+            status = 401
+            body = #"{"error":"clock","reason":"device-clock","now":\#(Int(Date().timeIntervalSince1970))}"#
+        }
+        else if let answer = Self.respond["\(method) \(path)"] { (status, body) = answer(fields) }
         else if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
         else { switch (method, path) {
         case ("POST", "/api/store/deltas"):
@@ -574,7 +588,8 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
            let nonce = request.value(forHTTPHeaderField: "x-khayt-nonce") {
             headerFields["x-khayt-reply-mac"] = Data(HMAC<SHA256>.authenticationCode(
                 for: DeviceKey.replyText(nonce: nonce, status: status, body: Data(body.utf8)),
-                using: SymmetricKey(data: key))).base64EncodedString()
+                using: SymmetricKey(data: Self.wrongMac.contains("\(method) \(path)")
+                                    ? Data(repeating: 9, count: 32) : key))).base64EncodedString()
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: headerFields)!

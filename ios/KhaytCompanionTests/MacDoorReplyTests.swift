@@ -383,6 +383,96 @@ final class MacDoorReplyTests: XCTestCase {
         XCTAssertEqual(api.askedSignsDeltas, Self.identity)
     }
 
+    // MARK: - #3248 review
+
+    /// LOW-1: a refused row edited again while the send was out stays pending
+    /// as the new edit, and the baseline marked after never holds the refused
+    /// copy (the Mac took none of it).
+    func testARefusedRowEditedMeanwhileNeverReachesTheBaseline() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        try waste("W-2", notes: "the refused one")
+        let book = self.book!
+        RoleMac.respond["POST /api/store/deltas"] = { _ in
+            // The shop edits the row while the answer is on its way.
+            try? book.updateRecord(collection: "wasteLog", id: "W-2") { $0["notes"] = .string("edited meanwhile") }
+            return (200, #"{"applied":0,"skipped":1,"removed":0,"dropped":0,"ledgerRefused":[{"collection":"wasteLog","id":"W-2","reason":"kind_mismatch"}]}"#)
+        }
+        _ = try? await api.sendPendingChanges()
+        XCTAssertNil(ImportHold.row(book.baseline() ?? [:], "wasteLog/W-2"),
+                     "the refused copy is not what the Mac holds")
+        XCTAssertEqual(try wasteIds(), ["W-2"], "the new edit is kept")
+        XCTAssertGreaterThan(api.pendingCount, 0, "and still to go, judged again")
+        XCTAssertTrue(api.notSaved.isEmpty, "a new edit, not said as refused")
+    }
+
+    /// LOW-4a: a verified devices/self notes signs-deltas only under the
+    /// identity of the credential that verified, while it is still the pinned Mac.
+    func testAVerifiedAnswerForAnotherMacNotesNothing() async throws {
+        let api = owner(keyed: true)
+        let s = settings!
+        RoleMac.respond["GET /api/devices/self"] = { _ in
+            // The pinned Mac changes while the question is out.
+            DispatchQueue.main.sync { s.macIdentityKey = "another-mac" }
+            return (200, #"{"deviceId":"dev_doorsphone01","role":"owner","scopes":["book:write"],"can":["devices","signs-deltas"]}"#)
+        }
+        await api.refreshMacCan()
+        XCTAssertNil(UserDefaults.standard.string(forKey: KhaytAPIClient.signsDeltasKey),
+                     "another Mac inherited this one's word")
+        XCTAssertFalse(api.macSignsDeltas)
+    }
+
+    /// LOW-4b: every way out of a pairing forgets signs-deltas.
+    func testUnpairAndForgetForgetSignsDeltas() async throws {
+        for way in ["api.unpair", "settings.unpair", "forgetMac"] {
+            RoleMac.reset()
+            let api = owner(keyed: true)
+            signingMac()
+            await api.refreshMacCan()
+            XCTAssertTrue(api.macSignsDeltas, way)
+            switch way {
+            case "api.unpair": api.unpair()
+            case "settings.unpair": settings?.unpair()
+            default: settings?.forgetMac(keepShop: true)
+            }
+            XCTAssertNil(UserDefaults.standard.string(forKey: KhaytAPIClient.signsDeltasKey), way)
+        }
+    }
+
+    /// LOW-4c: a reply MAC that is there but WRONG is no better than none.
+    func testAWrongReplyMacFromASigningMacMarksNothingDelivered() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSignsDeltas)
+        RoleMac.wrongMac = ["POST /api/store/deltas"]
+        try waste("W-1")
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)
+        do { _ = try await api.sendPendingChanges(); XCTFail("a wrong MAC is not the Mac's") } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("sync.unreadable_reply"))
+        }
+        XCTAssertEqual(api.pendingCount, 1, "nothing marked delivered")
+    }
+
+    /// LOW-4d: after the Mac's signed device-clock, the retry is signed with a
+    /// fresh nonce, and its answer verifies only under that one.
+    func testADeviceClockRetryIsCheckedUnderTheSecondNonce() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSignsDeltas)
+        RoleMac.nonces = []
+        RoleMac.clockFirst = ["POST /api/store/deltas"]
+        try waste("W-1")
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)
+        let sent = try await api.sendPendingChanges()
+        XCTAssertEqual(sent, 1)
+        XCTAssertEqual(api.pendingCount, 0, "the retry's signed answer was believed")
+        let deltaNonces = RoleMac.nonces.filter { $0.name == "POST /api/store/deltas" }.map(\.nonce)
+        XCTAssertGreaterThanOrEqual(deltaNonces.count, 2, "the clock answer, then the retry")
+        XCTAssertNotEqual(deltaNonces[0], deltaNonces[1], "a fresh nonce for the retry")
+    }
+
     func testAnOversizeLedgerRowIsFoundBeforeItIsSent() {
         let big = String(repeating: "q", count: 1_024_100)
         let outbox = KhaytEngine.Outbox(deltas: [
