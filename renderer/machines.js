@@ -899,6 +899,20 @@ function notNowFoundCamera(id) {
   drawCamFound(id);
 }
 
+// USB printers (item 103, a preview, off by default): the screens are renderer/marlin-usb-ui.js. A printer
+// plugged in by USB keeps it in machine.usb, never printerApi, so nothing on the network side sees it.
+const usbOn = () => typeof settings !== 'undefined' && !!settings && settings.usbPrinters === true;
+let _usbUi = null;
+function usbUi() {
+  if (_usbUi || typeof KhaytMarlinUsbUi === 'undefined') return _usbUi;
+  _usbUi = KhaytMarlinUsbUi.init({
+    document, enabled: usbOn, t, machines: () => machines, hub: window.hubAPI,
+    serial: navigator.serial, confirmModal, appendStackedModal, toast,
+    localeTag: typeof localeTag === 'function' ? localeTag : undefined,
+  });
+  return _usbUi;
+}
+
 function renderMachines() {
   const list = $('#machinesList');
   if (!list) return;
@@ -1005,6 +1019,7 @@ function renderMachines() {
         <div data-machine-detail="${escapeHtml(m.id)}" style="flex-basis:100%;">${retired ? '' : machineLiveDetailHtml(m)}</div>
         ${retired ? '' : `<div class="mach-needs" data-machine-needs="${escapeHtml(m.id)}" hidden></div>`}
         ${(!retired && m.printerApi && m.printerApi.type === 'moonraker') ? `<div class="mheads" data-machine-heads="${escapeHtml(m.id)}"></div>` : ''}
+        ${(!retired && m.usb && usbOn()) ? `<div class="usb-slot" data-usb-card="${escapeHtml(m.id)}" style="flex-basis:100%;"></div>` : ''}
         ${nozzleHtml}
         ${specsHtml}
         ${(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m)) ? `
@@ -1030,7 +1045,8 @@ function renderMachines() {
     if (!m || !m.smartPlug || !m.smartPlug.type || m.smartPlug.type === 'none' || m.retiredAt) return;
     const st = _plugState[m.id];
     if (!st || Date.now() - (st.at || 0) > 60000) refreshPlug(m.id);
-  });
+  });  const usb = usbUi();
+  if (usb) usb.paintAll();
 }
 
 /**
@@ -1449,6 +1465,8 @@ function openMachineEditor(machineId = null) {
         </div>
         <div id="downtimeBlocksList"></div>
       </div>
+
+      ${typeof KhaytMarlinUsbUi !== 'undefined' ? KhaytMarlinUsbUi.formHtml(draft, t, usbOn()) : ''}
 
       <details style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);" class="pro-only">
         <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-dim); user-select:none; padding:2px 0;">${escapeHtml(t('mach.api_live'))}</summary>
@@ -1957,6 +1975,11 @@ function openMachineEditor(machineId = null) {
           accessCode:   secretInputSave(draft.printerApi?.accessCode, document.getElementById('machApiAccessCode')?.value),
           printerSlug:  document.getElementById('machApiSlug')?.value.trim() || '',
         };
+      }
+      // USB cable (item 103): ticked → { baudRate }; unticked → gone; preview off → kept as it was.
+      if (typeof KhaytMarlinUsbUi !== 'undefined') {
+        const usb = KhaytMarlinUsbUi.readForm(document, draft.usb, usbOn());
+        if (usb) draft.usb = usb; else delete draft.usb;
       }
       // Webcam block — normalized + clamped through the shared sanitizer.
       const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
