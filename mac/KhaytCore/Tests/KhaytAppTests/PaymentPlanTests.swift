@@ -36,40 +36,35 @@ struct PaymentPlanTests {
                  "paidAt": paid ? .string("2026-09-10") : .null])
     }
 
-    // MARK: - The plan itself
+    // MARK: - The plan itself (PaymentPlanRules.monthly, native; amounts are the vectors')
 
-    @Test("the offered plan splits what is owed, a month out then thirty days apart")
-    func planCoversWhatIsOwed() async throws {
-        let engine = try KhaytEngine()
-        let plan = try await engine.monthlyPlan(owed: 900, today: "2026-05-10")
-        #expect(plan.count == 3)
-        #expect(plan.map(\.amount) == [300, 300, 300])
+    // The AMOUNTS of a schedule are `payment-plan-vectors.json`'s
+    // (PaymentPlanRulesVectorTests), not restated here: the job-currency places
+    // fix lands in KhaytCore through those vectors. These hold what no rounding
+    // change may break.
+
+    @Test("the offered plan is three payments, a month out then thirty days apart")
+    func planDates() {
+        let plan = PaymentPlanRules.monthly(owed: 900, today: "2026-05-10", digits: 2)
         #expect(plan.map(\.dueDate) == ["2026-06-10", "2026-07-10", "2026-08-09"])
-        #expect(plan.allSatisfy { $0.paidAt == nil })
     }
 
     @Test("a plan made on the 31st does not skip February")
-    func monthLengthIsClamped() async throws {
-        // `new Date(2026, 1, 31)` is the 3rd of March, so the first payment
-        // used to land two months out. The clamp is the shared rule's; this
-        // asks for it through the binding the app actually calls.
-        let engine = try KhaytEngine()
-        #expect(try await engine.monthlyPlan(owed: 300, today: "2026-01-31")[0].dueDate == "2026-02-28")
-        #expect(try await engine.monthlyPlan(owed: 300, today: "2028-01-31")[0].dueDate == "2028-02-29")
-        #expect(try await engine.monthlyPlan(owed: 300, today: "2026-03-31")[0].dueDate == "2026-04-30")
+    func monthLengthIsClamped() {
+        #expect(PaymentPlanRules.monthly(owed: 300, today: "2026-01-31", digits: 2).first?.dueDate == "2026-02-28")
+        #expect(PaymentPlanRules.monthly(owed: 300, today: "2028-01-31", digits: 2).first?.dueDate == "2028-02-29")
+        #expect(PaymentPlanRules.monthly(owed: 300, today: "2026-03-31", digits: 2).first?.dueDate == "2026-04-30")
     }
 
-    @Test("an awkward split still adds up to what is owed, to the cent")
-    func planSumsExactly() async throws {
-        let engine = try KhaytEngine()
-        let plan = try await engine.monthlyPlan(owed: 1000.03, today: "2026-05-10")
-        #expect(plan.map(\.amount).reduce(0, +) == 1000.03)
+    @Test("an awkward split still adds up to what is owed")
+    func planSumsExactly() {
+        let plan = PaymentPlanRules.monthly(owed: 1000.03, today: "2026-05-10", digits: 2)
+        #expect(abs(plan.map(\.amount).reduce(0, +) - 1000.03) < 0.0005)
     }
 
     @Test("nothing owed is no plan, not a plan of zeroes")
-    func nothingOwedIsNoPlan() async throws {
-        let engine = try KhaytEngine()
-        #expect(try await engine.monthlyPlan(owed: 0, today: "2026-05-10").isEmpty)
+    func nothingOwedIsNoPlan() {
+        #expect(PaymentPlanRules.monthly(owed: 0, today: "2026-05-10", digits: 2).isEmpty)
     }
 
     // MARK: - What the plan is built ON
@@ -88,53 +83,12 @@ struct PaymentPlanTests {
     }
 
     // MARK: - Collecting a payment
-
-    @Test("collecting a row adds to the deposit rather than replacing it")
-    func collectingKeepsTheDeposit() async throws {
-        // The plan covers the BALANCE, so its rows are money on top of the
-        // deposit. Replacing paidAmount with the collected total erased a
-        // deposit with no ledger entry at all.
-        let engine = try KhaytEngine()
-        let rows = [Self.row("A", 666.67, due: "2026-10-01", paid: true),
-                    Self.row("B", 666.67, due: "2026-10-31"),
-                    Self.row("C", 666.66, due: "2026-11-30")]
-        let out = try await engine.collectionTotals(price: 3000, paidAmount: 1000,
-                                                    instalments: rows, instalmentBase: 1000)
-        #expect(out.paidAmount == 1666.67)
-        #expect(out.collected == 666.67)
-        #expect(out.paymentStatus == "partial")
-    }
-
-    @Test("cash taken at the counter since the plan was made is never destroyed")
-    func counterCashSurvives() async throws {
-        let engine = try KhaytEngine()
-        let rows = [Self.row("A", 500, due: "2026-10-01", paid: true)]
-        let out = try await engine.collectionTotals(price: 3000, paidAmount: 2500,
-                                                    instalments: rows, instalmentBase: 1000)
-        #expect(out.paidAmount == 2500, "base + collected is 1500 — writing that back loses 1000")
-    }
-
-    @Test("a plan that does not cover the price cannot report the job settled")
-    func settlesAgainstThePrice() async throws {
-        // Instalment amounts are freely editable, and `paymentStatus` is what
-        // the payment webhooks carry.
-        let engine = try KhaytEngine()
-        let rows = [Self.row("A", 100, due: "2026-10-01", paid: true),
-                    Self.row("B", 100, due: "2026-10-31", paid: true)]
-        let out = try await engine.collectionTotals(price: 2000, paidAmount: 0,
-                                                    instalments: rows, instalmentBase: nil)
-        #expect(out.paymentStatus == "partial")
-    }
-
-    @Test("a hand-built plan with no base keeps the older rule")
-    func handBuiltPlansKeepTheOldRule() async throws {
-        let engine = try KhaytEngine()
-        let rows = [Self.row("A", 2000, due: "2026-10-01", paid: true)]
-        let out = try await engine.collectionTotals(price: 2000, paidAmount: 500,
-                                                    instalments: rows, instalmentBase: nil)
-        #expect(out.paidAmount == 2000)
-        #expect(out.paymentStatus == "paid")
-    }
+    //
+    // A row is paid only by Record payment (`recordRowPayment`) or stamped by
+    // `coverRow`; the old collect (tick a row, `collectionTotals` rewrites the
+    // cash) is gone. Its cases are the shared vectors now:
+    // PaymentPlanS1Tests (plan-chase + payment-plan-apply, through this app's
+    // own write) and PaymentPlanRulesVectorTests.
 
     // MARK: - Reading a plan off the book
 
@@ -203,5 +157,54 @@ struct PaymentPlanTests {
         let window = try String(contentsOf: sources.appending(path: "ShopWindow.swift"), encoding: .utf8)
         #expect(menus.contains("shop.planFor = one"), "no menu item opens the plan sheet")
         #expect(window.contains("PaymentPlanSheet(shop: shop, job:"), "the sheet is never presented")
+    }
+
+    @Test("an amount typed and clicked straight to Save reaches the draft: the box is text, read every keystroke")
+    func typedAmountReachesTheDraft() throws {
+        #expect(PaymentPlanSheet.amount(typed: "373.33") == 373.33)
+        #expect(PaymentPlanSheet.amount(typed: "٣٧٣٫٣٣") == 373.33, "Arabic digits and decimal point")
+        #expect(PaymentPlanSheet.amount(typed: "1,250.5") == 1250.5)
+        #expect(PaymentPlanSheet.amount(typed: "5o") == 0, "unreadable is 0, which the rule refuses as bad_amount")
+        #expect(PaymentPlanSheet.figure(10.345, digits: 3) == "10.345")
+        #expect(PaymentPlanSheet.figure(373.3, digits: 2) == "373.3")
+        let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/KhaytApp/PaymentPlanSheet.swift"), encoding: .utf8)
+        #expect(!sheet.contains("TextField(\"\", value: $rows"), "a value-bound box commits only on Return or Tab")
+        #expect(sheet.contains("rows[i].amount = Self.amount(typed: text)"), "the draft follows every keystroke")
+    }
+
+    @Test("Trim forgets what was typed: the box shows the trimmed figure Save will store")
+    func trimForgetsTyped() {
+        // Owed 1000; 1200 typed into row C; Trim.
+        let before: [String: JSONValue] = ["id": .string("T"), "price": .number(1000), "paidAmount": .number(0),
+                                           "instalmentBase": .number(0)]
+        let c = PlanContext(before: before, owedNow: 1000, currency: "SAR")
+        var rows = [PlanDraftRow(id: "C", amount: 1200, dueDate: "2027-01-01")]
+        var typed = ["C": "1200"]
+        PaymentPlanSheet.trim(&rows, typed: &typed, c)
+        #expect(rows.count == 1 && rows[0].amount == 1000)
+        #expect(typed.isEmpty)
+        #expect(PaymentPlanSheet.boxText(rows[0], typed: typed, digits: 2) == "1000", "the box must read what Save stores")
+        let sheet = try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/KhaytApp/PaymentPlanSheet.swift"), encoding: .utf8)
+        #expect(sheet?.contains("Button(shop.words.callIt(\"ppd.trim\")) { Self.trim(&rows, typed: &typed, c) }") == true,
+                "the Trim button must run the helper this test proves")
+    }
+
+    @Test("the sheet writes only through the S1 rule, and the plan has no JavaScript left")
+    func sheetIsOnS1() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources")
+        let sheet = try String(contentsOf: sources.appending(path: "KhaytApp/PaymentPlanSheet.swift"), encoding: .utf8)
+        for call in ["shop.savePlan(", "shop.recordPlanRow(", "shop.coverPlanRow("] {
+            #expect(sheet.contains(call), "the sheet never calls \(call)")
+        }
+        for gone in ["shop.collect(", "shop.makePlan(", "shop.dropPlan("] {
+            #expect(!sheet.contains(gone), "\(gone) ticks a row with no payment behind it")
+        }
+        let engine = try String(contentsOf: sources.appending(path: "KhaytCore/KhaytEngine.swift"), encoding: .utf8)
+        #expect(!engine.contains("\"KhaytPaymentPlan\""), "a payment-plan crossing came back")
+        #expect(!engine.contains("KhaytPaymentPlan.collectionTotals"))
     }
 }

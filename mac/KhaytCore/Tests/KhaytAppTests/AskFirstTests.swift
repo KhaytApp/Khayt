@@ -32,7 +32,7 @@ struct AskFirstTests {
 
     /// The `Shop` methods that take something away from the book.
     static let removing = try! Regex(
-        #"shop\.(delete[A-Za-z]*|clearPayment|dropPlan|removeCommunication|unlinkFolder|clearLogo|disbandKit)\(|shop\.recordStockCount\(nil"#)
+        #"shop\.(delete[A-Za-z]*|clearPayment|removeCommunication|unlinkFolder|clearLogo|disbandKit)\(|shop\.recordStockCount\(nil"#)
 
     /// How far above a call its confirmation may open. The longest today is
     /// the product delete in `Catalogue`, whose dialog has a guard and a
@@ -74,7 +74,6 @@ struct AskFirstTests {
             ("SpoolSheet.swift", "shop.deleteSpool("),
             ("ConsumableSheet.swift", "shop.deleteConsumable("),
             ("PaymentSheet.swift", "shop.clearPayment("),
-            ("PaymentPlanSheet.swift", "shop.dropPlan("),
             ("SupplierSheet.swift", "shop.deleteSupplier("),
             ("TemplateSheet.swift", "shop.deleteTemplate("),
             ("CustomersTable.swift", "shop.removeCommunication("),
@@ -92,7 +91,9 @@ struct AskFirstTests {
     @Test("a button that asks first ends in an ellipsis")
     func ellipsis() {
         for file in ["Spending.swift", "SpoolSheet.swift", "ConsumableSheet.swift",
-                     "TemplateSheet.swift", "PaymentSheet.swift", "PaymentPlanSheet.swift"] {
+                     "TemplateSheet.swift", "PaymentSheet.swift"] {
+            // PaymentPlanSheet's Remove takes a row out of the DRAFT (S1): nothing is
+            // written until Save, so it asks nothing and carries no ellipsis.
             #expect(Self.source(file).contains("+ \"\\u{2026}\", role: .destructive"),
                     "\(file)")
         }

@@ -38,11 +38,23 @@
    * its starting point (instalmentBase).
    */
   function draftIsStored(order, rows) {
-    // A base that is not a finite, non-negative number is no base (a NaN or a negative passes typeof).
-    if (!order || !(Number.isFinite(order.instalmentBase) && order.instalmentBase >= 0)) return false;
+    // A base that is not a finite, non-negative number is no base (lib hasBase, as applyPlan reads it).
+    if (!PP().hasBase(order)) return false;
     const stored = (order.instalments || []).filter(Boolean);
     if (stored.length !== rows.length) return false;
     return stored.every((r, i) => JSON.stringify(r) === JSON.stringify(rows[i]));
+  }
+
+  /**
+   * The starting point a plan with none is about to get, shown to the shop before saving: what is paid
+   * less what each paid row holds (rowTaken), as applyPlan sets it, so the figure asked is the one saved
+   * (#3236 review LOW: it read the row amounts, and a row collected short holds less). At applyPlan's
+   * own precision, a thousandth (#3242 review LOW: at the job's places, 700.005 less 400 asked 300.01 and
+   * saved 300.005); the question shows it formatted as every amount is.
+   */
+  function noBaseFigure(order, rows) {
+    const paidRows = (rows || []).filter((x) => x && x.paid).reduce((s, x) => s + PP().rowTaken(x), 0);
+    return PP().roundAt(Math.max(0, (+(order && order.paidAmount) || 0) - paidRows), 3);
   }
 
   /**
@@ -55,16 +67,6 @@
    * the same rule (Dev Hub, Dec 10).
    * kind: 'record' (payment { method, paidAt }) or 'cover'. Returns the lib's answer.
    */
-  /**
-   * The starting point a plan with none is about to get, shown to the shop before saving: what is paid
-   * less what each paid row holds (rowTaken), as applyPlan sets it, so the figure asked is the one saved
-   * (#3236 review LOW: it read the row amounts, and a row collected short holds less).
-   */
-  function noBaseFigure(order, rows, places) {
-    const paidRows = (rows || []).filter((x) => x && x.paid).reduce((s, x) => s + PP().rowTaken(x), 0);
-    return PP().roundAt(Math.max(0, (+order.paidAmount || 0) - paidRows), places);
-  }
-
   function collectRow(order, rows, rowId, kind, payment, ctx) {
     const PPx = PP();
     if (!draftIsStored(order, rows)) {
@@ -161,8 +163,8 @@
      * true to go on.
      */
     async function baseReady() {
-      if (typeof order.instalmentBase === 'number') return true;
-      const base = noBaseFigure(order, rows, places);
+      if (PP().hasBase(order)) return true;
+      const base = noBaseFigure(order, rows);
       return confirmModal(t('ppd.no_base_q', { amount: fmt(base) }), { okText: t('ppd.no_base_ok') });
     }
 

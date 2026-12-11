@@ -91,7 +91,7 @@ struct RuleSettingsGuardTests {
         "aiReplyRequest", "aiSendsCustomerData", "aiSpend", "aiTakesImages", "alertEnable",
         "alertNoticeNames", "alertRoutes", "applyPrinterModel", "baseCurrency", "bnplCheckoutArgs",
         "breakEven", "buildReport", "carriersToShipWith", "cashDue", "changeCustomer",
-        "clientNames", "clientRetention", "clientSources", "clientValue", "collectionTotals",
+        "clientNames", "clientRetention", "clientSources", "clientValue",
         "costPart", "costTrends", "csvPlan", "customerAltName", "customerMix", "customerName",
         "customerRecords", "customerRecordsState", "digestDue", "digestEmail", "digestSent",
         "documentNumber", "editJob", "editMachine", "editOrderDetails", "editSpool",

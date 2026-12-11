@@ -910,6 +910,7 @@ final class Words {
                               "ar": "تغيّر بعض هذا منذ ذلك الحين — لم يُتراجع عنه: {fields}"],
         "mac.pay_job_changed": ["en": "This job's payment changed on another device. The amount now shows what is held; check it and save again.", "ar": "تغيّر دفع هذا الطلب على جهاز آخر. يعرض المبلغ الآن ما هو محتفَظ به؛ راجعه واحفظ مرة أخرى."],
         "mac.cam_open_live": ["en": "Click to watch it larger", "ar": "انقر لتشاهدها بحجم أكبر"],
+        "mac.ids_skipped": ["en": "{n} records from another device were skipped: their ids can't be used safely.", "ar": "تُخُطّيت {n} من السجلات القادمة من جهاز آخر: لا يمكن استخدام معرّفاتها بأمان."],
         "mac.record_gone":   ["en": "Not saved: this was deleted on another device while you were editing it.",
                               "ar": "لم يُحفظ: حُذف هذا من جهاز آخر أثناء تعديلك له."],
         "mac.move_sample":   ["en": "The sample shop cannot be changed.",

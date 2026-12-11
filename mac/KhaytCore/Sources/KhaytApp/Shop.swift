@@ -3459,6 +3459,14 @@ final class Shop {
     /// or this Mac's role can never carry it up. Said once, then the ordinary
     /// sync rule applies to the restored records again.
     var restoreHoldNote: String?
+    /// Stock records (or any record with an unsafe id) another device sent that the doors left out
+    /// (Mac audit M3): said once per record, remembered across launches (`Shop+LedgerDoor`).
+    var ledgerSkippedNote: String?
+    /// Where the refusals already said are remembered (`Shop+LedgerDoor`); a test passes its own.
+    @ObservationIgnored var ledgerSkippedDefaults: UserDefaults = .standard
+    /// How many recorded payments have had what they owe outward sent (`afterPayment`):
+    /// a plan row's payment is announced exactly once (#3234 review).
+    @ObservationIgnored var paymentsAnnounced = 0
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []

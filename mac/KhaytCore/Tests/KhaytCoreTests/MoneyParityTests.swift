@@ -132,10 +132,6 @@ struct MoneyParityTests {
             Issue.record("computeTax no longer returns an object")
         }
 
-        let schedule = try await engine.buildSchedule(total: 2000, installments: 3,
-                                                      firstDueDate: "2026-09-03", intervalDays: 30)
-        #expect(schedule.map(\.amount) == [666.67, 666.67, 666.66])
-
         let shares = try await engine.splitMoney(price: 3000, paid: 1000, credited: 0, costs: [60, 40])
         #expect(shares.map(\.paidAmount) == [600, 400], "the deposit did not travel with the price")
         #expect(shares.map(\.price).reduce(0, +) == 3000)
