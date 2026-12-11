@@ -138,3 +138,66 @@ test('connect help: the address goes into the sentence as typed, escaped once', 
   assert.equal(d.querySelector('.cc-p').textContent, 'reach ⁦1.2.3.4:3219' + H + '⁩');
   assert.equal(d.querySelector('b'), null);
 });
+
+// ── Connected apps ────────────────────────────────────────────────────────────────────────────
+function connectedApps() {
+  const dom = new JSDOM('<div id="r"></div>');
+  global.window = dom.window; global.document = dom.window.document;
+  global.t = (k, v) => (k === 'ca.via_printer' ? 'sent by ' + v.slicer + ' as a printer'
+    : k === 'ca.asked_print' ? 'print on ' + v.machine : k + H);
+  global.machines = [{ id: 'M1', name: H + 'm' }];
+  global.printLog = [];
+  const p = path.join(__dirname, '../renderer/connected-apps.js');
+  delete require.cache[require.resolve(p)];
+  const CA = require(p);
+  return { CA, dom: (safe) => { const d = dom.window.document.getElementById('r'); d.innerHTML = String(safe); return d; } };
+}
+const caState = (o) => Object.assign({
+  pair: { enabled: true, mayPair: true },
+  prices: { on: false, mayChange: true, connectors: [{ deviceId: 'D1', name: H + 'dev', priceGrant: 'price' }] },
+  items: [
+    { id: 'I1', name: H + '.3mf', source: 'printer', slicer: H + 'slicer', grams: 12.3, material: H + 'mat' },
+    { id: 'I2', name: 'b', source: 'connector', connectorId: 'D1', connectorName: H + 'c', suggested: { intent: 'print', machineId: 'M1' } },
+  ],
+  accept: { on: false, mayChange: true, key: null, url: null },
+}, o);
+
+test('connected apps: hostile names show as text; a machine-supplied name sits in its own <bdi>', () => {
+  const { CA, dom } = connectedApps();
+  const d = dom(CA.screenHtml(caState({}), Date.now()));
+  assert.equal(d.querySelector('b'), null, 'no markup from a name');
+  assert.equal(d.querySelector('[data-ca-slicer="D1"] .ca-name bdi').textContent, H + 'dev');
+  const file = d.querySelector('[data-ca-item="I1"]');
+  assert.equal(file.querySelector('.ca-file bdi').textContent, H + '.3mf');
+  const meta = file.querySelector('.ca-line');
+  assert.equal(meta.querySelectorAll('bdi').length, 2, 'the slicer and the material, each isolated');
+  assert.match(meta.textContent, /^sent by <b>&"'x<\/b>slicer as a printer · ca\.grams.* · <b>&"'x<\/b>mat$/, meta.textContent);
+  const origin = d.querySelector('[data-ca-item="I2"] .ca-line bdi');
+  assert.equal(origin && origin.textContent, H + 'c', 'the paired slicer\'s name, isolated');
+  const asked = d.querySelector('[data-ca-item="I2"] .ca-asked');
+  assert.equal(asked.textContent, 'print on ' + H + 'm');
+  assert.equal(asked.querySelector('bdi').textContent, H + 'm');
+  assert.equal(d.querySelectorAll('[data-ca-slicer]').length, 1, 'the slicer row is markup');
+  assert.equal(d.querySelectorAll('[data-ca-item]').length, 2, 'each inbox row is markup');
+  assert.equal(d.querySelectorAll('select[data-ca-grant] option').length, 3, 'the grant choices are options');
+});
+
+test('connected apps: a switch that is off says aria-checked="false", not an empty value', () => {
+  const { CA, dom } = connectedApps();
+  const d = dom(CA.screenHtml(caState({}), Date.now()));
+  assert.equal(d.querySelector('[data-ca-accept]').getAttribute('aria-checked'), 'false');
+  assert.equal(d.querySelector('[data-ca-prices]').getAttribute('aria-checked'), 'false');
+  const on = dom(CA.screenHtml(caState({ accept: { on: true, mayChange: true, key: 'K'.repeat(32), url: 'http://1.2.3.4:3219/' + H }, prices: { on: true, mayChange: true, connectors: [] } }), Date.now()));
+  assert.equal(on.querySelector('[data-ca-accept]').getAttribute('aria-checked'), 'true');
+  assert.equal(on.querySelector('code.ca-v').textContent, 'http://1.2.3.4:3219/' + H, 'the address as text');
+  assert.equal(on.querySelectorAll('.ca-accept .ca-kv').length, 2, 'the address and key rows are markup');
+});
+
+test('connected apps: Pair a slicer keeps its reason as a whole title', () => {
+  const { CA, dom } = connectedApps();
+  const d = dom(CA.screenHtml(caState({}), Date.now()));
+  const btn = d.querySelector('[data-ca-pair]');
+  assert.equal(btn.disabled, true);
+  assert.equal(btn.getAttribute('title'), 'ca.pair_needs_accept' + H);
+  assert.equal(btn.textContent, 'ca.pair_btn' + H);
+});

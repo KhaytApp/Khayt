@@ -36,8 +36,8 @@ const POLL_MS = 4000;               // the screen, while it is open
 const COUNT_MS = 20000;             // the sidebar count
 
 const tr = (k, v) => (typeof t === 'function' ? t(k, v) : k);
-const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s))
-  : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+// The html`` tag escapes every value (lib/html-tag.js loads first in the app; required under Node).
+const html = (global.KhaytHtml || require('../lib/html-tag.js')).html;
 const api = () => global.hubAPI || {};
 // Dates and numbers in the chosen language, the app's one rule (renderer/format.js localeTag).
 const localeTag = () => (global.KhaytFormat && typeof global.KhaytFormat.localeTag === 'function' ? global.KhaytFormat.localeTag() : 'en-US');
@@ -53,10 +53,13 @@ function withBdi(key, vars) {
   const names = Object.keys(vars || {});
   const marks = {};
   names.forEach((n, i) => { marks[n] = `\u0001${i}\u0001`; });
-  let out = esc(tr(key, marks));
-  names.forEach((n, i) => { out = out.split(`\u0001${i}\u0001`).join(`<bdi>${esc(vars[n])}</bdi>`); });
-  return out;
+  // Split the sentence at the marks: the words between are text, each mark becomes its <bdi>.
+  const parts = String(tr(key, marks)).split(/\u0001(\d+)\u0001/);
+  return html`${parts.map((p, j) => (j % 2 ? html`<bdi>${vars[names[+p]]}</bdi>` : p))}`;
 }
+
+/** [a, ' · ', b, ' · ', c]: a list with a separator between, for an html`` template. */
+const dotted = (list) => list.flatMap((x, i) => (i ? [' · ', x] : [x]));
 
 // ── What main says ──────────────────────────────────────────────────────────
 
@@ -97,21 +100,21 @@ function filesFrom(n) {
 function figures(item) {
   const out = [];
   const g = Number(item.grams);
-  if (Number.isFinite(g) && g > 0) out.push(esc(tr('ca.grams', { n: g.toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })));
+  if (Number.isFinite(g) && g > 0) out.push(tr('ca.grams', { n: g.toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const mins = Math.round(Number(item.minutes));
   if (Number.isFinite(mins) && mins > 0) {
     const h = Math.floor(mins / 60);
     const m = mins % 60;
-    out.push(esc(h ? tr('ca.hours_mins', { h, m: String(m).padStart(2, '0') }) : tr('ca.mins', { m })));
+    out.push(h ? tr('ca.hours_mins', { h, m: String(m).padStart(2, '0') }) : tr('ca.mins', { m }));
   }
-  if (item.material) out.push(`<bdi>${esc(item.material)}</bdi>`);
+  if (item.material) out.push(html`<bdi>${item.material}</bdi>`);
   return out;
 }
 
 /** Where it came from: the paired plugin, or a slicer sending to Khayt as a printer. */
 function originHtml(item) {
-  if (item.source === 'connector') return `<bdi>${esc(item.connectorName || tr('ca.unnamed'))}</bdi>`;
-  return item.slicer ? withBdi('ca.via_printer', { slicer: item.slicer }) : esc(tr('ca.via_printer_unknown'));
+  if (item.source === 'connector') return html`<bdi>${item.connectorName || tr('ca.unnamed')}</bdi>`;
+  return item.slicer ? withBdi('ca.via_printer', { slicer: item.slicer }) : tr('ca.via_printer_unknown');
 }
 
 /** The plugin's suggestion, in words: "Asked: quote". Never acted on. */
@@ -119,8 +122,8 @@ function askedHtml(item) {
   const s = item.suggested && typeof item.suggested === 'object' ? item.suggested : null;
   if (!s || item.source !== 'connector') return '';
   let text = '';
-  if (s.intent === 'quote') text = esc(tr('ca.asked_quote'));
-  else if (s.intent === 'job') text = esc(tr('ca.asked_job'));
+  if (s.intent === 'quote') text = tr('ca.asked_quote');
+  else if (s.intent === 'job') text = tr('ca.asked_job');
   else if (s.intent === 'print') {
     const list = typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [];
     const m = list.find((x) => x && x.id === s.machineId);
@@ -130,11 +133,11 @@ function askedHtml(item) {
     const o = orders.find((x) => x && x.id === s.jobId);
     text = withBdi('ca.asked_attach', { job: o && typeof jobRef === 'function' ? jobRef(o) : (s.jobId || '') });
   }
-  return text ? `<span class="ca-asked">${text}</span>` : '';
+  return text ? html`<span class="ca-asked">${text}</span>` : '';
 }
 
 function switchHtml(on, enabled) {
-  return `<button type="button" class="iu-switch ca-switch${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(tr('ca.prices_title'))}" title="${esc(tr('ca.prices_title'))}" data-ca-prices${enabled ? '' : ' disabled'}><span class="iu-knob"></span></button>`;
+  return html`<button type="button" class="iu-switch ca-switch${on ? ' on' : ''}" role="switch" aria-checked="${String(!!on)}" aria-label="${tr('ca.prices_title')}" title="${tr('ca.prices_title')}" data-ca-prices${enabled ? '' : ' disabled'}><span class="iu-knob"></span></button>`;
 }
 
 function grantHtml(c, pr) {
@@ -143,11 +146,11 @@ function grantHtml(c, pr) {
     .map(([v, label]) => {
       // "Price and cost" also needs the right to see reports (main checks it again).
       const off = v === 'cost' && !pr.mayGrantCost && grant !== 'cost';
-      return `<option value="${v}"${v === grant ? ' selected' : ''}${off ? ' disabled' : ''}>${esc(label)}</option>`;
-    }).join('');
+      return html`<option value="${v}"${v === grant ? ' selected' : ''}${off ? ' disabled' : ''}>${label}</option>`;
+    });
   const id = 'caGrant_' + String(c.deviceId).replace(/[^A-Za-z0-9_-]/g, '');
-  return `<div class="ca-field"><label for="${esc(id)}">${esc(tr('ca.grant_label'))}</label>
-    <select id="${esc(id)}" data-ca-grant="${esc(c.deviceId)}"${pr.mayChange ? '' : ' disabled'}>${opts}</select></div>`;
+  return html`<div class="ca-field"><label for="${id}">${tr('ca.grant_label')}</label>
+    <select id="${id}" data-ca-grant="${c.deviceId}"${pr.mayChange ? '' : ' disabled'}>${opts}</select></div>`;
 }
 
 /**
@@ -162,46 +165,46 @@ function slicerRowHtml(c, ctx) {
   const name = c.name || tr('ca.unnamed');
   const active = isActive(c.lastSeenAt, ctx.now);
   const state = active
-    ? `<span class="ca-active">${esc(tr('ca.active'))}</span>`
-    : (day(c.lastSeenAt) ? `<span class="ca-seen">${esc(tr('ca.last_seen', { date: day(c.lastSeenAt) }))}</span>` : '');
+    ? html`<span class="ca-active">${tr('ca.active')}</span>`
+    : (day(c.lastSeenAt) ? html`<span class="ca-seen">${tr('ca.last_seen', { date: day(c.lastSeenAt) })}</span>` : '');
   const scope = [tr('ca.scope_base')];
   if (ctx.pricesOn && c.priceGrant === 'price') scope.push(tr('ca.scope_price'));
   if (ctx.pricesOn && c.priceGrant === 'cost') scope.push(tr('ca.scope_cost'));
   const waiting = ctx.items.filter((i) => i.connectorId === c.deviceId).length;
-  return `<div class="ca-row" data-ca-slicer="${esc(c.deviceId)}">
+  return html`<div class="ca-row" data-ca-slicer="${c.deviceId}">
     <div class="ca-main">
-      <div class="ca-name"><bdi>${esc(name)}</bdi>${state}</div>
-      <div class="ca-line">${esc(tr('ca.app_orca'))}</div>
-      <div class="ca-line">${esc(scope.join(' · '))}</div>
-      ${waiting ? `<div class="ca-line ca-link">${esc(filesFrom(waiting))}</div>` : ''}
+      <div class="ca-name"><bdi>${name}</bdi>${state}</div>
+      <div class="ca-line">${tr('ca.app_orca')}</div>
+      <div class="ca-line">${scope.join(' · ')}</div>
+      ${waiting ? html`<div class="ca-line ca-link">${filesFrom(waiting)}</div>` : ''}
     </div>
     ${PRICES_IN_PLUGIN ? grantHtml(c, ctx.prices) : ''}
-    ${ctx.canSignOut ? `<button type="button" class="linkish ca-linkbtn" data-ca-signout="${esc(c.deviceId)}" data-name="${esc(name)}">${esc(tr('ca.sign_out'))}</button>` : ''}
+    ${ctx.canSignOut ? html`<button type="button" class="linkish ca-linkbtn" data-ca-signout="${c.deviceId}" data-name="${name}">${tr('ca.sign_out')}</button>` : ''}
   </div>`;
 }
 
 function inboxRowHtml(item, ctx) {
-  const meta = [originHtml(item)].concat(figures(item)).join(' · ');
+  const meta = dotted([originHtml(item)].concat(figures(item)));
   const dis = (ok) => (ok ? '' : ' disabled');
-  return `<div class="ca-row ca-item" data-ca-item="${esc(item.id)}">
+  return html`<div class="ca-row ca-item" data-ca-item="${item.id}">
     <div class="ca-main">
-      <div class="ca-name ca-file"><bdi>${esc(item.name)}</bdi>${askedHtml(item)}</div>
+      <div class="ca-name ca-file"><bdi>${item.name}</bdi>${askedHtml(item)}</div>
       <div class="ca-line">${meta}</div>
       <div class="ca-actions">
-        <button type="button" class="btn small" data-ca-act="library" data-id="${esc(item.id)}"${dis(ctx.canFile)}>${esc(tr('ca.add_library'))}</button>
-        <button type="button" class="btn small" data-ca-act="job" data-id="${esc(item.id)}"${dis(ctx.canJob)}>${esc(tr('ca.new_job'))}</button>
-        <button type="button" class="btn small" data-ca-act="quote" data-id="${esc(item.id)}"${dis(ctx.canJob)}>${esc(tr('ca.new_quote'))}</button>
-        <button type="button" class="linkish ca-linkbtn" data-ca-act="discard" data-id="${esc(item.id)}"${dis(ctx.canFile)}>${esc(tr('ca.discard'))}</button>
+        <button type="button" class="btn small" data-ca-act="library" data-id="${item.id}"${dis(ctx.canFile)}>${tr('ca.add_library')}</button>
+        <button type="button" class="btn small" data-ca-act="job" data-id="${item.id}"${dis(ctx.canJob)}>${tr('ca.new_job')}</button>
+        <button type="button" class="btn small" data-ca-act="quote" data-id="${item.id}"${dis(ctx.canJob)}>${tr('ca.new_quote')}</button>
+        <button type="button" class="linkish ca-linkbtn" data-ca-act="discard" data-id="${item.id}"${dis(ctx.canFile)}>${tr('ca.discard')}</button>
       </div>
     </div>
   </div>`;
 }
 
 function inboxHtml(items, ctx) {
-  return `<div class="card ca-card" data-ca-inbox>
-    <div class="ca-head"><div><div class="ca-h">${esc(tr('ca.inbox_title'))}</div>
-      <div class="ca-sub">${esc(items.length ? tr('ca.inbox_sub', { n: items.length }) : tr('ca.inbox_empty'))}</div></div></div>
-    ${items.map((i) => inboxRowHtml(i, ctx)).join('')}
+  return html`<div class="card ca-card" data-ca-inbox>
+    <div class="ca-head"><div><div class="ca-h">${tr('ca.inbox_title')}</div>
+      <div class="ca-sub">${items.length ? tr('ca.inbox_sub', { n: items.length }) : tr('ca.inbox_empty')}</div></div></div>
+    ${items.map((i) => inboxRowHtml(i, ctx))}
   </div>`;
 }
 
@@ -217,30 +220,30 @@ function maskedKey(key) {
 /** CA5 / CA6: "Accept files from slicers", the one switch, and what a slicer needs when it is on. */
 function acceptHtml(st) {
   const a = st.accept || {};
-  const sw = `<button type="button" class="iu-switch ca-switch${a.on ? ' on' : ''}" role="switch" aria-checked="${!!a.on}" aria-label="${esc(tr('ca.accept_title'))}" title="${esc(tr('ca.accept_title'))}" data-ca-accept${a.mayChange ? '' : ' disabled'}><span class="iu-knob"></span></button>`;
+  const sw = html`<button type="button" class="iu-switch ca-switch${a.on ? ' on' : ''}" role="switch" aria-checked="${String(!!a.on)}" aria-label="${tr('ca.accept_title')}" title="${tr('ca.accept_title')}" data-ca-accept${a.mayChange ? '' : ' disabled'}><span class="iu-knob"></span></button>`;
   let body = '';
   if (!a.on) {
-    body = `<div class="ca-sub ca-accept-note">${esc(tr('ca.accept_off_note'))}</div>`;
+    body = html`<div class="ca-sub ca-accept-note">${tr('ca.accept_off_note')}</div>`;
   } else {
     const addr = a.url
-      ? `<div class="ca-kv"><span class="ca-k">${esc(tr('ca.address_label'))}</span><code class="ca-v" dir="ltr">${esc(a.url)}</code>
-          <button type="button" class="btn small" data-ca-copy="url">${esc(tr('common.copy'))}</button></div>`
-      : `<div class="ca-sub ca-bad">${esc(tr('ca.pair_server_stopped'))}</div>`;
+      ? html`<div class="ca-kv"><span class="ca-k">${tr('ca.address_label')}</span><code class="ca-v" dir="ltr">${a.url}</code>
+          <button type="button" class="btn small" data-ca-copy="url">${tr('common.copy')}</button></div>`
+      : html`<div class="ca-sub ca-bad">${tr('ca.pair_server_stopped')}</div>`;
     const key = a.key
-      ? `<div class="ca-kv"><span class="ca-k">${esc(tr('ca.octo_key_label'))}</span><code class="ca-v" dir="ltr">${esc(_showKey ? a.key : maskedKey(a.key))}</code>
-          <button type="button" class="btn ghost small" data-ca-key="show">${esc(tr(_showKey ? 'ca.key_hide' : 'ca.key_show'))}</button>
-          <button type="button" class="btn small" data-ca-copy="key">${esc(tr('common.copy'))}</button>
-          <button type="button" class="btn ghost small" data-ca-key="new">${esc(tr('ca.key_new'))}</button></div>`
+      ? html`<div class="ca-kv"><span class="ca-k">${tr('ca.octo_key_label')}</span><code class="ca-v" dir="ltr">${_showKey ? a.key : maskedKey(a.key)}</code>
+          <button type="button" class="btn ghost small" data-ca-key="show">${tr(_showKey ? 'ca.key_hide' : 'ca.key_show')}</button>
+          <button type="button" class="btn small" data-ca-copy="key">${tr('common.copy')}</button>
+          <button type="button" class="btn ghost small" data-ca-key="new">${tr('ca.key_new')}</button></div>`
       : '';
-    body = `${addr}${key}<div class="ca-sub ca-ok">● ${esc(tr('ca.accept_on_line'))}</div>${global.KhaytConnectHelp ? `<div class="ca-sub">${global.KhaytConnectHelp.linkHtml('slicer')}</div>` : ''}`;
+    body = html`${addr}${key}<div class="ca-sub ca-ok">● ${tr('ca.accept_on_line')}</div>${global.KhaytConnectHelp ? html`<div class="ca-sub">${global.KhaytConnectHelp.linkHtml('slicer')}</div>` : ''}`;
   }
-  return `<div class="card ca-card ca-accept">
+  return html`<div class="card ca-card ca-accept">
       <div class="ca-switch-row">
-        <div class="ca-switch-text"><div class="ca-label">${esc(tr('ca.accept_title'))}</div><div class="ca-sub">${esc(tr('ca.accept_sub'))}</div></div>
+        <div class="ca-switch-text"><div class="ca-label">${tr('ca.accept_title')}</div><div class="ca-sub">${tr('ca.accept_sub')}</div></div>
         ${sw}
       </div>
       ${body}
-      ${a.mayChange ? '' : `<div class="ca-sub ca-owner-only">${esc(tr('ca.accept_owner_only'))}</div>`}
+      ${a.mayChange ? '' : html`<div class="ca-sub ca-owner-only">${tr('ca.accept_owner_only')}</div>`}
     </div>`;
 }
 
@@ -251,7 +254,7 @@ function screenHtml(st, now) {
   // Pair a slicer waits for "Accept files from slicers" (main refuses it too).
   const acceptOn = !!(st.accept && st.accept.on);
   const pairOff = !mayPair ? tr('ca.pair_ask_owner') : (!acceptOn ? tr('ca.pair_needs_accept') : '');
-  const pairBtn = `<button type="button" class="btn primary ca-pair" data-ca-pair${pairOff ? ` disabled title="${esc(pairOff)}"` : ''}>${esc(tr('ca.pair_btn'))}</button>`;
+  const pairBtn = html`<button type="button" class="btn primary ca-pair" data-ca-pair${pairOff ? html` disabled title="${pairOff}"` : ''}>${tr('ca.pair_btn')}</button>`;
   const ctx = {
     now, items: st.items, prices: pr, pricesOn: PRICES_IN_PLUGIN && !!pr.on,
     // Signing a slicer out is for whoever may pair one (the owner or a manager, main's reading), as on the Mac.
@@ -259,35 +262,35 @@ function screenHtml(st, now) {
     canFile: may('inventory', 'create'),
     canJob: may('inventory', 'create') && may('orders', 'create'),
   };
-  const top = `<div class="ca-top">
-      <div class="ca-top-text"><h2 class="ca-title">${esc(tr('ca.title'))}</h2><div class="ca-sub">${esc(tr('ca.sub'))}</div></div>
+  const top = html`<div class="ca-top">
+      <div class="ca-top-text"><h2 class="ca-title">${tr('ca.title')}</h2><div class="ca-sub">${tr('ca.sub')}</div></div>
       ${pairBtn}
     </div>
     ${acceptHtml(st)}`;
   if (!connectors.length) {
     // CA5/CA6: nothing paired yet. The inbox still shows what a slicer sent as a printer.
-    return `<div class="ca-screen ca-empty">
+    return html`<div class="ca-screen ca-empty">
       ${top}
       <div class="card ca-card" data-ca-slicers>
-        <div class="ca-head"><span class="ca-h">${esc(tr('ca.paired_title'))}</span></div>
-        <p class="ca-sub ca-none-body">${esc(tr(acceptOn ? 'ca.none_on' : 'ca.none_off'))}</p>
+        <div class="ca-head"><span class="ca-h">${tr('ca.paired_title')}</span></div>
+        <p class="ca-sub ca-none-body">${tr(acceptOn ? 'ca.none_on' : 'ca.none_off')}</p>
       </div>
       ${st.items.length ? inboxHtml(st.items, ctx) : ''}
     </div>`;
   }
-  return `<div class="ca-screen">
+  return html`<div class="ca-screen">
     ${top}
-    ${PRICES_IN_PLUGIN ? `<div class="card ca-card ca-prices">
+    ${PRICES_IN_PLUGIN ? html`<div class="card ca-card ca-prices">
       <div class="ca-switch-row">
-        <div class="ca-switch-text"><div class="ca-label">${esc(tr('ca.prices_title'))}</div><div class="ca-sub">${esc(tr('ca.prices_sub'))}</div></div>
+        <div class="ca-switch-text"><div class="ca-label">${tr('ca.prices_title')}</div><div class="ca-sub">${tr('ca.prices_sub')}</div></div>
         ${switchHtml(!!pr.on, !!pr.mayChange)}
       </div>
-      ${pr.mayChange ? '' : `<div class="ca-sub ca-owner-only">${esc(tr('ca.prices_owner_only'))}</div>`}
+      ${pr.mayChange ? '' : html`<div class="ca-sub ca-owner-only">${tr('ca.prices_owner_only')}</div>`}
     </div>` : ''}
     <div class="card ca-card" data-ca-slicers>
-      <div class="ca-head"><span class="ca-h">${esc(tr('ca.paired_title'))}</span><span class="ca-count">${esc(String(connectors.length))}</span></div>
-      ${connectors.map((c) => slicerRowHtml(c, ctx)).join('')}
-      ${PRICES_IN_PLUGIN && pr.mayChange ? `<div class="ca-sub ca-note">${esc(tr('ca.grant_note'))}</div>` : ''}
+      <div class="ca-head"><span class="ca-h">${tr('ca.paired_title')}</span><span class="ca-count">${String(connectors.length)}</span></div>
+      ${connectors.map((c) => slicerRowHtml(c, ctx))}
+      ${PRICES_IN_PLUGIN && pr.mayChange ? html`<div class="ca-sub ca-note">${tr('ca.grant_note')}</div>` : ''}
     </div>
     ${inboxHtml(st.items, ctx)}
   </div>`;
@@ -311,7 +314,7 @@ async function render(force) {
   if (!force && (sig === _sig || box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return;
   _sig = sig;
   _state = st;
-  box.innerHTML = screenHtml(st, Date.now());
+  box.innerHTML = html`${screenHtml(st, Date.now())}`;
 }
 const i18nLang = () => (typeof i18n !== 'undefined' && i18n && i18n.current) || 'en';
 
