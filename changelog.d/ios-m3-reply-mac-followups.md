@@ -1,0 +1,1 @@
+- iPhone: an answer carrying a wrong signature is never taken as the Mac's, even from a Mac that has not said it signs. Once the Mac signs its sync answers, an unsigned "this phone's role cannot write" no longer hands the phone's changes to the owner.
