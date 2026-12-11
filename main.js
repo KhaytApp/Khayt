@@ -9693,7 +9693,10 @@ app.whenReady().then(() => {
   });
   // Web Serial (item 103, a USB Marlin printer, read-only): the app window's top page only, and only the
   // port the shop picks on Khayt's own sheet; grants live in memory (lib/main/serial-permission.js).
+  // Off unless Settings → Connected Printers → "USB printers (preview)" is on, read here from the book main
+  // already holds, so a renderer bug cannot reach a port with the switch off.
   const SerialGate = require('./lib/main/serial-permission').createSerialGate({
+    enabled: () => !!(lanServerStore && lanServerStore.settings && lanServerStore.settings.usbPrinters === true),
     appContents: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
     ask: (ports, nonce) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('serial:choose', ports, nonce); else throw new Error('no window'); },
   });

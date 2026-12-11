@@ -12,14 +12,16 @@ function rig(extra) {
   const app = wc(APP_URL);
   const asked = [];
   const timers = [];
+  let on = true;
   const g = createSerialGate(Object.assign({
+    enabled: () => on,
     appContents: () => app,
     ask: (ports, nonce) => asked.push({ ports, nonce }),
     setTimeout: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; },
     clearTimeout: (t) => { t.cleared = true; },
   }, extra || {}));
   const pick = () => { const got = []; const ev = { prevented: false, preventDefault() { this.prevented = true; } }; g.select(ev, PORTS, app, (id) => got.push(id)); return { got, ev, nonce: asked.length ? asked[asked.length - 1].nonce : null }; };
-  return { g, app, asked, timers, pick };
+  return { g, app, asked, timers, pick, turn: (v) => { on = v; } };
 }
 
 test('check: serial is the app window\'s top page only', () => {
@@ -46,7 +48,7 @@ test('check refuses a page not on the app\'s own scheme, and everything before t
   for (const url of ['https://example.com/', 'http://localhost:3000/', 'data:text/html,x', '', undefined]) {
     assert.equal(g.check(app, 'serial', url, { requestingUrl: url, isMainFrame: true }), false, String(url));
   }
-  const none = createSerialGate({ appContents: () => null, ask: () => {} });
+  const none = createSerialGate({ enabled: () => true, appContents: () => null, ask: () => {} });
   assert.equal(none.check(wc(APP_URL), 'serial', 'file://', { requestingUrl: APP_URL }), false);
 });
 
@@ -58,7 +60,7 @@ test('the chooser: always handled here; another webContents gets an empty answer
   assert.equal(ev.prevented, true, 'Electron\'s default never picks a port');
   assert.deepEqual(got, ['']);
   assert.equal(asked.length, 0);
-  const off = createSerialGate({ appContents: () => wc('https://example.com/'), ask: () => asked.push(1) });
+  const off = createSerialGate({ enabled: () => true, appContents: () => wc('https://example.com/'), ask: () => asked.push(1) });
   const w = off.select;
   const got2 = [];
   w({ preventDefault() {} }, PORTS, null, (id) => got2.push(id));
@@ -143,4 +145,38 @@ test('main.js wires the gate: check before the camera rule, the chooser, the dev
   assert.match(main, /session\.defaultSession\.on\('select-serial-port', \(event, portList, webContents, callback\) => SerialGate\.select\(event, portList, webContents, callback\)\)/);
   assert.match(main, /session\.defaultSession\.setDevicePermissionHandler\(\(details\) => SerialGate\.device\(details\)\)/);
   assert.match(main, /ipcMain\.on\('serial:chosen', \(e, nonce, portId\) => \{ SerialGate\.answer\(e\.sender, nonce, portId\); \}\)/);
+});
+
+test('the preview switch off (settings.usbPrinters): main refuses serial whatever the window does', () => {
+  const { g, app, asked, pick, turn } = rig();
+  // Granted while on, then switched off: the check, the chooser, an answer and the device check all refuse.
+  const first = pick();
+  assert.equal(g.answer(app, first.nonce, 'p1'), true);
+  turn(false);
+  assert.equal(g.check(app, 'serial', 'file://', { requestingUrl: APP_URL, isMainFrame: true }), false);
+  assert.equal(g.device({ deviceType: 'serial', origin: 'file://', device: { portId: 'p1' } }), false, 'a port granted while on no longer passes');
+  const before = asked.length;
+  const r = pick();
+  assert.equal(r.ev.prevented, true);
+  assert.deepEqual(r.got, ['']);
+  assert.equal(asked.length, before, 'the sheet is never asked for');
+  // Switched off while the sheet is open: the answer grants nothing.
+  turn(true);
+  const open = pick();
+  turn(false);
+  assert.equal(g.answer(app, open.nonce, 'p2'), false);
+  assert.deepEqual(open.got, ['']);
+  assert.deepEqual(g.granted, ['p1']);
+  turn(true);
+  assert.equal(g.device({ deviceType: 'serial', origin: 'file://', device: { portId: 'p2' } }), false);
+  // No switch given, or one that throws: off.
+  for (const enabled of [undefined, () => 'yes', () => { throw new Error('x'); }]) {
+    const z = createSerialGate({ enabled, appContents: () => app, ask: () => asked.push(1) });
+    assert.equal(z.check(app, 'serial', 'file://', { requestingUrl: APP_URL }), false);
+  }
+});
+
+test('main reads the switch from the book it holds, settings.usbPrinters === true', () => {
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'main.js'), 'utf8');
+  assert.match(main, /createSerialGate\(\{\s*enabled: \(\) => !!\(lanServerStore && lanServerStore\.settings && lanServerStore\.settings\.usbPrinters === true\),/);
 });
