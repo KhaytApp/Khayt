@@ -333,3 +333,22 @@ test('wiring: USB lives in machine.usb (never printerApi), behind settings.usbPr
   assert.match(s, /if \(usbEl\.checked\) settings\.usbPrinters = true; else delete settings\.usbPrinters;\s*saveAll\(\);/);
   assert.match(html, /href="css\/usb-printers\.css"/);
 });
+
+test('a USB-only printer is never a network one: auto-dispatch skips it and the phone reads hasPrinterApi false', () => {
+  const AD = require('../lib/auto-dispatch.js');
+  const Rest = require('../lib/lan-rest.js');
+  const Live = require('../lib/live-snapshot.js');
+  for (const usb of [{ baudRate: 115200 }, { baudRate: 250000 }]) {
+    const m = { id: 'U1', name: 'Ender over USB', usb };
+    // Even a poll entry that says idle (none should exist) does not make it a dispatch target.
+    assert.equal(AD.machineBlocked(m, { state: 'idle' }), 'ad.no_printer');
+    const store = { machines: [m], printLog: [] };
+    assert.equal(Rest.machinesList(store)[0].hasPrinterApi, false);
+    assert.equal(Live.liveRows(store, {})[0].hasPrinterApi, false);
+  }
+  // The same check passes for a network printer, so it is the type that decides, not the test.
+  const net = { id: 'N1', name: 'Klipper', printerApi: { type: 'moonraker', host: '192.0.2.10' } };
+  assert.notEqual(AD.machineBlocked(net, { state: 'idle' }), 'ad.no_printer');
+  assert.equal(Rest.machinesList({ machines: [net] })[0].hasPrinterApi, true);
+  assert.equal(Live.liveRows({ machines: [net], printLog: [] }, {})[0].hasPrinterApi, true);
+});
