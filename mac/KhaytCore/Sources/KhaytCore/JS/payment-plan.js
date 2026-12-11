@@ -435,11 +435,28 @@ function hasTaken(r) {
   if (typeof t === 'number') return Number.isFinite(t) && t >= 0;
   return typeof t === 'string' && TAKEN_TEXT.test(t);
 }
-/** What a paid row holds: its stamp, never more than its own figure (a stamp above it is capped), or its figure. */
+/**
+ * What a paid row holds: its stamp, never more than its own figure (a stamp above it is capped), or its
+ * figure. The figure itself counts only as a finite amount of at least nothing (#3242 review LOW): a
+ * negative figure read negative, and a text that overflows ('1e400') read Infinity.
+ */
+function rowFigure(r) {
+  const n = Number(r && r.amount);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 function rowTaken(r) {
   if (!r) return 0;
-  const amount = Number(r.amount) || 0;
-  return hasTaken(r) ? Math.min(Number(r.taken), Math.max(0, amount)) : amount;
+  const amount = rowFigure(r);
+  return hasTaken(r) ? Math.min(Number(r.taken), amount) : amount;
+}
+
+/**
+ * Does the plan have its starting point? A finite base of at least nothing (#3242 review LOW): a NaN or a
+ * negative passes `typeof === 'number'`, and the dialog, applyPlan and the collect paths now read it alike.
+ */
+function hasBase(order) {
+  const b = order && order.instalmentBase;
+  return typeof b === 'number' && Number.isFinite(b) && b >= 0;
 }
 
 function collectionTotals({
@@ -450,7 +467,7 @@ function collectionTotals({
   const collected = round2(rows.reduce(
     (sum, ins) => sum + (ins && ins.paid ? rowTaken(ins) : 0), 0,
   ));
-  const fromPlan = (typeof instalmentBase === 'number' && instalmentBase >= 0)
+  const fromPlan = hasBase({ instalmentBase })
     ? round2(instalmentBase + collected)
     : collected;
   const paid = Math.max(held, fromPlan);
@@ -578,7 +595,7 @@ function applyPlan(order, rows, ctx) {
     // and for a plan from before the base was kept (delta review: without it
     // every payment outside the plan counted twice), what is paid less the
     // plan's paid rows. Kept as it is otherwise.
-    if (!old.length || typeof order.instalmentBase !== 'number') {
+    if (!old.length || !hasBase(order)) {
       const paidRows = next.filter((r) => r.paid).reduce((sum, r) => sum + rowTaken(r), 0);
       order.instalmentBase = milli(Math.max(0, (Number(order.paidAmount) || 0) - paidRows));
     }
@@ -633,7 +650,7 @@ function allocate(order, ctx) {
   // dinar row, and 0.004 dinar owed covered with no money in.
   const half = halfUnit(digitsFor(o, ctx));
   const rows = (Array.isArray(o.instalments) ? o.instalments : []).filter(Boolean);
-  const known = typeof o.instalmentBase === 'number' && o.instalmentBase >= 0;
+  const known = hasBase(o);
   const paidRows = milli(rows.filter((r) => r.paid).reduce((sum, r) => sum + rowTaken(r), 0));
   let unallocated = known ? milli((Number(o.paidAmount) || 0) - o.instalmentBase - paidRows) : 0;
   const due = (r) => toIsoDay(r.dueDate) || '9999-12-31';
@@ -766,7 +783,7 @@ function recordRowPayment(order, rowId, payment, ctx) {
   if (!(amount > 0)) return { ok: false, reason: 'bad_amount' };
   // A plan from before the base was kept cannot tell its deposit from plan
   // money: saving it once (applyPlan) sets the base; until then, no row.
-  if (typeof order.instalmentBase !== 'number') return { ok: false, reason: 'no_base' };
+  if (!hasBase(order)) return { ok: false, reason: 'no_base' };
   // Money already recorded pays this row: recording it again would count it twice.
   if (al.state === 'covered') return { ok: false, reason: 'use_recorded' };
   const P = libOf('KhaytOrderPayment', './order-payment.js');
@@ -804,6 +821,7 @@ const api = {
   dueRows,
   rowState,
   rowTaken,
+  hasBase,
   owedNow,
   buildSchedule,
   monthlyPlan,

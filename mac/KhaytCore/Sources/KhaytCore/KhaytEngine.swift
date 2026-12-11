@@ -14029,6 +14029,10 @@ public actor KhaytEngine {
         /// Local edits thrown away because the record was deleted elsewhere.
         /// Delete wins — but a shop is told, which is what this is for.
         public let conflicts: [JSONValue]
+        /// Records and tombstones the inbox left out for an id that cannot be used safely
+        /// (lib/store-validate.js isSafeRecordId): `[{collection, id, reason}]`. Absent from an
+        /// inbox before #3222.
+        public var idRefused: [JSONValue]? = nil
 
         public init(store: [String: JSONValue], applied: Int, skipped: Int,
                     removed: Int, conflicts: [JSONValue]) {

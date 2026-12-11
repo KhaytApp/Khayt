@@ -1,0 +1,1 @@
+- Mac: stock records that another device sends in a form this Mac can't read are left out rather than kept, and the window says how many were skipped. A phone's oversized write is refused whole, and a record whose id isn't safe to carry is left out.

@@ -1274,6 +1274,184 @@
         "taken": 6.1255
       },
       "out": 6.125
+    },
+    {
+      "row": {
+        "amount": -5
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": -5,
+        "taken": 10
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "1e400"
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "1e400",
+        "taken": 10
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "abc"
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": null
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "500"
+      },
+      "out": 500
+    },
+    {
+      "row": {},
+      "out": 0
+    }
+  ],
+  "hasBase": [
+    {
+      "order": {
+        "instalmentBase": 0
+      },
+      "out": true
+    },
+    {
+      "order": {
+        "instalmentBase": 300.005
+      },
+      "out": true
+    },
+    {
+      "order": {
+        "instalmentBase": -1
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": -0.001
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": "300"
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": null
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": true
+      },
+      "out": false
+    },
+    {
+      "order": {},
+      "out": false
+    }
+  ],
+  "floorBase": [
+    {
+      "base": "NaN",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "-50",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "Infinity",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "0",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "50",
+      "floor": 550,
+      "saves": [
+        {
+          "amount": 549,
+          "refused": "plan_recorded",
+          "floor": 550
+        },
+        {
+          "amount": 550,
+          "refused": null,
+          "floor": null
+        }
+      ]
     }
   ]
 }

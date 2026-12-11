@@ -2666,6 +2666,7 @@
   "jp.pav_sub": "Reembolse o cliente ou emita uma nova fatura para o trabalho.",
   "jp.overpaid_line": "{amount} entraram acima da fatura ({date}, {how}).",
   "jp.above_ask": "{amount} foi pago acima da fatura após uma mudança de preço em outro dispositivo ({date}). Por enquanto fica como valor a devolver ao cliente.",
+  "jp.above_ask_again": "{amount} está pago de novo acima da fatura após uma mudança de preço em outro dispositivo ({date}); a mesma mudança já foi acertada uma vez. Reembolse ou mantenha como valor a devolver ao cliente.",
   "jp.above_refund": "Devolver {amount}…",
   "jp.above_keep": "Manter como valor a devolver",
   "jp.above_plan_held": "O plano de pagamento deste pedido registra {amount} a mais que a nova fatura. Corrija as parcelas do plano para acertar.",
