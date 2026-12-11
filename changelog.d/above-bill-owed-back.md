@@ -1,0 +1,1 @@
+- When a price cut leaves a job's payment plan holding more than the new bill, the job page now asks "Keep {amount} as owed back": paid comes down to the bill, the difference is owed back to the customer (refund it or carry it, like any price cut), and the newest instalment is marked as collected short. Every instalment stays paid. "Not now" leaves the question on the job.
