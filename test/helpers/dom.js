@@ -102,6 +102,10 @@ function setupDom() {
   g.window = window;
   g.document = window.document;
 
+  // html`…` (lib/html-tag.js), loaded before util.js as index.html does: renderer files moved to the
+  // tag (#128) call it as a global.
+  require('../../lib/html-tag.js');
+
   // util.js defines $ / $$ (and other helpers) and attaches them to globalThis.
   // Require it after document is in place so the helpers resolve against jsdom.
   delete require.cache[require.resolve('../../renderer/util.js')];
