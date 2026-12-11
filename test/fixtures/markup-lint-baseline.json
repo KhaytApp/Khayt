@@ -35,7 +35,6 @@
  "renderer/machine-band-view.js": 1,
  "renderer/machines.js": 23,
  "renderer/model-viewer.js": 1,
- "renderer/notifications.js": 1,
  "renderer/online.js": 2,
  "renderer/operations-extras.js": 5,
  "renderer/ops-locations.js": 7,

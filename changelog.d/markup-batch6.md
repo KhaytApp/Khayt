@@ -1,0 +1,1 @@
+- Notifications: a project, spool or machine name with `&`, `<` or quotes now shows as typed in the bell panel; it was escaped twice and showed as `&amp;` and the like.
