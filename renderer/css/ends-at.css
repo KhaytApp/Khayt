@@ -1,0 +1,9 @@
+/* "Ends 2:04 PM" after a printer's time left (renderer/ends-at-view.js; Figma
+   7Iqw0GcrLLRW7CLDEhTa1P page 277:151, the Mac's 376:298). The phrase never
+   breaks inside: when the line is tight it moves to its own line whole. */
+.live-ends,
+.dash-ends {
+  white-space: nowrap;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}

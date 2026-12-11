@@ -3482,6 +3482,8 @@
   "mach.api_ok": "الاتصال ناجح",
   "mach.api_fail": "فشل الاتصال",
   "mach.api_eta": "الوقت المتبقي",
+  "mach.ends_at": "تنتهي \u2068{when}\u2069",
+  "mach.ends_tomorrow": "غدًا \u2068{time}\u2069",
   "mach.api_live": "مباشر",
   "cn.reversal_of": "عكس الفاتورة",
   "cn.original_date": "التاريخ الأصلي",
