@@ -2464,6 +2464,25 @@ function cloudSyncDeps() {
     // When this computer last pushed its whole book: a deletion made after it has not reached the
     // cloud (hasUnsentChanges). Kept on this device only, never in the book: a value in the book
     // would be a change, and would push again.
+    // A merge from another device: a job paid above its bill after a price cut there is kept owed back
+    // and the shop is asked (lib/order-payment.js settleAboveBill, #120).
+    // Only the jobs the merge applied (#3213 review), plus ONE first pass over the whole book per device
+    // (a cut that arrived before this settle existed).
+    afterMerge: (merged) => {
+      const P = window.KhaytOrderPayment;
+      if (!P || typeof P.settleAboveBill !== 'function' || typeof printLog === 'undefined') return;
+      const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: printLog, now: Date.now() };
+      // Per shop and host, like syncedAtKey; marked swept only after a pass that ran on the shop's own
+      // settings (settleAboveBill does nothing without them, so a pass then is not a sweep). #3213 review.
+      const cs = settings.cloud || {};
+      const sweptKey = 'khayt.aboveBillSweep.v1.' + String(cs.url || '') + '|' + String(cs.shopId || '');
+      let swept = false;
+      try { swept = localStorage.getItem(sweptKey) === '1'; } catch (e) { /* private mode */ }
+      const ids = new Set(((merged && merged.touched) || []).filter((x) => x && x.collection === 'printLog').map((x) => String(x.id)));
+      for (const o of printLog) if (!swept || ids.has(String(o && o.id))) P.settleAboveBill(o, ctx);
+      if (!swept && typeof P.settingsAreTheShops === 'function' && P.settingsAreTheShops(settings)) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
+      restoreGiftCardsAfterMerge(merged);
+    },
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,
     // kept on this device only (renderer/cloud-shop-data.js), never in the book.
@@ -2475,6 +2494,44 @@ function cloudSyncDeps() {
       return window.hubAPI && window.hubAPI.cloudDeleteShopStatus ? window.hubAPI.cloudDeleteShopStatus({ url: c.url, shopId: c.shopId, token: c.token }) : null;
     },
   };
+}
+
+/**
+ * A job voided or credited in full on another device arrives with its gift-card money still out on the
+ * cards, when that device did not hold them (#3211, lib/gift-card.js restoreChangedJobs). This computer
+ * holds them. The rule looks at the jobs the merge applied AND the jobs a card it applied paid on, and
+ * decides from the cards' own entries (#3243 review): money still out goes back (an expired card is
+ * reopened), and a job that lost its restore fields to another device's copy gets them rebuilt, with
+ * nothing said. What could not go back is said, as on a void made here.
+ * ONCE PER DEVICE AND SHOP, the whole book's unsettled jobs too (unsettledJobIds, #3243 review LOW): a
+ * merge from before this rule, or one that lost a side, is set right on the next pull.
+ */
+function restoreGiftCardsAfterMerge(merged) {
+  const G = window.KhaytGiftCard;
+  if (!G || typeof G.restoreChangedJobs !== 'function' || typeof printLog === 'undefined' || !Array.isArray(giftCards)) return;
+  const touched = (merged && Array.isArray(merged.touched)) ? merged.touched : [];
+  const jobIds = new Set(touched.filter((x) => x && x.collection === 'printLog').map((x) => String(x.id)));
+  const cardIds = new Set(touched.filter((x) => x && x.collection === 'giftCards').map((x) => String(x.id)));
+  const cs = settings.cloud || {};
+  const sweptKey = 'khayt.giftRestoreSweep.v1.' + String(cs.url || '') + '|' + String(cs.shopId || '');
+  let swept = false;
+  try { swept = localStorage.getItem(sweptKey) === '1'; } catch (e) { /* private mode */ }
+  if (!swept && typeof G.unsettledJobIds === 'function') for (const id of G.unsettledJobIds({ printLog, giftCards })) jobIds.add(id);
+  if (jobIds.size || cardIds.size) {
+    // `before` holds what the merge did NOT apply, as it is, so the rule looks only at what it did.
+    const before = { printLog: printLog.filter((o) => o && !jobIds.has(String(o.id))),
+      giftCards: giftCards.filter((g) => g && !cardIds.has(String(g.id != null ? g.id : g.code))) };
+    const after = { printLog, giftCards: giftCards.slice() };
+    const said = G.restoreChangedJobs(before, after, { now: new Date().toISOString(), today: localDateStr() });
+    // The same card objects, so an open screen keeps them.
+    after.giftCards.forEach((card, i) => { if (card !== giftCards[i]) Object.assign(giftCards[i], card); });
+    for (const line of said) {
+      if (!(line.unreturned > 0.0005)) continue;
+      const o = printLog.find((x) => x && String(x.id) === line.id);
+      toast(t('gc.restore_unreturned', { amt: typeof fmtOrderPrice === 'function' && o ? fmtOrderPrice(line.unreturned, o) : line.unreturned }), 'warning', 9000);
+    }
+  }
+  if (!swept) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
 }
 
 /** This device's "last pushed the whole book" note, per cloud and shop. */

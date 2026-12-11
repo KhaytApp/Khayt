@@ -2281,7 +2281,9 @@ function openOrderEditor(orderId) {
           instListEl.innerHTML = `<div style="color:var(--text-muted); font-size:12.5px; padding:4px 0;">${escapeHtml(t('inst.unpaid'))}</div>`;
           return;
         }
-        const paidTotal = draft.instalments.filter(ins => ins.paid).reduce((s, ins) => s + (+ins.amount || 0), 0);
+        // What the paid rows hold (a row collected short holds less than its figure: rowTaken).
+        const takenOf = (ins) => (typeof KhaytPaymentPlan !== 'undefined' && KhaytPaymentPlan.rowTaken ? KhaytPaymentPlan.rowTaken(ins) : (+ins.amount || 0));
+        const paidTotal = draft.instalments.filter(ins => ins.paid).reduce((s, ins) => s + takenOf(ins), 0);
         const totalAmt  = draft.instalments.reduce((s, ins) => s + (+ins.amount || 0), 0);
         instListEl.innerHTML = `
           <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">

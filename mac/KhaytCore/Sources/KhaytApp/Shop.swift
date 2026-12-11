@@ -3464,6 +3464,9 @@ final class Shop {
     var ledgerSkippedNote: String?
     /// Where the refusals already said are remembered (`Shop+LedgerDoor`); a test passes its own.
     @ObservationIgnored var ledgerSkippedDefaults: UserDefaults = .standard
+    /// How many recorded payments have had what they owe outward sent (`afterPayment`):
+    /// a plan row's payment is announced exactly once (#3234 review).
+    @ObservationIgnored var paymentsAnnounced = 0
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []

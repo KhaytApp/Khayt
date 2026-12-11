@@ -43,7 +43,8 @@ final class ManagerWritesTests: XCTestCase {
     private func client(role: String) -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
-        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode)
+        // Saved once: a second client in the same test must not save what the first one set.
+        if saved == nil { saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) }
         s.host = RoleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
         s.pairedByCode = true; s.deviceRole = role
         return KhaytAPIClient(settings: s, protocols: [RoleMac.self], book: book)
@@ -104,6 +105,9 @@ final class ManagerWritesTests: XCTestCase {
                                                  values: ["x": .string("y")])
             }),
             ("edit sheet", { _ = try await api.editOrder(orderId: "J-1", fields: ["price": .number(9)]) }),
+            // A void and a credit note are the owner's (security review, Dec 9, LOW 5).
+            ("void invoice", { try await api.voidInvoice(orderId: "J-1", reason: "x", logWaste: false) }),
+            ("credit note", { try await api.issueCreditNote(orderId: "J-1", amount: 10, reason: "x", seenRoom: 10) }),
             // A payment plan's writes are the owner's, as Record payment is (#3192 review).
             ("plan save", { try await api.savePlan(orderId: "J-1", rows: [PlanRow(id: "P1", amount: 10, dueDate: "2027-01-01")]) }),
             ("plan cover", { try await api.coverPlanRow(orderId: "J-1", rows: [], rowId: "P1") }),

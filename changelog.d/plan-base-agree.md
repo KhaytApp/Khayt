@@ -1,0 +1,1 @@
+- Payment plans: a row whose figure is negative or not a number counts as nothing, a plan's starting point counts only when it is a real number of at least nothing, and the starting point the dialog asks about matches the one saved to the thousandth.

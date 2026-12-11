@@ -1514,18 +1514,6 @@ public actor KhaytEngine {
 
     // MARK: - Payment plans
 
-    /// A dated schedule. `total` is what is OUTSTANDING, never the gross price:
-    /// passing the gross bills a deposit the customer has already handed over.
-    public func buildSchedule(total: Double, deposit: Double = 0, installments: Int,
-                              firstDueDate: String, intervalDays: Int) throws -> [Installment] {
-        let arg: [String: JSONValue] = [
-            "total": .number(total), "depositAmount": .number(deposit),
-            "installments": .number(Double(installments)),
-            "firstDueDate": .string(firstDueDate), "intervalDays": .number(Double(intervalDays)),
-        ]
-        return try runtime.call("KhaytPaymentPlan", "buildSchedule", [arg], as: [Installment].self)
-    }
-
     /// What one plate holds when nobody has said otherwise.
     ///
     /// Read from the rule rather than written here. 24 hours and 1,000 g were
@@ -1769,70 +1757,6 @@ public actor KhaytEngine {
                         orders: [JSONValue] = []) throws -> Double {
         try runtime.call2("KhaytOrderMoney.orderOwedRaw(ARG0, {settings: ARG1, orders: ARG2})",
                           [order, .object(settings), .array(orders)], as: Double.self)
-    }
-
-    /// The plan a shop is offered when it asks for one: three payments, a
-    /// calendar month out then thirty days apart, covering what is OWED.
-    ///
-    /// `owed`, never the gross price — a job with a deposit already taken
-    /// produced a schedule billing that deposit a second time. The month-length
-    /// clamp (a plan made on the 31st must not skip February) is the shared
-    /// rule's, not this app's.
-    public func monthlyPlan(owed: Double, today: String,
-                            installments: Int = 3, intervalDays: Int = 30) throws -> [Installment] {
-        let arg: [String: JSONValue] = [
-            "owed": .number(owed), "today": .string(today),
-            "installments": .number(Double(installments)),
-            "intervalDays": .number(Double(intervalDays)),
-        ]
-        return try runtime.call("KhaytPaymentPlan", "monthlyPlan", [arg], as: [Installment].self)
-    }
-
-    /// What a plan's collected rows make of an order's cash figures.
-    ///
-    /// Not arithmetic this app is free to do for itself: the deposit that must
-    /// not be overwritten, the base that must not be double-counted, and
-    /// settling against the PRICE rather than the instalment total are three
-    /// ways money has been destroyed here before, and all three live in
-    /// `lib/payment-plan.js`.
-    public func collectionTotals(price: Double, paidAmount: Double,
-                                 instalments: [JSONValue],
-                                 instalmentBase: Double?) throws -> PlanTotals {
-        var arg: [String: JSONValue] = [
-            "price": .number(price), "paidAmount": .number(paidAmount),
-            "instalments": .array(instalments),
-        ]
-        if let base = instalmentBase { arg["instalmentBase"] = .number(base) }
-        return try runtime.call("KhaytPaymentPlan", "collectionTotals", [arg], as: PlanTotals.self)
-    }
-
-    /// `collectionTotals` for an order as it is written, with the rows it will
-    /// carry.
-    ///
-    /// The ORDER goes in rather than its price, because settled is judged on
-    /// more than the price: a gift card already paid part of it and a credit
-    /// note took part of it away, so a plan covering price − gift card that is
-    /// collected in full is SETTLED — it stayed "partial" for ever when the
-    /// rule was handed the price alone. And on an exclusive-tax shop what is
-    /// due is price + tax. Every one of those figures is read off the record
-    /// by the shared modules, in one crossing.
-    public func collectionTotals(order: JSONValue, instalments: [JSONValue],
-                                 settings: [String: JSONValue]) throws -> PlanTotals {
-        try runtime.call2("""
-            (function (o, rows, settings) {
-              var M = KhaytOrderMoney;
-              var base = (typeof o.instalmentBase === 'number') ? o.instalmentBase : undefined;
-              return KhaytPaymentPlan.collectionTotals({
-                price: +o.price || 0, paidAmount: +o.paidAmount || 0,
-                instalments: rows, instalmentBase: base,
-                giftCardDiscount: +o.giftCardDiscount || 0,
-                credited: M.orderCreditedDueRaw(o, {settings: settings}),
-                // What is DUE, not what was billed: an order settled before tax
-                // on top was owed is settled at its price (`orderDueRaw`).
-                due: M.orderDueRaw(o, {settings: settings}),
-              });
-            })(ARG0, ARG1, ARG2)
-            """, [order, .array(instalments), .object(settings)], as: PlanTotals.self)
     }
 
     // MARK: - What the shop has on order
@@ -14305,6 +14229,9 @@ public actor KhaytEngine {
         public let giftCard: Double
         /// The most cash the order can still take.
         public let cash: Double
+        /// `cashDueRaw(order).cash`: the same, UNROUNDED (cashDue is two places; a dinar job owes to
+        /// the fils). What a payment plan's `owedNow` reads (#3227). Nil from a bridge that did not say.
+        public var cashRaw: Double? = nil
         /// `manualCap(order).cap` (#3055): the most the Record payment sheet may
         /// save as the job's TOTAL paid — what recordPayment's refuseOverCap
         /// refuses above. Unrounded to cents (a dinar's fils count), and never
@@ -14330,6 +14257,7 @@ public actor KhaytEngine {
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
                         orders: [JSONValue] = [], clients: [JSONValue] = []) throws -> CashDue {
         try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
+                        + " if (P.cashDueRaw) r.cashRaw = P.cashDueRaw(o, ctx).cash;"
                         + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx);"
                         // Item 80 B: what was paid above the job's price now (a price cut after
                         // it was paid), as the sheet's Save would ask about it; 0 on a plan's floor.

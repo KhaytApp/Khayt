@@ -726,6 +726,34 @@ envelope bytes. A phone that asked refuses anything else, and never retries with
 vectors: `lib/lan-store-seal.js`, `test/fixtures/lan-store-seal-vectors.json`
 (the Mac and the iPhone implement it in CryptoKit). Base64 is standard and padded; nothing else is read.
 
+On the Mac (the server, since #3151's Mac half):
+
+* **Every answer to a verified device is signed:** the 200, the 400, the 403 and the 500 all carry
+  `x-khayt-reply-mac` and `Cache-Control: no-store`. A refusal is signed, never sealed. A PIN-only or
+  API-token caller is answered as before, unsigned.
+* **When a phone asks.** A Mac from before this ignores `seal=1` and answers plain and unsigned. So a
+  phone asks only once the **signed** `GET /api/devices/self` lists `"store-seal"` in `can`, which is
+  sent to any role holding `book:read`. Having seen it once from a Mac, the phone keeps asking: a later
+  list without it is a downgrade, not a reason to stop. An mDNS TXT key is unsigned, so it isn't used.
+* **`device-clock` is signed.** The 401 that carries the server's `now` is signed under the phone's
+  key. The request MAC is checked before the clock, so a request that couldn't prove its key gets
+  `device-auth`, unsigned, and nothing on the Wi-Fi can set a phone's clock.
+
+On the iPhone (the client, since #3151's phone half):
+
+* **Asks sealed only on the Mac's signed word.** A key-paired phone asks the signed
+  `GET /api/devices/self` once per launch until it sees `"store-seal"`, and remembers it per Mac
+  identity (cleared on unpair, or when the Mac signs the phone out). Until then it reads
+  `/api/store` and `/api/store/settings` as before. A PIN-only phone never sends `seal`; a phone
+  that has seen `"store-seal"` and holds no key enrolled with that Mac refuses to read at all. A
+  hand move waiting on its proof is proved first, then asked sealed.
+* **Then every answer goes through `LanStoreSeal.phoneVerdict`.** Whether it asked is read from the
+  target it signed. Only a signed envelope that opens is taken. A signed 401/403 goes the usual way.
+  Anything else (unsigned, plain, a signed 400 or 500, an envelope that does not open) is a
+  network fault, and the next read asks with `seal=1` again.
+* **A retry draws a fresh nonce.** After a signed `device-clock` or a `device-replay`, the retry is
+  signed with a new nonce, and its answer is checked under that one.
+
 ### `GET /api/store/settings`
 
 The shop's settings on their own, for a client that refreshes its records
@@ -884,7 +912,9 @@ must never lose a real change, and a real refusal must never wedge the outbox:
 4. **A forged 200 is closed by the phone** (`ios/m3-door-replies`). Once a phone has read `"signs-deltas"`
    from a **verified** `devices/self`, it keeps that per Mac (cleared only by a verified answer without
    it). From then on, an unsigned or unverified 2xx on this route marks nothing delivered and is retried
-   like a network error. Talking to an older Mac, or as a PIN-only phone, it behaves as before.
+   like a network error. The same holds for the 409s: an unsigned or unverified 409 `stale` or
+   `refused` pulls nothing and undoes nothing, and the changes stay pending. Talking to an older Mac,
+   or as a PIN-only phone, it behaves as before.
 
 A row Khayt's own writers make never comes near the limits (a full 2,000-cover checkpoint is about
 248 KB).

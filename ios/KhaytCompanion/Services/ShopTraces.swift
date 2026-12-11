@@ -1,5 +1,6 @@
 import CoreSpotlight
 import Foundation
+import OSLog
 import UserNotifications
 #if canImport(WidgetKit)
 import WidgetKit
@@ -28,7 +29,8 @@ enum ShopTraces {
     nonisolated(unsafe) static var spotlightForTesting: (any JobIndex)?
     #endif
 
-    static func forget() {
+    @discardableResult
+    static func forget() -> Removal {
         // Spotlight: every job, from this shop or the sample one.
         #if DEBUG
         if let fake = spotlightForTesting { JobSearch.forget(fake) } else { JobSearch.forget() }
@@ -44,7 +46,7 @@ enum ShopTraces {
         centre.removeAllDeliveredNotifications()
         centre.removeAllPendingNotificationRequests()
         // Shared invoices and quoted model files.
-        removeTempCopies()
+        var removal = removeTempCopies()
         // Cookies a shop's pages set (the Mac's web pages set one), and the
         // shared HTTP cache: what older builds kept of the shop's answers
         // (the Mac's, the cloud's), where nothing else here looks (#3029).
@@ -54,38 +56,125 @@ enum ShopTraces {
         // its file about 2 s after a cookie is set, and did not rewrite it in
         // 45 s after the removal (probe, Dec 10), so a phone killed after Sign
         // out read the shop's cookie back at its next launch.
-        removeCookieFiles()
+        let cookies = removeCookieFiles()
+        removal.removed += cookies.removed
+        removal.failed += cookies.failed
         URLCache.shared.removeAllCachedResponses()
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
+        lastForget = removal
+        owesRetry = !removal.failed.isEmpty
+        lastForgetAt = Date()
+        return removal
     }
 
-    /// Delete the shop's papers and quoted files from `dir`. Returns how many
-    /// folders went. Anything else in the temporary folder is not ours to touch.
+    /// When the last `forget` ran: a test failure says whether a file it finds was written after.
+    private(set) static var lastForgetAt: Date?
+
+    /// AT LAUNCH, on a phone signed out of everything (no Mac, no Khayt Cloud): delete any cookie
+    /// file left behind. Sign out deletes it before it returns (probe, Dec 10: gone 20/20, never
+    /// back), so this is the guard for the case nobody has seen: an app killed at the wrong moment
+    /// still never starts with a shop's cookie. Called first in the app's init, before anything
+    /// touches the cookie store, which reads the file the first time it is asked.
+    ///
+    /// SAFE EVEN WHEN IT READS WRONG (#3240 review): before the phone's first unlock after a restart
+    /// the Keychain cannot be read, so a paired phone reads "signed out" here too. Deleting its cookie
+    /// file then costs nothing: nothing in the app reads the shared cookie store (every session it
+    /// makes sets `httpCookieStorage = nil`; `testNoSessionOfTheAppKeepsCookies`).
+    @discardableResult
+    nonisolated static func forgetLeftCookies(
+        signedOut: Bool,
+        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+    ) -> Removal {
+        guard signedOut else { return Removal() }
+        return removeCookieFiles(in: dir, during: "launch")
+    }
+
+    /// Signed out of everything: not paired with a Mac and no Khayt Cloud sign-in, read from storage.
+    static var signedOutOfEverything: Bool {
+        !ConnectionSettings.storedIsPaired && CloudSession.load() == nil
+    }
+
+    /// The last `forget`'s files: what went, and what could not. Read by the
+    /// tests; nothing is shown for it. A delete that failed is logged, and
+    /// tried again at the next launch (`retryOwedRemovals`), which is what
+    /// actually clears it: the shop could do nothing about it on screen
+    /// (Dev Hub, Dec 10).
+    private(set) static var lastForget = Removal()
+
+    /// Set when a `forget` could not delete everything; cleared once a retry
+    /// gets it all. A plain flag, nothing of the shop's.
+    nonisolated static let retryKey = "khayt.signout.retryRemovals"
+    nonisolated static var owesRetry: Bool {
+        get { UserDefaults.standard.bool(forKey: retryKey) }
+        set { if newValue { UserDefaults.standard.set(true, forKey: retryKey) } else { UserDefaults.standard.removeObject(forKey: retryKey) } }
+    }
+
+    /// At launch, before anything writes a temporary file: the deletes a
+    /// Sign out could not do, tried again (the cookie store's files and the
+    /// shop's papers). Nil when none were owed.
+    @discardableResult
+    nonisolated static func retryOwedRemovals(
+        cookies: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies"),
+        temp: URL = FileManager.default.temporaryDirectory
+    ) -> Removal? {
+        guard owesRetry else { return nil }
+        var removal = removeTempCopies(in: temp)
+        let more = removeCookieFiles(in: cookies)
+        removal.removed += more.removed
+        removal.failed += more.failed
+        if removal.failed.isEmpty { owesRetry = false }
+        else { log.error("Sign out's deletes still failed at launch: \(removal.failed.count, privacy: .public)") }
+        return removal
+    }
+
+    /// What a delete in `forget` could not do: a file it found and could not
+    /// remove, or a folder it could not list. Never silent (Dec 10 review):
+    /// logged, counted in `lastForget`, and tried again at the next launch.
+    struct Removal: Equatable, Sendable {
+        var removed = 0
+        var failed: [String] = []
+    }
+
     /// The cookie store's files under `Library/Cookies` (`<bundle id>.binarycookies`).
     /// Only after the store's memory is emptied: its next save writes an empty
-    /// store. Returns how many went.
-    @discardableResult
+    /// store. A missing folder is nothing to remove, not a failure.
     nonisolated static func removeCookieFiles(
-        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
-    ) -> Int {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path(percentEncoded: false))) ?? []
-        var removed = 0
-        for name in names where name.hasSuffix(".binarycookies") {
-            if (try? FileManager.default.removeItem(at: dir.appending(path: name))) != nil { removed += 1 }
-        }
-        return removed
+        in dir: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies"),
+        during: String = "Sign out"
+    ) -> Removal {
+        remove(in: dir, label: "cookies", during: during) { $0.hasSuffix(".binarycookies") }
     }
 
-    @discardableResult
-    nonisolated static func removeTempCopies(in dir: URL = FileManager.default.temporaryDirectory) -> Int {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path(percentEncoded: false))) ?? []
-        var removed = 0
-        for name in names where tempPrefixes.contains(where: { name.hasPrefix($0) }) {
-            if (try? FileManager.default.removeItem(at: dir.appending(path: name))) != nil { removed += 1 }
-        }
-        return removed
+    /// Delete the shop's papers and quoted files from `dir`. Anything else in
+    /// the temporary folder is not ours to touch.
+    nonisolated static func removeTempCopies(in dir: URL = FileManager.default.temporaryDirectory) -> Removal {
+        remove(in: dir, label: "temp") { name in tempPrefixes.contains(where: { name.hasPrefix($0) }) }
     }
+
+    /// `during`: what the log says was deleting ("Sign out", or "launch" for the launch guard).
+    nonisolated private static func remove(in dir: URL, label: String, during: String = "Sign out",
+                                           where match: (String) -> Bool) -> Removal {
+        var out = Removal()
+        let fm = FileManager.default
+        let path = dir.path(percentEncoded: false)
+        guard fm.fileExists(atPath: path) else { return out }
+        let names: [String]
+        do { names = try fm.contentsOfDirectory(atPath: path) } catch {
+            log.error("\(during, privacy: .public) could not list \(label, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            out.failed.append(label)
+            return out
+        }
+        for name in names where match(name) {
+            do { try fm.removeItem(at: dir.appending(path: name)); out.removed += 1 } catch {
+                log.error("\(during, privacy: .public) could not delete a \(label, privacy: .public) file: \(error.localizedDescription, privacy: .public)")
+                out.failed.append(label)
+            }
+        }
+        return out
+    }
+
+    nonisolated private static let log = Logger(subsystem: "com.khaytapp.companion", category: "signout")
 
     /// Delete the folder of its own that a download was saved into, once its
     /// page is gone: a decrypted Vault file must not wait for Sign out or for

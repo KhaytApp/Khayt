@@ -129,7 +129,28 @@
     // that came in ABOVE the bill (overpaid) its own line, on a live job (frame A) or beside the void's.
     const reversed = !!(o.voidedAt || o.creditedAt);
     const lines = [reversed ? pavLine(o) : '', overpaidLine(o)].filter(Boolean);
-    const pav = (owedBack > 0 || excess > 0) && lines.length ? `<div class="jp-pav" role="alert">
+    // A PRICE CUT FROM ANOTHER DEVICE left this job paid above its bill (#120, Figma 263:151 A2): the excess
+    // is already kept as owed back; the shop is asked once what to do with it. Shown INSTEAD of the
+    // owed-back card until answered (then the card is as any other: frame A3).
+    // A payment plan holding the money (#3213 review 1): nothing was kept, so there is nothing to refund
+    // here; the shop is told the plan's rows are what to correct, and can only dismiss it.
+    // Said while the job is still above its bill (a stale mark, the rows since corrected, is not), with no
+    // dismiss: the question stays until the money is put right (#3246 review; item 105 is its way out).
+    const OPa = global.KhaytOrderPayment;
+    const stillAbove = !OPa || !OPa.aboveBillNow || OPa.aboveBillNow(o, { settings: global.settings, clients: global.clients }) > 0;
+    const planHeld = !reversed && o.aboveBillAsk && o.aboveBillAsk.planHeld === true && +o.aboveBillAsk.amount > 0 && stillAbove;
+    // A REPEATED question (the conflict's key kept by an earlier merge, the job above its bill again) is asked
+    // even with nothing owed back: answering first keeps what is above the bill now (keepRepeatedAsk,
+    // #3213 follow-up b), so its whole amount is what Refund and Keep act on.
+    const marked = !!(o.aboveBillAsk && o.aboveBillAsk.planHeld === true);   // the plan's, said above or not at all
+    const again = !reversed && !marked && o.aboveBillAsk && o.aboveBillAsk.repeated === true;
+    const ask = !reversed && !marked && o.aboveBillAsk && +o.aboveBillAsk.amount > 0 && (owedBack > 0 || again) ? o.aboveBillAsk : null;
+    const askAmount = ask ? money(o, again ? +ask.amount : Math.min(+ask.amount, owedBack)) : '';
+    const planHtml = planHeld ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_plan_held', { amount: money(o, +o.aboveBillAsk.amount) }))}</span></div>` : '';
+    const askHtml = planHtml || (ask ? `<div class="jp-ask" role="status"><span>${escapeHtml(t(again ? 'jp.above_ask_again' : 'jp.above_ask', { amount: askAmount, date: day(ask.at) || '' }))}</span>
+        ${mayEditInvoicing() ? `<div class="jp-actions"><button type="button" class="btn primary small" data-jp="above-refund">${escapeHtml(t('jp.above_refund', { amount: askAmount }))}</button>
+        <button type="button" class="btn small" data-jp="above-keep">${escapeHtml(t('jp.above_keep'))}</button></div>` : ''}</div>` : '');
+    const pavCard = (owedBack > 0 || excess > 0) && lines.length ? `<div class="jp-pav" role="alert">
         ${lines.map((l) => `<b>${escapeHtml(l)}</b>`).join('')}
         ${owedBack > 0 ? `<span>${escapeHtml(t(reversed ? 'jp.pav_sub' : 'jp.overpaid_sub'))}</span>` : ''}
         ${excess > 0 ? `<span class="jp-pav-excess">${escapeHtml(t('pav.carry_excess', { amount: money(o, excess) }))}</span>` : ''}
@@ -139,6 +160,7 @@
           ${reversed ? `<button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}` : ''}
           ${excess > 0 ? `<button type="button" class="btn small" data-jp="pav-fix">${escapeHtml(t('pav.carry_fix'))}</button>` : ''}</div>
       </div>` : '';
+    const pav = askHtml || pavCard;
     // On the job money was carried ONTO: what COUNTS (lib/order-payment.js effectiveCarry), with its
     // way back; and when it counts for less than its amount, or nothing, why (#2981 second read).
     const cf = o.carriedFrom && !o.voidedAt && !o.creditedAt && o.status !== 'quote' && o.status !== 'cancelled' ? o.carriedFrom : null;
@@ -451,7 +473,7 @@
    * made of money paid after a void. It never moves money or calls a payment provider; the rule is
    * lib/order-payment.js recordRefundAfterVoid, and the voided invoice is not touched.
    */
-  function openRefundAfterVoid(id, amount) {
+  function openRefundAfterVoid(id, amount, afterRecorded) {
     const o = (global.printLog || []).find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
@@ -477,6 +499,7 @@
         // recordRefund: a voided job's refund where it always went (paidAfterVoid), a live job's off its overpaid money.
         const out = OP.recordRefund(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings, clients: global.clients, orders: global.printLog || [] });
         if (out.refused) { global.toast(t(out.refused === 'bad_amount' ? 'pav.bad_amount' : 'pav.nothing_owed', { amount: money(o, owed) }), 'error'); return false; }
+        if (typeof afterRecorded === 'function') afterRecorded(o);
         if (typeof global.saveAll === 'function') global.saveAll();
         global.toast(t('pav.refund_saved'), 'success');
         render();
@@ -603,6 +626,40 @@
     if (b.dataset.jp === 'ms-refresh') { refreshMilestones(); return; }
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
     if (b.dataset.jp === 'pav-refund') { openRefundAfterVoid(openId); return; }
+    // The question after a price cut on another device (#120): Refund opens the refund sheet with its
+    // amount, and a recorded refund answers it; Keep answers it with nothing else changed.
+    if (b.dataset.jp === 'above-refund' || b.dataset.jp === 'above-keep') {
+      const j = byId(openId);
+      if (!j || !j.aboveBillAsk || !mayEditInvoicing()) return;
+      const OP = global.KhaytOrderPayment;
+      const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [] };
+      if (b.dataset.jp === 'above-refund') {
+        // A repeated question keeps what is above the bill before the refund sheet opens (saved, so
+        // a closed sheet leaves it owed back, asked as an ordinary question); a plan's floor holding it
+        // turns the question into the plan's.
+        if (j.aboveBillAsk.repeated === true && OP && OP.keepRepeatedAsk) {
+          const r = OP.keepRepeatedAsk(j, ctx);
+          if (r.kept > 0 || r.refused) {
+            if (typeof global.saveAll === 'function') global.saveAll();
+            render();   // the question now reads as an ordinary one (or the plan's), whatever the sheet does
+          }
+          if (r.refused) return;
+          // Nothing above the bill any more (the question was stale): it is cleared, nothing to refund.
+          if (!(r.kept > 0)) {
+            if (OP.answerAboveBill) OP.answerAboveBill(j, 'keep', ctx);
+            if (typeof global.saveAll === 'function') global.saveAll();
+            render();
+            return;
+          }
+        }
+        openRefundAfterVoid(openId, +j.aboveBillAsk.amount, (x) => { delete x.aboveBillAsk; });
+        return;
+      }
+      if (OP && OP.answerAboveBill) OP.answerAboveBill(j, 'keep', ctx);
+      if (typeof global.saveAll === 'function') global.saveAll();
+      render();
+      return;
+    }
     if (b.dataset.jp === 'cn-print') { reprintCreditNote(openId, b.dataset.note).then(() => refreshJobPage()); return; }
     if (b.dataset.jp === 'cn-send') { sendCreditNote(openId, b.dataset.note).then(() => refreshJobPage()); return; }
     // A fresh job and invoice for the same customer and parts; the voided one is not touched.

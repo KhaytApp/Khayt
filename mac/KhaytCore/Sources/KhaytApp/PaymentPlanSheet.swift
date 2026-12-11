@@ -1,221 +1,412 @@
 import SwiftUI
 import KhaytCore
 
-/// A customer paying a job off over months.
+/// A customer paying a job off over months: the S1 Payment plan sheet.
 ///
-/// ── WHY THIS EXISTS ───────────────────────────────────────────────────────
+/// Figma: Mac file page 47 (365:221), adapted from the desktop's 108:1593 /
+/// 108:1688 / 108:1783 and the iPhone's 408:2. The plan is the SCHEDULE; money
+/// moves only through Record payment. Every figure and refusal is
+/// `PaymentPlanRules` (the native `lib/payment-plan.js`), what is owed is read
+/// with the whole book (`Shop.planContext`), and the writes are
+/// `Shop.savePlan` / `recordPlanRow` / `coverPlanRow` (Shop+PaymentPlan.swift).
 ///
-/// Khayt has always been able to agree a plan: three payments, a month apart,
-/// on what a job still owes. This app could READ one — the Spending screen ages
-/// each instalment from its own due date, not the order's — and could neither
-/// write one nor collect one. A shop working on a Mac had to open the other app
-/// to set up a plan it had already agreed on the phone.
-///
-/// Nothing here is arithmetic this app does for itself. The schedule is
-/// `lib/payment-plan.js`'s `monthlyPlan`, what is owed is `lib/order-money.js`'s
-/// `orderOwedRaw`, and what collecting a row does to the job's cash figures is
-/// `collectionTotals` — three rules with a history of destroying money when
-/// they were written twice.
+/// The rows are a DRAFT, as the desktop dialog holds them: nothing is written
+/// until Save, Record payment… or Covered. A paid row is locked (no edit, no
+/// remove, no untick): a wrong payment is reversed where payments are.
 struct PaymentPlanSheet: View {
     @Bindable var shop: Shop
     let job: Order
 
-    /// The job as it stands NOW, not as it was when the sheet opened: every
-    /// action here writes the book and reloads, and a sheet reading its own
-    /// stale copy would show a row it had just collected as still outstanding.
-    private var current: Order { shop.orders.first { $0.id == job.id } ?? job }
-    private var rows: [Order.PlanRow] { current.instalments }
-    private var currency: String { current.currency.isEmpty ? shop.currency : current.currency }
-
-    /// What the job still owes, by the shared rule. Held in state because the
-    /// rule runs in the engine, which is an actor: a view cannot ask it a
-    /// question in the middle of drawing.
-    @State private var owed: Double?
-
-    /// Whether the "replace this plan" question is up.
+    @State private var rows: [PlanDraftRow] = []
+    @State private var context: PlanContext?
+    @State private var loaded = false
+    /// The row whose payment is being recorded (the sheet on the sheet).
+    @State private var recording: PlanRecording?
+    /// What is in each amount box AS TYPED, by row: the draft's figure follows every
+    /// keystroke (`TypedNumber.parse`), so a click straight on Save or Record payment…
+    /// takes the figure in the box. A `TextField(value:)` only commits on Return or
+    /// Tab, and Save then read the figure from before the typing (#3234 review).
+    @State private var typed: [String: String] = [:]
+    /// "Three monthly payments" over unpaid rows asks first.
     @State private var replacing = false
+    /// A plan from before Khayt kept its starting point: asked before Record or Covered.
+    @State private var askBase: (() -> Void)?
+    @State private var busy = false
+    /// Given its figures (snapshots): nothing is read from the book.
+    private let preset: Bool
 
-    /// Whether the "remove this plan" question is up. Remove sat in the footer
-    /// beside Close and dropped every agreed payment in one click — the same
-    /// renegotiation `replacing` already asks about, without the question.
-    @State private var removing = false
+    init(shop: Shop, job: Order, preset: (PlanContext, [PlanDraftRow])? = nil) {
+        self.shop = shop
+        self.job = job
+        self.preset = preset != nil
+        if let preset {
+            _context = State(initialValue: preset.0)
+            _rows = State(initialValue: preset.1)
+            _loaded = State(initialValue: true)
+        }
+    }
 
-    /// What the plan has brought in, and what it still asks for.
-    private var collected: Double { rows.filter(\.paid).reduce(0) { $0 + $1.amount } }
-    private var scheduled: Double { rows.reduce(0) { $0 + $1.amount } }
+    private var currency: String { context?.currency ?? (job.currency.isEmpty ? shop.currency : job.currency) }
+    /// The job currency's own minor places (a dinar's 10.345), as PaymentSheet shows it.
+    private var digits: Int { CurrencyDigits.minor(currency) }
+    private func money(_ n: Double) -> String { Money.text(n, currency, digits: digits) }
+    /// The places the rule reads the plan at (`digitsFor`, from the context).
+    private var places: Int { context?.places ?? digits }
+
+    /// The job as the draft would make it, for the rule's reading of the rows.
+    private var shown: [String: JSONValue] {
+        var o = context?.before ?? [:]
+        o["instalments"] = .array(rows.map(\.json))
+        return o
+    }
+    private var allocation: PaymentPlanRules.Allocation { PaymentPlanRules.allocate(shown, places: places) }
+    private var applied: PaymentPlanRules.Applied? {
+        guard var o = context?.before, let owed = context?.owedNow else { return nil }
+        return PaymentPlanRules.apply(&o, rows: rows.map(\.json), owedNow: owed, places: places)
+    }
+    private var openSum: Double {
+        let al = allocation
+        return PaymentPlanRules.roundAt(rows.indices.reduce(0) { sum, i in
+            (!rows[i].paid || (i < al.rows.count && al.rows[i].reopened)) ? sum + rows[i].amount : sum
+        }, places)
+    }
+    private var stillToCollect: Double { max(0, PaymentPlanRules.roundAt(openSum - max(0, allocation.unallocated), places)) }
+    private var hasBase: Bool { if case .number? = context?.before["instalmentBase"] { return true }; return false }
 
     var body: some View {
-        // `SheetFrame`: a plan is a list of the shop's own records and grows
-        // with how many payments were agreed, and a sheet cannot be moved.
-        SheetFrame(width: 480) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("inst.title")).font(.headline)
-                Text(current.client.isEmpty ? current.project
-                                            : "\(current.project) · \(current.client)")
+        SheetFrame(width: 560) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(shop.words.callIt("ppd.title")).font(.headline)
+                Text(job.client.isEmpty ? job.project : "\(job.project) · \(job.client)")
                     .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
-
-            if rows.isEmpty {
-                empty
+            if !loaded {
+                ProgressView().controlSize(.small)
+            } else if rows.isEmpty {
+                Text(shop.words.callIt("ppd.empty")).font(.callout).foregroundStyle(.secondary)
             } else {
-                plan
+                let al = allocation
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                    rowView(i, row, i < al.rows.count ? al.rows[i] : nil)
+                }
             }
-
+            if loaded { summary }
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            if let notice = shop.moveNotices.first {
-                Label(notice, systemImage: "info.circle")
-                    .font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Button(shop.words.callIt("ppd.monthly")) {
+                    if rows.contains(where: { !$0.paid }) { replacing = true } else { monthly() }
+                }
+                Button(shop.words.callIt("ppd.add")) {
+                    rows.append(PlanDraftRow(id: Self.newId(), amount: 0, dueDate: Shop.localDay()))
+                }
+            }
+            .disabled(!loaded || busy)
+        } footer: {
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(shop.words.callIt("ppd.left")).font(.caption).foregroundStyle(.secondary)
+                    Text(money(stillToCollect)).font(.title3.weight(.semibold)).monospacedDigit()
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                Spacer()
+                Button(shop.words.callIt("common.cancel")) { shop.planFor = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button(shop.words.callIt("common.save")) { save() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(busy || applied?.ok != true)
+            }
+        }
+        .confirmationDialog(shop.words.callIt("inst.replace_q"), isPresented: $replacing, titleVisibility: .visible) {
+            Button(shop.words.callIt("ppd.monthly"), role: .destructive) { monthly() }
+            Button(shop.words.callIt("common.cancel"), role: .cancel) {}
+        }
+        .confirmationDialog(baseQuestion, isPresented: Binding(get: { askBase != nil }, set: { if !$0 { askBase = nil } }),
+                            titleVisibility: .visible) {
+            Button(shop.words.callIt("ppd.no_base_ok")) { let go = askBase; askBase = nil; go?() }
+            Button(shop.words.callIt("common.cancel"), role: .cancel) { askBase = nil }
+        }
+        .shopSheet(item: $recording) { r in
+            PlanRecordSheet(shop: shop, amount: r.pay, currency: currency) { method, day in
+                recording = nil
+                act { await shop.recordPlanRow(job.id, rows: rows, rowId: r.row.ruleId, method: method, paidAt: day) }
+            } cancel: { recording = nil }
+        }
+        .task { if !preset { await reload() } }
+    }
+
+    // MARK: - One row
+
+    @ViewBuilder
+    private func rowView(_ i: Int, _ row: PlanDraftRow, _ al: PaymentPlanRules.RowAllocation?) -> some View {
+        let reopened = al?.reopened == true
+        let locked = row.paid && !reopened
+        let covered = al?.state == "covered"
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(i + 1)" + (locked ? " · " + shop.words.callIt("ppd.due", ["date": .string(row.dueDate.isEmpty ? "—" : Self.ltr(row.dueDate))]) : ""))
+                        .font(.callout.weight(.semibold))
+                    Text(stateLine(row, covered: covered, reopened: reopened))
+                        .font(.caption)
+                        .foregroundStyle(reopened ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                if locked {
+                    // What the paid row HOLDS (`rowTaken`, #3236): 400 for a 500 row collected short.
+                    Text(money(PaymentPlanRules.rowTaken(rowRecord(row)))).monospacedDigit().environment(\.layoutDirection, .leftToRight)
+                } else {
+                    if !covered {
+                        Button(shop.words.callIt("ppd.record") + "\u{2026}") {
+                            whenBased { askRecord(row) }
+                        }
+                        .buttonStyle(.link)
+                    }
+                    if !reopened {
+                        Button(shop.words.callIt("jpc.remove")) { rows.remove(at: i) }.buttonStyle(.link)
+                    }
+                }
+            }
+            // The long "Covered by…" action has a line of its own, so it is never cut.
+            if covered && !locked {
+                Button(shop.words.callIt("ppd.cover")) {
+                    whenBased { act { await shop.coverPlanRow(job.id, rows: rows, rowId: row.ruleId) } }
+                }
+                .buttonStyle(.link)
+            }
+            if !locked && !reopened {
+                HStack(spacing: 10) {
+                    field("ppd.amount") {
+                        TextField("", text: amountText(i))
+                            .multilineTextAlignment(.leading).monospacedDigit()
+                            .environment(\.layoutDirection, .leftToRight)
+                            .frame(width: 100)
+                    }
+                    field("ppd.due_date") {
+                        DatePicker("", selection: dayBinding(i), displayedComponents: .date).labelsHidden()
+                    }
+                    field("inst.note") { TextField("", text: $rows[i].note) }
+                }
+            }
+        }
+        .padding(.vertical, 8).padding(.horizontal, 10)
+        .background(locked ? AnyShapeStyle(.quaternary.opacity(0.5)) : AnyShapeStyle(.background),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+    }
+
+    private func field<C: View>(_ key: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(shop.words.callIt(key)).font(.caption2).foregroundStyle(.secondary)
+            content()
+        }
+    }
+
+    private func stateLine(_ r: PlanDraftRow, covered: Bool, reopened: Bool) -> String {
+        if covered { return shop.words.callIt("ppd.covered") }
+        if reopened { return shop.words.callIt("ppd.reopened") }
+        switch PaymentPlanRules.rowState(rowRecord(r)) {
+        case "recorded":
+            let method = r.method.map { shop.words.callIt("pay.method." + $0) } ?? ""
+            return shop.words.callIt("ppd.paid_recorded", ["date": .string(Self.ltr(r.paidAt ?? "")), "method": .string(method)])
+        case "legacy": return shop.words.callIt("ppd.paid_legacy", ["date": .string(Self.ltr(r.paidAt ?? ""))])
+        default: return shop.words.callIt("ppd.not_paid")
+        }
+    }
+
+    /// A day (2026-12-18) reads left to right inside an Arabic sentence: first-strong
+    /// isolate (U+2068 … U+2069), or bidi reorders it to 18-12-2026.
+    static func ltr(_ s: String) -> String { s.isEmpty ? s : "\u{2068}" + s + "\u{2069}" }
+
+    private func rowRecord(_ r: PlanDraftRow) -> [String: JSONValue] {
+        if case .object(let o) = r.json { return o }
+        return [:]
+    }
+
+    // MARK: - The summary
+
+    @ViewBuilder
+    private var summary: some View {
+        let al = allocation
+        if al.unallocated > 0.005 {
+            Text(shop.words.callIt("ppd.outside", ["amount": .string(money(al.unallocated))]))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        if let a = applied {
+            if a.ok {
+                Text(shop.words.callIt("ppd.adds_up", ["open": .string(money(openSum)),
+                                                        "owed": .string(money(context?.owedNow ?? 0))]))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(shop.planRefusal(a.reason ?? "", over: a.over, currency: currency))
+                        .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if a.reason == "over_owed", let c = context {
+                        Button(shop.words.callIt("ppd.trim")) { Self.trim(&rows, typed: &typed, c) }
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Khayt.attention.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
+    // MARK: - Doing
+
+    /// The amount box: what was typed, else the draft's figure at the currency's places.
+    private func amountText(_ i: Int) -> Binding<String> {
+        let key = rows[i].id
+        return Binding(
+            get: { Self.boxText(rows[i], typed: typed, digits: digits) },
+            set: { text in
+                typed[key] = text
+                rows[i].amount = Self.amount(typed: text)
+            })
+    }
+
+    /// "Use the trimmed amounts" (`trimToOwed`): the rows replaced AND what was typed in their boxes
+    /// forgotten. A trimmed row keeps its id, so a box still holding what was typed (1200) would show it
+    /// over the draft's trimmed 1000, and Save would store 1000 under a box reading 1200 (#3234 re-check).
+    static func trim(_ rows: inout [PlanDraftRow], typed: inout [String: String], _ c: PlanContext) {
+        rows = PaymentPlanRules.trim(c.before, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
+            .enumerated().map { PlanDraftRow($1, index: $0) }
+        typed = [:]
+    }
+
+    /// The box's text: what was typed, else the draft's figure. Static, so a test reads what the box shows.
+    static func boxText(_ row: PlanDraftRow, typed: [String: String], digits: Int) -> String {
+        typed[row.id] ?? figure(row.amount, digits: digits)
+    }
+
+    /// A typed amount as the draft holds it: unreadable or empty is 0, which the rule
+    /// refuses as `bad_amount` ("Type each amount as a number"), never a silent old figure.
+    static func amount(typed text: String) -> Double { TypedNumber.parse(text) ?? 0 }
+
+    /// A figure for the box: up to the currency's places, no grouping, Western digits.
+    static func figure(_ n: Double, digits: Int) -> String {
+        n.formatted(.number.precision(.fractionLength(0...digits)).grouping(.never).locale(Money.digits))
+    }
+
+    /// Record payment… on a row: the sheet says what the rule will TAKE (what is left of
+    /// the row, never more than the job can take), not the row's amount; a refusal is said here.
+    private func askRecord(_ row: PlanDraftRow) {
+        guard let c = context else { return }
+        switch Shop.rowPayment(rows, rowId: row.ruleId, c) {
+        case .refused(let code): shop.moveProblem = shop.planRefusal(code, currency: currency)
+        case .pay(let pay, _): shop.moveProblem = nil; recording = PlanRecording(row: row, pay: pay)
+        }
+    }
+
+    private func dayBinding(_ i: Int) -> Binding<Date> {
+        Binding(get: { Recurring.day(rows[i].dueDate) ?? Date() },
+                set: { rows[i].dueDate = Recurring.string($0) })
+    }
+
+    private static func newId() -> String { Shop.uids("INS", count: 1).first ?? "INS-" + UUID().uuidString.prefix(8) }
+
+    /// Paid rows stay; the unpaid ones are replaced by three monthly payments over what is owed now.
+    private func monthly() {
+        guard let c = context else { return }
+        let plan = PaymentPlanRules.monthly(owed: c.owedNow, today: Shop.localDay(), digits: c.places)
+        guard !plan.isEmpty else {
+            shop.moveProblem = shop.planRefusal(job.price > 0 ? "nothing_owed" : "need_price", currency: currency)
+            return
+        }
+        let ids = Shop.uids("INS", count: plan.count)
+        rows = rows.filter(\.paid) + zip(plan, ids).map { PlanDraftRow(id: $1, amount: $0.amount, dueDate: $0.dueDate) }
+        typed = [:]
+    }
+
+    /// A plan from before the base was kept is asked about before a row is
+    /// recorded or covered (saving it sets the base, `applyPlan`).
+    private func whenBased(_ go: @escaping () -> Void) {
+        if hasBase || rows.isEmpty { go(); return }
+        askBase = go
+    }
+
+    private var baseQuestion: String {
+        let paidRows = rows.filter(\.paid).reduce(0) { $0 + $1.amount }
+        var paid = 0.0
+        if case .number(let p)? = context?.before["paidAmount"] { paid = p }
+        return shop.words.callIt("ppd.no_base_q", ["amount": .string(money(PaymentPlanRules.roundAt(max(0, paid - paidRows), places)))])
+    }
+
+    private func save() {
+        act(closeOnSuccess: true) { await shop.savePlan(job.id, rows: rows) }
+    }
+
+    private func act(closeOnSuccess: Bool = false, _ write: @escaping () async -> Bool) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let ok = await write()
+            busy = false
+            if ok && closeOnSuccess { shop.planFor = nil; return }
+            if ok { await reload() }
+        }
+    }
+
+    /// The job as the book holds it now: its rows and what it owes.
+    private func reload() async {
+        context = await shop.planContext(job.id)
+        if let c = context { rows = PlanDraftRow.rows(of: c.before); typed = [:] }
+        loaded = true
+    }
+}
+
+/// Record payment on one row: how and when it was paid. A sheet on the plan sheet.
+struct PlanRecordSheet: View {
+    @Bindable var shop: Shop
+    let amount: Double
+    let currency: String
+    let record: (String, String) -> Void
+    let cancel: () -> Void
+    @State private var method = Shop.paymentMethods.first ?? "cash"
+    @State private var paidAt = Date()
+
+    var body: some View {
+        SheetFrame(width: 420) {
+            Text(shop.words.callIt("ppd.record_title", ["amount": .string(Money.text(amount, currency, digits: CurrencyDigits.minor(currency)))])).font(.headline)
+            Text(shop.words.callIt("ppd.record_hint")).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(shop.words.callIt("ppd.method")).font(.caption2).foregroundStyle(.secondary)
+                    Picker("", selection: $method) {
+                        ForEach(Shop.paymentMethods, id: \.self) { Text(shop.words.callIt("pay.method." + $0)).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(shop.words.callIt("ppd.date")).font(.caption2).foregroundStyle(.secondary)
+                    // No future date: money is recorded when it arrives.
+                    DatePicker("", selection: $paidAt, in: ...Date(), displayedComponents: .date).labelsHidden()
+                }
             }
         } footer: {
             HStack {
-                if !rows.isEmpty {
-                    Button(shop.words.callIt("common.remove") + "\u{2026}", role: .destructive) {
-                        removing = true
-                    }
-                    .confirmationDialog(
-                        shop.words.callIt("mac.remove_plan_q", ["name": .string(current.project)]),
-                        isPresented: $removing, titleVisibility: .visible
-                    ) {
-                        Button(shop.words.callIt("common.remove"), role: .destructive) {
-                            Task { await shop.dropPlan(job.id) }
-                        }
-                        Button(shop.words.callIt("common.cancel"), role: .cancel) {}
-                    } message: {
-                        Text(shop.words.callIt("mac.remove_plan_note",
-                                               ["n": .number(Double(rows.count)),
-                                                "amount": .string(Money.text(scheduled, currency))])
-                             + " " + shop.words.callIt("mac.undo_after"))
-                    }
-                }
                 Spacer()
-                Button(shop.words.callIt("common.close")) { shop.planFor = nil }
-                    .keyboardShortcut(.cancelAction)
+                Button(shop.words.callIt("common.cancel")) { cancel() }.keyboardShortcut(.cancelAction)
+                Button(shop.words.callIt("ppd.record")) { record(method, Shop.localDay(paidAt)) }
+                    .keyboardShortcut(.defaultAction)
             }
-        }
-        // The engine is an actor, so what the job owes cannot be asked for in
-        // the middle of drawing — it arrives just after the sheet does.
-        .task { owed = await shop.owedOn(job.id) }
-    }
-
-    /// No plan yet: what one would be, and the button that writes it.
-    ///
-    /// §6 — never a blank panel. It says what a plan IS before offering one,
-    /// because "Generate plan" on an empty sheet is a button whose result the
-    /// shop only learns by pressing it.
-    private var empty: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(shop.words.callIt("mac.plan_explains"))
-                .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            LabelledFigure(label: shop.words.callIt("flow.owed"),
-                           value: owed,
-                           style: .money(code: currency),
-                           words: shop.words)
-            // ── A BUTTON THAT EXISTS ONLY TO REFUSE IS NOT A BUTTON ────────
-            //
-            // Photographed against a settled job, this offered "Generate plan"
-            // over an OWED of 0.00 — and pressing it answered "this order is
-            // already paid in full". The shared rule's two refusals are the
-            // two sentences to say instead, and they are said BEFORE the
-            // gesture rather than after it.
-            if let owed, owed > 0 {
-                Button(shop.words.callIt("inst.generate")) {
-                    Task {
-                        await shop.makePlan(job.id)
-                        self.owed = await shop.owedOn(job.id)
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-            } else if owed != nil {
-                Text(shop.words.callIt(current.price > 0 ? "inst.nothing_owed" : "inst.need_price"))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    /// The agreed payments, in the order they fall due.
-    private var plan: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(shop.words.callIt("inst.progress",
-                                       ["paid": .string(Money.text(collected, currency)),
-                                        "total": .string(Money.text(scheduled, currency))]))
-                    .font(.callout).foregroundStyle(.secondary)
-                Spacer()
-            }
-
-            ForEach(rows) { row in
-                PlanRowView(shop: shop, job: job, row: row, currency: currency)
-                Divider()
-            }
-
-            // ── A BUTTON IS NOT A QUESTION ────────────────────────────────
-            //
-            // This said "Replace the current installments?" on its face —
-            // `inst.replace_q` is the CONFIRMATION Khayt asks after the
-            // gesture, and using it as a label put the question where the
-            // action belongs. Photographing the sheet is what showed it.
-            //
-            // Replacing a plan IS a renegotiation, so the question is still
-            // asked; it is asked in the dialog, where a question goes.
-            Button(shop.words.callIt("inst.generate")) { replacing = true }
-                .font(.callout)
-                .confirmationDialog(shop.words.callIt("inst.replace_q"),
-                                    isPresented: $replacing, titleVisibility: .visible) {
-                    Button(shop.words.callIt("inst.generate"), role: .destructive) {
-                        Task { await shop.makePlan(job.id) }
-                    }
-                    Button(shop.words.callIt("common.cancel"), role: .cancel) {}
-                }
         }
     }
 }
 
-/// One agreed payment: when, how much, and whether it has arrived.
-private struct PlanRowView: View {
-    @Bindable var shop: Shop
-    let job: Order
-    let row: Order.PlanRow
-    let currency: String
+/// The row Record payment… acts on, and what it will take.
+struct PlanRecording: Identifiable {
+    let row: PlanDraftRow
+    let pay: Double
+    var id: String { row.id }
+}
 
-    var body: some View {
-        HStack(spacing: 10) {
-            // A collected row is MARKED, not merely a different shade of the
-            // same row: `Khayt.marked` is the filled glyph held to the
-            // graphical contrast threshold, and colour alone would say nothing
-            // to a shop that cannot see the difference.
-            Button {
-                Task { await shop.collect(job.id, rowId: row.id, collected: !row.paid) }
-            } label: {
-                Image(systemName: row.paid ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(row.paid ? Khayt.marked : Khayt.note)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(shop.words.callIt(row.paid ? "inst.paid" : "inst.mark_paid"))
-            // Nothing to collect on a row a shop has not dated or priced.
-            .disabled(row.amount <= 0)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Money.text(row.amount, currency)).monospacedDigit()
-                Text(due).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(shop.words.callIt(row.paid ? "inst.paid" : "inst.unpaid"))
-                .font(.caption)
-                .foregroundStyle(row.paid ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
-        }
-    }
-
-    /// The day it falls due — or the day it was collected, which is the more
-    /// useful answer once it has been.
-    private var due: String {
-        if row.paid, let on = row.paidAt, !on.isEmpty {
-            return shop.words.callIt("inst.paid") + " · " + on
-        }
-        return row.dueDate.isEmpty ? shop.words.callIt("oe.due_date") : row.dueDate
-    }
+extension PlanDraftRow: Hashable {
+    func hash(into h: inout Hasher) { h.combine(id) }
 }

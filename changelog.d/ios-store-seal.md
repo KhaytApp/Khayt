@@ -1,0 +1,1 @@
+- **The iPhone reads the shop's book sealed.** Once a Mac says, signed, that it seals the book, the iPhone asks for it sealed under its own key and refuses any answer that isn't a signed envelope it can open: nothing on the shop's Wi-Fi can read the book on the way or hand the phone a different one. A Mac that doesn't seal yet is read as before.

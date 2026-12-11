@@ -13,6 +13,9 @@ final class PlanChaseTests: XCTestCase {
     private var engine: KhaytEngine!
 
     override func setUpWithError() throws {
+        // A read-only cloud sign-in left by another test refuses every edit (`editsRefused`); these
+        // writes are a shop's own.
+        CompanionBook.editsRefused = nil
         dir = FileManager.default.temporaryDirectory.appending(path: "plan-chase-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         engine = try Self.sharedEngine.get()
@@ -61,8 +64,6 @@ final class PlanChaseTests: XCTestCase {
                                     "clients": .array([])], scope: nil)
             let writer = BookWriter(book: book)
             var lastOwes: Double?
-            var collectOwed: Double?
-            var collected: [String: JSONValue] = [:]
             for said in arr(c["said"]).map(obj) {
                 switch str(said["op"]) {
                 case "due":
@@ -83,32 +84,28 @@ final class PlanChaseTests: XCTestCase {
                     let got = try lastOwes.flatMap { PaymentPlanRules.overBilled(try job(book), owedNow: $0) }
                     XCTAssertEqual(got, want.first.flatMap { num($0["over"]) }, "\(name): over-billed")
                 case "collect":
-                    // lib's recordRowPayment on the stored job, with the phone's own
-                    // owedNow (the whole book). The phone's sheet, like the desktop's
-                    // dialog, saves the draft first (applyPlan): a plan over what a
-                    // carry left is refused over_owed there, with the trim offered.
+                    // THE PHONE'S OWN recordPlanRow, on the plan as stored (#3230 review: no
+                    // hand-kept owed figure). The draft IS the stored plan, so the row is
+                    // recorded on it without saving first (Dev Hub, Dec 10): saving first
+                    // refused over_owed and the 400 that IS owed could not be collected.
                     let row = str(said["row"]) ?? ""
-                    if collectOwed == nil {
-                        let s = try await writer.planSheet(orderId: "N", engine: engine, now: now)
-                        collectOwed = s.view.owedNow
-                        collected = try job(book)
-                        if s.open > s.view.owedNow + 0.005 { XCTAssertTrue(s.overOwed, "\(name): the sheet says over owed") }
-                    }
-                    let before = num(collected["paidAmount"]) ?? 0
+                    let before = num(try job(book)["paidAmount"]) ?? 0
+                    let stored = PaymentPlanRules.rows(try job(book)).enumerated().map { PlanRow($1, index: $0) }
+                    XCTAssertTrue(BookWriter.draftIsStored(stored, try job(book)), "\(name): the sheet's rows are the stored plan")
                     var reason: String?
-                    switch PaymentPlanRules.rowPayment(collected, rowId: .string(row), owedNow: collectOwed ?? 0) {
-                    case .refused(let code): reason = code
-                    case .pay(let pay, let total):
-                        collected["paidAmount"] = .number(total)
-                        PaymentPlanRules.stamp(&collected, rowId: .string(row), method: "cash", paidAt: today)
-                        collectOwed = PaymentPlanRules.round2(max(0, (collectOwed ?? 0) - pay))
+                    do {
+                        try await writer.recordPlanRow(orderId: "N", rows: stored, rowId: row, method: "cash",
+                                                       paidAt: today, engine: engine, now: now)
+                    } catch let refused as BookWriter.PlanRefused {
+                        reason = refused.code
                     }
                     XCTAssertEqual(reason, str(said["reason"]), "\(name): \(row) refused for")
                     XCTAssertEqual(reason == nil, said["ok"] == .bool(true), "\(name): \(row) ok")
-                    let after = num(collected["paidAmount"]) ?? 0
+                    let after = num(try job(book)["paidAmount"]) ?? 0
                     XCTAssertEqual(after, num(said["paidAmount"]) ?? -1, accuracy: 0.005, "\(name): \(row) paidAmount")
                     XCTAssertEqual(after - before, num(said["paid"]) ?? -1, accuracy: 0.005, "\(name): \(row) paid")
-                    XCTAssertEqual(collectOwed ?? -1, num(said["owes"]) ?? -2, accuracy: 0.005, "\(name): \(row) owes after")
+                    let owes = try await writer.planSheet(orderId: "N", engine: engine, now: now).view.owedNow
+                    XCTAssertEqual(owes, num(said["owes"]) ?? -2, accuracy: 0.005, "\(name): \(row) owes after")
                 default:
                     XCTFail("\(name): an op this test does not know: \(str(said["op"]) ?? "?")")
                 }
