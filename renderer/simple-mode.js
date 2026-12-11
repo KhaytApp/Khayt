@@ -77,7 +77,6 @@
 
   /* ── The "Part of Professional" panel ─────────────────────────────── */
 
-  const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s == null ? '' : s));
   const tr = (k, v) => (typeof t === 'function' ? t(k, v) : k);
 
   /** The Simple screen that stands in for a Professional one, per row: the
@@ -93,13 +92,13 @@
    *  "Open {equivalent}" (only then) and "Switch to Professional". */
   function gatedHtml(feature, key) {
     const eq = key ? EQUIVALENTS[key] : null;
-    return `<div class="sm-gate-card" role="region" aria-labelledby="smGateTitle">
+    return html`<div class="sm-gate-card" role="region" aria-labelledby="smGateTitle">
       <div class="sm-gate-mark" aria-hidden="true"></div>
-      <h2 class="sm-gate-title" id="smGateTitle">${esc(tr('sm.gated_title', { feature: feature || '' }))}</h2>
-      <p class="sm-gate-body">${esc(tr('sm.gated_body'))}${eq ? ' ' + esc(tr(eq.line)) : ''}</p>
+      <h2 class="sm-gate-title" id="smGateTitle">${tr('sm.gated_title', { feature: feature || '' })}</h2>
+      <p class="sm-gate-body">${tr('sm.gated_body')}${eq ? ' ' + tr(eq.line) : ''}</p>
       <div class="sm-gate-actions">
-        ${eq ? `<button type="button" class="btn" data-act="sm-open-simple">${esc(tr('sm.gated_open', { screen: tr(eq.name) }))}</button>` : ''}
-        <button type="button" class="btn primary" data-act="sm-switch-pro">${esc(tr('sm.gated_switch'))}</button>
+        ${eq ? html`<button type="button" class="btn" data-act="sm-open-simple">${tr('sm.gated_open', { screen: tr(eq.name) })}</button>` : ''}
+        <button type="button" class="btn primary" data-act="sm-switch-pro">${tr('sm.gated_switch')}</button>
       </div>
     </div>`;
   }
@@ -108,7 +107,7 @@
    *  Professional, or open the Simple equivalent. */
   function renderGated(host, feature, key) {
     if (!host) return;
-    host.innerHTML = gatedHtml(feature, key);
+    host.innerHTML = html`${gatedHtml(feature, key)}`;
     host.querySelector('[data-act="sm-switch-pro"]')?.addEventListener('click', () => switchToProfessional());
     const eq = key ? EQUIVALENTS[key] : null;
     host.querySelector('[data-act="sm-open-simple"]')?.addEventListener('click', () => {
