@@ -24,6 +24,8 @@
   const NS = () => global.KhaytOrderNextStep;
   const ED = () => global.KhaytOrderEdit;
   let openId = null;
+  // Plan questions folded with "Not now" (job id + question key), until the page is opened again.
+  const planLater = new Set();
   // The actual time being corrected in Activity ('printingStartedAt' | 'completedAt'), or null.
   let editingTime = null;
 
@@ -150,7 +152,14 @@
     const again = !reversed && !marked && o.aboveBillAsk && o.aboveBillAsk.repeated === true;
     const ask = !reversed && !marked && o.aboveBillAsk && +o.aboveBillAsk.amount > 0 && (owedBack > 0 || again) ? o.aboveBillAsk : null;
     const askAmount = ask ? money(o, again ? +ask.amount : Math.min(+ask.amount, owedBack)) : '';
-    const planHtml = planHeld ? html`<div class="jp-ask" role="status"><span>${t('jp.above_plan_held', { amount: money(o, +o.aboveBillAsk.amount) })}</span></div>` : '';
+    // Item 105 (a), Figma 274:151 A4-1: Keep the difference as owed back (the plan's newest recorded rows
+    // collected short, lib/order-payment.js keepFromPlan). "Not now" only folds the buttons away until the
+    // page is opened again: the question itself stays until the difference is kept.
+    const planAmount = planHeld ? money(o, +o.aboveBillAsk.amount) : '';
+    const planLaterNow = planHeld && planLater.has(o.id + '\u0001' + o.aboveBillAsk.key);
+    const planHtml = planHeld ? html`<div class="jp-ask" role="status"><span>${t('jp.above_plan_held', { amount: planAmount, date: day(o.aboveBillAsk.at) || '' })}</span>
+        ${mayEditInvoicing() && !planLaterNow ? html`<div class="jp-actions"><button type="button" class="btn primary small" data-jp="above-keep">${t('jp.above_plan_keep', { amount: planAmount })}</button>
+        <button type="button" class="btn small" data-jp="above-later">${t('jp.above_plan_not_now')}</button></div>` : ''}</div>` : '';
     const askHtml = planHtml || (ask ? html`<div class="jp-ask" role="status"><span>${t(again ? 'jp.above_ask_again' : 'jp.above_ask', { amount: askAmount, date: day(ask.at) || '' })}</span>
         ${mayEditInvoicing() ? html`<div class="jp-actions"><button type="button" class="btn primary small" data-jp="above-refund">${t('jp.above_refund', { amount: askAmount })}</button>
         <button type="button" class="btn small" data-jp="above-keep">${t('jp.above_keep')}</button></div>` : ''}</div>` : '');
@@ -402,6 +411,7 @@
   function openJobPage(id) {
     if (!byId(id) || !NS()) return;
     openId = id;
+    planLater.clear();
     // The ⋯ menu it was opened from closes, as a click on one of its items does elsewhere.
     document.querySelectorAll('.row-actions-menu.open').forEach((m) => {
       m.classList.remove('open');
@@ -632,6 +642,11 @@
     if (b.dataset.jp === 'pav-refund') { openRefundAfterVoid(openId); return; }
     // The question after a price cut on another device (#120): Refund opens the refund sheet with its
     // amount, and a recorded refund answers it; Keep answers it with nothing else changed.
+    if (b.dataset.jp === 'above-later') {
+      const j = byId(openId);
+      if (j && j.aboveBillAsk) { planLater.add(j.id + '\u0001' + j.aboveBillAsk.key); render(); }
+      return;
+    }
     if (b.dataset.jp === 'above-refund' || b.dataset.jp === 'above-keep') {
       const j = byId(openId);
       if (!j || !j.aboveBillAsk || !mayEditInvoicing()) return;
@@ -662,7 +677,7 @@
       const out = OP && OP.answerAboveBill ? OP.answerAboveBill(j, 'keep', ctx) : null;
       // Refused (#3246 review LOW 2): the question stays, and the shop is told why.
       if (out && out.refused && typeof global.toast === 'function') {
-        global.toast(t(out.refused === 'plan_recorded' ? 'pay.plan_recorded' : 'jp.above_not_kept'), 'error', 8000);
+        global.toast(t(out.refused === 'plan_recorded' ? 'pay.plan_recorded' : out.refused === 'base_above_bill' ? 'jp.above_plan_base' : 'jp.above_not_kept'), 'error', 8000);
       }
       if (typeof global.saveAll === 'function') global.saveAll();
       render();

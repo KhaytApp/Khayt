@@ -21,6 +21,7 @@ const Tax = global.KhaytTax;
 const M = global.KhaytOrderMoney;
 const Pay = require('../lib/order-payment.js');
 const ED = require('../lib/order-edit.js');
+const R = require('../lib/invoice-reversal.js');
 const J = require('../lib/journal-rows.js');
 const { cashFlow } = require('../lib/cash-flow.js');
 
@@ -66,6 +67,9 @@ function read(book, settings) {
     owedBack: r3(Pay.owedBackOf(a, book, { settings, clients: [] })),
     ask: a.aboveBillAsk ? Object.assign({ key: a.aboveBillAsk.key, amount: r3(a.aboveBillAsk.amount), at: a.aboveBillAsk.at },
       a.aboveBillAsk.planHeld ? { planHeld: true } : {}, a.aboveBillAsk.repeated ? { repeated: true } : {}) : null,
+    // A job with a plan: each row's id, whether it is paid and what it holds (taken, when stamped).
+    ...(Array.isArray(a.instalments) ? { rows: a.instalments.map((r) => Object.assign({ id: r.id, paid: !!r.paid },
+      r.taken != null ? { taken: r3(r.taken) } : {})) } : {}),
     loweringRows: (a.paymentLog || []).filter((e) => e.amount < 0).map((e) => ({ at: e.at, amount: r3(e.amount), why: e.why || null, key: e.key || null })),
     ar: acct(rows, 'Accounts Receivable'),
     customerCredit: acct(rows, 'Customer Credit'),
@@ -85,6 +89,9 @@ function run(c) {
     let said = null;
     if (st.step === 'settle') said = { kept: r3(Pay.settleAboveBill(a, ctx())) };
     else if (st.step === 'answer') said = Pay.answerAboveBill(a, st.answer, ctx());
+    // A credit note issued here (lib/invoice-reversal.js creditNote) for `amount`.
+    else if (st.step === 'credit') { const r = R.creditNote(a, { amount: st.amount, reason: 'returned', now: '2026-12-09T10:00:00.000Z', id: st.id, settings, orders: book, clients: [] }); said = { ok: !!(r && r.ok) }; }
+    else if (st.step === 'refund') said = Pay.recordRefund(a, { amount: st.amount, at: '2026-12-09', method: 'cash' }, book, ctx());
     else if (st.step === 'edit') said = { ok: ED.applyJobEdit(a, st.change, { now: NOW, id: 'e', settings, clients: [] }).ok };
     // The record arrives again from another device with these fields (a later merge), then is settled.
     else if (st.step === 'arrive') { Object.assign(a, clone(st.change)); said = { kept: r3(Pay.settleAboveBill(a, ctx())) }; }
@@ -200,10 +207,106 @@ const CASES = [
   { name: 'voided_since_asked', untouched: true, about: 'a repeated question asked, then the record arrives voided (another device voided the invoice): Keep clears the question, nothing kept, paid stays 1150 for the void\'s own card',
     book: [refundedAgain()], steps: [{ step: 'settle' }, { step: 'arrive', change: { voidedAt: '2026-12-09T09:00:00.000Z' } }, { step: 'answer', answer: 'keep' }],
     expect: { paid: 1150, receipts: 1, askAmount: null } },
-  { name: 'repeated_plan_floor_holds', heldAbove: true, about: 'a repeated question on a job whose plan has recorded 1150: nothing can be kept again, so the question becomes the plan\'s (planHeld) and Refund is refused plan_recorded',
+  // Item 105 (a) changed the last step: Keep on a plan's question now collects the row short (it used to be refused).
+  { name: 'repeated_plan_floor_holds', heldAbove: true, about: 'a repeated question on a job whose plan has recorded 1150: nothing can be kept again, so the question becomes the plan\'s (planHeld) and Refund is refused plan_recorded; Keep then collects the row short (taken 1000) and keeps the 150 again under the fresh key',
     book: [Object.assign(refundedAgain(), { instalmentBase: 0, instalments: [
       { id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] })],
-    steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }, { step: 'answer', answer: 'keep' }], expect: { paid: 1150, receipts: 1, askAmount: 150 } },
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 2, owedBack: 150, askAmount: null, taken: { r1: 1000 } } },
+  // ITEM 105 (a), Turki Dec 11 (Figma 274:151 A4): Keep on a question a payment plan holds. The newest recorded
+  // rows are collected short (taken lowered, newest first) by what takes the plan's floor down to the bill;
+  // every row stays paid; the excess is kept owed back like any cut's (paid to the bill, an overpaid receipt).
+  { name: 'plan_keep_owed_back', heldAbove: true, likeNoPlan: true, about: 'Figma A4: a plan of 650 + 500, both recorded (paid 1150), the price cut to 1000 elsewhere: held by the plan; Keep collects instalment 2 short at 350, paid 1000, 150 owed back; both rows still paid',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true, taken: 650 },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true, taken: 500 }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 1, owedBack: 150, askAmount: null, ar: 0, taken: { r1: 650, r2: 350 } } },
+  { name: 'plan_keep_then_refund', heldAbove: true, likeNoPlan: true, about: 'the same (rows from before `taken`), Refund first: refused (plan_recorded, nothing changed); then Keep: kept as above; the 150 is then refunded from the owed-back card like any',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }, { step: 'answer', answer: 'keep' }, { step: 'refund', amount: 150 }],
+    expect: { paid: 1000, receipts: 1, refunded: 150, owedBack: 0, journalCash: 1000, taken: { r2: 350 } } },
+  { name: 'plan_keep_across_two_rows', heldAbove: true, likeNoPlan: true, about: 'three recorded rows 500 + 400 + 300 (paid 1200), the price cut to 600: the newest row gives all it holds (taken 0, still paid) and the one before gives 300 of its 400 (taken 100); the oldest is untouched',
+    book: [job({ price: 600, paidAmount: 1200, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-01', paid: true, paidAt: '2026-10-01', recorded: true },
+      { id: 'r2', amount: 400, dueDate: '2026-10-15', paid: true, paidAt: '2026-10-15', recorded: true },
+      { id: 'r3', amount: 300, dueDate: '2026-11-01', paid: true, paidAt: '2026-11-01', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 600, owedBack: 600, askAmount: null, taken: { r2: 100, r3: 0 } } },
+  { name: 'plan_keep_newest_by_date', heldAbove: true, likeNoPlan: true, about: 'the rows out of order in the list (the later-paid row first): the row paid LAST is collected short, not the last in the list',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'late', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-20', recorded: true },
+      { id: 'early', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-10', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, owedBack: 150, taken: { late: 350 } } },
+  { name: 'plan_keep_with_base', heldAbove: true, likeNoPlan: true, about: 'a plan made after 300 was paid (base 300) with two recorded rows of 450 (paid 1200), cut to 1000: the newest row gives 200 (taken 250); the base is never touched',
+    book: [job({ paidAmount: 1200, instalmentBase: 300, instalments: [
+      { id: 'r1', amount: 450, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 450, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, owedBack: 200, taken: { r2: 250 } } },
+  { name: 'plan_keep_base_above_bill', heldAbove: true, about: 'the base alone (900, cash held before the plan) is above the new bill of 800 and the one row holds 300: no row can make room, so Keep is refused base_above_bill and NOTHING changes (no row collected short)',
+    book: [job({ price: 800, paidAmount: 1200, instalmentBase: 900, instalments: [
+      { id: 'r1', amount: 300, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1200, receipts: 0, askAmount: 400, refused: 'base_above_bill', taken: {} } },
+  { name: 'plan_keep_kwd', heldAbove: true, likeNoPlan: true, about: 'KWD (3 places): rows 60.5 + 60 (paid 120.5) on a bill of 100.125: the newest row is collected short to the fils (taken 39.625), 20.375 owed back',
+    settings: KWD, book: [job({ price: 100.125, paidAmount: 120.5, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 60.5, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 60, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 100.125, owedBack: 20.375, taken: { r2: 39.625 } } },
+  { name: 'plan_keep_jpy_whole_yen', heldAbove: true, likeNoPlan: true, about: 'JPY on top (bill 11005.5), rows 6000 + 6000 (paid 12000): the excess is whole yen (995) and so is the row\'s cut: taken 5005, paid 11005',
+    settings: JPY_ON_TOP, book: [job({ price: 10005, paidAmount: 12000, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 6000, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 6000, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 11005, owedBack: 995, taken: { r2: 5005 } } },
+  { name: 'plan_keep_foreign_job', heldAbove: true, likeNoPlan: true, foreign: true, about: 'a KWD job in a SAR shop (fxRate 12.25): the job\'s own places (3) govern the cut: rows 60.5 + 60 on 100.125, taken 39.625',
+    book: [job({ currency: 'KWD', fxRate: 12.25, price: 100.125, paidAmount: 120.5, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 60.5, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 60, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 100.125, owedBack: 20.375, taken: { r2: 39.625 } } },
+  { name: 'plan_keep_skips_legacy_tick', heldAbove: true, likeNoPlan: true, about: 'the newest paid row is a legacy tick (paid, never recorded): it is not part of the floor, so it is never collected short; the recorded row before it gives the 100 (taken 1000)',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'rec', amount: 1100, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'tick', amount: 50, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05' }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, owedBack: 150, taken: { rec: 1000 } } },
+  { name: 'plan_keep_money_outside_plan', heldAbove: true, likeNoPlan: true, about: 'rows 600 + 500 recorded (floor 1100) and 50 more paid outside the plan (paid 1150), cut to 1000: only what takes the floor to 1000 comes off the newest row (taken 400), not the whole 150',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 600, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, owedBack: 150, taken: { r2: 400 } } },
+  { name: 'plan_keep_cents', heldAbove: true, likeNoPlan: true, about: 'halalas: rows 650 + 500.3 (paid 1150.3), cut to 1000.2: the newest row holds 350.2, stamped at the job\'s places (500.3 − 150.1 is 350.20000000000005 in floating point)',
+    book: [job({ price: 1000.2, paidAmount: 1150.3, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500.3, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000.2, owedBack: 150.1, taken: { r2: 350.2 } } },
+  { name: 'plan_keep_credit_note', heldAbove: true, likeNoPlan: true, about: 'a credit note at the plan\'s floor: price 1500, rows 500 + 500 recorded and a third unpaid (paid 1000); a credit note of 700 takes the bill to 800: the plan holds paid (planHeld, #3213 review 1); Keep collects instalment 2 short (taken 300), paid 800, 200 owed back',
+    book: [job({ price: 1500, paidAmount: 1000, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-01', paid: true, paidAt: '2026-10-01', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-01', paid: true, paidAt: '2026-11-01', recorded: true },
+      { id: 'r3', amount: 500, dueDate: '2026-12-01' }] })],
+    steps: [{ step: 'credit', amount: 700, id: 'CN-1' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 800, owedBack: 200, askAmount: null, taken: { r2: 300 } } },
+  { name: 'plan_keep_twin', heldAbove: true, likeNoPlan: true, about: 'two devices answer Keep on the same plan\'s question the same day: the same rows cut, the same key: identical',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }, { step: 'twin', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 1, identical: true, taken: { r2: 350 } } },
+  { name: 'plan_keep_voided_since', untouched: true, about: 'held by the plan, then the record arrives voided: Keep clears the question and changes nothing (no row collected short, paid stays for the void\'s own card)',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'arrive', change: { voidedAt: '2026-12-09T09:00:00.000Z', paidAtVoid: 1150, paidAtVoidAt: '2026-11-05' } }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1150, receipts: 0, askAmount: null, taken: {} } },
   { name: 'raise_after_settle', about: 'settled, then the price raised here to 1100: paid stays 1000 (a raise never lowers paid, r7); 100 now owed by the customer and 150 owed back to them, both stated (netting them is the shop\'s answer)',
     book: [job()], steps: [{ step: 'settle' }, { step: 'edit', change: { price: 1100 } }], expect: { paid: 1000, owedBack: 150, ar: 100 } },
 ];
@@ -214,8 +317,9 @@ function build() {
     const end = after[after.length - 1];
     for (const [k, want] of Object.entries(c.expect)) {
       const got = k === 'receipts' ? end.kept.length : k === 'lowerings' ? end.loweringRows.length : k === 'askAmount' ? (end.ask ? end.ask.amount : null)
-        : k === 'identical' ? !!(end.said && end.said.identical) : end[k];
-      if (got !== want) throw new Error(`${c.name}: ${k} is ${JSON.stringify(got)}, the rule says ${JSON.stringify(want)}`);
+        : k === 'identical' ? !!(end.said && end.said.identical) : k === 'refused' ? ((end.said && end.said.refused) || null)
+        : k === 'taken' ? Object.fromEntries((end.rows || []).filter((r) => r.taken != null).map((r) => [r.id, r.taken])) : end[k];
+      if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${c.name}: ${k} is ${JSON.stringify(got)}, the rule says ${JSON.stringify(want)}`);
     }
     // A job the rule leaves alone (a quote, a cancelled or voided job) keeps whatever the books said before:
     // stated as untouched, not checked against the settle's invariant.
@@ -225,18 +329,32 @@ function build() {
     if (!c.untouched && !c.heldAbove) for (const s of after) if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: cash flow ${s.cashFlowTotal} ≠ journal cash ${s.journalCash}`);
     // Once a held case's question is answered (no question, nothing refused), the job is at its bill again
     // and the cash flow agrees with the journal (#3213 follow-up b: never above the bill with no question).
-    if (c.heldAbove) for (const s of after) {
+    // A job in another currency than the shop's (`foreign`): the cash flow is in the shop's currency and the
+    // journal here in the job's, so the two are not compared; likeNoPlan below holds it instead.
+    if (c.heldAbove && !c.foreign) for (const s of after) {
       if (s.ask || (s.said && s.said.refused)) continue;
       if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: held above its bill with no question`);
     }
-    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
+    // ITEM 105: Keep on a plan's question ends EXACTLY where the same job with no plan ends (settled, then
+    // Keep): the same paid, kept receipts, owed back, A/R, Customer Credit, cash, cash flow and payment-log
+    // lowering rows (day, amount, why, key). Only the plan's rows differ.
+    if (c.likeNoPlan) {
+      const plain = clone(c);
+      for (const o of plain.book) { delete o.instalments; delete o.instalmentBase; }
+      const p = run(Object.assign(plain, { steps: plain.steps.filter((s) => s.step !== 'twin' && !(s.step === 'answer' && s.answer === 'refund')) }));
+      const a = after[after.length - 1], b = p[p.length - 1];
+      for (const k of ['paid', 'kept', 'owedBack', 'refunded', 'ar', 'customerCredit', 'journalCash', 'cashFlowTotal', 'loweringRows']) {
+        if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) throw new Error(`${c.name}: ${k} is ${JSON.stringify(a[k])}, the same job with no plan ${JSON.stringify(b[k])}`);
+      }
+    }
+    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), ...(c.foreign ? { foreign: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
   });
   return {
     about: 'A PRICE CUT FROM ANOTHER DEVICE left paid above the bill (#120). Written by scripts/write-synced-above-bill-vectors.js from lib/order-payment.js '
       + '(settleAboveBill, answerAboveBill), lib/order-edit.js, lib/journal-rows.js and lib/cash-flow.js; do not edit by hand. Steps: settle (after a merge), '
-      + 'answer (keep | refund; a repeated question first keeps what is above the bill under <key>:again:<day>), edit (a price edit here), arrive (the record arrives again with `change`, then is settled), twin (another device settles the same incoming record, and with `answer` answers it the same day: `said.identical`). All at 2026-12-09T10:00Z. '
+      + 'answer (keep | refund; a repeated question first keeps what is above the bill under <key>:again:<day>; Keep on a question a payment plan holds (planHeld) collects the newest recorded rows short, their `taken` lowered newest first by paidAt, then keeps the excess owed back, or is refused base_above_bill with nothing changed: item 105), refund (the owed-back card\'s Refund of `amount`), edit (a price edit here), arrive (the record arrives again with `change`, then is settled), twin (another device settles the same incoming record, and with `answer` answers it the same day: `said.identical`). All at 2026-12-09T10:00Z. '
       + '`after` is job A after each step: paid, kept receipts {key, amount} (the settle\'s key is synced:<price>:<paid before> at the job\'s places), refunded, '
-      + 'owedBack, the question (aboveBillAsk), the lowering log rows {at, amount, why, key}, and for the whole book the journal\'s A/R, Customer Credit and '
+      + 'owedBack, the question (aboveBillAsk), for a job with a plan its rows {id, paid, taken?}, the lowering log rows {at, amount, why, key}, and for the whole book the journal\'s A/R, Customer Credit and '
       + 'Cash / Bank, and the cash flow total (the journal\'s cash, except in an `untouched` case: a job the rule never settles keeps what its books said; and a `heldAbove` case: the rule leaves the job paid above its bill on purpose, a payment plan\'s floor or a key already kept, and asks instead).',
     vectors,
   };

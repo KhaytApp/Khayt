@@ -56,14 +56,24 @@ test('the job page asks once (Figma 263:151 A2): amber, Refund with the amount, 
   // A repeated question is asked even with nothing owed back (#3213 follow-up b), with its own words.
   assert.match(src, /const again = !reversed && !marked && o\.aboveBillAsk && o\.aboveBillAsk\.repeated === true;/);
   assert.match(src, /const ask = !reversed && !marked && o\.aboveBillAsk && \+o\.aboveBillAsk\.amount > 0 && \(owedBack > 0 \|\| again\) \? o\.aboveBillAsk : null;/);
-  // The plan's question has no dismiss, and is said only while the job is still above its bill (#3246 review).
-  assert.match(src, /const planHtml = planHeld \? html`<div class="jp-ask" role="status"><span>\$\{t\('jp\.above_plan_held', \{ amount: money\(o, \+o\.aboveBillAsk\.amount\) \}\)\}<\/span><\/div>` : '';/);
+  // The plan's question has no dismiss, and is said only while the job is still above its bill (#3246 review);
+  // since item 105 it asks Keep as owed back, with "Not now" folding only the buttons (Figma 274:151 A4-1).
+  assert.match(src, /const planHtml = planHeld \? html`<div class="jp-ask" role="status"><span>\$\{t\('jp\.above_plan_held', \{ amount: planAmount, date: day\(o\.aboveBillAsk\.at\) \|\| '' \}\)\}<\/span>/);
+  assert.match(src, /data-jp="above-keep">\$\{t\('jp\.above_plan_keep', \{ amount: planAmount \}\)\}/);
+  assert.doesNotMatch(src, /data-jp="above-later"[^\n]*delete/, 'Not now never clears the question');
   assert.match(src, /const planHeld = [^;]*&& stillAbove;/);
   assert.match(src, /t\(again \? 'jp\.above_ask_again' : 'jp\.above_ask', \{ amount: askAmount/);
   // Refund on a repeated question keeps what is above the bill first, saved, before the refund sheet opens.
   assert.match(src, /if \(j\.aboveBillAsk\.repeated === true && OP && OP\.keepRepeatedAsk\) \{\s*const r = OP\.keepRepeatedAsk\(j, ctx\);[\s\S]{0,200}global\.saveAll\(\);\s*render\(\);[\s\S]{0,120}if \(r\.refused\) return;[\s\S]{0,400}\}\s*openRefundAfterVoid/);
-  // A plan holding the money (#3213 review 1): the plan's words and a dismiss, no Refund.
-  assert.match(src, /const planHtml = planHeld \? html`<div class="jp-ask" role="status"><span>\$\{t\('jp\.above_plan_held'/);
+  // A plan holding the money (#3213 review 1): the plan's words, Keep and Not now, no Refund.
+  for (const f of fs.readdirSync(path.join(root, 'renderer', 'locales')).filter((x) => x.endsWith('.js'))) {
+    const text = read('renderer/locales/' + f);
+    const ask = text.match(/"jp\.above_plan_held": "([^"]*)"/), keep = text.match(/"jp\.above_plan_keep": "([^"]*)"/);
+    assert.ok(ask && ask[1].includes('{amount}') && ask[1].includes('{date}'), f + ': the plan\'s question with {amount} and {date}');
+    assert.ok(keep && keep[1].includes('{amount}'), f + ': Keep {amount} as owed back');
+    assert.match(text, /"jp\.above_plan_not_now": "[^"]+"/, f);
+    assert.match(text, /"jp\.above_plan_base": "[^"]+"/, f);
+  }
   assert.match(src, /<div class="jp-ask" role="status">/);
   assert.match(src, /data-jp="above-refund">\$\{t\('jp\.above_refund', \{ amount: askAmount \}\)\}/);
   assert.match(src, /const pav = askHtml \|\| pavCard;/, 'the question stands in for the owed-back card until answered');
@@ -185,18 +195,39 @@ test('a second repeat the same day keeps under :2; the plan\'s question stays un
   assert.deepEqual(P.answerAboveBill(low, 'keep', lc), { ok: true, kept: 150 });
   assert.equal(low.aboveBillAsk, undefined);
 
-  // A plan whose recorded rows (1150) hold paid: the plan's question, and neither answer clears it.
-  const held = Object.assign(refunded(), { instalmentBase: 0, instalments: [{ id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] });
+  // A plan whose recorded rows (1150) hold paid: the plan's question. Refund is refused and the question
+  // stays; Keep (item 105) collects the row short and keeps the 150 owed back.
+  const heldJob = () => Object.assign(refunded(), { instalmentBase: 0, instalments: [{ id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] });
+  const held = heldJob();
   const hc = { settings, clients: [], orders: [held], today: '2026-12-11' };
   P.settleAboveBill(held, hc);
   assert.deepEqual(P.answerAboveBill(held, 'refund', hc), { ok: false, refused: 'plan_recorded' });
-  assert.deepEqual(P.answerAboveBill(held, 'keep', hc), { ok: false, refused: 'plan_recorded' });
   assert.equal(held.aboveBillAsk.planHeld, true, 'the question stays');
   assert.equal(held.paidAmount, 1150);
-  // Once the money is put right (paid at the bill), the plan's question clears.
-  held.paidAmount = 1000;
-  assert.deepEqual(P.answerAboveBill(held, 'keep', hc), { ok: true });
+  assert.deepEqual(P.answerAboveBill(held, 'keep', hc), { ok: true, kept: 150, short: [{ id: 'r1', taken: 1000 }] });
   assert.equal(held.aboveBillAsk, undefined);
+  assert.equal(held.paidAmount, 1000);
+  assert.equal(held.instalments[0].paid, true, 'the row stays paid');
+  // Or the money is put right another way first (paid at the bill): the plan's question clears.
+  const fixed = heldJob();
+  const fc = { settings, clients: [], orders: [fixed], today: '2026-12-11' };
+  P.settleAboveBill(fixed, fc);
+  fixed.paidAmount = 1000;
+  assert.deepEqual(P.answerAboveBill(fixed, 'keep', fc), { ok: true });
+  assert.equal(fixed.aboveBillAsk, undefined);
+  assert.equal(fixed.instalments[0].taken, undefined, 'no row touched');
+});
+
+// Item 105 (a): Keep on a plan's question never half-does it. Refused, the rows are byte-for-byte as before.
+test('a plan\'s Keep that cannot be done changes nothing', () => {
+  const settings = { currency: 'SAR', shopName: 'S' };
+  const o = Object.assign(job(), { price: 800, paidAmount: 1200, instalmentBase: 900,
+    instalments: [{ id: 'r1', amount: 300, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] });
+  const ctx = { settings, clients: [], orders: [o], today: '2026-12-11' };
+  P.settleAboveBill(o, ctx);
+  const before = JSON.stringify(o);
+  assert.deepEqual(P.answerAboveBill(o, 'keep', ctx), { ok: false, refused: 'base_above_bill' });
+  assert.equal(JSON.stringify(o), before);
 });
 
 // #3246 review follow-up: a voided job's question is cleared on answer; a refused Keep is told (toast).
@@ -213,7 +244,7 @@ test('a question on a job voided since is cleared; a refused Keep says why', () 
   assert.equal(o.aboveBillAsk, undefined);
   assert.equal(o.paidAmount, 1150, 'nothing kept: paid after void is the reversal\'s to settle');
   const src = read('renderer/job-page.js');
-  assert.match(src, /const out = OP && OP\.answerAboveBill \? OP\.answerAboveBill\(j, 'keep', ctx\) : null;\s*\/\/[^\n]*\n\s*if \(out && out\.refused && typeof global\.toast === 'function'\) \{\s*global\.toast\(t\(out\.refused === 'plan_recorded' \? 'pay\.plan_recorded' : 'jp\.above_not_kept'\), 'error', 8000\);/);
+  assert.match(src, /const out = OP && OP\.answerAboveBill \? OP\.answerAboveBill\(j, 'keep', ctx\) : null;\s*\/\/[^\n]*\n\s*if \(out && out\.refused && typeof global\.toast === 'function'\) \{\s*global\.toast\(t\(out\.refused === 'plan_recorded' \? 'pay\.plan_recorded' : out\.refused === 'base_above_bill' \? 'jp\.above_plan_base' : 'jp\.above_not_kept'\), 'error', 8000\);/);
   for (const f of fs.readdirSync(path.join(root, 'renderer', 'locales')).filter((x) => x.endsWith('.js'))) {
     assert.match(read('renderer/locales/' + f), /"jp\.above_not_kept": "[^"]+"/, f);
   }
