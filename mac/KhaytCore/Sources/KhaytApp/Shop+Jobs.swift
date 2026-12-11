@@ -2841,7 +2841,9 @@ extension Shop {
                 // And `invoiceTaxHeld` (#3135 holds a stamp when the settings were lost; an undo must not drop the hold).
                 if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
                    case .object(var before) = ordersAsFound[at] {
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld"] where o[key] != nil {
+                    // A key the first number DROPPED (an early stamp on the quote, lib/order-new.js
+                    // stampNewlyIssued, #3251 review) is dropped here too, or the undo would put it back.
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld"] {
                         before[key] = o[key]
                     }
                     ordersAsFound[at] = .object(before)

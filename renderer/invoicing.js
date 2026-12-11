@@ -109,6 +109,9 @@ function ensureNumberOnDisk(orderId) {
       if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
       if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
         for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
+        // Its first number: main's issue stamp, whole. Filling the gaps only kept an early stamp this
+        // copy carried, and the save below wrote it back over main's (#3251 review).
+        OrderNew().takeIssueStamp(order, r.fields);
         order.invoiceNum = r.number;
         order.invoiceNumber = r.number;
         saveAll();
@@ -137,9 +140,19 @@ function ensureNumberOnDisk(orderId) {
  * kind on the job (lib/invoice-document.js stampInvoiceParty), so a reprint prints what was issued.
  */
 function stampIssuedInvoice(order) {
-  if (!order || typeof KhaytInvoiceDocument === 'undefined' || !KhaytInvoiceDocument.stampInvoiceParty) return;
-  const client = order.clientId && typeof clients !== 'undefined' ? clients.find((c) => c && c.id === order.clientId) : null;
-  KhaytInvoiceDocument.stampInvoiceParty(order, client, typeof settings !== 'undefined' ? settings : {});
+  if (!order) return;
+  // lib/order-new.js stampIssued: the buyer only from a customer FOUND, never an empty one that would
+  // hide the customer's numbers for good (#3251 review); the kind, the tax and the seller either way.
+  OrderNew().stampIssued(order, typeof settings !== 'undefined' ? settings : {}, typeof clients !== 'undefined' ? clients : []);
+}
+
+/**
+ * Its FIRST number was just given here: what the job carried is not what was issued (a stamp is only
+ * ever right on a numbered job), so it is dropped and stamped now (lib/order-new.js stampNewlyIssued).
+ */
+function stampNewlyIssuedInvoice(order) {
+  if (!order) return;
+  OrderNew().stampNewlyIssued(order, typeof settings !== 'undefined' ? settings : {}, typeof clients !== 'undefined' ? clients : []);
 }
 
 function ensureOrderInvoiceNumber(order, newStatus) {
@@ -154,7 +167,7 @@ function ensureOrderInvoiceNumber(order, newStatus) {
   if (hasMainNumbers()) { Promise.resolve().then(() => ensureNumberOnDisk(order.id)); return true; }
   order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
   order.invoiceNumber = order.invoiceNum;
-  stampIssuedInvoice(order);
+  stampNewlyIssuedInvoice(order);
   return true;
 }
 /* Separate quote sequence so two quotes never collide on id (Bug A).
@@ -289,7 +302,7 @@ function approveQuote(orderId) {
     else {
       order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
       order.invoiceNumber = order.invoiceNum;
-      stampIssuedInvoice(order);
+      stampNewlyIssuedInvoice(order);
     }
   }
   if (!order.statusHistory) order.statusHistory = [];

@@ -115,6 +115,38 @@ struct MacReviewFixesTests {
         #expect(undone["invoiceType"] == .string("simplified"))
     }
 
+    @Test("an early stamp on the quote is dropped by its first number, and the undo does not bring it back (#3251 review)")
+    func earlyStampDroppedAndNotUndone() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        // Stamped before it had a number (an empty buyer and a kind), its customer not in the book, ZATCA off.
+        let earlyBuyer = JSONValue.object(["cr": .string(""), "vat": .string("")])
+        var root = Self.quoteBook(extra: ["clientId": .string("C-gone"), "invoiceBuyer": earlyBuyer,
+                                          "invoiceType": .string("simplified")])
+        let out = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
+                                           engine: engine, words: words)
+        let moved = try #require(Self.job(root))
+        #expect(moved["invoiceNumber"] != nil)
+        #expect(moved["invoiceBuyer"] == nil, "never an empty buyer kept from before the number")
+        #expect(moved["invoiceType"] == nil, "no kind without ZATCA")
+
+        _ = Shop.undoing(out.undo, in: &root)
+        let undone = try #require(Self.job(root))
+        #expect(undone["status"] == .string("quote"))
+        #expect(undone["invoiceBuyer"] == nil, "the undo leaves the early stamp gone")
+        #expect(undone["invoiceType"] == nil)
+
+        // The customer in the book: the buyer of now replaces the early one.
+        var withBuyer = Self.quoteBook(extra: ["clientId": .string("C2"), "invoiceBuyer": earlyBuyer])
+        withBuyer["clients"] = .array([.object(["id": .string("C2"), "name": .string("Acme Trading"),
+                                                "cr": .string("1010123456"), "vat": .string("300000000000003")])])
+        _ = try await Shop.applyMove(to: &withBuyer, id: "QUO-2026-0007", stage: .pending,
+                                     engine: engine, words: words)
+        let stamped = try #require(Self.job(withBuyer))
+        #expect(stamped["invoiceBuyer"] == .object(["cr": .string("1010123456"), "vat": .string("300000000000003")]))
+    }
+
     @Test("a quote cancelled is not given a number")
     func cancelledQuoteIsNotNumbered() async throws {
         let engine = try KhaytEngine()
