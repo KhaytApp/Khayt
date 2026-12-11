@@ -245,13 +245,13 @@ function renderClients() {
   const totalRows = filtered.length;
   const page = filtered.slice(0, clientDisplayLimit);
   const moreRow = totalRows > clientDisplayLimit
-    ? `<tr><td colspan="8" style="text-align:center;padding:12px;">
-         <button class="btn small ghost" data-act="cl-show-more">${escapeHtml(t('cl.show_more', { n: totalRows - clientDisplayLimit }))}</button>
+    ? html`<tr><td colspan="8" style="text-align:center;padding:12px;">
+         <button class="btn small ghost" data-act="cl-show-more">${t('cl.show_more', { n: totalRows - clientDisplayLimit })}</button>
        </td></tr>`
     : '';
 
   const ordersOf = clientOrdersIndex();   // once for the list, not a scan of the book per row
-  tbody.innerHTML = page.map(c => {
+  tbody.innerHTML = html`${page.map(c => {
     const stats = clientStatsMap.get(c.id) || { count: 0, completedCount: 0, revenue: 0, lastDate: null };
     const displayName = localName(c);
     // The shop's other content language — see altLocalName(). The pair this
@@ -261,15 +261,15 @@ function renderClients() {
     const isOverLimit = (c.creditLimit > 0) && (balance > c.creditLimit);
     // Feature 8 (new 8-pack): Loyalty tier badge
     const tier = clientTierMap.get(c.id) || null;
-    const tierHtml = tier ? `<span class="loyalty-tier-badge tier-${escapeHtml(tier.name.toLowerCase().replace(/\s+/g,''))}">${escapeHtml(tier.name)}</span>` : '';
+    const tierHtml = tier ? html`<span class="loyalty-tier-badge tier-${tier.name.toLowerCase().replace(/\s+/g,'')}">${tier.name}</span>` : '';
     const loyaltyPts = clientLoyaltyAvailable(c.id, ordersOf);
-    const loyaltyHtml = loyaltyPts > 0 ? `<span class="loyalty-tier-badge" title="${escapeHtml(t('loyalty.points') || 'Loyalty points')}">⭐ ${loyaltyPts}</span>` : '';
+    const loyaltyHtml = loyaltyPts > 0 ? html`<span class="loyalty-tier-badge" title="${t('loyalty.points') || 'Loyalty points'}">⭐ ${loyaltyPts}</span>` : '';
     // Survey rating from completed orders (pre-computed above)
     const sv = clientSurveyMap.get(c.id);
     const avgRating = sv ? sv.sum / sv.count : null;
     const clientOrdersWithSurveyCount = sv ? sv.count : 0;
     const ratingBadge = avgRating !== null
-      ? `<span style="font-size:10px;color:#f59e0b;margin-inline-start:5px;white-space:nowrap;" title="${clientOrdersWithSurveyCount} ${escapeHtml(t('an.survey_responses') || 'survey response(s)')}">⭐ ${avgRating.toFixed(1)}</span>`
+      ? html`<span style="font-size:10px;color:#f59e0b;margin-inline-start:5px;white-space:nowrap;" title="${clientOrdersWithSurveyCount} ${t('an.survey_responses') || 'survey response(s)'}">⭐ ${avgRating.toFixed(1)}</span>`
       : '';
     // Through the shared list, because an unrecognised source used to reach
     // `t('cl.source_' + c.source)` and print its own key — a customer imported
@@ -277,42 +277,42 @@ function renderClients() {
     // badge read "cl.source_online" beside their name.
     const badgeSource = KhaytClientSources.normalize(c.source);
     const sourceBadge = badgeSource !== KhaytClientSources.DEFAULT_SOURCE
-      ? `<span class="source-badge source-${escapeHtml(badgeSource)}">${escapeHtml(t('cl.source_' + badgeSource))}</span>`
+      ? html`<span class="source-badge source-${badgeSource}">${t('cl.source_' + badgeSource)}</span>`
       : '';
-    return `
+    return html`
       <tr>
-        <td class="cl-sel"><input type="checkbox" data-cl-sel="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('cl.select_one', { name: displayName || c.id }))}"${selectedClients.has(c.id) ? ' checked' : ''}></td>
+        <td class="cl-sel"><input type="checkbox" data-cl-sel="${c.id}" aria-label="${t('cl.select_one', { name: displayName || c.id })}"${selectedClients.has(c.id) ? ' checked' : ''}></td>
         <td>
           <div style="display:flex; align-items:center; gap:10px;">
-            <span class="avatar">${escapeHtml(initials(displayName))}</span>
+            <span class="avatar">${initials(displayName)}</span>
             <div>
-              <strong>${escapeHtml(displayName || '—')}</strong>${ratingBadge}${sourceBadge}
-              ${c.recurring?.enabled ? `<span class="rec-badge">${escapeHtml(t('rec.badge.' + (c.recurring.interval || 'monthly')))}</span>` : ''}
-              ${c.currency && c.currency !== (settings.currency || 'SAR') ? `<span class="currency-badge">${escapeHtml(c.currency)}</span>` : ''}
-              ${(c.addresses && c.addresses.length > 0) ? `<span style="font-size:10px; color:var(--primary); margin-inline-start:4px;">📍 ${c.addresses.length}</span>` : ''}
-              ${isOverLimit ? `<span class="machine-jobs-badge" style="background:var(--danger);color:#fff;font-size:10px;">⚠ ${escapeHtml(t('cl.over_limit'))}</span>` : ''}
+              <strong>${displayName || '—'}</strong>${ratingBadge}${sourceBadge}
+              ${c.recurring?.enabled ? html`<span class="rec-badge">${t('rec.badge.' + (c.recurring.interval || 'monthly'))}</span>` : ''}
+              ${c.currency && c.currency !== (settings.currency || 'SAR') ? html`<span class="currency-badge">${c.currency}</span>` : ''}
+              ${(c.addresses && c.addresses.length > 0) ? html`<span style="font-size:10px; color:var(--primary); margin-inline-start:4px;">📍 ${c.addresses.length}</span>` : ''}
+              ${isOverLimit ? html`<span class="machine-jobs-badge" style="background:var(--danger);color:#fff;font-size:10px;">⚠ ${t('cl.over_limit')}</span>` : ''}
               ${tierHtml}
               ${loyaltyHtml}
-              ${altName ? `<div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(altName)}</div>` : ''}
+              ${altName ? html`<div style="font-size:11.5px; color:var(--text-muted);">${altName}</div>` : ''}
             </div>
           </div>
         </td>
-        <td style="font-variant-numeric: tabular-nums;"><bdi dir="ltr">${escapeHtml(c.phone || '—')}</bdi></td>
+        <td style="font-variant-numeric: tabular-nums;"><bdi dir="ltr">${c.phone || '—'}</bdi></td>
         <td style="font-variant-numeric: tabular-nums;">${stats.count}</td>
         <td style="font-variant-numeric: tabular-nums; color: var(--success);">${fmtPrice(stats.revenue)}</td>
-        <td style="font-variant-numeric: tabular-nums; color: var(--text-dim);">${escapeHtml(stats.lastDate || t('cl.never_ordered'))}</td>
+        <td style="font-variant-numeric: tabular-nums; color: var(--text-dim);">${stats.lastDate || t('cl.never_ordered')}</td>
         <td style="font-variant-numeric:tabular-nums;text-align:end;color:${balance > 0 ? 'var(--st-unpaid-ink)' : 'var(--text-muted)'};">${balance > 0 ? fmtPrice(balance) : '—'}</td>
         <td>
-          <button class="btn small" data-act="cl-history" data-id="${c.id}">${escapeHtml(t('cl.history'))}</button>
-          <button class="btn small success" data-act="cl-quote" data-id="${c.id}">${escapeHtml(t('cl.quote'))}</button>
-          <button class="btn small" data-act="cl-intake-form" data-id="${c.id}" title="${escapeHtml(t('cl.intake_form'))}" aria-label="${escapeHtml(t('cl.intake_form'))}"><span aria-hidden="true">📋</span></button>
-          <button class="btn small" data-act="cl-note" data-id="${c.id}" title="${escapeHtml(t('cl.add_note'))}" aria-label="${escapeHtml(t('cl.add_note'))}"><span aria-hidden="true">💬</span></button>
-          <button class="btn small" data-act="cl-edit" data-id="${c.id}">${escapeHtml(t('common.edit'))}</button>
-          <button class="btn small" data-act="cl-export-data" data-id="${c.id}" title="${escapeHtml(t('priv.export_data') || "Export this customer's data")}" aria-label="${escapeHtml(t('priv.export_data') || "Export this customer's data")}"><span aria-hidden="true">🗂</span></button>
-          <button class="btn danger small" data-act="cl-del" data-id="${c.id}">${escapeHtml(t('common.delete'))}</button>
+          <button class="btn small" data-act="cl-history" data-id="${c.id}">${t('cl.history')}</button>
+          <button class="btn small success" data-act="cl-quote" data-id="${c.id}">${t('cl.quote')}</button>
+          <button class="btn small" data-act="cl-intake-form" data-id="${c.id}" title="${t('cl.intake_form')}" aria-label="${t('cl.intake_form')}"><span aria-hidden="true">📋</span></button>
+          <button class="btn small" data-act="cl-note" data-id="${c.id}" title="${t('cl.add_note')}" aria-label="${t('cl.add_note')}"><span aria-hidden="true">💬</span></button>
+          <button class="btn small" data-act="cl-edit" data-id="${c.id}">${t('common.edit')}</button>
+          <button class="btn small" data-act="cl-export-data" data-id="${c.id}" title="${t('priv.export_data') || "Export this customer's data"}" aria-label="${t('priv.export_data') || "Export this customer's data"}"><span aria-hidden="true">🗂</span></button>
+          <button class="btn danger small" data-act="cl-del" data-id="${c.id}">${t('common.delete')}</button>
         </td>
       </tr>`;
-  }).join('') + moreRow;
+  })}${moreRow}`;
 }
 
 function quoteForClient(clientId) {
@@ -1041,23 +1041,23 @@ function openClientEditor(clientId = null) {
       function renderPriceList() {
         if (!plWrap) return;
         if (!draft.priceList || draft.priceList.length === 0) {
-          plWrap.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${escapeHtml(t('ce.price_list_empty'))}</div>`;
+          plWrap.innerHTML = html`<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${t('ce.price_list_empty')}</div>`;
           return;
         }
-        plWrap.innerHTML = `<div class="table-wrap"><table class="price-list-table">
+        plWrap.innerHTML = html`<div class="table-wrap"><table class="price-list-table">
           <thead><tr>
-            <th>${escapeHtml(t('ce.pl_product'))}</th>
-            <th>${escapeHtml(t('ce.pl_price'))}</th>
-            <th>${escapeHtml(t('ce.pl_note'))}</th>
+            <th>${t('ce.pl_product')}</th>
+            <th>${t('ce.pl_price')}</th>
+            <th>${t('ce.pl_note')}</th>
             <th></th>
           </tr></thead>
           <tbody>
-          ${draft.priceList.map((pl, i) => `<tr>
-            <td><input type="text" class="pl-prod" data-pli="${i}" value="${escapeHtml(pl.product || '')}" placeholder="${escapeHtml(t('ce.pl_product'))}" style="width:100%;font-size:12px;"></td>
+          ${draft.priceList.map((pl, i) => html`<tr>
+            <td><input type="text" class="pl-prod" data-pli="${i}" value="${pl.product || ''}" placeholder="${t('ce.pl_product')}" style="width:100%;font-size:12px;"></td>
             <td><input type="number" class="pl-price" data-pli="${i}" value="${pl.price || ''}" min="0" step="0.01" style="width:90px;font-size:12px;"></td>
-            <td><input type="text" class="pl-note" data-pli="${i}" value="${escapeHtml(pl.note || '')}" placeholder="${escapeHtml(t('ce.pl_note'))}" style="width:100%;font-size:12px;"></td>
-            <td><button class="btn danger small pl-rm" data-pli="${i}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button></td>
-          </tr>`).join('')}
+            <td><input type="text" class="pl-note" data-pli="${i}" value="${pl.note || ''}" placeholder="${t('ce.pl_note')}" style="width:100%;font-size:12px;"></td>
+            <td><button class="btn danger small pl-rm" data-pli="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button></td>
+          </tr>`)}
           </tbody></table></div>`;
         plWrap.querySelectorAll('.pl-prod').forEach(inp => { inp.addEventListener('input', () => { draft.priceList[+inp.dataset.pli].product = inp.value; }); });
         plWrap.querySelectorAll('.pl-price').forEach(inp => { inp.addEventListener('input', () => { draft.priceList[+inp.dataset.pli].price = Math.max(0, +inp.value || 0); }); });
@@ -1082,25 +1082,25 @@ function openClientEditor(clientId = null) {
         if (!addrWrap) return;
         const rows = draft.addresses;
         if (!rows.length) {
-          addrWrap.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${escapeHtml(t('addr.none'))}</div>`;
+          addrWrap.innerHTML = html`<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${t('addr.none')}</div>`;
           return;
         }
         const def = AddrLib.defaultRow(draft, 'shipping');
-        addrWrap.innerHTML = rows.map((a, i) => {
+        addrWrap.innerHTML = html`${rows.map((a, i) => {
           if (!a || typeof a !== 'object') return '';
           const hint = AddrEd.rowHint(a);
           const isDef = def && def.id && def.id === a.id;
-          return `<div class="addr-row" data-ai="${i}" data-addr-state="${escapeHtml(AddrLib.stateOf(a))}">
+          return html`<div class="addr-row" data-ai="${i}" data-addr-state="${AddrLib.stateOf(a)}">
             <div class="addr-row-head">
-              <span class="addr-row-label">${escapeHtml(a.label || t('addr.title'))}</span>
-              ${isDef ? `<span class="addr-badge default">${escapeHtml(t('addr.default_shipping'))}</span>` : ''}
-              ${hint.badge === 'check' ? `<span class="addr-badge check">${escapeHtml(t('addr.check_fields'))}</span>` : ''}
-              <button type="button" class="btn ghost small addr-edit" data-ai="${i}">${escapeHtml(t('addr.edit'))}</button>
+              <span class="addr-row-label">${a.label || t('addr.title')}</span>
+              ${isDef ? html`<span class="addr-badge default">${t('addr.default_shipping')}</span>` : ''}
+              ${hint.badge === 'check' ? html`<span class="addr-badge check">${t('addr.check_fields')}</span>` : ''}
+              <button type="button" class="btn ghost small addr-edit" data-ai="${i}">${t('addr.edit')}</button>
             </div>
-            <div class="addr-row-text">${escapeHtml(AddrEd.oneLine(a, addrFmt))}</div>
-            ${hint.note ? `<small class="addr-row-note${hint.tone === 'warn' ? ' warn' : ''}">${escapeHtml(t(hint.note))}</small>` : ''}
+            <div class="addr-row-text">${AddrEd.oneLine(a, addrFmt)}</div>
+            ${hint.note ? html`<small class="addr-row-note${hint.tone === 'warn' ? ' warn' : ''}">${t(hint.note)}</small>` : ''}
           </div>`;
-        }).join('');
+        })}`;
         addrWrap.querySelectorAll('.addr-edit').forEach((btn) => btn.addEventListener('click', () => openAddrRow(+btn.dataset.ai)));
       }
       function setShippingDefault(id, on) {
@@ -1141,20 +1141,20 @@ function openClientEditor(clientId = null) {
       function renderCommLog() {
         if (!commListEl) return;
         if (draft.commLog.length === 0) {
-          commListEl.innerHTML = `<p style="color:var(--text-muted);font-size:12px;margin:4px 0;">${escapeHtml(t('ce.comm_empty'))}</p>`;
+          commListEl.innerHTML = html`<p style="color:var(--text-muted);font-size:12px;margin:4px 0;">${t('ce.comm_empty')}</p>`;
           return;
         }
         const sorted = [...draft.commLog].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
-        commListEl.innerHTML = sorted.map((e, idx) => `
+        commListEl.innerHTML = html`${sorted.map((e, idx) => html`
           <div style="display:flex;align-items:flex-start;gap:6px;padding:5px 0;border-bottom:1px solid var(--border-soft);font-size:12px;">
             <span>${COMM_ICONS[e.type] || '📝'}</span>
             <div style="flex:1;">
-              <span style="font-weight:600;">${escapeHtml(t('ce.comm_' + (e.type || 'note')))}</span>
-              <span style="color:var(--text-dim);font-size:11px;margin-inline-start:6px;">${escapeHtml((e.at || '').slice(0, 10))}</span>
-              <div style="color:var(--text-muted);">${escapeHtml(e.note || '')}</div>
+              <span style="font-weight:600;">${t('ce.comm_' + (e.type || 'note'))}</span>
+              <span style="color:var(--text-dim);font-size:11px;margin-inline-start:6px;">${(e.at || '').slice(0, 10)}</span>
+              <div style="color:var(--text-muted);">${e.note || ''}</div>
             </div>
-            <button class="btn danger small comm-del" data-ci="${idx}" style="flex-shrink:0;" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button>
-          </div>`).join('');
+            <button class="btn danger small comm-del" data-ci="${idx}" style="flex-shrink:0;" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
+          </div>`)}`;
         commListEl.querySelectorAll('.comm-del').forEach(btn => {
           btn.addEventListener('click', () => {
             // find by reverse index since we sorted
@@ -1197,20 +1197,20 @@ function openClientEditor(clientId = null) {
           .filter(o => o.clientId === clientId)
           .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         if (clientOrders.length === 0) {
-          histEl.innerHTML = `<p style="font-size:12.5px; color:var(--text-muted);">${escapeHtml(t('ce.no_history'))}</p>`;
+          histEl.innerHTML = html`<p style="font-size:12.5px; color:var(--text-muted);">${t('ce.no_history')}</p>`;
         } else {
-          histEl.innerHTML = `
-            <h4 style="font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.07em; margin:0 0 10px;">${escapeHtml(t('ce.history_title'))} (${clientOrders.length})</h4>
+          histEl.innerHTML = html`
+            <h4 style="font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.07em; margin:0 0 10px;">${t('ce.history_title')} (${clientOrders.length})</h4>
             <div class="client-history">
-              ${clientOrders.slice(0, 30).map(o => `
+              ${clientOrders.slice(0, 30).map(o => html`
                 <div class="ch-row">
-                  <span class="ch-date">${escapeHtml(o.date)}</span>
-                  <span class="ch-name">${escapeHtml(o.project)}</span>
-                  <span class="badge ${escapeHtml(o.status)}">${escapeHtml(t('queue.' + o.status))}</span>
+                  <span class="ch-date">${o.date}</span>
+                  <span class="ch-name">${o.project}</span>
+                  <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
                   <span class="ch-price">${fmtOrderPrice(o.price, o)}</span>
-                </div>`).join('')}
+                </div>`)}
             </div>
-            ${clientOrders.length > 30 ? `<p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">+${clientOrders.length - 30} more — see Orders log</p>` : ''}`;
+            ${clientOrders.length > 30 ? html`<p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">+${clientOrders.length - 30} more — see Orders log</p>` : ''}`;
         }
       }
     },
@@ -1486,40 +1486,40 @@ function openSubscriptionsModal() {
       const client = clients.find(c => c.id === s.clientId);
       const cname = client ? localName(client) : (t('subs.no_client') || '—');
       const statusColor = s.status === 'active' ? 'var(--success)' : (s.status === 'paused' ? 'var(--warning,#d97706)' : 'var(--text-muted)');
-      return `<tr style="border-top:1px solid var(--border-soft);">
-        <td style="padding:6px 8px;">${escapeHtml(s.planName || '')}<div style="font-size:11px;color:var(--text-muted);">${escapeHtml(cname)}</div></td>
-        <td style="padding:6px 8px;text-align:end;">${escapeHtml(fmtMoney(+s.amount || 0))} ${escapeHtml(cur)}<div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('rec.badge.' + s.interval) || s.interval)}</div></td>
-        <td style="padding:6px 8px;text-align:end;font-size:12px;">${escapeHtml(s.nextRunAt || '—')}</td>
-        <td style="padding:6px 8px;text-align:center;color:${statusColor};font-size:12px;">${escapeHtml(t('subs.status_' + s.status) || s.status)}</td>
+      return html`<tr style="border-top:1px solid var(--border-soft);">
+        <td style="padding:6px 8px;">${s.planName || ''}<div style="font-size:11px;color:var(--text-muted);">${cname}</div></td>
+        <td style="padding:6px 8px;text-align:end;">${fmtMoney(+s.amount || 0)} ${cur}<div style="font-size:11px;color:var(--text-muted);">${t('rec.badge.' + s.interval) || s.interval}</div></td>
+        <td style="padding:6px 8px;text-align:end;font-size:12px;">${s.nextRunAt || '—'}</td>
+        <td style="padding:6px 8px;text-align:center;color:${statusColor};font-size:12px;">${t('subs.status_' + s.status) || s.status}</td>
         <td style="padding:6px 8px;text-align:end;white-space:nowrap;">
-          ${s.status !== 'ended' ? `<button class="btn ghost small subToggle" data-id="${escapeHtml(s.id)}">${escapeHtml(s.status === 'active' ? (t('subs.pause') || 'Pause') : (t('subs.resume') || 'Resume'))}</button>
-          <button class="btn ghost small subEnd" data-id="${escapeHtml(s.id)}" style="color:var(--danger);">${escapeHtml(t('subs.end') || 'End')}</button>` : ''}
+          ${s.status !== 'ended' ? html`<button class="btn ghost small subToggle" data-id="${s.id}">${s.status === 'active' ? (t('subs.pause') || 'Pause') : (t('subs.resume') || 'Resume')}</button>
+          <button class="btn ghost small subEnd" data-id="${s.id}" style="color:var(--danger);">${t('subs.end') || 'End'}</button>` : ''}
         </td>
       </tr>`;
-    }).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:18px 0;">${escapeHtml(t('subs.empty') || 'No subscriptions yet.')}</td></tr>`;
+    }) : html`<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('subs.empty') || 'No subscriptions yet.'}</td></tr>`;
 
     const clientOpts = clients.slice().sort((a, b) => localName(a).localeCompare(localName(b)))
-      .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(localName(c))}</option>`).join('');
-    const intervalOpts = intervals.map(iv => `<option value="${escapeHtml(iv)}"${iv === 'monthly' ? ' selected' : ''}>${escapeHtml(t('rec.badge.' + iv) || iv)}</option>`).join('');
+      .map(c => html`<option value="${c.id}">${localName(c)}</option>`);
+    const intervalOpts = intervals.map(iv => html`<option value="${iv}"${iv === 'monthly' ? ' selected' : ''}>${t('rec.badge.' + iv) || iv}</option>`);
 
-    modal.querySelector('#subsBody').innerHTML = `
-      <div style="font-size:13px;margin-bottom:10px;">${escapeHtml(t('subs.mrr') || 'Monthly recurring revenue')}: <strong style="color:var(--success);">${escapeHtml(fmtMoney(mrr))} ${escapeHtml(cur)}</strong></div>
+    modal.querySelector('#subsBody').innerHTML = html`
+      <div style="font-size:13px;margin-bottom:10px;">${t('subs.mrr') || 'Monthly recurring revenue'}: <strong style="color:var(--success);">${fmtMoney(mrr)} ${cur}</strong></div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="color:var(--text-muted);text-align:start;">
-        <th style="padding:6px 8px;text-align:start;">${escapeHtml(t('subs.plan') || 'Plan')}</th>
-        <th style="padding:6px 8px;text-align:end;">${escapeHtml(t('subs.amount') || 'Amount')}</th>
-        <th style="padding:6px 8px;text-align:end;">${escapeHtml(t('subs.next') || 'Next bill')}</th>
-        <th style="padding:6px 8px;text-align:center;">${escapeHtml(t('subs.status') || 'Status')}</th>
+        <th style="padding:6px 8px;text-align:start;">${t('subs.plan') || 'Plan'}</th>
+        <th style="padding:6px 8px;text-align:end;">${t('subs.amount') || 'Amount'}</th>
+        <th style="padding:6px 8px;text-align:end;">${t('subs.next') || 'Next bill'}</th>
+        <th style="padding:6px 8px;text-align:center;">${t('subs.status') || 'Status'}</th>
         <th></th>
       </tr></thead><tbody>${rows}</tbody></table>
       <div style="margin-top:14px;border-top:1px solid var(--border-soft);padding-top:12px;">
-        <div style="font-weight:600;font-size:13px;margin-bottom:8px;">${escapeHtml(t('subs.add') || 'New subscription')}</div>
+        <div style="font-weight:600;font-size:13px;margin-bottom:8px;">${t('subs.add') || 'New subscription'}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <input id="subPlan" type="text" maxlength="80" placeholder="${escapeHtml(t('subs.plan_ph') || 'e.g. Monthly maintenance')}">
+          <input id="subPlan" type="text" maxlength="80" placeholder="${t('subs.plan_ph') || 'e.g. Monthly maintenance'}">
           <select id="subClient">${clientOpts}</select>
-          <input id="subAmount" type="number" min="0" step="0.01" placeholder="${escapeHtml(t('subs.amount') || 'Amount')} (${escapeHtml(cur)})">
+          <input id="subAmount" type="number" min="0" step="0.01" placeholder="${t('subs.amount') || 'Amount'} (${cur})">
           <select id="subInterval">${intervalOpts}</select>
-          <input id="subStart" type="date" value="${localDateStr()}" title="${escapeHtml(t('subs.next') || 'Next bill')}">
-          <button class="btn primary small" id="subAdd">+ ${escapeHtml(t('subs.add') || 'Add')}</button>
+          <input id="subStart" type="date" value="${localDateStr()}" title="${t('subs.next') || 'Next bill'}">
+          <button class="btn primary small" id="subAdd">+ ${t('subs.add') || 'Add'}</button>
         </div>
       </div>`;
 
@@ -1527,7 +1527,8 @@ function openSubscriptionsModal() {
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
       s.status = s.status === 'active' ? 'paused' : 'active'; saveAll(); render(modal);
     }));
-        if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(printLog[0]);   // issued: stamped
+    // No invoice is stamped here: this window issues none. A bill is stamped where it is issued
+    // (checkSubscriptionBilling), not the newest job on every redraw (#2930's misplaced line).
     modal.querySelectorAll('.subEnd').forEach(b => b.addEventListener('click', async () => {
       if (!(await confirmModal(t('subs.end_q') || 'End this subscription? It will stop billing.', { danger: true }))) return;
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
@@ -1571,12 +1572,12 @@ function renderClientSuggestions() {
   const items = matches.map(c => {
     const dn = localName(c);
     const stats = getClientStats(c.id);
-    return `<div class="suggest-item" data-cid="${c.id}">
-      <span class="avatar">${escapeHtml(initials(dn))}</span>
-      <span>${escapeHtml(dn)}</span>
-      ${stats.count > 0 ? `<span class="meta">${stats.count} · ${fmtPrice(stats.revenue)}</span>` : ''}
+    return html`<div class="suggest-item" data-cid="${c.id}">
+      <span class="avatar">${initials(dn)}</span>
+      <span>${dn}</span>
+      ${stats.count > 0 ? html`<span class="meta">${stats.count} · ${fmtPrice(stats.revenue)}</span>` : ''}
     </div>`;
-  }).join('');
+  });
 
   // Matching on English-or-Arabic only meant a shop writing German compared the
   // typed name against an empty string and offered to create a duplicate of a
@@ -1584,11 +1585,11 @@ function renderClientSuggestions() {
   const nameMatches = (c) => KhaytContentLanguages.allKeys('name')
     .some((k) => String(c[k] || '').trim().toLowerCase() === term);
   const newRow = (term && !clients.some(nameMatches))
-    ? `<div class="suggest-item new" data-act="cl-new" data-name="${escapeHtml(input.value)}">+ ${escapeHtml(t('calc.quote.client_save_new'))}: “${escapeHtml(input.value)}”</div>`
+    ? html`<div class="suggest-item new" data-act="cl-new" data-name="${input.value}">+ ${t('calc.quote.client_save_new')}: “${input.value}”</div>`
     : '';
 
-  if (!items && !newRow) { list.style.display = 'none'; return; }
-  list.innerHTML = items + newRow;
+  if (!matches.length && !newRow) { list.style.display = 'none'; return; }
+  list.innerHTML = html`${items}${newRow}`;
   list.style.display = 'block';
 }
 

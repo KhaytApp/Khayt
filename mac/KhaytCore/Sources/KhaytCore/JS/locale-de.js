@@ -2668,6 +2668,7 @@
   "jp.above_ask_again": "{amount} ist nach einer Preisänderung auf einem anderen Gerät erneut über den Rechnungsbetrag hinaus bezahlt ({date}); dieselbe Änderung wurde schon einmal ausgeglichen. Erstatte den Betrag oder führe ihn als Guthaben des Kunden.",
   "jp.above_refund": "{amount} erstatten…",
   "jp.above_keep": "Als Guthaben behalten",
+  "jp.above_not_kept": "Der Betrag konnte noch nicht als Guthaben des Kunden geführt werden und bleibt am Auftrag. Versuche es erneut oder korrigiere die Zahlung im Zahlungsfenster.",
   "jp.above_plan_held": "Der Zahlungsplan dieses Auftrags verbucht {amount} mehr als die neue Rechnung. Korrigiere die Raten des Plans, um es auszugleichen.",
   "jp.overpaid_line_many": "{amount} kamen über den Rechnungsbetrag hinaus in {n} Zahlungen herein (zuletzt {date}).",
   "jp.overpaid_online": "Online-Zahlung",
