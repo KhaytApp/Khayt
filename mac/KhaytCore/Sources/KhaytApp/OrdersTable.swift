@@ -445,7 +445,7 @@ private struct StageCell: View {
     private func tooltip(stage: Stage, live: KhaytEngine.PrinterStatus) -> String {
         var said = shop.words.callIt(stage.key) + " · " + shop.words.numeral(live.progress) + "%"
         if let left = live.timeRemaining, left > 0 {
-            said += " · " + PrinterWatch.spell(left, shop.words)
+            said += " · " + PrinterWatch.spell(left, shop.words) + EndsAtText.suffix(live, words: shop.words)
         }
         if !live.filename.isEmpty { said += " · " + live.filename }
         return said

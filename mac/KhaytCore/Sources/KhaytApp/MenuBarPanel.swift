@@ -644,8 +644,10 @@ private struct FleetRow: View {
         let name = FloorLook.jobName(job, line)
         if line.printing {
             guard let left = line.left else { return name }
-            let phrase = FloorRead.leftPhrase(FloorRead.leftNow(left: left, readAt: line.readAt, now: now),
-                                              words: shop.words)
+            let live = FloorRead.leftNow(left: left, readAt: line.readAt, now: now)
+            let ends = EndsAtText.line(left: live.seconds, paused: false, estimate: live.estimate,
+                                       now: now, words: shop.words)
+            let phrase = FloorRead.leftPhrase(live, words: shop.words) + (ends.map { " · " + $0 } ?? "")
             return name.isEmpty ? phrase : Figure.isolated(name) + " · " + phrase
         }
         if line.midPrint || line.isFinished {

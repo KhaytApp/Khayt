@@ -1,0 +1,188 @@
+{
+  "about": "The finish clock beside a printing machine's time left (Mac EndsAt, spec Dec 11 2026; the desktop and the iPhone follow it). In: now (ISO instant), zone (IANA), left (seconds or null), paused, estimate. Out: null (nothing shown: paused, or no finite time left above 0) or { day: today | tomorrow | weekday (2-6 days on) | date (7+), local: the end in the zone as YYYY-MM-DDTHH:mm, approx: the estimate }. text, where given: the whole phrase for a language, its digits and the hour cycle: en/ar, latn/arab, h12/h23 (keys \"en-latn-h12\" ...). The weekday and date cases carry no text: their names are the platform's (ICU).",
+  "zone": "Asia/Riyadh",
+  "cases": [
+    {
+      "name": "today, 64 min left at 13:00: 14:04",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": 3840,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "today",
+        "local": "2026-12-11T14:04",
+        "approx": false
+      },
+      "text": {
+        "en-latn-h12": "Ends 2:04 PM",
+        "en-latn-h23": "Ends 14:04",
+        "ar-latn-h12": "ينتهي ⁨2:04 م⁩",
+        "ar-arab-h12": "ينتهي ⁨٢:٠٤ م⁩",
+        "ar-latn-h23": "ينتهي ⁨14:04⁩"
+      }
+    },
+    {
+      "name": "today, an estimate: drawn with ~",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": 3840,
+      "paused": false,
+      "estimate": true,
+      "out": {
+        "day": "today",
+        "local": "2026-12-11T14:04",
+        "approx": true
+      },
+      "text": {
+        "en-latn-h12": "Ends ~2:04 PM",
+        "en-latn-h23": "Ends ~14:04",
+        "ar-latn-h12": "ينتهي ⁨~2:04 م⁩",
+        "ar-arab-h12": "ينتهي ⁨~٢:٠٤ م⁩",
+        "ar-latn-h23": "ينتهي ⁨~14:04⁩"
+      }
+    },
+    {
+      "name": "paused: no end on the clock",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": 3840,
+      "paused": true,
+      "estimate": false,
+      "out": null
+    },
+    {
+      "name": "no time left: nothing",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": 0,
+      "paused": false,
+      "estimate": false,
+      "out": null
+    },
+    {
+      "name": "no figure: nothing",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": null,
+      "paused": false,
+      "estimate": false,
+      "out": null
+    },
+    {
+      "name": "negative: nothing",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": -60,
+      "paused": false,
+      "estimate": false,
+      "out": null
+    },
+    {
+      "name": "after midnight: tomorrow 1:10",
+      "now": "2026-12-11T19:30:00.000Z",
+      "left": 9600,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "tomorrow",
+        "local": "2026-12-12T01:10",
+        "approx": false
+      },
+      "text": {
+        "en-latn-h12": "Ends tomorrow 1:10 AM",
+        "en-latn-h23": "Ends tomorrow 01:10",
+        "ar-latn-h12": "ينتهي ⁨غدًا ⁨1:10 ص⁩⁩",
+        "ar-arab-h12": "ينتهي ⁨غدًا ⁨١:١٠ ص⁩⁩",
+        "ar-latn-h23": "ينتهي ⁨غدًا ⁨01:10⁩⁩"
+      }
+    },
+    {
+      "name": "one minute over midnight: tomorrow 0:00",
+      "now": "2026-12-11T20:59:30.000Z",
+      "left": 60,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "tomorrow",
+        "local": "2026-12-12T00:00",
+        "approx": false
+      },
+      "text": {
+        "en-latn-h12": "Ends tomorrow 12:00 AM",
+        "en-latn-h23": "Ends tomorrow 00:00",
+        "ar-latn-h12": "ينتهي ⁨غدًا ⁨12:00 ص⁩⁩",
+        "ar-arab-h12": "ينتهي ⁨غدًا ⁨١٢:٠٠ ص⁩⁩",
+        "ar-latn-h23": "ينتهي ⁨غدًا ⁨00:00⁩⁩"
+      }
+    },
+    {
+      "name": "the last minute of today stays today",
+      "now": "2026-12-11T20:58:00.000Z",
+      "left": 60,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "today",
+        "local": "2026-12-11T23:59",
+        "approx": false
+      },
+      "text": {
+        "en-latn-h12": "Ends 11:59 PM",
+        "en-latn-h23": "Ends 23:59",
+        "ar-latn-h12": "ينتهي ⁨11:59 م⁩",
+        "ar-arab-h12": "ينتهي ⁨١١:٥٩ م⁩",
+        "ar-latn-h23": "ينتهي ⁨23:59⁩"
+      }
+    },
+    {
+      "name": "three days on: the weekday",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": 263040,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "weekday",
+        "local": "2026-12-14T14:04",
+        "approx": false
+      }
+    },
+    {
+      "name": "six days on: still the weekday",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": 518400,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "weekday",
+        "local": "2026-12-17T13:00",
+        "approx": false
+      }
+    },
+    {
+      "name": "seven days on: the date",
+      "now": "2026-12-11T10:00:00.000Z",
+      "left": 604800,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "date",
+        "local": "2026-12-18T13:00",
+        "approx": false
+      }
+    },
+    {
+      "name": "over the year end: tomorrow",
+      "now": "2026-12-31T20:30:00.000Z",
+      "left": 3600,
+      "paused": false,
+      "estimate": false,
+      "out": {
+        "day": "tomorrow",
+        "local": "2027-01-01T00:30",
+        "approx": false
+      },
+      "text": {
+        "en-latn-h12": "Ends tomorrow 12:30 AM",
+        "en-latn-h23": "Ends tomorrow 00:30",
+        "ar-latn-h12": "ينتهي ⁨غدًا ⁨12:30 ص⁩⁩",
+        "ar-arab-h12": "ينتهي ⁨غدًا ⁨١٢:٣٠ ص⁩⁩",
+        "ar-latn-h23": "ينتهي ⁨غدًا ⁨00:30⁩⁩"
+      }
+    }
+  ]
+}

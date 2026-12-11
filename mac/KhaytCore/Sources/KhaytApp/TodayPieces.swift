@@ -373,7 +373,8 @@ struct MachineCards: View {
                             .font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
                             .contentTransition(.numericText())
                         if let left = status.timeRemaining, left > 0 {
-                            Text(words.callIt("mac.eta") + " " + PrinterWatch.spell(left, words))
+                            Text(words.callIt("mac.eta") + " " + PrinterWatch.spell(left, words)
+                                 + EndsAtText.suffix(status, words: words))
                                 .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
