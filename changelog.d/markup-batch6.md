@@ -1,1 +1,2 @@
 - Notifications: a project, spool or machine name with `&`, `<` or quotes now shows as typed in the bell panel; it was escaped twice and showed as `&amp;` and the like.
+- "Phone can't connect?": the steps, the Windows notice and the pairing note are built with the `html` tag (no visible change).

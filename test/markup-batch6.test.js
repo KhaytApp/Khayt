@@ -78,3 +78,63 @@ test('notifications: the all-clear panel is tagged too', () => {
   assert.equal(panel.querySelector('b'), null);
   assert.ok(panel.textContent.includes(H));
 });
+
+// ── Connect help ("Phone can't connect?") ─────────────────────────────────────────────────────
+function connectHelp(plat, t) {
+  const dom = new JSDOM('<!doctype html><html><body><div id="modalMount"></div></body></html>', { url: 'http://localhost/' });
+  global.window = dom.window; global.document = dom.window.document; global.localStorage = dom.window.localStorage;
+  global.hubAPI = { platform: plat, getLanUrl: async () => ({ ok: true, url: 'http://1.2.3.4:3219/' + H }) };
+  global.t = t;
+  dom.window.hubAPI = global.hubAPI; dom.window.t = t;
+  const p = path.join(__dirname, '../renderer/connect-help.js');
+  delete require.cache[require.resolve(p)];
+  require(p);
+  return dom.window;
+}
+const asDom = (w, safe) => { const d = w.document.createElement('div'); d.innerHTML = String(safe); return d; };
+
+test('connect help: hostile words in every part show as text', async () => {
+  const w = connectHelp('win32', (k) => k + H);
+  const C = w.KhaytConnectHelp;
+  for (const kind of ['phone', 'slicer']) {
+    for (const plat of ['win32', 'darwin', 'linux']) {
+      const d = asDom(w, C.helpHtml(kind, '', plat));
+      assert.equal(d.querySelector('b'), null, kind + ' ' + plat);
+      assert.ok(d.querySelector('h3').textContent.endsWith(H));
+      assert.equal(d.querySelectorAll('.cc-cause').length, 3, 'three steps, as elements');
+      assert.ok([...d.querySelectorAll('.cc-cause h4')].every((h) => h.textContent.endsWith(H)), 'each step heading');
+      assert.equal(d.querySelectorAll('.cc-cause p').length, 3, 'each step body is a paragraph, not text');
+      assert.ok([...d.querySelectorAll('.cc-cause p')].every((p) => p.textContent.endsWith(H)), 'each step body');
+      assert.ok(d.querySelector('.cc-muted').textContent.endsWith(H));
+      assert.ok(d.querySelector('[data-cc-act="close"]').textContent.endsWith(H));
+      if (plat === 'win32') assert.ok(d.querySelector('[data-cc-act="firewall"]').textContent.endsWith(H));
+    }
+    const none = asDom(w, C.noneYetHtml(1, false, kind, 60_001));
+    assert.equal(none.querySelectorAll('b').length, 1, 'only the note\'s own <b>');
+    assert.ok(none.querySelector('b').textContent.endsWith(H));
+    assert.ok(none.querySelector('.cc-none-yet > span').textContent.endsWith(H));
+    assert.ok(none.querySelector('button').textContent.includes(H));
+    const link = asDom(w, C.linkHtml(kind));
+    assert.equal(link.querySelector('button').textContent, (kind === 'slicer' ? 'cc.link_slicer' : 'cc.link') + H);
+  }
+  C.firewallNotice();
+  const ov = w.document.getElementById('firewallNoticeOverlay');
+  assert.equal(ov.querySelector('b'), null);
+  assert.equal(ov.querySelectorAll('.cc-steps li').length, 3, 'three steps, as elements');
+  assert.ok([...ov.querySelectorAll('.cc-steps li > span:last-child')].every((s) => s.textContent.endsWith(H)));
+  assert.ok(ov.querySelector('#fwnTitle').textContent.endsWith(H));
+  assert.ok(ov.querySelector('.cc-p').textContent.endsWith(H));
+  assert.ok(ov.querySelector('.cc-muted').textContent.endsWith(H));
+  assert.ok(ov.querySelector('[data-cc-act="continue"]').textContent.endsWith(H));
+  await C.openHelp('phone');
+  const help = w.document.getElementById('connectHelpOverlay');
+  assert.equal(help.querySelector('b'), null);
+  assert.ok(help.querySelector('.cc-dialog'), 'the dialog is markup, not text');
+});
+
+test('connect help: the address goes into the sentence as typed, escaped once', () => {
+  const w = connectHelp('win32', (k, p) => (p ? 'reach ' + p.address : k));
+  const d = asDom(w, w.KhaytConnectHelp.helpHtml('phone', '1.2.3.4:3219' + H, 'win32'));
+  assert.equal(d.querySelector('.cc-p').textContent, 'reach ⁦1.2.3.4:3219' + H + '⁩');
+  assert.equal(d.querySelector('b'), null);
+});

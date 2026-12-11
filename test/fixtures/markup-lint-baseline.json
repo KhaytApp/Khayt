@@ -12,7 +12,6 @@
  "renderer/build.js": 16,
  "renderer/calibration.js": 6,
  "renderer/colorstudio.js": 3,
- "renderer/connect-help.js": 2,
  "renderer/connected-apps.js": 1,
  "renderer/converter-spools.js": 3,
  "renderer/converter.js": 25,
