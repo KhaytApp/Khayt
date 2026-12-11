@@ -2087,10 +2087,13 @@ private struct Live: View {
                 Text(state(status.state)).font(.callout.weight(.semibold))
                 Spacer()
                 if let left = status.timeRemaining, left > 0 {
-                    Text(shop.words.callIt("mac.eta") + " " + PrinterWatch.spell(left, shop.words)
-                         + EndsAtText.suffix(status, words: shop.words))
+                    Text(shop.words.callIt("mac.eta") + " " + PrinterWatch.spell(left, shop.words))
                         .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
+            }
+            if let ends = EndsAtText.reading(status, words: shop.words) {
+                Text(verbatim: ends).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             // WHY it is paused or failed, when the printer says (a Bambu's
             // print_error / HMS notice, `lib/bambu-faults.js`). Bambu's own

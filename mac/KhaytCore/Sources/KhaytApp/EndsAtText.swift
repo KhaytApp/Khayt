@@ -17,11 +17,18 @@ enum EndsAtText {
         return say(plan, words: words, calendar: calendar)
     }
 
-    /// " · Ends 2:04 PM" for a reading as it came (a card redrawn on every poll), or "".
+    /// "Ends 2:04 PM" for a reading as it came (a card redrawn on every poll), or nil. A card draws
+    /// it on a line of its own under the time left (Dec 11 design: joined, it squeezed the row).
+    @MainActor
+    static func reading(_ status: KhaytEngine.PrinterStatus, now: Date = Date(), words: Words) -> String? {
+        line(left: status.timeRemaining, paused: FloorRead.isPaused(status.state), estimate: false,
+             now: now, words: words)
+    }
+
+    /// " · Ends 2:04 PM" after a sentence (a tooltip), or "".
     @MainActor
     static func suffix(_ status: KhaytEngine.PrinterStatus, now: Date = Date(), words: Words) -> String {
-        line(left: status.timeRemaining, paused: FloorRead.isPaused(status.state), estimate: false,
-             now: now, words: words).map { " · " + $0 } ?? ""
+        reading(status, now: now, words: words).map { " · " + $0 } ?? ""
     }
 
     /// In `calendar`'s zone (the shop's, `.book`), the Gregorian calendar as every date Khayt shows.
