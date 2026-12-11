@@ -1,0 +1,1 @@
+- Waiting list: the list and its funnel are written with the escaping html tag, so every value is shown as text, and an entry whose id holds a quote keeps its buttons working (#128, second area)
