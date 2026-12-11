@@ -4076,6 +4076,8 @@
   "mach.api_ok": "已连接",
   "mach.api_fail": "连接失败",
   "mach.api_eta": "预计完成",
+  "mach.ends_at": "结束于 {when}",
+  "mach.ends_tomorrow": "明天 {time}",
   "mach.api_live": "打印机实时连接",
   "resin.wash": "IPA 清洗",
   "resin.wash_duration": "清洗时长 (分钟)",

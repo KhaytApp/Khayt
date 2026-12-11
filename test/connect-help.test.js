@@ -72,10 +72,10 @@ test('B: the note appears after 60 s with nothing asking, and never once somethi
   const C = w.KhaytConnectHelp;
   const t0 = 1_000_000;
   assert.equal(C.noneYetHtml(t0, false, 'phone', t0 + 59_999), '');
-  const html = C.noneYetHtml(t0, false, 'phone', t0 + 60_000);
+  const html = String(C.noneYetHtml(t0, false, 'phone', t0 + 60_000));
   assert.match(html, /pp\.none_yet/);
   assert.match(html, /data-connect-help="phone"/);
-  assert.match(C.noneYetHtml(t0, false, 'slicer', t0 + 90_000), /ca\.pair_none_yet[\s\S]*data-connect-help="slicer"/);
+  assert.match(String(C.noneYetHtml(t0, false, 'slicer', t0 + 90_000)), /ca\.pair_none_yet[\s\S]*data-connect-help="slicer"/);
   assert.equal(C.noneYetHtml(t0, true, 'phone', t0 + 600_000), '', 'a phone asked: no note');
   assert.equal(C.noneYetHtml(0, false, 'phone', t0), '', 'not opened yet');
 });
@@ -83,19 +83,19 @@ test('B: the note appears after 60 s with nothing asking, and never once somethi
 test('C: the firewall step fits the computer: Windows gets the button, a Mac its own steps, others a plain line', () => {
   const w = load('win32');
   const C = w.KhaytConnectHelp;
-  const win = C.helpHtml('phone', '192.168.1.20:3219', 'win32');
+  const win = String(C.helpHtml('phone', '192.168.1.20:3219', 'win32'));
   assert.match(win, /cc\.fw_win/);
   assert.match(win, /data-cc-act="firewall"/);
   assert.match(win, /cc\.wifi_head[\s\S]*cc\.wifi_body[\s\S]*cc\.vpn_head[\s\S]*cc\.vpn_body/);
   assert.match(win, /⁦192\.168\.1\.20:3219⁩/, 'the address isolated left to right');
-  const mac = C.helpHtml('phone', '', 'darwin');
+  const mac = String(C.helpHtml('phone', '', 'darwin'));
   assert.match(mac, /cc\.fw_mac/);
   assert.doesNotMatch(mac, /data-cc-act="firewall"/);
   assert.match(mac, /cc\.intro_plain/, 'no address known: the plain intro');
-  assert.match(C.helpHtml('phone', '', 'linux'), /cc\.fw_other/);
-  const sl = C.helpHtml('slicer', '10.0.0.5:3219', 'win32');
+  assert.match(String(C.helpHtml('phone', '', 'linux')), /cc\.fw_other/);
+  const sl = String(C.helpHtml('slicer', '10.0.0.5:3219', 'win32'));
   assert.match(sl, /cc\.title_slicer[\s\S]*cc\.intro_slicer[\s\S]*cc\.wifi_head_slicer[\s\S]*cc\.vpn_body_slicer/);
-  assert.doesNotMatch(C.helpHtml('phone', '<img src=x>', 'win32'), /<img/, 'escaped');
+  assert.doesNotMatch(String(C.helpHtml('phone', '<img src=x>', 'win32')), /<img/, 'escaped');
 });
 
 test('C: any link opens the steps; the firewall button asks main, and says so when it cannot', async () => {

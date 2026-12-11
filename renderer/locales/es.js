@@ -4076,6 +4076,8 @@
   "mach.api_ok": "Conectado",
   "mach.api_fail": "Conexión fallida",
   "mach.api_eta": "ETA",
+  "mach.ends_at": "Termina {when}",
+  "mach.ends_tomorrow": "mañana {time}",
   "mach.api_live": "Conexión en vivo con la impresora",
   "resin.wash": "Lavado con IPA",
   "resin.wash_duration": "Duración del lavado (min)",

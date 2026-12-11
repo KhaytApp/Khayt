@@ -4076,6 +4076,8 @@
   "mach.api_ok": "接続済み",
   "mach.api_fail": "接続失敗",
   "mach.api_eta": "ETA",
+  "mach.ends_at": "終了 {when}",
+  "mach.ends_tomorrow": "明日 {time}",
   "mach.api_live": "プリンターライブ接続",
   "resin.wash": "IPA洗浄",
   "resin.wash_duration": "洗浄時間（分）",

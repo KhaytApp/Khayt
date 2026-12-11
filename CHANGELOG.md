@@ -4,6 +4,7 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 
 ## [Unreleased]
 
+- Prices sent to the OrcaSlicer plugin use each currency's own decimal places (fils for a dinar shop, whole yen) and always match the total the job would hold. When that total doesn't split evenly by the quantity, the plugin says "about … each" instead of a per-piece sum that's a coin off.
 - iPhone: "Pair again" with the owner PIN checks once more, right before sending it, that the address is still your Mac. If it can't prove that, the PIN isn't sent.
 - iPhone: a job paid to within half of the currency's smallest coin now shows as paid, the same as the Mac and desktop apps. For example, a yen job due ¥3,412.05 and paid ¥3,412 shows nothing owed, and Record payment is no longer offered for it.
 - iPhone: after your Mac moves to a new address, "Pair again" now pairs by number and sends nothing until you do. It asks for the owner PIN only for an older Mac that can't pair by number, and a phone with its own key keeps it. The move prompt no longer says moving sends your PIN (it never did). In Arabic, pairing now reads «اقترن / الإقران» throughout.

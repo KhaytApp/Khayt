@@ -20,7 +20,6 @@
 "Ready to collect" = "Zur Abholung bereit";
 "Print failed" = "Druck fehlgeschlagen";
 "Print stopped" = "Druck gestoppt";
-"Ends %@" = "Endet %@";
 "Log a failed print" = "Fehldruck erfassen";
 "Scan a spool" = "Spule scannen";
 "Opens Khayt on the failed-print form." = "Öffnet Khayt im Formular für Fehldrucke.";
@@ -53,3 +52,7 @@
 "Should be done — open Khayt" = "Sollte fertig sein — Khayt öffnen";
 "Ended" = "Beendet";
 "A print" = "Ein Druck";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "Endet %@";
+"ends_at.tomorrow" = "morgen %@";

@@ -69,8 +69,11 @@
     const when = rec.at ? new Date(rec.at) : null;
     const whenText = when && Number.isFinite(when.getTime()) ? when.toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     const st = lapseState.get(o.id) || {};
+    // `sub` is a word, an html`…` result or an array of them: an array or an html result is truthy even when
+    // empty, so it is shown only when it has something in it (#3269 review).
+    const shows = (v) => (Array.isArray(v) ? v.length > 0 : !!v && String(v) !== '');
     const box = (eyebrow, title, sub, acts, extra) => html`<div class="jp-lapse"><div class="jp-lapse-eyebrow">${eyebrow}</div>
-      <div class="jp-lapse-row"><div class="jp-lapse-text"><div class="jp-row-name">${title}</div>${sub ? html`<div class="jp-hint">${sub}</div>` : ''}${extra || ''}</div>
+      <div class="jp-lapse-row"><div class="jp-lapse-text"><div class="jp-row-name">${title}</div>${shows(sub) ? html`<div class="jp-hint">${sub}</div>` : ''}${extra || ''}</div>
       <div class="jp-row-acts">${acts}</div></div></div>`;
     if (kept !== -1) {
       const f = files[kept];

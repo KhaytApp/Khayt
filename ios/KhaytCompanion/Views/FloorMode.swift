@@ -143,7 +143,7 @@ struct FloorTodayView: View {
             if busy.isEmpty {
                 FloorLine(text: L10n.tr("floor.today.printing.none"))
             } else {
-                ForEach(busy) { p in FloorLine(text: Self.printingLine(p, job: job(on: p.id), now: Date())) }
+                ForEach(busy) { p in FloorLine(text: Self.printingLine(p, job: job(on: p.id), now: Date(), estimate: !live.isLive)) }
             }
         }
     }
@@ -187,16 +187,14 @@ struct FloorTodayView: View {
         return on.count == 1 ? on[0] : nil
     }
 
-    /// "Snapmaker U1 · Coffee dallah · 64% · done 16:40".
-    static func printingLine(_ p: MachineLiveStatus, job: QueueOrder?, now: Date) -> String {
+    /// "Snapmaker U1 · Coffee dallah · 64% · Ends 4:40 PM": the Mac's finish
+    /// clock (#3260), "~" for a reading that is not live.
+    static func printingLine(_ p: MachineLiveStatus, job: QueueOrder?, now: Date, estimate: Bool = false) -> String {
         var parts = [p.displayName]
         if let project = job?.project, !project.isEmpty { parts.append(project) }
         else if let file = p.filename, !file.isEmpty { parts.append(file) }
         if let progress = p.progress { parts.append("\(progress)%") }
-        if let left = p.timeRemaining, left > 0 {
-            let done = now.addingTimeInterval(TimeInterval(left))
-            parts.append(L10n.format("floor.today.done_at", done.formatted(.dateTime.hour().minute().locale(L10n.locale))))
-        }
+        if let ends = EndsAtWords.line(p, estimate: estimate, now: now) { parts.append(ends) }
         return parts.joined(separator: " · ")
     }
 

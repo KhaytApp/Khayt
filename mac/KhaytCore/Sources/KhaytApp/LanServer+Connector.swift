@@ -526,7 +526,7 @@ extension LanServer {
     /// The keys a device with the `price` grant sees; `cost` adds `cost` and
     /// `margin`. An ALLOW-list: a key the rule adds later is not passed on
     /// until somebody decides who may see it.
-    nonisolated static let priceKeys = ["currency", "qty", "unit", "total", "rounded", "basis", "tax"]
+    nonisolated static let priceKeys = ["currency", "qty", "unit", "total", "unitExact", "rounded", "basis", "tax"]
     nonisolated static let costKeys = ["cost", "margin"]
     /// Inside `cost` and `margin`, an allow-list too: the margin of the price
     /// (`pct`), on the cost (`pctOnCost`) and in money (`amount`).

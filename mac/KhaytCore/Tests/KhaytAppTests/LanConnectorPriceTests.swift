@@ -192,7 +192,7 @@ struct LanConnectorPriceTests {
     func nestedAllowList() {
         let priced: [String: JSONValue] = [
             "currency": .string("SAR"), "qty": .number(1), "unit": .number(10), "total": .number(10),
-            "rounded": .bool(true), "basis": .string("measured"),
+            "rounded": .bool(true), "basis": .string("measured"), "unitExact": .bool(false),
             "cost": .object(["unit": .number(7), "total": .number(7), "spool": .string("S2")]),
             "margin": .object(["pct": .number(30), "pctOnCost": .number(42.86), "amount": .number(3),
                                "default": .number(30), "note": .string("x")]),
@@ -207,6 +207,7 @@ struct LanConnectorPriceTests {
         #expect(cost["preset"] == nil)
         let price = LanServer.priceAnswer(priced, grant: "price")
         #expect(Set(price.keys) == Set(["prices", "round"] + LanServer.priceKeys))
+        #expect(price["unitExact"] == .bool(false))
         // A margin with no pctOnCost (the cost shows as 0.00) stays without one:
         // the route never fills a 0 in.
         var free = priced

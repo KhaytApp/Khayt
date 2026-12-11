@@ -166,3 +166,27 @@ test('job page cards: no connected app, no empty card', () => {
   g.pluginEditorHtml = () => '';
   try { assert.equal(page('J3').querySelector('.jp-apps'), null); } finally { g.pluginEditorHtml = was; }
 });
+
+test('job page: milestones in sync draw no empty button row, and an empty track no empty list (#3269 review)', () => {
+  const gap = g.KhaytPaymentReminder.milestoneGap;
+  const steps = g.KhaytOrderNextStep.nextSteps;
+  try {
+    // Neither button: nothing unissued is off, and no issued row is short.
+    g.KhaytPaymentReminder.milestoneGap = () => ({ stale: false, price: 93, unissuedDiff: 0,
+      rows: [{ id: 'm1', issued: true, diff: 0, expected: 50, amount: 50 }, { id: 'm2', issued: false, diff: 0, expected: 43, amount: 43 }] });
+    g.KhaytOrderNextStep.nextSteps = (o) => Object.assign(steps(o), { track: [] });
+    const el = page('J1');
+    const ms = el.querySelector('.jp-milestones');
+    assert.ok(ms, 'the card is still drawn');
+    assert.equal(ms.querySelector('.jp-actions'), null, 'no empty row of actions');
+    assert.equal(el.querySelector('.jp-track'), null, 'no empty track');
+    // One button alone still gets its row.
+    g.KhaytPaymentReminder.milestoneGap = () => ({ stale: false, price: 97, unissuedDiff: 0,
+      rows: [{ id: 'm1', issued: true, diff: 4, expected: 54, amount: 50 }] });
+    const one = page('J1').querySelector('.jp-milestones .jp-actions');
+    assert.ok(one && one.querySelector('[data-jp="ms-diff"]') && !one.querySelector('[data-jp="ms-refresh"]'));
+  } finally {
+    g.KhaytPaymentReminder.milestoneGap = gap;
+    g.KhaytOrderNextStep.nextSteps = steps;
+  }
+});

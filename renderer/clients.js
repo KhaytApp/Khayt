@@ -1436,7 +1436,6 @@ async function checkSubscriptionBilling() {
         }
         const invoiceNum = invoice.number;
         const jobNumber = `${settings.invPrefix || 'INV'}-${nowD.getFullYear()}-${invoice.seq4}`;
-        const client = clients.find(c => c.id === sub.clientId);
         const subJob = stampJobCurrency({
           id: ON.mintOrderId(jobNumber, crypto.getRandomValues(new Uint8Array(4))),
           jobNumber,
@@ -1454,8 +1453,10 @@ async function checkSubscriptionBilling() {
           // it has one), not the customer's.
         }, sub.currency);
         // Issued here (its number given): the buyer, the kind, and the tax and seller it was issued
-        // with (lib/invoice-document.js stampInvoiceParty, #3120 review).
-        if (window.KhaytInvoiceDocument && KhaytInvoiceDocument.stampInvoiceParty) KhaytInvoiceDocument.stampInvoiceParty(subJob, client || null, settings);
+        // with (lib/order-new.js stampIssued, #3120 review): the buyer only from a customer FOUND, so a
+        // plan whose customer was deleted or is not synced yet is not stamped an empty buyer for good
+        // (#3251 review); the kind, the tax and the seller either way.
+        ON.stampIssued(subJob, settings, clients);
         printLog.unshift(subJob);
         created++;
       }

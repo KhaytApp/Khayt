@@ -1,0 +1,1 @@
+- A printing machine's time left now says when it finishes: "· Ends 2:04 PM" on the queue card and the dashboard's printer tile, "tomorrow", a weekday or a date when it runs past today, and "~" when the reading is old. It follows the computer's 12/24-hour setting, and shows nothing while the print is paused

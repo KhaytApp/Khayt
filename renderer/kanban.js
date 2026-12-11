@@ -62,12 +62,14 @@ function updateKanbanLiveStatus() {
       const mins = Math.round(s.timeRemaining / 60);
       return mins > 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
     })() : null;
+    // "· Ends 2:04 PM" after the time left, from the same figure (lib/ends-at.js).
+    const ends = etaStr && typeof KhaytEndsAtView !== 'undefined' ? KhaytEndsAtView.endsAtFor(s) : '';
     el.innerHTML = `
       <div class="live-status-bar"><div class="live-progress" style="width:${pct}%"></div></div>
       <span class="live-state-badge ${escapeHtml(stateClass)}">${escapeHtml(s.state || '')}</span>
       <span style="font-size:10px;color:var(--text-muted);">${pct}%</span>
       ${(s.tempNozzle || s.tempBed) ? `<span class="live-temp">${s.tempNozzle ? Math.round(s.tempNozzle) + '°' : '?'}/${s.tempBed ? Math.round(s.tempBed) + '°' : '?'}</span>` : ''}
-      ${etaStr ? `<span class="live-eta">${escapeHtml(t('mach.api_eta'))}: ${escapeHtml(etaStr)}</span>` : ''}`;
+      ${etaStr ? `<span class="live-eta">${escapeHtml(t('mach.api_eta'))}: ${escapeHtml(etaStr)}</span>` : ''}${ends ? ` <span class="live-eta live-ends">· ${escapeHtml(ends)}</span>` : ''}`;
   });
 }
 

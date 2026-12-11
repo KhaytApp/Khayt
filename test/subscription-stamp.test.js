@@ -53,22 +53,52 @@ test('opening the Subscriptions window, and Pause/Resume in it, stamps nothing o
   } finally { dom.teardown(); }
 });
 
-test('a subscription bill is stamped as it is issued: its number, its buyer, the tax and seller', async () => {
+// A day `n` days from today, as the plan's dates are written (local YYYY-MM-DD).
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+test('a two-cycle catch-up bills each cycle once, each stamped as it is issued: its number, buyer, tax and seller', async () => {
   const dom = setupDom();
   try {
     load(dom, {
       settings: Object.assign({}, SA),
       clients: [{ id: 'c1', nameEn: 'Buyer', vat: '311111111111113', cr: '1010' }],
       printLog: [],
-      subscriptions: [{ id: 's1', planName: 'Care', clientId: 'c1', amount: 10, interval: 'monthly', nextRunAt: '2026-12-01', status: 'active' }],
+      // Two monthly cycles crossed while the app was closed: 35 days ago and 5 days ago.
+      subscriptions: [{ id: 's1', planName: 'Care', clientId: 'c1', amount: 10, interval: 'monthly', nextRunAt: day(-35), status: 'active' }],
+      giftCards: [], loyaltyLedger: [],
+    });
+    await globalThis.checkSubscriptionBilling();
+    const bills = globalThis.printLog.filter((o) => o.subscriptionId === 's1');
+    assert.equal(bills.length, 2, 'two cycles, two bills');
+    assert.notEqual(bills[0].invoiceNum, bills[1].invoiceNum, 'each its own number');
+    assert.notEqual(bills[0].recurringCycle, bills[1].recurringCycle);
+    for (const bill of bills) {
+      assert.ok(bill.invoiceNum, 'billed, with a number');
+      assert.deepEqual(bill.invoiceBuyer, { cr: '1010', vat: '311111111111113' });
+      assert.equal(bill.invoiceTax.vatNumber, '300000000000003');
+      assert.equal(bill.invoiceTax.seller.bizEn, 'Test Shop');
+    }
+    assert.ok(globalThis.subscriptions[0].nextRunAt > day(0), 'the schedule moved past today');
+    await globalThis.checkSubscriptionBilling();
+    assert.equal(globalThis.printLog.filter((o) => o.subscriptionId === 's1').length, 2, 'a second check bills nothing again');
+  } finally { dom.teardown(); }
+});
+
+test('a plan whose customer is gone (deleted, or not synced yet) is billed with no buyer stamped, never an empty one', async () => {
+  const dom = setupDom();
+  try {
+    load(dom, {
+      settings: Object.assign({}, SA),
+      clients: [],
+      printLog: [],
+      subscriptions: [{ id: 's1', planName: 'Care', clientId: 'c-gone', amount: 10, interval: 'monthly', nextRunAt: day(-5), status: 'active' }],
       giftCards: [], loyaltyLedger: [],
     });
     await globalThis.checkSubscriptionBilling();
     const bill = globalThis.printLog.find((o) => o.subscriptionId === 's1');
-    assert.ok(bill && bill.invoiceNum, 'billed, with a number');
-    assert.deepEqual(bill.invoiceBuyer, { cr: '1010', vat: '311111111111113' });
-    assert.equal(bill.invoiceTax.vatNumber, '300000000000003');
-    assert.equal(bill.invoiceTax.seller.bizEn, 'Test Shop');
+    assert.ok(bill && bill.invoiceNum);
+    assert.equal(bill.invoiceBuyer, undefined, 'the buyer is read from the record once it is there');
+    assert.equal(bill.invoiceTax.vatNumber, '300000000000003', 'the tax and seller all the same');
   } finally { dom.teardown(); }
 });
 
@@ -78,5 +108,5 @@ test('the window has no stamp call left; the billing path keeps its own', () => 
   assert.ok(modal.length > 100);
   assert.ok(!/stampIssuedInvoice|stampInvoiceParty/.test(modal), 'the Subscriptions window stamps no invoice');
   const billing = src.slice(src.indexOf('async function checkSubscriptionBilling('), src.indexOf('function openSubscriptionsModal('));
-  assert.match(billing, /stampInvoiceParty\(subJob,/);
+  assert.match(billing, /ON\.stampIssued\(subJob, settings, clients\);/);
 });

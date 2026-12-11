@@ -1,0 +1,1326 @@
+{
+ "about": "A first invoice number drops an early issue stamp and stamps fresh; a numbered job, or one issued before the number fields existed, keeps its own (lib/order-new.js stampNewlyIssued, wasIssued, takeIssueStamp, keepIssuedFromDisk; #3251 and #3255 reviews). Regenerate with scripts/write-issue-stamp-vectors.js.",
+ "fields": [
+  "invoiceBuyer",
+  "invoiceTax",
+  "invoiceType",
+  "invoiceTaxHeld"
+ ],
+ "vectors": [
+  {
+   "name": "early stamp on an accepted quote: its first number drops it and stamps the buyer, rate and seller of now",
+   "op": "ensure",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "early stamp, the customer not in the book: no buyer at all (never an empty one), the tax and kind of now",
+   "op": "ensure",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": null,
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "early kind, ZATCA off by the time it is numbered: no kind",
+   "op": "ensure",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": false,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": null,
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "an early hold (settings were lost) with the settings back: stamped, the hold gone",
+   "op": "ensure",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceTaxHeld": true
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "already numbered: nothing given, its stamp as issued",
+   "op": "ensure",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceNum": "INV-2026-0003",
+    "invoiceNumber": "INV-2026-0003",
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0003",
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": true
+   }
+  },
+  {
+   "name": "still a quote: no number owed, nothing touched",
+   "op": "ensure",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "quote",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": null,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "Renumber gives an accepted quote its first number: the early stamp dropped, stamped now",
+   "op": "renumber",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "Renumber on a numbered job: a new number, the stamp it was issued with kept",
+   "op": "renumber",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceNum": "INV-2026-0003",
+    "invoiceNumber": "INV-2026-0003",
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": true
+   }
+  },
+  {
+   "name": "legacy invoice (its id is its number) with a credit note: Renumber keeps the tax its credit note says",
+   "op": "renumber",
+   "job": {
+    "id": "INV-2024-0012",
+    "status": "completed",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 10
+     }
+    ]
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": true
+   }
+  },
+  {
+   "name": "legacy accepted quote invoiced under its quote id, with a credit note: its first number keeps its stamp",
+   "op": "ensure",
+   "job": {
+    "id": "QUO-2024-0003",
+    "status": "completed",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 10
+     }
+    ],
+    "quoteAcceptedAt": "2024-03-01"
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": true
+   }
+  },
+  {
+   "name": "a storefront (Salla/Zid) order, pending with no number, a stray stamp: Renumber stamps it fresh",
+   "op": "renumber",
+   "job": {
+    "id": "SALLA-9001",
+    "status": "pending",
+    "source": "salla",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "a quote whose prefix is the invoice prefix, a stray stamp: its first number stamps it fresh",
+   "op": "ensure",
+   "job": {
+    "id": "INV-2026-0040",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "clients": [
+    {
+     "id": "c1",
+     "nameEn": "Buyer",
+     "vat": "311111111111113",
+     "cr": "1010"
+    }
+   ],
+   "settings": {
+    "enableVat": true,
+    "vatRate": 5,
+    "vat": "300000000000003",
+    "bizEn": "New Name",
+    "addrEn": "Riyadh",
+    "currency": "SAR",
+    "enableZatca": true,
+    "invNumYear": 2026,
+    "invNumNext": 1,
+    "quotePrefix": "INV",
+    "invPrefix": "INV"
+   },
+   "year": 2026,
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "a stale window copy (early stamp, no number) over the book's numbered job: the number and the book's stamp, whole",
+   "op": "disk",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "disk": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c-gone",
+    "price": 100,
+    "invoiceNum": "INV-2026-0001",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "expect": {
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": null,
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "a copy that has its own number is left as it is",
+   "op": "disk",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceNum": "INV-2026-0009",
+    "invoiceNumber": "INV-2026-0009",
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "disk": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceNum": "INV-2026-0001",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceBuyer": {
+     "cr": "1010",
+     "vat": "311111111111113"
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "expect": {
+    "invoiceNumber": "INV-2026-0009",
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": true
+   }
+  },
+  {
+   "name": "the window takes main's Renumber answer, the customer not found: the early empty buyer and kind go",
+   "op": "take",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "fields": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c-gone",
+    "price": 100,
+    "invoiceNum": "INV-2026-0001",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "renumberedFrom": "QUO-2026-0007"
+   },
+   "expect": {
+    "invoiceNumber": null,
+    "invoiceBuyer": null,
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": null,
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  },
+  {
+   "name": "the window takes main's answer: main's stamp whole, a field main has not dropped",
+   "op": "take",
+   "job": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "Old Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "fields": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
+    "clientId": "c1",
+    "price": 100,
+    "invoiceNum": "INV-2026-0001",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    }
+   },
+   "expect": {
+    "invoiceNumber": null,
+    "invoiceBuyer": null,
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 5,
+       "compound": false
+      }
+     ],
+     "vatNumber": "300000000000003",
+     "seller": {
+      "bizEn": "New Name",
+      "addrEn": "Riyadh"
+     }
+    },
+    "invoiceType": "simplified",
+    "invoiceTaxHeld": null,
+    "issued": false
+   }
+  }
+ ]
+}

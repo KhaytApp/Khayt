@@ -548,7 +548,7 @@ test('POST /api/connectors/price: off by the switch or the grant; an allow-list 
   assert.equal((await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: 'price' })).ok, true);
   const priced = ConnectorPrice.priceSlice(facts, { settings: store.settings, inventory: store.inventory, printers: store.printers, overheadPerHour: store.overheadPerHour });
   const price = await ask();
-  assert.deepEqual(Object.keys(price).sort(), ['basis', 'currency', 'prices', 'qty', 'rounded', 'tax', 'total', 'unit', ...(priced.round ? ['round'] : [])].sort());
+  assert.deepEqual(Object.keys(price).sort(), ['basis', 'currency', 'prices', 'qty', 'rounded', 'tax', 'total', 'unit', 'unitExact', ...(priced.round ? ['round'] : [])].sort());
   assert.equal(price.total, priced.total);
   assert.equal(price.cost, undefined, 'a price device never sees the cost');
   assert.deepEqual((await signed(dev, 'GET', '/api/connectors/self')).json.scopes, ['slices:send', 'queue:read', 'price:read']);

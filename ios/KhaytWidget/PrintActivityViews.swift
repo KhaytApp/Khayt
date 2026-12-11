@@ -285,15 +285,20 @@ struct WesternDigits: ViewModifier {
     }
 }
 
-/// When it ends, as a clock time — only while that is still ahead.
+/// When it ends, as a clock time — only while that is still ahead. The Mac's
+/// finish clock (#3260): "Ends 2:04 PM", "Ends tomorrow 1:10 AM", in the
+/// phone's 12/24-hour setting. No "~" here: a card goes stale only once its
+/// estimated finish has passed, and then this says nothing.
 struct PrintEnds: View {
     let state: PrintActivityAttributes.ContentState
     var bundle: Bundle = .main
 
     var body: some View {
         if state.phase == .printing, let end = state.endsAt, end > Date() {
-            Text("Ends \(Text(end, style: .time))", bundle: bundle)
-                .modifier(WesternDigits())
+            Text(verbatim: EndsAtWords.say(
+                at: end, day: EndsAtWords.day(at: end, now: Date()), approx: false,
+                locale: Locale(identifier: bundle.preferredLocalizations.first ?? "en"),
+                words: { bundle.localizedString(forKey: $0, value: nil, table: nil) }))
         }
     }
 }

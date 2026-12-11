@@ -4076,6 +4076,8 @@
   "mach.api_ok": "Bağlandı",
   "mach.api_fail": "Bağlantı başarısız",
   "mach.api_eta": "Tahmini bitiş",
+  "mach.ends_at": "Bitiş {when}",
+  "mach.ends_tomorrow": "yarın {time}",
   "mach.api_live": "Canlı yazıcı bağlantısı",
   "resin.wash": "IPA Yıkama",
   "resin.wash_duration": "Yıkama süresi (dk)",
