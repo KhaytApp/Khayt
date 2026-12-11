@@ -800,13 +800,19 @@
    }
   },
   {
-   "name": "legacy job that never began as a quote, no credit note: Renumber keeps its stamp",
+   "name": "a storefront (Salla/Zid) order, pending with no number, a stray stamp: Renumber stamps it fresh",
    "op": "renumber",
    "job": {
-    "id": "JOB-77",
-    "status": "completed",
+    "id": "SALLA-9001",
+    "status": "pending",
+    "source": "salla",
     "clientId": "c1",
     "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
     "invoiceTax": {
      "name": "VAT",
      "mode": "inclusive",
@@ -860,29 +866,35 @@
       {
        "id": "vat",
        "label": "VAT",
-       "percent": 15,
+       "percent": 5,
        "compound": false
       }
      ],
      "vatNumber": "300000000000003",
      "seller": {
-      "bizEn": "Old Name",
+      "bizEn": "New Name",
       "addrEn": "Riyadh"
      }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
-    "issued": true
+    "issued": false
    }
   },
   {
-   "name": "an accepted quote whose job number is already an invoice number: issued, its stamp kept",
+   "name": "a quote whose prefix is the invoice prefix, a stray stamp: its first number stamps it fresh",
    "op": "ensure",
    "job": {
-    "id": "QUO-2024-0004",
-    "status": "completed",
+    "id": "INV-2026-0040",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-10",
     "clientId": "c1",
     "price": 100,
+    "invoiceBuyer": {
+     "cr": "",
+     "vat": ""
+    },
+    "invoiceType": "simplified",
     "invoiceTax": {
      "name": "VAT",
      "mode": "inclusive",
@@ -900,9 +912,7 @@
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
      }
-    },
-    "jobNumber": "INV-2024-0013",
-    "quoteAcceptedAt": "2024-03-02"
+    }
    },
    "clients": [
     {
@@ -921,7 +931,9 @@
     "currency": "SAR",
     "enableZatca": true,
     "invNumYear": 2026,
-    "invNumNext": 1
+    "invNumNext": 1,
+    "quotePrefix": "INV",
+    "invPrefix": "INV"
    },
    "year": 2026,
    "expect": {
@@ -938,19 +950,19 @@
       {
        "id": "vat",
        "label": "VAT",
-       "percent": 15,
+       "percent": 5,
        "compound": false
       }
      ],
      "vatNumber": "300000000000003",
      "seller": {
-      "bizEn": "Old Name",
+      "bizEn": "New Name",
       "addrEn": "Riyadh"
      }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
-    "issued": true
+    "issued": false
    }
   },
   {

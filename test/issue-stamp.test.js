@@ -135,6 +135,24 @@ test('an invoice issued before the number fields (Fable\'s INV-2024-0012) keeps 
   assert.deepEqual(lq.invoiceTax, TAX_THEN);
 });
 
+test('only a credit note proves an unnumbered job was issued: a stray stamp on a storefront order or a same-prefix quote is dropped, and a split stamps their parts fresh (#3255 re-review)', () => {
+  // A Salla/Zid order (lib/storefront-webhook.js: pending, no number) with a stray stamp.
+  const web = early({ id: 'SALLA-9001', status: 'pending', source: 'salla', clientId: 'c1', price: 100 });
+  assert.equal(N.wasIssued(web, NOW), false, 'never issued: the split (renderer/order-flows.js) copies nothing from it');
+  N.renumber(web, Object.assign({}, NOW), [], YEAR, [BUYER]);
+  fresh(web, 'the storefront order renumbered');
+  // A quote whose prefix is the invoice prefix, moved on by the LAN's PATCH.
+  const same = Object.assign({}, NOW, { quotePrefix: 'INV', invPrefix: 'INV' });
+  const book = { settings: same, clients: [BUYER],
+    printLog: [early({ id: 'INV-2026-0040', status: 'quote', clientId: 'c1', project: 'Lamp', price: 500, paidAmount: 0, date: '2026-12-01' })] };
+  assert.equal(N.wasIssued(book.printLog[0], same), false);
+  const out = LR.orderPatch(book, 'INV-2026-0040', { status: 'pending' }, { nowMs: Date.now(), viaToken: false });
+  fresh(out.store.printLog[0], 'the same-prefix quote PATCHed');
+  // The one that WAS issued: a credit note on it, its stamp kept, and a split copies it.
+  assert.equal(N.wasIssued(legacyJob(), NOW), true);
+  assert.equal(N.wasIssued(legacyJob({ creditNotes: [] }), NOW), false, 'an empty list is no credit note');
+});
+
 test('the window\'s Renumber through main, the customer not found: main\'s answer replaces the early buyer and kind (MED 3)', () => {
   const s = Object.assign({}, NOW, { enableZatca: false });
   const job = early({ id: 'QUO-2026-0007', status: 'pending', quoteAcceptedAt: '2026-12-10', clientId: 'c-gone' });
