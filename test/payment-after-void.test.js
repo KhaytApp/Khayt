@@ -159,7 +159,7 @@ test('cash flow: a recorded refund is money out in its own month', () => {
 test('the desktop screens (Figma 220:151): job page line and actions, Orders flag and filter, Owing report', () => {
   const r = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const jp = r('renderer/job-page.js');
-  assert.match(jp, /data-jp="pav-refund">\$\{escapeHtml\(t\('jp\.pav_refund'\)\)\}/);
+  assert.match(jp, /data-jp="pav-refund">\$\{t\('jp\.pav_refund'\)\}/);
   assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ openReinvoiceAfterVoid\(openId\); return; \}/);
   assert.match(jp, /global\.duplicateOrder\(id\);/, 'New invoice: a fresh job from the same customer and parts');
   // recordRefund hands a voided or credited job to recordRefundAfterVoid (paidAfterVoid, as before).

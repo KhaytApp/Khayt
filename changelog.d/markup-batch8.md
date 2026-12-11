@@ -1,0 +1,1 @@
+- The job page and its cards (photos, files, the time-lapse) are built with the `html` tag (no visible change); the pay-link line, profitability, customer updates and a connected app's fields are still built by their own screens and kept as markup until those move to the tag.

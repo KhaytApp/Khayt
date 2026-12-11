@@ -17,6 +17,10 @@
 (function (global) {
   'use strict';
 
+  // The html`` tag escapes every value (lib/html-tag.js loads first in both windows; required under Node).
+  // rawHtml marks the two pieces other screens build and escape themselves, until they move to the tag:
+  // the pay-link line (renderer/quote-pay-link.js) and profitability (renderer/expenses.js).
+  const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
   const NS = () => global.KhaytOrderNextStep;
   const ED = () => global.KhaytOrderEdit;
   let openId = null;
@@ -46,16 +50,16 @@
 
   function partsHtml(o) {
     const parts = Array.isArray(o.parts) ? o.parts : [];
-    if (!parts.length) return `<p class="jp-empty">${escapeHtml(t('jp.no_parts'))}</p>`;
+    if (!parts.length) return html`<p class="jp-empty">${t('jp.no_parts')}</p>`;
     return parts.map((p) => {
       const qty = Math.max(1, +p.qty || 1);
       const what = [`×${qty}`, [p.material, p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       const g = +p.printWeight || +p.weight || 0;
       const h = +p.printTime || 0;
       const size = [g ? `${Math.round(g)} g` : '', h ? `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m` : ''].filter(Boolean).join(' · ');
-      return `<div class="jp-part"><div><div class="jp-part-name">${escapeHtml(p.name || '—')}</div>
-        <div class="jp-sub">${escapeHtml(what)}</div></div><div class="jp-num">${escapeHtml(size)}</div></div>`;
-    }).join('');
+      return html`<div class="jp-part"><div><div class="jp-part-name">${p.name || '—'}</div>
+        <div class="jp-sub">${what}</div></div><div class="jp-num">${size}</div></div>`;
+    });
   }
 
   /**
@@ -117,7 +121,7 @@
     const cost = KhaytOrderMoney.jobCost(o) / fx;
     const once = KhaytOrderMoney.jobFixedCost(o, { components: false, overhead: false });
     const margin = ED() && ED().marginOf ? ED().marginOf(o) : null;
-    const row = (label, value, cls) => `<div class="jp-row ${cls || ''}"><span>${escapeHtml(label)}</span><span class="jp-num">${escapeHtml(value)}</span></div>`;
+    const row = (label, value, cls) => html`<div class="jp-row ${cls || ''}"><span>${label}</span><span class="jp-num">${value}</span></div>`;
     // Paid after the invoice was voided or credited (lib/order-payment.js; Figma 220:151): said at
     // the top of the card until the refund is recorded.
     const OP = global.KhaytOrderPayment;
@@ -146,19 +150,19 @@
     const again = !reversed && !marked && o.aboveBillAsk && o.aboveBillAsk.repeated === true;
     const ask = !reversed && !marked && o.aboveBillAsk && +o.aboveBillAsk.amount > 0 && (owedBack > 0 || again) ? o.aboveBillAsk : null;
     const askAmount = ask ? money(o, again ? +ask.amount : Math.min(+ask.amount, owedBack)) : '';
-    const planHtml = planHeld ? `<div class="jp-ask" role="status"><span>${escapeHtml(t('jp.above_plan_held', { amount: money(o, +o.aboveBillAsk.amount) }))}</span></div>` : '';
-    const askHtml = planHtml || (ask ? `<div class="jp-ask" role="status"><span>${escapeHtml(t(again ? 'jp.above_ask_again' : 'jp.above_ask', { amount: askAmount, date: day(ask.at) || '' }))}</span>
-        ${mayEditInvoicing() ? `<div class="jp-actions"><button type="button" class="btn primary small" data-jp="above-refund">${escapeHtml(t('jp.above_refund', { amount: askAmount }))}</button>
-        <button type="button" class="btn small" data-jp="above-keep">${escapeHtml(t('jp.above_keep'))}</button></div>` : ''}</div>` : '');
-    const pavCard = (owedBack > 0 || excess > 0) && lines.length ? `<div class="jp-pav" role="alert">
-        ${lines.map((l) => `<b>${escapeHtml(l)}</b>`).join('')}
-        ${owedBack > 0 ? `<span>${escapeHtml(t(reversed ? 'jp.pav_sub' : 'jp.overpaid_sub'))}</span>` : ''}
-        ${excess > 0 ? `<span class="jp-pav-excess">${escapeHtml(t('pav.carry_excess', { amount: money(o, excess) }))}</span>` : ''}
+    const planHtml = planHeld ? html`<div class="jp-ask" role="status"><span>${t('jp.above_plan_held', { amount: money(o, +o.aboveBillAsk.amount) })}</span></div>` : '';
+    const askHtml = planHtml || (ask ? html`<div class="jp-ask" role="status"><span>${t(again ? 'jp.above_ask_again' : 'jp.above_ask', { amount: askAmount, date: day(ask.at) || '' })}</span>
+        ${mayEditInvoicing() ? html`<div class="jp-actions"><button type="button" class="btn primary small" data-jp="above-refund">${t('jp.above_refund', { amount: askAmount })}</button>
+        <button type="button" class="btn small" data-jp="above-keep">${t('jp.above_keep')}</button></div>` : ''}</div>` : '');
+    const pavCard = (owedBack > 0 || excess > 0) && lines.length ? html`<div class="jp-pav" role="alert">
+        ${lines.map((l) => html`<b>${l}</b>`)}
+        ${owedBack > 0 ? html`<span>${t(reversed ? 'jp.pav_sub' : 'jp.overpaid_sub')}</span>` : ''}
+        ${excess > 0 ? html`<span class="jp-pav-excess">${t('pav.carry_excess', { amount: money(o, excess) })}</span>` : ''}
         <div class="jp-actions">
-          ${owedBack > 0 ? `<button type="button" class="btn small" data-jp="pav-refund">${escapeHtml(t('jp.pav_refund'))}</button>
-          <button type="button" class="btn small" data-jp="pav-carry">${escapeHtml(t('pav.carry_btn'))}</button>
-          ${reversed ? `<button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}` : ''}
-          ${excess > 0 ? `<button type="button" class="btn small" data-jp="pav-fix">${escapeHtml(t('pav.carry_fix'))}</button>` : ''}</div>
+          ${owedBack > 0 ? html`<button type="button" class="btn small" data-jp="pav-refund">${t('jp.pav_refund')}</button>
+          <button type="button" class="btn small" data-jp="pav-carry">${t('pav.carry_btn')}</button>
+          ${reversed ? html`<button type="button" class="btn small" data-jp="pav-reinvoice">${t('jp.pav_new_invoice')}</button>` : ''}` : ''}
+          ${excess > 0 ? html`<button type="button" class="btn small" data-jp="pav-fix">${t('pav.carry_fix')}</button>` : ''}</div>
       </div>` : '';
     const pav = askHtml || pavCard;
     // On the job money was carried ONTO: what COUNTS (lib/order-payment.js effectiveCarry), with its
@@ -167,32 +171,32 @@
     const counts = cf && OP && OP.effectiveCarry ? OP.effectiveCarry(o, book, { settings: global.settings, clients: global.clients }) : 0;
     const problem = cf && OP && OP.carryProblemOf ? OP.carryProblemOf(o, book, { settings: global.settings, clients: global.clients }) : null;
     const fromJob = cf ? book.find((x) => x && x.id === cf.jobId) : null;
-    const carryRow = cf ? `<div class="jp-row is-muted"><span>${escapeHtml(t('pav.carried_from', { ref: fromJob ? jobRef(fromJob) : String(cf.jobId || '') }))}</span>
-        <span class="jp-num">${escapeHtml(money(o, counts))} <button type="button" class="btn ghost small" data-jp="pav-uncarry">${escapeHtml(t('pav.carry_remove'))}</button></span></div>`
-      + (problem ? `<p class="jp-note jp-pav-excess">${escapeHtml(t('pav.carry_cant_' + problem.reason, { amount: money(o, +cf.amount || 0), counts: money(o, problem.counts || 0) }))}</p>` : '') : '';
+    const carryRow = cf ? html`<div class="jp-row is-muted"><span>${t('pav.carried_from', { ref: fromJob ? jobRef(fromJob) : String(cf.jobId || '') })}</span>
+        <span class="jp-num">${money(o, counts)} <button type="button" class="btn ghost small" data-jp="pav-uncarry">${t('pav.carry_remove')}</button></span></div>${
+      problem ? html`<p class="jp-note jp-pav-excess">${t('pav.carry_cant_' + problem.reason, { amount: money(o, +cf.amount || 0), counts: money(o, problem.counts || 0) })}</p>` : ''}` : '';
     // Online payments left UNRECORDED for a currency mismatch (lib/portal-owner.js), each with its
     // "Dismiss: I'll handle it in Moyasar" (Figma 223:151, frame B's variant). Said until recorded or dismissed.
     const PO = global.KhaytPortalOwner;
     const mm = PO && PO.unresolvedMismatches ? PO.unresolvedMismatches(o) : [];
-    const mismatch = mm.map((m, i) => `<div class="jp-pav" role="alert">
-        <b>${escapeHtml(t('jp.mismatch_line', { amount: String(m.amount), paid: m.paidIn, job: m.currency || '?' }))}</b>
-        <div class="jp-actions"><button type="button" class="btn small" data-jp="mm-dismiss" data-i="${i}">${escapeHtml(t('jp.mismatch_dismiss'))}</button></div>
-      </div>`).join('');
+    const mismatch = mm.map((m, i) => html`<div class="jp-pav" role="alert">
+        <b>${t('jp.mismatch_line', { amount: String(m.amount), paid: m.paidIn, job: m.currency || '?' })}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="mm-dismiss" data-i="${i}">${t('jp.mismatch_dismiss')}</button></div>
+      </div>`);
     // Tabby/Tamara payments confirmed on a job that was already paid in full: NO money moved, so each
     // stays here until the shop applies it to the job or says it was the same payment (#3141,
     // lib/bnpl-confirm.js unappliedLinks).
     const BC = global.KhaytBnplConfirm;
-    const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => `<div class="jp-pav" role="alert">
-        <b>${escapeHtml(t('bnpl.unapplied_line', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', amount: money(o, +l.amount || 0) }))}</b>
-        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.apply'))}</button>
-          <button type="button" class="btn small" data-jp="bnpl-same" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.same_payment'))}</button></div>
-      </div>`).join('');
+    const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
+        <b>${t('bnpl.unapplied_line', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', amount: money(o, +l.amount || 0) })}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>
+          <button type="button" class="btn small" data-jp="bnpl-same" data-link="${String(l.id)}">${t('bnpl.same_payment')}</button></div>
+      </div>`);
     // THE CREDIT NOTES ISSUED ON THIS JOB (#3174, Figma 259:351; the Mac's InvoiceBlock): its number,
     // its day, −amount, and Print again / Send, the note AS ISSUED. A carried note (a split's share)
     // has no number until its first print or send, which gives it one.
     const R = global.KhaytInvoiceReversal;
     const notes = (Array.isArray(o.creditNotes) ? o.creditNotes : []).filter((n) => n && n.id != null);
-    const cnRows = !notes.length || !R ? '' : `<div class="jp-cn-list">${notes.map((n, i) => {
+    const cnRows = !notes.length || !R ? '' : html`<div class="jp-cn-list">${notes.map((n, i) => {
       const carried = n.carried === true && !(typeof n.number === 'string' && n.number);
       const own = carried ? '' : R.creditNoteNumber(o, n);
       // A note from before notes were numbered prints its job's number, so #n tells several apart.
@@ -200,24 +204,24 @@
       const label = carried ? t('jp.cn_carried') : (unnumbered && notes.length > 1 ? `${own} #${i + 1}` : own);
       const line = [label, carried ? '' : day(n.issuedAt || n.date) || '', '\u2212 ' + money(o, +n.amount || 0), carried ? t('jp.cn_no_number') : '']
         .filter(Boolean).join(' · ');
-      return `<div class="jp-cn-row"><span class="jp-cn-line">${escapeHtml(line)}</span>
-        <span class="jp-cn-acts"><button type="button" class="btn ghost small" data-jp="cn-print" data-note="${escapeHtml(String(n.id))}">${escapeHtml(t('jp.cn_print_again'))}</button>
-        <button type="button" class="btn ghost small" data-jp="cn-send" data-note="${escapeHtml(String(n.id))}">${escapeHtml(t('jp.cn_send'))}</button></span></div>`;
-    }).join('')}</div>`;
-    return mismatch + bnplHeld + pav + row(t('jp.price'), money(o, +o.price || 0))
-      + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
-      + carryRow
-      + row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : ''))
-      + (owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : '')
-      + (quote ? `<p class="jp-note">${escapeHtml(t('jp.quote_money_note'))}</p>` : '')
+      return html`<div class="jp-cn-row"><span class="jp-cn-line">${line}</span>
+        <span class="jp-cn-acts"><button type="button" class="btn ghost small" data-jp="cn-print" data-note="${String(n.id)}">${t('jp.cn_print_again')}</button>
+        <button type="button" class="btn ghost small" data-jp="cn-send" data-note="${String(n.id)}">${t('jp.cn_send')}</button></span></div>`;
+    })}</div>`;
+    return html`${[mismatch, bnplHeld, pav, row(t('jp.price'), money(o, +o.price || 0)),
+      row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted'),
+      carryRow,
+      row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : '')),
+      owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : '',
+      quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
       // The cloud refused this job's portal page five times running: the customer may be seeing old
       // figures (lib/portal-refresh.js republishFailed). Publishing again from the portal sheet clears it.
-      + (o.portalRepublishGaveUp === true ? `<p class="jp-note jp-pav-excess">${escapeHtml(t('jp.portal_not_updated'))}</p>` : '')
-      + row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted')
+      o.portalRepublishGaveUp === true ? html`<p class="jp-note jp-pav-excess">${t('jp.portal_not_updated')}</p>` : '',
+      row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted'),
       // A product's labour and packaging, charged once at the order level.
-      + (once > 0 ? row(t('jp.labour_once'), money(o, once / fx), 'is-muted') : '')
-      + row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted')
-      + cnRows;
+      once > 0 ? row(t('jp.labour_once'), money(o, once / fx), 'is-muted') : '',
+      row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted'),
+      cnRows]}`;
   }
 
   const PR = () => global.KhaytPaymentReminder;
@@ -248,10 +252,10 @@
     const g = R.milestoneGap(o);
     const off = new Map(g.rows.map((r) => [r.id, r]));
     const rp = g.stale ? lastRepricing(o) : null;
-    const banner = g.stale ? `<div class="jp-banner is-warn" role="status">
-        <strong>${escapeHtml(t('jp.ms.banner'))}</strong>
-        <span>${escapeHtml(rp ? t('jp.ms.repriced', { date: day(rp.at), from: money(o, rp.from), to: money(o, rp.to) })
-          : t('jp.ms.price_now', { price: money(o, g.price) }))} ${escapeHtml(t('jp.ms.sent_stays'))}</span>
+    const banner = g.stale ? html`<div class="jp-banner is-warn" role="status">
+        <strong>${t('jp.ms.banner')}</strong>
+        <span>${rp ? t('jp.ms.repriced', { date: day(rp.at), from: money(o, rp.from), to: money(o, rp.to) })
+          : t('jp.ms.price_now', { price: money(o, g.price) })} ${t('jp.ms.sent_stays')}</span>
       </div>` : '';
     const lines = rows.map((m) => {
       const r = off.get(String(m.id));
@@ -263,19 +267,19 @@
       if (r && r.issued && r.diff > 0) sub = t('jp.ms.short', { share: money(o, r.expected), amount: money(o, r.diff) });
       else if (r && r.issued && r.diff < 0) sub = t('jp.ms.over', { amount: money(o, -r.diff) });
       else if (r && !r.issued) sub = t('jp.ms.can_follow');
-      return `<div class="jp-row"><span>${escapeHtml(String(m.label || '') + pct)} · ${escapeHtml(state)}</span>
-          <span class="jp-num">${escapeHtml(value)}</span></div>${sub ? `<p class="jp-note">${escapeHtml(sub)}</p>` : ''}`;
-    }).join('');
+      return html`<div class="jp-row"><span>${String(m.label || '') + pct} · ${state}</span>
+          <span class="jp-num">${value}</span></div>${sub ? html`<p class="jp-note">${sub}</p>` : ''}`;
+    });
     const sum = rows.reduce((a, m) => a + (+m.amount || 0), 0);
-    const total = g.stale ? `<div class="jp-row is-strong is-warn"><span>${escapeHtml(t('jp.ms.adds_up'))}</span>
-        <span class="jp-num">${escapeHtml(t('jp.ms.of', { sum: money(o, sum), price: money(o, g.price) }))}</span></div>` : '';
+    const total = g.stale ? html`<div class="jp-row is-strong is-warn"><span>${t('jp.ms.adds_up')}</span>
+        <span class="jp-num">${t('jp.ms.of', { sum: money(o, sum), price: money(o, g.price) })}</span></div>` : '';
     const sendBtns = g.rows.filter((r) => r.issued && r.diff > 0).map((r) =>
-      `<button type="button" class="btn primary" data-jp="ms-diff" data-ms="${escapeHtml(r.id)}">${escapeHtml(t('jp.ms.send_diff', { amount: money(o, r.diff) }))}</button>`).join('');
+      html`<button type="button" class="btn primary" data-jp="ms-diff" data-ms="${r.id}">${t('jp.ms.send_diff', { amount: money(o, r.diff) })}</button>`);
     const unsent = g.rows.filter((r) => !r.issued).length;
     const refreshBtn = Math.abs(g.unissuedDiff) >= 0.01
-      ? `<button type="button" class="btn" data-jp="ms-refresh">${escapeHtml(t(unsent > 1 ? 'jp.ms.update_many' : 'jp.ms.update_one'))}</button>` : '';
-    return `<section class="card jp-card jp-milestones"><h3 class="jp-card-head">${escapeHtml(t('jp.milestones'))} · ${rows.length}</h3>
-        ${banner}${lines}${total}${refreshBtn || sendBtns ? `<div class="jp-actions">${refreshBtn}${sendBtns}</div>` : ''}</section>`;
+      ? html`<button type="button" class="btn" data-jp="ms-refresh">${t(unsent > 1 ? 'jp.ms.update_many' : 'jp.ms.update_one')}</button>` : '';
+    return html`<section class="card jp-card jp-milestones"><h3 class="jp-card-head">${t('jp.milestones')} · ${rows.length}</h3>
+        ${banner}${lines}${total}${refreshBtn || sendBtns.length ? html`<div class="jp-actions">${refreshBtn}${sendBtns}</div>` : ''}</section>`;
   }
 
   function activityHtml(o) {
@@ -288,22 +292,22 @@
     if (o.printingStartedAt) items.push({ at: o.printingStartedAt, text: t('jp.actual_start'), k: 'printingStartedAt' });
     if (o.completedAt) items.push({ at: o.completedAt, text: t('jp.actual_done'), k: 'completedAt' });
     items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    if (!items.length) return `<p class="jp-empty">${escapeHtml(t('jp.no_activity'))}</p>`;
+    if (!items.length) return html`<p class="jp-empty">${t('jp.no_activity')}</p>`;
     const when = (iso) => { const d = new Date(iso); return isNaN(d) ? day(iso) : d.toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }); };
     return items.slice(0, 20).map((i) => {
       if (i.k && editingTime === i.k) {
-        return `<div class="jp-event is-editing"><div>${escapeHtml(i.text)}</div>
-          <div class="jp-time-edit"><input type="datetime-local" data-jp-time="${i.k}" value="${escapeHtml(isoToLocalInput(o[i.k]))}" aria-label="${escapeHtml(i.text)}">
-          <button type="button" class="btn small primary" data-jp="time-save">${escapeHtml(t('common.save'))}</button>
-          <button type="button" class="btn small ghost" data-jp="time-cancel">${escapeHtml(t('common.cancel'))}</button></div></div>`;
+        return html`<div class="jp-event is-editing"><div>${i.text}</div>
+          <div class="jp-time-edit"><input type="datetime-local" data-jp-time="${i.k}" value="${isoToLocalInput(o[i.k])}" aria-label="${i.text}">
+          <button type="button" class="btn small primary" data-jp="time-save">${t('common.save')}</button>
+          <button type="button" class="btn small ghost" data-jp="time-cancel">${t('common.cancel')}</button></div></div>`;
       }
-      return `<div class="jp-event"><div>${escapeHtml(i.text)}</div><div class="jp-sub">${escapeHtml(i.k ? when(i.at) : day(i.at))}${i.k ? ` · <button type="button" class="linkish" data-jp="time-edit" data-k="${i.k}">✎ ${escapeHtml(t('jp.edit_time'))}</button>` : ''}</div></div>`;
-    }).join('');
+      return html`<div class="jp-event"><div>${i.text}</div><div class="jp-sub">${i.k ? when(i.at) : day(i.at)}${i.k ? html` · <button type="button" class="linkish" data-jp="time-edit" data-k="${i.k}">✎ ${t('jp.edit_time')}</button>` : ''}</div></div>`;
+    });
   }
 
   const stepBtn = (s, primary) => {
-    const blocked = s.blocked ? ` disabled aria-describedby="jpBlocked"` : '';
-    return `<button type="button" class="btn ${primary ? 'primary' : ''}" data-jp-step="${escapeHtml(s.code)}"${blocked}>${escapeHtml(t('jp.step.' + s.code))}</button>`;
+    const blocked = s.blocked ? html` disabled aria-describedby="jpBlocked"` : '';
+    return html`<button type="button" class="btn ${primary ? 'primary' : ''}" data-jp-step="${s.code}"${blocked}>${t('jp.step.' + s.code)}</button>`;
   };
 
   /** Who is working the job (row 17): the active operators, and a past one still named. */
@@ -312,10 +316,10 @@
     if (!ops.length && !o.operatorId) return '';
     const live = ops.filter((op) => op && op.active !== false);
     const cur = o.operatorId && !live.some((op) => op.id === o.operatorId) ? ops.find((op) => op.id === o.operatorId) : null;
-    const opts = [`<option value="">${escapeHtml(t('jp.no_operator'))}</option>`]
-      .concat(live.map((op) => `<option value="${escapeHtml(op.id)}"${op.id === o.operatorId ? ' selected' : ''}>${escapeHtml(op.name || op.id)}</option>`))
-      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [`<option value="${escapeHtml(o.operatorId)}" selected>${escapeHtml((cur && cur.name) || o.operatorId)}</option>`] : []);
-    return `<label class="jp-op">${escapeHtml(t('jp.operator'))} <select data-jp-op>${opts.join('')}</select></label>`;
+    const opts = [html`<option value="">${t('jp.no_operator')}</option>`]
+      .concat(live.map((op) => html`<option value="${op.id}"${op.id === o.operatorId ? ' selected' : ''}>${op.name || op.id}</option>`))
+      .concat(o.operatorId && !live.some((op) => op.id === o.operatorId) ? [html`<option value="${o.operatorId}" selected>${(cur && cur.name) || o.operatorId}</option>`] : []);
+    return html`<label class="jp-op">${t('jp.operator')} <select data-jp-op>${opts}</select></label>`;
   }
 
   /** Save one detail through the shared rule; say why when it refuses. */
@@ -333,43 +337,43 @@
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
     const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', o.material || ''].filter(Boolean).join(' · ');
     const blocked = [steps.primary, ...(steps.secondary || [])].find((s) => s && s.blocked);
-    const track = (steps.track || []).map((tk) => `<li class="jp-track-step is-${escapeHtml(tk.state)}"><span class="jp-dot"></span>
-        <span class="jp-track-name">${escapeHtml(stageWord(tk.stage))}</span><span class="jp-sub">${escapeHtml(day(tk.at))}</span></li>`).join('');
-    return `<div class="jp-top">
-        <button type="button" class="btn ghost small" data-jp="back">‹ ${escapeHtml(t('jp.back'))}</button>
+    const track = (steps.track || []).map((tk) => html`<li class="jp-track-step is-${tk.state}"><span class="jp-dot"></span>
+        <span class="jp-track-name">${stageWord(tk.stage)}</span><span class="jp-sub">${day(tk.at)}</span></li>`);
+    return html`<div class="jp-top">
+        <button type="button" class="btn ghost small" data-jp="back">‹ ${t('jp.back')}</button>
       </div>
       <header class="jp-head">
         <div class="jp-head-text">
-          <div class="jp-eyebrow">${escapeHtml(t('jp.eyebrow', { ref }))}</div>
-          <h2 class="jp-title">${escapeHtml(o.project || ref)}
-            <span class="badge ${escapeHtml(steps.pill.stage === 'paid' ? 'pay-paid' : steps.pill.stage)}">${escapeHtml(stageWord(steps.pill.stage))}</span>
-            ${steps.late ? `<span class="badge overdue">${escapeHtml(t('jp.late'))}</span>` : ''}</h2>
-          <div class="jp-sub">${escapeHtml(sub)} · ${operatorHtml(o)}</div>
+          <div class="jp-eyebrow">${t('jp.eyebrow', { ref })}</div>
+          <h2 class="jp-title">${o.project || ref}
+            <span class="badge ${steps.pill.stage === 'paid' ? 'pay-paid' : steps.pill.stage}">${stageWord(steps.pill.stage)}</span>
+            ${steps.late ? html`<span class="badge overdue">${t('jp.late')}</span>` : ''}</h2>
+          <div class="jp-sub">${sub} · ${operatorHtml(o)}</div>
         </div>
-        <div class="jp-steps" role="group" aria-label="${escapeHtml(t('jp.next_steps'))}">
-          ${(steps.secondary || []).map((s) => stepBtn(s, false)).join('')}
-          <button type="button" class="btn" data-jp="edit">${escapeHtml(t('jp.edit'))}</button>
-          <details class="jp-more"><summary class="btn">${escapeHtml(t('jp.more'))}</summary>
+        <div class="jp-steps" role="group" aria-label="${t('jp.next_steps')}">
+          ${(steps.secondary || []).map((s) => stepBtn(s, false))}
+          <button type="button" class="btn" data-jp="edit">${t('jp.edit')}</button>
+          <details class="jp-more"><summary class="btn">${t('jp.more')}</summary>
             <div class="jp-menu" role="menu">
-              <button type="button" role="menuitem" data-jp="status-save">${escapeHtml(t('jp.status_save'))}</button>
-              <button type="button" role="menuitem" data-jp="status-open">${escapeHtml(t('jp.status_open'))}</button>
+              <button type="button" role="menuitem" data-jp="status-save">${t('jp.status_save')}</button>
+              <button type="button" role="menuitem" data-jp="status-open">${t('jp.status_open')}</button>
               ${global.KhaytPrintedOutside && global.KhaytPrintedOutside.mayOffer(o, typeof machines !== 'undefined' ? machines : []) && typeof global.openPrintedOutside === 'function'
-                ? `<button type="button" role="menuitem" data-jp="outside">${escapeHtml(t('pout.menu'))}</button>` : ''}
+                ? html`<button type="button" role="menuitem" data-jp="outside">${t('pout.menu')}</button>` : ''}
             </div></details>
           ${steps.primary ? stepBtn(steps.primary, true) : ''}
         </div>
       </header>
-      ${blocked ? `<p class="jp-blocked" id="jpBlocked">${escapeHtml(t('jp.blocked.' + blocked.blocked.code))}</p>` : ''}
-      ${track ? `<ol class="card jp-track">${track}</ol>` : ''}
+      ${blocked ? html`<p class="jp-blocked" id="jpBlocked">${t('jp.blocked.' + blocked.blocked.code)}</p>` : ''}
+      ${track.length ? html`<ol class="card jp-track">${track}</ol>` : ''}
       <div class="jp-grid">
-        <section class="card jp-card"><h3 class="jp-card-head">${escapeHtml(t('jp.parts'))} · ${(o.parts || []).length}</h3>${partsHtml(o)}</section>
-        <section class="card jp-card"><h3 class="jp-card-head">${escapeHtml(t('jp.money'))}</h3>${moneyHtml(o, steps)}
-          ${typeof global.payLinkLineHtml === 'function' ? global.payLinkLineHtml(o) : ''}
-          ${typeof global.openPaymentPlanDialog === 'function' && !o.voidedAt ? `<div class="jp-actions" data-simple-pro="paymentPlans"><button type="button" class="btn" data-jp="plan">${escapeHtml(t('jp.plan'))}${(o.instalments || []).length ? ` · ${(o.instalments || []).length}` : ''}</button></div>` : ''}
-          ${typeof global.buildProfitabilityHtml === 'function' ? `<div class="jp-profit" data-simple-pro>${global.buildProfitabilityHtml(o)}</div>` : ''}</section>
+        <section class="card jp-card"><h3 class="jp-card-head">${t('jp.parts')} · ${(o.parts || []).length}</h3>${partsHtml(o)}</section>
+        <section class="card jp-card"><h3 class="jp-card-head">${t('jp.money')}</h3>${moneyHtml(o, steps)}
+          ${/* vouched: built and escaped by renderer/quote-pay-link.js payLinkLineHtml */ typeof global.payLinkLineHtml === 'function' ? rawHtml(global.payLinkLineHtml(o)) : ''}
+          ${typeof global.openPaymentPlanDialog === 'function' && !o.voidedAt ? html`<div class="jp-actions" data-simple-pro="paymentPlans"><button type="button" class="btn" data-jp="plan">${t('jp.plan')}${(o.instalments || []).length ? html` · ${(o.instalments || []).length}` : ''}</button></div>` : ''}
+          ${typeof global.buildProfitabilityHtml === 'function' ? html`<div class="jp-profit" data-simple-pro>${/* vouched: built and escaped by renderer/expenses.js buildProfitabilityHtml */ rawHtml(global.buildProfitabilityHtml(o))}</div>` : ''}</section>
       </div>
       ${milestonesHtml(o)}
-      <section class="card jp-card"><h3 class="jp-card-head">${escapeHtml(t('jp.activity'))}</h3>${activityHtml(o)}</section>
+      <section class="card jp-card"><h3 class="jp-card-head">${t('jp.activity')}</h3>${activityHtml(o)}</section>
       ${global.KhaytJobPageCards ? global.KhaytJobPageCards.html(o) : ''}`;
   }
 
@@ -390,7 +394,7 @@
     const o = byId(openId);
     const el = host();
     if (!o || !NS()) { closeJobPage(); return; }
-    el.innerHTML = pageHtml(o);
+    el.innerHTML = html`${pageHtml(o)}`;
     // Photos, files, comments, updates, connected apps (renderer/job-page-cards.js).
     if (global.KhaytJobPageCards) global.KhaytJobPageCards.after(el, o);
   }
