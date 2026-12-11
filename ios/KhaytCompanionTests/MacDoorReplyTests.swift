@@ -493,8 +493,24 @@ final class MacDoorReplyTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 1, "still to go")
     }
 
+    /// LOW-2's other side: the same refusal, SIGNED by a Mac that signs its
+    /// deltas answers, is the Mac's, and still hands the edits to the owner.
+    func testASignedRoleRefusalFromASigningMacStillHandsTheEditsOver() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        await api.refreshMacCan()
+        XCTAssertTrue(api.macSignsDeltas)
+        XCTAssertNotNil(RoleMac.signKey, "the Mac signs this answer")
+        RoleMac.answers["POST /api/store/deltas"] = (403, #"{"error":"This phone's role cannot do that.","reason":"role-scope","required":"book:write"}"#)
+        RoleMac.answers["POST \(KhaytAPIClient.importRequestPath)"] = (202, #"{"status":"waiting"}"#)
+        try waste("W-1")
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(try ImportHold.read(book).count, 1, "handed to the owner, held for their word")
+        XCTAssertEqual(api.pendingCount, 0, "held, not pending")
+    }
+
     /// LOW-3: a reply MAC that is there but wrong is forged even from a Mac
-    /// that never said it signs: a 200 marks nothing, a 409 takes nothing back.
+    /// that never said it signs: a 200 marks nothing delivered.
     func testAWrongReplyMacIsRefusedEvenWithTheFlagOff() async throws {
         let api = owner(keyed: true)
         signingMac(false)
@@ -508,6 +524,21 @@ final class MacDoorReplyTests: XCTestCase {
         }
         XCTAssertEqual(api.pendingCount, 1, "nothing marked delivered")
 
+        // The same Mac, signing right: delivered as before.
+        RoleMac.wrongMac = []
+        let delivered = try await api.sendPendingChanges()
+        XCTAssertEqual(delivered, 1)
+    }
+
+    /// LOW-3, on its own: a 409 under a wrong reply MAC, flag off, takes
+    /// nothing back and pulls nothing.
+    func testAWrongReplyMacOnAStaleAnswerTakesNothingBack() async throws {
+        let api = owner(keyed: true)
+        signingMac(false)
+        await api.refreshMacCan()
+        XCTAssertFalse(api.macSignsDeltas)
+        RoleMac.wrongMac = ["POST /api/store/deltas"]
+        try waste("W-1")
         let before = try book.read()
         RoleMac.answers["POST /api/store/deltas"] = (409, #"{"error":"stale","stale":[{"collection":"wasteLog","id":"W-1","rev":9}]}"#)
         do { _ = try await api.sendPendingChanges(); XCTFail("a wrong MAC is not the Mac's") } catch {
@@ -515,12 +546,7 @@ final class MacDoorReplyTests: XCTestCase {
         }
         XCTAssertFalse(RoleMac.asked.contains("GET /api/store"), "nothing pulled")
         XCTAssertEqual(try book.read(), before, "nothing taken back")
-
-        // The same Mac, signing right: delivered as before.
-        RoleMac.wrongMac = []
-        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)
-        let delivered = try await api.sendPendingChanges()
-        XCTAssertEqual(delivered, 1)
+        XCTAssertEqual(api.pendingCount, 1, "still to go")
     }
 
     func testAnOversizeLedgerRowIsFoundBeforeItIsSent() {
