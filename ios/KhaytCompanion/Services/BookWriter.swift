@@ -1365,14 +1365,22 @@ struct BookWriter {
         if case .object(let st)? = store["settings"] { settings = st }
         var clients: [JSONValue] = []
         if case .array(let c)? = store["clients"] { clients = c }
-        // Answered already (another device, or a second tap): nothing to do.
-        guard case .object(let ask)? = before["aboveBillAsk"] else { return }
+        // Answered already (another device, or a second tap): a Keep has
+        // nothing left to do. A Refund recorded nothing, so it is not said as
+        // saved (#3275 re-check LOW): the sheet says it changed.
+        guard case .object(let ask)? = before["aboveBillAsk"] else {
+            if answer == "refund" { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
+            return
+        }
         if ask["key"] != .string(shown.key) { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
         let done = try await engine.answerAboveBill(order: order, answer: answer, orders: rows, settings: settings,
                                                     clients: clients, today: Self.localDay(now), method: method)
         if !done.ok {
             let code = done.refused ?? "not_kept"
-            if code == "no_question" { return }
+            if code == "no_question" {
+                if answer == "refund" { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
+                return
+            }
             throw Refusal.paymentRefused(code, L10n.tr(Self.aboveRefusalKey(code, answer: answer)))
         }
         // What the rule acted on is what was shown, to the thousandth.

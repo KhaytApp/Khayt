@@ -167,6 +167,19 @@ final class AboveBillAnswerTests: XCTestCase {
         XCTAssertNil(try stored()["aboveBillAsk"])
     }
 
+    /// Another device answered Keep first (#3275 re-check LOW): a Refund save
+    /// from the sheet still open here recorded nothing, so it is refused
+    /// `changed`, never closed as saved. A Keep stays a quiet success.
+    func testARefundAfterTheQuestionWentIsChanged() async throws {
+        try await write(job())
+        try await answer("keep", shown: (key, 150))   // the other device's answer
+        let before = try stored()
+        await refused("changed") { try await self.answer("refund", shown: (self.key, 150)) }
+        XCTAssertEqual(try stored(), before, "nothing recorded")
+        try await answer("keep", shown: (key, 150))
+        XCTAssertEqual(try stored(), before)
+    }
+
     /// Another question than the one shown (its key): nothing written.
     func testAnotherQuestionIsChanged() async throws {
         try await write(job())
