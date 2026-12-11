@@ -53,6 +53,10 @@ const hubAPI = {
   // The menu bar's commands (main.js sendMenuCommand): 'open-settings', 'check-updates'.
   onMenuCommand:        (cb) => { ipcRenderer.on('hub:menu-command', (_e, cmd) => { try { cb(String(cmd || '')); } catch { /* noop */ } }); },
   onBedreadyLinked:     (cb) => { ipcRenderer.on('bedready-linked', () => { try { cb(); } catch { /* noop */ } }); },
+  // A USB printer's port (item 103): main sends the ports Web Serial found with a nonce; the window's
+  // sheet answers that nonce with the picked portId, or '' for Cancel (lib/main/serial-permission.js).
+  onSerialChoose:       (cb) => { ipcRenderer.on('serial:choose', (_e, ports, nonce) => { try { cb(Array.isArray(ports) ? ports : [], String(nonce || '')); } catch { /* noop */ } }); },
+  serialChosen:         (nonce, portId) => ipcRenderer.send('serial:chosen', String(nonce || ''), String(portId || '')),
   // MakerRun catalogue (Bed Ready only; main registers these only in that flavor). Browse the public
   // catalogue, download a design into a print-file record, publish a record as a new listing. The
   // renderer names records and filenames, never paths — main resolves them inside the vault.
