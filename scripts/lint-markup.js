@@ -137,6 +137,44 @@ function lintFile(file) {
   return out;
 }
 
+/**
+ * ARIA STATES IN html`` (#3266 review): the tag writes a bare `false` as nothing, so
+ * html`<button aria-checked="${on}">` reads aria-checked="" when it is off, and a screen reader
+ * hears neither state. Inside an html`` template, a slot that IS the value of an ARIA state
+ * attribute must be a string the author can see: String(…), a ternary, a string literal or a
+ * template. Not part of the baseline: any one of these fails (test/markup-lint.test.js).
+ */
+const ARIA_STATES = ['checked', 'pressed', 'expanded', 'selected', 'hidden', 'disabled', 'current', 'busy',
+  'invalid', 'modal', 'multiselectable', 'readonly', 'required', 'grabbed', 'atomic', 'multiline'];
+const ARIA_SLOT = new RegExp(`\\saria-(?:${ARIA_STATES.join('|')})=["']?$`);
+function stringValued(node) {
+  if (node.type === 'Literal') return typeof node.value === 'string';
+  if (node.type === 'TemplateLiteral' || node.type === 'ConditionalExpression') return true;
+  if (node.type === 'TaggedTemplateExpression') return true;
+  return node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'String';
+}
+function ariaStates(file) {
+  const src = fs.readFileSync(file, 'utf8');
+  let ast;
+  try { ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script', locations: true, allowHashBang: true }); } catch (e) {
+    ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+  }
+  const rel = path.relative(ROOT, file);
+  const out = [];
+  walk.simple(ast, {
+    TaggedTemplateExpression(n) {
+      if (n.tag.type !== 'Identifier' || n.tag.name !== 'html') return;
+      n.quasi.expressions.forEach((e, i) => {
+        const before = n.quasi.quasis[i].value.raw;
+        if (ARIA_SLOT.test(before) && !stringValued(e)) {
+          out.push({ file: rel, line: e.loc.start.line, sink: 'aria-state', what: before.match(/aria-[\w-]+/g).pop() + '="${' + src.slice(e.start, Math.min(e.end, e.start + 60)) + '}"' });
+        }
+      });
+    },
+  });
+  return out;
+}
+
 /** Every .js under renderer/ (themes, Bed Ready), but not the locale data files. */
 function rendererFiles(dir) {
   const out = [];
@@ -155,6 +193,9 @@ function files(args) {
 
 function run(args) {
   return files(args || []).flatMap(lintFile);
+}
+function runAria(args) {
+  return files(args || []).flatMap(ariaStates);
 }
 
 /** Findings counted per file (the baseline's shape). */
@@ -178,7 +219,11 @@ if (require.main === module) {
     const raw = findings.filter((f) => f.sink === 'rawHtml').length;
     console.log(`markup lint: ${findings.length - raw} open value(s) in markup, ${raw} rawHtml use(s) (warn: use html\`…\` or escape)`);
   }
+  // ARIA states in html`` fail in every mode: there is no baseline to hold them at.
+  const aria = runAria(args);
+  for (const f of aria) console.log(`${f.file}:${f.line}  aria-state  ${f.what.replace(/\s+/g, ' ')}  (write String(…) or a ternary: html\`\` writes false as nothing)`);
+  if (aria.length) process.exitCode = 1;
   if (args.includes('--strict') && findings.length) process.exit(1);
 }
 
-module.exports = { lintFile, run, safe, perFile, BASELINE };
+module.exports = { lintFile, run, safe, perFile, BASELINE, ariaStates, runAria, ARIA_STATES };
