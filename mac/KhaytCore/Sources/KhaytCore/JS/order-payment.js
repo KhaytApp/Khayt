@@ -854,6 +854,10 @@
     // job paid 1150 on 1000 + 15% would read as 150 paid above its bill.
     if (!settingsAreTheShops(c.settings)) return 0;
     const unit = Math.pow(10, minorDigitsOf(order, c));
+    // A plan's mark the job is no longer above its bill for (its rows and paid corrected since) is dropped,
+    // so it cannot hold a later question (#3246 review LOW 1).
+    const held = order.aboveBillAsk;
+    if (held && typeof held === 'object' && held.planHeld && !(aboveBillNow(order, c) >= 0.5 / unit)) delete order.aboveBillAsk;
     const at = (n) => (Math.round(numberOf(n) * unit + 1e-9) / unit).toFixed(Math.max(0, Math.round(Math.log10(unit))));
     const key = 'synced:' + at(order.price) + ':' + at(order.paidAmount);
     const kept = keepAboveBill(order, Object.assign({}, c, { logKey: true }), key, 'price_cut');
@@ -896,13 +900,16 @@
   function keepRepeatedAsk(order, ctx) {
     const c = ctx || {};
     const ask = order && order.aboveBillAsk;
-    if (!ask || typeof ask !== 'object' || ask.repeated !== true || ask.planHeld) return { kept: 0 };
+    // A repeated question, or the plan's (planHeld): the plan's is looked at again every time, so a floor
+    // that no longer blocks (the rows corrected since) never holds the question (#3246 review LOW 1).
+    if (!ask || typeof ask !== 'object' || (ask.repeated !== true && !ask.planHeld)) return { kept: 0 };
     const unit = Math.pow(10, minorDigitsOf(order, c));
     const day = correctionDay(c);
     const taken = new Set(overpaidReceipts(order).map((x) => x && String(x.key)));
-    const first = String(ask.key) + ':again:' + day;
-    let key = first;
-    for (let n = 2; taken.has(key); n++) key = first + ':' + n;
+    // The plan's own question was never kept: its key first. A repeated one, or that key kept: the again keys.
+    const again = String(ask.key) + ':again:' + day;
+    let key = ask.repeated !== true && !taken.has(String(ask.key)) ? String(ask.key) : again;
+    for (let n = 2; taken.has(key); n++) key = again + ':' + n;
     const kept = keepAboveBill(order, Object.assign({}, c, { logKey: true }), key, 'price_cut');
     if (kept > 0) {
       order.aboveBillAsk = { key, amount: kept, at: day };
@@ -928,6 +935,9 @@
     const ask = order && order.aboveBillAsk;
     if (!ask || typeof ask !== 'object') return { ok: false, refused: 'no_question' };
     if (answer !== 'keep' && answer !== 'refund') return { ok: false, refused: 'bad_answer' };
+    // Voided or credited since it was asked: the money is the reversal's to settle (paid after void), so the
+    // question is cleared (#3246 review).
+    if (order.voidedAt || order.creditedAt) { delete order.aboveBillAsk; return { ok: true }; }
     // A repeated question first keeps what is above the bill now (keepRepeatedAsk); a plan's floor
     // holding it makes it a planHeld question, answered as one below.
     const again = keepRepeatedAsk(order, c);

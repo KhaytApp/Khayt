@@ -1,0 +1,1 @@
+- Mac: voiding an invoice, or crediting it in full, now puts what a gift card paid back on that card, as the desktop does since #3211. If a card is gone, the Mac says how much could not go back.

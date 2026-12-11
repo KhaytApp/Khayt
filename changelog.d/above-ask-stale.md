@@ -1,0 +1,2 @@
+- Price cut from another device: once a payment plan's instalments and the payment are corrected, an old "the plan records more" note no longer blocks a later question about the same cut. Refund and Keep work again.
+- A Keep on that question that can't be done now says why, instead of doing nothing. A question on a job voided since is cleared, because the void's own card handles that money.

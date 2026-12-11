@@ -655,7 +655,11 @@
         openRefundAfterVoid(openId, +j.aboveBillAsk.amount, (x) => { delete x.aboveBillAsk; });
         return;
       }
-      if (OP && OP.answerAboveBill) OP.answerAboveBill(j, 'keep', ctx);
+      const out = OP && OP.answerAboveBill ? OP.answerAboveBill(j, 'keep', ctx) : null;
+      // Refused (#3246 review LOW 2): the question stays, and the shop is told why.
+      if (out && out.refused && typeof global.toast === 'function') {
+        global.toast(t(out.refused === 'plan_recorded' ? 'pay.plan_recorded' : 'jp.above_not_kept'), 'error', 8000);
+      }
       if (typeof global.saveAll === 'function') global.saveAll();
       render();
       return;

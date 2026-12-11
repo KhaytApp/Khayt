@@ -4675,6 +4675,7 @@
  "mac.cloud_own_server_note": "独自の Khayt Cloud を運用しているショップのみ。cloud.khaytapp.com を使うにはオフのままにしてください。",
  "mac.pay_job_changed": "このジョブの支払いが別のデバイスで変更されました。金額は現在保持されている額を示しています。確認してもう一度保存してください。",
  "mac.cam_open_live": "クリックして大きく表示",
+ "mac.undo_gift_moved": "元に戻していません：この後、ギフトカードが使われたか、返金されました。今元に戻すと、カードの金額が二重に計上されます。",
  "mac.ids_skipped": "別のデバイスからの {n} 件のレコードをスキップしました。ID を安全に使用できません。",
  "mac.cloud_not_official": "{host} は Khayt Cloud ではありません。メールアドレスとパスワードはそこへ送信されます。",
  "mac.cdel_data_head": "ショップのデータ",

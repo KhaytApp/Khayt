@@ -43,6 +43,9 @@ const refundedAgain = (refunded) => Object.assign(job(), { overpaid: {
   receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }],
   refunds: [{ at: '2026-12-02', amount: refunded == null ? 150 : refunded, method: 'cash' }] } });
 
+// A repeated question a payment plan holds: one recorded row of 1150 on a bill of 1000.
+const heldByPlan = () => Object.assign(refundedAgain(), { instalmentBase: 0, instalments: [{ id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] });
+
 function journalOf(o, book, settings) {
   const profile = Tax.profileForOrder ? Tax.profileForOrder(o, settings) : Tax.profileFromSettings(settings);
   return J.journalRowsFor(o, { orders: book, settings, clients: [], currency: M.orderCurrency(o, { settings, clients: [] }),
@@ -181,6 +184,22 @@ const CASES = [
     book: [Object.assign(refundedAgain(), { instalmentBase: 0, instalments: [
       { id: 'r1', amount: 500, dueDate: '2026-10-05', paid: true, recorded: true }, { id: 'r2', amount: 500, dueDate: '2026-11-05' }] })],
     steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }], expect: { paid: 1000, receipts: 2, owedBack: 150, askAmount: null } },
+  // #3246 review LOW 1: a plan's mark that no longer blocks never holds a later question.
+  { name: 'plan_mark_dropped_once_corrected', heldAbove: true, about: 'held by a plan of 1150 (Refund refused plan_recorded); the plan\'s row and paid are corrected to 1000 on another device and the record arrives: the stale mark is dropped; the same conflict then arrives at 1150 again: asked again (repeated) and Refund keeps and refunds the 150',
+    book: [heldByPlan()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' },
+      { step: 'arrive', change: { paidAmount: 1000, instalments: [{ id: 'r1', amount: 1000, dueDate: '2026-10-05', paid: true, recorded: true }] } },
+      { step: 'arrive', change: { paidAmount: 1150 } }, { step: 'answer', answer: 'refund' }],
+    expect: { paid: 1000, receipts: 2, refunded: 300, owedBack: 0, askAmount: null } },
+  { name: 'plan_mark_rechecked_on_answer', heldAbove: true, about: 'the same, but the corrected row arrives together with paid 1150 again (the mark is still there): answering looks at the floor again (1000, no longer blocking), so Keep keeps the 150 as owed back',
+    book: [heldByPlan()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' },
+      { step: 'arrive', change: { paidAmount: 1150, instalments: [{ id: 'r1', amount: 1000, dueDate: '2026-10-05', paid: true, recorded: true }] } },
+      { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 2, owedBack: 150, askAmount: null } },
+  // A job voided since the question was asked: the money is the void's to settle (paid after void), so
+  // answering clears the question and keeps nothing (#3246 review).
+  { name: 'voided_since_asked', untouched: true, about: 'a repeated question asked, then the record arrives voided (another device voided the invoice): Keep clears the question, nothing kept, paid stays 1150 for the void\'s own card',
+    book: [refundedAgain()], steps: [{ step: 'settle' }, { step: 'arrive', change: { voidedAt: '2026-12-09T09:00:00.000Z' } }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1150, receipts: 1, askAmount: null } },
   { name: 'repeated_plan_floor_holds', heldAbove: true, about: 'a repeated question on a job whose plan has recorded 1150: nothing can be kept again, so the question becomes the plan\'s (planHeld) and Refund is refused plan_recorded',
     book: [Object.assign(refundedAgain(), { instalmentBase: 0, instalments: [
       { id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] })],
