@@ -184,6 +184,7 @@ struct OrderDetailPage: View {
                 // 3 · Stage track · 4 · Parts.
                 OrderDetailContent(order: order, facts: facts,
                                    live: order.status == "printing" ? printers.reading(for: order.machineId) : nil,
+                                   liveIsEstimate: !printers.isLive,
                                    trackCurrent: rule.flatMap(JobSteps.trackCurrent),
                                    isUpdating: isUpdating, machines: machines,
                                    printingOnOffered: !stoppedPrinting,
@@ -1060,6 +1061,9 @@ struct OrderDetailContent: View {
     var facts: OrderFacts? = nil
     /// The printer's live reading, while this job is printing on it.
     var live: MachineLiveStatus? = nil
+    /// That reading is not live (the relayed word is over two minutes old):
+    /// its finish clock is an estimate, drawn with "~".
+    var liveIsEstimate = false
     /// The stage the track rings, from the shared rule (a held job where it
     /// was held); the job's status when the rule has not answered.
     var trackCurrent: OrderStatus? = nil
@@ -1145,14 +1149,16 @@ struct OrderDetailContent: View {
         .accessibilityValue(progressLine(live, progress))
     }
 
-    /// "On Bambu X1C · 28% · 2 h 8 m left · done at 14:20", or no estimate yet.
+    /// "On Bambu X1C · 28% · 2 h 8 m left · Ends 2:20 PM", or no estimate yet.
+    /// The finish clock is the Mac's (#3260): "tomorrow", a weekday, "~" for
+    /// a reading that is not live.
     private func progressLine(_ live: MachineLiveStatus, _ progress: Int) -> String {
         var parts: [String] = []
         if let machine = order.machine { parts.append(L10n.format("job.parts.on_machine", machine)) }
         parts.append("\(progress)%")
-        if let eta = live.etaLocalized, let done = live.finishesAt() {
-            parts.append(L10n.format("machines.left_until", eta,
-                done.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
+        if let eta = live.etaLocalized {
+            parts.append(L10n.format("machines.time_left", eta))
+            if let ends = EndsAtWords.line(live, estimate: liveIsEstimate) { parts.append(ends) }
         } else {
             parts.append(L10n.tr("order.detail.no_estimate"))
         }

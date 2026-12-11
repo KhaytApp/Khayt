@@ -569,7 +569,6 @@
 /* Live printer tracking */
 "machines.live" = "实时";
 "machines.live.ago" = "%d 秒前";
-"machines.left_until" = "剩余 %1$@ · %2$@ 完成";
 "order.detail.print_progress" = "打印进度";
 "order.detail.no_estimate" = "暂无预估——设备尚未上报。";
 "machines.not_published" = "Mac 尚未将其打印机发布到 Khayt Cloud。";
@@ -1594,7 +1593,6 @@
 "floor.today.next.none" = "没有等待中的。";
 "floor.today.no_money.operator" = "此屏幕不显示金额：操作员手机不接收价格。";
 "floor.today.no_money.viewer" = "此屏幕不显示金额：查看者手机不接收价格。";
-"floor.today.done_at" = "%@ 完成";
 "floor.today.due" = "截止 %@";
 "floor.job.banner.operator" = "操作员：你可以推进这个订单并添加备注或照片。价格和客户留在 Mac 上。";
 "floor.job.banner.viewer" = "查看者：你可以查看这个订单，但不能更改任何内容。价格和客户留在 Mac 上。";
@@ -2121,3 +2119,8 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ 的摄像头";
 "camera.live.hint" = "放大并实时查看";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "结束于 %@";
+"ends_at.tomorrow" = "明天 %@";
+"machines.time_left" = "剩余 %@";

@@ -156,7 +156,8 @@ struct MachinesView: View {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                             ForEach(rows) { m in
                                 VStack(spacing: 10) {
-                                    MachineCard(live: m, fallbackStatus: statusById[m.id], offline: offline.contains(m.id))
+                                    MachineCard(live: m, fallbackStatus: statusById[m.id], offline: offline.contains(m.id),
+                                                estimate: !printers.isLive)
                                     if !m.problems.isEmpty || !m.waiting.isEmpty {
                                         PrinterNeedsPanel(live: m, clearBed: bedClearer(m))
                                     }
@@ -295,6 +296,9 @@ struct MachineCard: View {
     let live: MachineLiveStatus
     let fallbackStatus: String?
     var offline = false
+    /// The reading is not live (the Mac's relayed word is older than two
+    /// minutes): its finish clock is an estimate, drawn with "~" (EndsAt).
+    var estimate = false
     /// The accessibility text sizes: no icon tile, the state pill under the
     /// name, the time left under the figure and the two temperatures one
     /// under the other ("Bam… Printi/ng", "Noz/zle"; a11y audit, Dec 1).
@@ -441,14 +445,17 @@ struct MachineCard: View {
                             .font(.khayt(15, .semibold, relativeTo: .subheadline))
                             .foregroundStyle(KhaytDesign.ink)
                     }
-                    // What a shop plans by: how long, and what time on the clock.
-                    else if let eta = live.etaLocalized, let done = live.finishesAt() {
-                        Text(L10n.format("machines.left_until", eta,
-                                    done.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
-                            .font(.khaytMono(12, .medium))
-                            .foregroundStyle(KhaytDesign.note)
-                            .multilineTextAlignment(ax ? .leading : .trailing)
-                            .lineLimit(ax ? nil : 2)
+                    // What a shop plans by: how long, and what time on the clock
+                    // (the Mac's finish clock, #3260): "Ends" on a line of its
+                    // own, as the Mac's card draws it (Figma 416:3).
+                    else if let eta = live.etaLocalized {
+                        VStack(alignment: ax ? .leading : .trailing, spacing: 2) {
+                            Text(L10n.format("machines.time_left", eta))
+                            if let ends = EndsAtWords.line(live, estimate: estimate) { Text(ends) }
+                        }
+                        .font(.khaytMono(12, .medium))
+                        .foregroundStyle(KhaytDesign.note)
+                        .multilineTextAlignment(ax ? .leading : .trailing)
                     }
                 }
                 .padding(.top, 12)

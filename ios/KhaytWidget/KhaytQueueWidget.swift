@@ -77,7 +77,7 @@ struct KhaytQueueWidgetView: View {
                     Spacer(minLength: 0)
                     Group {
                         if let top = s.prints?.first {
-                            printRow(top, compact: true)
+                            printRow(top, compact: true, stale: stale(s))
                         } else {
                             HStack(spacing: 12) {
                                 metric("Queue", s.queued)
@@ -127,7 +127,7 @@ struct KhaytQueueWidgetView: View {
                                 .font(Look.text(12))
                                 .foregroundStyle(Look.note)
                         } else {
-                            ForEach(prints.prefix(2)) { printRow($0, compact: false) }
+                            ForEach(prints.prefix(2)) { printRow($0, compact: false, stale: stale(s)) }
                         }
                     }
                     .opacity(WidgetFreshness.opacity(stale: stale(s)))
@@ -192,7 +192,16 @@ struct KhaytQueueWidgetView: View {
         }
     }
 
-    private func printRow(_ p: WidgetPrint, compact: Bool) -> some View {
+    /// "Ends 2:04 PM" in the widget's language, from the entry's own now.
+    private func endsLine(_ p: WidgetPrint, stale: Bool) -> String? {
+        guard let end = p.endsAt, end > entry.date else { return nil }
+        let bundle = Bundle.main
+        return EndsAtWords.say(at: end, day: EndsAtWords.day(at: end, now: entry.date), approx: stale,
+                               locale: Locale(identifier: bundle.preferredLocalizations.first ?? "en"),
+                               words: { bundle.localizedString(forKey: $0, value: nil, table: nil) })
+    }
+
+    private func printRow(_ p: WidgetPrint, compact: Bool, stale: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text(p.name)
@@ -206,9 +215,20 @@ struct KhaytQueueWidgetView: View {
             }
             threadBar(p.progress)
             if !compact, let eta = p.eta {
-                Text("ETA \(eta)")
-                    .font(Look.text(10, .medium).monospacedDigit())
-                    .foregroundStyle(Look.note)
+                // "ETA 1h 29m · Ends 2:04 PM"; when that does not fit, the
+                // clock gets its own line, as on the Mac's card. "~" when the
+                // snapshot is old: the time left was the app's word back then.
+                let ends = endsLine(p, stale: stale)
+                ViewThatFits(in: .horizontal) {
+                    Text("ETA \(eta)" + (ends.map { " · " + $0 } ?? ""))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("ETA \(eta)")
+                        if let ends { Text(verbatim: ends) }
+                    }
+                }
+                .font(Look.text(10, .medium).monospacedDigit())
+                .foregroundStyle(Look.note)
+                .lineLimit(1)
             }
         }
     }
@@ -298,6 +318,10 @@ struct WidgetPrint: Codable, Identifiable {
     var name: String
     var progress: Int
     var eta: String?
+    /// When the print ends (now + time left, when the app read it): the Mac's
+    /// finish clock (#3260), worked out at drawing time, so "tomorrow" is from
+    /// the widget's own now. Optional: an older snapshot has none.
+    var endsAt: Date? = nil
 }
 
 struct WidgetSnapshot: Codable {
