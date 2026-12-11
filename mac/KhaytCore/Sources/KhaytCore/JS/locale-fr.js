@@ -2668,6 +2668,7 @@
   "jp.above_ask_again": "{amount} est de nouveau payé au-delà de la facture après un changement de prix sur un autre appareil ({date}) ; le même changement a déjà été réglé une fois. Remboursez-le ou conservez-le comme dû au client.",
   "jp.above_refund": "Rembourser {amount}…",
   "jp.above_keep": "Garder comme dû au client",
+  "jp.above_not_kept": "Le montant n’a pas encore pu être conservé comme dû au client ; il reste sur la commande. Réessayez ou corrigez le paiement dans la fiche de paiement.",
   "jp.above_plan_held": "Le plan de paiement de cette commande enregistre {amount} de plus que sa nouvelle facture. Corrigez les échéances du plan pour régulariser.",
   "jp.overpaid_line_many": "{amount} sont arrivés au-delà de la facture en {n} paiements (dernier le {date}).",
   "jp.overpaid_online": "paiement en ligne",

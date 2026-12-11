@@ -198,3 +198,23 @@ test('a second repeat the same day keeps under :2; the plan\'s question stays un
   assert.deepEqual(P.answerAboveBill(held, 'keep', hc), { ok: true });
   assert.equal(held.aboveBillAsk, undefined);
 });
+
+// #3246 review follow-up: a voided job's question is cleared on answer; a refused Keep is told (toast).
+test('a question on a job voided since is cleared; a refused Keep says why', () => {
+  const settings = { currency: 'SAR', shopName: 'S' };
+  const o = Object.assign(job(), { overpaid: {
+    receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }],
+    refunds: [{ at: '2026-12-02', amount: 150, method: 'cash' }] } });
+  const ctx = { settings, clients: [], orders: [o], today: '2026-12-11' };
+  P.settleAboveBill(o, ctx);
+  assert.equal(o.aboveBillAsk.repeated, true);
+  o.voidedAt = '2026-12-11T09:00:00.000Z';
+  assert.deepEqual(P.answerAboveBill(o, 'keep', ctx), { ok: true });
+  assert.equal(o.aboveBillAsk, undefined);
+  assert.equal(o.paidAmount, 1150, 'nothing kept: paid after void is the reversal\'s to settle');
+  const src = read('renderer/job-page.js');
+  assert.match(src, /const out = OP && OP\.answerAboveBill \? OP\.answerAboveBill\(j, 'keep', ctx\) : null;\s*\/\/[^\n]*\n\s*if \(out && out\.refused && typeof global\.toast === 'function'\) \{\s*global\.toast\(t\(out\.refused === 'plan_recorded' \? 'pay\.plan_recorded' : 'jp\.above_not_kept'\), 'error', 8000\);/);
+  for (const f of fs.readdirSync(path.join(root, 'renderer', 'locales')).filter((x) => x.endsWith('.js'))) {
+    assert.match(read('renderer/locales/' + f), /"jp\.above_not_kept": "[^"]+"/, f);
+  }
+});

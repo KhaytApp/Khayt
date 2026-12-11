@@ -2668,6 +2668,7 @@
   "jp.above_ask_again": "在另一台设备上更改价格后，已付款再次超出账单 {amount}（{date}）；同一更改之前已结清过一次。请退款，或作为应退还给客户的款项保留。",
   "jp.above_refund": "退款 {amount}…",
   "jp.above_keep": "保留为应退款项",
+  "jp.above_not_kept": "暂时无法作为应退还给客户的款项保留，因此仍保留在此订单上。请重试，或在付款页面更正付款。",
   "jp.above_plan_held": "此订单的付款计划记录的金额比新账单多 {amount}。请更正计划的分期以结清。",
   "jp.overpaid_line_many": "超出账单分 {n} 笔收到 {amount}（最近一笔 {date}）。",
   "jp.overpaid_online": "线上付款",
