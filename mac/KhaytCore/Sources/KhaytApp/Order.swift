@@ -540,7 +540,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             case .number(let n)? where n.isFinite && n >= 0:
                 taken = n
             case .string(let t)? where t.wholeMatch(of: /\s*\d+(?:\.\d+)?\s*/) != nil:
-                taken = Double(t.trimmingCharacters(in: .whitespacesAndNewlines))
+                taken = JSSemantics.number(.string(t))
             default:
                 break
             }
