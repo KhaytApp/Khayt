@@ -1,4 +1,5 @@
 import XCTest
+import KhaytCore
 @testable import KhaytCompanion
 
 /// The starting-point question for a plan with no `instalmentBase` (#3242): the
