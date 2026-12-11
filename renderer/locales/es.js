@@ -4775,6 +4775,7 @@
   "applyGiftCard": "Aplicar tarjeta de regalo",
   "giftCardAppliedAmount": "Tarjeta de regalo aplicada — {amt} descontado",
   "giftCardExpired": "La tarjeta de regalo ha caducado",
+  "gc.restore_unreturned": "No se pudieron devolver {amt} de la tarjeta regalo: la tarjeta ya no existe.",
   "giftCardNoRate": "Este trabajo está en otra moneda sin tipo de cambio. Define primero el tipo.",
   "giftCardInvalid": "Tarjeta de regalo inválida o agotada",
   "giftCardEmpty": "Aún no se han emitido tarjetas de regalo.",

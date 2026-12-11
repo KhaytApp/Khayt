@@ -55,6 +55,16 @@
    * the same rule (Dev Hub, Dec 10).
    * kind: 'record' (payment { method, paidAt }) or 'cover'. Returns the lib's answer.
    */
+  /**
+   * The starting point a plan with none is about to get, shown to the shop before saving: what is paid
+   * less what each paid row holds (rowTaken), as applyPlan sets it, so the figure asked is the one saved
+   * (#3236 review LOW: it read the row amounts, and a row collected short holds less).
+   */
+  function noBaseFigure(order, rows, places) {
+    const paidRows = (rows || []).filter((x) => x && x.paid).reduce((s, x) => s + PP().rowTaken(x), 0);
+    return PP().roundAt(Math.max(0, (+order.paidAmount || 0) - paidRows), places);
+  }
+
   function collectRow(order, rows, rowId, kind, payment, ctx) {
     const PPx = PP();
     if (!draftIsStored(order, rows)) {
@@ -152,8 +162,7 @@
      */
     async function baseReady() {
       if (typeof order.instalmentBase === 'number') return true;
-      const paidRows = rows.filter((x) => x.paid).reduce((s, x) => s + (+x.amount || 0), 0);
-      const base = PP().roundAt(Math.max(0, (+order.paidAmount || 0) - paidRows), places);
+      const base = noBaseFigure(order, rows, places);
       return confirmModal(t('ppd.no_base_q', { amount: fmt(base) }), { okText: t('ppd.no_base_ok') });
     }
 
@@ -264,5 +273,5 @@
 
   global.openPaymentPlanDialog = openPaymentPlanDialog;
   // For the tests: the rule the two buttons run (test/payment-plan-dialog-collect.test.js).
-  global.KhaytPaymentPlanDialog = Object.freeze({ draftIsStored, collectRow });
+  global.KhaytPaymentPlanDialog = Object.freeze({ draftIsStored, collectRow, noBaseFigure });
 })(typeof window !== 'undefined' ? window : globalThis);

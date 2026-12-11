@@ -425,14 +425,21 @@ function monthlyPlan({ owed, today, installments = 3, intervalDays = 30, digits 
  * money outside the plan (allocate), the base and collectionTotals. A row with no `taken` (every row
  * recorded before this, a legacy tick) reads its amount, exactly as before.
  */
+// A stamped `taken` is a finite, non-negative NUMBER, or a plain decimal string an older book may hold.
+// Anything else (' ', [], true, an object, a negative) is no stamp at all, and the row reads its amount
+// (#3236 review LOW: Number(' '), Number([]) and Number(true) all passed as stamps).
+const TAKEN_TEXT = /^\s*\d+(?:\.\d+)?\s*$/;
 function hasTaken(r) {
-  if (!r || r.taken === null || r.taken === undefined || r.taken === '') return false;
-  const t = Number(r.taken);
-  return Number.isFinite(t) && t >= 0;
+  if (!r) return false;
+  const t = r.taken;
+  if (typeof t === 'number') return Number.isFinite(t) && t >= 0;
+  return typeof t === 'string' && TAKEN_TEXT.test(t);
 }
+/** What a paid row holds: its stamp, never more than its own figure (a stamp above it is capped), or its figure. */
 function rowTaken(r) {
   if (!r) return 0;
-  return hasTaken(r) ? Number(r.taken) : (Number(r.amount) || 0);
+  const amount = Number(r.amount) || 0;
+  return hasTaken(r) ? Math.min(Number(r.taken), Math.max(0, amount)) : amount;
 }
 
 function collectionTotals({

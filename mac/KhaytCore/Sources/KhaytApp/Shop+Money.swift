@@ -944,81 +944,119 @@ extension Shop {
             moveProblem = words.callIt("inv.already_voided")
             return false
         }
-        var owed: [KhaytEngine.WebhookDelivery] = []
-        var mail: OrderEmail?
+        var outward = PaymentOutward()
         let wrote = await writeToOneOrder(id, named: words.callIt("pay.modal_title"), as: .person("invoicing", "edit")) { order, engine, root in
-            if Self.invoiceVoided(order) {
-                throw MoveRefused(sentence: self.words.callIt("inv.already_voided"))
-            }
-            let settings = Self.settings(root)
-            let clients = Self.rows(root, "clients")
-            let reaches = (try? await engine.paymentOutbound(
-                order: order, settings: settings, clients: clients)) ?? []
-            // ONLY what this app genuinely cannot carry — the same question a
-            // move asks. It used to refuse on ANY reach, so a shop with a
-            // webhook switched on could move a job and not record the money
-            // for it.
-            let cannotSend = await Self.channelsThisAppCannotSend(
-                reaches, settings: settings, engine: engine)
-            if !cannotSend.isEmpty {
-                throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend))
-            }
-
-            // A payment is not a status change and Khayt writes no log line for
-            // one, so neither does this.
-            let done = try await engine.recordPayment(
-                order: order, amount: amount, method: method,
-                paidAt: Self.localDay(paidAt), today: Self.localDay(), settings: settings,
-                orders: Self.rows(root, "printLog"),
-                // Typed by hand in the Record payment sheet: above what is
-                // owed is refused, never silently kept as overpaid (#3055).
-                refuseOverCap: true, clients: Self.rows(root, "clients"),
-                overpaidWrites: opening != nil, keepExcessAsOwedBack: keepExcess,
-                paymentKey: key, opening: opening)
-            // Refused by the rule: nothing is written, and the shop is told why.
-            try Self.throwIfRefused(done, words: self.words, settings: settings)
-
-            // ── AND WHAT THE PAYMENT OWES OUTWARD ─────────────────────────
-            //
-            // Built HERE, inside the write, for the reason a move builds its
-            // own here: the settings, the subscriptions and the customer's
-            // name are the ones on disk. Built from the order AS RECORDED, so
-            // a consumer is told the balance after the money rather than
-            // before it. Sending is the caller's job.
-            //
-            // Not sending these is why the refusal existed at all — letting
-            // the payment through without them would trade a loud refusal for
-            // a silent non-send, which is the worse of the two.
-            if let asked = done.webhookEffects, !asked.isEmpty {
-                owed = (try? await engine.webhookDeliveries(
-                    order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
-                    shopName: Self.plainString(settings["bizEn"])
-                        ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-                    clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:],
-                                                     in: clients),
-                    currency: Self.shopCurrencyOf(settings),
-                    at: ISO8601DateFormatter().string(from: Date()),
-                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
-            }
-            // ── AND THE RECEIPT EMAIL ─────────────────────────────────────
-            //
-            // The refusal above lets a payment through when the shop's email
-            // provider is one this app can send on — and then this sent only
-            // the webhooks, so a shop with "a payment arrives" switched on was
-            // never refused AND its customer was never written to (Oct 2026).
-            // The rule asks for it as an `email` effect; it is built through
-            // the same module a move's email is, from the order as recorded.
-            mail = await Self.paymentEmail(
-                after: done, settings: settings, clients: clients, engine: engine,
-                statusLabel: self.words.callIt("mac.payment_received_label"))
+            // Typed by hand in the Record payment sheet: above what is owed is
+            // refused, never silently kept as overpaid (#3055) — unless the sheet
+            // asks to keep the rest as owed back (#3097, `keepExcess`).
+            let (done, out) = try await self.paymentInWrite(order: order, amount: amount, method: method,
+                                                            paidAt: Self.localDay(paidAt), refuseOverCap: true,
+                                                            engine: engine, root: root,
+                                                            overpaidWrites: opening != nil, keepExcess: keepExcess,
+                                                            paymentKey: key, opening: opening)
+            outward = out
             return OneOrderEdit(order: done.order)
         }
         // After the write, like a move's: a delivery that went out for a
         // payment the book then refused to keep would be a lie told outward.
         guard wrote else { return false }
+        await afterPayment(id, outward)
+        return true
+    }
+
+    /// What a recorded payment owes outward: the webhooks and the receipt
+    /// email, built inside the write from the order as recorded.
+    struct PaymentOutward {
+        var owed: [KhaytEngine.WebhookDelivery] = []
+        var mail: OrderEmail?
+    }
+
+    /// Record payment's write, shared by every door that records money on a
+    /// job here (the Record payment sheet, a plan's row): the voided refusal,
+    /// what this app cannot carry, the rule (`KhaytEngine.recordPayment`: its
+    /// clamp, its status, its payment log row) and what it owes outward.
+    /// Inside the write; the caller returns `done.order` (or the job as it
+    /// then changes it) and hands the outward part to `afterPayment`.
+    /// `overpaidWrites`/`keepExcess`/`paymentKey`/`opening`: the Record payment sheet's (#3097); a
+    /// plan row passes none of them (its figure is already capped at what is owed).
+    func paymentInWrite(order: JSONValue, amount: Double, method: String, paidAt: String,
+                        refuseOverCap: Bool, engine: KhaytEngine, root: [String: JSONValue],
+                        overpaidWrites: Bool = false, keepExcess: Bool = false,
+                        paymentKey: String? = nil, opening: Double? = nil) async throws -> (PaymentRecorded, PaymentOutward) {
+        var out = PaymentOutward()
+        if Self.invoiceVoided(order) {
+            throw MoveRefused(sentence: self.words.callIt("inv.already_voided"))
+        }
+        let settings = Self.settings(root)
+        let clients = Self.rows(root, "clients")
+        let reaches = (try? await engine.paymentOutbound(
+            order: order, settings: settings, clients: clients)) ?? []
+        // ONLY what this app genuinely cannot carry — the same question a
+        // move asks. It used to refuse on ANY reach, so a shop with a
+        // webhook switched on could move a job and not record the money
+        // for it.
+        let cannotSend = await Self.channelsThisAppCannotSend(
+            reaches, settings: settings, engine: engine)
+        if !cannotSend.isEmpty {
+            throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend))
+        }
+
+        // A payment is not a status change and Khayt writes no log line for
+        // one, so neither does this.
+        let done = try await engine.recordPayment(
+            order: order, amount: amount, method: method,
+            paidAt: paidAt, today: Self.localDay(), settings: settings,
+            orders: Self.rows(root, "printLog"),
+            refuseOverCap: refuseOverCap, clients: Self.rows(root, "clients"),
+            overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,
+            paymentKey: paymentKey, opening: opening)
+        // Refused by the rule: nothing is written, and the shop is told why.
+        try Self.throwIfRefused(done, words: self.words, settings: settings)
+
+        // ── AND WHAT THE PAYMENT OWES OUTWARD ─────────────────────────
+        //
+        // Built HERE, inside the write, for the reason a move builds its
+        // own here: the settings, the subscriptions and the customer's
+        // name are the ones on disk. Built from the order AS RECORDED, so
+        // a consumer is told the balance after the money rather than
+        // before it. Sending is the caller's job.
+        //
+        // Not sending these is why the refusal existed at all — letting
+        // the payment through without them would trade a loud refusal for
+        // a silent non-send, which is the worse of the two.
+        if let asked = done.webhookEffects, !asked.isEmpty {
+            out.owed = (try? await engine.webhookDeliveries(
+                order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
+                shopName: Self.plainString(settings["bizEn"])
+                    ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
+                clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:],
+                                                 in: clients),
+                currency: Self.shopCurrencyOf(settings),
+                at: ISO8601DateFormatter().string(from: Date()),
+                nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+        }
+        // ── AND THE RECEIPT EMAIL ─────────────────────────────────────
+        //
+        // The refusal above lets a payment through when the shop's email
+        // provider is one this app can send on — and then this sent only
+        // the webhooks, so a shop with "a payment arrives" switched on was
+        // never refused AND its customer was never written to (Oct 2026).
+        // The rule asks for it as an `email` effect; it is built through
+        // the same module a move's email is, from the order as recorded.
+        out.mail = await Self.paymentEmail(
+            after: done, settings: settings, clients: clients, engine: engine,
+            statusLabel: self.words.callIt("mac.payment_received_label"))
+        return (done, out)
+    }
+
+    /// After a payment's write: what it owes outward, sent only once the book
+    /// kept it (a delivery for a payment the book then refused would be a lie
+    /// told outward).
+    func afterPayment(_ id: Order.ID, _ outward: PaymentOutward) async {
+        paymentsAnnounced += 1
         Telemetry.feature(.paymentRecorded, in: self)
-        if let mail { await post(mail) }
-        if !owed.isEmpty { await fire(owed) }
+        if let mail = outward.mail { await post(mail) }
+        if !outward.owed.isEmpty { await fire(outward.owed) }
         // An invoice this payment made PAID goes to the accounting system, if
         // the shop switched that on — the desktop's `maybePushAccounting`,
         // fired from the same moment (its payment dialog).
@@ -1028,7 +1066,6 @@ extension Shop {
         // waves it through), and then nothing carried it: the page went on
         // asking for money already paid.
         await republishPortalIfPublished(id)
-        return true
     }
 
     /// The email a recorded payment owes the customer, or nil when it owes
@@ -1875,122 +1912,7 @@ extension Shop {
         }
     }
 
-    // MARK: - Paying over months
-
-    /// Write a plan onto a job: three payments, a month apart, covering what is
-    /// still owed.
-    ///
-    /// Every figure here comes from `lib/payment-plan.js` and
-    /// `lib/order-money.js`. What is OWED — not the price — is the rule's own
-    /// subtraction, gift cards and credit notes included: a plan built on
-    /// price − paidAmount bills a customer for a credit note they were already
-    /// given, and one built on the gross price bills the deposit twice.
-    func makePlan(_ id: Order.ID) async {
-        await writeToOneOrder(id, named: words.callIt("inst.generate"), as: .person("invoicing", "edit")) { order, engine, root in
-            let owed = try await engine.owedRaw(order: order, settings: Self.settings(root),
-                                                orders: Self.rows(root, "printLog"))
-            guard case .object(var record) = order else {
-                throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
-            }
-            guard owed > 0 else {
-                // Two different refusals, because they need two different
-                // answers: a job with no price needs one typing in, and a
-                // settled job needs nothing at all.
-                let price = (Self.plainNumber(record["price"]) ?? 0)
-                throw MoveRefused(sentence: self.words.callIt(
-                    price > 0 ? "inst.nothing_owed" : "inst.need_price"))
-            }
-            let plan = try await engine.monthlyPlan(owed: owed, today: Self.localDay())
-            guard !plan.isEmpty else {
-                throw MoveRefused(sentence: self.words.callIt("inst.nothing_owed"))
-            }
-            let planIds = Self.uids("INS", count: plan.count)
-            record["instalments"] = .array(zip(plan, planIds).map { row, id in
-                .object([
-                    "id": .string(id),
-                    "amount": .number(row.amount),
-                    "dueDate": .string(row.dueDate),
-                    "note": .string(""),
-                    "paid": .bool(false),
-                    "paidAt": .null,
-                ])
-            })
-            // The cash the job holds RIGHT NOW. The plan covers the balance, so
-            // its rows are money on top of this rather than instead of it —
-            // without this figure, collecting the plan in full either erases the
-            // deposit or leaves it owed forever. Written only here, by the
-            // generator, exactly as Khayt writes it.
-            record["instalmentBase"] = .number((Self.plainNumber(record["paidAmount"]) ?? 0))
-            return OneOrderEdit(order: .object(record),
-                                activity: "\(id) → " + self.words.callIt("inst.title"))
-        }
-    }
-
-    /// Collect one payment of a plan — or put it back.
-    ///
-    /// ── UNCOLLECTING DOES NOT TAKE THE MONEY BACK ─────────────────────────
-    ///
-    /// `collectionTotals` never returns less than the job already holds, and
-    /// that is deliberate: `paidAmount` is the authoritative cash figure and can
-    /// have grown since the plan was made — a payment taken at the counter and
-    /// typed straight in. Lowering it here would destroy that cash. So clearing
-    /// a row clears the ROW, and the notice says where the cash figure is
-    /// corrected. An immediate mis-tap is ⌘Z, which puts both back.
-    func collect(_ id: Order.ID, rowId: String, collected: Bool) async {
-        await writeToOneOrder(id, named: words.callIt("inst.mark_paid"), as: .person("invoicing", "edit")) { order, engine, root in
-            guard case .object(var record) = order,
-                  case .array(let rows)? = record["instalments"] else {
-                throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
-            }
-            let today = Self.localDay()
-            var written: [JSONValue] = []
-            var found = false
-            for row in rows {
-                guard case .object(var entry) = row else { written.append(row); continue }
-                if case .string(let rid)? = entry["id"], rid == rowId {
-                    found = true
-                    entry["paid"] = .bool(collected)
-                    // The day it was collected, cleared when it is put back:
-                    // a row reading "not collected" with a collection date on
-                    // it is a row two readers would answer differently.
-                    entry["paidAt"] = collected ? .string(today) : .null
-                }
-                written.append(.object(entry))
-            }
-            guard found else { throw MoveRefused(sentence: self.words.callIt("mac.move_gone")) }
-
-            let held = (Self.plainNumber(record["paidAmount"]) ?? 0)
-            // The ORDER, not its price: a gift card and a credit note decide
-            // when a plan's collections settle it, and so does tax added on top.
-            let totals = try await engine.collectionTotals(
-                order: .object(record), instalments: written, settings: Self.settings(root))
-            record["instalments"] = .array(written)
-            record["paidAmount"] = .number(totals.paidAmount)
-            record["paymentStatus"] = .string(totals.paymentStatus)
-            if !collected && totals.paidAmount >= held {
-                self.moveNotices = [self.words.callIt("mac.plan_cash_stays")]
-            }
-            return OneOrderEdit(order: .object(record))
-        }
-    }
-
-    /// Take the plan off a job.
-    ///
-    /// The plan goes; the money does not. Cash already collected stays on
-    /// `paidAmount` because it was received — a schedule is an agreement about
-    /// WHEN, not a record of what arrived. `instalmentBase` goes with the plan:
-    /// it is meaningless without one, and a stale base left behind would be
-    /// added to the next plan's collections.
-    func dropPlan(_ id: Order.ID) async {
-        await writeToOneOrder(id, named: words.callIt("common.remove"), as: .person("invoicing", "edit")) { order, _, _ in
-            guard case .object(var record) = order else {
-                throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
-            }
-            record["instalments"] = .null
-            record["instalmentBase"] = .null
-            return OneOrderEdit(order: .object(record))
-        }
-    }
+    // MARK: - Paying over months (Shop+PaymentPlan.swift)
 
     /// What one job still owes, by the rule every other owed figure uses.
     ///

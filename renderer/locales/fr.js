@@ -4775,6 +4775,7 @@
   "applyGiftCard": "Appliquer la carte cadeau",
   "giftCardAppliedAmount": "Carte cadeau appliquée — {amt} déduit",
   "giftCardExpired": "La carte cadeau a expiré",
+  "gc.restore_unreturned": "{amt} de la carte cadeau n'ont pas pu être rendus : la carte n'existe plus.",
   "giftCardNoRate": "Cette commande est dans une autre devise sans taux de change. Définissez d'abord le taux.",
   "giftCardInvalid": "Carte cadeau invalide ou épuisée",
   "giftCardEmpty": "Aucune carte cadeau émise pour l'instant.",

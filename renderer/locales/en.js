@@ -4776,6 +4776,7 @@
   "applyGiftCard": "Apply Gift Card",
   "giftCardAppliedAmount": "Gift card applied — {amt} deducted",
   "giftCardExpired": "Gift card is expired",
+  "gc.restore_unreturned": "{amt} of the gift card couldn't be returned: the card no longer exists.",
   "giftCardNoRate": "This job is in another currency with no exchange rate. Set the rate first.",
   "giftCardInvalid": "Invalid or depleted gift card",
   "giftCardEmpty": "No gift cards issued yet.",

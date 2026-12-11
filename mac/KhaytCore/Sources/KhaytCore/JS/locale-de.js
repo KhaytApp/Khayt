@@ -4775,6 +4775,7 @@
   "applyGiftCard": "Geschenkkarte einlösen",
   "giftCardAppliedAmount": "Geschenkkarte angewendet — {amt} abgezogen",
   "giftCardExpired": "Geschenkkarte ist abgelaufen",
+  "gc.restore_unreturned": "{amt} der Geschenkkarte konnten nicht zurückgebucht werden: Die Karte existiert nicht mehr.",
   "giftCardNoRate": "Dieser Auftrag ist in einer anderen Währung ohne Wechselkurs. Lege zuerst den Kurs fest.",
   "giftCardInvalid": "Ungültige oder aufgebrauchte Geschenkkarte",
   "giftCardEmpty": "Noch keine Geschenkkarten ausgestellt.",

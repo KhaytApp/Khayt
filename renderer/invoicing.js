@@ -1247,6 +1247,26 @@ function runReversalEffects(order, effects) {
   }
 }
 
+/**
+ * A job voided or credited in full gives its gift-card money back to the cards it came from (money fuzz
+ * r6; lib/gift-card.js restoreOnReversal). Called after the reversal, before the save. → true when a
+ * card was given money back.
+ */
+function restoreGiftCardsOnReversal(order) {
+  if (typeof KhaytGiftCard === 'undefined' || typeof KhaytGiftCard.restoreOnReversal !== 'function') return false;
+  // today: the shop's day, from which a card that had expired is reopened (item 96 (a)).
+  const r = KhaytGiftCard.restoreOnReversal(giftCards, order, { now: new Date().toISOString(), today: localDateStr() });
+  // What could not go back is SAID, never silent (#3211 review): the card no longer exists. It stays
+  // repairable: a later void or credit gives back whatever a card still has out on the job.
+  if (r.unreturned > 0.0005 && typeof toast === 'function') {
+    toast(t('gc.restore_unreturned', { amt: typeof fmtOrderPrice === 'function' ? fmtOrderPrice(r.unreturned, order) : r.unreturned }), 'warning', 9000);
+  }
+  if (!r.ok) return false;
+  r.cards.forEach((card, i) => { if (card !== giftCards[i]) Object.assign(giftCards[i], card); });
+  Object.assign(order, r.order);
+  return r.restored.length > 0;
+}
+
 async function voidInvoice(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
@@ -1289,6 +1309,7 @@ async function voidInvoice(orderId) {
       });
       if (!out.ok) { toast(t('inv.already_voided'), 'warning'); return true; }
       if (out.waste) wasteLog.unshift(out.waste);
+      restoreGiftCardsOnReversal(order);
       saveAll();
       runReversalEffects(order, out.effects);
       renderLogs(); renderKanban();
@@ -1410,6 +1431,8 @@ async function generateCreditNote(order, creditAmount, reason) {
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
+  // Credited in full: its gift-card money goes back to the cards (money fuzz r6).
+  if (order.creditedAt) restoreGiftCardsOnReversal(order);
   saveAll();
   runReversalEffects(order, out.effects);
   await renderCreditNotePaper(order, out.note, { R, S, taxProfile, digits, issued });
