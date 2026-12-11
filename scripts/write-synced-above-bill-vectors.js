@@ -21,6 +21,7 @@ const Tax = global.KhaytTax;
 const M = global.KhaytOrderMoney;
 const Pay = require('../lib/order-payment.js');
 const ED = require('../lib/order-edit.js');
+const R = require('../lib/invoice-reversal.js');
 const J = require('../lib/journal-rows.js');
 const { cashFlow } = require('../lib/cash-flow.js');
 
@@ -88,6 +89,8 @@ function run(c) {
     let said = null;
     if (st.step === 'settle') said = { kept: r3(Pay.settleAboveBill(a, ctx())) };
     else if (st.step === 'answer') said = Pay.answerAboveBill(a, st.answer, ctx());
+    // A credit note issued here (lib/invoice-reversal.js creditNote) for `amount`.
+    else if (st.step === 'credit') { const r = R.creditNote(a, { amount: st.amount, reason: 'returned', now: '2026-12-09T10:00:00.000Z', id: st.id, settings, orders: book, clients: [] }); said = { ok: !!(r && r.ok) }; }
     else if (st.step === 'refund') said = Pay.recordRefund(a, { amount: st.amount, at: '2026-12-09', method: 'cash' }, book, ctx());
     else if (st.step === 'edit') said = { ok: ED.applyJobEdit(a, st.change, { now: NOW, id: 'e', settings, clients: [] }).ok };
     // The record arrives again from another device with these fields (a later merge), then is settled.
@@ -285,6 +288,13 @@ const CASES = [
       { id: 'r2', amount: 500.3, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
     steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
     expect: { paid: 1000.2, owedBack: 150.1, taken: { r2: 350.2 } } },
+  { name: 'plan_keep_credit_note', heldAbove: true, likeNoPlan: true, about: 'a credit note at the plan\'s floor: price 1500, rows 500 + 500 recorded and a third unpaid (paid 1000); a credit note of 700 takes the bill to 800: the plan holds paid (planHeld, #3213 review 1); Keep collects instalment 2 short (taken 300), paid 800, 200 owed back',
+    book: [job({ price: 1500, paidAmount: 1000, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-01', paid: true, paidAt: '2026-10-01', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-01', paid: true, paidAt: '2026-11-01', recorded: true },
+      { id: 'r3', amount: 500, dueDate: '2026-12-01' }] })],
+    steps: [{ step: 'credit', amount: 700, id: 'CN-1' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 800, owedBack: 200, askAmount: null, taken: { r2: 300 } } },
   { name: 'plan_keep_twin', heldAbove: true, likeNoPlan: true, about: 'two devices answer Keep on the same plan\'s question the same day: the same rows cut, the same key: identical',
     book: [job({ instalmentBase: 0, instalments: [
       { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
@@ -326,14 +336,15 @@ function build() {
       if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: held above its bill with no question`);
     }
     // ITEM 105: Keep on a plan's question ends EXACTLY where the same job with no plan ends (settled, then
-    // Keep): the same paid, owed back, A/R, Customer Credit, cash and cash flow. Only the plan's rows differ.
+    // Keep): the same paid, kept receipts, owed back, A/R, Customer Credit, cash, cash flow and payment-log
+    // lowering rows (day, amount, why, key). Only the plan's rows differ.
     if (c.likeNoPlan) {
       const plain = clone(c);
       for (const o of plain.book) { delete o.instalments; delete o.instalmentBase; }
       const p = run(Object.assign(plain, { steps: plain.steps.filter((s) => s.step !== 'twin' && !(s.step === 'answer' && s.answer === 'refund')) }));
       const a = after[after.length - 1], b = p[p.length - 1];
-      for (const k of ['paid', 'owedBack', 'refunded', 'ar', 'customerCredit', 'journalCash', 'cashFlowTotal']) {
-        if (a[k] !== b[k]) throw new Error(`${c.name}: ${k} is ${a[k]}, the same job with no plan ${b[k]}`);
+      for (const k of ['paid', 'kept', 'owedBack', 'refunded', 'ar', 'customerCredit', 'journalCash', 'cashFlowTotal', 'loweringRows']) {
+        if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) throw new Error(`${c.name}: ${k} is ${JSON.stringify(a[k])}, the same job with no plan ${JSON.stringify(b[k])}`);
       }
     }
     return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), ...(c.foreign ? { foreign: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };

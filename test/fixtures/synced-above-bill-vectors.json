@@ -5106,6 +5106,156 @@
       ]
     },
     {
+      "name": "plan_keep_credit_note",
+      "about": "a credit note at the plan's floor: price 1500, rows 500 + 500 recorded and a third unpaid (paid 1000); a credit note of 700 takes the bill to 800: the plan holds paid (planHeld, #3213 review 1); Keep collects instalment 2 short (taken 300), paid 800, 200 owed back",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1500,
+          "paidAmount": 1000,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1000,
+              "method": "cash"
+            }
+          ],
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-10-01",
+              "paid": true,
+              "paidAt": "2026-10-01",
+              "recorded": true
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-11-01",
+              "paid": true,
+              "paidAt": "2026-11-01",
+              "recorded": true
+            },
+            {
+              "id": "r3",
+              "amount": 500,
+              "dueDate": "2026-12-01"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "credit",
+          "amount": 700,
+          "id": "CN-1"
+        },
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "credit",
+          "said": {
+            "ok": true
+          },
+          "paid": 1000,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": {
+            "key": "credit:CN-1",
+            "amount": 200,
+            "at": "2026-12-09",
+            "planHeld": true
+          },
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true
+            },
+            {
+              "id": "r2",
+              "paid": true
+            },
+            {
+              "id": "r3",
+              "paid": false
+            }
+          ],
+          "loweringRows": [],
+          "ar": -200,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowTotal": 1000
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "kept": 200,
+            "short": [
+              {
+                "id": "r2",
+                "taken": 300
+              }
+            ]
+          },
+          "paid": 800,
+          "kept": [
+            {
+              "key": "credit:CN-1",
+              "amount": 200
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 200,
+          "ask": null,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 300
+            },
+            {
+              "id": "r3",
+              "paid": false
+            }
+          ],
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -200,
+              "why": "credit_note",
+              "key": null
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -200,
+          "journalCash": 1000,
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
       "name": "plan_keep_twin",
       "about": "two devices answer Keep on the same plan's question the same day: the same rows cut, the same key: identical",
       "heldAbove": true,

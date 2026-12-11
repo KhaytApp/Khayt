@@ -965,7 +965,12 @@
     if (need >= half) return { refused: 'base_above_bill' };
     const before = cuts.map(({ r }) => (Object.prototype.hasOwnProperty.call(r, 'taken') ? { has: true, v: r.taken } : { has: false }));
     for (const { r, taken } of cuts) r.taken = taken;
-    const again = keepRepeatedAsk(order, c);
+    // A credit note's question (key credit:<note>, lib/invoice-reversal.js) is kept as the credit note
+    // itself keeps when no plan holds it: its own key, logged 'credit_note' with no key on the log row, so
+    // the payment log reads the same with a plan or without. Any other question: as a cut's (keepRepeatedAsk).
+    const ask = order.aboveBillAsk;
+    const noteKey = ask && /^credit:/.test(String(ask.key)) && !overpaidReceipts(order).some((x) => x && String(x.key) === String(ask.key)) ? String(ask.key) : null;
+    const again = noteKey ? { kept: keepAboveBill(order, c, noteKey, 'credit_note') } : keepRepeatedAsk(order, c);
     if (!(again.kept > 0)) {
       // Never half done: the rows go back exactly as they were.
       cuts.forEach(({ r }, n) => { if (before[n].has) r.taken = before[n].v; else delete r.taken; });
