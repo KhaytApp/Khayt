@@ -1,0 +1,1 @@
+- The Print Files toolbar now has a "Duplicates" button beside Library Health while your library holds copies, with the number of copies on it. Click it to open Library Health at the duplicates. A model's "Same file as…" or "Looks like…" line now has a "Compare" link that opens Library Health on that model's copies.

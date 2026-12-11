@@ -1877,6 +1877,7 @@
             ${isGallery ? '' : `<input type="search" id="pfSearch" class="pf-search" placeholder="${escapeHtml(t('common.search') || 'Search')}" value="${escapeHtml(_query)}" aria-label="${escapeHtml(t('common.search') || 'Search')}">`}
             ${isGallery ? '' : `<button class="btn ghost${_selectMode ? ' state-on' : ''}" data-act="pf-select-toggle" aria-pressed="${_selectMode}" title="${escapeHtml(t('plib.select_hint') || 'Work on several files at once — group, categorise, tag or delete them together')}">${_bi('check', '✓')}${escapeHtml(t('plib.select') || 'Select')}</button>`}
             ${isGallery || !_LH() ? '' : `<button class="btn ghost${_healthOpen ? ' state-on' : ''}" data-act="pf-health" aria-pressed="${_healthOpen}">${_bi('check', '✓')}${escapeHtml(t('plib.lh_title'))}</button>`}
+            ${isGallery ? '' : duplicatesButton()}
             ${typeof openCalibration === 'function' ? `<button class="btn ghost" data-act="pf-calibrate">${_bi('target', '🎯')}${escapeHtml(t('plib.calibrate') || 'Calibrate')}</button>` : ''}
             ${_cloudOn() ? `<button class="btn ghost" data-act="pf-sync" title="${escapeHtml(t('plib.sync_hint') || 'Push this library to Khayt Cloud now, instead of waiting for the next automatic sync.')}">${_bi('cloud', '☁')}${escapeHtml(t('plib.sync') || 'Sync')}</button>` : ''}
             <button class="btn primary" data-act="pf-add" ${hasHub ? '' : 'disabled'} title="${escapeHtml(t('plib.add_multi_hint') || 'Add one or more files — select several at once')}">＋ ${escapeHtml(t('plib.add') || 'Add file')}</button>
@@ -2006,8 +2007,10 @@
       matches.some((m) => m.mirrorCaveat) ? 'plib.lh_mirror_note' : '');
   }
 
+  // Set by "Duplicates · n" and a card's "Compare →": Health scrolls to its duplicate sections.
+  let _healthFocus = null;
   function openHealth() { _healthOpen = true; renderPrintFiles(); checkHealth(); }
-  function closeHealth() { stopHashCheck(); _healthOpen = false; _healthRun++; renderPrintFiles(); }
+  function closeHealth() { stopHashCheck(); _healthOpen = false; _healthFocus = null; _healthRun++; renderPrintFiles(); }
 
   /** Where each model's bytes are: here, online (tiered or the Mac's marker),
    *  missing, or unreachable when the library folder itself is not there —
@@ -2061,6 +2064,7 @@
         contentHash: r.contentHash || null, geometryKey: r.geometryKey || null,
         slicedMinutes: Number(p.printTimeMins) || null, slicedGrams: Number(p.filamentGrams) || null,
         tags: r.tags || [], category: categoryOf(r), archived: !!(la && la.isArchived(r)),
+        notDuplicateOf: Array.isArray(r.notDuplicateOf) ? r.notDuplicateOf : [],
         hasPicture: DRAWABLE.test(ext)
           ? !!(r.thumb || r.userPhoto || (r.thumbFile && !_thumbUnavailable.has(r.id)))
           : undefined,
@@ -2079,7 +2083,7 @@
     _healthGroups = H.groups(models,
       ms.filter((m) => m && !m.retiredAt).map((m) => ({ id: m.id, kind: m.kind, bed: m.bed })),
       H.productFacts(ps));
-    if (_healthOpen) renderList();
+    if (_healthOpen) { renderList(); scrollToDuplicates(); }
   }
 
   const recById = (id) => (printFiles || []).find((r) => r && r.id === id);
@@ -2167,13 +2171,15 @@
         return `<li>${escapeHtml((p && p.name) || pid)}</li>`;
       });
     } else {
-      items = g.modelIds.map((id) => {
+      const dup = g.kind === 'sameFile' || g.kind === 'looksSame';
+      const focusId = dup && _healthFocus ? _healthFocus.id : null;
+      items = (dup ? focusedFirst(g) : g.modelIds).map((id) => {
         const r = recById(id);
         const name = (r && (r.name || r.originalName)) || id;
         const btn = g.kind === 'missing'
           ? `<button class="btn ghost small" data-act="pf-health-locate" data-id="${escapeHtml(id)}">${escapeHtml(t('plib.lh_locate'))}</button>`
           : `<button class="btn ghost small" data-act="pf-health-open" data-id="${escapeHtml(id)}">${escapeHtml(t('common.edit'))}</button>`;
-        return `<li data-id="${escapeHtml(id)}"><span class="pf-hg-name">${escapeHtml(name)}</span>${btn}</li>`;
+        return `<li data-id="${escapeHtml(id)}"${focusId && id === focusId ? ' class="is-focus"' : ''}><span class="pf-hg-name">${escapeHtml(name)}</span>${btn}</li>`;
       });
     }
     const more = items.length > HEALTH_LIST_MAX
@@ -2256,6 +2262,8 @@
       case 'pf-similar': findSimilar(id); break;
       case 'pf-focus-clear': _focus = null; resetPage(); renderList(); break;
       case 'pf-health': if (_healthOpen) closeHealth(); else openHealth(); break;
+      case 'pf-dups': openDuplicates(null); break;
+      case 'pf-dup-compare': e.stopPropagation(); openDuplicates(id); break;
       case 'pf-health-back': closeHealth(); break;
       case 'pf-health-again': checkHealth(); break;
       case 'pf-hash-go': runHashCheck(); break;
@@ -2379,16 +2387,65 @@
   /** A line on the card when this file has a twin, or something close to one. */
   function duplicateLine(rec) {
     const { exact, similar } = matchesFor(rec);
+    // "Compare →" opens Library Health on this card's group (Mac file page 44, frame F): one place to
+    // compare copies, whichever way the shop came in.
+    const compare = _LH() ? ` · <button type="button" class="pf-dup-compare" data-act="pf-dup-compare" data-id="${escapeHtml(rec.id)}">${escapeHtml(t('plib.dups_compare'))}</button>` : '';
     if (exact.length) {
       return `<div class="pf-dup" style="font-size:11px;color:var(--warn,#b45309);">${escapeHtml(
-        (t('dup.badge') || 'Same file as “{name}”').replace('{name}', exact[0].name || exact[0].originalName || ''))}</div>`;
+        (t('dup.badge') || 'Same file as “{name}”').replace('{name}', exact[0].name || exact[0].originalName || ''))}${compare}</div>`;
     }
     if (similar.length) {
       // Deliberately hedged. This is a hint, not a fact.
       return `<div class="pf-dup" style="font-size:11px;color:var(--text-muted);">${escapeHtml(
-        (t('dup.similar') || 'Looks like “{name}”').replace('{name}', similar[0].name || similar[0].originalName || ''))}</div>`;
+        (t('dup.similar') || 'Looks like “{name}”').replace('{name}', similar[0].name || similar[0].originalName || ''))}${compare}</div>`;
     }
     return '';
+  }
+
+  /* ---- Find duplicates where people look (Mac file page 44, frame F) ---------
+   * "Duplicates · n" beside Library Health while the library holds copies: n is what Health's
+   * Same file and Looks the same sections count (lib/library-health.js duplicates, on the same
+   * models), so the two never disagree. It does not need the disk: copies are told by content hash
+   * and shape. Click: Health opens on those sections, the first group at the top.
+   * -------------------------------------------------------------------- */
+  /** The fields lib/library-health.js reads to tell copies apart, for one record. */
+  function dupModelOf(r, la) {
+    return { id: r.id, contentHash: r.contentHash || null, geometryKey: r.geometryKey || null,
+      notDuplicateOf: Array.isArray(r.notDuplicateOf) ? r.notDuplicateOf : [], archived: !!(la && la.isArchived(r)) };
+  }
+  function duplicateCount() {
+    const H = _LH(); if (!H || typeof H.duplicates !== 'function') return 0;
+    const la = _LA();
+    const live = (printFiles || []).filter((r) => r && r.id).map((r) => dupModelOf(r, la)).filter((m) => !m.archived);
+    const d = H.duplicates(live);
+    return d.sameFile.flat().length + d.looksSame.flat().length;
+  }
+  function duplicatesButton() {
+    const n = duplicateCount();
+    if (!n) return '';
+    return `<button class="btn ghost pf-dups-btn" data-act="pf-dups" title="${escapeHtml(t('plib.dups_hint'))}">${escapeHtml(t('plib.dups'))}<span class="pf-dups-n">${escapeHtml(String(n))}</span></button>`;
+  }
+  /** Open Library Health on its duplicate sections; `id`: a card whose group comes first, marked. */
+  function openDuplicates(id) {
+    _healthFocus = { id: id || null };
+    if (_healthOpen) { renderList(); scrollToDuplicates(); return; }
+    openHealth();
+  }
+  function scrollToDuplicates() {
+    if (!_healthFocus) return;
+    const root = document.getElementById('pfHealth');
+    if (!root) return;
+    const mark = _healthFocus.id ? root.querySelector(`.pf-hg[data-kind="sameFile"] li[data-id="${CSS.escape(_healthFocus.id)}"], .pf-hg[data-kind="looksSame"] li[data-id="${CSS.escape(_healthFocus.id)}"]`) : null;
+    const target = mark || root.querySelector('.pf-hg[data-kind="sameFile"], .pf-hg[data-kind="looksSame"]');
+    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  /** The model ids of a duplicate section, the focused card's cluster first. */
+  function focusedFirst(g) {
+    const id = _healthFocus && _healthFocus.id;
+    if (!id || !Array.isArray(g.clusters) || !g.clusters.length) return g.modelIds;
+    const at = g.clusters.findIndex((c) => c.includes(id));
+    if (at < 0) return g.modelIds;
+    return [g.clusters[at]].concat(g.clusters.filter((_, i) => i !== at)).flat();
   }
 
   /* ---- Settings that worked (R4) ---------------------------------------
