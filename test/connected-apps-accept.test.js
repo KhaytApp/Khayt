@@ -18,7 +18,7 @@ const CA = require(path.join(ROOT, 'renderer/connected-apps.js'));
 const base = (accept) => ({ pair: { enabled: true, mayPair: true }, prices: { connectors: [] }, items: [], accept });
 
 test('CA5, a fresh shop: the switch is off, Pair a slicer waits for it, and the card says what turning it on does', () => {
-  const html = CA.screenHtml(base({ on: false, mayChange: true, key: null, url: null }), Date.now());
+  const html = String(CA.screenHtml(base({ on: false, mayChange: true, key: null, url: null }), Date.now()));
   assert.match(html, /data-ca-accept(?! disabled)/, 'the switch is there and may be used');
   assert.match(html, /aria-checked="false"/);
   assert.match(html, /data-ca-pair disabled title="ca\.pair_needs_accept"/, 'Pair a slicer is off until the switch is on');
@@ -28,7 +28,7 @@ test('CA5, a fresh shop: the switch is off, Pair a slicer waits for it, and the 
 });
 
 test('CA6, on: the address and the OctoPrint key (last four only, until Show), Pair a slicer on', () => {
-  const html = CA.screenHtml(base({ on: true, mayChange: true, key: '0123456789ABCDEF0123456789AB9F3A', url: 'http://192.168.1.20:3219' }), Date.now());
+  const html = String(CA.screenHtml(base({ on: true, mayChange: true, key: '0123456789ABCDEF0123456789AB9F3A', url: 'http://192.168.1.20:3219' }), Date.now()));
   assert.match(html, /aria-checked="true"/);
   assert.match(html, /<button type="button" class="btn primary ca-pair" data-ca-pair>/, 'Pair a slicer is on');
   assert.match(html, /http:\/\/192\.168\.1\.20:3219/);
@@ -39,12 +39,12 @@ test('CA6, on: the address and the OctoPrint key (last four only, until Show), P
 });
 
 test('on, but the server is not running: it says so instead of an address', () => {
-  const html = CA.screenHtml(base({ on: true, mayChange: true, key: 'K'.repeat(32), url: null }), Date.now());
+  const html = String(CA.screenHtml(base({ on: true, mayChange: true, key: 'K'.repeat(32), url: null }), Date.now()));
   assert.match(html, /ca\.pair_server_stopped/);
 });
 
 test('someone who may not change security sees the switch, not changeable, and no key', () => {
-  const html = CA.acceptHtml(base({ on: true, mayChange: false, key: null, url: 'http://192.168.1.20:3219' }));
+  const html = String(CA.acceptHtml(base({ on: true, mayChange: false, key: null, url: 'http://192.168.1.20:3219' })));
   assert.match(html, /data-ca-accept disabled/);
   assert.match(html, /ca\.accept_owner_only/);
   assert.doesNotMatch(html, /ca\.octo_key_label/);
