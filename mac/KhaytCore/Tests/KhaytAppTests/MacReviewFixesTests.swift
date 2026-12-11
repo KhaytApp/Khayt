@@ -147,6 +147,41 @@ struct MacReviewFixesTests {
         #expect(stamped["invoiceBuyer"] == .object(["cr": .string("1010123456"), "vat": .string("300000000000003")]))
     }
 
+    @Test("Renumber stamps the buyer from the book's customers, and an invoice issued without a number keeps its stamp (#3255 review)")
+    func renumberStampsBuyerAndKeepsLegacy() async throws {
+        let engine = try KhaytEngine()
+        let buyer = JSONValue.object(["id": .string("C2"), "name": .string("Acme Trading"),
+                                      "cr": .string("1010123456"), "vat": .string("300000000000003")])
+        let accepted = Self.quoteBook(status: "pending", extra: ["clientId": .string("C2"),
+                                                                 "quoteAcceptedAt": .string("2026-12-10")])
+        let order = try #require(accepted["printLog"].flatMap { if case .array(let r) = $0 { return r.first } else { return nil } })
+        guard case .object(let settings)? = accepted["settings"] else { Issue.record("no settings"); return }
+
+        let withClients = try await engine.renumber(order: order, settings: settings, orders: [order], year: 2026, clients: [buyer])
+        guard case .object(let stamped) = withClients.order else { Issue.record("no order"); return }
+        #expect(withClients.number != nil)
+        #expect(stamped["invoiceBuyer"] == .object(["cr": .string("1010123456"), "vat": .string("300000000000003")]),
+                "a first number stamps the buyer of now, as the desktop does")
+
+        // An invoice from before the number fields existed, with a credit note that stamped its tax at 15%:
+        // the shop at 5% now, Renumber keeps the 15% its credit note says.
+        let tax15 = JSONValue.object(["name": .string("VAT"), "rates": .array([.object(["percent": .number(15)])])])
+        let legacy = JSONValue.object(["id": .string("INV-2024-0012"), "status": .string("completed"), "price": .number(100),
+                                       "clientId": .string("C2"), "invoiceTax": tax15,
+                                       "creditNotes": .array([.object(["id": .string("cn-1"), "amount": .number(10)])])])
+        var now = settings
+        now["enableVat"] = .bool(true); now["vatRate"] = .number(5)
+        let kept = try await engine.renumber(order: legacy, settings: now, orders: [legacy], year: 2026, clients: [buyer])
+        guard case .object(let legacyOut) = kept.order else { Issue.record("no order"); return }
+        #expect(kept.number != nil)
+        #expect(legacyOut["invoiceTax"] == tax15, "the invoice agrees with its own credit note")
+
+        // The Shop passes the book's customers (a source check: renumberJob needs a live store).
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/KhaytApp/Shop+Jobs.swift"), encoding: .utf8)
+        #expect(src.contains("clients: Self.rows(root, \"clients\"))"))
+    }
+
     @Test("a quote cancelled is not given a number")
     func cancelledQuoteIsNotNumbered() async throws {
         let engine = try KhaytEngine()

@@ -8805,18 +8805,20 @@ public actor KhaytEngine {
     ///
     /// `year` is the duplicate pair's own year: a past year's pair gets a free
     /// number in that year and the shop's counter is left alone. `before` and
-    /// `after` are what `undoRenumber` needs to take it back.
+    /// `after` are what `undoRenumber` needs to take it back. `clients`, the
+    /// book's customers: a first number stamps the buyer from them, as the
+    /// desktop does (#3255 review); none given stamps the kind alone.
     public func renumber(order: JSONValue, settings: [String: JSONValue],
-                         orders: [JSONValue], year: Int) throws -> Renumbered {
+                         orders: [JSONValue], year: Int, clients: [JSONValue] = []) throws -> Renumbered {
         try runtime.call2("""
-            (function (o, s, book, y) {
+            (function (o, s, book, y, people) {
               var order = Object.assign({}, o), settings = Object.assign({}, s);
               var before = KhaytOrderNew.renumberSnapshot(order, settings);
-              var n = KhaytOrderNew.renumber(order, settings, book, y);
+              var n = KhaytOrderNew.renumber(order, settings, book, y, people);
               var after = KhaytOrderNew.renumberSnapshot(order, settings);
               return { order: order, settings: settings, number: n, before: before, after: after };
-            })(ARG0, ARG1, ARG2, ARG3)
-            """, [order, .object(settings), .array(orders), .number(Double(year))], as: Renumbered.self)
+            })(ARG0, ARG1, ARG2, ARG3, ARG4)
+            """, [order, .object(settings), .array(orders), .number(Double(year)), .array(clients)], as: Renumbered.self)
     }
 
     public struct Renumbered: Decodable, Sendable {

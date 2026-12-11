@@ -1998,7 +1998,8 @@ extension Shop {
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let out = try await engine.renumber(
                     order: orders[at], settings: Self.settings(root), orders: orders,
-                    year: year ?? Calendar.book.component(.year, from: Date()))
+                    year: year ?? Calendar.book.component(.year, from: Date()),
+                    clients: Self.rows(root, "clients"))
                 guard let number = out.number, case .object(var o) = out.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
