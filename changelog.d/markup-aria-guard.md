@@ -1,0 +1,1 @@
+- Markup lint: inside an html`` template, an ARIA state attribute (aria-checked, aria-expanded and the like) must be written with String(…) or a ternary; the tag writes `false` as nothing, so a switch that is off would read aria-checked="". The check fails `npm test` and `npm run lint:markup` on any one.

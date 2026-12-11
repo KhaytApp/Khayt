@@ -78,6 +78,40 @@ test('no renderer file has more open values in markup than its baseline', () => 
   assert.deepEqual(over, [], 'use html`…` or escape the new ones (npm run lint:markup lists them)');
 });
 
+// ARIA STATES (#3266 review): html`` writes false as nothing, so aria-checked="${on}" reads "" when off.
+test('an ARIA state slot in html`` must be a visible string: String(…), a ternary, a literal or a template', () => {
+  assert.equal(String(H.html`<b aria-checked="${false}">`), '<b aria-checked="">', 'the trap itself');
+  const tmp = path.join(os.tmpdir(), 'markup-lint-aria-' + process.pid + '.js');
+  fs.writeFileSync(tmp, [
+    /* 1 fail */ 'a = html`<button aria-checked="${on}">`;',
+    /* 2 fail */ 'a = html`<div aria-expanded="${!collapsed}" aria-label="${t("k")}">`;',
+    /* 3 fail */ "a = html`<i aria-hidden='${hide}'>`;",
+    /* 4 fail */ 'a = html`<li aria-selected=${i === cur}>`;',
+    /* 5 ok   */ 'a = html`<button aria-checked="${String(!!on)}">`;',
+    /* 6 ok   */ 'a = html`<button aria-pressed="${sel ? "true" : "false"}">`;',
+    /* 7 ok   */ 'a = html`<a aria-current="${"page"}" aria-label="${name}" data-on="${on}">`;',
+    /* 8 ok   */ 'a = `<button aria-checked="${on}">`;   // not html``: prints "false" itself',
+    /* 9 fail */ 'a = html`<p>${x}</p><b aria-disabled="${off}"></b>`;',
+    /* 10 ok  */ 'a = svg`<g aria-hidden="${hide}">`;   // another tag: not ours to judge',
+  ].join('\n'));
+  try {
+    const got = L.ariaStates(tmp).map((f) => [f.line, f.what]);
+    assert.deepEqual(got, [
+      [1, 'aria-checked="${on}"'], [2, 'aria-expanded="${!collapsed}"'], [3, 'aria-hidden="${hide}"'],
+      [4, 'aria-selected="${i === cur}"'], [9, 'aria-disabled="${off}"'],
+    ]);
+    // `npm run lint:markup` fails on one, in its default (warn) mode too.
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'lint-markup.js'), tmp], { encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /aria-state {2}aria-checked="\$\{on\}"/);
+  } finally { fs.unlinkSync(tmp); }
+});
+
+test('no renderer file writes an ARIA state from a bare value inside html``', () => {
+  const found = L.runAria([]).map((f) => `${f.file}:${f.line} ${f.what}`);
+  assert.deepEqual(found, [], 'write String(…) or a ternary (npm run lint:markup lists them)');
+});
+
 test('both windows load the tag before util.js', () => {
   for (const f of ['renderer/index.html', 'renderer/bedready.html']) {
     assert.match(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), /<script src="\.\.\/lib\/html-tag\.js"><\/script>\n<script src="util\.js"><\/script>/, f);
