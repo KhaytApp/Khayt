@@ -633,6 +633,20 @@ ipcMain.handle('hub:generate-qr', async (_e, text, options = {}) => {
   return svgStr;
 });
 ipcMain.handle('hub:app-version', async () => app.getVersion());
+// The SYSTEM's 12/24-hour cycle, for "Ends 2:04 PM" (lib/ends-at.js): the renderer's Intl
+// only knows the app language's default, and a shop that set its computer to 24-hour
+// time should read 14:04 in English too. macOS's switch first, else the system locale's.
+ipcMain.handle('hub:system-hour-cycle', async () => {
+  const sys = { systemLocale: (typeof app.getSystemLocale === 'function' && app.getSystemLocale()) || undefined };
+  if (process.platform === 'darwin') {
+    try {
+      const { systemPreferences } = require('electron');
+      sys.force24 = systemPreferences.getUserDefault('AppleICUForce24HourTime', 'boolean') === true;
+      sys.force12 = systemPreferences.getUserDefault('AppleICUForce12HourTime', 'boolean') === true;
+    } catch (_) { /* the locale's own default then */ }
+  }
+  return require('./lib/ends-at.js').hourCycleFrom(sys);
+});
 
 // --- Live exchange rates (free, no-key FX API) ---
 // Renderer CSP forbids outbound fetch, so the main process pulls rates on demand.

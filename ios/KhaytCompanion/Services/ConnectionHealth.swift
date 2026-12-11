@@ -310,7 +310,8 @@ final class ConnectionHealth: ObservableObject {
         // Keep the home-screen widget's live print progress fresh on each poll.
         let livePrints = ((try? await api.fetchMachinesLive()) ?? [])
             .filter { $0.isPrinting }
-            .map { WidgetPrint(id: $0.id, name: $0.displayName, progress: $0.progress ?? 0, eta: $0.etaText) }
+            .map { WidgetPrint(id: $0.id, name: $0.displayName, progress: $0.progress ?? 0, eta: $0.etaText,
+                              endsAt: $0.finishesAt()) }
         let asOf = connected ? Date() : (api.bookAsOf ?? Date())
         CompanionNotifications.shared.handleDashboardSnapshot(
             status: status,

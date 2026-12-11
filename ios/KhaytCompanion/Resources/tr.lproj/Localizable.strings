@@ -569,7 +569,6 @@
 /* Live printer tracking */
 "machines.live" = "CANLI";
 "machines.live.ago" = "%d sn önce";
-"machines.left_until" = "%1$@ kaldı · %2$@ itibarıyla biter";
 "order.detail.print_progress" = "Baskı ilerlemesi";
 "order.detail.no_estimate" = "Henüz tahmin yok — makine bildirmedi.";
 "machines.not_published" = "Mac yazıcılarını henüz Khayt Cloud’da yayımlamadı.";
@@ -1594,7 +1593,6 @@
 "floor.today.next.none" = "Bekleyen bir şey yok.";
 "floor.today.no_money.operator" = "Bu ekranda tutar yok: operatör telefonu fiyat almaz.";
 "floor.today.no_money.viewer" = "Bu ekranda tutar yok: izleyici telefonu fiyat almaz.";
-"floor.today.done_at" = "bitiş %@";
 "floor.today.due" = "teslim %@";
 "floor.job.banner.operator" = "Operatör: bu işi ilerletebilir, not veya fotoğraf ekleyebilirsiniz. Fiyat ve müşteri Mac’te kalır.";
 "floor.job.banner.viewer" = "İzleyici: bu işi görürsünüz, hiçbir şey değiştirmezsiniz. Fiyat ve müşteri Mac’te kalır.";
@@ -2121,3 +2119,8 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ kamerası";
 "camera.live.hint" = "Daha büyük, canlı açar";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "Bitiş %@";
+"ends_at.tomorrow" = "yarın %@";
+"machines.time_left" = "%@ kaldı";

@@ -2,6 +2,9 @@
  * Notification centre, tab badges, due-date desktop alerts, stale order detection.
  */
 (function (global) {
+// The html`` tag escapes every value; a script tag in the app, required under Node.
+const HT = () => global.KhaytHtml || require('../lib/html-tag.js');
+
 function getStaleOrders() {
   const thresholds = settings.staleHours || { printing: 48, post: 24, qc: 12, pending: 72 };
   const now = Date.now();
@@ -64,8 +67,8 @@ function buildNotifications() {
       alerts.push({
         key,
         type: 'overdue', icon: '🔴',
-        title: escapeHtml(t('notif.overdue') || 'Overdue'),
-        body:  escapeHtml(o.project || jobRef(o)),
+        title: t('notif.overdue') || 'Overdue',
+        body:  o.project || jobRef(o),
         action() { switchTab('queue-tab'); }
       });
     }
@@ -85,8 +88,8 @@ function buildNotifications() {
         alerts.push({
           key,
           type: 'quote', icon: '📋',
-          title: escapeHtml(t('notif.quote_expiring') || 'Quote expiring'),
-          body:  `${escapeHtml(o.project || jobRef(o))} — ${d <= 0 ? (t('oe.due_overdue', {n: Math.abs(d)}) || 'expired') : d + 'd left'}`,
+          title: t('notif.quote_expiring') || 'Quote expiring',
+          body:  `${o.project || jobRef(o)} — ${d <= 0 ? (t('oe.due_overdue', {n: Math.abs(d)}) || 'expired') : d + 'd left'}`,
           action() { switchTab('logs-tab'); }
         });
       }
@@ -103,8 +106,8 @@ function buildNotifications() {
       alerts.push({
         key,
         type: 'stock', icon: '🧵',
-        title: escapeHtml(t('notif.low_stock') || 'Low stock'),
-        body:  `${escapeHtml(spool.material)} — ${Math.round(spool.weight)}g remaining`,
+        title: t('notif.low_stock') || 'Low stock',
+        body:  `${spool.material} — ${Math.round(spool.weight)}g remaining`,
         action() { switchTab('inventory-tab'); }
       });
     }
@@ -119,8 +122,8 @@ function buildNotifications() {
         alerts.push({
           key,
           type: 'service', icon: '🔧',
-          title: escapeHtml(svc.due ? (t('notif.service_due') || 'Service due') : (t('notif.service_soon') || 'Service soon')),
-          body:  escapeHtml(m.name),
+          title: svc.due ? (t('notif.service_due') || 'Service due') : (t('notif.service_soon') || 'Service soon'),
+          body:  m.name,
           action() { switchTab('settings-tab'); }
         });
       }
@@ -140,9 +143,9 @@ function buildNotifications() {
       alerts.push({
         key,
         type: 'service', icon: '🔧',
-        title: escapeHtml((overdue ? (t('notif.maint_overdue') || 'Maintenance overdue')
-                                   : (t('notif.maint_due') || 'Maintenance due')) + ': ' + (task.name || '')),
-        body: escapeHtml(machineName(task.machineId)),
+        title: (overdue ? (t('notif.maint_overdue') || 'Maintenance overdue')
+                        : (t('notif.maint_due') || 'Maintenance due')) + ': ' + (task.name || ''),
+        body: machineName(task.machineId),
         action() { switchTab('settings-tab'); },
       });
     }
@@ -159,8 +162,8 @@ function buildNotifications() {
       if (isDismissed(key)) continue;
       alerts.push({
         key, type: 'service', icon: '🔁',
-        title: escapeHtml(t('notif.recurring_due') || 'Recurring order due'),
-        body: escapeHtml(sub._name || ''),
+        title: t('notif.recurring_due') || 'Recurring order due',
+        body: sub._name || '',
         action() { switchTab('clients-tab'); },
       });
     }
@@ -181,8 +184,8 @@ function buildNotifications() {
       if (isDismissed(key)) continue;
       alerts.push({
         key, type: 'overdue', icon: '💸',
-        title: escapeHtml(t('notif.installment_due') || 'Installment due'),
-        body: escapeHtml((o.orderName || o.project || jobRef(o)) + ' · ' + due.length),
+        title: t('notif.installment_due') || 'Installment due',
+        body: (o.orderName || o.project || jobRef(o)) + ' · ' + due.length,
         action() { switchTab('logs-tab'); },
       });
     }
@@ -196,8 +199,8 @@ function buildNotifications() {
       alerts.push({
         key,
         type: 'stale', icon: '⚠️',
-        title: escapeHtml(t('notif.stale_order') || 'Order stalled'),
-        body:  `${escapeHtml(o.project || jobRef(o))} — ${escapeHtml(t('queue.' + o.status) || o.status)}`,
+        title: t('notif.stale_order') || 'Order stalled',
+        body:  `${o.project || jobRef(o)} — ${t('queue.' + o.status) || o.status}`,
         action() { switchTab('queue-tab'); }
       });
     }
@@ -211,8 +214,8 @@ function buildNotifications() {
       alerts.push({
         key,
         type: 'stock', icon: '📦',
-        title: escapeHtml(t('notif.low_consumable') || 'Low consumable'),
-        body:  `${escapeHtml(c.name)} — ${c.stock} ${escapeHtml(c.unit || '')}`,
+        title: t('notif.low_consumable') || 'Low consumable',
+        body:  `${c.name} — ${c.stock} ${c.unit || ''}`,
         action() { switchTab('inventory-tab'); }
       });
     }
@@ -232,8 +235,8 @@ function buildNotifications() {
       key,
       type: 'recurring',
       icon: '🔄',
-      title: escapeHtml(t('notif.group_recurring') || 'Recurring Orders'),
-      body: escapeHtml(t('notif.recurring_due_body', { name: localName(c), days: daysSince })),
+      title: t('notif.group_recurring') || 'Recurring Orders',
+      body: t('notif.recurring_due_body', { name: localName(c), days: daysSince }),
       dismissKey: key,
       clientId: c.id,
       action() { logClientFilter = c.id; switchTab('queue-tab'); logPrint && logPrint(); }
@@ -271,9 +274,10 @@ function openNotifPanel() {
 
   const alerts = buildNotifications();
 
+  const html = HT().html;
   if (alerts.length === 0) {
-    panel.innerHTML = `<div style="padding:24px 16px;text-align:center;color:var(--text-muted);font-size:13px;">
-      ✅ ${escapeHtml(t('notif.all_clear') || 'All clear — no active alerts')}
+    panel.innerHTML = html`<div style="padding:24px 16px;text-align:center;color:var(--text-muted);font-size:13px;">
+      ✅ ${t('notif.all_clear') || 'All clear — no active alerts'}
     </div>`;
     panel.style.display = 'block';
     setNotifBellExpanded(true);
@@ -290,39 +294,40 @@ function openNotifPanel() {
     { key: 'stale',   label: t('notif.group_stale')   || 'Stalled Orders' },
   ];
 
-  let html = `<div style="padding:10px 14px 6px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border-soft);">
-    🔔 ${escapeHtml(t('notif.title') || 'Notifications')}
+  // Alert titles and bodies are plain text; they are escaped here, once.
+  const parts = [html`<div style="padding:10px 14px 6px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border-soft);">
+    🔔 ${t('notif.title') || 'Notifications'}
     <span style="margin-inline-start:auto;font-size:11px;font-weight:400;color:var(--text-muted);">${alerts.length} alert${alerts.length !== 1 ? 's' : ''}</span>
-  </div>`;
+  </div>`];
 
   for (const g of groups) {
     const items = alerts.filter(a => a.type === g.key);
     if (items.length === 0) continue;
-    html += `<div style="padding:6px 14px 2px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);">${escapeHtml(g.label)}</div>`;
+    parts.push(html`<div style="padding:6px 14px 2px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);">${g.label}</div>`);
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const newOrderBtn = item.type === 'recurring' && item.clientId
-        ? `<button type="button" class="btn small ghost notif-new-order-btn" data-client="${escapeHtml(item.clientId)}" style="font-size:11px;padding:2px 6px;margin-inline-end:4px;">${escapeHtml(t('common.new_order') || 'New Order')}</button>`
+        ? html`<button type="button" class="btn small ghost notif-new-order-btn" data-client="${item.clientId}" style="font-size:11px;padding:2px 6px;margin-inline-end:4px;">${t('common.new_order') || 'New Order'}</button>`
         : '';
-      html += `<div class="notif-row" data-notif-idx="${alerts.indexOf(item)}"
+      parts.push(html`<div class="notif-row" data-notif-idx="${alerts.indexOf(item)}"
         style="display:flex;align-items:flex-start;gap:10px;padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--border-soft);transition:background .1s;">
-        <span style="font-size:15px;flex-shrink:0;margin-top:1px;">${escapeHtml(String(item.icon || ''))}</span>
+        <span style="font-size:15px;flex-shrink:0;margin-top:1px;">${String(item.icon || '')}</span>
         <div style="flex:1;overflow:hidden;">
-          ${item.title ? `<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;">${escapeHtml(item.title)}</div>` : ''}
-          <div style="font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.body)}</div>
+          ${item.title ? html`<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;">${item.title}</div>` : ''}
+          <div style="font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.body}</div>
         </div>
         ${newOrderBtn}
-        ${item.key ? `<button type="button" class="btn small ghost notif-dismiss-btn" data-key="${escapeHtml(item.key)}" title="${escapeHtml(t('notif.dismiss') || 'Snooze until tomorrow')}" style="font-size:11px;padding:2px 6px;margin-inline-end:4px;" aria-label="${escapeHtml(t('notif.dismiss') || 'Snooze until tomorrow')}"><span aria-hidden="true">✕</span></button>` : ''}
-        <span style="font-size:11px;color:var(--primary);flex-shrink:0;padding-top:2px;">${escapeHtml(t('notif.go') || 'Go →')}</span>
-      </div>`;
+        ${item.key ? html`<button type="button" class="btn small ghost notif-dismiss-btn" data-key="${item.key}" title="${t('notif.dismiss') || 'Snooze until tomorrow'}" style="font-size:11px;padding:2px 6px;margin-inline-end:4px;" aria-label="${t('notif.dismiss') || 'Snooze until tomorrow'}"><span aria-hidden="true">✕</span></button>` : ''}
+        <span style="font-size:11px;color:var(--primary);flex-shrink:0;padding-top:2px;">${t('notif.go') || 'Go →'}</span>
+      </div>`);
     }
   }
 
-  html += `<div style="padding:8px 14px;border-top:1px solid var(--border-soft);text-align:center;">
-    <button class="btn small ghost" id="notifDismissAll">${escapeHtml(t('notif.dismiss_all') || 'Snooze all for today')}</button>
-  </div>`;
+  parts.push(html`<div style="padding:8px 14px;border-top:1px solid var(--border-soft);text-align:center;">
+    <button class="btn small ghost" id="notifDismissAll">${t('notif.dismiss_all') || 'Snooze all for today'}</button>
+  </div>`);
 
-  panel.innerHTML = html;
+  panel.innerHTML = html`${parts}`;
   panel.style.display = 'block';
   panel.setAttribute('role', 'region');
   panel.setAttribute('aria-label', t('notif.title') || 'Notifications');

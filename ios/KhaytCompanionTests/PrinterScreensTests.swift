@@ -146,6 +146,11 @@ final class PrinterScreensTests: XCTestCase {
         let split = HeadFilament(heads: [.init(head: 0, grams: 42.3), .init(head: 1, grams: 18), .init(head: 2, grams: 7.6)],
                                  basis: "proportional")
         let looks: [(String, AnyView)] = [
+            // The finish clock (#3260, Figma 416:3): "Ends …" on its own line;
+            // "~" when the reading is not live.
+            ("printing", AnyView(MachineCard(live: reading("PRINTING", api: "moonraker", progress: 64), fallbackStatus: nil))),
+            ("printing-estimate", AnyView(MachineCard(live: reading("PRINTING", api: "moonraker", progress: 64),
+                                                      fallbackStatus: nil, estimate: true))),
             ("paused", AnyView(MachineCard(live: reading("PAUSED", api: "moonraker", progress: 64), fallbackStatus: nil))),
             ("needs-you", AnyView(MachineCard(live: reading("ATTENTION", progress: 64), fallbackStatus: nil))),
             ("reconnecting", AnyView(MachineCard(live: reading(nil, error: "timed out", api: "moonraker"), fallbackStatus: nil))),

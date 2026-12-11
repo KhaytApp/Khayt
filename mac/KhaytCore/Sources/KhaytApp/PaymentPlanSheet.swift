@@ -71,7 +71,7 @@ struct PaymentPlanSheet: View {
         }, places)
     }
     private var stillToCollect: Double { max(0, PaymentPlanRules.roundAt(openSum - max(0, allocation.unallocated), places)) }
-    private var hasBase: Bool { if case .number? = context?.before["instalmentBase"] { return true }; return false }
+    private var hasBase: Bool { context.map { PaymentPlanRules.hasBase($0.before) } ?? false }
 
     var body: some View {
         SheetFrame(width: 560) {

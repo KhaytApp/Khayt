@@ -4073,6 +4073,8 @@
   "mach.api_ok": "Connecté",
   "mach.api_fail": "Connexion échouée",
   "mach.api_eta": "ETA",
+  "mach.ends_at": "Se termine {when}",
+  "mach.ends_tomorrow": "demain {time}",
   "mach.api_live": "Connexion imprimante en direct",
   "resin.wash": "Lavage à l'IPA",
   "resin.wash_duration": "Durée de lavage (min)",
