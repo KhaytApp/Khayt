@@ -1,0 +1,1 @@
+- The quote pay link (the job's line, the Send sheet and its Settings card), Settings › Connectors and the expenses screen are built with the `html` tag (no visible change).

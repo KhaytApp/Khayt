@@ -21,6 +21,8 @@
 
   const PL = () => global.KhaytQuotePayLink;
   const DAY = 86400;
+  // #128: every value below is escaped by the html`` tag (lib/html-tag.js); markup nests as html``.
+  const { html } = global.KhaytHtml || require('../lib/html-tag.js');
 
   const q = () => (settings && settings.quotePayLink) || {};
   const hasSecret = () => { const s = q().secret; return typeof s === 'string' && s.length > 0; };
@@ -67,11 +69,11 @@
     const { state, outdated } = lineState(order, now);
     if (!state) return '';
     const rec = order.payLink || {};
-    const id = escapeHtml(String(order.id));  // an attribute, never shown
+    const id = String(order.id);  // an attribute, never shown
     let text = '';
     let btn = '';
-    const primary = (act, label) => `<button type="button" class="btn primary qpl-btn" data-act="${act}" data-id="${id}">${escapeHtml(label)}</button>`;
-    const secondary = (act, label) => `<button type="button" class="btn qpl-btn" data-act="${act}" data-id="${id}">${escapeHtml(label)}</button>`;
+    const primary = (act, label) => html`<button type="button" class="btn primary qpl-btn" data-act="${act}" data-id="${id}">${label}</button>`;
+    const secondary = (act, label) => html`<button type="button" class="btn qpl-btn" data-act="${act}" data-id="${id}">${label}</button>`;
     if (state === 'ready') {
       text = t('qpl.line_ready');
       btn = primary('qpl-send', t('qpl.send'));
@@ -91,12 +93,12 @@
       btn = primary('qpl-settle', t('qpl.settle'));
     }
     const note = outdated
-      ? `<div class="qpl-line-outdated">${escapeHtml(t('qpl.line_outdated', { sent: riyals(rec.amount), now: money(PL().sums(order).total) }))}</div>`
+      ? html`<div class="qpl-line-outdated">${t('qpl.line_outdated', { sent: riyals(rec.amount), now: money(PL().sums(order).total) })}</div>`
       : '';
-    return `<div class="qpl-line" data-state="${state}"${outdated ? ' data-outdated="true"' : ''} data-id="${id}">
+    return html`<div class="qpl-line" data-state="${state}"${outdated ? html` data-outdated="true"` : ''} data-id="${id}">
       <div class="qpl-line-words">
-        <div class="qpl-line-label"><span class="qpl-dot" aria-hidden="true"></span>${escapeHtml(t('qpl.state_' + state))}</div>
-        <div class="qpl-line-text">${escapeHtml(text)}</div>${note}
+        <div class="qpl-line-label"><span class="qpl-dot" aria-hidden="true"></span>${t('qpl.state_' + state)}</div>
+        <div class="qpl-line-text">${text}</div>${note}
       </div>
       ${btn}
     </div>`;
@@ -107,7 +109,7 @@
     const order = printLog.find((o) => o.id === orderId);
     document.querySelectorAll('.qpl-line-host').forEach((host) => {
       if (host.dataset.id !== orderId) return;
-      host.innerHTML = order ? lineHtml(order) : '';
+      host.innerHTML = html`${order ? lineHtml(order) : ''}`;
     });
   }
 
@@ -142,26 +144,26 @@
     const name = cl ? localName(cl) : (order.client || '');
     const at = approvedAt(order);
     const bits = [PL().refOf(order), name, at ? t('qpl.approved_on', { date: shortDate(Date.parse(at)) }) : ''].filter(Boolean);
-    return `<div class="qpl-sheet-head">
-      <div><h3 id="qplTitle">${escapeHtml(t('qpl.send'))}</h3>
-      <div class="qpl-sub">${escapeHtml(bits.join(' · '))}</div></div>
-      <button type="button" class="btn ghost small qpl-x" data-qpl="close" aria-label="${escapeHtml(t('common.close'))}" title="${escapeHtml(t('common.close'))}">×</button>
+    return html`<div class="qpl-sheet-head">
+      <div><h3 id="qplTitle">${t('qpl.send')}</h3>
+      <div class="qpl-sub">${bits.join(' · ')}</div></div>
+      <button type="button" class="btn ghost small qpl-x" data-qpl="close" aria-label="${t('common.close')}" title="${t('common.close')}">×</button>
     </div>`;
   }
 
   function blockedHtml(order, code) {
     const r = reasonText(code, order);
     const action = code === 'not_set_up'
-      ? `<button type="button" class="btn primary" data-qpl="settings">${escapeHtml(t('qpl.open_settings'))}</button>`
-      : `<button type="button" class="btn primary" data-qpl="open-job">${escapeHtml(t('qpl.open_job'))}</button>`;
-    return `${headerHtml(order)}
-      <div class="qpl-note qpl-why" data-reason="${escapeHtml(code)}">
-        <div class="qpl-note-title">${escapeHtml(r.title)}</div>
-        <div class="qpl-note-body">${escapeHtml(r.body)}</div>
+      ? html`<button type="button" class="btn primary" data-qpl="settings">${t('qpl.open_settings')}</button>`
+      : html`<button type="button" class="btn primary" data-qpl="open-job">${t('qpl.open_job')}</button>`;
+    return html`${headerHtml(order)}
+      <div class="qpl-note qpl-why" data-reason="${code}">
+        <div class="qpl-note-title">${r.title}</div>
+        <div class="qpl-note-body">${r.body}</div>
       </div>
       <hr class="qpl-rule">
       <div class="qpl-actions">
-        <button type="button" class="btn" data-qpl="close">${escapeHtml(t('common.close'))}</button>
+        <button type="button" class="btn" data-qpl="close">${t('common.close')}</button>
         ${action}
       </div>`;
   }
@@ -177,27 +179,28 @@
       const sub = [it.spec || '',
         it.quantity > 1 ? `${it.quantity} × ${money(it.unit_amount)}` : '',
         it.weight_grams > 0 ? t(it.quantity > 1 ? 'qpl.grams_each' : 'qpl.grams', { g: it.weight_grams }) : ''].filter(Boolean).join(' · ');
-      return `<li class="qpl-item"><div class="qpl-item-what"><div class="qpl-item-title">${escapeHtml(it.title)}</div>${sub ? `<div class="qpl-item-sub">${escapeHtml(sub)}</div>` : ''}</div>
-        <div class="qpl-num">${escapeHtml(money(it.unit_amount * it.quantity))}</div></li>`;
-    }).join('');
-    const seg = ['ar', 'en'].map((l) => `<label class="qpl-seg-opt"><input type="radio" name="qplLang" value="${l}"${l === lang ? ' checked' : ''}><span${l === 'ar' ? ' lang="ar" dir="rtl"' : ' lang="en"'}>${l === 'ar' ? 'العربية' : 'English'}</span></label>`).join('');
-    return `${headerHtml(order)}
+      return html`<li class="qpl-item"><div class="qpl-item-what"><div class="qpl-item-title">${it.title}</div>${sub ? html`<div class="qpl-item-sub">${sub}</div>` : ''}</div>
+        <div class="qpl-num">${money(it.unit_amount * it.quantity)}</div></li>`;
+    });
+    const seg = ['ar', 'en'].map((l) => html`<label class="qpl-seg-opt"><input type="radio" name="qplLang" value="${l}"${l === lang ? html` checked` : ''}>${l === 'ar'
+      ? html`<span lang="ar" dir="rtl">العربية</span>` : html`<span lang="en">English</span>`}</label>`);
+    return html`${headerHtml(order)}
       <ul class="qpl-items">${rows}</ul>
-      <div class="qpl-total"><span>${escapeHtml(t('qpl.customer_pays'))}</span><strong class="qpl-num" data-qpl-total>${escapeHtml(money(total))} ${escapeHtml(t('qpl.sar'))}</strong></div>
+      <div class="qpl-total"><span>${t('qpl.customer_pays')}</span><strong class="qpl-num" data-qpl-total>${money(total)} ${t('qpl.sar')}</strong></div>
       <div class="qpl-note">
-        <div class="qpl-note-title">${escapeHtml(t('qpl.delivery_title'))}</div>
-        <div class="qpl-note-body">${escapeHtml(delivery > 0
+        <div class="qpl-note-title">${t('qpl.delivery_title')}</div>
+        <div class="qpl-note-body">${delivery > 0
           ? t('qpl.delivery_body', { amount: riyals(delivery) + ' ' + t('qpl.sar'), g: grams })
-          : t('qpl.delivery_body_none', { g: grams }))}</div>
+          : t('qpl.delivery_body_none', { g: grams })}</div>
       </div>
-      <fieldset class="qpl-reads"><legend>${escapeHtml(t('qpl.customer_reads'))}</legend><div class="qpl-seg">${seg}</div></fieldset>
-      <p class="qpl-valid">${escapeHtml(t('qpl.valid_until', { date: until }))}</p>
+      <fieldset class="qpl-reads"><legend>${t('qpl.customer_reads')}</legend><div class="qpl-seg">${seg}</div></fieldset>
+      <p class="qpl-valid">${t('qpl.valid_until', { date: until })}</p>
       <p class="qpl-status" role="status"></p>
       <hr class="qpl-rule">
       <div class="qpl-actions">
-        <button type="button" class="btn" data-qpl="close">${escapeHtml(t('common.cancel'))}</button>
-        <button type="button" class="btn" data-qpl="copy">${escapeHtml(t('qpl.copy_link'))}</button>
-        <button type="button" class="btn primary" data-qpl="whatsapp">${escapeHtml(t('qpl.send_whatsapp'))}</button>
+        <button type="button" class="btn" data-qpl="close">${t('common.cancel')}</button>
+        <button type="button" class="btn" data-qpl="copy">${t('qpl.copy_link')}</button>
+        <button type="button" class="btn primary" data-qpl="whatsapp">${t('qpl.send_whatsapp')}</button>
       </div>`;
   }
 
@@ -209,10 +212,10 @@
     const blockers = P.blockers(order, { settings, clients, config: config() });
     let lang = customerLocale(order);
     const signed = {};  // locale → url, for this opening of the sheet
-    const overlay = appendStackedModal(`<div class="modal qpl-sheet" role="dialog" aria-modal="true" aria-labelledby="qplTitle" data-id="${escapeHtml(order.id)}"></div>`);
+    const overlay = appendStackedModal(html`<div class="modal qpl-sheet" role="dialog" aria-modal="true" aria-labelledby="qplTitle" data-id="${order.id}"></div>`);
     const sheet = overlay.querySelector('.qpl-sheet');
     const draw = (code) => {
-      sheet.innerHTML = code ? blockedHtml(order, code) : readyHtml(order, lang);
+      sheet.innerHTML = html`${code ? blockedHtml(order, code) : readyHtml(order, lang)}`;
       const first = sheet.querySelector('.qpl-actions .btn.primary') || sheet.querySelector('button');
       if (first) first.focus();
     };
@@ -279,31 +282,31 @@
     const c = q();
     const at = c.secretSetAt ? shortDate(Date.parse(c.secretSetAt)) : '';
     const stored = hasSecret()
-      ? `<div class="qpl-secret-row">
-          <div class="qpl-secret-dots" id="qpl_secretState"><span aria-hidden="true">••••••••</span> ${escapeHtml(at ? t('qpl.secret_saved_on', { date: at }) : t('qpl.secret_saved'))}</div>
-          <button type="button" class="btn" data-qpl-set="replace">${escapeHtml(t('qpl.replace'))}</button>
-          <button type="button" class="btn ghost qpl-remove" data-qpl-set="remove">${escapeHtml(t('qpl.remove'))}</button>
+      ? html`<div class="qpl-secret-row">
+          <div class="qpl-secret-dots" id="qpl_secretState"><span aria-hidden="true">••••••••</span> ${at ? t('qpl.secret_saved_on', { date: at }) : t('qpl.secret_saved')}</div>
+          <button type="button" class="btn" data-qpl-set="replace">${t('qpl.replace')}</button>
+          <button type="button" class="btn ghost qpl-remove" data-qpl-set="remove">${t('qpl.remove')}</button>
         </div>`
-      : `<div class="qpl-secret-row">
-          <div class="qpl-secret-dots is-empty" id="qpl_secretState">${escapeHtml(t('qpl.secret_none'))}</div>
-          <button type="button" class="btn" data-qpl-set="replace">${escapeHtml(t('qpl.set_secret'))}</button>
+      : html`<div class="qpl-secret-row">
+          <div class="qpl-secret-dots is-empty" id="qpl_secretState">${t('qpl.secret_none')}</div>
+          <button type="button" class="btn" data-qpl-set="replace">${t('qpl.set_secret')}</button>
         </div>`;
-    return `<div class="settings-section-head">${escapeHtml(t('qpl.settings_title'))}</div>
-      <p class="settings-panel-hint" id="qpl_intro">${escapeHtml(t('qpl.settings_intro'))}</p>
-      <label for="qpl_storeUrl">${escapeHtml(t('qpl.store_address'))}</label>
-      <input type="url" id="qpl_storeUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" value="${escapeHtml(c.storeUrl || '')}">
+    return html`<div class="settings-section-head">${t('qpl.settings_title')}</div>
+      <p class="settings-panel-hint" id="qpl_intro">${t('qpl.settings_intro')}</p>
+      <label for="qpl_storeUrl">${t('qpl.store_address')}</label>
+      <input type="url" id="qpl_storeUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" value="${c.storeUrl || ''}">
       <div class="qpl-v2" id="qpl_v2" hidden></div>
       <div class="qpl-v1" id="qpl_v1">
-      <div class="qpl-label" id="qpl_secretLabel">${escapeHtml(t('qpl.link_secret'))}</div>
+      <div class="qpl-label" id="qpl_secretLabel">${t('qpl.link_secret')}</div>
       <div role="group" aria-labelledby="qpl_secretLabel">${stored}
         <div class="qpl-secret-edit" hidden>
-          <input type="password" id="qpl_secretInput" autocomplete="off" spellcheck="false" aria-label="${escapeHtml(t('qpl.link_secret'))}" aria-describedby="qpl_secretRule">
-          <button type="button" class="btn primary" data-qpl-set="save">${escapeHtml(t('qpl.save_secret'))}</button>
-          <button type="button" class="btn ghost" data-qpl-set="cancel">${escapeHtml(t('common.cancel'))}</button>
-          <p class="settings-field-hint" id="qpl_secretRule">${escapeHtml(t('qpl.secret_rule'))}</p>
+          <input type="password" id="qpl_secretInput" autocomplete="off" spellcheck="false" aria-label="${t('qpl.link_secret')}" aria-describedby="qpl_secretRule">
+          <button type="button" class="btn primary" data-qpl-set="save">${t('qpl.save_secret')}</button>
+          <button type="button" class="btn ghost" data-qpl-set="cancel">${t('common.cancel')}</button>
+          <p class="settings-field-hint" id="qpl_secretRule">${t('qpl.secret_rule')}</p>
         </div>
       </div>
-      <p class="settings-field-hint">${escapeHtml(t('qpl.secret_hint'))}</p>
+      <p class="settings-field-hint">${t('qpl.secret_hint')}</p>
       </div>`;
   }
 
@@ -313,7 +316,7 @@
     // A redraw after the secret changes keeps an address typed and not yet saved.
     const typed = keepTyped ? el.querySelector('#qpl_storeUrl') : null;
     const value = typed ? typed.value : null;
-    el.innerHTML = settingsHtml();
+    el.innerHTML = html`${settingsHtml()}`;
     if (value !== null) el.querySelector('#qpl_storeUrl').value = value;
     refreshV2();
   }
@@ -331,44 +334,44 @@
   const tail = (kid) => String(kid || '').slice(-4);
 
   function v2Row(text, buttons) {
-    return `<div class="qpl-secret-row qpl-key-row">
-      <div class="qpl-secret-dots">${escapeHtml(text)}</div>${buttons || ''}</div>`;
+    return html`<div class="qpl-secret-row qpl-key-row">
+      <div class="qpl-secret-dots">${text}</div>${buttons || ''}</div>`;
   }
-  const v2Btn = (act, label, kid, cls) => `<button type="button" class="btn ${cls || ''}" data-qpl-v2="${act}"${kid ? ` data-kid="${escapeHtml(kid)}"` : ''}>${escapeHtml(label)}</button>`;
+  const v2Btn = (act, label, kid, cls) => html`<button type="button" class="btn ${cls || ''}" data-qpl-v2="${act}"${kid ? html` data-kid="${kid}"` : ''}>${label}</button>`;
 
   function v2Html(st) {
-    if (!st.cloud) return `<div class="qpl-label">${escapeHtml(t('qpl.v2_keys'))}</div>${v2Row(t('qpl.v2_no_cloud'))}`;
-    if (!st.ok) return `<div class="qpl-label">${escapeHtml(t('qpl.v2_keys'))}</div>${v2Row(t('qpl.v2_unreachable'), v2Btn('refresh', t('qpl.v2_retry')))}`;
+    if (!st.cloud) return html`<div class="qpl-label">${t('qpl.v2_keys')}</div>${v2Row(t('qpl.v2_no_cloud'))}`;
+    if (!st.ok) return html`<div class="qpl-label">${t('qpl.v2_keys')}</div>${v2Row(t('qpl.v2_unreachable'), v2Btn('refresh', t('qpl.v2_retry')))}`;
     const others = (st.keys || []).filter((k) => !k.mine);
     // While this computer waits for approval it acts on no other key (frame 94:778).
     const mayAct = isOwner() && st.state !== 'pending';
     const otherRows = others.map((k) => v2Row(t('qpl.v2_key_other', { device: k.device || t('qpl.v2_another_computer'), date: v2Date(k.created), key: k.short }),
-      mayAct ? v2Btn('revoke', t('qpl.v2_revoke'), k.kid, 'ghost qpl-remove') : '')).join('');
-    const codeRow = v2Revoking ? `<div class="qpl-secret-edit">
-        <input type="text" id="qpl_v2Code" autocomplete="one-time-code" spellcheck="false" maxlength="8" aria-label="${escapeHtml(t('qpl.v2_code'))}" placeholder="${escapeHtml(t('qpl.v2_code'))}">
+      mayAct ? v2Btn('revoke', t('qpl.v2_revoke'), k.kid, 'ghost qpl-remove') : ''));
+    const codeRow = v2Revoking ? html`<div class="qpl-secret-edit">
+        <input type="text" id="qpl_v2Code" autocomplete="one-time-code" spellcheck="false" maxlength="8" aria-label="${t('qpl.v2_code')}" placeholder="${t('qpl.v2_code')}">
         ${v2Btn('revoke-confirm', t('qpl.v2_revoke'), v2Revoking, 'danger')}
         ${v2Btn('revoke-cancel', t('common.cancel'), '', 'ghost')}
-        <p class="settings-field-hint">${escapeHtml(t('qpl.v2_code_sent'))}</p></div>` : '';
+        <p class="settings-field-hint">${t('qpl.v2_code_sent')}</p></div>` : '';
 
     if (st.state === 'none' || st.state === 'unpublished' || st.state === 'revoked') {
-      return `<div class="qpl-label">${escapeHtml(t('qpl.v2_this_computer'))}</div>
+      return html`<div class="qpl-label">${t('qpl.v2_this_computer')}</div>
         ${v2Row(t('qpl.v2_none'), v2Btn('setup', t('qpl.v2_setup'), '', 'primary'))}${otherRows}${codeRow}
-        <p class="settings-field-hint">${escapeHtml(t('qpl.v2_hint'))}</p>`;
+        <p class="settings-field-hint">${t('qpl.v2_hint')}</p>`;
     }
     if (st.state === 'pending') {
-      return `<div class="qpl-label">${escapeHtml(t('qpl.v2_this_computer'))}</div>
+      return html`<div class="qpl-label">${t('qpl.v2_this_computer')}</div>
         ${v2Row(t('qpl.v2_waiting', { date: v2Date(st.mine && st.mine.requestedAt) }), v2Btn('cancel', t('qpl.v2_cancel_request')))}${otherRows}
-        <p class="settings-field-hint">${escapeHtml(t('qpl.v2_waiting_hint', { key: tail(st.mine && st.mine.kid) }))}</p>`;
+        <p class="settings-field-hint">${t('qpl.v2_waiting_hint', { key: tail(st.mine && st.mine.kid) })}</p>`;
     }
     const mine = (st.keys || []).find((k) => k.mine);
     const mineRow = v2Row(t('qpl.v2_key_mine', { status: t('qpl.v2_status_' + st.state), date: v2Date(mine && mine.created), key: st.mine.short }),
-      (st.state === 'current' ? v2Btn('rotate', t('qpl.v2_rotate')) : '') + (isOwner() ? v2Btn('revoke', t('qpl.v2_revoke'), st.mine.kid, 'ghost qpl-remove') : ''));
+      [st.state === 'current' ? v2Btn('rotate', t('qpl.v2_rotate')) : '', isOwner() ? v2Btn('revoke', t('qpl.v2_revoke'), st.mine.kid, 'ghost qpl-remove') : '']);
     const asks = (st.pending || []).map((p) => v2Row(t('qpl.v2_asks', { device: p.device || t('qpl.v2_another_computer'), key: p.short, date: v2Date(p.requested) }),
-      v2Btn('approve', t('qpl.v2_approve'), p.kid) + v2Btn('decline', t('qpl.v2_decline'), p.kid, 'ghost qpl-remove'))).join('');
-    const asksBlock = asks ? `<div class="qpl-label">${escapeHtml(t('qpl.v2_asks_head'))}</div>${asks}
-        <p class="settings-field-hint">${escapeHtml(t('qpl.v2_approve_hint', { key: tail(st.pending[0].kid) }))}</p>` : '';
-    return `${asksBlock}<div class="qpl-label">${escapeHtml(t('qpl.v2_keys'))}</div>${mineRow}${otherRows}${codeRow}
-      <p class="settings-field-hint">${escapeHtml(t('qpl.v2_hint'))}</p>`;
+      [v2Btn('approve', t('qpl.v2_approve'), p.kid), v2Btn('decline', t('qpl.v2_decline'), p.kid, 'ghost qpl-remove')]));
+    const asksBlock = asks.length ? html`<div class="qpl-label">${t('qpl.v2_asks_head')}</div>${asks}
+        <p class="settings-field-hint">${t('qpl.v2_approve_hint', { key: tail(st.pending[0].kid) })}</p>` : '';
+    return html`${asksBlock}<div class="qpl-label">${t('qpl.v2_keys')}</div>${mineRow}${otherRows}${codeRow}
+      <p class="settings-field-hint">${t('qpl.v2_hint')}</p>`;
   }
 
   async function refreshV2() {
@@ -382,7 +385,7 @@
     const intro = document.getElementById('qpl_intro');
     if (intro) intro.textContent = t('qpl.v2_intro');
     host.hidden = false;
-    host.innerHTML = v2Html(st);
+    host.innerHTML = html`${v2Html(st)}`;
   }
 
   async function onV2Click(e) {
@@ -430,13 +433,13 @@
    * once. Two steps, like Revoke: a warning, then the code Khayt Cloud emails. */
   let resetAsked = false;
   function resetHtml() {
-    const btn = `<button type="button" class="btn danger" data-qlk-reset="start">${escapeHtml(t('qpl.v2_reset'))}</button>`;
-    if (!resetAsked) return `<div class="btn-row" style="margin-top:10px;">${btn}</div>`;
-    return `<div class="qpl-secret-edit" style="margin-top:10px;">
-      <input type="text" id="qlk_resetCode" autocomplete="one-time-code" spellcheck="false" maxlength="8" aria-label="${escapeHtml(t('qpl.v2_code'))}" placeholder="${escapeHtml(t('qpl.v2_code'))}">
-      <button type="button" class="btn danger" data-qlk-reset="confirm">${escapeHtml(t('qpl.v2_reset_now'))}</button>
-      <button type="button" class="btn ghost" data-qlk-reset="cancel">${escapeHtml(t('common.cancel'))}</button>
-      <p class="settings-field-hint">${escapeHtml(t('qpl.v2_code_sent'))}</p></div>`;
+    const btn = html`<button type="button" class="btn danger" data-qlk-reset="start">${t('qpl.v2_reset')}</button>`;
+    if (!resetAsked) return html`<div class="btn-row" style="margin-top:10px;">${btn}</div>`;
+    return html`<div class="qpl-secret-edit" style="margin-top:10px;">
+      <input type="text" id="qlk_resetCode" autocomplete="one-time-code" spellcheck="false" maxlength="8" aria-label="${t('qpl.v2_code')}" placeholder="${t('qpl.v2_code')}">
+      <button type="button" class="btn danger" data-qlk-reset="confirm">${t('qpl.v2_reset_now')}</button>
+      <button type="button" class="btn ghost" data-qlk-reset="cancel">${t('common.cancel')}</button>
+      <p class="settings-field-hint">${t('qpl.v2_code_sent')}</p></div>`;
   }
   async function renderResetKeys() {
     const host = document.getElementById('qlkResetHost');
@@ -445,7 +448,7 @@
     try { st = await global.hubAPI.qlkStatus(); } catch (_) { return; }
     if (!st || !st.enabled || !st.cloud || !isOwner()) { host.hidden = true; host.innerHTML = ''; return; }
     host.hidden = false;
-    host.innerHTML = resetHtml();
+    host.innerHTML = html`${resetHtml()}`;
   }
   document.addEventListener('click', async (e) => {
     if (e.target.closest('.settings-nav-item')) { setTimeout(renderResetKeys, 0); }
@@ -532,7 +535,7 @@
   document.addEventListener('click', onClick);
   document.addEventListener('click', onSettingsClick);
 
-  const payLinkLineHtml = (order) => `<div class="qpl-line-host" data-id="${escapeHtml(String(order.id))}">${lineHtml(order)}</div>`;
+  const payLinkLineHtml = (order) => html`<div class="qpl-line-host" data-id="${String(order.id)}">${lineHtml(order)}</div>`;
   const payLinkCanSend = (order) => !!PL() && PL().canSendFrom(lineState(order, Date.now()).state);
   const renderPayLinkSettingsNow = () => renderPayLinkSettings(false);
 
