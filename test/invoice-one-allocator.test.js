@@ -93,6 +93,29 @@ test('a window save with an OLDER counter and an UNNUMBERED copy of an API-appro
   } finally { w.done(); }
 });
 
+test('a stale window save of a job the API approved: the disk keeps main\'s fresh stamp whole, not the early one (#3255 review)', async () => {
+  // Stamped early (an empty buyer, a kind), its customer not in the book, ZATCA off by the approval.
+  const early = Object.assign(quote('A'), { clientId: 'c-gone', invoiceBuyer: { cr: '', vat: '' }, invoiceType: 'simplified' });
+  const w = world({ settings: { invNumNext: 1, invNumYear: YEAR, enableVat: true, vatRate: 5 }, clients: [], printLog: [early] });
+  try {
+    const windowBook = JSON.parse(JSON.stringify(w.disk()));
+    await apiApprove(w, 'A');
+    const approved = w.disk().printLog[0];
+    assert.ok(approved.invoiceNumber);
+    assert.equal(approved.invoiceBuyer, undefined, 'the approval stamped fresh');
+    assert.equal(approved.invoiceType, undefined);
+    // Both merges: the save's first (mergeStoreSecretsFromDisk) and the chain's (reconcileMainOwned).
+    const merged = w.io.mergeStoreSecretsFromDisk(windowBook);
+    assert.equal(merged.printLog[0].invoiceBuyer, undefined, 'the first merge drops the early buyer');
+    await w.io.atomicWriteStoreWith(() => { w.io.reconcileMainOwned(windowBook); return JSON.stringify(windowBook); });
+    const after = w.disk().printLog[0];
+    assert.equal(after.invoiceNumber, approved.invoiceNumber, 'the number kept');
+    assert.equal(after.invoiceBuyer, undefined, 'reconcileMainOwned: the early buyer is not written back');
+    assert.equal(after.invoiceType, undefined, 'nor the early kind');
+    assert.deepEqual(after.invoiceTax, approved.invoiceTax);
+  } finally { w.done(); }
+});
+
 test('ensure is idempotent: a re-read that failed asks again and gets THE SAME number, never a second', async () => {
   const w = world({ settings: { invNumNext: 7, invNumYear: YEAR }, printLog: [{ id: 'J', status: 'pending', price: 100, date: `${YEAR}-01-05`, quoteAcceptedAt: `${YEAR}-01-05`, statusHistory: [{ status: 'quote' }] }] });
   try {
@@ -129,7 +152,7 @@ test('the window takes every number from main (source pins)', () => {
   const inv = read('renderer/invoicing.js');
   assert.match(inv, /async function nextInvoiceNumber\(\) \{\s*if \(hasMainNumbers\(\)\) return \(await numbersFromMain\(\{ op: 'invoice'/);
   assert.match(inv, /if \(hasMainNumbers\(\)\) \{ Promise\.resolve\(\)\.then\(\(\) => ensureNumberOnDisk\(order\.id\)\); return true; \}/);
-  assert.match(read('renderer/app-boot.js'), /if \(!order\.invoiceNum && typeof ensureNumberOnDisk === 'function'\) await ensureNumberOnDisk\(id\);/);
+  assert.match(read('renderer/app-boot.js'), /if \(!\(order\.invoiceNum \|\| order\.invoiceNumber\) && typeof ensureNumberOnDisk === 'function'\) await ensureNumberOnDisk\(id\);/);
   assert.doesNotMatch(read('renderer/app-boot.js'), /order\.invoiceNum = nextInvoiceNumber\(\)/);
   assert.match(read('renderer/lan-owed-drain.js'), /await ensureNumberOnDisk\(order\.id\)/);
   assert.match(read('renderer/order-flows.js'), /allocated,\n  \}\);/);

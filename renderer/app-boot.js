@@ -803,7 +803,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // NEVER numbered on this window's copy (#3166 review): main numbers the job on the book on
             // disk, once. A re-read that failed above left this copy without the number main already
             // gave; asking again returns THAT number, never a second, different one.
-            if (!order.invoiceNum && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(id);
+            if (!(order.invoiceNum || order.invoiceNumber) && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(id);
             fireWebhook('quote_approved', { orderId: id, project: order.project, client: order.client });
           }
           renderLogs();

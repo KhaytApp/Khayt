@@ -2249,9 +2249,12 @@ function openDuplicateNumbers() {
       }
       given = r.given; before = r.before; after = r.after;
       Object.assign(order, r.fields);
+      // Main's issue stamp WHOLE (#3255 review): a field main's job lacks (no customer found, ZATCA
+      // off) goes, or this window's early one is saved back over the fresh stamp.
+      KhaytOrderNew.takeIssueStamp(order, r.fields);
     } else {
       before = KhaytOrderNew.renumberSnapshot(order, settings);
-      given = KhaytOrderNew.renumber(order, settings, printLog, year);
+      given = KhaytOrderNew.renumber(order, settings, printLog, year, typeof clients !== 'undefined' ? clients : []);
       if (!given) return;
       after = KhaytOrderNew.renumberSnapshot(order, settings);
     }
