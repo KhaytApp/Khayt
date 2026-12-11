@@ -1,0 +1,1 @@
+- Keep as owed back on a payment plan no longer collects one unit too many from an instalment when an earlier one holds a fraction (for example JPY 12.5), and is no longer refused when keeping brings the plan down to nothing.
