@@ -1527,7 +1527,8 @@ function openSubscriptionsModal() {
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
       s.status = s.status === 'active' ? 'paused' : 'active'; saveAll(); render(modal);
     }));
-        if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(printLog[0]);   // issued: stamped
+    // No invoice is stamped here: this window issues none. A bill is stamped where it is issued
+    // (checkSubscriptionBilling), not the newest job on every redraw (#2930's misplaced line).
     modal.querySelectorAll('.subEnd').forEach(b => b.addEventListener('click', async () => {
       if (!(await confirmModal(t('subs.end_q') || 'End this subscription? It will stop billing.', { danger: true }))) return;
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
