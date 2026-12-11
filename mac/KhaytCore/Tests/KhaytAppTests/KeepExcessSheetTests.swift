@@ -126,6 +126,11 @@ struct KeepExcessSheetTests {
         #expect(sheet.contains("commit(keep: true)"))
         #expect(sheet.contains(".disabled((!asked && shop.engine != nil) || blocked)"))
         let money = MenuCoverageTests.source("Shop+Money.swift")
-        #expect(money.contains("overpaidWrites: opening != nil, keepExcessAsOwedBack: keepExcess"))
+        // Record payment hands the sheet's opening, key and keep to the shared write (paymentInWrite,
+        // plans S1), which passes them to the rule.
+        #expect(money.contains("overpaidWrites: opening != nil, keepExcess: keepExcess,"))
+        #expect(money.contains("paymentKey: key, opening: opening)"))
+        #expect(money.contains("overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,"))
+        #expect(money.contains("paymentKey: paymentKey, opening: opening)"))
     }
 }
