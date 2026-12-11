@@ -105,4 +105,39 @@ import KhaytCore
             #expect(job["paidAmount"] == .number(10))
         }
     }
+
+    @MainActor @Test("a base of -1 is no base: the row is collected and the plan re-based, as lib and the iPhone do (#3247 review)")
+    func negativeBaseIsAskedAndRebased() async throws {
+        // SAR, base -1, row A paid 400 by its own payment, row B open 600; 700 paid on a 1300 job.
+        let order: [String: JSONValue] = [
+            "id": .string("N"), "status": .string("pending"), "price": .number(1300), "paidAmount": .number(700),
+            "paymentStatus": .string("partial"), "instalmentBase": .number(-1),
+            "instalments": .array([
+                .object(["id": .string("A"), "amount": .number(400), "dueDate": .string("2026-12-05"), "paid": .bool(true),
+                         "paidAt": .string("2026-12-05"), "recorded": .bool(true), "taken": .number(400)]),
+                .object(["id": .string("B"), "amount": .number(600), "dueDate": .string("2026-12-20"), "paid": .bool(false)]),
+            ])]
+        #expect(PaymentPlanRules.hasBase(order) == false)
+        let root: [String: JSONValue] = ["printFiles": .array([]), "printLog": .array([.object(order)]),
+                                         "settings": .object(["currency": .string("SAR")])]
+        try await withPerfBook(root) { shop, url in
+            let c = try #require(await shop.planContext("N"))
+            let rows = PlanDraftRow.rows(of: c.before)
+            guard case .pay(let pay, _) = Shop.rowPayment(rows, rowId: .string("B"), c) else {
+                Issue.record("refused: the Mac must ask and re-base, not refuse no_base"); return
+            }
+            #expect(abs(pay - 600) < 0.0005)
+            #expect(await shop.recordPlanRow("N", rows: rows, rowId: .string("B"), method: "cash", paidAt: "2026-12-11"),
+                    Comment(rawValue: shop.moveProblem ?? "-"))
+            let after = try LibraryEditPerfTests.s1Job(url, "N")
+            #expect(after["instalmentBase"] == .number(300), "re-based: 700 held less A's 400")
+            #expect(LibraryEditPerfTests.s1Number(after["paidAmount"]) == 1300)
+        }
+    }
+
+    @Test("planFloor: a base of -50 counts as nothing, the rows' 500 stands (lib 500, not 450)")
+    func negativeFloor() {
+        #expect(PaymentSheetPreflight.planFloor(base: -50, rowCount: 2, recordedRows: [500], digits: 2) == 500)
+    }
 }
+
