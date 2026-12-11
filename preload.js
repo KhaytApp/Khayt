@@ -38,6 +38,7 @@ const hubAPI = {
   // QR + meta
   generateQR: (text, options) => ipcRenderer.invoke('hub:generate-qr', text, options),
   appVersion: () => ipcRenderer.invoke('hub:app-version'),
+  systemHourCycle: () => ipcRenderer.invoke('hub:system-hour-cycle'),
 
   // MakerRun library sync (site ↔ app): pull the user's saved designs and download them locally.
   // The hub:bedready-* channel names are the pre-rename wire names, kept as-is: they are internal to

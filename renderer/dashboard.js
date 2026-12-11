@@ -1058,10 +1058,13 @@ function renderMaterialUsageChart() {
         const temps = (s.tempNozzle || s.tempBed)
           ? `${s.tempNozzle ? Math.round(s.tempNozzle) + '°' : '?'}/${s.tempBed ? Math.round(s.tempBed) + '°' : '?'}`
           : '';
+        // "· Ends 2:04 PM" after the time left, from the same figure (lib/ends-at.js); one
+        // piece that moves to its own line when the tile is tight.
+        const ends = eta && typeof KhaytEndsAtView !== 'undefined' ? KhaytEndsAtView.endsAtFor(s) : '';
         const meta = [
           temps ? `🌡 ${escapeHtml(temps)}` : '',
           eta ? `⏱ ${escapeHtml(t('mach.api_eta'))} ${escapeHtml(eta)}` : '',
-        ].filter(Boolean).join(' · ');
+        ].filter(Boolean).join(' · ') + (ends ? ` <span class="dash-ends">· ${escapeHtml(ends)}</span>` : '');
         body = `
           <div role="status" aria-live="polite" class="dash-printer-state" style="color:${col};font-weight:600;">${escapeHtml(label)}${printing ? ` · ${pct}%` : ''}</div>
           ${printing ? `<div class="dash-printer-bar"><div style="width:${pct}%;background:${col};"></div></div>` : ''}
