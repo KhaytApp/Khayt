@@ -297,7 +297,7 @@ function approveQuote(orderId) {
   order.status = 'pending';
   order.quoteAcceptedAt = localDateStr();
   // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
-  if (!order.invoiceNum) {
+  if (!OrderNew().hasInvoiceNumber(order)) {
     if (hasMainNumbers()) Promise.resolve().then(() => ensureNumberOnDisk(order.id));
     else {
       order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);

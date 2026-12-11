@@ -36,11 +36,15 @@ test('the vectors are what the rule says (regenerate with scripts/write-issue-st
   const { vectors, fields } = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'fixtures', 'issue-stamp-vectors.json'), 'utf8'));
   assert.deepEqual(fields, N.ISSUE_STAMP_FIELDS);
   assert.ok(vectors.length >= 9);
+  assert.ok(vectors.some((v) => v.op === 'disk') && vectors.some((v) => v.expect.issued === true), 'the #3255 cases are there');
   for (const v of vectors) {
-    const job = JSON.parse(JSON.stringify(v.job));
+    let job = JSON.parse(JSON.stringify(v.job));
+    assert.equal(N.wasIssued(job, v.settings || {}), v.expect.issued, `${v.name}: issued`);
     if (v.op === 'ensure') N.ensureInvoiceNumber(job, v.settings, v.year, [], v.clients);
     else if (v.op === 'renumber') N.renumber(job, v.settings, [], v.year, v.clients);
-    else N.takeIssueStamp(job, v.fields);
+    else if (v.op === 'disk') job = N.keepIssuedFromDisk(job, v.disk);
+    else if (v.op === 'take') N.takeIssueStamp(job, v.fields);
+    else assert.fail('unknown op ' + v.op);
     assert.equal(job.invoiceNumber || null, v.expect.invoiceNumber, v.name);
     for (const k of fields) assert.deepEqual(job[k] === undefined ? null : job[k], v.expect[k], `${v.name}: ${k}`);
   }
@@ -102,6 +106,53 @@ test('renumber: a first number stamps fresh and its undo puts the job back as it
   assert.deepEqual(issued.invoiceBuyer, { cr: '', vat: '' });
 });
 
+// ── #3255 review ─────────────────────────────────────────────────────────────────────────────
+// An invoice issued before the number fields existed: its first credit note stamped its tax (15%).
+const TAX_THEN = (() => { const j = {}; D.stampInvoiceTax(j, THEN); return j.invoiceTax; })();
+const legacyJob = (extra) => Object.assign({ id: 'INV-2024-0012', status: 'completed', clientId: 'c1', price: 100,
+  invoiceTax: JSON.parse(JSON.stringify(TAX_THEN)), creditNotes: [{ id: 'cn-1', amount: 10 }] }, extra || {});
+
+test('an invoice issued before the number fields (Fable\'s INV-2024-0012) keeps the tax its credit note says: Renumber, main\'s Renumber and ensure', () => {
+  const s = Object.assign({}, NOW);
+  const job = legacyJob();
+  assert.equal(N.wasIssued(job, s), true);
+  N.renumber(job, s, [], YEAR, [BUYER]);
+  assert.ok(job.invoiceNumber);
+  assert.deepEqual(job.invoiceTax, TAX_THEN, 'renumber: the invoice agrees with its credit note');
+  // Main's Renumber (the window asks it), and main's ensure on a legacy accepted quote.
+  const book = { settings: Object.assign({}, NOW), clients: [BUYER], printLog: [legacyJob()] };
+  const r = numbersOp(book, { op: 'renumber', order: legacyJob(), year: YEAR });
+  assert.equal(r.result.ok, true);
+  assert.deepEqual(r.result.fields.invoiceTax, TAX_THEN, 'main\'s renumber');
+  const q = legacyJob({ id: 'QUO-2024-0003', quoteAcceptedAt: '2024-03-01', status: 'pending' });
+  const e = numbersOp({ settings: Object.assign({}, NOW), clients: [BUYER], printLog: [q] }, { op: 'ensure', orderId: q.id });
+  assert.equal(e.result.ok, true);
+  assert.ok(e.book.printLog[0].invoiceNumber);
+  assert.deepEqual(e.book.printLog[0].invoiceTax, TAX_THEN, 'main\'s ensure on a legacy accepted quote');
+  // And the LAN's approve path keeps it the same way (ensureInvoiceNumber).
+  const lq = legacyJob({ id: 'QUO-2024-0005', quoteAcceptedAt: '2024-03-01', status: 'pending' });
+  N.ensureInvoiceNumber(lq, Object.assign({}, NOW), YEAR, [], [BUYER]);
+  assert.deepEqual(lq.invoiceTax, TAX_THEN);
+});
+
+test('the window\'s Renumber through main, the customer not found: main\'s answer replaces the early buyer and kind (MED 3)', () => {
+  const s = Object.assign({}, NOW, { enableZatca: false });
+  const job = early({ id: 'QUO-2026-0007', status: 'pending', quoteAcceptedAt: '2026-12-10', clientId: 'c-gone' });
+  const r = numbersOp({ settings: s, clients: [BUYER], printLog: [JSON.parse(JSON.stringify(job))] }, { op: 'renumber', order: JSON.parse(JSON.stringify(job)), year: YEAR });
+  assert.equal(r.result.ok, true);
+  // What renderer/settings.js does with the answer.
+  const mine = JSON.parse(JSON.stringify(job));
+  Object.assign(mine, r.result.fields);
+  N.takeIssueStamp(mine, r.result.fields);
+  assert.ok(mine.invoiceNumber);
+  assert.equal(mine.invoiceBuyer, undefined, 'the early empty buyer is not saved back');
+  assert.equal(mine.invoiceType, undefined, 'nor the early kind');
+  assert.equal(mine.invoiceTax.rates[0].percent, 5);
+  // Object.assign alone kept them: the bug, as the window had it.
+  const old = Object.assign(JSON.parse(JSON.stringify(job)), r.result.fields);
+  assert.ok(old.invoiceType || old.invoiceBuyer, 'without takeIssueStamp the early stamp stays');
+});
+
 test('the window\'s own numbering (no main): the board\'s move and Approve stamp fresh', () => {
   const { setupDom } = require('./helpers/dom.js');
   const dom = setupDom();
@@ -127,6 +178,12 @@ test('the window\'s paths call the shared helpers, and a split copies only an is
   assert.match(inv, /OrderNew\(\)\.takeIssueStamp\(order, r\.fields\);/);
   assert.match(inv, /OrderNew\(\)\.stampIssued\(order,/);
   const split = fs.readFileSync(path.join(ROOT, 'renderer', 'order-flows.js'), 'utf8');
-  assert.match(split, /if \(order\.invoiceNumber \|\| order\.invoiceNum\) \{\s*for \(const k of \['invoiceTax', 'invoiceBuyer'\]\)/);
+  assert.match(split, /NewOrderRules\(\)\.wasIssued\(order, settings\) : \(order\.invoiceNumber \|\| order\.invoiceNum\)\) \{\s*for \(const k of \['invoiceTax', 'invoiceBuyer'\]\)/);
+  // #3255 review: Approve asks both spellings (LOW 5); the window's Renumber takes main's stamp whole and
+  // gives its own renumber the customers (MED 3).
+  assert.match(inv, /if \(!OrderNew\(\)\.hasInvoiceNumber\(order\)\) \{\s*if \(hasMainNumbers\(\)\)/);
+  const set = fs.readFileSync(path.join(ROOT, 'renderer', 'settings.js'), 'utf8');
+  assert.match(set, /Object\.assign\(order, r\.fields\);[\s\S]{0,240}KhaytOrderNew\.takeIssueStamp\(order, r\.fields\);/);
+  assert.match(set, /KhaytOrderNew\.renumber\(order, settings, printLog, year, typeof clients !== 'undefined' \? clients : \[\]\)/);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'lib', 'lan-rest.js'), 'utf8'), /stampInvoiceParty\(/, 'the LAN gives a first number through stampNewlyIssued');
 });

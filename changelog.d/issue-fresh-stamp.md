@@ -1,2 +1,4 @@
 - Invoices: a job given its first invoice number is stamped with the buyer, tax rate and seller of that moment, even if it carried an earlier stamp from before it was numbered (such a stamp kept an empty buyer, an old rate or an old shop name on the issued invoice); an invoice already numbered keeps what it was issued with
 - Subscriptions: a bill whose customer was deleted or is not synced yet no longer stamps an empty buyer for good
+- Invoices: an invoice issued before invoice numbers were kept (one with a credit note, or one whose number is its id) keeps the tax, seller and buyer it was issued with when it is renumbered or given a number, so it agrees with its own credit notes
+- Invoices: a window that saves an older copy of a job just approved by link or API no longer writes back the stamp from before its number

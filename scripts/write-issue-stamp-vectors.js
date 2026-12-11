@@ -12,7 +12,10 @@
  *   ensure    ensureInvoiceNumber (every path that gives a first number on approval)
  *   renumber  renumber (a first number given by Renumber)
  *   take      takeIssueStamp: the window's copy taking main's answer (`fields`)
- * and what the job carries after: its number, and the four issue fields (absent = null).
+ *   disk      keepIssuedFromDisk: a window's unnumbered copy saved over the book's numbered job (`disk`)
+ * and what the job carries after: its number, and the four issue fields (absent = null), and
+ * `issued` (wasIssued, on the job as it stood). A job issued before the number fields existed (a credit
+ * note, an invoice id or job number, never a quote) keeps its stamp when a number is given (#3255 review).
  *
  *   node scripts/write-issue-stamp-vectors.js          write test/fixtures/issue-stamp-vectors.json
  *   node scripts/write-issue-stamp-vectors.js --check  exit 1 if the file is not what the rule says
@@ -35,6 +38,12 @@ const D = require('../lib/invoice-document.js');
 const early = (job) => { D.stampInvoiceParty(job, { id: 'c1' }, THEN); return job; };
 const quote = (extra) => Object.assign({ id: 'QUO-2026-0007', status: 'pending', quoteAcceptedAt: '2026-12-10', clientId: 'c1', price: 100 }, extra || {});
 
+// Issued before the number fields existed, its tax stamped by its first credit note at THEN.
+const TAX_THEN = (() => { const j = {}; D.stampInvoiceTax(j, THEN); return j.invoiceTax; })();
+const legacy = (extra) => Object.assign({ id: 'INV-2024-0012', status: 'completed', clientId: 'c1', price: 100,
+  invoiceTax: clone(TAX_THEN), creditNotes: [{ id: 'cn-1', amount: 10 }] }, extra || {});
+function clone(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
+
 const CASES = [
   { name: 'early stamp on an accepted quote: its first number drops it and stamps the buyer, rate and seller of now',
     op: 'ensure', job: early(quote()), clients: [BUYER], settings: NOW },
@@ -52,12 +61,25 @@ const CASES = [
     op: 'renumber', job: early(quote()), clients: [BUYER], settings: NOW },
   { name: 'Renumber on a numbered job: a new number, the stamp it was issued with kept',
     op: 'renumber', job: early(quote({ invoiceNum: 'INV-2026-0003', invoiceNumber: 'INV-2026-0003' })), clients: [BUYER], settings: NOW },
+  { name: 'legacy invoice (its id is its number) with a credit note: Renumber keeps the tax its credit note says',
+    op: 'renumber', job: legacy(), clients: [BUYER], settings: NOW },
+  { name: 'legacy accepted quote invoiced under its quote id, with a credit note: its first number keeps its stamp',
+    op: 'ensure', job: legacy({ id: 'QUO-2024-0003', quoteAcceptedAt: '2024-03-01' }), clients: [BUYER], settings: NOW },
+  { name: 'legacy job that never began as a quote, no credit note: Renumber keeps its stamp',
+    op: 'renumber', job: legacy({ id: 'JOB-77', creditNotes: undefined }), clients: [BUYER], settings: NOW },
+  { name: 'an accepted quote whose job number is already an invoice number: issued, its stamp kept',
+    op: 'ensure', job: legacy({ id: 'QUO-2024-0004', jobNumber: 'INV-2024-0013', quoteAcceptedAt: '2024-03-02', creditNotes: undefined }), clients: [BUYER], settings: NOW },
+  { name: 'a stale window copy (early stamp, no number) over the book\'s numbered job: the number and the book\'s stamp, whole',
+    op: 'disk', job: early(quote()), disk: (() => { const j = quote({ clientId: 'c-gone' }); N.ensureInvoiceNumber(j, clone(NOW), 2026, [], []); return j; })() },
+  { name: 'a copy that has its own number is left as it is',
+    op: 'disk', job: early(quote({ invoiceNum: 'INV-2026-0009', invoiceNumber: 'INV-2026-0009' })), disk: (() => { const j = quote(); N.ensureInvoiceNumber(j, clone(NOW), 2026, [], [BUYER]); return j; })() },
+  { name: 'the window takes main\'s Renumber answer, the customer not found: the early empty buyer and kind go',
+    op: 'take', job: early(quote()), fields: (() => { const j = quote({ clientId: 'c-gone' }); N.renumber(j, Object.assign(clone(NOW), { enableZatca: false }), [], 2026, [BUYER]); return j; })() },
   { name: 'the window takes main\'s answer: main\'s stamp whole, a field main has not dropped',
     op: 'take', job: early(quote()), fields: (() => { const j = quote({ invoiceNum: 'INV-2026-0001', invoiceNumber: 'INV-2026-0001' }); N.stampNewlyIssued(j, NOW, []); return j; })() },
 ];
 
 const ISSUE = N.ISSUE_STAMP_FIELDS;
-const clone = (v) => JSON.parse(JSON.stringify(v));
 const view = (job) => {
   const out = { invoiceNumber: job.invoiceNumber || null };
   for (const k of ISSUE) out[k] = job[k] === undefined ? null : job[k];
@@ -65,18 +87,21 @@ const view = (job) => {
 };
 
 function run(c) {
-  const job = clone(c.job);
+  let job = clone(c.job);
   const settings = clone(c.settings || NOW);
+  const issued = N.wasIssued(job, settings);
   if (c.op === 'ensure') N.ensureInvoiceNumber(job, settings, 2026, [], clone(c.clients));
   else if (c.op === 'renumber') N.renumber(job, settings, [], 2026, clone(c.clients));
   else if (c.op === 'take') N.takeIssueStamp(job, clone(c.fields));
+  else if (c.op === 'disk') job = N.keepIssuedFromDisk(job, clone(c.disk));
   else throw new Error('unknown op ' + c.op);
-  return view(job);
+  return Object.assign(view(job), { issued });
 }
 
 const vectors = CASES.map((c) => {
   const v = { name: c.name, op: c.op, job: clone(c.job) };
   if (c.op === 'take') v.fields = clone(c.fields);
+  else if (c.op === 'disk') v.disk = clone(c.disk);
   else { v.clients = clone(c.clients); v.settings = clone(c.settings); v.year = 2026; }
   v.expect = run(c);
   return v;
@@ -96,10 +121,20 @@ const kept = by('already numbered');
 must(kept.invoiceTax.rates[0].percent === 15 && kept.invoiceTax.seller.bizEn === 'Old Name', 'a numbered job keeps its stamp');
 must(by('Renumber on a numbered').invoiceTax.rates[0].percent === 15, 'renumber keeps an issued stamp');
 must(by('Renumber gives').invoiceTax.rates[0].percent === 5, 'renumber stamps a first number fresh');
-must(by('the window takes').invoiceBuyer === null && by('the window takes').invoiceTax.rates[0].percent === 5, 'the window takes main whole');
+must(by('the window takes main\'s answer').invoiceBuyer === null && by('the window takes main\'s answer').invoiceTax.rates[0].percent === 5, 'the window takes main whole');
+for (const n of ['legacy invoice', 'legacy accepted quote', 'legacy job that never', 'an accepted quote whose job number']) {
+  must(by(n).issued === true && by(n).invoiceTax.rates[0].percent === 15 && by(n).invoiceTax.seller.bizEn === 'Old Name', n + ': issued, its stamp kept');
+  must(by(n).invoiceNumber, n + ': numbered');
+}
+must(by('early stamp on an accepted quote').issued === false, 'an accepted quote with no number, note or invoice id was not issued');
+const stale = by('a stale window copy');
+must(stale.invoiceNumber === 'INV-2026-0001' && stale.invoiceBuyer === null && stale.invoiceTax.rates[0].percent === 5, 'the book\'s number and stamp, whole');
+must(by('a copy that has its own').invoiceNumber === 'INV-2026-0009' && by('a copy that has its own').invoiceTax.rates[0].percent === 15, 'a numbered copy is its own');
+const renum = by('the window takes main\'s Renumber');
+must(renum.invoiceBuyer === null && renum.invoiceType === null && renum.invoiceTax.rates[0].percent === 5, 'the early buyer and kind gone');
 
 const text = JSON.stringify({
-  about: 'A first invoice number drops an early issue stamp and stamps fresh; a numbered job keeps its own (lib/order-new.js stampNewlyIssued, takeIssueStamp, #3251 review). Regenerate with scripts/write-issue-stamp-vectors.js.',
+  about: 'A first invoice number drops an early issue stamp and stamps fresh; a numbered job, or one issued before the number fields existed, keeps its own (lib/order-new.js stampNewlyIssued, wasIssued, takeIssueStamp, keepIssuedFromDisk; #3251 and #3255 reviews). Regenerate with scripts/write-issue-stamp-vectors.js.',
   fields: ISSUE,
   vectors,
 }, null, 1) + '\n';

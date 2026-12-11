@@ -89,7 +89,7 @@ test('approveQuote: only a quote is approved; a repeat on the same job changes n
     printLog: [{ id: 'Q1', status: 'quote', statusHistory: [] }],
     localDateStr: () => '2026-11-30',
     // No main (#3166 review): the approve numbers with the shared rule on this copy, as before.
-    hasMainNumbers: () => false, settings: {}, OrderNew: () => ({ allocateInvoiceNumber: () => 'INV-' + (++n) }),
+    hasMainNumbers: () => false, settings: {}, OrderNew: () => ({ hasInvoiceNumber: require('../lib/order-new.js').hasInvoiceNumber, allocateInvoiceNumber: () => 'INV-' + (++n) }),
     // #2930: an approval that gives the number stamps the buyer as issued (renderer/invoicing.js); its
     // FIRST number, so what the job carried is dropped and stamped fresh (#3251 review).
     stampNewlyIssuedInvoice: (o) => stamped.push(o.id),
@@ -113,7 +113,7 @@ test('approveQuote with main: never numbered here; main numbers the saved job on
   const ctx = vm.createContext({
     printLog: [{ id: 'Q1', status: 'quote', statusHistory: [] }],
     localDateStr: () => '2026-11-30', hasMainNumbers: () => true, ensureNumberOnDisk: (id) => { asked.push(id); },
-    OrderNew: () => { throw new Error('no local allocation with main'); }, Promise,
+    OrderNew: () => ({ hasInvoiceNumber: require('../lib/order-new.js').hasInvoiceNumber, allocateInvoiceNumber: () => { throw new Error('no local allocation with main'); } }), Promise,
     stampIssuedInvoice() {}, saveAll() {}, renderKanban() {}, renderLogs() {}, renderDashboard() {}, toast() {}, t: (k) => k, Date,
   });
   vm.runInContext(body + '\nglobalThis.approveQuote = approveQuote;', ctx);

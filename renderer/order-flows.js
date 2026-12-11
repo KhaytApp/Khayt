@@ -3548,7 +3548,8 @@ async function splitOrderAcrossMachines(orderId) {
     // from before the stamp) is stamped now (lib/invoice-document.js stampInvoiceParty, once).
     // Only a parent that WAS issued (numbered) has a stamp to keep: one on an unnumbered parent (a quote
     // split before approval) is not what was issued, so each part is stamped as issued now (#3251 review).
-    if (order.invoiceNumber || order.invoiceNum) {
+    // Issued includes a job from before the number fields (lib/order-new.js wasIssued, #3255 review).
+    if (NewOrderRules() ? NewOrderRules().wasIssued(order, settings) : (order.invoiceNumber || order.invoiceNum)) {
       for (const k of ['invoiceTax', 'invoiceBuyer']) {
         if (order[k] && typeof order[k] === 'object') subOrder[k] = JSON.parse(JSON.stringify(order[k]));
       }
