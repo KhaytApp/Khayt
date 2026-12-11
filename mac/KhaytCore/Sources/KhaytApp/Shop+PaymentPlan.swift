@@ -209,8 +209,7 @@ extension Shop {
     /// (plan-chase p1). A changed draft, or a plan from before the base was kept, is
     /// saved first (`applyPlan`), as the desktop dialog saves before it records.
     private func planForRow(_ rows: [PlanDraftRow], _ c: PlanContext) throws -> [String: JSONValue] {
-        var hasBase = false
-        if case .number? = c.before["instalmentBase"] { hasBase = true }
+        let hasBase = PaymentPlanRules.hasBase(c.before)
         if hasBase, rows.map(\.json) == PaymentPlanRules.rows(c.before) { return c.before }
         return try planSaved(rows, c)
     }
@@ -220,8 +219,7 @@ extension Shop {
     /// The Record sheet says this figure, not the row's amount (#3234 review).
     nonisolated static func rowPayment(_ rows: [PlanDraftRow], rowId: JSONValue, _ c: PlanContext) -> PaymentPlanRules.RowPayment {
         var plan = c.before
-        var hasBase = false
-        if case .number? = c.before["instalmentBase"] { hasBase = true }
+        let hasBase = PaymentPlanRules.hasBase(c.before)
         if !(hasBase && rows.map(\.json) == PaymentPlanRules.rows(c.before)) {
             let applied = PaymentPlanRules.apply(&plan, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
             if !applied.ok { return .refused(applied.reason ?? "") }

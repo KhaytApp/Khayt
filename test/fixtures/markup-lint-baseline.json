@@ -12,8 +12,6 @@
  "renderer/build.js": 16,
  "renderer/calibration.js": 6,
  "renderer/colorstudio.js": 3,
- "renderer/connect-help.js": 2,
- "renderer/connected-apps.js": 1,
  "renderer/converter-spools.js": 3,
  "renderer/converter.js": 25,
  "renderer/dashboard.js": 28,
@@ -34,7 +32,6 @@
  "renderer/logs.js": 4,
  "renderer/machines.js": 23,
  "renderer/model-viewer.js": 1,
- "renderer/notifications.js": 1,
  "renderer/operations-extras.js": 5,
  "renderer/ops-locations.js": 7,
  "renderer/order-flows.js": 13,
@@ -60,7 +57,7 @@
  "renderer/themes/vivid/screens.js": 7,
  "renderer/themes/workbench/screens.js": 9,
  "renderer/themes/workbench/shell.js": 2,
- "renderer/update-ui.js": 2,
+ "renderer/update-ui.js": 1,
  "renderer/views.js": 8,
  "renderer/wire-events.js": 3
 }

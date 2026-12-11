@@ -63,12 +63,17 @@ final class FloorModeTests: XCTestCase {
                           lastUpdated: nil, apiType: "moonraker")
     }
 
-    func testTodaysLinesCarryTheJobAndNoMoney() {
+    func testTodaysLinesCarryTheJobAndNoMoney() throws {
         let job = QueueOrder(id: "J1", project: "Coffee dallah", client: "Acme Trading", status: "printing",
                              machine: "Snapmaker U1", machineId: "U1", dueDate: nil, priority: nil)
         let now = Date(timeIntervalSince1970: 1_795_000_000)
         let line = FloorTodayView.printingLine(live("Snapmaker U1", progress: 64, left: 3600), job: job, now: now)
         XCTAssertTrue(line.hasPrefix("Snapmaker U1 · Coffee dallah · 64%"), line)
+        // The Mac's finish clock (#3260), not a bare "done 16:40".
+        let ends = try XCTUnwrap(EndsAtWords.line(live("Snapmaker U1", progress: 64, left: 3600), estimate: false, now: now))
+        XCTAssertTrue(line.hasSuffix(" · " + ends), line)
+        XCTAssertTrue(FloorTodayView.printingLine(live("Snapmaker U1", progress: 64, left: 3600), job: job, now: now,
+                                                  estimate: true).contains("~"), "a reading that is not live: ~")
         XCTAssertFalse(line.contains("Acme"), "no client on a floor phone's Today")
         let noJob = FloorTodayView.printingLine(live("MK4", progress: 21, left: nil, file: "stand.gcode"), job: nil, now: now)
         XCTAssertEqual(noJob, "MK4 · stand.gcode · 21%")

@@ -10,6 +10,7 @@
   <!-- features css: renderer/css/*.css, alphabetical (renderer/css/README.md) -->
   <link rel="stylesheet" href="css/camera-live.css" />
   <link rel="stylesheet" href="css/connect-help.css" />
+  <link rel="stylesheet" href="css/ends-at.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
@@ -2108,6 +2109,8 @@
 <script src="../lib/order-new.js"></script>
 <script src="../lib/price-agreements.js"></script>
 <script src="../lib/print-date.js"></script>
+<!-- "Ends 2:04 PM" beside a printer's time left: the rule (the Mac's EndsAt reads the same vectors). -->
+<script src="../lib/ends-at.js"></script>
 <script src="../lib/invoice-document.js"></script>
 <script src="build.js"></script>
 <script src="../lib/inventory-list.js"></script>
@@ -2207,6 +2210,8 @@
 <script src="../lib/privacy.js"></script>
 <script src="../lib/webstore-order.js"></script>
 <script src="../lib/store-order-job.js"></script>
+<!-- The finish clock's words and the system 12/24-hour cycle: kanban.js and dashboard.js. -->
+<script src="ends-at-view.js"></script>
 <script src="kanban.js"></script>
 <script src="../lib/quote-form-intake.js"></script>
 <!-- Bed Ready's real queue transitions. Must come after bedready-shim.js (which

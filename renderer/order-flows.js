@@ -3546,10 +3546,15 @@ async function splitOrderAcrossMachines(orderId) {
     // ISSUED AS THE PARENT WAS (#3120 review): each part is the same sale, so it keeps the tax, the
     // seller, the buyer and the kind its parent was invoiced with; only what the parent lacked (a job
     // from before the stamp) is stamped now (lib/invoice-document.js stampInvoiceParty, once).
-    for (const k of ['invoiceTax', 'invoiceBuyer']) {
-      if (order[k] && typeof order[k] === 'object') subOrder[k] = JSON.parse(JSON.stringify(order[k]));
+    // Only a parent that WAS issued (numbered) has a stamp to keep: one on an unnumbered parent (a quote
+    // split before approval) is not what was issued, so each part is stamped as issued now (#3251 review).
+    // Issued includes a job from before the number fields (lib/order-new.js wasIssued, #3255 review).
+    if (NewOrderRules() ? NewOrderRules().wasIssued(order, settings) : (order.invoiceNumber || order.invoiceNum)) {
+      for (const k of ['invoiceTax', 'invoiceBuyer']) {
+        if (order[k] && typeof order[k] === 'object') subOrder[k] = JSON.parse(JSON.stringify(order[k]));
+      }
+      if (order.invoiceType) subOrder.invoiceType = order.invoiceType;
     }
-    if (order.invoiceType) subOrder.invoiceType = order.invoiceType;
     if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(subOrder);
     printLog.push(subOrder);
     subOrderIds.push(subId);

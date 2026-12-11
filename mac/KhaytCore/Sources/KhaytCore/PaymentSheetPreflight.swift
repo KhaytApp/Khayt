@@ -30,11 +30,16 @@ public enum PaymentSheetPreflight {
     /// A payment plan's floor (lib/order-payment.js recordPayment, #3206): the cash the job held when the
     /// plan was made (`instalmentBase`) plus every row paid by its own recorded payment (`paid`,
     /// `recorded === true`, not `covered`), at the currency's digits. Nil when the job has no plan: no
-    /// base, or no rows.
+    /// base, or no rows. `recordedRows`: what each such row took (`Order.PlanRow.held`, lib rowTakenOf).
+    ///
+    /// The base is read as lib's `baseOf` (#3245): a finite number at or above 0, else 0, so a broken
+    /// base neither lowers the floor (-50 made it 450) nor lifts it, and the rows' floor still stands.
+    /// A base that is not a number at all is no plan, as lib's `typeof === 'number'` reads it.
     public static func planFloor(base: Double?, rowCount: Int, recordedRows: [Double], digits: Int) -> Double? {
         guard let base, rowCount > 0 else { return nil }
+        let counted = base.isFinite && base >= 0 ? base : 0
         let scale = pow(10.0, Double(digits))
-        return ((base + recordedRows.reduce(0, +)) * scale).rounded() / scale
+        return ((counted + recordedRows.reduce(0, +)) * scale).rounded() / scale
     }
 
     /// - typed: the box. - opening: what the sheet opened at (paid + kept still held).

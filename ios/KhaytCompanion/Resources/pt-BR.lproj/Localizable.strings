@@ -569,7 +569,6 @@
 /* Live printer tracking */
 "machines.live" = "AO VIVO";
 "machines.live.ago" = "há %d s";
-"machines.left_until" = "faltam %1$@ · pronto às %2$@";
 "order.detail.print_progress" = "Progresso da impressão";
 "order.detail.no_estimate" = "Ainda sem estimativa — a máquina não informou nenhuma.";
 "machines.not_published" = "O Mac ainda não publicou suas impressoras no Khayt Cloud.";
@@ -1594,7 +1593,6 @@
 "floor.today.next.none" = "Nada aguardando.";
 "floor.today.no_money.operator" = "Sem valores nesta tela: um telefone de operador não recebe preços.";
 "floor.today.no_money.viewer" = "Sem valores nesta tela: um telefone de leitor não recebe preços.";
-"floor.today.done_at" = "termina %@";
 "floor.today.due" = "prazo %@";
 "floor.job.banner.operator" = "Operador: você pode avançar este pedido e adicionar notas ou fotos. O preço e o cliente ficam no Mac.";
 "floor.job.banner.viewer" = "Leitor: você vê este pedido e não muda nada. O preço e o cliente ficam no Mac.";
@@ -2121,3 +2119,8 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "Câmera de %@";
 "camera.live.hint" = "Abre maior, ao vivo";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "Termina %@";
+"ends_at.tomorrow" = "amanhã %@";
+"machines.time_left" = "faltam %@";
