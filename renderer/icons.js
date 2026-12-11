@@ -109,7 +109,8 @@
    * @returns {string} inline SVG, or '' for an unknown name (never a broken tag)
    */
   function icon(name, size) {
-    const d = PATHS[name];
+    // Own keys only: "constructor", "toString", "__proto__" are not glyphs, and this feeds the one vouched SVG.
+    const d = Object.hasOwn(PATHS, name) ? PATHS[name] : '';
     if (!d) return '';
     const s = (+size > 0) ? +size : 15;
     return `<svg class="khayt-ico" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none"`

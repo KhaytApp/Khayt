@@ -1,0 +1,2 @@
+- Waste log: the log, its totals, the true cost panel and the top orders are written with the escaping html tag, so every value is shown as text (#128, third area)
+- Icons: a name that is not one of the glyphs (such as "constructor") draws no icon
