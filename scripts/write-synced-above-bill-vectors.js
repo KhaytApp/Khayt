@@ -29,6 +29,7 @@ const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'synced-above-bill-ve
 const SAR = { currency: 'SAR', shopName: 'S' };
 const SAR_ON_TOP = { currency: 'SAR', shopName: 'S', tax: { name: 'VAT', mode: 'exclusive', rates: [{ id: 'v', label: 'VAT', percent: 15 }] } };
 const KWD = { currency: 'KWD', shopName: 'S' };
+const JPY = { currency: 'JPY', shopName: 'S' };
 const JPY_ON_TOP = { currency: 'JPY', shopName: 'S', tax: { name: 'Tax', mode: 'exclusive', rates: [{ id: 't', label: 'Tax', percent: 10 }] } };
 const NOW = Date.parse('2026-12-09T10:00:00.000Z');
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -314,20 +315,40 @@ const CASES = [
       { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
     steps: [{ step: 'settle' }, { step: 'arrive', change: { price: 900 } }, { step: 'answer', answer: 'keep' }],
     expect: { paid: 900, kept: [{ key: 'synced:900.00:1150.00', amount: 250 }], owedBack: 250, askAmount: null, taken: { r2: 250 } } },
-  { name: 'plan_keep_rows_finer_than_places', heldAbove: true, likeNoPlan: true, about: 'SAR rows held to the third place (10.004 + 4.931 + 16.155, paid 31.09) on a bill of 30: the newest row is cut from what it holds (16.155 − 1.09 = 15.065), so the floor comes down to exactly 30 and the keep goes through (each row rounded on its own first left the floor at 30.01 and refused not_kept)',
+  { name: 'plan_keep_rows_finer_than_places', heldAbove: true, likeNoPlan: true, about: 'SAR rows held to the third place (10.004 + 4.931 + 16.155, paid 31.09) on a bill of 30: the plan\'s raw sum is brought down to 30, so the newest row gives 1.09 (15.065), stamped at the job\'s places (15.07); that leaves the floor at 30.01, so it is read again and one more halala comes off (taken 15.06, floor 30) and the keep goes through (each row rounded on its own first refused not_kept)',
     book: [job({ price: 30, paidAmount: 31.09, instalmentBase: 0, instalments: [
       { id: 'r1', amount: 10.004, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
       { id: 'r2', amount: 4.931, dueDate: '2026-10-20', paid: true, paidAt: '2026-10-20', recorded: true },
       { id: 'r3', amount: 16.155, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
     steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
-    expect: { paid: 30, owedBack: 1.09, askAmount: null, taken: { r3: 15.065 } } },
-  { name: 'plan_keep_floor_read_again', heldAbove: true, likeNoPlan: true, about: 'rows to the fourth place (1.3712 + 4.018 + 16.1555, paid 21.54) on a bill of 20: the newest row cut by 1.54 is stamped to the third place (14.616), which leaves the floor at 20.01; the floor is read again and one more halala comes off that row (taken 14.606), so the keep goes through instead of being refused',
+    expect: { paid: 30, owedBack: 1.09, askAmount: null, taken: { r3: 15.06 } } },
+  { name: 'plan_keep_fourth_place', heldAbove: true, likeNoPlan: true, about: 'rows to the fourth place (1.3712 + 4.018 + 16.1555, paid 21.54) on a bill of 20: the plan\'s raw sum (21.5447) is brought down to 20, so the newest row gives 1.5447 and is stamped at the job\'s places (14.61, never 14.6108); the floor reads 20 and the keep goes through',
     book: [job({ price: 20, paidAmount: 21.54, instalmentBase: 0, instalments: [
       { id: 'r1', amount: 1.3712, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
       { id: 'r2', amount: 4.018, dueDate: '2026-10-20', paid: true, paidAt: '2026-10-20', recorded: true },
       { id: 'r3', amount: 16.1555, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
     steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
-    expect: { paid: 20, owedBack: 1.54, askAmount: null, taken: { r3: 14.606 } } },
+    expect: { paid: 20, owedBack: 1.54, askAmount: null, taken: { r3: 14.61 } } },
+  // #3271 review: what is left to cut is carried unrounded from row to row.
+  { name: 'plan_keep_jpy_fractional_row', heldAbove: true, likeNoPlan: true, subUnitPaid: true, about: 'JPY rows 187 + 12.5 (paid 199.5) on a bill of 124: 76 is kept (paid 123.5); the newest row gives all its 12.5 and what is left to cut (63.5) is carried as it is, not rounded up to 64, so the older row ends at 123 (its 123.5 stamped at whole yen is 124, a floor above paid 123.5, so one more yen comes off), never 122',
+    settings: JPY, book: [job({ price: 124, paidAmount: 199.5, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 187, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 12.5, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 123.5, askAmount: null, taken: { r1: 123, r2: 0 } } },
+  { name: 'plan_keep_jpy_carry_unrounded', heldAbove: true, likeNoPlan: true, subUnitPaid: true, about: 'JPY rows 187.3 + 12.5 (paid 199.8) on a bill of 124: 76 is kept (paid 123.8); after the newest row\'s 12.5, 63.5 is left to cut, carried as it is: the older row ends at 124 (123.8 at whole yen, the floor 124 within half a yen of paid); rounding the 63.5 up to 64 first would cut a yen too many (123)',
+    settings: JPY, book: [job({ price: 124, paidAmount: 199.8, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 187.3, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 12.5, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 123.8, askAmount: null, taken: { r1: 124, r2: 0 } } },
+  { name: 'plan_keep_jpy_to_nothing', heldAbove: true, likeNoPlan: true, subUnitPaid: true, about: 'JPY, base 0, rows 12.5 + 121 + 64 (paid 197.5) on a bill of 0: every row gives all it holds; the half yen left once every row is spent is the floor\'s to round (floor 0), not a refusal: kept, paid 0',
+    settings: JPY, book: [job({ price: 0, paidAmount: 197.5, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 12.5, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 121, dueDate: '2026-10-20', paid: true, paidAt: '2026-10-20', recorded: true },
+      { id: 'r3', amount: 64, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 0, askAmount: null, taken: { r1: 0, r2: 0, r3: 0 } } },
   { name: 'plan_keep_same_day_two_ways', heldAbove: true, likeNoPlan: true, about: 'two rows paid the same day, one stamped with a time (2026-11-05T09:00…) and listed first, one with the day alone: the same day, so the later row in the list is the newest and is collected short',
     book: [job({ instalmentBase: 0, instalments: [
       { id: 'a', amount: 650, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05T09:00:00.000Z', recorded: true },
@@ -364,7 +385,9 @@ function build() {
     // and the cash flow agrees with the journal (#3213 follow-up b: never above the bill with no question).
     // A job in another currency than the shop's (`foreign`): the cash flow is in the shop's currency and the
     // journal here in the job's, so the two are not compared; likeNoPlan below holds it instead.
-    if (c.heldAbove && !c.foreign) for (const s of after) {
+    // `subUnitPaid`: paid itself is finer than the currency's places (JPY 199.5), which the journal books in
+    // whole yen and the cash flow does not; likeNoPlan below still holds the job to the no-plan answer.
+    if (c.heldAbove && !c.foreign && !c.subUnitPaid) for (const s of after) {
       if (s.ask || (s.said && s.said.refused)) continue;
       if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: held above its bill with no question`);
     }

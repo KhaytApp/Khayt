@@ -5729,7 +5729,7 @@
     },
     {
       "name": "plan_keep_rows_finer_than_places",
-      "about": "SAR rows held to the third place (10.004 + 4.931 + 16.155, paid 31.09) on a bill of 30: the newest row is cut from what it holds (16.155 − 1.09 = 15.065), so the floor comes down to exactly 30 and the keep goes through (each row rounded on its own first left the floor at 30.01 and refused not_kept)",
+      "about": "SAR rows held to the third place (10.004 + 4.931 + 16.155, paid 31.09) on a bill of 30: the plan's raw sum is brought down to 30, so the newest row gives 1.09 (15.065), stamped at the job's places (15.07); that leaves the floor at 30.01, so it is read again and one more halala comes off (taken 15.06, floor 30) and the keep goes through (each row rounded on its own first refused not_kept)",
       "heldAbove": true,
       "settings": {
         "currency": "SAR",
@@ -5834,7 +5834,7 @@
             "short": [
               {
                 "id": "r3",
-                "taken": 15.065
+                "taken": 15.06
               }
             ]
           },
@@ -5860,7 +5860,7 @@
             {
               "id": "r3",
               "paid": true,
-              "taken": 15.065
+              "taken": 15.06
             }
           ],
           "loweringRows": [
@@ -5879,8 +5879,8 @@
       ]
     },
     {
-      "name": "plan_keep_floor_read_again",
-      "about": "rows to the fourth place (1.3712 + 4.018 + 16.1555, paid 21.54) on a bill of 20: the newest row cut by 1.54 is stamped to the third place (14.616), which leaves the floor at 20.01; the floor is read again and one more halala comes off that row (taken 14.606), so the keep goes through instead of being refused",
+      "name": "plan_keep_fourth_place",
+      "about": "rows to the fourth place (1.3712 + 4.018 + 16.1555, paid 21.54) on a bill of 20: the plan's raw sum (21.5447) is brought down to 20, so the newest row gives 1.5447 and is stamped at the job's places (14.61, never 14.6108); the floor reads 20 and the keep goes through",
       "heldAbove": true,
       "settings": {
         "currency": "SAR",
@@ -5985,7 +5985,7 @@
             "short": [
               {
                 "id": "r3",
-                "taken": 14.606
+                "taken": 14.61
               }
             ]
           },
@@ -6011,7 +6011,7 @@
             {
               "id": "r3",
               "paid": true,
-              "taken": 14.606
+              "taken": 14.61
             }
           ],
           "loweringRows": [
@@ -6026,6 +6026,447 @@
           "customerCredit": -1.54,
           "journalCash": 21.54,
           "cashFlowTotal": 21.54
+        }
+      ]
+    },
+    {
+      "name": "plan_keep_jpy_fractional_row",
+      "about": "JPY rows 187 + 12.5 (paid 199.5) on a bill of 124: 76 is kept (paid 123.5); the newest row gives all its 12.5 and what is left to cut (63.5) is carried as it is, not rounded up to 64, so the older row ends at 123 (its 123.5 stamped at whole yen is 124, a floor above paid 123.5, so one more yen comes off), never 122",
+      "heldAbove": true,
+      "settings": {
+        "currency": "JPY",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 124,
+          "paidAmount": 199.5,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 199.5,
+              "method": "cash"
+            }
+          ],
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 187,
+              "dueDate": "2026-10-05",
+              "paid": true,
+              "paidAt": "2026-10-05",
+              "recorded": true
+            },
+            {
+              "id": "r2",
+              "amount": 12.5,
+              "dueDate": "2026-11-05",
+              "paid": true,
+              "paidAt": "2026-11-05",
+              "recorded": true
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 199.5,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:124:200",
+            "amount": 76,
+            "at": "2026-12-09",
+            "planHeld": true
+          },
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true
+            },
+            {
+              "id": "r2",
+              "paid": true
+            }
+          ],
+          "loweringRows": [],
+          "ar": -76,
+          "customerCredit": 0,
+          "journalCash": 200,
+          "cashFlowTotal": 124
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "kept": 76,
+            "short": [
+              {
+                "id": "r2",
+                "taken": 0
+              },
+              {
+                "id": "r1",
+                "taken": 123
+              }
+            ]
+          },
+          "paid": 123.5,
+          "kept": [
+            {
+              "key": "synced:124:200",
+              "amount": 76
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 76,
+          "ask": null,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 123
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 0
+            }
+          ],
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -76,
+              "why": "price_cut",
+              "key": "synced:124:200"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -76,
+          "journalCash": 200,
+          "cashFlowTotal": 199.5
+        }
+      ]
+    },
+    {
+      "name": "plan_keep_jpy_carry_unrounded",
+      "about": "JPY rows 187.3 + 12.5 (paid 199.8) on a bill of 124: 76 is kept (paid 123.8); after the newest row's 12.5, 63.5 is left to cut, carried as it is: the older row ends at 124 (123.8 at whole yen, the floor 124 within half a yen of paid); rounding the 63.5 up to 64 first would cut a yen too many (123)",
+      "heldAbove": true,
+      "settings": {
+        "currency": "JPY",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 124,
+          "paidAmount": 199.8,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 199.8,
+              "method": "cash"
+            }
+          ],
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 187.3,
+              "dueDate": "2026-10-05",
+              "paid": true,
+              "paidAt": "2026-10-05",
+              "recorded": true
+            },
+            {
+              "id": "r2",
+              "amount": 12.5,
+              "dueDate": "2026-11-05",
+              "paid": true,
+              "paidAt": "2026-11-05",
+              "recorded": true
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 199.8,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:124:200",
+            "amount": 76,
+            "at": "2026-12-09",
+            "planHeld": true
+          },
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true
+            },
+            {
+              "id": "r2",
+              "paid": true
+            }
+          ],
+          "loweringRows": [],
+          "ar": -76,
+          "customerCredit": 0,
+          "journalCash": 200,
+          "cashFlowTotal": 124
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "kept": 76,
+            "short": [
+              {
+                "id": "r2",
+                "taken": 0
+              },
+              {
+                "id": "r1",
+                "taken": 124
+              }
+            ]
+          },
+          "paid": 123.8,
+          "kept": [
+            {
+              "key": "synced:124:200",
+              "amount": 76
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 76,
+          "ask": null,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 124
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 0
+            }
+          ],
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -76,
+              "why": "price_cut",
+              "key": "synced:124:200"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -76,
+          "journalCash": 200,
+          "cashFlowTotal": 199.8
+        }
+      ]
+    },
+    {
+      "name": "plan_keep_jpy_to_nothing",
+      "about": "JPY, base 0, rows 12.5 + 121 + 64 (paid 197.5) on a bill of 0: every row gives all it holds; the half yen left once every row is spent is the floor's to round (floor 0), not a refusal: kept, paid 0",
+      "heldAbove": true,
+      "settings": {
+        "currency": "JPY",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 0,
+          "paidAmount": 197.5,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 197.5,
+              "method": "cash"
+            }
+          ],
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 12.5,
+              "dueDate": "2026-10-05",
+              "paid": true,
+              "paidAt": "2026-10-05",
+              "recorded": true
+            },
+            {
+              "id": "r2",
+              "amount": 121,
+              "dueDate": "2026-10-20",
+              "paid": true,
+              "paidAt": "2026-10-20",
+              "recorded": true
+            },
+            {
+              "id": "r3",
+              "amount": 64,
+              "dueDate": "2026-11-05",
+              "paid": true,
+              "paidAt": "2026-11-05",
+              "recorded": true
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 197.5,
+          "kept": [],
+          "refunded": 0,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:0:198",
+            "amount": 198,
+            "at": "2026-12-09",
+            "planHeld": true
+          },
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true
+            },
+            {
+              "id": "r2",
+              "paid": true
+            },
+            {
+              "id": "r3",
+              "paid": true
+            }
+          ],
+          "loweringRows": [],
+          "ar": -198,
+          "customerCredit": 0,
+          "journalCash": 198,
+          "cashFlowTotal": 0
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "kept": 198,
+            "short": [
+              {
+                "id": "r3",
+                "taken": 0
+              },
+              {
+                "id": "r2",
+                "taken": 0
+              },
+              {
+                "id": "r1",
+                "taken": 0
+              }
+            ]
+          },
+          "paid": 0,
+          "kept": [
+            {
+              "key": "synced:0:198",
+              "amount": 198
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 198,
+          "ask": null,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 0
+            },
+            {
+              "id": "r3",
+              "paid": true,
+              "taken": 0
+            }
+          ],
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -197.5,
+              "why": "price_cut",
+              "key": "synced:0:198"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -198,
+          "journalCash": 198,
+          "cashFlowTotal": 198
         }
       ]
     },
