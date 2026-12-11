@@ -301,6 +301,39 @@ const CASES = [
       { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
     steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }, { step: 'twin', answer: 'keep' }],
     expect: { paid: 1000, receipts: 1, identical: true, taken: { r2: 350 } } },
+  // #3270 review: a second cut while the plan holds the first; rows finer than the job's places; one day written two ways.
+  { name: 'plan_keep_second_cut_asks', heldAbove: true, about: 'held by the plan at 150 (bill 1000, paid 1150), then a second cut to 900 arrives: the question now says 250, under the key this merge computes (synced:900.00:1150.00, what a device seeing the record fresh writes); the day asked stays',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'arrive', change: { price: 900 } }],
+    expect: { paid: 1150, receipts: 0, askAmount: 250, ask: { key: 'synced:900.00:1150.00', amount: 250, at: '2026-12-09', planHeld: true } } },
+  { name: 'plan_keep_second_cut', heldAbove: true, about: 'the same, answered Keep: what the button said (250) is what is kept, under the refreshed key; instalment 2 collected short at 250, paid 900',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'arrive', change: { price: 900 } }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 900, kept: [{ key: 'synced:900.00:1150.00', amount: 250 }], owedBack: 250, askAmount: null, taken: { r2: 250 } } },
+  { name: 'plan_keep_rows_finer_than_places', heldAbove: true, likeNoPlan: true, about: 'SAR rows held to the third place (10.004 + 4.931 + 16.155, paid 31.09) on a bill of 30: the newest row is cut from what it holds (16.155 − 1.09 = 15.065), so the floor comes down to exactly 30 and the keep goes through (each row rounded on its own first left the floor at 30.01 and refused not_kept)',
+    book: [job({ price: 30, paidAmount: 31.09, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 10.004, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 4.931, dueDate: '2026-10-20', paid: true, paidAt: '2026-10-20', recorded: true },
+      { id: 'r3', amount: 16.155, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 30, owedBack: 1.09, askAmount: null, taken: { r3: 15.065 } } },
+  { name: 'plan_keep_floor_read_again', heldAbove: true, likeNoPlan: true, about: 'rows to the fourth place (1.3712 + 4.018 + 16.1555, paid 21.54) on a bill of 20: the newest row cut by 1.54 is stamped to the third place (14.616), which leaves the floor at 20.01; the floor is read again and one more halala comes off that row (taken 14.606), so the keep goes through instead of being refused',
+    book: [job({ price: 20, paidAmount: 21.54, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 1.3712, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 4.018, dueDate: '2026-10-20', paid: true, paidAt: '2026-10-20', recorded: true },
+      { id: 'r3', amount: 16.1555, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 20, owedBack: 1.54, askAmount: null, taken: { r3: 14.606 } } },
+  { name: 'plan_keep_same_day_two_ways', heldAbove: true, likeNoPlan: true, about: 'two rows paid the same day, one stamped with a time (2026-11-05T09:00…) and listed first, one with the day alone: the same day, so the later row in the list is the newest and is collected short',
+    book: [job({ instalmentBase: 0, instalments: [
+      { id: 'a', amount: 650, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05T09:00:00.000Z', recorded: true },
+      { id: 'b', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, owedBack: 150, taken: { b: 350 } } },
   { name: 'plan_keep_voided_since', untouched: true, about: 'held by the plan, then the record arrives voided: Keep clears the question and changes nothing (no row collected short, paid stays for the void\'s own card)',
     book: [job({ instalmentBase: 0, instalments: [
       { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },

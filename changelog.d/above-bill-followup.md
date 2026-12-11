@@ -1,0 +1,3 @@
+- When a second price cut arrives while a payment plan is still holding money above the bill, the job page's "Keep as owed back" button now shows the new amount, and Keep keeps exactly that.
+- Keep as owed back now works on plans whose instalments are recorded finer than the currency's decimals (for example SAR 16.155), where it could be refused before.
+- Two instalments paid the same day, one recorded with a time and one without, now count as the same day when choosing which one is collected short.
