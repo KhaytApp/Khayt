@@ -2665,6 +2665,7 @@
   "jp.pav_sub": "Müşteriye iade yapın veya iş için yeni fatura kesin.",
   "jp.overpaid_line": "Faturanın üzerinde {amount} geldi ({date}, {how}).",
   "jp.above_ask": "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde ödeme yapıldı ({date}). Şimdilik müşteriye iade edilecek tutar olarak tutuluyor.",
+  "jp.above_ask_again": "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde yine ödeme var ({date}); aynı değişiklik daha önce bir kez kapatıldı. İade edin ya da müşteriye iade edilecek tutar olarak tutun.",
   "jp.above_refund": "{amount} iade et…",
   "jp.above_keep": "İade edilecek olarak tut",
   "jp.above_plan_held": "Bu işin ödeme planı yeni faturasından {amount} fazla kaydediyor. Düzeltmek için planın taksitlerini düzeltin.",

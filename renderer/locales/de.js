@@ -2665,6 +2665,7 @@
   "jp.pav_sub": "Erstatte dem Kunden den Betrag oder stelle eine neue Rechnung für den Auftrag aus.",
   "jp.overpaid_line": "{amount} kamen über den Rechnungsbetrag hinaus herein ({date}, {how}).",
   "jp.above_ask": "{amount} wurde nach einer Preisänderung auf einem anderen Gerät über den Rechnungsbetrag hinaus bezahlt ({date}). Der Betrag wird vorerst als Guthaben des Kunden geführt.",
+  "jp.above_ask_again": "{amount} ist nach einer Preisänderung auf einem anderen Gerät erneut über den Rechnungsbetrag hinaus bezahlt ({date}); dieselbe Änderung wurde schon einmal ausgeglichen. Erstatte den Betrag oder führe ihn als Guthaben des Kunden.",
   "jp.above_refund": "{amount} erstatten…",
   "jp.above_keep": "Als Guthaben behalten",
   "jp.above_plan_held": "Der Zahlungsplan dieses Auftrags verbucht {amount} mehr als die neue Rechnung. Korrigiere die Raten des Plans, um es auszugleichen.",
