@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/inventory-list.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
+  <link rel="stylesheet" href="css/usb-printers.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
@@ -2310,6 +2311,13 @@
         <div class="settings-section-head" data-i18n="set.printers_devices">Connected Printers</div>
         <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;" data-i18n="mach.section_hint"></p>
         <div id="machinesList"></div>
+        <label class="usb-preview-switch" style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; margin:12px 0 0;">
+          <input type="checkbox" id="set_usbPrinters" style="width:auto; margin:3px 0 0;">
+          <span>
+            <span data-i18n="usb.setting">USB printers (preview, read-only)</span>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:4px;" data-i18n="usb.setting_hint">Read a Marlin printer plugged into this computer: temperatures, the head and card progress. Off until it has been tried on a real cable.</div>
+          </span>
+        </label>
         <button class="btn primary" id="btnAddMachine" style="margin-top:10px;" data-i18n="mach.add">+ Add Printer</button>
         <button class="btn" id="btnPartsToBuy" data-simple-pro="machineUpkeep" style="margin-top:10px;" data-i18n="maint.pb_title">Parts to buy</button>
         </div>
@@ -3260,6 +3268,11 @@
 <script src="../lib/inventory-list.js"></script>
 <script src="inventory.js"></script>
 <script src="inventory-list-ui.js"></script>
+<!-- USB printers (item 103, a preview): read-only Marlin over Web Serial; machines.js draws them. -->
+<script src="../lib/marlin-read.js"></script>
+<script src="../lib/marlin-session.js"></script>
+<script src="marlin-usb.js"></script>
+<script src="marlin-usb-ui.js"></script>
 <script src="machines.js"></script>
 <script src="address-editor.js"></script>
 <script src="clients.js"></script>

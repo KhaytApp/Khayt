@@ -6451,6 +6451,20 @@ function loadSettingsIntoForm() {
     }
   }
   syncUpdaterOptionsFromSettings();
+  // USB printers (item 103): a preview, off by default. Saved at once, because main reads the same switch
+  // from the saved book before it lets the window near a serial port (lib/main/serial-permission.js).
+  const usbEl = $('#set_usbPrinters');
+  if (usbEl) {
+    usbEl.checked = settings.usbPrinters === true;
+    if (!usbEl.dataset.bound) {
+      usbEl.dataset.bound = '1';
+      usbEl.addEventListener('change', () => {
+        if (usbEl.checked) settings.usbPrinters = true; else delete settings.usbPrinters;
+        saveAll();
+        renderMachines();
+      });
+    }
+  }
 }
 
 /* Feature 8 / Task 0: File-store size display in Settings */

@@ -134,6 +134,9 @@ const KNOWN_ABSENT = {
     // Gift cards are Khayt's business feature: Bed Ready holds none, so the cloud merge's gift-card
     // restore (#3211, restoreGiftCardsAfterMerge) is a guarded read that does nothing there.
     ['KhaytGiftCard', 'renderer/settings.js'],
+    // USB printers (item 103) are a desktop preview behind a switch only index.html draws; every read in
+    // machines.js is guarded, so Bed Ready shows no USB section until its lane decides (bedready-hobbyist).
+    ['KhaytMarlinUsbUi', 'renderer/machines.js'],
   ],
 };
 
