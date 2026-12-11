@@ -272,7 +272,7 @@ struct BookWriter {
             // a draft whose price may follow a parts change unasked.
             guard case .object(var after) = marked else { return marked }
             if after["quoteSharedAt"] == nil || after["quoteSharedAt"] == .null {
-                after["quoteSharedAt"] = .string(ISO8601DateFormatter().string(from: now))
+                after["quoteSharedAt"] = .string(StoreWriter.iso(now))
             }
             return .object(after)
         }
@@ -282,7 +282,9 @@ struct BookWriter {
     /// next-step rule counts as "sent" (`quoteSentAt` is written on every
     /// quote at creation, so it says nothing). The first share is kept.
     func markQuoteShared(orderId: String, now: Date = Date()) async throws {
-        let at = ISO8601DateFormatter().string(from: now)
+        // As every stamp in the book: milliseconds, floored (#3256), never
+        // rounded into the next second, day or year.
+        let at = StoreWriter.iso(now)
         try await rewriteOrder(orderId) { row, _ in
             guard case .object(var o) = row, o["status"] == .string("quote") else { throw Refusal.notAQuote }
             if let had = o["quoteSharedAt"], had != .null { return nil }

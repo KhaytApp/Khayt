@@ -24,4 +24,55 @@ final class StampTruncatesTests: XCTestCase {
     func testTodayKeepsTheLastMillisecondOnItsDay() {
         XCTAssertEqual(BookReader.today(lastBreath(.current)), "2026-12-31")
     }
+
+    // MARK: - Stamps (#3256: StoreWriter.iso floors to the millisecond)
+
+    private static let sharedEngine = Result { try KhaytEngine() }
+    /// 2026-12-31T23:59:59.9996Z: a rounding formatter writes 2027.
+    private let lastBreathUTC = Date(timeIntervalSince1970: 1_798_761_599.9996)
+    private let floored = "2026-12-31T23:59:59.999Z"
+
+    private func quoteBook() throws -> (CompanionBook, URL) {
+        let dir = FileManager.default.temporaryDirectory
+            .appending(path: "stamp-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: [
+            "settings": .object(["shopName": .string("Ward"), "currency": .string("SAR")]),
+            "printLog": .array([.object(["id": .string("Q-1"), "status": .string("quote"), "project": .string("Bracket"),
+                                          "date": .string("2026-12-01"), "price": .number(100), "rev": .number(1)])]),
+        ], scope: nil)
+        return (book, dir)
+    }
+
+    private func quoteSharedAt(_ book: CompanionBook) throws -> JSONValue? {
+        guard case .array(let rows)? = try book.read()["printLog"] else { return nil }
+        for case .object(let o) in rows where o["id"] == .string("Q-1") { return o["quoteSharedAt"] }
+        return nil
+    }
+
+    func testAShareInTheLastMillisecondIsStampedInItsOwnYear() async throws {
+        let (book, dir) = try quoteBook()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await BookWriter(book: book).markQuoteShared(orderId: "Q-1", now: lastBreathUTC)
+        XCTAssertEqual(try quoteSharedAt(book), .string(floored))
+    }
+
+    func testAFollowUpInTheLastMillisecondIsStampedInItsOwnYear() async throws {
+        let (book, dir) = try quoteBook()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await BookWriter(book: book).recordFollowUp(orderId: "Q-1", engine: try Self.sharedEngine.get(),
+                                                        now: lastBreathUTC)
+        XCTAssertEqual(try quoteSharedAt(book), .string(floored))
+    }
+
+    func testAnImportRequestMeasuredInTheLastMillisecondKeepsItsYear() throws {
+        let outbox = KhaytEngine.Outbox(deltas: [
+            .object(["collection": .string("clients"), "record": .object(["id": .string("a"), "name": .string("Ay"), "rev": .number(1)])]),
+        ], tombstones: [], cursor: .null, settingsDiffer: false)
+        let requests = ImportHold.requests(outbox: outbox, baseRevs: [:],
+                                           local: ["clients": .array([.object(["id": .string("a"), "name": .string("Ay"), "rev": .number(1)])])],
+                                           measuredAt: lastBreathUTC, newId: { "r1" })
+        XCTAssertEqual(requests.first?["measuredAt"], .string(floored))
+    }
 }
