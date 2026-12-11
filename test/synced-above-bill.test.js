@@ -57,15 +57,15 @@ test('the job page asks once (Figma 263:151 A2): amber, Refund with the amount, 
   assert.match(src, /const again = !reversed && !marked && o\.aboveBillAsk && o\.aboveBillAsk\.repeated === true;/);
   assert.match(src, /const ask = !reversed && !marked && o\.aboveBillAsk && \+o\.aboveBillAsk\.amount > 0 && \(owedBack > 0 \|\| again\) \? o\.aboveBillAsk : null;/);
   // The plan's question has no dismiss, and is said only while the job is still above its bill (#3246 review).
-  assert.match(src, /const planHtml = planHeld \? `<div class="jp-ask" role="status"><span>\$\{escapeHtml\(t\('jp\.above_plan_held', \{ amount: money\(o, \+o\.aboveBillAsk\.amount\) \}\)\)\}<\/span><\/div>` : '';/);
+  assert.match(src, /const planHtml = planHeld \? html`<div class="jp-ask" role="status"><span>\$\{t\('jp\.above_plan_held', \{ amount: money\(o, \+o\.aboveBillAsk\.amount\) \}\)\}<\/span><\/div>` : '';/);
   assert.match(src, /const planHeld = [^;]*&& stillAbove;/);
   assert.match(src, /t\(again \? 'jp\.above_ask_again' : 'jp\.above_ask', \{ amount: askAmount/);
   // Refund on a repeated question keeps what is above the bill first, saved, before the refund sheet opens.
   assert.match(src, /if \(j\.aboveBillAsk\.repeated === true && OP && OP\.keepRepeatedAsk\) \{\s*const r = OP\.keepRepeatedAsk\(j, ctx\);[\s\S]{0,200}global\.saveAll\(\);\s*render\(\);[\s\S]{0,120}if \(r\.refused\) return;[\s\S]{0,400}\}\s*openRefundAfterVoid/);
   // A plan holding the money (#3213 review 1): the plan's words and a dismiss, no Refund.
-  assert.match(src, /const planHtml = planHeld \? `<div class="jp-ask" role="status"><span>\$\{escapeHtml\(t\('jp\.above_plan_held'/);
+  assert.match(src, /const planHtml = planHeld \? html`<div class="jp-ask" role="status"><span>\$\{t\('jp\.above_plan_held'/);
   assert.match(src, /<div class="jp-ask" role="status">/);
-  assert.match(src, /data-jp="above-refund">\$\{escapeHtml\(t\('jp\.above_refund', \{ amount: askAmount \}\)\)\}/);
+  assert.match(src, /data-jp="above-refund">\$\{t\('jp\.above_refund', \{ amount: askAmount \}\)\}/);
   assert.match(src, /const pav = askHtml \|\| pavCard;/, 'the question stands in for the owed-back card until answered');
   assert.match(src, /openRefundAfterVoid\(openId, \+j\.aboveBillAsk\.amount, \(x\) => \{ delete x\.aboveBillAsk; \}\)/);
   assert.match(src, /if \(typeof afterRecorded === 'function'\) afterRecorded\(o\);\s*if \(typeof global\.saveAll === 'function'\) global\.saveAll\(\);/);

@@ -19,11 +19,15 @@
 (function (global) {
   'use strict';
 
+  // The html`` tag escapes every value (lib/html-tag.js loads first in both windows; required under Node).
+  // rawHtml marks the two cards other screens build and escape themselves, until they move to the tag:
+  // customer updates (customerUpdatesHtml) and a connected app's fields (plugins.js pluginEditorHtml).
+  const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
   const hub = () => global.hubAPI || {};
   // printLog and products are top-level `let`s (app-state.js), not window properties.
   const byId = (id) => (typeof printLog !== 'undefined' ? printLog.find((o) => o && o.id === id) : null) || null;
   const sizeText = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? (n / 1024).toFixed(0) + ' KB' : (n || 0) + ' B');
-  const card = (cls, head, body) => `<section class="card jp-card ${cls}"><h3 class="jp-card-head">${head}</h3>${body}</section>`;
+  const card = (cls, head, body) => html`<section class="card jp-card ${cls}"><h3 class="jp-card-head">${head}</h3>${body}</section>`;
 
   /** The job's product, when it was made from one still in the catalogue (the editor's rule). */
   function productOf(o) {
@@ -35,14 +39,14 @@
   function photosHtml(o) {
     const photos = Array.isArray(o.printPhotos) ? o.printPhotos : [];
     const product = productOf(o);
-    const cells = photos.map((ph, i) => `<div class="jp-photo">
+    const cells = photos.map((ph, i) => html`<div class="jp-photo">
         <img src="${safeImageSrc(ph.thumb)}" alt="">
-        <button type="button" class="jp-photo-rm" data-jpc="rm-photo" data-i="${i}" aria-label="${escapeHtml(t('jpc.remove_photo'))}" title="${escapeHtml(t('jpc.remove_photo'))}">×</button>
-        ${product && ph.thumb ? `<button type="button" class="jp-photo-star" data-jpc="photo-product" data-i="${i}" aria-label="${escapeHtml(t('oe.use_as_product_photo'))}" title="${escapeHtml(t('oe.use_as_product_photo'))}">★</button>` : ''}
-      </div>`).join('');
-    return card('jp-photos', `${escapeHtml(t('oe.photos'))} · ${photos.length}`,
-      `${photos.length ? `<div class="jp-photo-strip">${cells}</div>` : `<p class="jp-empty">${escapeHtml(t('jpc.no_photos'))}</p>`}
-      <div class="jp-actions"><button type="button" class="btn" data-jpc="add-photo">${escapeHtml(t('oe.add_photo'))}</button>
+        <button type="button" class="jp-photo-rm" data-jpc="rm-photo" data-i="${i}" aria-label="${t('jpc.remove_photo')}" title="${t('jpc.remove_photo')}">×</button>
+        ${product && ph.thumb ? html`<button type="button" class="jp-photo-star" data-jpc="photo-product" data-i="${i}" aria-label="${t('oe.use_as_product_photo')}" title="${t('oe.use_as_product_photo')}">★</button>` : ''}
+      </div>`);
+    return card('jp-photos', html`${t('oe.photos')} · ${photos.length}`,
+      html`${photos.length ? html`<div class="jp-photo-strip">${cells}</div>` : html`<p class="jp-empty">${t('jpc.no_photos')}</p>`}
+      <div class="jp-actions"><button type="button" class="btn" data-jpc="add-photo">${t('oe.add_photo')}</button>
       <input type="file" accept="image/*" data-jpc="photo-input" hidden></div>`);
   }
 
@@ -61,57 +65,57 @@
     if (!rec || !rec.video) return '';
     const files = Array.isArray(o.attachedFiles) ? o.attachedFiles : [];
     const kept = files.findIndex((f) => f && f.kind === 'timelapse' && f.from && f.from.video === rec.video);
-    const name = `<bdi>${escapeHtml(machineName(rec.machineId))}</bdi>`;
+    const name = html`<bdi>${machineName(rec.machineId)}</bdi>`;
     const when = rec.at ? new Date(rec.at) : null;
     const whenText = when && Number.isFinite(when.getTime()) ? when.toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     const st = lapseState.get(o.id) || {};
-    const box = (eyebrow, title, sub, acts, extra) => `<div class="jp-lapse"><div class="jp-lapse-eyebrow">${escapeHtml(eyebrow)}</div>
-      <div class="jp-lapse-row"><div class="jp-lapse-text"><div class="jp-row-name">${title}</div>${sub ? `<div class="jp-hint">${sub}</div>` : ''}${extra || ''}</div>
+    const box = (eyebrow, title, sub, acts, extra) => html`<div class="jp-lapse"><div class="jp-lapse-eyebrow">${eyebrow}</div>
+      <div class="jp-lapse-row"><div class="jp-lapse-text"><div class="jp-row-name">${title}</div>${sub ? html`<div class="jp-hint">${sub}</div>` : ''}${extra || ''}</div>
       <div class="jp-row-acts">${acts}</div></div></div>`;
     if (kept !== -1) {
       const f = files[kept];
-      return box(t('tl.kept_eyebrow'), escapeHtml(t('tl.kept_title', { size: MB(f.size) })), `${escapeHtml(t('tl.from'))} ${name}${whenText ? ' · ' + escapeHtml(whenText) : ''}`,
-        `<button type="button" class="linkish" data-jpc="open-file" data-i="${kept}">${escapeHtml(t('tl.show'))}</button>
-         <button type="button" class="linkish" data-jpc="rm-file" data-i="${kept}">${escapeHtml(t('tl.remove'))}</button>`);
+      return box(t('tl.kept_eyebrow'), t('tl.kept_title', { size: MB(f.size) }), html`${t('tl.from')} ${name}${whenText ? ' · ' + whenText : ''}`,
+        html`<button type="button" class="linkish" data-jpc="open-file" data-i="${kept}">${t('tl.show')}</button>
+         <button type="button" class="linkish" data-jpc="rm-file" data-i="${kept}">${t('tl.remove')}</button>`);
     }
     if (st.copying) {
       const total = st.copying.total || Number(rec.bytes) || 0;
       const pct = total ? Math.min(100, Math.round((st.copying.got / total) * 100)) : 0;
-      return box(t('tl.copying_eyebrow'), `${escapeHtml(t('tl.copying_title'))} ${name}`,
-        escapeHtml(t('tl.copying_of', { got: MB(st.copying.got), total: MB(total) })),
-        `<button type="button" class="linkish" data-jpc="lapse-cancel">${escapeHtml(t('common.cancel'))}</button>`,
-        `<div class="jp-lapse-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`);
+      return box(t('tl.copying_eyebrow'), html`${t('tl.copying_title')} ${name}`,
+        t('tl.copying_of', { got: MB(st.copying.got), total: MB(total) }),
+        html`<button type="button" class="linkish" data-jpc="lapse-cancel">${t('common.cancel')}</button>`,
+        html`<div class="jp-lapse-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`);
     }
     const max = (st.failed === 'over-budget' && st.maxBytes) || 150 * 1048576;
     const bytes = st.bytes || Number(rec.bytes) || 0;
     if (st.failed === 'over-budget' || (bytes && bytes > max)) {
-      return box(t('tl.large_eyebrow'), escapeHtml(t('tl.large_title', { size: MB(bytes) })), escapeHtml(t('tl.large_sub', { max: MB(max) })),
-        `<button type="button" class="btn small" data-jpc="lapse-open">${escapeHtml(t('tl.open_on_printer'))}</button>`);
+      return box(t('tl.large_eyebrow'), t('tl.large_title', { size: MB(bytes) }), t('tl.large_sub', { max: MB(max) }),
+        html`<button type="button" class="btn small" data-jpc="lapse-open">${t('tl.open_on_printer')}</button>`);
     }
     const stem = String(rec.video).replace(/\.mp4$/i, '');
-    const sub = [`<bdi>${escapeHtml(stem)}</bdi>`, bytes ? `<bdi>${escapeHtml(t('tl.mb', { n: MB(bytes) }))}</bdi>` : '', whenText ? `<bdi>${escapeHtml(t('tl.finished', { when: whenText }))}</bdi>` : ''].filter(Boolean).join(' · ');
+    const sub = [html`<bdi>${stem}</bdi>`, bytes ? html`<bdi>${t('tl.mb', { n: MB(bytes) })}</bdi>` : '', whenText ? html`<bdi>${t('tl.finished', { when: whenText })}</bdi>` : ''].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]));
     if (st.failed === 'unreachable' || st.failed === 'cancelled') {
-      return box(t('tl.offline_eyebrow'), `${escapeHtml(t('tl.found_title'))} ${name}`, escapeHtml(t(st.failed === 'cancelled' ? 'tl.cancelled_sub' : 'tl.offline_sub')),
-        `<button type="button" class="btn small" data-jpc="lapse-keep">${escapeHtml(t('tl.try_again'))}</button>`);
+      return box(t('tl.offline_eyebrow'), html`${t('tl.found_title')} ${name}`, t(st.failed === 'cancelled' ? 'tl.cancelled_sub' : 'tl.offline_sub'),
+        html`<button type="button" class="btn small" data-jpc="lapse-keep">${t('tl.try_again')}</button>`);
     }
-    return box(t('tl.found_eyebrow'), `${escapeHtml(t('tl.found_title'))} ${name}`, sub,
-      `<button type="button" class="btn small" data-jpc="lapse-keep">${escapeHtml(t('tl.keep'))}</button>`,
-      `<div class="jp-hint">${escapeHtml(t('tl.found_note'))}</div>`);
+    return box(t('tl.found_eyebrow'), html`${t('tl.found_title')} ${name}`, sub,
+      html`<button type="button" class="btn small" data-jpc="lapse-keep">${t('tl.keep')}</button>`,
+      html`<div class="jp-hint">${t('tl.found_note')}</div>`);
   }
 
   function filesHtml(o) {
     const files = Array.isArray(o.attachedFiles) ? o.attachedFiles : [];
-    const rows = files.map((f, i) => (f && f.kind === 'timelapse' && o.printerTimelapse && f.from && f.from.video === o.printerTimelapse.video) ? '' : `<div class="jp-row jp-file">
-        <div><div class="jp-row-name">${escapeHtml(f.originalName || f.filename)}</div><div class="jp-hint">${escapeHtml(t('jpc.attached', { size: sizeText(+f.size || 0) }))}</div></div>
-        <div class="jp-row-acts"><button type="button" class="linkish" data-jpc="open-file" data-i="${i}">${escapeHtml(t('oe.open_file'))}</button>
-        <button type="button" class="linkish" data-jpc="rm-file" data-i="${i}">${escapeHtml(t('jpc.remove'))}</button></div></div>`).join('');
+    const rows = files.map((f, i) => (f && f.kind === 'timelapse' && o.printerTimelapse && f.from && f.from.video === o.printerTimelapse.video) ? '' : html`<div class="jp-row jp-file">
+        <div><div class="jp-row-name">${f.originalName || f.filename}</div><div class="jp-hint">${t('jpc.attached', { size: sizeText(+f.size || 0) })}</div></div>
+        <div class="jp-row-acts"><button type="button" class="linkish" data-jpc="open-file" data-i="${i}">${t('oe.open_file')}</button>
+        <button type="button" class="linkish" data-jpc="rm-file" data-i="${i}">${t('jpc.remove')}</button></div></div>`);
     const h = hub();
-    return card('jp-files', escapeHtml(t('oe.files')),
-      `${lapseHtml(o)}${rows}<div data-jpc="copies"></div>
-      ${!files.length ? `<p class="jp-empty" data-jpc="files-empty">${escapeHtml(t('jpc.no_files'))}</p>` : ''}
+    return card('jp-files', t('oe.files'),
+      html`${lapseHtml(o)}${rows}<div data-jpc="copies"></div>
+      ${!files.length ? html`<p class="jp-empty" data-jpc="files-empty">${t('jpc.no_files')}</p>` : ''}
       <div class="jp-actions">
-        ${h.pickAndSaveOrderFile ? `<button type="button" class="btn" data-jpc="attach">${escapeHtml(t('oe.attach_file'))}</button>` : ''}
-        ${h.pickFile && h.copyFileToVault ? `<button type="button" class="btn" data-jpc="copy-in">${escapeHtml(t('jpc.copy_in'))}</button>` : ''}
+        ${h.pickAndSaveOrderFile ? html`<button type="button" class="btn" data-jpc="attach">${t('oe.attach_file')}</button>` : ''}
+        ${h.pickFile && h.copyFileToVault ? html`<button type="button" class="btn" data-jpc="copy-in">${t('jpc.copy_in')}</button>` : ''}
       </div>`);
   }
 
@@ -123,27 +127,27 @@
     let files = [];
     try { files = (await h.listVaultFiles(o.id)) || []; } catch (e) { console.error('job copies', e); }
     if (!box.isConnected) return;
-    box.innerHTML = files.map((f) => `<div class="jp-row jp-file">
-        <div><div class="jp-row-name">${escapeHtml(f.filename)}</div><div class="jp-hint">${escapeHtml(t('jpc.copied_in', { size: sizeText(+f.size || 0) }))}</div></div>
-        <div class="jp-row-acts"><button type="button" class="linkish" data-jpc="open-copy" data-path="${escapeHtml(f.fullPath)}">${escapeHtml(t('oe.open_file'))}</button>
-        <button type="button" class="linkish" data-jpc="rm-copy" data-path="${escapeHtml(f.fullPath)}" data-name="${escapeHtml(f.filename)}">${escapeHtml(t('jpc.remove'))}</button></div></div>`).join('');
+    box.innerHTML = html`${files.map((f) => html`<div class="jp-row jp-file">
+        <div><div class="jp-row-name">${f.filename}</div><div class="jp-hint">${t('jpc.copied_in', { size: sizeText(+f.size || 0) })}</div></div>
+        <div class="jp-row-acts"><button type="button" class="linkish" data-jpc="open-copy" data-path="${f.fullPath}">${t('oe.open_file')}</button>
+        <button type="button" class="linkish" data-jpc="rm-copy" data-path="${f.fullPath}" data-name="${f.filename}">${t('jpc.remove')}</button></div></div>`)}`;
     const empty = el.querySelector('[data-jpc="files-empty"]');
     if (empty && files.length) empty.hidden = true;
   }
 
-  function html(o) {
+  function cardsHtml(o) {
     if (!o) return '';
     const updates = typeof global.customerUpdatesHtml === 'function' ? global.customerUpdatesHtml(o) : '';
     // A connected app's fields and buttons: NOTHING while connectors are off
     // (pluginEditorHtml answers ''), so no empty card either.
     const apps = typeof global.pluginEditorHtml === 'function' ? global.pluginEditorHtml('order', o) : '';
-    return `<div class="jp-cards" data-jpc-job="${escapeHtml(o.id)}">
+    return html`<div class="jp-cards" data-jpc-job="${o.id}">
       <div class="jp-grid">${photosHtml(o)}${filesHtml(o)}</div>
       <div class="jp-grid">
-        ${card('jp-comments', escapeHtml(t('jpc.comments')), '<div data-jpc="comments"></div>')}
-        ${updates ? card('jp-updates', escapeHtml(t('jpc.updates')), updates) : ''}
+        ${card('jp-comments', t('jpc.comments'), html`<div data-jpc="comments"></div>`)}
+        ${updates ? card('jp-updates', t('jpc.updates'), rawHtml(updates)) : ''}
       </div>
-      ${apps ? card('jp-apps', escapeHtml(t('jpc.apps')), apps) : ''}
+      ${apps ? card('jp-apps', t('jpc.apps'), rawHtml(apps)) : ''}
     </div>`;
   }
 
@@ -186,9 +190,9 @@
     const o = byId(id);
     const box = document.querySelector(`#jobPage .jp-cards[data-jpc-job="${CSS.escape(String(id))}"] .jp-lapse`);
     if (!o || !box) return;
-    const html = lapseHtml(o);
+    const markup = lapseHtml(o);
     const tmp = document.createElement('div');
-    tmp.innerHTML = html;
+    tmp.innerHTML = html`${markup}`;
     if (tmp.firstElementChild) box.replaceWith(tmp.firstElementChild);
   }
   async function keepLapse(o) {
@@ -328,5 +332,5 @@
     });
   }
 
-  global.KhaytJobPageCards = { html, after };
+  global.KhaytJobPageCards = { html: cardsHtml, after };
 })(typeof window !== 'undefined' ? window : globalThis);
