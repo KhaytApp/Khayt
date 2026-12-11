@@ -9,7 +9,7 @@
  *                                   (Shop+Library.swift liveReadings): a reading only for a machine
  *                                   that is PRINTING; an error for one under service or not answering;
  *                                   nothing for one Khayt has no protocol for (planned by hand: free).
- *   bandHtml(band, opts)            the card, as HTML. Pure: the words and the locale are the caller's.
+ *   bandHtml(band, opts)            the card, as SafeHtml (html``). Pure: the words and the locale are the caller's.
  *   renderMachineBand()             into #machineBand on the Queue screen.
  *
  * Blocks are placed with inset-inline-start, so in Arabic the band mirrors (now at the right
@@ -58,7 +58,8 @@
     return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
   }
 
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // The escaping tag: every value below is shown as text (#128).
+  const HT = () => global.KhaytHtml || require('../lib/html-tag.js');
   const pct = (minute, total) => (Math.max(0, Math.min(total, minute)) / total * 100).toFixed(3) + '%';
 
   /** "N machines", in the language's own plural (Arabic has one, two and few). */
@@ -76,6 +77,7 @@
    * @param opts  { t(key, vars), localeTag, now (ms) }
    */
   function bandHtml(band, opts) {
+    const html = HT().html;
     const t = opts.t;
     const rows = (band && band.rows) || [];
     if (!rows.length) return '';
@@ -84,8 +86,7 @@
     // Nothing on the band can be timed: say why rather than draw empty lanes.
     if (!rows.some((r) => r.known)) {
       const answering = rows.some((r) => r.state === 'offline');
-      return `<div class="mb-empty"><div class="mb-title">${esc(t(answering ? 'queue.band_none_answering' : 'queue.band_none'))}</div>`
-        + `<div class="mb-muted">${esc(t(answering ? 'queue.band_none_answering_why' : 'queue.band_none_why'))}</div></div>`;
+      return html`<div class="mb-empty"><div class="mb-title">${t(answering ? 'queue.band_none_answering' : 'queue.band_none')}</div><div class="mb-muted">${t(answering ? 'queue.band_none_answering_why' : 'queue.band_none_why')}</div></div>`;
     }
     // Ticks on the clock: 18:00 · 00:00 · 06:00 · 12:00, every six hours from now.
     const now = new Date(band.from);
@@ -96,13 +97,14 @@
       const at = new Date(band.from + m * 60000);
       ticks.push({ m, label: String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') });
     }
-    const tickLines = ticks.map((k) => `<span class="mb-grid" style="inset-inline-start:${pct(k.m, total)}"></span>`).join('');
-    const ruler = ticks.map((k) => `<span class="mb-tick" style="inset-inline-start:${pct(k.m, total)}">${esc(k.label)}</span>`).join('');
+    const tickLines = ticks.map((k) => html`<span class="mb-grid" style="inset-inline-start:${pct(k.m, total)}"></span>`);
+    const ruler = ticks.map((k) => html`<span class="mb-tick" style="inset-inline-start:${pct(k.m, total)}">${k.label}</span>`);
 
+    // One template per row and per block: SafeHtml joined with + is a plain string again.
     const rowHtml = rows.map((r) => {
-      let lane = '';
+      let lane;
       if (!r.known) {
-        lane = `<span class="mb-lane-note">${esc(r.state === 'offline' ? t('queue.band_offline_note') : t('queue.band_cannot_ask'))}</span>`;
+        lane = html`<span class="mb-lane-note">${r.state === 'offline' ? t('queue.band_offline_note') : t('queue.band_cannot_ask')}</span>`;
       } else {
         lane = r.blocks.filter((b) => !b.beyond && b.minutes > 0).map((b) => {
           const name = b.kind === 'down' ? (b.title || t('queue.band_down')) : (b.title || t('queue.band_unnamed'));
@@ -112,29 +114,21 @@
           else if (b.clippedEnd) sub = t('queue.band_past', { hours: fmtH(b.afterMinutes) });
           const tip = [name, b.kind === 'blocked' && b.shortfall ? t('queue.band_short', { grams: Math.round(b.shortfall.short), material: b.shortfall.material }) : fmtH((b.endsAt - b.startsAt) / 60000),
             b.clippedStart ? t('queue.band_before', { hours: fmtH(b.beforeMinutes) }) : '', b.clippedEnd ? t('queue.band_past', { hours: fmtH(b.afterMinutes) }) : ''].filter(Boolean).join(' · ');
-          return `<span class="mb-block mb-${esc(b.kind)}${b.projected ? ' mb-projected' : ''}${b.clippedEnd ? ' mb-runs-on' : ''}" title="${esc(tip)}"`
-            + ` style="inset-inline-start:${pct(b.startMinute, total)};width:${pct(b.endMinute - b.startMinute, total)}">`
-            + `<span class="mb-block-name">${esc(name)}</span>${compact ? '' : `<span class="mb-block-sub">${esc(sub)}</span>`}</span>`;
-        }).join('');
+          return html`<span class="mb-block mb-${b.kind}${b.projected ? ' mb-projected' : ''}${b.clippedEnd ? ' mb-runs-on' : ''}" title="${tip}" style="inset-inline-start:${pct(b.startMinute, total)};width:${pct(b.endMinute - b.startMinute, total)}"><span class="mb-block-name">${name}</span>${compact ? '' : html`<span class="mb-block-sub">${sub}</span>`}</span>`;
+        });
       }
       const free = r.known
-        ? `<span class="mb-free${r.freeMinutes <= 0 ? ' mb-none-free' : ''}">${esc(fmtH(r.freeMinutes))}</span>${compact ? '' : `<span class="mb-muted mb-free-sub">${esc(t('queue.band_free_in', { hours: band.hours }))}</span>`}`
-        : '<span class="mb-free mb-faint">—</span>';
-      return `<div class="mb-row${r.known ? '' : ' mb-unknown'}" data-machine-band="${esc(r.machineId)}">`
-        + `<div class="mb-name"><span class="mb-machine">${esc(r.name)}</span>${compact ? '' : `<span class="mb-state mb-state-${esc(r.state)}">${esc(t(STATE_KEY[r.state] || 'queue.band_state_free'))}</span>`}</div>`
-        + `<div class="mb-track">${tickLines}<span class="mb-now"></span>${lane}</div>`
-        + `<div class="mb-free-col">${free}</div></div>`;
-    }).join('');
+        ? html`<span class="mb-free${r.freeMinutes <= 0 ? ' mb-none-free' : ''}">${fmtH(r.freeMinutes)}</span>${compact ? '' : html`<span class="mb-muted mb-free-sub">${t('queue.band_free_in', { hours: band.hours })}</span>`}`
+        : html`<span class="mb-free mb-faint">—</span>`;
+      return html`<div class="mb-row${r.known ? '' : ' mb-unknown'}" data-machine-band="${r.machineId}"><div class="mb-name"><span class="mb-machine">${r.name}</span>${compact ? '' : html`<span class="mb-state mb-state-${r.state}">${t(STATE_KEY[r.state] || 'queue.band_state_free')}</span>`}</div><div class="mb-track">${tickLines}<span class="mb-now"></span>${lane}</div><div class="mb-free-col">${free}</div></div>`;
+    });
 
     const counted = band.countedMachines, silent = band.unknownMachines;
     const sum = t('queue.band_free_across', { hours: fmtH(band.freeMinutes), machines: machinesWord(counted, t) })
       + (silent ? ' · ' + t('queue.band_over', { counted, silent }) : '');
     const key = [['printing', 'queue.band_printing'], ['queued mb-projected', 'queue.band_queued'], ['blocked', 'queue.band_blocked'], ['down', 'queue.band_down']]
-      .map(([k, w]) => `<span class="mb-key"><span class="mb-swatch mb-${k}"></span>${esc(t(w))}</span>`).join('');
-    return `<div class="mb-head"><span class="mb-title">${esc(t('queue.band_title'))}</span><span class="mb-muted">${esc(t('queue.band_sub', { hours: band.hours }))}</span></div>`
-      + `<div class="mb-ruler"><div></div><div class="mb-ruler-track">${ruler}</div><div></div></div>`
-      + `<div class="mb-rows${compact ? ' mb-compact' : ''}">${rowHtml}</div>`
-      + `<div class="mb-sum">${esc(sum)}</div><div class="mb-keys">${key}</div>`;
+      .map(([k, w]) => html`<span class="mb-key"><span class="mb-swatch mb-${k}"></span>${t(w)}</span>`);
+    return html`<div class="mb-head"><span class="mb-title">${t('queue.band_title')}</span><span class="mb-muted">${t('queue.band_sub', { hours: band.hours })}</span></div><div class="mb-ruler"><div></div><div class="mb-ruler-track">${ruler}</div><div></div></div><div class="mb-rows${compact ? ' mb-compact' : ''}">${rowHtml}</div><div class="mb-sum">${sum}</div><div class="mb-keys">${key}</div>`;
   }
 
   function renderMachineBand() {
@@ -155,7 +149,8 @@
       live: liveReadings(all, cache, { serviceWord: t('queue.band_state_down') }),
       now: Date.now(), hours: 48,
     });
-    el.innerHTML = bandHtml(band, { t });
+    const html = HT().html;
+    el.innerHTML = html`${bandHtml(band, { t })}`;
     el.hidden = false;
   }
 

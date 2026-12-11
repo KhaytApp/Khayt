@@ -1,0 +1,1 @@
+- The Queue screen's 48-hour machine band, the "Printed outside Khayt…" dialog and the Online hub's customer links are written with the escaping html tag, so every name, link and error is shown as text (#128, fifth area)

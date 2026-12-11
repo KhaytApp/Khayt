@@ -17,7 +17,7 @@ const V = require('../renderer/machine-band-view');
 
 const NOW = new Date(2026, 11, 1, 14, 5, 0).getTime();   // 14:05 local
 const t = (k, v) => k + (v ? ' ' + JSON.stringify(v) : '');
-const dec = (h) => h.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const dec = (h) => String(h).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 test('liveReadings: the Mac\'s rule (Shop+Library liveReadings)', () => {
   const machines = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f', lifecycle: 'service', status: 'service' }, { id: 'g' }];
@@ -80,9 +80,9 @@ test('compact above four machines; a print longer than the window runs off it an
 });
 
 test('nothing can be timed: the empty states, not empty lanes', () => {
-  const offline = V.bandHtml(band([{ id: 'x', name: 'X' }], [], { x: { error: 'timeout' } }), { t });
+  const offline = String(V.bandHtml(band([{ id: 'x', name: 'X' }], [], { x: { error: 'timeout' } }), { t }));
   assert.match(offline, /queue\.band_none_answering/);
-  const unknown = V.bandHtml(band([{ id: 'x', name: 'X' }], [{ id: 'J', status: 'printing', machineId: 'x', printTime: 0 }], {}), { t });
+  const unknown = String(V.bandHtml(band([{ id: 'x', name: 'X' }], [{ id: 'J', status: 'printing', machineId: 'x', printTime: 0 }], {}), { t }));
   assert.match(unknown, /queue\.band_none</);
   assert.equal(V.bandHtml({ rows: [] }, { t }), '');
 });
@@ -112,7 +112,7 @@ test('reads the window\'s own `let` globals (printLog, machineStatusCache…): b
   const box = { hidden: true, innerHTML: '' };
   const ctx = { console, Date, document: { getElementById: (id) => (id === 'machineBand' ? box : null) } };
   vm.createContext(ctx);
-  for (const f of ['lib/scheduling.js', 'lib/order-deduction.js', 'lib/machine-status.js', 'lib/printer-poll-cache.js', 'lib/machine-band.js', 'renderer/machine-band-view.js']) {
+  for (const f of ['lib/html-tag.js', 'lib/scheduling.js', 'lib/order-deduction.js', 'lib/machine-status.js', 'lib/printer-poll-cache.js', 'lib/machine-band.js', 'renderer/machine-band-view.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
   }
   vm.runInContext(`
@@ -122,5 +122,17 @@ test('reads the window\'s own `let` globals (printLog, machineStatusCache…): b
     let machineStatusCache = { M1: { state: 'printing', progress: 50, timeRemaining: 9000 } };
     renderMachineBand();`, ctx);
   assert.equal(box.hidden, false);
-  assert.match(box.innerHTML, /mb-block mb-printing/, 'the running job, from the bare printLog and machineStatusCache');
+  assert.match(String(box.innerHTML), /mb-block mb-printing/, 'the running job, from the bare printLog and machineStatusCache');
+});
+
+test('names are text: a hostile machine or job name is escaped, not markup (#128)', () => {
+  const BAD = `<b>&"'x</b>`;
+  const b = band([{ id: 'u"1', name: BAD }], [{ id: 'J1', status: 'printing', machineId: 'u"1', printTime: 7, project: BAD }],
+    { 'u"1': { progress: 30, timeRemaining: 308 * 60 } });
+  const html = String(V.bandHtml(b, { t }));
+  assert.ok(!html.includes('<b>'), 'no live tag from a name');
+  assert.match(html, /<span class="mb-machine">&lt;b&gt;&amp;&quot;&#39;x&lt;\/b&gt;<\/span>/, 'the machine name, escaped once');
+  assert.match(html, /title="&lt;b&gt;&amp;&quot;&#39;x&lt;\/b&gt; · /, 'the tip, escaped once inside its attribute');
+  assert.match(html, /data-machine-band="u&quot;1"/);
+  assert.match(html, /<div class="mb-track"><span class="mb-grid"/, 'the lanes are markup, not text: no + join, no stray array');
 });
