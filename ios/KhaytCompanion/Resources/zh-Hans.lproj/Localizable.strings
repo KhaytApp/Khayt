@@ -2124,3 +2124,16 @@
 "ends_at.when" = "结束于 %@";
 "ends_at.tomorrow" = "明天 %@";
 "machines.time_left" = "剩余 %@";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "在另一台设备上更改价格后，已付款超出账单 {amount}（{date}）。目前作为应退还给客户的款项保留。";
+"above.ask_again" = "在另一台设备上更改价格后，已付款再次超出账单 {amount}（{date}）；同一更改之前已结清过一次。请退款，或作为应退还给客户的款项保留。";
+"above.refund" = "退款 {amount}…";
+"above.keep" = "保留为应退款项";
+"above.not_kept" = "暂时无法作为应退还给客户的款项保留，因此仍保留在此订单上。请重试，或在付款页面更正付款。";
+"above.plan_held" = "此订单的付款计划记录的金额比新账单多 {amount}（{date}）。将差额保留为应退还客户的款项？";
+"above.plan_keep" = "将 {amount} 保留为应退款";
+"above.plan_not_now" = "暂不";
+"above.plan_base" = "此计划开始时已付金额就高于新账单，分期无法容纳这笔差额。问题会保留在订单上。";
+"above.plan_recorded" = "此工作的付款计划记录的已付金额多于这个数。请先更正计划中的付款。";

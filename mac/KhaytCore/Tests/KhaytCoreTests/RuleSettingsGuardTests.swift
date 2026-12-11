@@ -51,6 +51,9 @@ struct RuleSettingsGuardTests {
     ///   previewNewOrder      currency, exchangeRates, rushFeePct (lib/order-new.js
     ///                        previewTotal reads; it returns no settings)
     static let trimmed: Set<String> = [
+        // #120 / item 105: lib/order-payment.js answerAboveBill (keepRepeatedAsk, keepFromPlan,
+        // owedBackOf, recordRefund) reads no heavy key and never copies settings, as recordRefundAfterVoid.
+        "answerAboveBill",
         "aiFeatures", "applyJobEdit", "bnpl", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
         "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",

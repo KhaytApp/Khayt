@@ -2124,3 +2124,16 @@
 "ends_at.when" = "Bitiş %@";
 "ends_at.tomorrow" = "yarın %@";
 "machines.time_left" = "%@ kaldı";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde ödeme yapıldı ({date}). Şimdilik müşteriye iade edilecek tutar olarak tutuluyor.";
+"above.ask_again" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde yine ödeme var ({date}); aynı değişiklik daha önce bir kez kapatıldı. İade edin ya da müşteriye iade edilecek tutar olarak tutun.";
+"above.refund" = "{amount} iade et…";
+"above.keep" = "İade edilecek olarak tut";
+"above.not_kept" = "Henüz müşteriye iade edilecek tutar olarak tutulamadı, bu yüzden işte kalıyor. Yeniden deneyin ya da ödemeyi ödeme ekranında düzeltin.";
+"above.plan_held" = "Bu işin ödeme planı yeni faturasından {amount} fazla kaydediyor ({date}). Farkı müşteriye borç olarak tutalım mı?";
+"above.plan_keep" = "{amount} müşteriye borç olarak tut";
+"above.plan_not_now" = "Şimdi değil";
+"above.plan_base" = "Bu plan, yeni faturadan fazla ödenmiş tutarla başladı; bu yüzden taksitleri farkı karşılayamaz. Soru işte kalır.";
+"above.plan_recorded" = "Bu işin ödeme planı bundan fazlasını ödendi olarak kaydediyor. Önce planın ödemelerini düzeltin.";

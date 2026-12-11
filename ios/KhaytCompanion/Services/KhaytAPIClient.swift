@@ -3169,7 +3169,8 @@ final class KhaytAPIClient: ObservableObject {
                                                   orders: rows, clients: clients) else { return nil }
         return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
                                        places: BookWriter.moneyPlaces(order: order, settings: settings, clients: clients),
-                                       status: due.status, aboveBill: due.aboveBill)
+                                       status: due.status, aboveBill: due.aboveBill,
+                                       question: .of(due.ask, aboveNow: due.aboveNow, owedBack: due.owedBack))
     }
 
     /// The margin a job was priced at (`lib/order-edit.js marginOf`), from
@@ -3291,6 +3292,18 @@ final class KhaytAPIClient: ObservableObject {
         }
     }
     #endif
+
+    /// Answer the question a price cut from another device left on a job
+    /// (#120, item 105): "keep", or "refund" recorded by `method`. The owner's
+    /// phone only; lib's `answerAboveBill` decides everything.
+    func answerAboveBill(orderId: String, answer: String, method: String? = nil) async throws {
+        try requireBookWrite()
+        guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
+        let engine = try await reader.sharedEngine()
+        try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method, engine: engine)
+        await refreshPendingCount()
+        await deliverPending()
+    }
 
     /// Record a refund the shop has made of money a job keeps owed back. The
     /// owner's phone only: it is written to the book like a payment.

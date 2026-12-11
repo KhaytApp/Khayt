@@ -1053,6 +1053,9 @@ struct BookWriter {
         /// Paid above the price now, unanswered (`CashDue.aboveBill`, item
         /// 80 B): the money card offers Record payment for it, whose Save asks.
         var aboveBill: Double = 0
+        /// The question a price cut from ANOTHER device left (#120, item 105),
+        /// when the job page says it: `AboveQuestion.of`.
+        var question: AboveQuestion? = nil
 
         private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
 
@@ -1144,17 +1147,46 @@ struct BookWriter {
         return text(settings["currency"])
     }
 
+    /// The job page's line for `order.aboveBillAsk` (#120, item 105), as the
+    /// desktop's job page decides it (renderer/job-page.js): which words, and
+    /// the amount they say. Nothing here moves money: Keep and Refund go to
+    /// lib's `answerAboveBill` (`BookWriter.answerAboveBill`).
+    struct AboveQuestion: Equatable {
+        enum Kind: Equatable { case asked, again, plan }
+        let kind: Kind
+        /// What the line and its buttons say: a plan's whole excess now; an
+        /// ordinary question at most what is owed back; a repeated one whole.
+        let amount: Double
+        let at: String?
+        /// The question's key: "Not now" folds a plan's buttons for this one.
+        let key: String
+
+        static func of(_ ask: KhaytEngine.AboveBillAsk?, aboveNow: Double?, owedBack: Double?) -> AboveQuestion? {
+            guard let ask, ask.amount > 0 else { return nil }
+            if ask.planHeld == true {
+                // Said while the job is still above its bill: a stale mark (the
+                // rows corrected since) is not.
+                guard (aboveNow ?? 1) > 0 else { return nil }
+                return AboveQuestion(kind: .plan, amount: ask.amount, at: ask.at, key: ask.key)
+            }
+            let owed = max(0, owedBack ?? 0)
+            if ask.repeated == true { return AboveQuestion(kind: .again, amount: ask.amount, at: ask.at, key: ask.key) }
+            guard owed > 0 else { return nil }
+            return AboveQuestion(kind: .asked, amount: min(ask.amount, owed), at: ask.at, key: ask.key)
+        }
+    }
+
     /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
     static func paymentState(order: [String: JSONValue], gross: Double, cash: Double,
                              cap: Double? = nil, places: Int = 2, status: String? = nil,
-                             aboveBill: Double? = nil) -> PaymentState? {
+                             aboveBill: Double? = nil, question: AboveQuestion? = nil) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
         guard gross > 0 else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
         return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap, libStatus: status,
-                            aboveBill: max(0, aboveBill ?? 0))
+                            aboveBill: max(0, aboveBill ?? 0), question: question)
     }
 
     /// Record what a customer has paid, by the shop's own rule
@@ -1299,6 +1331,42 @@ struct BookWriter {
     /// (lib `recordRefund`: `order.overpaid.refunds`, or a voided job's own
     /// room). It never moves money. Refused, nothing written, with the rule's
     /// words: nothing owed back, or more than is.
+    /// The shop's answer to the question a price cut from another device left
+    /// (#120; a payment plan's, item 105): lib's `answerAboveBill`, through
+    /// the engine, written as any edit. "keep" keeps it owed back (a plan's:
+    /// its newest recorded rows collected short); "refund" records the refund
+    /// `method`, today. Refused: nothing is written, said in the desktop's words.
+    func answerAboveBill(orderId: String, answer: String, method: String? = nil, engine: KhaytEngine,
+                         now: Date = Date()) async throws {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"],
+              let order = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }), case .object(let before) = order else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let done = try await engine.answerAboveBill(order: order, answer: answer, orders: rows, settings: settings,
+                                                    clients: clients, today: Self.localDay(now), method: method)
+        if !done.ok {
+            let code = done.refused ?? "not_kept"
+            throw Refusal.paymentRefused(code, L10n.tr(Self.aboveRefusalKey(code, answer: answer)))
+        }
+        guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
+        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book)
+    }
+
+    /// The desktop's toast for a refused answer (renderer/job-page.js).
+    static func aboveRefusalKey(_ code: String, answer: String) -> String {
+        switch code {
+        case "plan_recorded": return "above.plan_recorded"
+        case "base_above_bill": return "above.plan_base"
+        default: return answer == "refund" && code != "not_kept" ? "pay.refund_refused" : "above.not_kept"
+        }
+    }
+
     func recordRefund(orderId: String, amount: Double, method: String, engine: KhaytEngine,
                       now: Date = Date()) async throws {
         let store = try book.read()

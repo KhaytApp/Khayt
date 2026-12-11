@@ -2124,3 +2124,16 @@
 "ends_at.when" = "終了 %@";
 "ends_at.tomorrow" = "明日 %@";
 "machines.time_left" = "残り%@";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "別のデバイスで価格が変更された後、請求額を {amount} 上回って支払われています（{date}）。今のところ顧客への返金額として保持しています。";
+"above.ask_again" = "別のデバイスでの価格変更の後、再び請求額を {amount} 上回って支払われています（{date}）。同じ変更は以前に一度精算済みです。返金するか、顧客への返金額として保持してください。";
+"above.refund" = "{amount} を返金…";
+"above.keep" = "返金額として保持";
+"above.not_kept" = "まだ顧客への返金額として保持できなかったため、ジョブに残ります。もう一度お試しいただくか、支払い画面で支払いを修正してください。";
+"above.plan_held" = "このジョブの支払いプランは新しい請求額より {amount} 多く記録しています（{date}）。差額をお客様への返金額として残しますか？";
+"above.plan_keep" = "{amount} を返金額として残す";
+"above.plan_not_now" = "後で";
+"above.plan_base" = "このプランは新しい請求額より多い支払い済み額から始まっているため、分割払いで差額を吸収できません。質問はジョブに残ります。";
+"above.plan_recorded" = "この案件の支払い計画では、それ以上が支払済として記録されています。先に計画の支払いを訂正してください。";

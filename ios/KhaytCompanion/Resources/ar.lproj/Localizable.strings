@@ -2124,3 +2124,16 @@
 "ends_at.when" = "تنتهي ⁨%@⁩";
 "ends_at.tomorrow" = "غدًا ⁨%@⁩";
 "machines.time_left" = "متبقٍ %@";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "دُفع {amount} زيادةً على الفاتورة بعد تغيير السعر على جهاز آخر ({date}). وهو محفوظ مستحقاً للعميل حالياً.";
+"above.ask_again" = "دُفع {amount} زيادةً على الفاتورة مرة أخرى بعد تغيير السعر على جهاز آخر ({date})، وقد سُوّي التغيير نفسه من قبل. ردّه للعميل، أو احفظه مستحقاً له.";
+"above.refund" = "أرجِع {amount}…";
+"above.keep" = "أبقِه مستحقاً للعميل";
+"above.not_kept" = "تعذّر حفظ المبلغ مستحقاً للعميل الآن، فيبقى على الطلب. حاول مرة أخرى، أو صحّح الدفعة من نافذة الدفع.";
+"above.plan_held" = "تسجّل خطة الدفع لهذا الطلب {amount} أكثر من فاتورته الجديدة ({date}). هل تُبقي الفرق مستحقاً للعميل؟";
+"above.plan_keep" = "أبقِ {amount} مستحقاً للعميل";
+"above.plan_not_now" = "ليس الآن";
+"above.plan_base" = "بدأت هذه الخطة بمبلغ مدفوع أكبر من الفاتورة الجديدة، فلا تستطيع أقساطها استيعاب الفرق. يبقى السؤال على الطلب.";
+"above.plan_recorded" = "خطة الدفع لهذا الطلب تسجّل مدفوعًا أكثر من ذلك. صحّح دفعات الخطة أولًا.";

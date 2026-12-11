@@ -2124,3 +2124,16 @@
 "ends_at.when" = "Se termine %@";
 "ends_at.tomorrow" = "demain %@";
 "machines.time_left" = "%@ restantes";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "{amount} a été payé au-delà de la facture après un changement de prix sur un autre appareil ({date}). Il est conservé comme dû au client pour l'instant.";
+"above.ask_again" = "{amount} est de nouveau payé au-delà de la facture après un changement de prix sur un autre appareil ({date}) ; le même changement a déjà été réglé une fois. Remboursez-le ou conservez-le comme dû au client.";
+"above.refund" = "Rembourser {amount}…";
+"above.keep" = "Garder comme dû au client";
+"above.not_kept" = "Le montant n’a pas encore pu être conservé comme dû au client ; il reste sur la commande. Réessayez ou corrigez le paiement dans la fiche de paiement.";
+"above.plan_held" = "Le plan de paiement de cette commande enregistre {amount} de plus que sa nouvelle facture ({date}). Garder la différence comme somme due au client ?";
+"above.plan_keep" = "Garder {amount} comme dû au client";
+"above.plan_not_now" = "Pas maintenant";
+"above.plan_base" = "Ce plan a commencé avec plus de déjà payé que la nouvelle facture, donc ses échéances ne peuvent pas absorber la différence. La question reste sur la commande.";
+"above.plan_recorded" = "L’échéancier de ce travail enregistre plus que cela comme payé. Corrigez d’abord ses paiements.";
