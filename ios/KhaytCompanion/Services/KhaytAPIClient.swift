@@ -1290,7 +1290,12 @@ final class KhaytAPIClient: ObservableObject {
         // the Mac's copy over this phone's edit). From a Mac that signs its
         // deltas answers, an unsigned one is not the Mac's: nothing is taken
         // back, the changes stay pending and go again (Dev Hub, Dec 10).
-        if http.statusCode == 409, macSignsDeltas, signing.device != nil, !signed {
+        // A reply MAC that is THERE but wrong is forged, whatever the Mac has
+        // said about signing (#3248 review LOW-3): no Mac sends one, so the
+        // answer is read as no answer, as the revoked path reads it.
+        let forged = signing.device != nil && !signed
+            && http.value(forHTTPHeaderField: "x-khayt-reply-mac") != nil
+        if forged || (http.statusCode == 409 && macSignsDeltas && signing.device != nil && !signed) {
             await refreshPendingCount()
             throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
         }
@@ -1365,6 +1370,13 @@ final class KhaytAPIClient: ObservableObject {
             // retried in silence (sync H1), and the role asked again — the
             // owner may have changed it.
             if DeviceRole.refusedScope(status: http.statusCode, body: data) == "book:write" {
+                // From a Mac that signs its deltas answers, an unsigned role
+                // refusal is not the Mac's (#3248 review LOW-2): it would hand
+                // this phone's edits to the owner on anything's word.
+                if macSignsDeltas, signing.device != nil, !signed {
+                    await refreshPendingCount()
+                    throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+                }
                 if settings.pairedByCode { Task { await self.refreshDeviceRole() } }
                 // A manager's or operator's edits the Mac will never take
                 // (item 12): handed to the owner once, held here until they
