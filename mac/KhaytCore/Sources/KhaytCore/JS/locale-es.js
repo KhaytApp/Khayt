@@ -2665,6 +2665,7 @@
   "jp.pav_sub": "Reembolsa al cliente o emite una factura nueva para el trabajo.",
   "jp.overpaid_line": "Entraron {amount} por encima de la factura ({date}, {how}).",
   "jp.above_ask": "Se pagó {amount} por encima de la factura tras un cambio de precio en otro dispositivo ({date}). Por ahora queda como saldo a devolver al cliente.",
+  "jp.above_ask_again": "Hay {amount} pagado de nuevo por encima de la factura tras un cambio de precio en otro dispositivo ({date}); el mismo cambio ya se saldó una vez. Reembólsalo o déjalo como saldo a devolver al cliente.",
   "jp.above_refund": "Devolver {amount}…",
   "jp.above_keep": "Mantener como saldo a devolver",
   "jp.above_plan_held": "El plan de pagos de este trabajo registra {amount} más que su nueva factura. Corrige las cuotas del plan para saldarlo.",

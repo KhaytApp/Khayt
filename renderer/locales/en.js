@@ -2666,6 +2666,7 @@
   "jp.pav_sub": "Refund the customer, or issue a new invoice for the job.",
   "jp.overpaid_line": "{amount} came in above the bill ({date}, {how}).",
   "jp.above_ask": "{amount} was paid above the bill after a price change on another device ({date}). It's kept as owed back for now.",
+  "jp.above_ask_again": "{amount} is paid above the bill again after a price change on another device ({date}); the same change was settled once before. Refund it, or keep it as owed back.",
   "jp.above_refund": "Refund {amount}…",
   "jp.above_keep": "Keep as owed back",
   "jp.above_plan_held": "This job's payment plan records {amount} more than its new bill. Correct the plan's instalments to settle it.",

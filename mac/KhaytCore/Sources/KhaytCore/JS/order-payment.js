@@ -864,13 +864,58 @@
     // Nothing kept, and still above the bill (the key already kept for an earlier merge of the same
     // conflict, #3213 review): the job is never left above its bill with no question.
     if (!order.aboveBillAsk) {
-      const due0 = cashDueRaw(order, c);
-      const carriedIn = carryStands(order) ? milli(numberOf(order.carriedFrom.amount)) : 0;
-      const due = Math.max(0, numberOf(due0.gross) - numberOf(due0.credited) - numberOf(due0.giftCard) - carriedIn);
-      const above = Math.round((numberOf(order.paidAmount) - due) * unit + 1e-9) / unit;
+      const above = aboveBillNow(order, c);
       if (above >= 0.5 / unit) order.aboveBillAsk = { key, amount: above, at: correctionDay(c), repeated: true };
     }
     return 0;
+  }
+
+  /** What the job is paid above its cash due now (the bill less credits, gift cards and a standing carry-in), at its places. */
+  function aboveBillNow(order, c) {
+    const unit = Math.pow(10, minorDigitsOf(order, c));
+    const due0 = cashDueRaw(order, c);
+    const carriedIn = carryStands(order) ? milli(numberOf(order.carriedFrom.amount)) : 0;
+    const due = Math.max(0, numberOf(due0.gross) - numberOf(due0.credited) - numberOf(due0.giftCard) - carriedIn);
+    return Math.round((numberOf(order.paidAmount) - due) * unit + 1e-9) / unit;
+  }
+
+  /**
+   * A REPEATED question (#3213 follow-up b): the conflict's key was kept by an earlier merge, yet the job is
+   * paid above its bill again. Before it is answered, what is above the bill now is kept under a fresh key,
+   * `<key>:again:<day>` (keepAboveBill: paid lowered to the bill, the difference owed back), so the answer
+   * has money to act on and the job is never left above its bill once answered. The key is the first of
+   * `<key>:again:<day>`, then `…:2`, `…:3`, not yet kept on the job (#3246 review: a second repeat the
+   * same day found the day's key kept and kept nothing): read from the record, so two devices answering
+   * the same record write the same receipt and log row. What was owed back from before stays owed back,
+   * in the owed-back card; the question becomes an ordinary one for what was just kept. Only when a
+   * payment plan's floor is what stops it (paid less the excess below the floor) is the question marked
+   * planHeld. Called by answerAboveBill and before the job page's refund sheet opens. Not a repeated
+   * question: nothing done.
+   * → { kept } | { kept: 0, refused: 'plan_recorded' }. MUTATES.
+   */
+  function keepRepeatedAsk(order, ctx) {
+    const c = ctx || {};
+    const ask = order && order.aboveBillAsk;
+    if (!ask || typeof ask !== 'object' || ask.repeated !== true || ask.planHeld) return { kept: 0 };
+    const unit = Math.pow(10, minorDigitsOf(order, c));
+    const day = correctionDay(c);
+    const taken = new Set(overpaidReceipts(order).map((x) => x && String(x.key)));
+    const first = String(ask.key) + ':again:' + day;
+    let key = first;
+    for (let n = 2; taken.has(key); n++) key = first + ':' + n;
+    const kept = keepAboveBill(order, Object.assign({}, c, { logKey: true }), key, 'price_cut');
+    if (kept > 0) {
+      order.aboveBillAsk = { key, amount: kept, at: day };
+      return { kept };
+    }
+    // Nothing kept: only a plan's floor below which paid cannot go makes it the plan's question.
+    const above = aboveBillNow(order, c);
+    const floor = planFloorOf(order, c);
+    if (above >= 0.5 / unit && floor != null && milli(numberOf(order.paidAmount) - above) < floor - 0.5 / unit) {
+      ask.planHeld = true;
+      return { kept: 0, refused: 'plan_recorded' };
+    }
+    return { kept: 0 };
   }
 
   /**
@@ -882,14 +927,22 @@
     const c = ctx || {};
     const ask = order && order.aboveBillAsk;
     if (!ask || typeof ask !== 'object') return { ok: false, refused: 'no_question' };
-    // A plan holds the money (planHeld): nothing was kept, so nothing can be refunded here; the shop
-    // corrects the plan's rows (the question says so). Keep only dismisses.
-    if (answer === 'keep') { delete order.aboveBillAsk; return { ok: true }; }
-    if (answer !== 'refund') return { ok: false, refused: 'bad_answer' };
-    if (ask.planHeld) return { ok: false, refused: 'plan_recorded' };
+    if (answer !== 'keep' && answer !== 'refund') return { ok: false, refused: 'bad_answer' };
+    // A repeated question first keeps what is above the bill now (keepRepeatedAsk); a plan's floor
+    // holding it makes it a planHeld question, answered as one below.
+    const again = keepRepeatedAsk(order, c);
+    const q = order.aboveBillAsk;
+    // NEVER CLEARED WHILE THE JOB IS STILL ABOVE ITS BILL WITH NOTHING KEPT (#3246 review): a plan holding
+    // the money (planHeld) keeps its question until the plan's rows are corrected (item 105), and a repeated
+    // question that kept nothing stays asked. Once the job is at its bill, either answer clears it.
+    const unit = Math.pow(10, minorDigitsOf(order, c));
+    const stillAbove = aboveBillNow(order, c) >= 0.5 / unit;
+    if ((q.planHeld || q.repeated === true) && stillAbove) return { ok: false, refused: q.planHeld ? 'plan_recorded' : 'not_kept' };
+    if (q.planHeld) { delete order.aboveBillAsk; return { ok: true }; }
+    if (answer === 'keep') { delete order.aboveBillAsk; return again.kept > 0 ? { ok: true, kept: again.kept } : { ok: true }; }
     const orders = Array.isArray(c.orders) ? c.orders : [order];
     const owed = owedBackOf(order, orders, c);
-    const amount = milli(Math.min(numberOf(ask.amount), owed));
+    const amount = milli(Math.min(numberOf(q.amount), owed));
     if (!(amount > 0)) { delete order.aboveBillAsk; return { ok: true, refunded: 0 }; }
     const r = recordRefund(order, { amount, at: c.today || correctionDay(c), method: c.method || order.paymentMethod || null }, orders, c);
     if (r && r.refused) return { ok: false, refused: r.refused };
@@ -1554,7 +1607,7 @@
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
-    logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, answerAboveBill, planFloorOf, settingsAreTheShops, reverseKeptReceipt, correctionDay, resolvePaidAboveBill };
+    logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, reverseKeptReceipt, correctionDay, resolvePaidAboveBill };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

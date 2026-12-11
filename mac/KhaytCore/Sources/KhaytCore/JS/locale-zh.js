@@ -2665,6 +2665,7 @@
   "jp.pav_sub": "请向客户退款，或为此任务重新开具发票。",
   "jp.overpaid_line": "超出账单收到 {amount}（{date}，{how}）。",
   "jp.above_ask": "在另一台设备上更改价格后，已付款超出账单 {amount}（{date}）。目前作为应退还给客户的款项保留。",
+  "jp.above_ask_again": "在另一台设备上更改价格后，已付款再次超出账单 {amount}（{date}）；同一更改之前已结清过一次。请退款，或作为应退还给客户的款项保留。",
   "jp.above_refund": "退款 {amount}…",
   "jp.above_keep": "保留为应退款项",
   "jp.above_plan_held": "此订单的付款计划记录的金额比新账单多 {amount}。请更正计划的分期以结清。",
