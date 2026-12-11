@@ -2,6 +2,8 @@
  * In-app update UI: changelog review before download/install.
  */
 (function (global) {
+  // The html`` tag escapes every value (lib/html-tag.js loads first in both windows).
+  const { html, rawHtml } = global.KhaytHtml;
   let updateOverlay = null;
   let activeUpdateInfo = null;
   let promptedVersion = null;
@@ -44,11 +46,14 @@
         version: info.version,
         releaseDate: info.releaseDate,
       });
-      if (formatted?.html) return formatted.html;
+      // Release notes are markup by design. main formats them and strips anything active
+      // (lib/release-notes.js sanitizeReleaseNotesHtml: scripts, frames, handlers, javascript:
+      // URLs), so this is the one place the dialog vouches for markup it did not write.
+      if (formatted?.html) return rawHtml(formatted.html);
     } catch (e) {
       console.warn('[update-ui] formatReleaseNotes failed', e);
     }
-    return `<p class="update-notes-paragraph">${escapeHtml(tr('upd.no_notes', 'Release notes were not included with this update.'))}</p>`;
+    return html`<p class="update-notes-paragraph">${tr('upd.no_notes', 'Release notes were not included with this update.')}</p>`;
   }
 
   function withTimeout(promise, ms, label) {
@@ -80,14 +85,14 @@
     await window.hubAPI?.installUpdate?.(null);
   }
 
-  function setModalBody(html) {
+  function setModalBody(markup) {
     const body = updateOverlay?.querySelector('#updateModalBody');
-    if (body) body.innerHTML = html;
+    if (body) body.innerHTML = html`${markup}`;
   }
 
-  function setModalFooter(html) {
+  function setModalFooter(markup) {
     const footer = updateOverlay?.querySelector('#updateModalFooter');
-    if (footer) footer.innerHTML = html;
+    if (footer) footer.innerHTML = html`${markup}`;
   }
 
   function wireFooterActions() {
@@ -107,7 +112,7 @@
       if (btn) btn.disabled = true;
       try {
         setModalFooter(
-          `<button class="btn primary" disabled>${escapeHtml(tr('upd.installing', 'Installing…'))}</button>`,
+          html`<button class="btn primary" disabled>${tr('upd.installing', 'Installing…')}</button>`,
         );
         await prepareAndInstall(activeUpdateInfo.version);
       } catch (err) {
@@ -128,15 +133,15 @@
    * "3.8.0" tells a shop nothing about what its morning is going to be like.
    */
   function consentPanelHtml(items) {
-    return `
+    return html`
       <div class="update-consent" role="group" aria-labelledby="updConsentHead">
-        <h4 class="update-consent-head" id="updConsentHead">${escapeHtml(tr('upd.consent_head', 'This update changes how you work'))}</h4>
+        <h4 class="update-consent-head" id="updConsentHead">${tr('upd.consent_head', 'This update changes how you work')}</h4>
         <ul class="update-consent-list">
-          ${items.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}
+          ${items.map((x) => html`<li>${x}</li>`)}
         </ul>
         <label class="update-consent-accept">
           <input type="checkbox" id="updAccept">
-          <span>${escapeHtml(tr('upd.consent_accept', 'I have read these changes and want to update'))}</span>
+          <span>${tr('upd.consent_accept', 'I have read these changes and want to update')}</span>
         </label>
       </div>`;
   }
@@ -157,22 +162,22 @@
   }
 
   function renderReviewState(notesHtml) {
-    const version = escapeHtml(activeUpdateInfo.version);
-    const current = escapeHtml(activeUpdateInfo.currentVersion || '');
+    const version = activeUpdateInfo.version;
+    const current = activeUpdateInfo.currentVersion || '';
     const major = activeUpdateInfo.majorChanges;
     const gated = !!(major && major.needsConsent && Array.isArray(major.items) && major.items.length);
 
-    setModalBody(`
+    setModalBody(html`
       ${gated ? consentPanelHtml(major.items) : ''}
-      <p class="update-notes-intro">${escapeHtml(gated
+      <p class="update-notes-intro">${gated
         ? tr('upd.intro_consent', 'Everything else in this update:')
-        : tr('upd.intro', 'Review what is new before installing.'))}</p>
-      ${current ? `<p class="update-notes-meta">${escapeHtml(tr('upd.from_version', 'Current version'))}: <strong>${current}</strong> → <strong>${version}</strong></p>` : ''}
+        : tr('upd.intro', 'Review what is new before installing.')}</p>
+      ${current ? html`<p class="update-notes-meta">${tr('upd.from_version', 'Current version')}: <strong>${current}</strong> → <strong>${version}</strong></p>` : ''}
       <div class="update-notes-panel">${notesHtml}</div>
     `);
-    setModalFooter(`
-      <button class="btn ghost" data-upd="later">${escapeHtml(tr('upd.later', 'Later'))}</button>
-      <button class="btn primary" data-upd="download"${gated ? ' disabled' : ''}>${escapeHtml(tr('upd.download', 'Download update'))}</button>
+    setModalFooter(html`
+      <button class="btn ghost" data-upd="later">${tr('upd.later', 'Later')}</button>
+      <button class="btn primary" data-upd="download"${gated ? ' disabled' : ''}>${tr('upd.download', 'Download update')}</button>
     `);
     wireFooterActions();
 
@@ -245,18 +250,18 @@
       return;
     }
 
-    setModalBody(`
-      <p class="update-notes-intro">${escapeHtml(tr('upd.downloading', 'Downloading update…'))}</p>
+    setModalBody(html`
+      <p class="update-notes-intro">${tr('upd.downloading', 'Downloading update…')}</p>
       <div class="update-progress-wrap">
         <div class="update-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
           <div class="update-progress-fill" style="width:${percent}%"></div>
         </div>
         <div class="update-progress-label">${percent}%</div>
-        <div class="update-progress-meta">${escapeHtml(meta)}</div>
+        <div class="update-progress-meta">${meta}</div>
       </div>
     `);
-    setModalFooter(`
-      <button class="btn ghost" data-upd="later">${escapeHtml(tr('upd.continue_bg', 'Continue in background'))}</button>
+    setModalFooter(html`
+      <button class="btn ghost" data-upd="later">${tr('upd.continue_bg', 'Continue in background')}</button>
     `);
     wireFooterActions();
   }
@@ -291,14 +296,14 @@
 
   function renderReadyState() {
     const version = activeUpdateInfo.version;
-    setModalBody(`
-      <p class="update-notes-intro">${escapeHtml(tr('upd.ready', 'Update downloaded and ready to install.'))}</p>
-      <p class="update-notes-meta">${escapeHtml(tr('upd.ready_version', PRODUCT + ' {version} will install after restart.', { version }))}</p>
-      <p class="update-notes-hint">${escapeHtml(tr('upd.backup_hint', 'A pre-update backup is saved automatically before restart.'))}</p>
+    setModalBody(html`
+      <p class="update-notes-intro">${tr('upd.ready', 'Update downloaded and ready to install.')}</p>
+      <p class="update-notes-meta">${tr('upd.ready_version', PRODUCT + ' {version} will install after restart.', { version })}</p>
+      <p class="update-notes-hint">${tr('upd.backup_hint', 'A pre-update backup is saved automatically before restart.')}</p>
     `);
-    setModalFooter(`
-      <button class="btn ghost" data-upd="later">${escapeHtml(tr('upd.later', 'Later'))}</button>
-      <button class="btn primary" data-upd="install">${escapeHtml(tr('upd.restart_install', 'Restart & install'))}</button>
+    setModalFooter(html`
+      <button class="btn ghost" data-upd="later">${tr('upd.later', 'Later')}</button>
+      <button class="btn primary" data-upd="install">${tr('upd.restart_install', 'Restart & install')}</button>
     `);
     wireFooterActions();
   }
@@ -311,9 +316,9 @@
   }
 
   function renderErrorState(message) {
-    setModalBody(`
-      <p class="update-notes-intro">${escapeHtml(tr('upd.error_title', 'Update failed'))}</p>
-      <p class="update-notes-error">${escapeHtml(message || tr('upd.error_generic', 'Unknown update error'))}</p>
+    setModalBody(html`
+      <p class="update-notes-intro">${tr('upd.error_title', 'Update failed')}</p>
+      <p class="update-notes-error">${message || tr('upd.error_generic', 'Unknown update error')}</p>
     `);
     /* RETRY IS A DOWNLOAD, SO IT IS GATED TOO.
      *
@@ -323,9 +328,9 @@
      * renderReviewState, and every other state discarded it — the gate was one
      * error away from gone. Derived here instead. */
     const gated = stillGated();
-    setModalFooter(`
-      <button class="btn ghost" data-upd="close">${escapeHtml(tr('common.close', 'Close'))}</button>
-      <button class="btn primary" data-upd="download"${gated ? ' disabled' : ''}>${escapeHtml(tr('upd.retry_download', 'Retry download'))}</button>
+    setModalFooter(html`
+      <button class="btn ghost" data-upd="close">${tr('common.close', 'Close')}</button>
+      <button class="btn primary" data-upd="download"${gated ? ' disabled' : ''}>${tr('upd.retry_download', 'Retry download')}</button>
     `);
     wireFooterActions();
   }
@@ -373,13 +378,13 @@
     activeUpdateInfo.majorChanges = await localisedMajor(activeUpdateInfo);
 
     const notesHtml = await formatNotes(activeUpdateInfo);
-    const version = escapeHtml(activeUpdateInfo.version);
+    const version = activeUpdateInfo.version;
 
-    updateOverlay = appendStackedModal(`
+    updateOverlay = appendStackedModal(html`
       <div class="modal modal-form modal-lg update-modal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
         <div class="modal-header">
-          <h3 id="updateModalTitle">${escapeHtml(tr('upd.title', 'Update available'))} — ${escapeHtml(PRODUCT)} ${version}</h3>
-          <button class="btn ghost small" data-upd="later" aria-label="${escapeHtml(tr('common.close', 'Close'))}" title="${escapeHtml(tr('common.close', 'Close'))}">×</button>
+          <h3 id="updateModalTitle">${tr('upd.title', 'Update available')} — ${PRODUCT} ${version}</h3>
+          <button class="btn ghost small" data-upd="later" aria-label="${tr('common.close', 'Close')}" title="${tr('common.close', 'Close')}">×</button>
         </div>
         <div class="modal-body" id="updateModalBody"></div>
         <div class="modal-footer" id="updateModalFooter"></div>
@@ -440,12 +445,11 @@
           // Bed Ready: no Khayt-repo workflow — show the flavor's own dev message.
           statusEl.textContent = res.message || `Source build${ver ? ` (${ver})` : ''}.`;
         } else {
-          statusEl.innerHTML =
-            `Source build${ver ? ` (${escapeHtml(ver)})` : ''}. ` +
-            'New features ship on <strong>main</strong> first — in your repo folder run ' +
-            '<code>git pull origin main</code> then <code>npm start</code>. ' +
-            'Installed DMG/auto-update only moves when a new GitHub Release is published ' +
-            '(see <a href="https://github.com/khaytapp/Khayt/blob/main/docs/RELEASE-HOLD.md" target="_blank" rel="noopener">release hold</a>).';
+          statusEl.innerHTML = html`Source build${ver ? ` (${ver})` : ''}. `
+            + 'New features ship on <strong>main</strong> first — in your repo folder run '
+            + '<code>git pull origin main</code> then <code>npm start</code>. '
+            + 'Installed DMG/auto-update only moves when a new GitHub Release is published '
+            + '(see <a href="https://github.com/khaytapp/Khayt/blob/main/docs/RELEASE-HOLD.md" target="_blank" rel="noopener">release hold</a>).';
         }
       }
       return;
@@ -495,20 +499,20 @@
     overlay.id = 'launchGateOverlay';
     overlay.className = 'modal-backdrop confirm-modal-overlay update-modal';
     overlay.style.zIndex = '10060';
-    overlay.innerHTML = `
+    overlay.innerHTML = html`
       <div class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="launchGateTitle" style="max-width:560px;">
-        <div class="modal-header"><h3 id="launchGateTitle">${escapeHtml(tr('upd.launch_title', '{product} was updated to {version}', { product: PRODUCT, version: String(gate.version || '') }))}</h3></div>
+        <div class="modal-header"><h3 id="launchGateTitle">${tr('upd.launch_title', '{product} was updated to {version}', { product: PRODUCT, version: String(gate.version || '') })}</h3></div>
         <div class="modal-body">
           <div class="update-consent" role="group" aria-labelledby="launchGateHead">
-            <h4 class="update-consent-head" id="launchGateHead">${escapeHtml(tr('upd.consent_head', 'This update changes how you work'))}</h4>
-            <ul class="update-consent-list">${gate.items.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+            <h4 class="update-consent-head" id="launchGateHead">${tr('upd.consent_head', 'This update changes how you work')}</h4>
+            <ul class="update-consent-list">${gate.items.map((x) => html`<li>${x}</li>`)}</ul>
             <label class="update-consent-accept">
               <input type="checkbox" id="launchGateAccept">
-              <span>${escapeHtml(tr('upd.launch_accept', 'I have read these changes'))}</span>
+              <span>${tr('upd.launch_accept', 'I have read these changes')}</span>
             </label>
           </div>
         </div>
-        <div class="modal-footer"><button class="btn primary" id="launchGateContinue" disabled>${escapeHtml(tr('upd.launch_continue', 'Continue'))}</button></div>
+        <div class="modal-footer"><button class="btn primary" id="launchGateContinue" disabled>${tr('upd.launch_continue', 'Continue')}</button></div>
       </div>`;
     (document.getElementById('modalMount') || document.body).appendChild(overlay);
     // Everything else is inert while the gate is open: blocking Escape alone
