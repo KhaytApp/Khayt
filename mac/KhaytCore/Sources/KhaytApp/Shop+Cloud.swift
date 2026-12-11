@@ -869,6 +869,12 @@ extension Shop {
             let keepAt = SyncLosses.fileURL(for: build.storeURL)
             var report: KhaytEngine.Merged?
             var losses: [SyncLoss] = []
+            // A job reversed elsewhere gives its gift-card money back here, in the merge's write (#3243);
+            // the first pull for this shop also passes over the whole book's unsettled jobs, once.
+            let giftSweep = !giftSweepDone(settingsDict)
+            let shopToday = Self.localDay()
+            var giftSaid: [GiftCardHostRestore.Said] = []
+            var giftBook: [String: JSONValue] = [:]
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
@@ -890,9 +896,14 @@ extension Shop {
                 let taken = SyncLosses.compute(before: before, after: merged.store, conflicts: merged.conflicts)
                 losses = overridden + taken
                 try SyncLosses.keep(losses, at: keepAt)
-                root = merged.store
+                var store = merged.store
+                giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
+                                                           now: Date(), today: shopToday)
+                root = store
+                giftBook = store
                 report = merged
             }
+            if giftSweep { markGiftSweepDone(settingsDict) }
             if let marker { try? RestoreGuard.save(marker, for: build.storeURL) }
             // A viewer can never push, so it can never carry the restore up:
             // held once, and then the ordinary rule.
@@ -903,6 +914,7 @@ extension Shop {
             noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
             await load(source)
+            sayGiftHostRestores(giftSaid, book: giftBook)
 
             // Say what is true now rather than what was true before: compare
             // the book as it stands against the store that was just folded in.
@@ -958,6 +970,9 @@ extension Shop {
         var merged: KhaytEngine.Merged?
         var losses: [SyncLoss] = []
         var book: [String: JSONValue] = [:]
+        let giftSweep = !giftSweepDone(settingsDict)
+        let shopToday = Self.localDay()
+        var giftSaid: [GiftCardHostRestore.Said] = []
         // lock: system — cloud sync, after a merge the person (or auto-sync) started; the push sends what is already in the book.
         try await StoreWriter.update(
             storeURL: build.storeURL,
@@ -968,16 +983,22 @@ extension Shop {
             let before = root
             let out = try await engine.mergeFromCloud(local: root, server: server)
             losses = try Self.keepLosses(before: before, merged: out, at: keepAt)
-            root = out.store
+            // The gift-card money for a job reversed elsewhere goes back here too (#3243), and is sent.
+            var store = out.store
+            giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
+                                                       now: Date(), today: shopToday)
+            root = store
             merged = out
-            book = out.store
+            book = store
         }
+        if giftSweep { markGiftSweepDone(settingsDict) }
         guard let report = merged else {
             throw CloudWriter.Failure.malformed("the merge produced nothing to send")
         }
         cloudPulled = report
         announceSyncLosses(losses, file: keepAt)
         await load(source)
+        sayGiftHostRestores(giftSaid, book: book)
 
         // MASKED, and this is the last thing before it is sealed. The desktop's
         // renderer is handed a store whose secrets are already masks; this app

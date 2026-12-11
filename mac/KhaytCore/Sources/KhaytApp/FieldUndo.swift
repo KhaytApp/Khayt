@@ -83,7 +83,8 @@ extension Shop {
     nonisolated static let undoGiftCardsCollection = "giftCards"
 
     /// The gift cards in `snapshot` that are no longer as the action left them: their balance is not
-    /// the one it wrote, an entry it added to `redeemedOrders` is gone, or one it took out is back.
+    /// the one it wrote, an entry it added to `redeemedOrders` or `reopens` is gone, one it took out is
+    /// back, or the expiry it moved (a reopen, #3243) has been moved again.
     ///
     /// A card and the job it paid are ONE unit to an undo (#3244 review, HIGH). Field by field, a
     /// void undone after its card was spent elsewhere (0 -> 100 by the restore, then 60 spent on
@@ -106,13 +107,23 @@ extension Shop {
                 }
                 return abs(a - b) < 0.0005
             }()
-            let was = list(change.was["redeemedOrders"]), wrote = list(now["redeemedOrders"])
-            let present = list(current["redeemedOrders"])
-            let addedStands = removing(subtracting(was, from: wrote), from: present) != nil
-            let removedStaysOut = subtracting(wrote, from: was).allSatisfy { v in
-                present.filter { $0 == v }.count <= wrote.filter { $0 == v }.count
+            // The lists the action added to or took from: the money (`redeemedOrders`) and, for a card it
+            // reopened (#3243), the reopen notes (`reopens`).
+            func listStands(_ key: String) -> Bool {
+                let was = list(change.was[key]), wrote = list(now[key]), present = list(current[key])
+                let addedStands = removing(subtracting(was, from: wrote), from: present) != nil
+                let removedStaysOut = subtracting(wrote, from: was).allSatisfy { v in
+                    present.filter { $0 == v }.count <= wrote.filter { $0 == v }.count
+                }
+                return addedStands && removedStaysOut
             }
-            if !(sameBalance && addedStands && removedStaysOut) { moved.append(change.id) }
+            // The expiry, when the action moved it (a reopen, or an undone one): still the one it wrote.
+            // Changed since (the owner extended the card), the undo would leave the job void-less on a
+            // card whose reopen it could no longer take back.
+            let expiryStands = change.was["expiresAt"] == now["expiresAt"] || current["expiresAt"] == now["expiresAt"]
+            if !(sameBalance && listStands("redeemedOrders") && listStands("reopens") && expiryStands) {
+                moved.append(change.id)
+            }
         }
         return moved
     }

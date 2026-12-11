@@ -17,11 +17,14 @@ extension Shop {
     /// The restore, on a book in memory: `job` is the reversed job as the reversal left it, not yet
     /// written. Returns the job to write (with what went back recorded) and writes the cards given
     /// money back, each with its undo. A job not reversed, or with no gift card, comes back as it was.
-    static func restoreGiftCards(_ root: inout [String: JSONValue], job: JSONValue, now: Date,
+    /// `today`: the shop's own day, from which a card that had expired is reopened (#3243), and
+    /// without which a card with an expiry is not restored (`bad_today`): never the UTC day.
+    static func restoreGiftCards(_ root: inout [String: JSONValue], job: JSONValue, now: Date, today: String,
                                  unreturned: GiftUnreturned?, settings live: [String: JSONValue],
                                  into undo: inout [ChangedRecord]) -> JSONValue {
         let cards = rows(root, "giftCards")
-        let r = GiftCardRestore.onReversal(cards: cards, order: job, now: .string(StoreWriter.iso(now)))
+        let r = GiftCardRestore.onReversal(cards: cards, order: job, now: .string(StoreWriter.iso(now)),
+                                           today: .string(today))
         // The cards are written by id, so every card given money back must be one this book names
         // alone (#3244 review): one with no id, a number for an id or an id two cards share would be
         // skipped while the job was still stamped as having given it back. Then nothing is written

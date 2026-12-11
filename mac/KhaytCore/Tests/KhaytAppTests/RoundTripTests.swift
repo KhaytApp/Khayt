@@ -128,6 +128,10 @@ struct RoundTripTests {
             "dueDate": "2026-10-05T21:00:00.000Z", "priorityLevel": "low", "priority": true,
             "price": 100, "paidAmount": 0, "paymentStatus": "unpaid", "printTime": 2.5,
             "notes": "",
+            "giftCardCode": "G1", "giftCardDiscount": 40, "giftCardRestored": 10,
+            "giftCardRestoredAt": "2026-12-12T09:00:00.000Z",
+            "giftCardRestores": [{"at": "2026-12-12T09:00:00.000Z", "amount": 10}],
+            "giftCardRestorePending": true,
             "parts": [
               {"id": "PT-1", "name": "Body", "printWeight": 12.34567, "printTime": "2.5",
                "qty": 1, "filamentId": "INV-2", "material": "PLA", "laborRate": "90",

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import KhaytCore
 
-/// `GiftCardRestore` against `test/fixtures/gift-card-restore-vectors.json` (#3211, lib/gift-card.js
-/// restoreOnReversal): every case's answer, the cards and the job it leaves, and a second run on what
+/// `GiftCardRestore` against `test/fixtures/gift-card-restore-vectors.json` (#3211, #3243, lib/gift-card.js
+/// restoreOnReversal with { now, today }): every case's answer, the cards and the job it leaves, and a second run on what
 /// the first left (once, by what is left).
 @Suite struct GiftCardRestoreVectorTests {
 
@@ -29,11 +29,12 @@ import Testing
     @Test("every restore case: answer, cards and job as lib writes them; a second run gives nothing more")
     func everyCase() throws {
         let vs = try Self.vectors()
-        #expect(vs.count == 8)
+        #expect(vs.count == 9)
         for v in vs {
             let name: String = { if case .string(let s)? = v["name"] { return s }; return "?" }()
             guard case .object(let want)? = v["out"] else { Issue.record("\(name): no out"); continue }
-            let r = GiftCardRestore.onReversal(cards: Self.cards(v["before"]), order: Self.order(v["before"]), now: v["now"])
+            let r = GiftCardRestore.onReversal(cards: Self.cards(v["before"]), order: Self.order(v["before"]), now: v["now"],
+                                               today: v["today"])
             #expect(r.ok == (want["ok"] == .bool(true)), "\(name): ok")
             let reason: String? = { if case .string(let s)? = want["reason"] { return s }; return nil }()
             #expect(r.reason == reason, "\(name): reason \(r.reason ?? "nil")")
@@ -56,6 +57,16 @@ import Testing
                 }
                 #expect(r.restored == pairs, "\(name): restored")
             }
+            // A card that had expired, reopened for the money (#3243): { code, from, to }, exactly.
+            let reopened: [GiftCardRestore.Reopened] = {
+                guard case .array(let rs)? = want["reopened"] else { return [] }
+                return rs.compactMap {
+                    guard case .object(let o) = $0 else { return nil }
+                    func s(_ k: String) -> String? { if case .string(let t)? = o[k] { return t }; return nil }
+                    return .init(code: o["code"], from: s("from"), to: s("to"))
+                }
+            }()
+            #expect(r.reopened == reopened, "\(name): reopened")
             if case .array(let bs)? = want["balances"] {
                 let got: [JSONValue] = r.cards.map { if case .object(let c) = $0 { return c["balance"] ?? .null }; return .null }
                 #expect(got == bs, "\(name): balances")
@@ -65,7 +76,7 @@ import Testing
                 #expect(job["giftCardRestoredAt"] == want["giftCardRestoredAt"], "\(name): giftCardRestoredAt")
             }
             // Once, by what is left: the same reversal run again on what this one left.
-            let again = GiftCardRestore.onReversal(cards: r.cards, order: r.order, now: v["now"])
+            let again = GiftCardRestore.onReversal(cards: r.cards, order: r.order, now: v["now"], today: v["today"])
             let againReason: String? = { if case .string(let s)? = want["againReason"] { return s }; return nil }()
             #expect(again.reason == againReason, "\(name): againReason \(again.reason ?? "nil")")
             #expect(!again.ok, "\(name): a second run gave something back")

@@ -155,7 +155,7 @@ extension Shop {
         var undo: [ChangedRecord] = []
         // The gift-card money back to its cards, in this write (#3211): the job written once, with
         // what went back recorded on it.
-        let job = restoreGiftCards(&root, job: out.order, now: now, unreturned: unreturned,
+        let job = restoreGiftCards(&root, job: out.order, now: now, today: today, unreturned: unreturned,
                                    settings: settings(root), into: &undo)
         write(&root, "printLog", changed: [job], before: orders, into: &undo)
         if let waste = out.waste, case .object(var row) = waste {
@@ -210,7 +210,7 @@ extension Shop {
                                                      engine: engine, now: Date(), noteId: Self.creditNoteId(),
                                                      nothing: nothing, gone: gone,
                                                      issued: snapshot, language: language, republish: owes,
-                                                     unreturned: unreturned)
+                                                     unreturned: unreturned, today: Self.localDay())
                 undo = out.undo
                 issued = out.note
             }
@@ -239,7 +239,8 @@ extension Shop {
                             engine: KhaytEngine, now: Date, noteId: String,
                             nothing: String, gone: String,
                             issued: [String: String]? = nil, language: String = "en",
-                            republish: Flag? = nil, year: Int? = nil, unreturned: GiftUnreturned? = nil)
+                            republish: Flag? = nil, year: Int? = nil, unreturned: GiftUnreturned? = nil,
+                            today: String? = nil)
         async throws -> (undo: [ChangedRecord], note: JSONValue?) {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == id }) else {
@@ -285,8 +286,9 @@ extension Shop {
         var undo: [ChangedRecord] = []
         // Credited in full (the note set `creditedAt`): the gift-card money goes back to its cards in
         // this write (#3211). A part credit leaves the job unreversed, and the rule gives nothing back.
-        let written = restoreGiftCards(&root, job: out.order, now: now, unreturned: unreturned,
-                                       settings: live, into: &undo)
+        // `today`: the shop's day, from which a card that had expired is reopened (#3243).
+        let written = restoreGiftCards(&root, job: out.order, now: now, today: today ?? localDay(now),
+                                       unreturned: unreturned, settings: live, into: &undo)
         write(&root, "printLog", changed: [written], before: orders, into: &undo)
         // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note
         // back but never its number, which may already be on a customer's paper.

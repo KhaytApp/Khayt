@@ -21,15 +21,25 @@ public enum GiftCardRestore {
         public let amount: Double
     }
 
+    /// A card that had expired and was reopened for the money given back (`reopenOnRestore`, item 96 (a)).
+    public struct Reopened: Equatable, Sendable {
+        public let code: JSONValue?
+        public let from: String?
+        public let to: String?
+    }
+
     public struct Result: Equatable, Sendable {
         public let ok: Bool
-        /// `notReversed`, `noGiftCard`, `cardGone` or `alreadyRestored` when nothing went back.
+        /// `notReversed`, `noGiftCard`, `cardGone`, `alreadyRestored` or `bad_today` when nothing went back.
         public let reason: String?
         /// Every card, in order: a card given nothing back is the same card.
         public let cards: [JSONValue]
-        /// The job with what it gave back recorded; nil when nothing went back.
+        /// The job with what it gave back recorded; nil when nothing went back. When the job already
+        /// counted all of it (its flag stood while a card's entry was lost) it is the job unchanged.
         public let order: JSONValue?
         public let restored: [Restored]
+        /// Cards reopened for the money given back.
+        public let reopened: [Reopened]
         /// What could not go back, in the job's currency; nil where lib leaves it out.
         public let unreturned: Double?
     }
@@ -54,16 +64,29 @@ public enum GiftCardRestore {
         }
     }
 
-    public static func onReversal(cards: [JSONValue], order: JSONValue?, now: JSONValue?) -> Result {
+    /// `restoreOnReversal(cards, order, { now, today })`. `today`: the shop's own day, from which a card
+    /// that had expired is reopened; when it is not a day, the day of `now`. With neither, a card that has
+    /// an expiry cannot be judged and the restore is refused (`bad_today`); a card with none needs no day.
+    public static func onReversal(cards: [JSONValue], order: JSONValue?, now: JSONValue?,
+                                  today: JSONValue? = nil) -> Result {
         func refused(_ why: String, unreturned: Double? = nil) -> Result {
-            Result(ok: false, reason: why, cards: cards, order: nil, restored: [], unreturned: unreturned)
+            Result(ok: false, reason: why, cards: cards, order: nil, restored: [], reopened: [], unreturned: unreturned)
         }
         guard case .object(let job)? = order, truthy(job["voidedAt"]) || truthy(job["creditedAt"]) else {
             return refused("notReversed")
         }
         guard num(job["giftCardDiscount"]) > 0 else { return refused("noGiftCard") }
         let id = GiftCardReopen.str(job["id"])
+        let todayText = GiftCardReopen.str(today)
+        let day = GiftCardReopen.isDay(todayText) ? todayText : String(GiftCardReopen.str(now).prefix(10))
+        let why = truthy(job["voidedAt"]) ? "void" : "credit"
+        // One date for the card's restore entry and the job's restore row, so they can be matched (#3243).
+        let nowText = GiftCardReopen.str(now)
+        let at = !nowText.isEmpty ? nowText
+            : GiftCardReopen.str(truthy(job["voidedAt"]) ? job["voidedAt"] : job["creditedAt"])
         var restored: [Restored] = []
+        var reopened: [Reopened] = []
+        var badDay = false
         var onJob = 0.0   // what went back, in the job's currency
         let out: [JSONValue] = cards.map { card in
             guard case .object(var c) = card else { return card }
@@ -84,11 +107,18 @@ public enum GiftCardRestore {
             onJob += jobNet
             restored.append(Restored(code: c["code"], amount: back))
             var entry: [String: JSONValue] = ["orderId": .string(id), "amount": .number(-back),
-                                              "at": .string(GiftCardReopen.str(now)), "restored": .bool(true)]
+                                              "at": .string(at), "restored": .bool(true)]
             if mine.contains(where: { truthy($0["orderCurrency"]) }) { entry["orderAmount"] = .number(-jobNet) }
             c["balance"] = .number(r3(num(c["balance"]) + back))
             c["redeemedOrders"] = .array(entries + [.object(entry)])
-            return .object(c)
+            let given = JSONValue.object(c)
+            let ro = GiftCardReopen.reopen(given, today: .string(day), why: .string(why), orderId: .string(id))
+            if ro.refused != nil {
+                if !GiftCardReopen.trimmed(GiftCardReopen.str(c["expiresAt"])).isEmpty { badDay = true }
+                return given
+            }
+            if ro.reopened { reopened.append(Reopened(code: c["code"], from: ro.from, to: ro.to)) }
+            return ro.card
         }
         let before = num(job["giftCardRestored"])
         let discount = num(job["giftCardDiscount"])
@@ -96,17 +126,19 @@ public enum GiftCardRestore {
             return refused(before > 0 && before >= discount - 0.0005 ? "alreadyRestored" : "cardGone",
                            unreturned: r3(max(0, discount - before)))
         }
-        let nowText = GiftCardReopen.str(now)
-        let at = !nowText.isEmpty ? nowText
-            : GiftCardReopen.str(truthy(job["voidedAt"]) ? job["voidedAt"] : job["creditedAt"])
-        let given = min(max(0, discount - before), r3(onJob))
+        if badDay { return refused("bad_today", unreturned: r3(max(0, discount - before))) }
+        let given = r3(min(max(0, discount - before), onJob))
         let total = r3(before + given)
         var after = job
-        after["giftCardRestored"] = .number(total)
-        if !truthy(job["giftCardRestoredAt"]) { after["giftCardRestoredAt"] = .string(at) }
-        let earlier: [JSONValue] = { if case .array(let a)? = job["giftCardRestores"] { return a }; return [] }()
-        after["giftCardRestores"] = .array(earlier + [.object(["at": .string(at), "amount": .number(given)])])
+        // The job already counts this money (its flag stood while the cards' entry was lost, #3243 review):
+        // the cards get it back, and the job gets no restore row of nothing.
+        if given > 0.0005 {
+            after["giftCardRestored"] = .number(total)
+            if !truthy(job["giftCardRestoredAt"]) { after["giftCardRestoredAt"] = .string(at) }
+            let earlier: [JSONValue] = { if case .array(let a)? = job["giftCardRestores"] { return a }; return [] }()
+            after["giftCardRestores"] = .array(earlier + [.object(["at": .string(at), "amount": .number(given)])])
+        }
         return Result(ok: true, reason: nil, cards: out, order: .object(after), restored: restored,
-                      unreturned: r3(max(0, discount - total)))
+                      reopened: reopened, unreturned: r3(max(0, discount - total)))
     }
 }

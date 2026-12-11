@@ -27,7 +27,7 @@ public enum GiftCardReopen {
     }
 
     /// `str(v)`: a string as is, nothing as "", anything else as JavaScript writes it.
-    static func str(_ v: JSONValue?) -> String {
+    public static func str(_ v: JSONValue?) -> String {
         switch v {
         case .string(let s)?: return s
         case nil, .null?: return ""
