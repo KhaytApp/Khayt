@@ -1,0 +1,1 @@
+- Mac: a printing machine now shows when its print ends on the clock, beside the time left: "Ends 2:04 PM", "Ends tomorrow 1:10 AM", or a weekday further out. It follows the Mac's 12- or 24-hour setting and the shop's digits, shows "~" when the time is the Mac's own estimate between readings, and is hidden while a print is paused.

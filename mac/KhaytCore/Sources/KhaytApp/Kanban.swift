@@ -527,7 +527,8 @@ private struct JobCard: View {
                         Image(systemName: "printer").foregroundStyle(.secondary)
                         Text(verbatim: shop.machineName(forId: machineId)
                              + ((live.timeRemaining ?? 0) > 0
-                                ? " · " + PrinterWatch.spell(live.timeRemaining ?? 0, shop.words) : ""))
+                                ? " · " + PrinterWatch.spell(live.timeRemaining ?? 0, shop.words)
+                                  + EndsAtText.suffix(live, words: shop.words) : ""))
                             .lineLimit(1).truncationMode(.middle)
                     }
                     .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)

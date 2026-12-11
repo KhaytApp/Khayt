@@ -596,6 +596,10 @@ private struct FleetRow: View {
                             Text(verbatim: second).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.middle)
                         }
+                        if let ends {
+                            Text(verbatim: ends).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 6)
                     if !marks { trailing }
@@ -636,6 +640,15 @@ private struct FleetRow: View {
             Text(verbatim: shop.words.callIt("mac.mbp_pct", ["pct": .string(shop.words.numeral(line.progress))]))
                 .font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(.primary)
         }
+    }
+
+    /// "Ends 4:35 PM" (or "Ends ~4:35 PM" between readings), on a line of its own under the second:
+    /// joined to it, a job name and "tomorrow 1:10 AM" were cut in the middle. Nil when not printing.
+    private var ends: String? {
+        guard line.printing, let left = line.left else { return nil }
+        let live = FloorRead.leftNow(left: left, readAt: line.readAt, now: now)
+        return EndsAtText.line(left: live.seconds, paused: false, estimate: live.estimate,
+                               now: now, words: shop.words)
     }
 
     /// "Museum replica: Kings · 3h 40m left", the job a stopped or finished
