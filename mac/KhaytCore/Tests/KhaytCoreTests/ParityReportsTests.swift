@@ -87,11 +87,15 @@ import Testing
         #expect(Calendar.book.monthKeys(endingAt: date, count: 3) == ["2026-12", "2027-01", "2027-02"])
     }
 
+    /// `now` is fixed, never `Date()`: ISO8601DateFormatter rounds to the millisecond before it drops
+    /// the fraction, so a clock in the last half-millisecond of a second wrote today's job one second
+    /// AFTER `now`, the heatmap put it in week -1 and dropped it (5, not 6: #3247's CI, Dec 11).
     @Test("the heatmap counts finished work by weekday and week")
     func heatmap() async throws {
         let engine = try KhaytEngine()
-        let now = Date()
         let iso = ISO8601DateFormatter()
+        // Mid-second and mid-day, so neither the second's rounding nor a day's edge can move a job.
+        let now = try #require(iso.date(from: "2026-12-11T12:00:00Z")).addingTimeInterval(0.5)
         let done: [JSONValue] = (0..<6).map { i in
             .object(["id": .string("h\(i)"), "status": .string("completed"),
                      "completedAt": .string(iso.string(from: now.addingTimeInterval(Double(-i) * 86_400)))])
@@ -103,6 +107,8 @@ import Testing
         #expect(heat.matrix.allSatisfy { $0.count == 12 })
         #expect(heat.matrix.flatMap { $0 }.reduce(0, +) == 6)
         #expect(heat.intensity.flatMap { $0 }.allSatisfy { $0 >= 0.12 && $0 <= 0.97 + 1e-9 })
+        // The week the newest job is in: the last column, never dropped.
+        #expect(heat.matrix.map { $0[11] }.reduce(0, +) >= 1)
     }
 
     @Test("the box-form VAT return takes the tax out of what was invoiced")
