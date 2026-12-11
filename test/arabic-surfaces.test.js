@@ -44,5 +44,6 @@ test('Arabic is set in the bundled Plex Arabic, and Latin values isolate left-to
   const iso = css.match(/code, kbd, samp, bdi\[dir="ltr"\][^{]*\{[^}]*\}/);
   assert.ok(iso && /direction: ltr/.test(iso[0]) && /unicode-bidi: isolate/.test(iso[0]), 'code/kbd/bdi isolate LTR');
   for (const cls of ['.cs-hex', '.cs-step-hex', '.cp-hex', '.ltr-value']) assert.ok(iso[0].includes(cls), cls);
-  assert.match(read('renderer/clients.js'), /<bdi dir="ltr">\$\{escapeHtml\(c\.phone/, 'the Clients phone cell');
+  // Escaped by escapeHtml, or by the html`…` row it sits in (#128).
+  assert.match(read('renderer/clients.js'), /<bdi dir="ltr">\$\{(?:escapeHtml\()?c\.phone/, 'the Clients phone cell');
 });

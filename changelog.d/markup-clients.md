@@ -1,0 +1,1 @@
+- Customers: the clients list, the customer editor's price list, addresses, contact log and job history, subscriptions, the customer suggestions, the address editor, the customer copy switch and the job's customer updates are written with the escaping html tag, so a value is shown as text everywhere in that area (#128, first area)

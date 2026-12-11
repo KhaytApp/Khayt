@@ -176,12 +176,12 @@
     const inputHtml = (k, country) => {
       const ltr = LTR_FIELDS.includes(k);
       const type = k === 'recipientPhone' ? 'tel' : 'text';
-      const im = NUMERIC_FIELDS.includes(k) ? ' inputmode="numeric"' : '';
-      const cap = Lib.CAPS[k] ? ` maxlength="${Lib.CAPS[k]}"` : '';
-      const ph = k === 'shortAddress' ? ' placeholder="RRRD2929"' : '';
-      return `<div class="addr-fld${k === 'line1' || k === 'deliveryNotes' ? ' addr-wide' : ''}">
-        <label for="addrF_${k}">${esc(tt(fieldLabelKey(k, country)))}</label>
-        <input type="${type}" id="addrF_${k}" data-addr="${k}"${ltr ? ' dir="ltr"' : ''}${im}${cap}${ph} value="${esc(values[k])}" autocomplete="off">
+      const im = NUMERIC_FIELDS.includes(k) ? html` inputmode="numeric"` : '';
+      const cap = Lib.CAPS[k] ? html` maxlength="${Lib.CAPS[k]}"` : '';
+      const ph = k === 'shortAddress' ? html` placeholder="RRRD2929"` : '';
+      return html`<div class="addr-fld${k === 'line1' || k === 'deliveryNotes' ? ' addr-wide' : ''}">
+        <label for="addrF_${k}">${tt(fieldLabelKey(k, country))}</label>
+        <input type="${type}" id="addrF_${k}" data-addr="${k}"${ltr ? html` dir="ltr"` : ''}${im}${cap}${ph} value="${str(values[k])}" autocomplete="off">
         <small class="addr-warn" data-warn-for="${k}" hidden></small>
       </div>`;
     };
@@ -189,44 +189,44 @@
     const fieldsHtml = () => {
       const c = values.country;
       const lay = editorLayout(c);
-      const na = lay.national.length ? `<div class="addr-na">
-          <div class="addr-kicker">${esc(tt('addr.national'))}</div>
-          <div class="addr-na-grid">${lay.national.map((k) => inputHtml(k, c)).join('')}</div>
+      const na = lay.national.length ? html`<div class="addr-na">
+          <div class="addr-kicker">${tt('addr.national')}</div>
+          <div class="addr-na-grid">${lay.national.map((k) => inputHtml(k, c))}</div>
         </div>` : '';
-      return na + `<div class="addr-grid">${lay.fields.map((k) => inputHtml(k, c)).join('')}</div>`;
+      return html`${na}<div class="addr-grid">${lay.fields.map((k) => inputHtml(k, c))}</div>`;
     };
 
-    const elsewhereHtml = state === 'edited_elsewhere' ? `<div class="addr-elsewhere" data-addr-state="edited_elsewhere">
-        <div class="addr-text-ref">${esc(row.address)}</div>
-        <small>${esc(tt('addr.edited_elsewhere'))} ${esc(tt('addr.edited_elsewhere_save'))}</small>
+    const elsewhereHtml = state === 'edited_elsewhere' ? html`<div class="addr-elsewhere" data-addr-state="edited_elsewhere">
+        <div class="addr-text-ref">${str(row.address)}</div>
+        <small>${tt('addr.edited_elsewhere')} ${tt('addr.edited_elsewhere_save')}</small>
       </div>` : '';
 
     const bodyHtml = () => {
-      const top = `<div class="addr-grid">
-          <div class="addr-fld"><label for="addrLabel">${esc(tt('addr.label'))}</label>
-            <input type="text" id="addrLabel" maxlength="${Lib.CAPS.label}" value="${esc(row.label)}" placeholder="${esc(tt('addr.label_ph'))}"></div>
-          <div class="addr-fld"><label for="addrCountry">${esc(tt('addr.country'))}</label>
-            <select id="addrCountry"${mode === 'text' ? ' disabled' : ''}>${countryOptions(lang, values.country).map((c) =>
-              `<option value="${esc(c.code)}"${c.code === values.country ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      const top = html`<div class="addr-grid">
+          <div class="addr-fld"><label for="addrLabel">${tt('addr.label')}</label>
+            <input type="text" id="addrLabel" maxlength="${Lib.CAPS.label}" value="${str(row.label)}" placeholder="${tt('addr.label_ph')}"></div>
+          <div class="addr-fld"><label for="addrCountry">${tt('addr.country')}</label>
+            <select id="addrCountry"${mode === 'text' ? html` disabled` : ''}>${countryOptions(lang, values.country).map((c) =>
+              html`<option value="${str(c.code)}"${c.code === values.country ? html` selected` : ''}>${str(c.name)}</option>`)}</select></div>
         </div>`;
       const main = mode === 'text'
-        ? `<div class="addr-fld addr-wide" data-addr-state="unstructured">
-            <label for="addrText">${esc(tt('addr.text'))}</label>
-            <textarea id="addrText" rows="3" maxlength="${Lib.CAPS.address}">${esc(text)}</textarea>
-            <small class="addr-muted">${esc(tt('addr.unsplit'))} ${esc(tt('addr.fill_hint'))}</small>
-            <div><button type="button" class="btn small" id="addrFillFields">${esc(tt('addr.fill_fields'))}</button></div>
+        ? html`<div class="addr-fld addr-wide" data-addr-state="unstructured">
+            <label for="addrText">${tt('addr.text')}</label>
+            <textarea id="addrText" rows="3" maxlength="${Lib.CAPS.address}">${str(text)}</textarea>
+            <small class="addr-muted">${tt('addr.unsplit')} ${tt('addr.fill_hint')}</small>
+            <div><button type="button" class="btn small" id="addrFillFields">${tt('addr.fill_fields')}</button></div>
           </div>`
-        : (state === 'unstructured' ? `<div class="addr-elsewhere"><div class="addr-text-ref">${esc(text)}</div>
-            <small>${esc(tt('addr.fill_hint'))}</small></div>` : '') + `<div id="addrFields">${fieldsHtml()}</div>`;
-      const delivery = `<div class="addr-sec">
-          <div class="addr-kicker">${esc(tt('addr.deliver_else'))}</div>
-          <div class="addr-grid">${['recipientName', 'recipientPhone', 'deliveryNotes'].map((k) => inputHtml(k, values.country)).join('')}</div>
+        : html`${state === 'unstructured' ? html`<div class="addr-elsewhere"><div class="addr-text-ref">${str(text)}</div>
+            <small>${tt('addr.fill_hint')}</small></div>` : ''}<div id="addrFields">${fieldsHtml()}</div>`;
+      const delivery = html`<div class="addr-sec">
+          <div class="addr-kicker">${tt('addr.deliver_else')}</div>
+          <div class="addr-grid">${['recipientName', 'recipientPhone', 'deliveryNotes'].map((k) => inputHtml(k, values.country))}</div>
         </div>`;
-      const prints = `<div class="addr-sec">
-          <div class="addr-kicker">${esc(tt('addr.prints_as'))}</div>
+      const prints = html`<div class="addr-sec">
+          <div class="addr-kicker">${tt('addr.prints_as')}</div>
           <div class="addr-prints" id="addrPrints"></div>
         </div>`;
-      return `<div class="addr-need" id="addrNeed" hidden>${esc(tt('addr.need_where'))}</div>` + elsewhereHtml + top + main + delivery + prints;
+      return html`<div class="addr-need" id="addrNeed" hidden>${tt('addr.need_where')}</div>${elsewhereHtml}${top}${main}${delivery}${prints}`;
     };
 
     const overlay = global.appendStackedModal(`
@@ -273,7 +273,7 @@
     };
 
     const draw = () => {
-      body.innerHTML = bodyHtml();
+      body.innerHTML = html`${bodyHtml()}`;
       if (typeof global.wireFormLabels === 'function') global.wireFormLabels(body);
       refresh();
     };
@@ -285,7 +285,7 @@
         readForm();
         values.country = e.target.value;
         const wrap = body.querySelector('#addrFields');
-        if (wrap) wrap.innerHTML = fieldsHtml();
+        if (wrap) wrap.innerHTML = html`${fieldsHtml()}`;
         refresh();
       }
     });
