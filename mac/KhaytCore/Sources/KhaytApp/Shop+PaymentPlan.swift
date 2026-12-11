@@ -209,8 +209,7 @@ extension Shop {
     /// (plan-chase p1). A changed draft, or a plan from before the base was kept, is
     /// saved first (`applyPlan`), as the desktop dialog saves before it records.
     private func planForRow(_ rows: [PlanDraftRow], _ c: PlanContext) throws -> [String: JSONValue] {
-        var hasBase = false
-        if case .number? = c.before["instalmentBase"] { hasBase = true }
+        let hasBase = Self.planHasBase(c.before)
         if hasBase, rows.map(\.json) == PaymentPlanRules.rows(c.before) { return c.before }
         return try planSaved(rows, c)
     }
@@ -220,13 +219,21 @@ extension Shop {
     /// The Record sheet says this figure, not the row's amount (#3234 review).
     nonisolated static func rowPayment(_ rows: [PlanDraftRow], rowId: JSONValue, _ c: PlanContext) -> PaymentPlanRules.RowPayment {
         var plan = c.before
-        var hasBase = false
-        if case .number? = c.before["instalmentBase"] { hasBase = true }
+        let hasBase = Self.planHasBase(c.before)
         if !(hasBase && rows.map(\.json) == PaymentPlanRules.rows(c.before)) {
             let applied = PaymentPlanRules.apply(&plan, rows: rows.map(\.json), owedNow: c.owedNow, places: c.places)
             if !applied.ok { return .refused(applied.reason ?? "") }
         }
         return PaymentPlanRules.rowPayment(plan, rowId: rowId, owedNow: c.owedNow, places: c.places)
+    }
+
+    /// lib `hasBase` (#3245): the plan's starting point is a finite number at or above 0. A base of -1
+    /// is no base: the sheet asks, Save re-bases, and Record collects, as lib and the iPhone do; read
+    /// raw (any number), the Mac asked nothing, kept the draft as stored and refused `no_base` forever.
+    /// Becomes `PaymentPlanRules.hasBase` when the KhaytCore one lands (iPhone #3247).
+    nonisolated static func planHasBase(_ order: [String: JSONValue]) -> Bool {
+        guard case .number(let b)? = order["instalmentBase"] else { return false }
+        return b.isFinite && b >= 0
     }
 
     /// Save the draft (`applyPlan`). Refused: nothing written, the rule's words in `moveProblem`.

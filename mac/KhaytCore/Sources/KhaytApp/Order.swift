@@ -473,7 +473,13 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         dueDate = try c.decodeIfPresent(String.self, forKey: .dueDate)
         parts = try c.decodeIfPresent([Part].self, forKey: .parts) ?? []
         instalments = try c.decodeIfPresent([PlanRow].self, forKey: .instalments) ?? []
-        instalmentBase = try c.decodeIfPresent(Double.self, forKey: .instalmentBase)
+        // A NUMBER or nothing, not the lenient reading (#3245): lib's plan floor stands only on
+        // `typeof instalmentBase === 'number'`, so "300" is no base there, and must not be 300 here.
+        if case .number(let b)? = try? c.decodeIfPresent(JSONValue.self, forKey: .instalmentBase) {
+            instalmentBase = b
+        } else {
+            instalmentBase = nil
+        }
         invoiceNumber = Self.lenientText(c, .invoiceNumber) ?? Self.lenientText(c, .invoiceNum)
         // Lenient: a record this app only DISPLAYS must never make a job unreadable.
         materialDrawn = (try? c.decodeIfPresent(MaterialDrawn.self, forKey: .materialDrawn)) ?? nil
@@ -508,8 +514,12 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         /// What a paid row holds (`taken`, #3236): short of `amount` when the row was collected
         /// short (a carry, a credit note). Nil on a row from before it, which holds its amount.
         var taken: Double? = nil
-        /// lib `rowTaken`: `taken`, else the amount. Every sum of what the rows received reads this.
-        var held: Double { taken ?? amount }
+        /// lib `rowTakenOf` (#3245): `taken`, never more than the row's own figure; else the figure. A
+        /// figure at or below nothing holds nothing. Every sum of what the rows received reads this.
+        var held: Double {
+            let figure = amount.isFinite && amount > 0 ? amount : 0
+            return taken.map { min($0, figure) } ?? figure
+        }
 
         private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt, recorded, covered, taken }
 
@@ -524,10 +534,15 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             // `=== true` / `!== true`, as lib reads them: a non-boolean is neither.
             recorded = (try? c.decodeIfPresent(Bool.self, forKey: .recorded)) == true
             covered = (try? c.decodeIfPresent(Bool.self, forKey: .covered)) == true
-            // lib hasTaken: present, not null or "", and Number() of it a figure at or above 0.
-            if let v = try? c.decodeIfPresent(JSONValue.self, forKey: .taken), v != .null, v != .string("") {
-                let n = JSSemantics.number(v)
-                if n.isFinite, n >= 0 { taken = n }
+            // lib hasTaken (#3245): a finite number at or above 0, or a plain decimal string an older
+            // book may hold ("400"). Anything else (true, "0x10", "1e3", -1) is no stamp.
+            switch try? c.decodeIfPresent(JSONValue.self, forKey: .taken) {
+            case .number(let n)? where n.isFinite && n >= 0:
+                taken = n
+            case .string(let t)? where t.wholeMatch(of: /\s*\d+(?:\.\d+)?\s*/) != nil:
+                taken = Double(t.trimmingCharacters(in: .whitespacesAndNewlines))
+            default:
+                break
             }
         }
 
