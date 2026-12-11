@@ -195,6 +195,11 @@ const CASES = [
       { step: 'arrive', change: { paidAmount: 1150, instalments: [{ id: 'r1', amount: 1000, dueDate: '2026-10-05', paid: true, recorded: true }] } },
       { step: 'answer', answer: 'keep' }],
     expect: { paid: 1000, receipts: 2, owedBack: 150, askAmount: null } },
+  // A job voided since the question was asked: the money is the void's to settle (paid after void), so
+  // answering clears the question and keeps nothing (#3246 review).
+  { name: 'voided_since_asked', untouched: true, about: 'a repeated question asked, then the record arrives voided (another device voided the invoice): Keep clears the question, nothing kept, paid stays 1150 for the void\'s own card',
+    book: [refundedAgain()], steps: [{ step: 'settle' }, { step: 'arrive', change: { voidedAt: '2026-12-09T09:00:00.000Z' } }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1150, receipts: 1, askAmount: null } },
   { name: 'repeated_plan_floor_holds', heldAbove: true, about: 'a repeated question on a job whose plan has recorded 1150: nothing can be kept again, so the question becomes the plan\'s (planHeld) and Refund is refused plan_recorded',
     book: [Object.assign(refundedAgain(), { instalmentBase: 0, instalments: [
       { id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] })],

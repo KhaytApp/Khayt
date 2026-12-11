@@ -2957,6 +2957,141 @@
       ]
     },
     {
+      "name": "voided_since_asked",
+      "about": "a repeated question asked, then the record arrives voided (another device voided the invoice): Keep clears the question, nothing kept, paid stays 1150 for the void's own card",
+      "untouched": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "synced:1000.00:1150.00",
+                "at": "2026-12-01",
+                "amount": 150,
+                "method": "cash"
+              }
+            ],
+            "refunds": [
+              {
+                "at": "2026-12-02",
+                "amount": 150,
+                "method": "cash"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "arrive",
+          "change": {
+            "voidedAt": "2026-12-09T09:00:00.000Z"
+          }
+        },
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 150,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09",
+            "repeated": true
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": 0,
+          "journalCash": 1150,
+          "cashFlowTotal": 1000
+        },
+        {
+          "step": "arrive",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 150,
+          "owedBack": 1150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09",
+            "repeated": true
+          },
+          "loweringRows": [],
+          "ar": 0,
+          "customerCredit": -1150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 150,
+          "owedBack": 1150,
+          "ask": null,
+          "loweringRows": [],
+          "ar": 0,
+          "customerCredit": -1150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
       "name": "repeated_plan_floor_holds",
       "about": "a repeated question on a job whose plan has recorded 1150: nothing can be kept again, so the question becomes the plan's (planHeld) and Refund is refused plan_recorded",
       "heldAbove": true,
