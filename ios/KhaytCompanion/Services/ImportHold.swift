@@ -251,8 +251,6 @@ enum ImportHold {
             if let rev = baseRevs[c + "/" + id] { stone["baseRev"] = .number(rev) }
             entries.append(.object(["key": .string(ImportOnce.keyOf(c, id)), "record": .object(stone), "kind": .string("tombstone")]))
         }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return ImportOnce.splitKeys(entries).map { chunk in
             var deltas: [JSONValue] = [], tombstones: [JSONValue] = []
             var revs: [String: JSONValue] = [:], names: [String: JSONValue] = [:], digests: [String: JSONValue] = [:]
@@ -272,7 +270,7 @@ enum ImportHold {
                 }
             }
             return ["requestId": .string(newId()), "deltas": .array(deltas), "tombstones": .array(tombstones),
-                    "baseRevs": .object(revs), "names": .object(names), "measuredAt": .string(iso.string(from: measuredAt)),
+                    "baseRevs": .object(revs), "names": .object(names), "measuredAt": .string(StoreWriter.iso(measuredAt)),
                     "digests": .object(digests)]
         }
     }
