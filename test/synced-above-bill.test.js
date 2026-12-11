@@ -54,11 +54,14 @@ test('a key already kept is never kept again, and nothing is lowered for it', ()
 test('the job page asks once (Figma 263:151 A2): amber, Refund with the amount, Keep; a recorded refund answers it', () => {
   const src = read('renderer/job-page.js');
   // A repeated question is asked even with nothing owed back (#3213 follow-up b), with its own words.
-  assert.match(src, /const again = !reversed && !planHeld && o\.aboveBillAsk && o\.aboveBillAsk\.repeated === true;/);
-  assert.match(src, /const ask = !reversed && !planHeld && o\.aboveBillAsk && \+o\.aboveBillAsk\.amount > 0 && \(owedBack > 0 \|\| again\) \? o\.aboveBillAsk : null;/);
+  assert.match(src, /const again = !reversed && !marked && o\.aboveBillAsk && o\.aboveBillAsk\.repeated === true;/);
+  assert.match(src, /const ask = !reversed && !marked && o\.aboveBillAsk && \+o\.aboveBillAsk\.amount > 0 && \(owedBack > 0 \|\| again\) \? o\.aboveBillAsk : null;/);
+  // The plan's question has no dismiss, and is said only while the job is still above its bill (#3246 review).
+  assert.match(src, /const planHtml = planHeld \? `<div class="jp-ask" role="status"><span>\$\{escapeHtml\(t\('jp\.above_plan_held', \{ amount: money\(o, \+o\.aboveBillAsk\.amount\) \}\)\)\}<\/span><\/div>` : '';/);
+  assert.match(src, /const planHeld = [^;]*&& stillAbove;/);
   assert.match(src, /t\(again \? 'jp\.above_ask_again' : 'jp\.above_ask', \{ amount: askAmount/);
   // Refund on a repeated question keeps what is above the bill first, saved, before the refund sheet opens.
-  assert.match(src, /if \(j\.aboveBillAsk\.repeated === true && OP && OP\.keepRepeatedAsk\) \{\s*const r = OP\.keepRepeatedAsk\(j, ctx\);[\s\S]{0,200}global\.saveAll\(\);[\s\S]{0,80}if \(r\.refused\) \{ render\(\); return; \}\s*\}\s*openRefundAfterVoid/);
+  assert.match(src, /if \(j\.aboveBillAsk\.repeated === true && OP && OP\.keepRepeatedAsk\) \{\s*const r = OP\.keepRepeatedAsk\(j, ctx\);[\s\S]{0,200}global\.saveAll\(\);\s*render\(\);[\s\S]{0,120}if \(r\.refused\) return;[\s\S]{0,400}\}\s*openRefundAfterVoid/);
   // A plan holding the money (#3213 review 1): the plan's words and a dismiss, no Refund.
   assert.match(src, /const planHtml = planHeld \? `<div class="jp-ask" role="status"><span>\$\{escapeHtml\(t\('jp\.above_plan_held'/);
   assert.match(src, /<div class="jp-ask" role="status">/);
@@ -153,4 +156,45 @@ test('a repeated question keeps what is above the bill again under <key>:again:<
   const was = JSON.stringify(plain);
   assert.deepEqual(P.keepRepeatedAsk(plain, ctx), { kept: 0 });
   assert.equal(JSON.stringify(plain), was);
+});
+
+// #3246 review: a second repeat the same day takes the next free key; a question is never cleared while the
+// job is still above its bill with nothing kept; the plan's mark only when its floor is what blocks.
+test('a second repeat the same day keeps under :2; the plan\'s question stays until the money is right', () => {
+  const settings = { currency: 'SAR', shopName: 'S' };
+  const refunded = () => Object.assign(job(), { overpaid: {
+    receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }],
+    refunds: [{ at: '2026-12-02', amount: 150, method: 'cash' }] } });
+  const o = refunded();
+  const ctx = { settings, clients: [], orders: [o], today: '2026-12-11' };
+  P.settleAboveBill(o, ctx);
+  assert.deepEqual(P.answerAboveBill(o, 'refund', ctx), { ok: true, refunded: 150 });
+  o.paidAmount = 1150;                       // the record arrives above its bill again, the same day
+  P.settleAboveBill(o, ctx);
+  assert.equal(o.aboveBillAsk.repeated, true);
+  assert.deepEqual(P.answerAboveBill(o, 'refund', ctx), { ok: true, refunded: 150 });
+  assert.equal(o.paidAmount, 1000, 'never left above the bill');
+  assert.deepEqual(o.overpaid.receipts.map((x) => x.key), ['synced:1000.00:1150.00',
+    'synced:1000.00:1150.00:again:2026-12-11', 'synced:1000.00:1150.00:again:2026-12-11:2']);
+
+  // A plan whose floor (500) is below the bill is not what blocks: not the plan's question.
+  const low = Object.assign(refunded(), { instalmentBase: 0, instalments: [
+    { id: 'r1', amount: 500, dueDate: '2026-10-05', paid: true, recorded: true }, { id: 'r2', amount: 500, dueDate: '2026-11-05' }] });
+  const lc = { settings, clients: [], orders: [low], today: '2026-12-11' };
+  P.settleAboveBill(low, lc);
+  assert.deepEqual(P.answerAboveBill(low, 'keep', lc), { ok: true, kept: 150 });
+  assert.equal(low.aboveBillAsk, undefined);
+
+  // A plan whose recorded rows (1150) hold paid: the plan's question, and neither answer clears it.
+  const held = Object.assign(refunded(), { instalmentBase: 0, instalments: [{ id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] });
+  const hc = { settings, clients: [], orders: [held], today: '2026-12-11' };
+  P.settleAboveBill(held, hc);
+  assert.deepEqual(P.answerAboveBill(held, 'refund', hc), { ok: false, refused: 'plan_recorded' });
+  assert.deepEqual(P.answerAboveBill(held, 'keep', hc), { ok: false, refused: 'plan_recorded' });
+  assert.equal(held.aboveBillAsk.planHeld, true, 'the question stays');
+  assert.equal(held.paidAmount, 1150);
+  // Once the money is put right (paid at the bill), the plan's question clears.
+  held.paidAmount = 1000;
+  assert.deepEqual(P.answerAboveBill(held, 'keep', hc), { ok: true });
+  assert.equal(held.aboveBillAsk, undefined);
 });

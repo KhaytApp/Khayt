@@ -83,6 +83,8 @@ function run(c) {
     if (st.step === 'settle') said = { kept: r3(Pay.settleAboveBill(a, ctx())) };
     else if (st.step === 'answer') said = Pay.answerAboveBill(a, st.answer, ctx());
     else if (st.step === 'edit') said = { ok: ED.applyJobEdit(a, st.change, { now: NOW, id: 'e', settings, clients: [] }).ok };
+    // The record arrives again from another device with these fields (a later merge), then is settled.
+    else if (st.step === 'arrive') { Object.assign(a, clone(st.change)); said = { kept: r3(Pay.settleAboveBill(a, ctx())) }; }
     else if (st.step === 'twin') {
       // Another device, from the same incoming record, settles on its own.
       const other = clone(original);
@@ -164,10 +166,25 @@ const CASES = [
   { name: 'repeated_twin_same_day', heldAbove: true, about: 'two devices answer the same repeated question Keep on the same day: the same key, so the two jobs come out identical and a merge keeps one receipt',
     book: [refundedAgain()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }, { step: 'twin', answer: 'keep' }],
     expect: { paid: 1000, receipts: 2, identical: true } },
+  // #3246 review: a second repeat the same day finds the day's key kept; the next free key (:2) is used.
+  { name: 'repeated_twice_same_day', heldAbove: true, about: 'a repeated question answered Refund (…:again:2026-12-09 kept and refunded); the same day the record arrives paid 1150 again: the second answer keeps under …:again:2026-12-09:2 and refunds it; paid 1000, nothing left above the bill',
+    book: [refundedAgain()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }, { step: 'arrive', change: { paidAmount: 1150 } }, { step: 'answer', answer: 'refund' }],
+    expect: { paid: 1000, receipts: 3, refunded: 450, owedBack: 0, askAmount: null } },
+  { name: 'repeated_twice_same_day_twin', heldAbove: true, about: 'the second same-day repeat answered Keep on two devices from the same record: both pick …:2, identical',
+    book: [Object.assign(refundedAgain(), { overpaid: { receipts: [
+      { key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' },
+      { key: 'synced:1000.00:1150.00:again:2026-12-09', at: '2026-12-09', amount: 150, method: 'cash' }],
+    refunds: [{ at: '2026-12-02', amount: 150, method: 'cash' }, { at: '2026-12-09', amount: 150, method: 'cash' }] } })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }, { step: 'twin', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 3, owedBack: 150, identical: true } },
+  { name: 'repeated_low_plan_floor', heldAbove: true, about: 'a job with a plan whose floor (500) is below the bill: the repeated question is not the plan\'s; Keep keeps the 150 again',
+    book: [Object.assign(refundedAgain(), { instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-05', paid: true, recorded: true }, { id: 'r2', amount: 500, dueDate: '2026-11-05' }] })],
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }], expect: { paid: 1000, receipts: 2, owedBack: 150, askAmount: null } },
   { name: 'repeated_plan_floor_holds', heldAbove: true, about: 'a repeated question on a job whose plan has recorded 1150: nothing can be kept again, so the question becomes the plan\'s (planHeld) and Refund is refused plan_recorded',
     book: [Object.assign(refundedAgain(), { instalmentBase: 0, instalments: [
       { id: 'r1', amount: 1150, dueDate: '2026-10-05', paid: true, recorded: true }] })],
-    steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }], expect: { paid: 1150, receipts: 1, askAmount: 150 } },
+    steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }, { step: 'answer', answer: 'keep' }], expect: { paid: 1150, receipts: 1, askAmount: 150 } },
   { name: 'raise_after_settle', about: 'settled, then the price raised here to 1100: paid stays 1000 (a raise never lowers paid, r7); 100 now owed by the customer and 150 owed back to them, both stated (netting them is the shop\'s answer)',
     book: [job()], steps: [{ step: 'settle' }, { step: 'edit', change: { price: 1100 } }], expect: { paid: 1000, owedBack: 150, ar: 100 } },
 ];
@@ -198,7 +215,7 @@ function build() {
   return {
     about: 'A PRICE CUT FROM ANOTHER DEVICE left paid above the bill (#120). Written by scripts/write-synced-above-bill-vectors.js from lib/order-payment.js '
       + '(settleAboveBill, answerAboveBill), lib/order-edit.js, lib/journal-rows.js and lib/cash-flow.js; do not edit by hand. Steps: settle (after a merge), '
-      + 'answer (keep | refund; a repeated question first keeps what is above the bill under <key>:again:<day>), edit (a price edit here), twin (another device settles the same incoming record, and with `answer` answers it the same day: `said.identical`). All at 2026-12-09T10:00Z. '
+      + 'answer (keep | refund; a repeated question first keeps what is above the bill under <key>:again:<day>), edit (a price edit here), arrive (the record arrives again with `change`, then is settled), twin (another device settles the same incoming record, and with `answer` answers it the same day: `said.identical`). All at 2026-12-09T10:00Z. '
       + '`after` is job A after each step: paid, kept receipts {key, amount} (the settle\'s key is synced:<price>:<paid before> at the job\'s places), refunded, '
       + 'owedBack, the question (aboveBillAsk), the lowering log rows {at, amount, why, key}, and for the whole book the journal\'s A/R, Customer Credit and '
       + 'Cash / Bank, and the cash flow total (the journal\'s cash, except in an `untouched` case: a job the rule never settles keeps what its books said; and a `heldAbove` case: the rule leaves the job paid above its bill on purpose, a payment plan\'s floor or a key already kept, and asks instead).',
