@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 import KhaytCore
 @testable import KhaytCompanion
 
@@ -521,11 +522,27 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var asked: [String] = []
     /// A route's answer, by "METHOD /path": (status, body).
     nonisolated(unsafe) static var answers: [String: (Int, String)] = [:]
+    /// A route's answer worked out from what the request carried (before `answers`).
+    nonisolated(unsafe) static var respond: [String: ([String: JSONValue]) -> (Int, String)] = [:]
     /// What each request carried, in order: its name, JSON body, Idempotency-Key.
     nonisolated(unsafe) static var sent: [(name: String, body: [String: JSONValue], key: String?)] = []
     /// The next request gets no answer at all (a lost reply).
     nonisolated(unsafe) static var dropNext = false
-    static func reset() { asked = []; answers = [:]; sent = []; dropNext = false }
+    /// The device key this Mac signs its answers to a SIGNED request with
+    /// (`x-khayt-reply-mac`, as `LanServer.signedForPhone`); nil signs nothing.
+    nonisolated(unsafe) static var signKey: Data?
+    /// Routes ("METHOD /path") whose answers go unsigned anyway (forged on the way).
+    nonisolated(unsafe) static var unsigned: Set<String> = []
+    /// Routes whose answers carry a reply MAC under the WRONG key (forged, not just stripped).
+    nonisolated(unsafe) static var wrongMac: Set<String> = []
+    /// Routes answered once with the Mac's signed `device-clock` 401 before their real answer.
+    nonisolated(unsafe) static var clockFirst: Set<String> = []
+    /// The nonce each request was signed with, in order.
+    nonisolated(unsafe) static var nonces: [(name: String, nonce: String)] = []
+    static func reset() {
+        asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false; signKey = nil; unsigned = []
+        wrongMac = []; clockFirst = []; nonces = []
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -548,8 +565,14 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
             return
         }
+        if let nonce = request.value(forHTTPHeaderField: "x-khayt-nonce") { Self.nonces.append(("\(method) \(path)", nonce)) }
         var status = 404, body = #"{"error":"Not found"}"#
-        if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
+        if Self.clockFirst.remove("\(method) \(path)") != nil {
+            status = 401
+            body = #"{"error":"clock","reason":"device-clock","now":\#(Int(Date().timeIntervalSince1970))}"#
+        }
+        else if let answer = Self.respond["\(method) \(path)"] { (status, body) = answer(fields) }
+        else if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
         else { switch (method, path) {
         case ("POST", "/api/store/deltas"):
             // As the Mac answers a phone without book:write (every manager;
@@ -559,8 +582,17 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
         case ("PATCH", "/api/orders/J-1"): status = 200; body = #"{"ok":true}"#
         default: break
         } }
+        var headerFields = ["Content-Type": "application/json"]
+        if let key = Self.signKey, !Self.unsigned.contains("\(method) \(path)"),
+           request.value(forHTTPHeaderField: "x-khayt-device") != nil,
+           let nonce = request.value(forHTTPHeaderField: "x-khayt-nonce") {
+            headerFields["x-khayt-reply-mac"] = Data(HMAC<SHA256>.authenticationCode(
+                for: DeviceKey.replyText(nonce: nonce, status: status, body: Data(body.utf8)),
+                using: SymmetricKey(data: Self.wrongMac.contains("\(method) \(path)")
+                                    ? Data(repeating: 9, count: 32) : key))).base64EncodedString()
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "application/json"])!
+                                       headerFields: headerFields)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
