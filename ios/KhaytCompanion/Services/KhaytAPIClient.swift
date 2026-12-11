@@ -542,6 +542,15 @@ final class KhaytAPIClient: ObservableObject {
     /// read after it — for a view that reloads from the book then.
     var syncLanded: [Date] { [lastSync?.at, macSettingsAt].compactMap { $0 } }
 
+    /// An answer that is not the Mac's (unsigned where it signs, or under a
+    /// wrong reply MAC): said in the pending banner as well as thrown, since
+    /// a background round (`deliverPendingOnce`, `moveOnMac`) drops the
+    /// error and would otherwise show only the count (#3253 review).
+    private func unreadableReply() -> KhaytAPIError {
+        macRefused = L10n.tr("sync.unreadable_reply")
+        return KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+    }
+
     /// The Mac answered a send but did not take some of the changes in it,
     /// in a sentence, or nil. Those changes stay pending (`sendPendingChanges`).
     @Published private(set) var macRefused: String?
@@ -1297,7 +1306,7 @@ final class KhaytAPIClient: ObservableObject {
             && http.value(forHTTPHeaderField: "x-khayt-reply-mac") != nil
         if forged || (http.statusCode == 409 && macSignsDeltas && signing.device != nil && !signed) {
             await refreshPendingCount()
-            throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+            throw unreadableReply()
         }
         // STALE (409): the Mac applied NOTHING, because records in the batch
         // changed there since this phone's base (a payment taken on the Mac
@@ -1375,7 +1384,7 @@ final class KhaytAPIClient: ObservableObject {
                 // this phone's edits to the owner on anything's word.
                 if macSignsDeltas, signing.device != nil, !signed {
                     await refreshPendingCount()
-                    throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+                    throw unreadableReply()
                 }
                 if settings.pairedByCode { Task { await self.refreshDeviceRole() } }
                 // A manager's or operator's edits the Mac will never take
@@ -1405,7 +1414,7 @@ final class KhaytAPIClient: ObservableObject {
         // something else on the shop's Wi-Fi) marks nothing delivered.
         guard Self.isDeltaAck(data) else {
             await refreshPendingCount()
-            throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+            throw unreadableReply()
         }
         // NOT THE MAC'S WORD (M3, Dev Hub Dec 10): a Mac that said, signed,
         // that it signs every deltas answer (`signs-deltas`) answers a signed
@@ -1417,7 +1426,7 @@ final class KhaytAPIClient: ObservableObject {
         // that never said so is read as before.
         if macSignsDeltas, signing.device != nil, !signed {
             await refreshPendingCount()
-            throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+            throw unreadableReply()
         }
         let refused = Self.refusedByMac(data, strict: strict)
         guard refused == 0 else {
