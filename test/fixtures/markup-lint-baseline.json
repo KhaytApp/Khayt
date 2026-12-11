@@ -71,6 +71,5 @@
  "renderer/tour.js": 1,
  "renderer/update-ui.js": 2,
  "renderer/views.js": 8,
- "renderer/waste.js": 6,
  "renderer/wire-events.js": 3
 }
