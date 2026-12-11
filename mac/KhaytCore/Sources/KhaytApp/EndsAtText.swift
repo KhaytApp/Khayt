@@ -37,19 +37,22 @@ enum EndsAtText {
         var parts = Locale.Components(locale: words.locale)
         parts.hourCycle = Locale.Components(locale: Digits.mac).hourCycle ?? Digits.mac.hourCycle
         let locale = Locale(components: parts)
-        func written(_ style: Date.FormatStyle) -> String {
+        // The book's calendar (Gregorian), in `calendar`'s zone: a Mac set to Umm al-Qura still
+        // reads "Mon" and "18 Dec" as the book does.
+        let book = Calendar(identifier: .gregorian)
+        func written(_ style: Date.FormatStyle, calendar book: Calendar) -> String {
             var style = style
-            style.calendar = Calendar(identifier: .gregorian)
+            style.calendar = book
             style.timeZone = calendar.timeZone
             return plan.at.formatted(style.locale(locale))
         }
-        let time = written(.dateTime.hour().minute())
+        let time = written(.dateTime.hour().minute(), calendar: book)
         var when: String
         switch plan.day {
         case .today: when = time
         case .tomorrow: when = words.callIt("mac.ends_tomorrow", ["time": .string(time)])
-        case .weekday: when = written(.dateTime.weekday(.abbreviated)) + " " + time
-        case .date: when = written(.dateTime.day().month(.abbreviated)) + " " + time
+        case .weekday: when = written(.dateTime.weekday(.abbreviated), calendar: book) + " " + time
+        case .date: when = written(.dateTime.day().month(.abbreviated), calendar: book) + " " + time
         }
         if plan.approx { when = "~" + when }
         return words.callIt("mac.ends_at", ["when": .string(when)])
