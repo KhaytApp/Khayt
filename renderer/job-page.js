@@ -19,7 +19,7 @@
 
   // The html`` tag escapes every value (lib/html-tag.js loads first in both windows; required under Node).
   // rawHtml marks the two pieces other screens build and escape themselves, until they move to the tag:
-  // the pay-link line (quote-pay-link.js payLinkLineHtml) and profitability (expenses.js).
+  // the pay-link line (renderer/quote-pay-link.js) and profitability (renderer/expenses.js).
   const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
   const NS = () => global.KhaytOrderNextStep;
   const ED = () => global.KhaytOrderEdit;
@@ -368,9 +368,9 @@
       <div class="jp-grid">
         <section class="card jp-card"><h3 class="jp-card-head">${t('jp.parts')} · ${(o.parts || []).length}</h3>${partsHtml(o)}</section>
         <section class="card jp-card"><h3 class="jp-card-head">${t('jp.money')}</h3>${moneyHtml(o, steps)}
-          ${typeof global.payLinkLineHtml === 'function' ? rawHtml(global.payLinkLineHtml(o)) : ''}
+          ${/* vouched: built and escaped by renderer/quote-pay-link.js payLinkLineHtml */ typeof global.payLinkLineHtml === 'function' ? rawHtml(global.payLinkLineHtml(o)) : ''}
           ${typeof global.openPaymentPlanDialog === 'function' && !o.voidedAt ? html`<div class="jp-actions" data-simple-pro="paymentPlans"><button type="button" class="btn" data-jp="plan">${t('jp.plan')}${(o.instalments || []).length ? html` · ${(o.instalments || []).length}` : ''}</button></div>` : ''}
-          ${typeof global.buildProfitabilityHtml === 'function' ? html`<div class="jp-profit" data-simple-pro>${rawHtml(global.buildProfitabilityHtml(o))}</div>` : ''}</section>
+          ${typeof global.buildProfitabilityHtml === 'function' ? html`<div class="jp-profit" data-simple-pro>${/* vouched: built and escaped by renderer/expenses.js buildProfitabilityHtml */ rawHtml(global.buildProfitabilityHtml(o))}</div>` : ''}</section>
       </div>
       ${milestonesHtml(o)}
       <section class="card jp-card"><h3 class="jp-card-head">${t('jp.activity')}</h3>${activityHtml(o)}</section>

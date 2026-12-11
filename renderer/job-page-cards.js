@@ -21,7 +21,7 @@
 
   // The html`` tag escapes every value (lib/html-tag.js loads first in both windows; required under Node).
   // rawHtml marks the two cards other screens build and escape themselves, until they move to the tag:
-  // customer updates (customerUpdatesHtml) and a connected app's fields (plugins.js pluginEditorHtml).
+  // customer updates (renderer/customer-updates.js) and a connected app's fields (renderer/plugins.js).
   const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
   const hub = () => global.hubAPI || {};
   // printLog and products are top-level `let`s (app-state.js), not window properties.
@@ -145,9 +145,9 @@
       <div class="jp-grid">${photosHtml(o)}${filesHtml(o)}</div>
       <div class="jp-grid">
         ${card('jp-comments', t('jpc.comments'), html`<div data-jpc="comments"></div>`)}
-        ${updates ? card('jp-updates', t('jpc.updates'), rawHtml(updates)) : ''}
+        ${updates ? card('jp-updates', t('jpc.updates'), /* vouched: built and escaped by renderer/customer-updates.js jobUpdatesHtml */ rawHtml(updates)) : ''}
       </div>
-      ${apps ? card('jp-apps', t('jpc.apps'), rawHtml(apps)) : ''}
+      ${apps ? card('jp-apps', t('jpc.apps'), /* vouched: built and escaped by renderer/plugins.js pluginEditorHtml */ rawHtml(apps)) : ''}
     </div>`;
   }
 
