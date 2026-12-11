@@ -118,3 +118,48 @@ test('LOW 3: one reading of "has a base" for the dialog, applyPlan and the colle
 test('the shared vectors: hasBase', () => {
   for (const { order, out } of V.hasBase) assert.equal(PP.hasBase(order), out, JSON.stringify(order));
 });
+
+test('#3245 review: the plan_recorded floor reads the base by hasBase and keeps the rows', () => {
+  const SAR = { currency: 'SAR', shopName: 'S' };
+  const book = (base) => ({ id: 'N', status: 'completed', date: '2026-12-01', price: 1000, paidAmount: 500, paymentStatus: 'partial', instalmentBase: base,
+    instalments: [{ id: 'r1', amount: 500, dueDate: '2026-12-05', paid: true, paidAt: '2026-12-05', recorded: true, method: 'cash' },
+      { id: 'r2', amount: 500, dueDate: '2026-12-08', paid: false, paidAt: null }] });
+  const save = (o, amount) => P.recordPayment(o, { amount, method: 'cash', paidAt: '2026-12-11' },
+    { settings: SAR, clients: [], orders: [o], today: '2026-12-11' });
+  for (const base of [NaN, -50, Infinity, -Infinity]) {
+    // planFloorOf (the take-back's floor): the rows' 500, never NaN and never 450.
+    assert.equal(P.planFloorOf(book(base), { settings: SAR }), 500, String(base));
+    // The payment sheet: 499 is refused at a floor of 500, and 500 is allowed.
+    const below = save(book(base), 499);
+    assert.equal(below && below.refused, 'plan_recorded', String(base));
+    assert.equal(below.floor, 500, String(base));
+    const at = save(book(base), 500);
+    assert.ok(!(at && at.refused), String(base));
+  }
+  // A real base still adds: 50 + the rows' 500.
+  assert.equal(P.planFloorOf(book(50), { settings: SAR }), 550);
+  // A job with no base number at all has no plan floor, as before.
+  assert.equal(P.planFloorOf(book(undefined), { settings: SAR }), null);
+  // The floor counts what a row took, not its figure (r1 collected short at 400).
+  const short = book(0);
+  short.instalments[0].taken = 400;
+  assert.equal(P.planFloorOf(short, { settings: SAR }), 400);
+});
+
+test('the shared vectors: floorBase (the rows\' floor holds whatever the base says)', () => {
+  const SAR = { currency: 'SAR', shopName: 'S' };
+  const legacy = (base) => ({ id: 'N', status: 'completed', date: '2026-12-01', price: 1000, paidAmount: 500, paymentStatus: 'partial', instalmentBase: Number(base),
+    instalments: [{ id: 'r1', amount: 500, dueDate: '2026-12-05', note: '', paid: true, paidAt: '2026-12-05', recorded: true, method: 'cash' },
+      { id: 'r2', amount: 500, dueDate: '2026-12-08', note: '', paid: false, paidAt: null }] });
+  assert.deepEqual(V.floorBase.map((x) => x.base), ['NaN', '-50', 'Infinity', '0', '50']);
+  for (const { base, floor, saves } of V.floorBase) {
+    assert.equal(P.planFloorOf(legacy(base), { settings: SAR }), floor, base);
+    assert.equal(floor, base === '50' ? 550 : 500, base);
+    for (const s of saves) {
+      const o = legacy(base);
+      const r = P.recordPayment(o, { amount: s.amount, method: 'cash', paidAt: V.cases[0].today }, { settings: SAR, clients: [], orders: [o], today: V.cases[0].today });
+      assert.equal((r && r.refused) || null, s.refused, base + ' ' + s.amount);
+      if (s.refused) assert.equal(r.floor, s.floor, base);
+    }
+  }
+});

@@ -52,6 +52,12 @@
     const has = typeof t === 'number' ? Number.isFinite(t) && t >= 0 : typeof t === 'string' && TAKEN_TEXT.test(t);
     return has ? Math.min(Number(t), amount) : amount;
   }
+  // A plan's starting point: the same reading as lib/payment-plan.js hasBase (a finite number of at
+  // least nothing, #3245 review). Anything else counts as nothing, and the rows' floor still stands.
+  function baseOf(order) {
+    const b = order && order.instalmentBase;
+    return typeof b === 'number' && Number.isFinite(b) && b >= 0 ? b : 0;
+  }
 
   /**
    * What the customer is asked for, in the order's own currency.
@@ -230,7 +236,7 @@
     if (order && typeof order.instalmentBase === 'number' && rows.length) {
       // At the job's currency's digits (#3138 review: a fils plan's floor was cut to the cent).
       const fUnit = Math.pow(10, minorDigitsOf(order, c));
-      const floor = Math.round((order.instalmentBase + rows
+      const floor = Math.round((baseOf(order) + rows
         .filter((r) => r && r.paid && r.recorded === true && r.covered !== true)
         // What each row actually took (#3233 review: a row collected short holds `taken`, not its
         // figure); a row from before `taken` reads its amount, as it always did.
@@ -773,9 +779,9 @@
     const rows = Array.isArray(order && order.instalments) ? order.instalments : [];
     if (!order || typeof order.instalmentBase !== 'number' || !rows.length) return null;
     const unit = Math.pow(10, minorDigitsOf(order, c));
-    return Math.round((order.instalmentBase + rows
+    return Math.round((baseOf(order) + rows
       .filter((r) => r && r.paid && r.recorded === true && r.covered !== true)
-      .reduce((sum, r) => sum + numberOf(r.amount), 0)) * unit) / unit;
+      .reduce((sum, r) => sum + rowTakenOf(r), 0)) * unit) / unit;
   }
 
   // The shop's own settings: more than the numbering counters, and not seen LOST (lib/invoice-reversal.js
@@ -1197,8 +1203,8 @@
     // obstacle (#3138 review: "has recorded more" said of a plan with no paid rows).
     const rows = Array.isArray(order.instalments) ? order.instalments : [];
     const floor = typeof order.instalmentBase === 'number' && rows.length
-      ? order.instalmentBase + rows.filter((x) => x && x.paid && x.recorded === true && x.covered !== true)
-        .reduce((sum, x) => sum + numberOf(x.amount), 0)
+      ? baseOf(order) + rows.filter((x) => x && x.paid && x.recorded === true && x.covered !== true)
+        .reduce((sum, x) => sum + rowTakenOf(x), 0)
       : -Infinity;
     const plan = floor > limit + half;
     return { paid: r(paidBefore), bill: r(limit), excess: r(intended - limit), plan };

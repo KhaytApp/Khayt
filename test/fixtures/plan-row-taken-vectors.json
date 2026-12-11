@@ -1371,5 +1371,87 @@
       "order": {},
       "out": false
     }
+  ],
+  "floorBase": [
+    {
+      "base": "NaN",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "-50",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "Infinity",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "0",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "50",
+      "floor": 550,
+      "saves": [
+        {
+          "amount": 549,
+          "refused": "plan_recorded",
+          "floor": 550
+        },
+        {
+          "amount": 550,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    }
   ]
 }

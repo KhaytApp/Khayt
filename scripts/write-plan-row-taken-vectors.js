@@ -39,6 +39,10 @@ function planned(id, price, rows, over, settings) {
   if (!r.ok) throw new Error('plan refused: ' + r.reason);
   return o;
 }
+// A book from before `taken`: r1 recorded paid at 500 with no stamp.
+const legacyBook = () => [{ id: 'N', status: 'completed', date: '2026-12-01', price: 1000, paidAmount: 500, paymentStatus: 'partial', instalmentBase: 0,
+  instalments: [{ id: 'r1', amount: 500, dueDate: '2026-12-05', note: '', paid: true, paidAt: '2026-12-05', recorded: true, method: 'cash' },
+    { id: 'r2', amount: 500, dueDate: '2026-12-08', note: '', paid: false, paidAt: null }] }];
 const two500 = () => [{ id: 'r1', amount: 500, dueDate: '2026-12-05' }, { id: 'r2', amount: 500, dueDate: '2026-12-08' }];
 // plan-chase p1: 2 × 500 on 1000, then 600 carried in from a voided invoice (owes 400).
 function p1Book() {
@@ -74,9 +78,7 @@ const CASES = [
     make: () => [planned('N', 10, [{ id: 'r1', amount: 6.125, dueDate: '2026-12-05' }, { id: 'r2', amount: 3.875, dueDate: '2026-12-06' }], null, KWD)],
     ops: [{ op: 'sheet', amount: 6.125 }, { op: 'cover', row: 'r1' }, { op: 'collect', row: 'r2' }] },
   { name: 'legacy_rows_read_as_before', about: 'a book from before `taken`: r1 recorded paid at 500 with no taken reads 500, so the floor is 500 and 450 is refused plan_recorded, exactly as before',
-    make: () => [{ id: 'N', status: 'completed', date: '2026-12-01', price: 1000, paidAmount: 500, paymentStatus: 'partial', instalmentBase: 0,
-      instalments: [{ id: 'r1', amount: 500, dueDate: '2026-12-05', note: '', paid: true, paidAt: '2026-12-05', recorded: true, method: 'cash' },
-        { id: 'r2', amount: 500, dueDate: '2026-12-08', note: '', paid: false, paidAt: null }] }],
+    make: legacyBook,
     ops: [{ op: 'sheet', amount: 450 }, { op: 'collect', row: 'r2' }] },
 ];
 
@@ -125,6 +127,23 @@ const ROW_TAKEN = [
 // (NaN and Infinity cannot travel in JSON; the tests hold them.)
 const HAS_BASE = [{ instalmentBase: 0 }, { instalmentBase: 300.005 }, { instalmentBase: -1 }, { instalmentBase: -0.001 },
   { instalmentBase: '300' }, { instalmentBase: null }, { instalmentBase: true }, {}];
+// The plan_recorded floor reads the base the same way (#3245 review): a base that is not a finite number of
+// at least nothing counts as nothing, and the rows' floor still stands. Before, a NaN base made the floor
+// NaN (nothing refused) and a base of -50 lowered it to 450. `base` is a text read with Number(), so NaN
+// and Infinity can travel.
+const FLOOR_BASES = ['NaN', '-50', 'Infinity', '0', '50'];
+function floorBase(base) {
+  const save = (amount) => {
+    const o = legacyBook()[0];
+    o.instalmentBase = Number(base);
+    const r = P.recordPayment(o, { amount, method: 'cash', paidAt: TODAY }, { settings: SAR, clients: [], orders: [o], today: TODAY });
+    return { amount, refused: (r && r.refused) || null, floor: r && r.refused ? r.floor : null };
+  };
+  const o = legacyBook()[0];
+  o.instalmentBase = Number(base);
+  const floor = P.planFloorOf(o, { settings: SAR });
+  return { base, floor, saves: [save(floor - 1), save(floor)] };
+}
 
 const vectors = {
   _about: 'scripts/write-plan-row-taken-vectors.js: what a paid plan row holds (#3233 review). recordRowPayment stamps `taken` (its payment + the outside money it absorbed), coverRow stamps the full amount; rowTaken reads taken, or the amount for a row from before. The plan_recorded floor (recordPayment), allocate, the base and collectionTotals read rowTaken. '
@@ -136,6 +155,10 @@ const vectors = {
   rowTaken: ROW_TAKEN.map((row) => ({ row, out: r3(PP.rowTaken(row)) })),
   // hasBase: the dialog, applyPlan (a plan without one gets one set), coverRow and recordRowPayment (no_base) read it alike.
   hasBase: HAS_BASE.map((order) => ({ order, out: PP.hasBase(order) })),
+  // floorBase: the legacy book (r1 recorded paid at 500, no stamp) with instalmentBase = Number(base).
+  // floor = planFloorOf(order, { settings }); saves = recordPayment of floor - 1 (refused plan_recorded, at
+  // that floor) and of floor (allowed), each on a fresh book. The rows' 500 holds whatever the base says.
+  floorBase: FLOOR_BASES.map(floorBase),
 };
 const text = JSON.stringify(vectors, null, 2) + '\n';
 if (process.argv.includes('--check')) {
