@@ -85,6 +85,8 @@ public enum AboveBill {
         public var kept: Double? = nil
         public var refunded: Double? = nil
         public var short: [Short]? = nil
+        /// With `changed` from `answer` (a stale ordinary question): what is above the bill now.
+        public var above: Double? = nil
     }
 
     /// lib's `recordRefund` hands a voided or credited job to `recordRefundAfterVoid`, which is not
@@ -455,7 +457,17 @@ public enum AboveBill {
                 order["aboveBillAsk"] = .object(plan)
             }
         }
-        if !truthy(order["aboveBillAsk"]) {
+        // An ORDINARY question still standing is about money already kept; the job above its bill again
+        // is a new difference, so the question becomes a repeated one at what is above now (lib, Fable
+        // #3281 re-check). `typeof … === 'object'`: an object or a list.
+        let standing = order["aboveBillAsk"]
+        var stale = false
+        switch standing {
+        case .object?, .array?:
+            stale = !truthy(F.field(standing, "planHeld")) && F.field(standing, "repeated") != .bool(true)
+        default: break
+        }
+        if !truthy(standing) || stale {
             let above = try aboveNow(order, c)
             if above >= half {
                 order["aboveBillAsk"] = .object(["key": .string(key), "amount": .number(above), "at": .string(correctionDay(c)),
@@ -615,6 +627,12 @@ public enum AboveBill {
             order["aboveBillAsk"] = nil
             return Answer(ok: true)
         }
+        // AN ORDINARY QUESTION WHILE THE JOB IS ABOVE ITS BILL AGAIN (lib, Fable #3281 re-check): it is
+        // about money already kept, so Keep would clear it with nothing kept. Refused `changed`, NOTHING
+        // written; settle refreshes the question on the next merge or pull.
+        if choice == "keep", stillAbove, F.field(q, "repeated") != .bool(true), !(again.kept > 0) {
+            return Answer(ok: false, refused: "changed", above: try aboveNow(order, c))
+        }
         if choice == "keep" {
             order["aboveBillAsk"] = nil
             return again.kept > 0 ? Answer(ok: true, kept: again.kept) : Answer(ok: true)
@@ -632,6 +650,13 @@ public enum AboveBill {
             return Answer(ok: false, refused: code)
         }
         order["aboveBillAsk"] = nil
+        // A stale question refunded while the job is above its bill again: never left above its bill with
+        // no question. The question only (paid untouched): a repeated one at what is above now.
+        let aboveAfter = try aboveNow(order, c)
+        if aboveAfter >= 0.5 / unit(order, c) {
+            order["aboveBillAsk"] = .object(["key": .string(jsString(F.field(q, "key"))), "amount": .number(aboveAfter),
+                                             "at": .string(correctionDay(c)), "repeated": .bool(true)])
+        }
         return Answer(ok: true, refunded: amount)
     }
 
