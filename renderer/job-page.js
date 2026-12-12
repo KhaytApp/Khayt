@@ -681,14 +681,14 @@
       }
       const out = OP && OP.answerAboveBill ? OP.answerAboveBill(j, 'keep', ctx) : null;
       // Refused (#3246 review LOW 2): the question stays, and the shop is told why.
+      // 'changed': the question is about money already kept and the job is above its bill again. The answer
+      // wrote nothing; settling this ONE job (a separate step, never the whole book) asks about what is above
+      // now, so the shop sees the new question rather than a Keep that is refused every time. Whether or not
+      // there is a toast to say so.
+      if (out && out.refused === 'changed' && OP && OP.settleAboveBill) OP.settleAboveBill(j, ctx);
       if (out && out.refused && typeof global.toast === 'function') {
-        // 'changed': the question is about money already kept and the job is above its bill again. The answer
-        // wrote nothing; settling this ONE job (a separate step, never the whole book) asks about what is
-        // above now, so the shop sees the new question rather than a Keep that is refused every time.
-        if (out.refused === 'changed') {
-          global.toast(t('pay.price_below_changed', { excess: money(j, out.above) }), 'error', 15000);
-          if (OP && OP.settleAboveBill) OP.settleAboveBill(j, ctx);
-        } else global.toast(t(out.refused === 'plan_recorded' ? 'pay.plan_recorded' : out.refused === 'base_above_bill' ? 'jp.above_plan_base' : 'jp.above_not_kept'), 'error', 8000);
+        if (out.refused === 'changed') global.toast(t('pay.price_below_changed', { excess: money(j, out.above) }), 'error', 15000);
+        else global.toast(t(out.refused === 'plan_recorded' ? 'pay.plan_recorded' : out.refused === 'base_above_bill' ? 'jp.above_plan_base' : 'jp.above_not_kept'), 'error', 8000);
       }
       if (typeof global.saveAll === 'function') global.saveAll();
       render();

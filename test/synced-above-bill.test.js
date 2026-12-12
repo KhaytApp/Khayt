@@ -245,9 +245,12 @@ test('a question on a job voided since is cleared; a refused Keep says why', () 
   assert.equal(o.aboveBillAsk, undefined);
   assert.equal(o.paidAmount, 1150, 'nothing kept: paid after void is the reversal\'s to settle');
   const src = read('renderer/job-page.js');
-  assert.match(src, /const out = OP && OP\.answerAboveBill \? OP\.answerAboveBill\(j, 'keep', ctx\) : null;\s*\/\/[^\n]*\n\s*if \(out && out\.refused && typeof global\.toast === 'function'\) \{[\s\S]{0,900}else global\.toast\(t\(out\.refused === 'plan_recorded' \? 'pay\.plan_recorded' : out\.refused === 'base_above_bill' \? 'jp\.above_plan_base' : 'jp\.above_not_kept'\), 'error', 8000\);/);
-  // 'changed' (a stale question): the figure now, then that one job settled so the new question is asked.
-  assert.match(src, /if \(out\.refused === 'changed'\) \{\s*global\.toast\(t\('pay\.price_below_changed', \{ excess: money\(j, out\.above\) \}\), 'error', 15000\);\s*if \(OP && OP\.settleAboveBill\) OP\.settleAboveBill\(j, ctx\);\s*\}/);
+  assert.match(src, /const out = OP && OP\.answerAboveBill \? OP\.answerAboveBill\(j, 'keep', ctx\) : null;(?:\s*\/\/[^\n]*\n)+\s*if \(out && out\.refused === 'changed' && OP && OP\.settleAboveBill\) OP\.settleAboveBill\(j, ctx\);\s*if \(out && out\.refused && typeof global\.toast === 'function'\) \{[\s\S]{0,900}else global\.toast\(t\(out\.refused === 'plan_recorded' \? 'pay\.plan_recorded' : out\.refused === 'base_above_bill' \? 'jp\.above_plan_base' : 'jp\.above_not_kept'\), 'error', 8000\);/);
+  // 'changed' (a stale question): that one job settled so the new question is asked, OUTSIDE the toast check
+  // (#3285 review LOW: with no toast the settle never ran), then the figure now.
+  assert.match(src, /if \(out\.refused === 'changed'\) global\.toast\(t\('pay\.price_below_changed', \{ excess: money\(j, out\.above\) \}\), 'error', 15000\);/);
+  const toastBlock = src.slice(src.indexOf("if (out && out.refused && typeof global.toast === 'function') {"));
+  assert.doesNotMatch(toastBlock.slice(0, toastBlock.indexOf('global.saveAll')), /settleAboveBill/, 'the settle is not gated on a toast');
   for (const f of fs.readdirSync(path.join(root, 'renderer', 'locales')).filter((x) => x.endsWith('.js'))) {
     assert.match(read('renderer/locales/' + f), /"jp\.above_not_kept": "[^"]+"/, f);
   }
