@@ -1192,7 +1192,7 @@
   "calc.quote.client_save_new": "保存为新客户",
   "calc.quote.total": "项目总计",
   "calc.quote.discount": "折扣",
-  "calc.quote.save": "保存报价并发送至生产队列",
+  "calc.quote.save": "创建订单并发送至生产队列",
   "calc.quote.saved": "报价已保存——打开生产队列进行跟踪。",
   "calc.quote.confirm_order": "根据此构建创建编号订单并清空计算器？如果客户尚未确认，请改用“保存为报价”。",
   "calc.quote.from_catalog": "已从目录加载：{name}",
