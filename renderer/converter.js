@@ -15,6 +15,7 @@
  * touched by the engine, so a conversion is safe by construction.
  */
 (function (global) {
+  const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
   const hub = () => (typeof window !== 'undefined' && window.hubAPI) || null;
   const profiles = () => global.KhaytPrinterProfiles;
   // Bed Ready keeps headings plain (no leading emoji) to match its monoline chrome.
@@ -26,9 +27,11 @@
   /* Flavour set, then the shared line icons, then the emoji — the order every
    * other module uses now. This one asked Bed Ready or gave up. */
   const _emoI = (name, emoji, size) => {
-    if (_bdr && window.BedReadyIcons) return `<span class="br-ico">${window.BedReadyIcons.get(name, size || 15)}</span>`;
+    /* vouched: bedready/icons.js, a fixed SVG by name */
+    if (_bdr && window.BedReadyIcons) return html`<span class="br-ico">${rawHtml(window.BedReadyIcons.get(name, size || 15))}</span>`;
     const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.icon(name, size || 15) : '';
-    if (svg) return `<span class="pf-ico" aria-hidden="true">${svg}</span>`;
+    /* vouched: icons.js, a fixed SVG by name */
+    if (svg) return html`<span class="pf-ico" aria-hidden="true">${rawHtml(svg)}</span>`;
     return emoji ? emoji + ' ' : '';
   };
 
@@ -62,7 +65,7 @@
 
   function swatch(hex, size) {
     const s = size || 16;
-    return `<span class="cs-swatch" style="background:${safeCssColor(hex, '#888')};width:${s}px;height:${s}px;"></span>`;
+    return html`<span class="cs-swatch" style="background:${safeCssColor(hex, '#888')};width:${s}px;height:${s}px;"></span>`;
   }
   function fmtBed(b) { return b ? `${b.x}×${b.y} mm` : null; }
   function fmtVol(b) { return b ? `${b.x}×${b.y}×${b.z} mm` : null; }
@@ -95,30 +98,30 @@
   // What the project will hold, from the main process's plan (hub:prusa-plan): the tools to load,
   // where each source colour prints (a tool or a ColorMix blend), and the warnings — or why not.
   function prusaPlanHtml(plan) {
-    if (!plan) return `<div class="conv-fs-loading">${escapeHtml(t('conv.prusa_planning') || 'Working out the tools…')}</div>`;
+    if (!plan) return html`<div class="conv-fs-loading">${t('conv.prusa_planning') || 'Working out the tools…'}</div>`;
     if (!plan.ok) {
-      return `<p class="conv-note" role="alert">${_emoI('alert', '⚠', 12)}${escapeHtml((t('conv.prusa_cannot') || 'This file can’t become a PrusaSlicer project for {t}:').replace('{t}', plan.targetName || ''))} ${escapeHtml(plan.error || '')}</p>`;
+      return html`<p class="conv-note" role="alert">${_emoI('alert', '⚠', 12)}${(t('conv.prusa_cannot') || 'This file can’t become a PrusaSlicer project for {t}:').replace('{t}', plan.targetName || '')} ${plan.error || ''}</p>`;
     }
     const toolName = (k) => (t('conv.tool') || 'Tool') + ' ' + k;
     const tools = plan.colours.map((hex, i) => {
       const used = plan.toolsUsed.includes(i + 1);
-      return `<div class="conv-fs-head">${swatch(hex, 18)}<span>${escapeHtml(toolName(i + 1))} · ${used ? escapeHtml(`${hex} ${plan.types[i] || ''}`) : escapeHtml(t('conv.prusa_unused') || 'not used')}</span></div>`;
-    }).join('');
-    const blendText = (b) => b.components.map((c) => `${Math.round(c.ratio * 100)}% ${swatch(plan.colours[c.tool - 1], 12)} ${escapeHtml(toolName(c.tool))}`).join(' + ');
+      return html`<div class="conv-fs-head">${swatch(hex, 18)}<span>${toolName(i + 1)} · ${used ? `${hex} ${plan.types[i] || ''}` : t('conv.prusa_unused') || 'not used'}</span></div>`;
+    });
+    const blendText = (b) => b.components.map((c, k) => html`${k ? ' + ' : ''}${Math.round(c.ratio * 100)}% ${swatch(plan.colours[c.tool - 1], 12)} ${toolName(c.tool)}`);
     const rows = (plan.srcColours || []).map((hex, i) => {
       const to = plan.map[i];
       const dest = to < plan.tools
-        ? `${swatch(plan.colours[to], 14)} ${escapeHtml(toolName(to + 1))}`
-        : `${escapeHtml(t('conv.prusa_blend') || 'ColorMix blend')} ${swatch(plan.blends[to - plan.tools].hex, 14)}: ${blendText(plan.blends[to - plan.tools])}`;
-      return `<div class="conv-fs-mix">${swatch(hex, 16)} → ${dest}</div>`;
-    }).join('');
+        ? html`${swatch(plan.colours[to], 14)} ${toolName(to + 1)}`
+        : html`${t('conv.prusa_blend') || 'ColorMix blend'} ${swatch(plan.blends[to - plan.tools].hex, 14)}: ${blendText(plan.blends[to - plan.tools])}`;
+      return html`<div class="conv-fs-mix">${swatch(hex, 16)} → ${dest}</div>`;
+    });
     const mixed = plan.blends.length
-      ? `<div class="conv-fs-mix">${escapeHtml((t('conv.prusa_blends_n') || 'Colours mixed from the loaded tools: {n}').replace('{n}', plan.map.filter((m) => m >= plan.tools).length))}</div>` : '';
-    const warns = (plan.warnings || []).map((w) => `<div class="conv-fs-mix">${_emoI('alert', '⚠', 12)}${escapeHtml(w)}</div>`).join('');
-    return `<div class="conv-fs-plan">
-        <div class="conv-fs-sub">${escapeHtml(t('conv.prusa_tools') || 'Load these on the tools:')}</div>
+      ? html`<div class="conv-fs-mix">${(t('conv.prusa_blends_n') || 'Colours mixed from the loaded tools: {n}').replace('{n}', plan.map.filter((m) => m >= plan.tools).length)}</div>` : '';
+    const warns = (plan.warnings || []).map((w) => html`<div class="conv-fs-mix">${_emoI('alert', '⚠', 12)}${w}</div>`);
+    return html`<div class="conv-fs-plan">
+        <div class="conv-fs-sub">${t('conv.prusa_tools') || 'Load these on the tools:'}</div>
         <div class="conv-fs-heads">${tools}</div>
-        <div class="conv-fs-sub">${escapeHtml(t('conv.prusa_colours') || 'Where each colour prints:')}</div>
+        <div class="conv-fs-sub">${t('conv.prusa_colours') || 'Where each colour prints:'}</div>
         <div class="conv-fs-mixes">${rows}${mixed}${warns}</div>
       </div>`;
   }
@@ -153,7 +156,7 @@
   }
   function presetOptions(sourceFlavour) {
     return convPresets().filter((p) => compatibleWith(sourceFlavour, getProfileById(p.targetId)))
-      .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+      .map((p) => html`<option value="${p.id}">${p.name}</option>`);
   }
   function firstCompatibleId(sourceFlavour) {
     const P = profiles();
@@ -165,32 +168,32 @@
   function targetOptions(selectedId, sourceFlavour) {
     const P = profiles();
     if (!P) return '';
-    const opt = (p) => `<option value="${escapeHtml(p.id)}"${p.id === selectedId ? ' selected' : ''}>${escapeHtml(p.name)}${p.system ? ' · ' + escapeHtml(p.system) : ''}</option>`;
-    let html = '';
+    const opt = (p) => html`<option value="${p.id}"${p.id === selectedId ? ' selected' : ''}>${p.name}${p.system ? ' · ' + p.system : ''}</option>`;
+    const out = [];
     const custom = customPrinters().filter((p) => compatibleWith(sourceFlavour, p));
-    if (custom.length) html += `<optgroup label="${escapeHtml(t('conv.my_printers') || 'My printers')}">${custom.map(opt).join('')}</optgroup>`;
+    if (custom.length) out.push(html`<optgroup label="${t('conv.my_printers') || 'My printers'}">${custom.map(opt)}</optgroup>`);
     const byVendor = {};
     for (const p of P.listProfiles()) { if (compatibleWith(sourceFlavour, p)) (byVendor[p.vendor] = byVendor[p.vendor] || []).push(p); }
-    html += Object.keys(byVendor).map((vendor) =>
-      `<optgroup label="${escapeHtml(vendor)}">${byVendor[vendor].map(opt).join('')}</optgroup>`).join('');
+    out.push(Object.keys(byVendor).map((vendor) =>
+      html`<optgroup label="${vendor}">${byVendor[vendor].map(opt)}</optgroup>`));
     // Full installed-slicer catalogue (thousands of printers, grouped by vendor). Selecting one builds a
     // native config from that printer's own profile. Shown only once the catalogue has loaded.
     if (Array.isArray(_orcaPrinters) && _orcaPrinters.length) {
       const byV = {};
       for (const p of _orcaPrinters) (byV[p.vendor] = byV[p.vendor] || []).push(p);
-      const catOpt = (p) => `<option value="${escapeHtml(orcaIdFor(p.name))}"${orcaIdFor(p.name) === selectedId ? ' selected' : ''}>${escapeHtml(p.name)}</option>`;
-      html += `<optgroup label="${escapeHtml(t('conv.slicer_catalogue') || '— Installed-slicer printers —')}"></optgroup>`;
-      html += Object.keys(byV).sort().map((vendor) =>
-        `<optgroup label="${escapeHtml(vendor)}">${byV[vendor].map(catOpt).join('')}</optgroup>`).join('');
+      const catOpt = (p) => html`<option value="${orcaIdFor(p.name)}"${orcaIdFor(p.name) === selectedId ? ' selected' : ''}>${p.name}</option>`;
+      out.push(html`<optgroup label="${t('conv.slicer_catalogue') || '— Installed-slicer printers —'}"></optgroup>`);
+      out.push(Object.keys(byV).sort().map((vendor) =>
+        html`<optgroup label="${vendor}">${byV[vendor].map(catOpt)}</optgroup>`));
     }
     const g = P.GENERIC;
-    html += `<optgroup label="${escapeHtml(t('conv.other') || 'Other')}"><option value="${escapeHtml(g.id)}"${g.id === selectedId ? ' selected' : ''}>${escapeHtml(t('conv.normalize_opt') || 'Generic 3MF (strip vendor lock)')}</option></optgroup>`;
+    out.push(html`<optgroup label="${t('conv.other') || 'Other'}"><option value="${g.id}"${g.id === selectedId ? ' selected' : ''}>${t('conv.normalize_opt') || 'Generic 3MF (strip vendor lock)'}</option></optgroup>`);
     // Printers from other ecosystems: still selectable, but produced as a Generic 3MF you open
     // in that printer's slicer. Vendor-prefixed so a bare model name isn't ambiguous.
-    const optCross = (p) => { const nm = (p.vendor && !String(p.name || '').startsWith(p.vendor)) ? p.vendor + ' · ' + p.name : p.name; return `<option value="${escapeHtml(p.id)}"${p.id === selectedId ? ' selected' : ''}>${escapeHtml(nm)}</option>`; };
+    const optCross = (p) => { const nm = (p.vendor && !String(p.name || '').startsWith(p.vendor)) ? p.vendor + ' · ' + p.name : p.name; return html`<option value="${p.id}"${p.id === selectedId ? ' selected' : ''}>${nm}</option>`; };
     const cross = [...customPrinters(), ...P.listProfiles()].filter((p) => isCrossEcosystem(sourceFlavour, p.id));
-    if (cross.length) html += `<optgroup label="${escapeHtml(t('conv.other_eco') || 'Other ecosystems · saved as Generic 3MF')}">${cross.map(optCross).join('')}</optgroup>`;
-    return html;
+    if (cross.length) out.push(html`<optgroup label="${t('conv.other_eco') || 'Other ecosystems · saved as Generic 3MF'}">${cross.map(optCross)}</optgroup>`);
+    return out;
   }
 
   // Nearest filament you actually have in stock for a target colour (helps you know which
@@ -204,7 +207,7 @@
     const n = nearestStock(hex);
     if (!n) return '';
     const label = ((n.material || '') + (n.colourVariant ? ' · ' + n.colourVariant : '')).trim() || (t('conv.near_generic') || 'in stock');
-    return `<span class="conv-near" title="${escapeHtml(t('conv.near_stock') || 'Nearest filament you have in stock')}">≈ ${escapeHtml(label)} <span class="conv-de">ΔE ${Math.round(n.deltaE)}</span></span>`;
+    return html`<span class="conv-near" title="${t('conv.near_stock') || 'Nearest filament you have in stock'}">≈ ${label} <span class="conv-de">ΔE ${Math.round(n.deltaE)}</span></span>`;
   }
 
   // Full Spectrum applies only to a target that supports colour mixing in hardware (Snapmaker U1) when
@@ -223,34 +226,34 @@
   function fsRecipeText(mix, heads) {
     const nameOf = (id) => {
       const hd = heads[id - 1];
-      if (!hd) return `<span class="conv-fs-head-ref">#${id}</span>`;
-      return `${swatch(hd.hex, 12)}<span class="conv-fs-head-ref">${escapeHtml(hd.hex)} <span class="conv-fs-head-slot">(${(t('conv.fs_head') || 'head {n}').replace('{n}', id)})</span></span>`;
+      if (!hd) return html`<span class="conv-fs-head-ref">#${id}</span>`;
+      return html`${swatch(hd.hex, 12)}<span class="conv-fs-head-ref">${hd.hex} <span class="conv-fs-head-slot">(${(t('conv.fs_head') || 'head {n}').replace('{n}', id)})</span></span>`;
     };
     if (!mix.weights || mix.weights.length <= 1) return nameOf(mix.ids ? mix.ids[0] : 1);
-    return mix.ids.map((id, i) => `${mix.weights[i]}% ${nameOf(id)}`).join(' + ');
+    return mix.ids.map((id, i) => html`${i ? ' + ' : ''}${mix.weights[i]}% ${nameOf(id)}`);
   }
 
   // Remap table: one row per source colour → a target-slot number select (identity default).
   function remapTableHtml(filaments, maxColors) {
-    if (!filaments || !filaments.length) return `<p class="conv-note">${escapeHtml(t('conv.no_colours') || 'No colours detected — geometry and settings are retargeted as-is.')}</p>`;
+    if (!filaments || !filaments.length) return html`<p class="conv-note">${t('conv.no_colours') || 'No colours detected — geometry and settings are retargeted as-is.'}</p>`;
     const slots = Math.max(maxColors || filaments.length, filaments.length);
-    const rows = filaments.map((f, i) => `
+    const rows = filaments.map((f, i) => html`
       <div class="conv-remap-row">
-        ${swatch(f.color, 20)} <span class="conv-hex">${escapeHtml(String(f.color).toUpperCase())}</span>
-        ${f.grams != null ? `<span class="conv-grams">${escapeHtml(String(f.grams))} g</span>` : ''}
+        ${swatch(f.color, 20)} <span class="conv-hex">${String(f.color).toUpperCase()}</span>
+        ${f.grams != null ? html`<span class="conv-grams">${String(f.grams)} g</span>` : ''}
         <span class="conv-arrow">→</span>
         <select class="conv-slot" data-i="${i}">
-          ${Array.from({ length: slots }, (_, s) => `<option value="${s}"${s === i ? ' selected' : ''}>${t('conv.slot') || 'Slot'} ${s + 1}</option>`).join('')}
+          ${Array.from({ length: slots }, (_, s) => html`<option value="${s}"${s === i ? ' selected' : ''}>${t('conv.slot') || 'Slot'} ${s + 1}</option>`)}
         </select>
         ${stockHintHtml(f.color)}
-      </div>`).join('');
-    return `<div class="conv-remap"><div class="conv-remap-head">${escapeHtml(t('conv.remap_hint') || 'Map each source colour to a slot on the target printer:')}</div>${rows}</div>`;
+      </div>`);
+    return html`<div class="conv-remap"><div class="conv-remap-head">${t('conv.remap_hint') || 'Map each source colour to a slot on the target printer:'}</div>${rows}</div>`;
   }
 
   // Rich source summary from an analyze() result.
   function metaCardHtml(src, a) {
     const m = a.meta || {};
-    const chip = (label, val) => val ? `<div class="conv-stat"><span class="cs-k">${escapeHtml(label)}</span><span class="cs-v">${escapeHtml(String(val))}</span></div>` : '';
+    const chip = (label, val) => val ? html`<div class="conv-stat"><span class="cs-k">${label}</span><span class="cs-v">${String(val)}</span></div>` : '';
     const stats = [
       chip(t('conv.src_printer') || 'Printer', m.printerModel),
       chip(t('conv.src_size') || 'Model size', fmtVol(a.bounds)),
@@ -258,21 +261,21 @@
       chip(t('conv.src_time') || 'Print time', fmtTime(m.printMinutes)),
       chip(t('conv.src_nozzle') || 'Nozzle', m.nozzle ? m.nozzle + ' mm' : null),
       chip(t('conv.src_layer') || 'Layer', m.layerHeight ? m.layerHeight + ' mm' : null),
-    ].join('');
+    ];
     const cols = (a.filaments || []).length
-      ? `<div class="conv-src-cols">${a.filaments.map((f) => swatch(f.color, 18)).join('')}<span class="conv-src-coln">${a.filaments.length} ${escapeHtml(t('conv.colours') || 'colours')}</span></div>`
+      ? html`<div class="conv-src-cols">${a.filaments.map((f) => swatch(f.color, 18))}<span class="conv-src-coln">${a.filaments.length} ${t('conv.colours') || 'colours'}</span></div>`
       : '';
     // filament_colour is file-wide, so the strip above is every colour in the PROJECT. On a
     // multi-plate file the plates are often different designs using different subsets — one
     // may need two spools where the file declares six. Show that rather than let the maker
     // load four colours a plate never touches.
     const platesCols = platePaletteSummaryHtml(a);
-    return `
+    return html`
       <div class="conv-src">
-        <div class="conv-src-name">${_emoI('cube', '📦')}${escapeHtml(src.name || 'model.3mf')}</div>
-        <div class="conv-src-meta">${escapeHtml((t('conv.detected') || 'Detected') + ': ' + a.flavour)}</div>
+        <div class="conv-src-name">${_emoI('cube', '📦')}${src.name || 'model.3mf'}</div>
+        <div class="conv-src-meta">${(t('conv.detected') || 'Detected') + ': ' + a.flavour}</div>
         ${platesCols}
-        ${stats ? `<div class="conv-stats">${stats}</div>` : ''}
+        ${stats.some(Boolean) ? html`<div class="conv-stats">${stats}</div>` : ''}
         ${cols}
       </div>`;
   }
@@ -304,15 +307,12 @@
     if (pp.length < 2) return '';
     const key = (p) => p.colors.join(',');
     if (new Set(pp.map(key)).size < 2) return '';   // all the same; the file-wide strip says it
-    const rows = pp.map((p) => `<div class="conv-plate-row"><span class="conv-plate-n">${escapeHtml(p.name || (tf('conv.plate', 'Plate') + ' ' + (p.index + 1)))}</span>`
-      + p.colors.map((c) => swatch(c, 13)).join('')
-      + `<span class="conv-plate-c">${p.colors.length}</span></div>`).join('');
+    const rows = pp.map((p) => html`<div class="conv-plate-row"><span class="conv-plate-n">${p.name || (tf('conv.plate', 'Plate') + ' ' + (p.index + 1))}</span>${p.colors.map((c) => swatch(c, 13))}<span class="conv-plate-c">${p.colors.length}</span></div>`);
     const sampled = pp.some((p) => p.sampled)
-      ? `<div class="conv-plate-note">${escapeHtml(tf('conv.plate_sampled',
-          'Read from a thinned mesh — a colour covering very few faces may be missed.'))}</div>`
+      ? html`<div class="conv-plate-note">${tf('conv.plate_sampled',
+          'Read from a thinned mesh — a colour covering very few faces may be missed.')}</div>`
       : '';
-    return `<details class="conv-plates"><summary>${escapeHtml(
-      tf('conv.plate_colours', '{n} plates, each using its own colours'.replace('{n}', pp.length), { n: pp.length }))}</summary>${rows}${sampled}</details>`;
+    return html`<details class="conv-plates"><summary>${tf('conv.plate_colours', '{n} plates, each using its own colours'.replace('{n}', pp.length), { n: pp.length })}</summary>${rows}${sampled}</details>`;
   }
 
   function changesHtml(a, targetId) {
@@ -320,21 +320,21 @@
     const target = getProfileById(targetId) || (P && P.GENERIC);
     if (!target) return '';
     const isGeneric = P && targetId === P.GENERIC.id;
-    if (isGeneric) return `<div class="conv-changes"><div class="conv-changes-h">${escapeHtml(t('conv.changes') || 'What changes')}</div><p class="conv-note">${escapeHtml(t('conv.normalize_note') || 'Vendor-locked slicer settings are stripped; geometry and colours are kept. Opens cleanly in any slicer.')}</p></div>`;
+    if (isGeneric) return html`<div class="conv-changes"><div class="conv-changes-h">${t('conv.changes') || 'What changes'}</div><p class="conv-note">${t('conv.normalize_note') || 'Vendor-locked slicer settings are stripped; geometry and colours are kept. Opens cleanly in any slicer.'}</p></div>`;
     if (isCrossEcosystem(a.flavour, targetId)) {
       const note = (t('conv.cross_note') || 'Different ecosystem — we save a clean Generic 3MF (geometry + colours kept). Open it in {t}’s slicer and pick {t}.').replace(/\{t\}/g, target.name || '');
-      return `<div class="conv-changes"><div class="conv-changes-h">${escapeHtml(t('conv.changes') || 'What changes')}</div><p class="conv-note">${escapeHtml(note)}</p></div>`;
+      return html`<div class="conv-changes"><div class="conv-changes-h">${t('conv.changes') || 'What changes'}</div><p class="conv-note">${note}</p></div>`;
     }
     const m = a.meta || {};
-    const row = (k, from, to, badge) => `<div class="conv-chg-row"><span class="conv-chg-k">${escapeHtml(k)}</span><span class="conv-chg-from">${escapeHtml(from || '—')}</span><span class="conv-arrow">→</span><span class="conv-chg-to">${escapeHtml(to || '—')}</span>${badge || ''}</div>`;
+    const row = (k, from, to, badge) => html`<div class="conv-chg-row"><span class="conv-chg-k">${k}</span><span class="conv-chg-from">${from || '—'}</span><span class="conv-arrow">→</span><span class="conv-chg-to">${to || '—'}</span>${badge || ''}</div>`;
     // Bed-fit badge from the model footprint vs the target bed.
     let bedBadge = '';
     if (a.bounds && target.bed) {
       const b = target.bed, bb = a.bounds;
       const noFit = bb.x > b.x + 1 || bb.y > b.y + 1 || (b.z && bb.z > b.z + 1);
       bedBadge = noFit
-        ? `<span class="conv-fit no">${_emoI('alert', '⚠', 12)}${escapeHtml(t('conv.fit_no') || 'May not fit')}</span>`
-        : `<span class="conv-fit ok">✓ ${escapeHtml(t('conv.fit_ok') || 'Fits')}</span>`;
+        ? html`<span class="conv-fit no">${_emoI('alert', '⚠', 12)}${t('conv.fit_no') || 'May not fit'}</span>`
+        : html`<span class="conv-fit ok">✓ ${t('conv.fit_ok') || 'Fits'}</span>`;
     }
     const used = (a.filaments || []).length;
     let colBadge = '';
@@ -345,14 +345,13 @@
       const pp = Array.isArray(a.platePalettes) ? a.platePalettes.filter((p) => p.colors.length) : [];
       const overPlates = pp.filter((p) => p.colors.length > target.maxColors);
       if (pp.length > 1 && !overPlates.length) {
-        colBadge = `<span class="conv-fit ok">✓ ${escapeHtml(tf('conv.per_plate_fits', 'every plate fits {n}'.replace('{n}', target.maxColors), { n: target.maxColors }))}</span>`;
+        colBadge = html`<span class="conv-fit ok">✓ ${tf('conv.per_plate_fits', 'every plate fits {n}'.replace('{n}', target.maxColors), { n: target.maxColors })}</span>`;
       } else if (pp.length > 1) {
         // Some fit, some do not. "2 over" is true of the FILE and unhelpful when 17 of 18
         // plates print as they are — it is the plate count that tells the maker what to do.
-        colBadge = `<span class="conv-fit no">${_emoI('alert', '⚠', 12)}${escapeHtml(
-          tf('conv.plates_over', '{k} of {n} plates over'.replace('{k}', overPlates.length).replace('{n}', pp.length), { k: overPlates.length, n: pp.length }))}</span>`;
+        colBadge = html`<span class="conv-fit no">${_emoI('alert', '⚠', 12)}${tf('conv.plates_over', '{k} of {n} plates over'.replace('{k}', overPlates.length).replace('{n}', pp.length), { k: overPlates.length, n: pp.length })}</span>`;
       } else {
-        colBadge = `<span class="conv-fit no">${_emoI('alert', '⚠', 12)}${escapeHtml(tf('conv.over_slots', '{n} over'.replace('{n}', used - target.maxColors), { n: used - target.maxColors }))}</span>`;
+        colBadge = html`<span class="conv-fit no">${_emoI('alert', '⚠', 12)}${tf('conv.over_slots', '{n} over'.replace('{n}', used - target.maxColors), { n: used - target.maxColors })}</span>`;
       }
     }
     const rows = [
@@ -360,10 +359,10 @@
       row(t('conv.chg_bed') || 'Bed', fmtBed(m.bed), fmtBed(target.bed), bedBadge),
       row(t('conv.chg_nozzle') || 'Nozzle', m.nozzle ? m.nozzle + ' mm' : null, target.nozzle ? target.nozzle + ' mm' : null),
       row(t('conv.chg_colours') || 'Colours', used ? String(used) : null, (t('conv.chg_slots') || '{n} slots').replace('{n}', target.maxColors || '—'), colBadge),
-    ].join('');
+    ];
     const prusaNote = isPrusaProject(a.flavour, target)
-      ? `<p class="conv-note">${escapeHtml((t('conv.prusa_note') || 'Saved as a PrusaSlicer project for {t}: every colour goes to the tool shown below, and PrusaSlicer fills in the {t} profile. Open it with File → Open, as a project — imported as geometry, the tool colours are dropped.').replace(/\{t\}/g, target.name || ''))}</p>` : '';
-    return `<div class="conv-changes"><div class="conv-changes-h">${escapeHtml(t('conv.changes') || 'What changes')}</div>${rows}${prusaNote}</div>`;
+      ? html`<p class="conv-note">${(t('conv.prusa_note') || 'Saved as a PrusaSlicer project for {t}: every colour goes to the tool shown below, and PrusaSlicer fills in the {t} profile. Open it with File → Open, as a project — imported as geometry, the tool colours are dropped.').replace(/\{t\}/g, target.name || '')}</p>` : '';
+    return html`<div class="conv-changes"><div class="conv-changes-h">${t('conv.changes') || 'What changes'}</div>${rows}${prusaNote}</div>`;
   }
 
   // Under a mounted 3D preview: a plate picker (multi-plate files) and a live colour strip
@@ -375,20 +374,20 @@
     if (Array.isArray(mesh.plates) && mesh.plates.length > 1) {
       // Default to the first plate (like a slicer) — "All plates" lays every plate's objects out
       // at their real bed positions, which looks tiny and scattered.
-      const opts = mesh.plates.map((p, i) => `<option value="${i}"${i === 0 ? ' selected' : ''}>${escapeHtml(p.name || ('Plate ' + (i + 1)))}</option>`)
-        .concat(`<option value="-1">${escapeHtml(t('conv.all_plates') || 'All plates')}</option>`).join('');
-      rows.push(`<label class="conv-pv-plate"><span>${escapeHtml(t('conv.plate') || 'Plate')}</span><select class="conv-pv-plate-sel">${opts}</select></label>`);
+      const opts = mesh.plates.map((p, i) => html`<option value="${i}"${i === 0 ? ' selected' : ''}>${p.name || ('Plate ' + (i + 1))}</option>`)
+        .concat(html`<option value="-1">${t('conv.all_plates') || 'All plates'}</option>`);
+      rows.push(html`<label class="conv-pv-plate"><span>${t('conv.plate') || 'Plate'}</span><select class="conv-pv-plate-sel">${opts}</select></label>`);
     }
     // Live colour swatches (only meaningful when the model carries per-facet paint + a palette).
     const pal = ctl.hasLiveColor && ctl.hasLiveColor() ? ctl.palette() : null;
     if (pal && pal.length) {
-      const sw = pal.map((hex, i) => `<input type="color" class="conv-pv-col" data-i="${i}" value="${safeCssColor(hex, '#cccccc')}" title="${escapeHtml((t('conv.filament') || 'Filament') + ' ' + (i + 1))}">`).join('');
-      rows.push(`<div class="conv-pv-cols"><span class="conv-pv-cols-h">${escapeHtml(t('conv.colours') || 'colours')}</span>${sw}</div>`);
+      const sw = pal.map((hex, i) => html`<input type="color" class="conv-pv-col" data-i="${i}" value="${safeCssColor(hex, '#cccccc')}" title="${(t('conv.filament') || 'Filament') + ' ' + (i + 1)}">`);
+      rows.push(html`<div class="conv-pv-cols"><span class="conv-pv-cols-h">${t('conv.colours') || 'colours'}</span>${sw}</div>`);
     }
     if (!rows.length) return;
     const box = document.createElement('div');
     box.className = 'conv-preview-extras';
-    box.innerHTML = rows.join('');
+    box.innerHTML = html`${rows}`;
     panel.appendChild(box);
     const sel = box.querySelector('.conv-pv-plate-sel');
     if (sel) {
@@ -420,11 +419,8 @@
       if (!panel.querySelector('.conv-preview-ctrls')) {
         const bar = document.createElement('div');
         bar.className = 'conv-preview-ctrls';
-        const b = (act, lbl, cls) => `<button type="button" class="btn ghost small${cls || ''}" data-pv="${act}">${escapeHtml(lbl)}</button>`;
-        bar.innerHTML = b('iso', t('view3d.iso') || 'Iso') + b('front', t('view3d.front') || 'Front') + b('top', t('view3d.top') || 'Top') + b('side', t('view3d.side') || 'Side')
-          // Wireframe only exists on the software mesh path; the GPU (depth-buffered) viewer doesn't offer
-          // it, so hide the button there instead of showing a dead control.
-          + `<span class="conv-preview-sp"></span>` + (ctl._webgl ? '' : b('wire', '▦', ' pv-icon')) + b('spin', '↻', ' pv-icon') + b('reset', '⤾', ' pv-icon') + b('expand', '⤢', ' pv-icon');
+        const b = (act, lbl, cls) => html`<button type="button" class="btn ghost small${cls || ''}" data-pv="${act}">${lbl}</button>`;
+        bar.innerHTML = html`${b('iso', t('view3d.iso') || 'Iso')}${b('front', t('view3d.front') || 'Front')}${b('top', t('view3d.top') || 'Top')}${b('side', t('view3d.side') || 'Side')}${html`<span class="conv-preview-sp"></span>`}${ctl._webgl ? '' : b('wire', '▦', ' pv-icon')}${b('spin', '↻', ' pv-icon')}${b('reset', '⤾', ' pv-icon')}${b('expand', '⤢', ' pv-icon')}`;
         panel.appendChild(bar);
         bar.querySelectorAll('[data-pv]').forEach((btn) => btn.addEventListener('click', () => {
           const a = btn.dataset.pv;
@@ -458,13 +454,13 @@
   function previewConfirm({ path, name, title, confirmLabel, note, onConfirm }) {
     const h = hub();
     const canPreview = typeof mountMeshViewer === 'function' && h && !!h.convertMesh;
-    const body = `
-      <div class="conv-src"><div class="conv-src-name">${_emoI('cube', '📦')}${escapeHtml(name || 'model')}</div>${note ? `<div class="conv-src-meta">${escapeHtml(note)}</div>` : ''}</div>
-      ${canPreview ? `
+    const body = html`
+      <div class="conv-src"><div class="conv-src-name">${_emoI('cube', '📦')}${name || 'model'}</div>${note ? html`<div class="conv-src-meta">${note}</div>` : ''}</div>
+      ${canPreview ? html`
       <div id="pcPreview" class="conv-preview">
         <canvas id="pcPreviewCanvas" width="320" height="320" class="conv-preview-canvas" aria-label="3D preview"></canvas>
-        <div class="conv-preview-hint">${escapeHtml(t('conv.preview_loading') || 'Loading 3D preview…')}</div>
-      </div>` : `<p class="conv-note">${escapeHtml(t('conv.preview_none') || 'Preview unavailable — you can still convert.')}</p>`}`;
+        <div class="conv-preview-hint">${t('conv.preview_loading') || 'Loading 3D preview…'}</div>
+      </div>` : html`<p class="conv-note">${t('conv.preview_none') || 'Preview unavailable — you can still convert.'}</p>`}`;
     openFormModal({
       title, bodyHtml: body, saveLabel: confirmLabel,
       onMount(modal) {
@@ -501,32 +497,32 @@
   function platePickerHtml(plates) {
     const cards = plates.map((p) => {
       const thumb = p.thumbnail && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(p.thumbnail)
-        ? `<img class="conv-pp-thumb" alt="" src="${p.thumbnail}">`
-        : `<div class="conv-pp-thumb conv-pp-nothumb">${_emoI('cube', '📦', 22)}</div>`;
-      const cols = (p.colors || []).map((c) => swatch(c, 12)).join('');
-      const approx = p.colorsApprox && cols
-        ? `<span class="conv-pp-approx" title="${escapeHtml(tf('conv.plate_colours_approx', 'Read from object settings — painted colours may be missing.'))}">≈</span>` : '';
+        ? html`<img class="conv-pp-thumb" alt="" src="${p.thumbnail}">`
+        : html`<div class="conv-pp-thumb conv-pp-nothumb">${_emoI('cube', '📦', 22)}</div>`;
+      const cols = (p.colors || []).map((c) => swatch(c, 12));
+      const approx = p.colorsApprox && cols.length
+        ? html`<span class="conv-pp-approx" title="${tf('conv.plate_colours_approx', 'Read from object settings — painted colours may be missing.')}">≈</span>` : '';
       const why = p.problem
-        ? `<div class="conv-pp-why">${escapeHtml(p.problem.code === 'shared-object'
+        ? html`<div class="conv-pp-why">${p.problem.code === 'shared-object'
           ? tf('conv.plate_shared', 'This plate shares an object with another plate, so it can’t be split out on its own.')
-          : tf('conv.plate_cannot', 'This plate can’t be split out on its own.'))}</div>` : '';
+          : tf('conv.plate_cannot', 'This plate can’t be split out on its own.')}</div>` : '';
       const dis = p.splittable ? '' : ' disabled';
-      return `<div class="conv-pp-card" data-plate="${p.index}">
+      return html`<div class="conv-pp-card" data-plate="${p.index}">
         ${thumb}
         <div class="conv-pp-body">
-          <div class="conv-pp-name">${escapeHtml(plateLabel(p))}</div>
-          <div class="conv-pp-meta">${escapeHtml(tf('conv.plate_objects', 'Objects: {n}'.replace('{n}', p.objectCount), { n: p.objectCount }))}<span class="conv-pp-cols">${cols}${approx}</span></div>
+          <div class="conv-pp-name">${plateLabel(p)}</div>
+          <div class="conv-pp-meta">${tf('conv.plate_objects', 'Objects: {n}'.replace('{n}', p.objectCount), { n: p.objectCount })}<span class="conv-pp-cols">${cols}${approx}</span></div>
           ${why}
           <div class="conv-pp-act">
-            <button type="button" class="btn small" data-pp="convert" data-plate="${p.index}"${dis}>${escapeHtml(tf('conv.plate_convert', 'Convert this plate'))}</button>
-            <button type="button" class="btn small ghost" data-pp="save" data-plate="${p.index}"${dis}>${escapeHtml(tf('conv.plate_save', 'Save this plate as a 3MF'))}</button>
+            <button type="button" class="btn small" data-pp="convert" data-plate="${p.index}"${dis}>${tf('conv.plate_convert', 'Convert this plate')}</button>
+            <button type="button" class="btn small ghost" data-pp="save" data-plate="${p.index}"${dis}>${tf('conv.plate_save', 'Save this plate as a 3MF')}</button>
           </div>
         </div>
       </div>`;
-    }).join('');
-    return `<div class="conv-pp">
-      <div class="conv-pp-head">${escapeHtml(tf('conv.plates_title', '{n} plates — convert or save one on its own'.replace('{n}', plates.length), { n: plates.length }))}</div>
-      <p class="conv-pp-hint">${escapeHtml(tf('conv.plates_hint', 'Each plate becomes a 3MF of its own, with just its objects and the project’s colours.'))}</p>
+    });
+    return html`<div class="conv-pp">
+      <div class="conv-pp-head">${tf('conv.plates_title', '{n} plates — convert or save one on its own'.replace('{n}', plates.length), { n: plates.length })}</div>
+      <p class="conv-pp-hint">${tf('conv.plates_hint', 'Each plate becomes a 3MF of its own, with just its objects and the project’s colours.')}</p>
       <div class="conv-pp-grid">${cards}</div>
     </div>`;
   }
@@ -573,7 +569,7 @@
   function openPlatePicker(src, plates, note) {
     openFormModal({
       title: `${_titleIco}${tf('conv.plate_pick_title', 'Pick a plate')}`,
-      bodyHtml: `<div class="conv-src"><div class="conv-src-name">${_emoI('cube', '📦')}${escapeHtml(src.name || 'model.3mf')}</div>${note ? `<div class="conv-pp-note">${escapeHtml(note)}</div>` : ''}</div>${platePickerHtml(plates)}`,
+      bodyHtml: html`<div class="conv-src"><div class="conv-src-name">${_emoI('cube', '📦')}${src.name || 'model.3mf'}</div>${note ? html`<div class="conv-pp-note">${note}</div>` : ''}</div>${platePickerHtml(plates)}`,
       noSave: true,
       onMount(modal) {
         const leave = () => { const c = modal.querySelector('[data-act="cancel"]'); if (c) c.click(); };
@@ -610,25 +606,25 @@
     function currentMax(id) { const p = getProfileById(id); return p ? p.maxColors : filaments.length; }
 
     const crossNote = (a.flavour && a.flavour !== 'generic')
-      ? `<p class="conv-tip">${escapeHtml((t('conv.family_note') || 'Same-ecosystem printers keep their slicer settings. Printers from other ecosystems are listed too — pick one and it’s saved as a Generic 3MF you open in that printer’s slicer.').replace('{f}', a.flavour))}</p>`
+      ? html`<p class="conv-tip">${(t('conv.family_note') || 'Same-ecosystem printers keep their slicer settings. Printers from other ecosystems are listed too — pick one and it’s saved as a Generic 3MF you open in that printer’s slicer.').replace('{f}', a.flavour)}</p>`
       : '';
 
     const canPreview = typeof mountMeshViewer === 'function' && !!h.convertMesh;
-    const body = `
+    const body = html`
       ${metaCardHtml(src, a)}
       <div id="convPlatesWrap"></div>
-      ${canPreview ? `
+      ${canPreview ? html`
       <div id="convPreview" class="conv-preview">
         <canvas id="convPreviewCanvas" width="300" height="300" class="conv-preview-canvas" aria-label="3D preview"></canvas>
-        <div class="conv-preview-hint">${escapeHtml(t('conv.preview_loading') || 'Loading 3D preview…')}</div>
+        <div class="conv-preview-hint">${t('conv.preview_loading') || 'Loading 3D preview…'}</div>
       </div>` : ''}
-      <label class="conv-label">${escapeHtml(t('conv.target') || 'Target printer')}</label>
+      <label class="conv-label">${t('conv.target') || 'Target printer'}</label>
       <select id="convTarget" class="conv-target">${targetOptions(targetId, a.flavour)}</select>
       ${crossNote}
       <div class="conv-presets">
-        <select id="convPresetApply" class="conv-target"><option value="">${escapeHtml(t('conv.preset_apply') || 'Apply a preset…')}</option>${presetOptions(a.flavour)}</select>
-        <input id="convPresetName" class="conv-preset-name" type="text" maxlength="40" placeholder="${escapeHtml(t('conv.preset_name') || 'Preset name')}">
-        <button type="button" class="btn small ghost" id="convPresetSave">★ ${escapeHtml(t('conv.preset_save') || 'Save')}</button>
+        <select id="convPresetApply" class="conv-target"><option value="">${t('conv.preset_apply') || 'Apply a preset…'}</option>${presetOptions(a.flavour)}</select>
+        <input id="convPresetName" class="conv-preset-name" type="text" maxlength="40" placeholder="${t('conv.preset_name') || 'Preset name'}">
+        <button type="button" class="btn small ghost" id="convPresetSave">★ ${t('conv.preset_save') || 'Save'}</button>
       </div>
       <div id="convChanges">${changesHtml(a, targetId)}</div>
       <div id="convBandWrap"></div>
@@ -639,9 +635,9 @@
       <div id="convVlhWrap"></div>
       <div id="convSplitWrap"></div>
       <div class="conv-dest">
-        <div class="conv-dest-q">${escapeHtml(t('conv.dest_q') || 'Where should the converted file go?')}</div>
-        <label class="conv-dest-opt"><input type="radio" name="convDest" value="library" checked> ${escapeHtml(src.recordId ? (t('conv.dest_this') || 'Keep it with this print file') : (t('conv.dest_new') || 'Add it to my Print-File library'))}</label>
-        <label class="conv-dest-opt"><input type="radio" name="convDest" value="folder"> ${escapeHtml(t('conv.dest_folder') || 'Save to a folder…')}</label>
+        <div class="conv-dest-q">${t('conv.dest_q') || 'Where should the converted file go?'}</div>
+        <label class="conv-dest-opt"><input type="radio" name="convDest" value="library" checked> ${src.recordId ? (t('conv.dest_this') || 'Keep it with this print file') : (t('conv.dest_new') || 'Add it to my Print-File library')}</label>
+        <label class="conv-dest-opt"><input type="radio" name="convDest" value="folder"> ${t('conv.dest_folder') || 'Save to a folder…'}</label>
       </div>`;
 
     openFormModal({
@@ -653,7 +649,7 @@
         platesP.then((plates) => {
           const box = plates && modal.isConnected ? modal.querySelector('#convPlatesWrap') : null;
           if (!box) return;
-          box.innerHTML = platePickerHtml(plates);
+          box.innerHTML = html`${platePickerHtml(plates)}`;
           wirePlatePicker(box, src, plates, () => { const c = modal.querySelector('[data-act="cancel"]'); if (c) c.click(); });
           platesList = plates;
           paintSplit();
@@ -696,7 +692,7 @@
           // picker. Gate to the built-in U1 so we never show U1 filament names for a different printer.
           const isOrca = p && p.id === 'snapmaker-u1' && !isCrossEcosystem(a.flavour, targetId);
           if (!isOrca) { filWrap.innerHTML = ''; return; }
-          if (orcaFilaments == null) { ensureOrcaFilaments(); filWrap.innerHTML = `<div class="conv-fs-loading">${escapeHtml(t('conv.fil_loading') || 'Reading your slicer’s filament list…')}</div>`; return; }
+          if (orcaFilaments == null) { ensureOrcaFilaments(); filWrap.innerHTML = html`<div class="conv-fs-loading">${t('conv.fil_loading') || 'Reading your slicer’s filament list…'}</div>`; return; }
           // Slots = the physical heads (FS) or the mapped colours, capped at the target's slot count.
           const slotCount = fsEnabled && fsPlanData ? fsPlanData.heads.length : Math.min(filaments.length, p.maxColors || filaments.length);
           const slotHex = (i) => (fsEnabled && fsPlanData) ? fsPlanData.heads[i].hex : ((filaments[i] && filaments[i].color) || '#CCCCCC');
@@ -705,11 +701,11 @@
           const groups = {};
           (orcaFilaments || []).forEach((f) => { (groups[f.type] = groups[f.type] || []).push(f); });
           const optionsFor = (sel) => {
-            const gen = `<option value=""${!sel ? ' selected' : ''}>${escapeHtml(t('conv.fil_generic') || 'Generic (auto)')}</option>`;
+            const gen = html`<option value=""${!sel ? ' selected' : ''}>${t('conv.fil_generic') || 'Generic (auto)'}</option>`;
             const body = Object.keys(groups).sort().map((type) =>
-              `<optgroup label="${escapeHtml(type)}">${groups[type].map((f) =>
-                `<option value="${escapeHtml(f.name)}" data-type="${escapeHtml(f.type)}"${sel === f.name ? ' selected' : ''}>${escapeHtml(f.name)}</option>`).join('')}</optgroup>`).join('');
-            return gen + body;
+              html`<optgroup label="${type}">${groups[type].map((f) =>
+                html`<option value="${f.name}" data-type="${f.type}"${sel === f.name ? ' selected' : ''}>${f.name}</option>`)}</optgroup>`);
+            return [gen, body];
           };
           const dbNote = (orcaFilaments && orcaFilaments.length)
             ? (t('conv.fil_hint') || 'Pick the filament loaded in each slot (from your Snapmaker Orca library):')
@@ -718,14 +714,14 @@
             : orcaPacked.includes('Snapmaker') ? t('conv.fil_packed')
             : (t('conv.fil_none') || 'Install Snapmaker Orca to pick specific filaments; slots default to Generic.');
           const rows = Array.from({ length: slotCount }, (_, i) =>
-            `<label class="conv-fil-row"><span class="conv-fil-slot">${swatch(slotHex(i), 16)} ${escapeHtml((t('conv.slot') || 'Slot') + ' ' + (i + 1))}</span>
-              <select class="conv-fil-sel" data-slot="${i}"${(orcaFilaments && orcaFilaments.length) ? '' : ' disabled'}>${optionsFor(filPicks[i] && filPicks[i].name)}</select></label>`).join('');
+            html`<label class="conv-fil-row"><span class="conv-fil-slot">${swatch(slotHex(i), 16)} ${(t('conv.slot') || 'Slot') + ' ' + (i + 1)}</span>
+              <select class="conv-fil-sel" data-slot="${i}"${(orcaFilaments && orcaFilaments.length) ? '' : ' disabled'}>${optionsFor(filPicks[i] && filPicks[i].name)}</select></label>`);
           // Print-quality (process) preset — its layer height etc. become the file's U1-native settings.
-          const procRow = (orcaProcesses && orcaProcesses.length) ? `
-            <label class="conv-fil-row"><span class="conv-fil-slot">${escapeHtml(t('conv.print_quality') || 'Print quality')}</span>
+          const procRow = (orcaProcesses && orcaProcesses.length) ? html`
+            <label class="conv-fil-row"><span class="conv-fil-slot">${t('conv.print_quality') || 'Print quality'}</span>
               <select class="conv-proc-sel">${orcaProcesses.map((p) =>
-                `<option value="${escapeHtml(p.name)}"${procPick === p.name ? ' selected' : ''}>${escapeHtml(p.name.replace(/ @Snapmaker U1.*/i, ''))}${p.layer ? ` (${escapeHtml(p.layer)} mm)` : ''}</option>`).join('')}</select></label>` : '';
-          filWrap.innerHTML = `<div class="conv-fil"><div class="conv-fil-head">${escapeHtml(dbNote)}</div>${rows}${procRow}</div>`;
+                html`<option value="${p.name}"${procPick === p.name ? ' selected' : ''}>${p.name.replace(/ @Snapmaker U1.*/i, '')}${p.layer ? ` (${p.layer} mm)` : ''}</option>`)}</select></label>` : '';
+          filWrap.innerHTML = html`<div class="conv-fil"><div class="conv-fil-head">${dbNote}</div>${rows}${procRow}</div>`;
           Array.from(filWrap.querySelectorAll('.conv-fil-sel')).forEach((sel) => {
             sel.onchange = () => {
               const i = parseInt(sel.dataset.slot, 10);
@@ -762,21 +758,21 @@
           const label = (t('conv.fs_toggle') || 'Use Full Spectrum — reproduce {n} extra colour(s) by mixing').replace('{n}', extra);
           let planHtml = '';
           if (fsEnabled) {
-            if (!fsPlanData) planHtml = `<div class="conv-fs-loading">${escapeHtml(t('conv.fs_planning') || 'Planning colour mixes…')}</div>`;
+            if (!fsPlanData) planHtml = html`<div class="conv-fs-loading">${t('conv.fs_planning') || 'Planning colour mixes…'}</div>`;
             else {
-              const heads = fsPlanData.heads.map((hd) => `<div class="conv-fs-head">${swatch(hd.hex, 20)}<span>${escapeHtml(hd.hex)}</span></div>`).join('');
+              const heads = fsPlanData.heads.map((hd) => html`<div class="conv-fs-head">${swatch(hd.hex, 20)}<span>${hd.hex}</span></div>`);
               const mixes = fsPlanData.mixes.length
-                ? fsPlanData.mixes.map((mx) => `<div class="conv-fs-mix">${swatch(mx.srcHex, 16)} → ${fsRecipeText(mx, fsPlanData.heads)} <span class="conv-fs-de">ΔE ${mx.deltaE}</span></div>`).join('')
-                : `<div class="conv-fs-mix">${escapeHtml(t('conv.fs_no_mix') || 'All colours fit as pure filaments.')}</div>`;
-              planHtml = `<div class="conv-fs-plan">
-                  <div class="conv-fs-sub">${escapeHtml(t('conv.fs_load') || 'Load these filaments:')}</div>
+                ? fsPlanData.mixes.map((mx) => html`<div class="conv-fs-mix">${swatch(mx.srcHex, 16)} → ${fsRecipeText(mx, fsPlanData.heads)} <span class="conv-fs-de">ΔE ${mx.deltaE}</span></div>`)
+                : html`<div class="conv-fs-mix">${t('conv.fs_no_mix') || 'All colours fit as pure filaments.'}</div>`;
+              planHtml = html`<div class="conv-fs-plan">
+                  <div class="conv-fs-sub">${t('conv.fs_load') || 'Load these filaments:'}</div>
                   <div class="conv-fs-heads">${heads}</div>
-                  <div class="conv-fs-sub">${escapeHtml(t('conv.fs_mixes') || 'Printed by mixing:')}</div>
+                  <div class="conv-fs-sub">${t('conv.fs_mixes') || 'Printed by mixing:'}</div>
                   <div class="conv-fs-mixes">${mixes}</div>
                 </div>`;
             }
           }
-          fsWrap.innerHTML = `<label class="conv-fs-toggle"><input type="checkbox" id="convFsOn"${fsEnabled ? ' checked' : ''}> ${escapeHtml(label)}</label>${planHtml}`;
+          fsWrap.innerHTML = html`<label class="conv-fs-toggle"><input type="checkbox" id="convFsOn"${fsEnabled ? ' checked' : ''}> ${label}</label>${planHtml}`;
           const cb = fsWrap.querySelector('#convFsOn');
           if (cb) cb.onchange = () => {
             fsEnabled = cb.checked;
@@ -814,14 +810,14 @@
           let detail = '';
           if (bandEnabled) {
             const rows = (bandData.instructions || []).length
-              ? bandData.instructions.map((s) => `<div class="conv-fs-mix">${swatch(s.toColour || '#CCCCCC', 16)} <span>${escapeHtml((t('conv.band_swap_at') || 'Swap on head {h} at {z} mm').replace('{h}', s.toolhead).replace('{z}', Math.round(s.z * 10) / 10))}</span></div>`).join('')
-              : `<div class="conv-fs-mix">${escapeHtml(t('conv.band_no_swap') || 'No manual swap needed — every colour fits a head.')}</div>`;
-            detail = `<div class="conv-fs-plan">
-                <div class="conv-fs-sub">${escapeHtml(t('conv.band_pauses') || 'The app adds an M600 pause at each swap height:')}</div>
+              ? bandData.instructions.map((s) => html`<div class="conv-fs-mix">${swatch(s.toColour || '#CCCCCC', 16)} <span>${(t('conv.band_swap_at') || 'Swap on head {h} at {z} mm').replace('{h}', s.toolhead).replace('{z}', Math.round(s.z * 10) / 10)}</span></div>`)
+              : html`<div class="conv-fs-mix">${t('conv.band_no_swap') || 'No manual swap needed — every colour fits a head.'}</div>`;
+            detail = html`<div class="conv-fs-plan">
+                <div class="conv-fs-sub">${t('conv.band_pauses') || 'The app adds an M600 pause at each swap height:'}</div>
                 <div class="conv-fs-mixes">${rows}</div>
               </div>`;
           }
-          bandWrap.innerHTML = `<label class="conv-fs-toggle"><input type="checkbox" id="convBandOn"${bandEnabled ? ' checked' : ''}> ${escapeHtml(label)}</label>${detail}`;
+          bandWrap.innerHTML = html`<label class="conv-fs-toggle"><input type="checkbox" id="convBandOn"${bandEnabled ? ' checked' : ''}> ${label}</label>${detail}`;
           const cb = bandWrap.querySelector('#convBandOn');
           if (cb) cb.onchange = () => {
             bandEnabled = cb.checked;
@@ -874,8 +870,8 @@
           const offerMix = !!(p && p.prusaColorMix) && prusaMerges();
           if (!offerMix) prusaMix = false;
           const mix = offerMix
-            ? `<label class="conv-fs-toggle"><input type="checkbox" id="convPrusaMix"${prusaMix ? ' checked' : ''}> <span>${escapeHtml(t('conv.prusa_colormix') || 'Mix colours no tool holds (ColorMix)')}<br><small class="muted">${escapeHtml(t('conv.prusa_colormix_hint') || 'A colour with no close tool prints as a blend of two or three loaded tools, alternated layer by layer, in PrusaSlicer’s own FullSpectrum format. More tool changes.')}</small></span></label>` : '';
-          prusaWrap.innerHTML = mix + prusaPlanHtml(prusaPlanData);
+            ? html`<label class="conv-fs-toggle"><input type="checkbox" id="convPrusaMix"${prusaMix ? ' checked' : ''}> <span>${t('conv.prusa_colormix') || 'Mix colours no tool holds (ColorMix)'}<br><small class="muted">${t('conv.prusa_colormix_hint') || 'A colour with no close tool prints as a blend of two or three loaded tools, alternated layer by layer, in PrusaSlicer’s own FullSpectrum format. More tool changes.'}</small></span></label>` : '';
+          prusaWrap.innerHTML = html`${mix}${prusaPlanHtml(prusaPlanData)}`;
           const cb = prusaWrap.querySelector('#convPrusaMix');
           if (cb) cb.onchange = () => { prusaMix = cb.checked; loadPrusaPlan(); };
           if (wrap) wrap.style.display = prusaMerges() ? 'none' : '';
@@ -898,8 +894,7 @@
           const parts = [];
           if (overX > 1) parts.push('X +' + Math.ceil(overX));
           if (overY > 1) parts.push('Y +' + Math.ceil(overY));
-          el.innerHTML = `<span class="conv-redline-tag">${_emoI('alert', '⚠', 12)}OUT OF BED</span>`
-            + (parts.length ? `<span class="conv-redline-dim">${escapeHtml(parts.join(' · ') + ' mm')}</span>` : '');
+          el.innerHTML = html`${html`<span class="conv-redline-tag">${_emoI('alert', '⚠', 12)}OUT OF BED</span>`}${parts.length ? html`<span class="conv-redline-dim">${parts.join(' · ') + ' mm'}</span>` : ''}`;
         };
         // Lay the TARGET printer's bed under the model so you see scale, orientation and fit.
         const applyBed = () => {
@@ -945,9 +940,7 @@
           const p = getProfileById(targetId);
           const fits = p && platesFit(p.maxColors);
           const tName = (p && p.name) || targetId;
-          splitWrap.innerHTML = `<label class="conv-dest-opt"><input type="checkbox" id="convSplitOn"${splitOn ? ' checked' : ''}> ${escapeHtml(tf('conv.split_plates', 'Split into one file per plate'))}</label>`
-            + (fits ? `<p class="conv-tip">${escapeHtml(tf('conv.split_fits', 'Every plate fits {n} slots on its own, so splitting keeps every colour.'.replace('{n}', p.maxColors), { n: p.maxColors }))}</p>` : '')
-            + (splitOn ? `<p class="conv-note">${escapeHtml(tf('conv.split_note', 'Makes {n} files, one per plate, each with its own colours in the first slots of {t}. You choose the folder; the options for the whole file below don’t apply.'.replace('{n}', n).replace('{t}', tName), { n, t: tName }))}</p>` : '');
+          splitWrap.innerHTML = html`${html`<label class="conv-dest-opt"><input type="checkbox" id="convSplitOn"${splitOn ? ' checked' : ''}> ${tf('conv.split_plates', 'Split into one file per plate')}</label>`}${fits ? html`<p class="conv-tip">${tf('conv.split_fits', 'Every plate fits {n} slots on its own, so splitting keeps every colour.'.replace('{n}', p.maxColors), { n: p.maxColors })}</p>` : ''}${splitOn ? html`<p class="conv-note">${tf('conv.split_note', 'Makes {n} files, one per plate, each with its own colours in the first slots of {t}. You choose the folder; the options for the whole file below don’t apply.'.replace('{n}', n).replace('{t}', tName), { n, t: tName })}</p>` : ''}`;
           const cb = splitWrap.querySelector('#convSplitOn');
           if (cb) cb.onchange = () => { splitOn = cb.checked; paintSplit(); };
           showWholeFile(!splitOn);
@@ -955,8 +948,7 @@
         function paintVlh() {
           if (!vlhWrap) return;
           if (!(a.variableLayerHeight && retargets() && targetIsSnapmaker())) { keepTower = false; vlhWrap.innerHTML = ''; return; }
-          vlhWrap.innerHTML = `<label class="conv-dest-opt"><input type="checkbox" id="convKeepTower"${keepTower ? ' checked' : ''}> ${escapeHtml(tf('conv.keep_tower', 'Keep the prime tower (drop variable layer height)'))}</label>`
-            + `<p class="conv-tip">${escapeHtml(tf('conv.keep_tower_note', 'Snapmaker Orca can’t slice variable layer height with a prime tower or tree supports. Normally the tower is turned off; tick this to keep it and print at one layer height instead.'))}</p>`;
+          vlhWrap.innerHTML = html`${html`<label class="conv-dest-opt"><input type="checkbox" id="convKeepTower"${keepTower ? ' checked' : ''}> ${tf('conv.keep_tower', 'Keep the prime tower (drop variable layer height)')}</label>`}${html`<p class="conv-tip">${tf('conv.keep_tower_note', 'Snapmaker Orca can’t slice variable layer height with a prime tower or tree supports. Normally the tower is turned off; tick this to keep it and print at one layer height instead.')}</p>`}`;
           const cb = vlhWrap.querySelector('#convKeepTower');
           if (cb) cb.onchange = () => { keepTower = cb.checked; };
         }
@@ -965,10 +957,10 @@
         // ── end SPLIT / KEEP TOWER ──
         const renderForTarget = () => {
           const asGeneric = (P && targetId === P.GENERIC.id) || isCrossEcosystem(a.flavour, targetId);
-          if (chg) chg.innerHTML = changesHtml(a, targetId);
-          wrap.innerHTML = asGeneric
-            ? `<p class="conv-note">${escapeHtml(t('conv.normalize_note') || 'Vendor-locked slicer settings are stripped; geometry and colours are kept. Opens cleanly in any slicer.')}</p>`
-            : remapTableHtml(filaments, currentMax(targetId));
+          if (chg) chg.innerHTML = html`${changesHtml(a, targetId)}`;
+          wrap.innerHTML = html`${asGeneric
+            ? html`<p class="conv-note">${t('conv.normalize_note') || 'Vendor-locked slicer settings are stripped; geometry and colours are kept. Opens cleanly in any slicer.'}</p>`
+            : remapTableHtml(filaments, currentMax(targetId))}`;
           // Target changed → drop any stale Full Spectrum plan and re-evaluate for the new printer.
           fsEnabled = false; fsPlanData = null; filPicks = {}; bandEnabled = false;
           paintFs();
@@ -1004,7 +996,7 @@
         if (sel) sel.onchange = async () => {
           targetId = sel.value;
           if (isOrcaId(targetId) && !getProfileById(targetId)) {
-            if (chg) chg.innerHTML = `<div class="conv-fs-loading">${escapeHtml(t('conv.printer_loading') || 'Reading printer profile…')}</div>`;
+            if (chg) chg.innerHTML = html`<div class="conv-fs-loading">${t('conv.printer_loading') || 'Reading printer profile…'}</div>`;
             await ensureOrcaProfile(targetId);
           }
           renderForTarget();
@@ -1014,7 +1006,7 @@
           hub().orcaPrinters().then((r) => {
             if (r && r.available && Array.isArray(r.printers) && r.printers.length) {
               _orcaPrinters = r.printers;
-              if (sel) sel.innerHTML = targetOptions(targetId, a.flavour);
+              if (sel) sel.innerHTML = html`${targetOptions(targetId, a.flavour)}`;
             }
           }).catch(() => {});
         }
@@ -1059,7 +1051,7 @@
           }
           savePreset(name, targetId, slotMap);
           if (nameEl) nameEl.value = '';
-          if (applySel) applySel.innerHTML = `<option value="">${escapeHtml(t('conv.preset_apply') || 'Apply a preset…')}</option>` + presetOptions(a.flavour);
+          if (applySel) applySel.innerHTML = html`${html`<option value="">${t('conv.preset_apply') || 'Apply a preset…'}</option>`}${presetOptions(a.flavour)}`;
           toast(t('conv.preset_saved') || 'Preset saved.', 'success');
         };
       },
@@ -1269,8 +1261,8 @@
 
   function batchPanelHtml() {
     if (!batchFiles.length) return '';
-    const rows = batchFiles.map((f, i) => `
-      <div class="conv-batch-row"><span class="conv-batch-name" title="${escapeHtml(f.path)}">${_emoI('doc', '📄')}${escapeHtml(f.name)}</span><span class="conv-batch-stat" data-i="${i}"></span><button type="button" class="conv-batch-x" data-batch-x="${i}" title="${escapeHtml(t('conv.batch_remove') || 'Remove from batch')}" aria-label="${escapeHtml(t('conv.batch_remove') || 'Remove from batch')}">✕</button></div>`).join('');
+    const rows = batchFiles.map((f, i) => html`
+      <div class="conv-batch-row"><span class="conv-batch-name" title="${f.path}">${_emoI('doc', '📄')}${f.name}</span><span class="conv-batch-stat" data-i="${i}"></span><button type="button" class="conv-batch-x" data-batch-x="${i}" title="${t('conv.batch_remove') || 'Remove from batch'}" aria-label="${t('conv.batch_remove') || 'Remove from batch'}">✕</button></div>`);
     const selTarget = batchTargetId || firstTargetId();
     const tp = getProfileById(selTarget);
     const P = profiles();
@@ -1279,26 +1271,26 @@
     // batch; the engine no-ops it per file where it doesn't apply, so it never corrupts a plain file.
     const colourCapable = !isGeneric && !!(tp && tp.supportsMixedFilament && tp.maxColors >= 2);
     const heads = (tp && tp.maxColors) || 4;
-    const colourRow = !colourCapable ? '' : `
+    const colourRow = !colourCapable ? '' : html`
         <div class="conv-batch-colour">
-          <label class="conv-label">${escapeHtml(t('conv.batch_colour') || 'Files with more colours than slots')}</label>
-          <label class="conv-dest-opt"><input type="radio" name="convBatchColour" value="merge"${batchColorMode === 'merge' ? ' checked' : ''}> ${escapeHtml((t('conv.batch_colour_merge') || 'Merge to the nearest {n} slots').replace('{n}', heads))}</label>
-          <label class="conv-dest-opt"><input type="radio" name="convBatchColour" value="fs"${batchColorMode === 'fs' ? ' checked' : ''}> ${escapeHtml((t('conv.batch_colour_fs') || 'Full Spectrum — mix extra colours across {n} heads').replace('{n}', heads))}</label>
-          <label class="conv-dest-opt"><input type="radio" name="convBatchColour" value="band"${batchColorMode === 'band' ? ' checked' : ''}> ${escapeHtml(t('conv.batch_colour_band') || 'Band-swap (M600) for cleanly banded files')}</label>
+          <label class="conv-label">${t('conv.batch_colour') || 'Files with more colours than slots'}</label>
+          <label class="conv-dest-opt"><input type="radio" name="convBatchColour" value="merge"${batchColorMode === 'merge' ? ' checked' : ''}> ${(t('conv.batch_colour_merge') || 'Merge to the nearest {n} slots').replace('{n}', heads)}</label>
+          <label class="conv-dest-opt"><input type="radio" name="convBatchColour" value="fs"${batchColorMode === 'fs' ? ' checked' : ''}> ${(t('conv.batch_colour_fs') || 'Full Spectrum — mix extra colours across {n} heads').replace('{n}', heads)}</label>
+          <label class="conv-dest-opt"><input type="radio" name="convBatchColour" value="band"${batchColorMode === 'band' ? ' checked' : ''}> ${t('conv.batch_colour_band') || 'Band-swap (M600) for cleanly banded files'}</label>
         </div>`;
     // Cross-ecosystem note: with a specific printer target, files from a DIFFERENT slicer ecosystem are
     // saved as Generic 3MF per file (they can't inherit this printer's settings). Mirrors the single-file note.
-    const crossNote = isGeneric ? '' : `<p class="conv-tip">${escapeHtml(t('conv.batch_cross_note') || 'Files from another printer’s ecosystem are saved as a Generic 3MF (open them in that printer’s slicer); same-ecosystem files keep their settings.')}</p>`;
-    return `
+    const crossNote = isGeneric ? '' : html`<p class="conv-tip">${t('conv.batch_cross_note') || 'Files from another printer’s ecosystem are saved as a Generic 3MF (open them in that printer’s slicer); same-ecosystem files keep their settings.'}</p>`;
+    return html`
       <div class="conv-batch">
-        <label class="conv-label">${escapeHtml(t('conv.batch_target') || 'Convert all to')}</label>
+        <label class="conv-label">${t('conv.batch_target') || 'Convert all to'}</label>
         <select id="convBatchTarget" class="conv-target">${targetOptions(selTarget)}</select>
         <div class="conv-dest">
-          <label class="conv-dest-opt"><input type="radio" name="convBatchDest" value="library" checked> ${escapeHtml(t('conv.batch_dest_lib') || 'Add all to my Print-File library')}</label>
-          <label class="conv-dest-opt"><input type="radio" name="convBatchDest" value="folder"> ${escapeHtml(t('conv.batch_dest_folder') || 'Save all to a folder…')}</label>
+          <label class="conv-dest-opt"><input type="radio" name="convBatchDest" value="library" checked> ${t('conv.batch_dest_lib') || 'Add all to my Print-File library'}</label>
+          <label class="conv-dest-opt"><input type="radio" name="convBatchDest" value="folder"> ${t('conv.batch_dest_folder') || 'Save all to a folder…'}</label>
         </div>${colourRow}${crossNote}
         <div class="conv-batch-list">${rows}</div>
-        <button class="btn primary" id="convBatchRun">${_emoI('convert', '🔄')}${escapeHtml((t('conv.batch_run') || 'Convert {n} files').replace('{n}', batchFiles.length))}</button>
+        <button class="btn primary" id="convBatchRun">${_emoI('convert', '🔄')}${(t('conv.batch_run') || 'Convert {n} files').replace('{n}', batchFiles.length)}</button>
       </div>`;
   }
 
@@ -1307,7 +1299,7 @@
   function refreshBatchPanel() {
     const panel = document.getElementById('convBatchPanel');
     if (!panel) return;
-    panel.innerHTML = batchPanelHtml();
+    panel.innerHTML = html`${batchPanelHtml()}`;
     wireBatchPanel();
   }
 
@@ -1362,27 +1354,27 @@
     const flavours = (P && P.FLAVOURS) || ['bambu', 'orca', 'prusa', 'generic'];
     const list = customPrinters();
     const listHtml = list.length
-      ? list.map((p) => `<div class="conv-cp-item"><span class="conv-cp-nm">${escapeHtml(p.name)}</span><span class="conv-cp-sub">${escapeHtml((fmtBed(p.bed) || '') + ' · ' + p.maxColors + '★ · ' + p.flavour)}</span><button class="btn small ghost" data-act="cp-remove" data-id="${escapeHtml(p.id)}">✕ ${escapeHtml(t('conv.cp_remove') || 'Remove')}</button></div>`).join('')
-      : `<p class="conv-note">${escapeHtml(t('conv.cp_empty') || "No custom printers yet. Add one to convert for a printer that isn't in the list.")}</p>`;
-    return `
+      ? list.map((p) => html`<div class="conv-cp-item"><span class="conv-cp-nm">${p.name}</span><span class="conv-cp-sub">${(fmtBed(p.bed) || '') + ' · ' + p.maxColors + '★ · ' + p.flavour}</span><button class="btn small ghost" data-act="cp-remove" data-id="${p.id}">✕ ${t('conv.cp_remove') || 'Remove'}</button></div>`)
+      : html`<p class="conv-note">${t('conv.cp_empty') || "No custom printers yet. Add one to convert for a printer that isn't in the list."}</p>`;
+    return html`
       <div class="conv-cp">
-        <h3 class="conv-cp-h">${_emo('🖨')}${escapeHtml(t('conv.my_printers') || 'My printers')}</h3>
+        <h3 class="conv-cp-h">${_emo('🖨')}${t('conv.my_printers') || 'My printers'}</h3>
         <div class="conv-cp-list">${listHtml}</div>
         <details class="conv-cp-add">
-          <summary>＋ ${escapeHtml(t('conv.add_printer') || 'Add a printer')}</summary>
+          <summary>＋ ${t('conv.add_printer') || 'Add a printer'}</summary>
           <div class="conv-cp-form" id="convCpForm">
             <div class="conv-cp-grid">
-              <label>${escapeHtml(t('conv.cp_name') || 'Name')}<input id="cpName" type="text" maxlength="48" placeholder="${escapeHtml(t('conv.cp_name_ph'))}"></label>
-              <label>${escapeHtml(t('conv.cp_vendor') || 'Brand')}<input id="cpVendor" type="text" maxlength="32"></label>
-              <label>${escapeHtml(t('conv.cp_flavour') || 'Slicer format')}<select id="cpFlavour">${flavours.map((f) => `<option value="${f}">${f}</option>`).join('')}</select></label>
-              <label>${escapeHtml(t('conv.cp_slots') || 'Colour slots')}<input id="cpSlots" type="number" min="1" max="16" value="1"></label>
-              <label>${escapeHtml(t('conv.cp_nozzle') || 'Nozzle (mm)')}<input id="cpNozzle" type="number" min="0.1" max="2" step="0.1" value="0.4"></label>
-              <label>${escapeHtml(t('conv.cp_model') || 'Printer model id')}<input id="cpModel" type="text" maxlength="64"></label>
-              <label>${escapeHtml(t('conv.cp_bedx') || 'Bed X')}<input id="cpBedX" type="number" min="1" max="2000" value="256"></label>
-              <label>${escapeHtml(t('conv.cp_bedy') || 'Bed Y')}<input id="cpBedY" type="number" min="1" max="2000" value="256"></label>
-              <label>${escapeHtml(t('conv.cp_bedz') || 'Bed Z')}<input id="cpBedZ" type="number" min="1" max="2000" value="256"></label>
+              <label>${t('conv.cp_name') || 'Name'}<input id="cpName" type="text" maxlength="48" placeholder="${t('conv.cp_name_ph')}"></label>
+              <label>${t('conv.cp_vendor') || 'Brand'}<input id="cpVendor" type="text" maxlength="32"></label>
+              <label>${t('conv.cp_flavour') || 'Slicer format'}<select id="cpFlavour">${flavours.map((f) => html`<option value="${f}">${f}</option>`)}</select></label>
+              <label>${t('conv.cp_slots') || 'Colour slots'}<input id="cpSlots" type="number" min="1" max="16" value="1"></label>
+              <label>${t('conv.cp_nozzle') || 'Nozzle (mm)'}<input id="cpNozzle" type="number" min="0.1" max="2" step="0.1" value="0.4"></label>
+              <label>${t('conv.cp_model') || 'Printer model id'}<input id="cpModel" type="text" maxlength="64"></label>
+              <label>${t('conv.cp_bedx') || 'Bed X'}<input id="cpBedX" type="number" min="1" max="2000" value="256"></label>
+              <label>${t('conv.cp_bedy') || 'Bed Y'}<input id="cpBedY" type="number" min="1" max="2000" value="256"></label>
+              <label>${t('conv.cp_bedz') || 'Bed Z'}<input id="cpBedZ" type="number" min="1" max="2000" value="256"></label>
             </div>
-            <button class="btn primary small" id="convCpSave">${escapeHtml(t('conv.cp_save') || 'Save printer')}</button>
+            <button class="btn primary small" id="convCpSave">${t('conv.cp_save') || 'Save printer'}</button>
           </div>
         </details>
       </div>`;
@@ -1394,9 +1386,9 @@
     const rows = list.map((p) => {
       const prof = getProfileById(p.targetId);
       const tgt = prof ? prof.name : (p.targetId || '');
-      return `<div class="conv-cp-item"><span class="conv-cp-nm">${escapeHtml(p.name)}</span><span class="conv-cp-sub">→ ${escapeHtml(tgt)}${Array.isArray(p.slotMap) ? ' · ' + p.slotMap.length + '★' : ''}</span><button class="btn small ghost" data-act="preset-remove" data-id="${escapeHtml(p.id)}">✕ ${escapeHtml(t('conv.preset_remove') || 'Remove')}</button></div>`;
-    }).join('');
-    return `<div class="conv-cp"><h3 class="conv-cp-h">★ ${escapeHtml(t('conv.presets_title') || 'Conversion presets')}</h3><div class="conv-cp-list">${rows}</div></div>`;
+      return html`<div class="conv-cp-item"><span class="conv-cp-nm">${p.name}</span><span class="conv-cp-sub">→ ${tgt}${Array.isArray(p.slotMap) ? ' · ' + p.slotMap.length + '★' : ''}</span><button class="btn small ghost" data-act="preset-remove" data-id="${p.id}">✕ ${t('conv.preset_remove') || 'Remove'}</button></div>`;
+    });
+    return html`<div class="conv-cp"><h3 class="conv-cp-h">★ ${t('conv.presets_title') || 'Conversion presets'}</h3><div class="conv-cp-list">${rows}</div></div>`;
   }
 
   // Standalone Converter tab.
@@ -1405,35 +1397,35 @@
     if (!el) return;
     const hasHub = !!(hub() && hub().mfPick);
     if (!hasHub) {
-      el.innerHTML = `<div class="conv-wrap"><div class="conv-head"><h2 class="conv-title">${_titleIco}${escapeHtml(t('conv.title') || 'Convert 3MF')}</h2></div><div class="pf-empty">${escapeHtml(t('conv.desktop_only') || 'The converter is available in the desktop app.')}</div></div>`;
+      el.innerHTML = html`<div class="conv-wrap"><div class="conv-head"><h2 class="conv-title">${_titleIco}${t('conv.title') || 'Convert 3MF'}</h2></div><div class="pf-empty">${t('conv.desktop_only') || 'The converter is available in the desktop app.'}</div></div>`;
       return;
     }
-    el.innerHTML = `
+    el.innerHTML = html`
       <div class="conv-wrap">
         <div class="conv-head">
-          <h2 class="conv-title">${_titleIco}${escapeHtml(t('conv.title') || 'Convert 3MF')}</h2>
-          <p class="conv-sub">${escapeHtml(t('conv.subtitle') || 'Retarget a multicolour 3MF to a different printer, or normalize it to a clean standard 3MF. Geometry is never altered.')}</p>
+          <h2 class="conv-title">${_titleIco}${t('conv.title') || 'Convert 3MF'}</h2>
+          <p class="conv-sub">${t('conv.subtitle') || 'Retarget a multicolour 3MF to a different printer, or normalize it to a clean standard 3MF. Geometry is never altered.'}</p>
         </div>
         <!-- One button opens a file; the other four open a file to do something
              ELSE with it. Five side by side made none of them look like the
              way in. -->
         <div class="act conv-actions">
-          <button class="btn primary" id="convPick">${_emoI('plus', '＋')}${escapeHtml(t('conv.pick') || 'Choose a 3MF file…')}</button>
+          <button class="btn primary" id="convPick">${_emoI('plus', '＋')}${t('conv.pick') || 'Choose a 3MF file…'}</button>
           <!-- No act-end here: this is a row of ways IN, not a card's actions,
                so the overflow belongs beside the primary rather than shoved to
                the far edge of the panel where it reads as unrelated. -->
           <details class="ovf">
-            <summary class="btn ghost small icon" role="button" aria-label="${escapeHtml(t('common.more') || 'More actions')}" title="${escapeHtml(t('common.more') || 'More actions')}">${_emoI('more', '⋯', 16)}</summary>
+            <summary class="btn ghost small icon" role="button" aria-label="${t('common.more') || 'More actions'}" title="${t('common.more') || 'More actions'}">${_emoI('more', '⋯', 16)}</summary>
             <div class="ovf-menu">
-              <button id="convBatchPick">${_emoI('folder', '🗂')}${escapeHtml(t('conv.batch_pick') || 'Batch convert…')}</button>
-              ${hub() && hub().stlPick ? `<button id="convStlBtn">${_emoI('cube', '📐')}${escapeHtml(t('conv.stl_pick') || 'STL → 3MF…')}</button>` : ''}
-              ${hub() && hub().mfToStl ? `<button id="convToStlBtn">${_emoI('share', '📤')}${escapeHtml(t('conv.tostl_pick') || '3MF → STL…')}</button>` : ''}
-              ${hub() && hub().mfBands ? `<button id="convSwapBtn">${_emoI('palette', '🎨')}${escapeHtml(t('conv.swap_pick') || 'Colour-swap plan…')}</button>` : ''}
+              <button id="convBatchPick">${_emoI('folder', '🗂')}${t('conv.batch_pick') || 'Batch convert…'}</button>
+              ${hub() && hub().stlPick ? html`<button id="convStlBtn">${_emoI('cube', '📐')}${t('conv.stl_pick') || 'STL → 3MF…'}</button>` : ''}
+              ${hub() && hub().mfToStl ? html`<button id="convToStlBtn">${_emoI('share', '📤')}${t('conv.tostl_pick') || '3MF → STL…'}</button>` : ''}
+              ${hub() && hub().mfBands ? html`<button id="convSwapBtn">${_emoI('palette', '🎨')}${t('conv.swap_pick') || 'Colour-swap plan…'}</button>` : ''}
             </div>
           </details>
         </div>
-        <div class="conv-dropzone" id="convDrop" style="margin-top:14px;padding:20px;border:2px dashed var(--border,#cbd5d1);border-radius:14px;text-align:center;color:var(--text-muted,#869390);font-size:13.5px;transition:border-color .15s ease, background .15s ease;">⤓ ${escapeHtml(t('conv.drop') || 'or drag a 3MF / STL file here')}</div>
-        <p class="conv-tip">${escapeHtml(t('conv.tip') || 'Tip: you can also hit Convert on any 3MF in your Print-File library.')}</p>
+        <div class="conv-dropzone" id="convDrop" style="margin-top:14px;padding:20px;border:2px dashed var(--border,#cbd5d1);border-radius:14px;text-align:center;color:var(--text-muted,#869390);font-size:13.5px;transition:border-color .15s ease, background .15s ease;">⤓ ${t('conv.drop') || 'or drag a 3MF / STL file here'}</div>
+        <p class="conv-tip">${t('conv.tip') || 'Tip: you can also hit Convert on any 3MF in your Print-File library.'}</p>
         <div id="convBatchPanel">${batchPanelHtml()}</div>
         ${presetManagerHtml()}
         ${customManagerHtml()}
@@ -1543,7 +1535,7 @@
   // filament at each colour change (M600). analyzeColorBands(heads:1) gives the swap heights + a ready
   // Orca custom_gcode_per_layer.xml. This generalizes the U1 band-swap to single-extruder printers.
   const cssHex = (h) => (/^#[0-9a-fA-F]{3,8}$/.test(String(h || '')) ? h : '#888');
-  const swapChip = (hex) => `<span style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;border:1px solid rgba(0,0,0,.2);background:${cssHex(hex)}"></span>`;
+  const swapChip = (hex) => html`<span style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;border:1px solid rgba(0,0,0,.2);background:${cssHex(hex)}"></span>`;
 
   function swapStartColour(a) {
     const pal = Array.isArray(a.palette) ? a.palette : [];
@@ -1558,21 +1550,21 @@
   }
 
   function openSwapPlanModal(a, name) {
-    const esc = (s) => escapeHtml(String(s == null ? '' : s));
+    const esc = (s) => String(s == null ? '' : s);
     let body;
     if (!a || !a.available) {
-      body = `<p>${esc((a && a.error) || 'Could not read colour data from that file.')}</p>`;
+      body = html`<p>${esc((a && a.error) || 'Could not read colour data from that file.')}</p>`;
     } else if (!a.banded) {
-      body = `<p>This model isn’t vertically colour-banded — its colours share layers, so a single-extruder swap can’t reproduce it (it needs a multi-material printer).</p><p class="conv-tip">${esc(a.reason || '')}</p>`;
+      body = html`<p>This model isn’t vertically colour-banded — its colours share layers, so a single-extruder swap can’t reproduce it (it needs a multi-material printer).</p><p class="conv-tip">${esc(a.reason || '')}</p>`;
     } else if (!a.instructions || !a.instructions.length) {
-      body = `<p>No swaps needed — this model is effectively a single colour.</p>`;
+      body = html`<p>No swaps needed — this model is effectively a single colour.</p>`;
     } else {
       const start = swapStartColour(a);
-      const steps = a.instructions.map((s) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border,#e1dace);">
+      const steps = a.instructions.map((s) => html`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border,#e1dace);">
         <b style="font-family:monospace;min-width:70px;">${esc((+s.z).toFixed(2))} mm</b>
         ${swapChip(s.toColour)} <span>Swap to ${esc((s.toColour || '').toUpperCase() || ('colour ' + s.toSlot))}</span>
-      </div>`).join('');
-      body = `
+      </div>`);
+      body = html`
         <p>${swapChip(start)} <b>Load to start:</b> ${esc((start || '').toUpperCase() || '—')}</p>
         <p class="conv-sub">${a.colorCount} colours · <b>${a.instructions.length}</b> filament swap${a.instructions.length === 1 ? '' : 's'} (M600) for a single-extruder printer.</p>
         <div style="margin:8px 0 12px;">${steps}</div>
@@ -1581,7 +1573,7 @@
     }
     openFormModal({
       title: `${_titleIco}Colour-swap plan`,
-      bodyHtml: `<div class="conv-swap-wrap">${body}</div>`,
+      bodyHtml: html`<div class="conv-swap-wrap">${body}</div>`,
       noSave: true,
       onMount(modal) {
         const saveBtn = modal.querySelector('#swapSaveXml');

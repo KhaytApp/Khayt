@@ -13,7 +13,7 @@
  "renderer/calibration.js": 6,
  "renderer/colorstudio.js": 3,
  "renderer/converter-spools.js": 3,
- "renderer/converter.js": 25,
+ "renderer/converter.js": 2,
  "renderer/dashboard.js": 6,
  "renderer/hueforge.js": 7,
  "renderer/i18n.js": 1,
