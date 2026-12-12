@@ -292,4 +292,218 @@ final class CloudPullSettleTests: XCTestCase {
         guard case .array(let after)? = v["after"] else { return XCTFail() }
         try compare(after[0], "plan_floor_holds (whole)", step: 1)
     }
+
+    // MARK: - #3278 review
+
+    /// HIGH: a payment taken while the rule runs (the main actor is free over
+    /// the engine call) is never overwritten by the settle's older copy. The
+    /// job is left as it is now, and the next round settles it from that copy.
+    func testAPaymentTakenWhileTheRuleRunsIsKeptAndSettledNextRound() async throws {
+        let v = try vector("cut_synced_below_paid")
+        guard case .array(let rows)? = v["book"], case .object(var a)? = rows.first(where: isA) else { return XCTFail() }
+        try cloud.setBase(["settings": v["settings"] ?? .object([:]), "printLog": .array([]),
+                           "inventory": .array([]), "clients": .array([])], rev: 1)
+        var (s, _) = try await sync().pull(session, now: now)
+        a["rev"] = .number(2)
+        try change(a)
+        var during = sync()
+        let book = book!
+        during.afterSettleRuleForTesting = {
+            // 50 more taken on the phone, on the copy the rule did not see.
+            try book.updateRecord(collection: "printLog", id: "A") { r in
+                r["paidAmount"] = .number(1200)
+                if case .array(var log)? = r["paymentLog"] {
+                    log.append(.object(["at": .string("2026-12-09"), "amount": .number(50), "method": .string("cash")]))
+                    r["paymentLog"] = .array(log)
+                }
+            }
+        }
+        (s, _) = try await during.pull(s, now: now)
+        var got = try jobA()
+        XCTAssertEqual(got["paidAmount"], .number(1200), "the payment stands")
+        XCTAssertNil(got["aboveBillAsk"], "nothing written over it")
+        XCTAssertNil(got["overpaid"])
+        XCTAssertEqual(SettleRetry.read(book), ["A"], "left for the next round")
+
+        // The next round, with nothing new from the cloud: settled from the copy with the payment.
+        (s, _) = try await sync().pull(s, now: now)
+        _ = s
+        got = try jobA()
+        XCTAssertEqual(got["paidAmount"], .number(1000))
+        guard case .object(let ask)? = got["aboveBillAsk"] else { return XCTFail("asked") }
+        XCTAssertEqual(ask["key"], .string("synced:1000.00:1200.00"))
+        XCTAssertEqual(ask["amount"], .number(200), "the 50 taken meanwhile is in what is kept")
+        XCTAssertEqual(SettleRetry.read(book), [])
+    }
+
+    /// MED 3: one job left for later does not hold back the others; the
+    /// others are written this round, and the one left is the only one noted.
+    func testOneJobLeftForLaterDoesNotHoldBackTheOthers() async throws {
+        let v = try vector("cut_synced_below_paid")
+        guard case .array(let rows)? = v["book"], case .object(let a0)? = rows.first(where: isA) else { return XCTFail() }
+        try cloud.setBase(["settings": v["settings"] ?? .object([:]), "printLog": .array([]),
+                           "inventory": .array([]), "clients": .array([])], rev: 1)
+        var (s, _) = try await sync().pull(session, now: now)
+        var a = a0, b = a0
+        a["rev"] = .number(2); b["id"] = .string("B"); b["rev"] = .number(2)
+        try cloud.append(["deltas": .array([.object(["collection": .string("printLog"), "record": .object(a)]),
+                                            .object(["collection": .string("printLog"), "record": .object(b)])]),
+                          "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
+        var during = sync()
+        let book = book!
+        during.afterSettleRuleForTesting = {
+            try book.updateRecord(collection: "printLog", id: "A") { $0["notes"] = .string("changed here") }
+        }
+        (s, _) = try await during.pull(s, now: now)
+        _ = s
+        guard case .array(let all)? = try book.read()["printLog"],
+              case .object(let gotB)? = all.first(where: { if case .object(let o) = $0 { o["id"] == .string("B") } else { false } })
+        else { return XCTFail() }
+        XCTAssertNotNil(gotB["aboveBillAsk"], "B settled this round")
+        XCTAssertNil(try jobA()["aboveBillAsk"])
+        XCTAssertEqual(SettleRetry.read(book), ["A"])
+    }
+
+    /// LOW 4: the settle's day is the UTC day, as the desktop's and the LAN
+    /// server's (lib correctionDay of `now`), whatever the phone's zone.
+    func testTheSettleDayIsTheDesktopsDay() {
+        let late = ISO8601DateFormatter().date(from: "2026-12-08T22:30:00Z")!   // 01:30 on the 9th in Riyadh
+        XCTAssertEqual(CloudSync.settleDay(late), "2026-12-08")
+    }
+
+    /// LOW 5: the phone's own settle, pulled back (a phone that sees the
+    /// chain again), settles nothing more and leaves nothing pending.
+    func testThePhonesOwnSettlePulledBackChangesNothing() async throws {
+        let v = try vector("plan_keep_second_cut_asks")
+        let s = try await arrive(v)
+        let (sent, pushed) = try await sync().push(s, holdsAGrant: true)
+        guard case .sent = pushed else { return XCTFail("sent: \(pushed)") }
+        let settled = try jobA()
+        var again = sent
+        again.seenRev = 2                        // the settle's own change comes down again
+        var lost: [Int] = []
+        var round = sync()
+        round.notKept = { lost.append($0.count) }
+        (again, _) = try await round.pull(again, now: now)
+        var a = try jobA(); var b = settled
+        a["updatedAt"] = nil; b["updatedAt"] = nil
+        XCTAssertEqual(a, b, "the same job")
+        let waiting = try await BookReader(book: book).pendingChanges()?.count ?? 0
+        XCTAssertEqual(waiting, 0)
+        XCTAssertEqual(lost, [])
+    }
+}
+
+/// MED 2: the gate in production (`KhaytAPIClient.settlesAboveBill`, what a
+/// cloud round sets), through a real round: a phone that writes its book and
+/// sends it settles; one paired by number without `book:write`, or signed in
+/// to the cloud as a viewer, leaves the job as it came.
+@MainActor
+final class CloudPullSettleGateTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var settings: ConnectionSettings?
+    private var saved: (String, Int, String, Bool, Bool, Bool, String?)?
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory
+            .appending(path: "settle-gate-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+    }
+
+    override func tearDownWithError() throws {
+        CompanionBook.editsRefused = nil
+        if let saved, let s = settings {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
+        }
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    /// Job A paid 1150 on a bill cut to 1000 elsewhere, in the cloud's book.
+    private static let shop: [String: JSONValue] = [
+        "settings": .object(["currency": .string("SAR"), "shopName": .string("S")]),
+        "printLog": .array([.object(["id": .string("A"), "status": .string("completed"), "date": .string("2026-12-01"),
+                                     "price": .number(1000), "paidAmount": .number(1150), "paidGross": .bool(true),
+                                     "paidAt": .string("2026-12-02"), "paymentMethod": .string("cash"),
+                                     "paymentLog": .array([.object(["at": .string("2026-12-02"), "amount": .number(1150),
+                                                                    "method": .string("cash")])]),
+                                     "rev": .number(1)])]),
+        "clients": .array([]), "inventory": .array([]),
+    ]
+
+    private func phone(macRole: String?, cloudRole: String) throws -> KhaytAPIClient {
+        CompanionBook.editsRefused = nil
+        let s = ConnectionSettings()
+        settings = s
+        if saved == nil { saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) }
+        s.isSampleShop = false
+        if let role = macRole {
+            s.host = "khayt-gate.invalid"; s.pin = ""; s.isPaired = true; s.pairedByCode = true; s.deviceRole = role
+        } else {
+            s.host = ""; s.pin = ""; s.isPaired = false; s.pairedByCode = false; s.deviceRole = nil
+        }
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        let cloud = CloudSyncTests.FakeCloud(dek: key)
+        try cloud.setBase(Self.shop, rev: 1)
+        let api = KhaytAPIClient(settings: s, book: book)
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: cloudRole, seenRev: nil))
+        api.cloudFetchForTesting = { try cloud.answer($0) }
+        return api
+    }
+
+    private func askOnA() throws -> JSONValue? {
+        guard case .array(let rows)? = try book.read()["printLog"],
+              case .object(let a)? = rows.first else { return nil }
+        return a["aboveBillAsk"]
+    }
+
+    func testAPhoneThatWritesAndSendsItsBookSettles() async throws {
+        let api = try phone(macRole: nil, cloudRole: "owner")
+        defer { api.setCloudForTesting(nil) }
+        _ = await api.syncThroughCloud()
+        XCTAssertNotNil(try askOnA(), "settled and asked")
+    }
+
+    func testAPhonePairedByNumberWithoutBookWriteLeavesItAsItCame() async throws {
+        let api = try phone(macRole: "manager", cloudRole: "owner")
+        defer { api.setCloudForTesting(nil) }
+        XCTAssertFalse(api.mayWriteBook)
+        _ = await api.syncThroughCloud()
+        XCTAssertNil(try askOnA())
+    }
+
+    func testACloudViewerLeavesItAsItCame() async throws {
+        let api = try phone(macRole: nil, cloudRole: "viewer")
+        defer { api.setCloudForTesting(nil) }
+        XCTAssertTrue(api.mayWriteBook, "the book is the phone's; the cloud role is what stops it")
+        _ = await api.syncThroughCloud()
+        XCTAssertNil(try askOnA())
+    }
+
+    /// The rule, case by case.
+    func testTheRule() throws {
+        let s = ConnectionSettings()
+        settings = s
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        let api = KhaytAPIClient(settings: s, book: book)
+        func session(_ role: String) -> CloudSession {
+            CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "t", dek: Data(count: 32), role: role, seenRev: nil)
+        }
+        s.isSampleShop = false
+        s.pairedByCode = true
+        for (role, may) in [("owner", true), ("manager", false), ("operator", false), ("viewer", false)] {
+            s.deviceRole = role
+            XCTAssertEqual(api.settlesAboveBill(session("owner")), may, "Mac role \(role)")
+        }
+        s.deviceRole = nil
+        XCTAssertFalse(api.settlesAboveBill(session("owner")), "a Mac role not known yet")
+        s.pairedByCode = false
+        XCTAssertTrue(api.settlesAboveBill(session("owner")))
+        XCTAssertTrue(api.settlesAboveBill(session("manager")), "a cloud-only manager writes and sends")
+        XCTAssertFalse(api.settlesAboveBill(session("viewer")), "a cloud viewer never sends")
+    }
+
 }

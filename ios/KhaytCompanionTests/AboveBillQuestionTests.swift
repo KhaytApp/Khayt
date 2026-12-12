@@ -131,8 +131,14 @@ final class AboveBillQuestionTests: XCTestCase {
                 }
                 let done = try await engine.settleAboveBill(orders: book, ids: ["A"], settings: settingsDict,
                                                             today: Self.today)
+                // What it kept: the receipts it added (lib's return, read off the job).
+                func receipts(_ row: JSONValue) -> Double {
+                    guard case .object(let o) = row, case .object(let op)? = o["overpaid"],
+                          case .array(let rs)? = op["receipts"] else { return 0 }
+                    return rs.reduce(0) { n, r in if case .object(let x) = r, case .number(let a)? = x["amount"] { n + a } else { n } }
+                }
                 var kept = 0.0
-                if let job = done.changed.first { book[i] = job.order; kept = job.kept }
+                if let job = done.changed.first { kept = receipts(job) - receipts(book[i]); book[i] = job }
                 settles += 1
                 said = .object(["kept": .number((kept * 1000).rounded() / 1000)])
             } else {

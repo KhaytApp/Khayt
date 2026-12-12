@@ -14297,14 +14297,9 @@ public actor KhaytEngine {
     }
 
     /// What `settleAboveBill` did to the jobs it was handed: each job it
-    /// changed, as it is after, and what it kept owed back (0 when it only
-    /// asked, or refreshed a payment plan's question).
+    /// changed, as it is after.
     public struct AboveBillSettled: Decodable, Sendable {
-        public struct Job: Decodable, Sendable {
-            public let order: JSONValue
-            public let kept: Double
-        }
-        public let changed: [Job]
+        public let changed: [JSONValue]
     }
 
     /// A price cut that arrived from another device (a cloud pull): lib
@@ -17612,8 +17607,8 @@ public actor KhaytEngine {
                         + " for (var i = 0; i < os2.length; i++) { var j = os2[i];"
                         + " if (!j || typeof j !== 'object' || j.id == null) continue;"
                         + " if (ids && ids.indexOf(String(j.id)) < 0) continue;"
-                        + " var was = JSON.stringify(j), kept = +P.settleAboveBill(j, cx) || 0;"
-                        + " if (JSON.stringify(j) !== was) out.push({order: j, kept: kept}); }"
+                        + " var was = JSON.stringify(j); P.settleAboveBill(j, cx);"
+                        + " if (JSON.stringify(j) !== was) out.push(j); }"
                         + " return {changed: out}; }"
                         + " if (ARG0 === 'answerAboveBill') {"
                         // The book with THIS job object in it, as lib's callers hand it:
