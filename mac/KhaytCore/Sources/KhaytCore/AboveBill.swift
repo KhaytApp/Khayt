@@ -284,9 +284,24 @@ public enum AboveBill {
         return true
     }
 
-    /// Is `key` one of the receipts that count (`overpaidReceipts(order).some(…)`)?
-    static func kept(_ order: Record, under key: String) -> Bool {
-        CashFlow.overpaidReceipts(order).contains { sameText(jsString($0["key"]), key) }
+    /// lib `keyHeld(order, key)` (#3281): is `key` held by ANY receipt, one reversed to 0 included?
+    /// `addOverpaid` refuses every held key, so a key is free to keep under only when this is false.
+    static func keyHeld(_ order: Record, _ key: String) -> Bool {
+        guard !key.isEmpty, let op = overpaidObject(order), case .array(let receipts)? = op["receipts"] else { return false }
+        return receipts.contains { truthy($0) && sameText(jsString(F.field($0, "key")), key) }
+    }
+
+    /// Every key a receipt holds, a reversed one's too (lib `keepRepeatedAsk`'s `taken`, #3281):
+    /// receipts whose key is not null or missing.
+    static func heldKeys(_ order: Record) -> [String] {
+        guard let op = overpaidObject(order), case .array(let receipts)? = op["receipts"] else { return [] }
+        return receipts.compactMap { r -> String? in
+            guard truthy(r) else { return nil }
+            switch F.field(r, "key") {
+            case nil, .null?: return nil
+            case let k?: return jsString(k)
+            }
+        }
     }
 
     // MARK: - Owed back
@@ -376,7 +391,18 @@ public enum AboveBill {
                             logKey: Bool = false) throws -> Double {
         if truthy(order["voidedAt"]) || truthy(order["creditedAt"]) { return 0 }
         let k = nonEmpty(key) ?? "credit"
-        if kept(order, under: k) { return 0 }
+        // Held by ANY receipt, a reversed one (amount 0) included (lib #3281): a key read as free here
+        // would lower paid and then write nothing. And the job is never left above its bill with no
+        // question (as settle's fallback): the question is a repeated one, so Keep and Refund use a fresh key.
+        if keyHeld(order, k) {
+            let unit0 = unit(order, c)
+            let above = try aboveNow(order, c)
+            if !truthy(order["aboveBillAsk"]), above >= 0.5 / unit0 {
+                order["aboveBillAsk"] = .object(["key": .string(k), "amount": .number(above), "at": .string(correctionDay(c)),
+                                                 "repeated": .bool(true)])
+            }
+            return 0
+        }
         let due = try cashRoom(order, c)
         let paid = num(order["paidAmount"])
         let unit = unit(order, c)
@@ -425,7 +451,7 @@ public enum AboveBill {
             let now = try aboveNow(order, c)
             if now >= half {
                 plan["amount"] = .number(now)
-                if starts(jsString(plan["key"]), "synced:"), !Self.kept(order, under: key) { plan["key"] = .string(key) }
+                if starts(jsString(plan["key"]), "synced:"), !keyHeld(order, key) { plan["key"] = .string(key) }
                 order["aboveBillAsk"] = .object(plan)
             }
         }
@@ -452,7 +478,8 @@ public enum AboveBill {
         }
         let unit = unit(order, c)
         let day = correctionDay(c)
-        let taken = CashFlow.overpaidReceipts(order).map { jsString($0["key"]) }
+        // Every key a receipt holds, a reversed one's too (keyHeld): the key chosen must be one addOverpaid writes.
+        let taken = heldKeys(order)
         let has = { (k: String) in taken.contains { sameText($0, k) } }
         let own = jsString(F.field(ask, "key"))
         let again = own + ":again:" + day
@@ -541,7 +568,7 @@ public enum AboveBill {
         }
         let ask = order["aboveBillAsk"]
         let askKey = jsString(F.field(ask, "key"))
-        let noteKey = truthy(ask) && starts(askKey, "credit:") && !kept(order, under: askKey) ? askKey : nil
+        let noteKey = truthy(ask) && starts(askKey, "credit:") && !keyHeld(order, askKey) ? askKey : nil
         let again: Double
         if let noteKey {
             again = try keep(&order, c, key: noteKey, why: "credit_note")
