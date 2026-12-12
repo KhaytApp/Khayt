@@ -36,8 +36,8 @@ test('every place the window shows a spool\'s colour asks for its words, not its
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8');
   const inv = read('inventory.js');
   assert.match(inv, /const colourWord = spoolColourWord\(item\);/, 'inventory list');
-  assert.match(inv, /\$\{colourSwatchHtml\(item\.color, 10\)\}\s*\n\s*<span style="flex:1;font-size:12\.5px;font-weight:600;">\$\{escapeHtml\(item\.material\)\}\$\{spoolColourWord\(item\)/, 'low-stock alert');
-  assert.match(inv, /\$\{spoolColourWord\(item\) \? `<span>\$\{escapeHtml\(spoolColourWord\(item\)\)\}<\/span>` : ''\}/, 'printed label');
+  assert.match(inv, /rawHtml\(colourSwatchHtml\(item\.color, 10\)\)\}\s*\n\s*<span style="flex:1;font-size:12\.5px;font-weight:600;">\$\{item\.material\}\$\{spoolColourWord\(item\)/, 'low-stock alert');
+  assert.match(inv, /\$\{spoolColourWord\(item\) \? html`<span>\$\{spoolColourWord\(item\)\}<\/span>` : ''\}/, 'printed label');
   assert.match(inv, /const tagColour = spoolColourWord\(\{ hex: nfcData\.hex, known: nfcData\.colorName \|\| '' \}\);/, 'NFC scan');
   assert.match(read('dashboard.js'), /dash-low-spool">\$\{\/\* vouched: [^*]*\*\/ rawHtml\(colourSwatchHtml\(i\.color, 8\)\)\}/, 'dashboard low stock');
   const mach = read('machines.js');

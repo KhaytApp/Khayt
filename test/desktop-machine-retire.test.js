@@ -41,7 +41,7 @@ test('every day-to-day list of printers leaves the retired ones out', () => {
     'dashboard.js': /const machRows = activeMachines\(\)\.map/,
     'waste.js': /activeMachines\(\)\.map/,
     'order-flows.js': /activeMachines\(\)\.map\(m => `<option/,
-    'inventory.js': /activeMachines\(\)\.map\(m => `<option/,
+    'inventory.js': /activeMachines\(\)\.map\(m => html`<option/,
     'logs.js': /activeMachines\(\)\.map/,
     'operations-extras.js': /activeMachines\(existing && existing\.machineId\)/,
     'printfiles.js': /activeMachines\(su\.machineId\)/,

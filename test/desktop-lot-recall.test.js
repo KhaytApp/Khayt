@@ -49,7 +49,7 @@ test('the recall asks lib/lot-trace.js, not its own copy of the rule', () => {
 
 test('spool history shows each row\'s lot, and the spool\'s lot opens the recall', () => {
   const hist = inv.slice(inv.indexOf('function openSpoolHistory'), inv.indexOf('function _closeModal'));
-  assert.match(hist, /escapeHtml\(h\.lot \|\| ''\)/);
+  assert.match(hist, /\$\{h\.lot \|\| ''\}/);   // html`` escapes it (#128)
   assert.match(hist, /openLotRecall\(item\.lot\)/);
 });
 

@@ -53,7 +53,7 @@
           <div style="display:flex;gap:8px;align-items:center;">
             <button type="button" id="tourSkip" class="btn ghost small" style="margin:0;">${tr('tour.skip')}</button>
             <span style="flex:1;"></span>
-            ${i > 0 ? `<button type="button" id="tourBack" class="btn ghost small" style="margin:0;">${tr('tour.back')}</button>` : ''}
+            ${i > 0 ? html`<button type="button" id="tourBack" class="btn ghost small" style="margin:0;">${tr('tour.back')}</button>` : ''}
             <button type="button" id="tourNext" class="btn primary small" style="margin:0;">${last ? tr('tour.done') : tr('tour.next')}</button>
           </div>
         </div>`;
