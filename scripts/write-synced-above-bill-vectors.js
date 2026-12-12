@@ -41,6 +41,11 @@ const job = (over) => Object.assign({ id: 'A', status: 'completed', date: '2026-
 
 // The conflict's key kept by an earlier merge and `refunded` of it refunded since; the record arrives paid 1150
 // again (a repeated question).
+const reversedHeld = () => Object.assign(job(), { overpaid: {
+  receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 0, gross: 150, method: 'cash' }], refunds: [],
+  reversals: [{ key: 'rev', at: '2026-12-02', amount: 150, of: 'synced:1000.00:1150.00', why: 'taken_back' }],
+} });
+const heldTwice = () => { const j = reversedHeld(); j.overpaid.receipts.push({ key: 'synced:1000.00:1150.00:again:2026-12-09', at: '2026-12-09', amount: 0, method: 'cash' }); return j; };
 const refundedAgain = (refunded) => Object.assign(job(), { overpaid: {
   receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }],
   refunds: [{ at: '2026-12-02', amount: refunded == null ? 150 : refunded, method: 'cash' }] } });
@@ -363,6 +368,32 @@ const CASES = [
     expect: { paid: 1150, receipts: 0, askAmount: null, taken: {} } },
   { name: 'raise_after_settle', about: 'settled, then the price raised here to 1100: paid stays 1000 (a raise never lowers paid, r7); 100 now owed by the customer and 150 owed back to them, both stated (netting them is the shop\'s answer)',
     book: [job()], steps: [{ step: 'settle' }, { step: 'edit', change: { price: 1100 } }], expect: { paid: 1000, owedBack: 150, ar: 100 } },
+  // A KEY HELD BY A REVERSED RECEIPT (amount 0, Fable on the Mac port #3279). The keep read the key as free
+  // (it counted live receipts only), lowered paid, and addOverpaid (which refuses every held key) wrote
+  // nothing: −150 in the log, nothing owed back, and a Refund of 0 that cleared the question.
+  { name: 'reversed_receipt_key_refund', heldAbove: true, about: 'a synced receipt taken back to 0 (its key still held), the record arriving paid 1150 on 1000 again: nothing is lowered under the held key, the question is asked as a repeated one, and Refund pays back the 150',
+    book: [reversedHeld()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund' }], expect: { paid: 1000, refunded: 150, owedBack: 0, askAmount: null } },
+  { name: 'reversed_receipt_key_keep', heldAbove: true, about: 'the same, answered Keep: the 150 is kept owed back under <key>:again:<day>, a new key addOverpaid writes, so paid 1000 and 150 owed back',
+    book: [reversedHeld()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }], expect: { paid: 1000, owedBack: 150, refunded: 0, askAmount: null,
+      kept: [{ key: 'synced:1000.00:1150.00', amount: 0 }, { key: 'synced:1000.00:1150.00:again:2026-12-09', amount: 150 }] } },
+  { name: 'reversed_again_key_keep', heldAbove: true, about: 'the again key of the day is held by a reversed receipt too: Keep counts it as taken and keeps under …:again:2026-12-09:2',
+    book: [heldTwice()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'keep' }], expect: { paid: 1000, owedBack: 150, askAmount: null,
+      kept: [{ key: 'synced:1000.00:1150.00', amount: 0 }, { key: 'synced:1000.00:1150.00:again:2026-12-09', amount: 0 }, { key: 'synced:1000.00:1150.00:again:2026-12-09:2', amount: 150 }] } },
+  { name: 'plan_second_cut_key_reversed', heldAbove: true, about: 'held by the plan at 150, then a second cut to 900 arrives whose key (synced:900.00:1150.00) a reversed receipt already holds: the question keeps its key, so Keep keeps the 250 the button says',
+    book: [Object.assign(job({ instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 650, dueDate: '2026-10-05', paid: true, paidAt: '2026-10-05', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-05', paid: true, paidAt: '2026-11-05', recorded: true }] }),
+      { overpaid: { receipts: [{ key: 'synced:900.00:1150.00', at: '2026-12-01', amount: 0, method: 'cash' }], refunds: [] } })],
+    steps: [{ step: 'settle' }, { step: 'arrive', change: { price: 900 } }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 900, owedBack: 250, askAmount: null, taken: { r2: 250 }, kept: [{ key: 'synced:900.00:1150.00', amount: 0 }, { key: 'synced:1000.00:1150.00', amount: 250 }] } },
+  { name: 'plan_credit_note_key_reversed', heldAbove: true, about: 'a credit note at the plan\'s floor (as plan_keep_credit_note) whose key credit:CN-1 a reversed receipt already holds: Keep is not refused; the 200 is kept under the again key',
+    book: [Object.assign(job({ price: 1500, paidAmount: 1000, instalmentBase: 0, instalments: [
+      { id: 'r1', amount: 500, dueDate: '2026-10-01', paid: true, paidAt: '2026-10-01', recorded: true },
+      { id: 'r2', amount: 500, dueDate: '2026-11-01', paid: true, paidAt: '2026-11-01', recorded: true },
+      { id: 'r3', amount: 500, dueDate: '2026-12-01' }] }),
+      { overpaid: { receipts: [{ key: 'credit:CN-1', at: '2026-12-01', amount: 0, method: 'cash' }], refunds: [] } })],
+    steps: [{ step: 'credit', amount: 700, id: 'CN-1' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 800, owedBack: 200, askAmount: null, taken: { r2: 300 }, kept: [{ key: 'credit:CN-1', amount: 0 }, { key: 'credit:CN-1:again:2026-12-09', amount: 200 }] } },
 ];
 
 function build() {

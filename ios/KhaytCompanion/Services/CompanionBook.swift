@@ -690,6 +690,8 @@ struct CompanionBook {
             // Edits handed to the owner (item 12): Sign out and Unpair are
             // confirmed with them counted (`SettingsView`), so they go too.
             try? FileManager.default.removeItem(at: ImportHold.url(self))
+            // Jobs a cloud pull's settle left for later (#3278 re-check).
+            try? FileManager.default.removeItem(at: SettleRetry.url(self))
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
             // The notification extension's index (job id → stage, up to 2,000

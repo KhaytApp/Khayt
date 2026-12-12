@@ -1192,7 +1192,7 @@
   "calc.quote.client_save_new": "新規クライアントとして保存",
   "calc.quote.total": "プロジェクト合計",
   "calc.quote.discount": "割引",
-  "calc.quote.save": "見積を保存してキューへ送る",
+  "calc.quote.save": "注文を作成してキューへ送る",
   "calc.quote.saved": "見積を保存しました — 生産キューで管理してください。",
   "calc.quote.confirm_order": "このビルドから採番された注文を作成し、計算をクリアしますか？ 顧客がまだ承認していない場合は「見積として保存」を使用してください。",
   "calc.quote.from_catalog": "カタログから読み込みました：{name}",
