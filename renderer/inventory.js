@@ -3277,7 +3277,7 @@ function quoteFromBundle(bundleId) {
 /** Manage bundles: list (quote/delete) + create a new named set of products. */
 function openBundlesModal() {
   if (!settings.bundles) settings.bundles = [];
-  const rows = settings.bundles.map((b) => {
+  const bundleRows = settings.bundles.map((b) => {
     const members = bundleMembers(b);
     const names = members.map((p) => localName(p) || p.nameEn || p.id).filter(Boolean).join(' · ');
     return html`
@@ -3289,7 +3289,9 @@ function openBundlesModal() {
         <button class="btn small danger" data-bd="${b.id}">${t('common.delete') || 'Delete'}</button>
       </div>
     </div>`;
-  }) || html`<p style="font-size:12px;color:var(--text-muted);">${t('bundle.none') || 'No bundles yet.'}</p>`;
+  });
+  // An array is truthy even when empty: ask its length, or "No bundles yet" never shows (and the list is empty).
+  const rows = bundleRows.length ? bundleRows : html`<p style="font-size:12px;color:var(--text-muted);">${t('bundle.none') || 'No bundles yet.'}</p>`;
 
   /* THE GROUPS THAT ARE ALREADY PACKAGES AND NOBODY HAS SAID SO.
    *
@@ -3309,8 +3311,9 @@ function openBundlesModal() {
           <div style="font-size:11px;color:var(--text-muted);">${t('bundle.n_products', { n: String(n) })}</div></div>
         <button class="btn small" data-bgroup="${name}">${t('bundle.make_package') || 'Make a package'}</button>
       </div>`)}</div>` : '';
-  const prodOpts = (products || []).map((p) => html`<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;padding:2px 0;cursor:pointer;"><input type="checkbox" class="bundleProd" value="${p.id}" style="width:auto;margin:0;"> ${localName(p) || p.nameEn || p.id}</label>`)
-    || html`<p style="font-size:12px;color:var(--text-muted);">${t('store.no_products') || 'Add products first'}</p>`;
+  const prodOptRows = (products || []).map((p) => html`<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;padding:2px 0;cursor:pointer;"><input type="checkbox" class="bundleProd" value="${p.id}" style="width:auto;margin:0;"> ${localName(p) || p.nameEn || p.id}</label>`);
+  const prodOpts = prodOptRows.length ? prodOptRows
+    : html`<p style="font-size:12px;color:var(--text-muted);">${t('store.no_products') || 'Add products first'}</p>`;
   openFormModal({
     title: `🎁 ${t('bundle.title') || 'Bundles'}`,
     noSave: true,

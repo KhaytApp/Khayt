@@ -266,10 +266,11 @@ test('vouched pieces stay markup: the location badge, the list\'s checkbox, Bed 
 
   p = modalPage(MSTATE());
   try {
+    var realLicence = globalThis.licenceAtSaleHtml;
     globalThis.licenceAtSaleHtml = () => '<div class="lic-test">licence</div>';
     await p.api.openProductEditor('P1');
     assert.ok(p.out[0].el.querySelector('.lic-test'), 'the licence block is markup');
-  } finally { delete globalThis.licenceAtSaleHtml; p.dom.teardown(); }
+  } finally { globalThis.licenceAtSaleHtml = realLicence; p.dom.teardown(); }
 
   p = page({ inventory: [{ ...SPOOL, id: 'S1' }] });
   try {
@@ -334,7 +335,7 @@ test('repo-wide: no helper that already escapes (escapeHtml, safeHttpUrl, safeIm
                 if (a.type === 'CallExpression' && /rawHtml$/.test(src.slice(a.callee.start, a.callee.end))) return;
                 if (a.type === 'TaggedTemplateExpression') return;   // its own visit
                 if (a.type === 'ConditionalExpression' && a.test && c.start >= a.test.start && c.end <= a.test.end) return;   // a test, not output
-                if (a.type === 'LogicalExpression' && c.end <= a.left.end) return;
+                if (a.type === 'LogicalExpression' && a.operator === '&&' && c.end <= a.left.end) return;   // &&'s left prints only when falsy ('' at most); || and ?? print it
                 if (a === e) break;
               }
               found.push(path.relative(path.join(__dirname, '..'), f) + ':' + c.loc.start.line + ' ' + name);
@@ -345,4 +346,109 @@ test('repo-wide: no helper that already escapes (escapeHtml, safeHttpUrl, safeIm
     });
   }
   assert.deepEqual(found, [], 'escaped twice:\n' + found.join('\n'));
+});
+
+test('bundles: with none yet the list says so, groups of two or more are offered, and with no products the picker says so (E2E red on #3277)', async () => {
+  // `rows || fallback` on an array never falls back: an empty array is truthy. The list drew nothing, and
+  // the package smoke's waitForSelector('#bundleList') saw a hidden, empty div.
+  const mkP = (id, name, group) => ({ id, nameEn: name, name, price: 10, parts: [], group, category: 'Busts' });
+  let p = modalPage({ products: [mkP('P1', 'King' + H, 'Saudi Kings'), mkP('P2', 'King 2', 'Saudi Kings'), mkP('P3', 'Clip', ''), mkP('P4', 'Dragon', 'Dragons')] });
+  try {
+    globalThis.settings.bundles = [];
+    p.api.openBundlesModal ? p.api.openBundlesModal() : globalThis.openBundlesModal();
+    const el = p.out[0].el;
+    strict(el, 'bundles', p.out[0].title);
+    const list = el.querySelector('#bundleList');
+    assert.ok(list.textContent.trim().length > 0, 'the empty list says there are none');
+    assert.ok(list.querySelector('p'), 'as a line, not nothing');
+    const offers = [...el.querySelectorAll('[data-bgroup]')].map((b) => b.getAttribute('data-bgroup'));
+    assert.deepEqual(offers, ['Saudi Kings'], 'a group of two, never a group of one or the ungrouped');
+    assert.equal(el.querySelectorAll('input.bundleProd').length, 4, 'each product is a checkbox');
+  } finally { p.dom.teardown(); }
+
+  p = modalPage({ products: [mkP('P1', 'King' + H, 'Saudi Kings'), mkP('P2', 'King 2', 'Saudi Kings')] });
+  try {
+    globalThis.settings.bundles = [{ id: 'B1', name: 'Set' + H, group: 'Saudi Kings' }];
+    (p.api.openBundlesModal || globalThis.openBundlesModal)();
+    const el = p.out[0].el;
+    strict(el, 'bundles with one', p.out[0].title);
+    const row = el.querySelector('#bundleList [data-bid]');
+    assert.ok(row, 'the bundle is a row');
+    assert.equal(row.getAttribute('data-bid'), 'B1');
+    assert.ok(row.textContent.includes('Set' + H), 'its name reads as written');
+    assert.equal(el.querySelectorAll('[data-bgroup]').length, 0, 'a group already packaged is not offered again');
+  } finally { p.dom.teardown(); }
+
+  p = modalPage({ products: [] });
+  try {
+    globalThis.settings.bundles = [];
+    (p.api.openBundlesModal || globalThis.openBundlesModal)();
+    const el = p.out[0].el;
+    assert.equal(el.querySelectorAll('input.bundleProd').length, 0);
+    const picker = el.querySelector('#bundleName').nextElementSibling;
+    assert.ok(picker.textContent.trim().length > 0, 'with no products the picker says to add some, not nothing');
+  } finally { p.dom.teardown(); }
+});
+
+test('repo-wide: an array from .map or .filter is never the left of || or ?? or the test of ?: (it is truthy when empty)', () => {
+  // The converter dropped `.join('')` from `rows.join('') || fallback`, leaving an array that never falls
+  // back: the bundles list drew nothing (#3277's E2E). Ask `.length` instead.
+  const fs = require('node:fs'), path = require('node:path');
+  const acorn = require('acorn'), walk = require('acorn-walk');
+  const root = path.join(__dirname, '..', 'renderer');
+  const files = [];
+  (function list(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'locales') list(p); } else if (e.name.endsWith('.js')) files.push(p); } })(root);
+  const isArr = (n) => n && n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed && /^(map|filter|flatMap)$/.test(n.callee.property.name);
+  const found = [];
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    let ast; try { ast = acorn.parse(src, { ecmaVersion: 'latest', locations: true }); } catch (_) { continue; }
+    const at = (n) => found.push(path.relative(path.join(__dirname, '..'), f) + ':' + n.loc.start.line);
+    walk.simple(ast, {
+      LogicalExpression(n) { if ((n.operator === '||' || n.operator === '??') && isArr(n.left)) at(n); },
+      ConditionalExpression(n) { if (isArr(n.test)) at(n); },
+    });
+  }
+  assert.deepEqual(found, [], 'an array tested for truth:\n' + found.join('\n'));
+});
+
+test('URL vouches keep their helper: a javascript: website is never a link target, a quote in a staged picture never opens an attribute', async () => {
+  // rawHtml(sup.website) or rawHtml(img.thumbnail) without safeHttpUrl/safeImageSrc would pass every
+  // test that only uses well-formed addresses (the #3277 re-check's two survivors).
+  let p = page({ inventory: [{ ...SPOOL, id: 'S1', supplierId: 'SUP1' }], suppliers: [{ ...SUP, website: 'javascript:alert(1)' }] });
+  try {
+    p.api.renderSupplierReorderList();
+    const list = p.doc.getElementById('supplierReorderList');
+    assert.ok(list.textContent.trim().length > 0, 'the list is drawn');
+    for (const a of list.querySelectorAll('a[href]')) assert.doesNotMatch(a.getAttribute('href'), /^\s*javascript:/i, 'never a javascript: link');
+  } finally { p.dom.teardown(); }
+  // The link is gated on safeHttpUrl, so the address that tells the vouch apart is an https one with a quote.
+  const quoted = 'https://s.example/shop" onmouseover="alert(1)';
+  p = page({ inventory: [{ ...SPOOL, id: 'S1', supplierId: 'SUP1' }], suppliers: [{ ...SUP, website: quoted }] });
+  try {
+    p.api.renderSupplierReorderList();
+    const list = p.doc.getElementById('supplierReorderList');
+    const a = [...list.querySelectorAll('a[href]')].find((x) => !x.getAttribute('href').startsWith('https://wa.me'));
+    assert.ok(a, 'the website is a link');
+    assert.equal(a.getAttribute('href'), quoted, 'the whole address, quote and all, inside the attribute');
+    assert.equal(list.querySelectorAll('[onmouseover]').length, 0, 'never a new attribute');
+  } finally { p.dom.teardown(); }
+
+  const evil = 'https://cdn.example/x.png" onerror="alert(1)';
+  p = modalPage(Object.assign(MSTATE(), {}));
+  try {
+    globalThis.products[0].images = [{ id: 'I1', thumbnail: evil, kind: 'photo' }, { id: 'I2', thumbnail: evil, kind: 'photo' }];
+    globalThis.products[0].thumbnail = evil;
+    await p.api.openProductEditor('P1');
+    const el = p.out[0].el;
+    assert.ok(el.querySelectorAll('#productImageStrip img').length >= 1, 'the pictures are drawn');
+    assert.equal(el.querySelectorAll('[onerror]').length, 0, 'a quote in the address never opens an attribute');
+    for (const img of el.querySelectorAll('img')) assert.ok(!img.hasAttribute('onerror'));
+  } finally { p.dom.teardown(); }
+
+  p = page({ products: [{ id: 'P1', nameEn: 'A', name: 'A', price: 1, parts: [], thumbnail: evil }] });
+  try {
+    p.api.renderCatalog();
+    assert.equal(p.doc.querySelectorAll('#catalogGrid [onerror]').length, 0, 'nor in the catalogue');
+  } finally { p.dom.teardown(); }
 });
