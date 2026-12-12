@@ -1,0 +1,1 @@
+- Mac and iPhone groundwork: the rules for money paid above a job's bill after a price cut from another device (keep it as owed back, refund it, or keep what a payment plan holds) are now worked out natively, without the JavaScript engine, and checked against the same 55 shared stories as the desktop. Nothing changes on screen yet.
