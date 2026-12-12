@@ -433,6 +433,15 @@ public enum AboveBill {
     /// question is brought up to what is above the bill now; a key already kept still asks (repeated).
     /// Run it after every merge. MUTATES; returns the amount kept (0: nothing).
     @discardableResult
+    /// lib `syncedKeyOf(order, unit)`: the key a merge writes for the conflict the job is in now, its
+    /// price and paid at its places.
+    static func syncedKey(_ order: Record, _ c: Context) -> String {
+        let digits = places(order, c)
+        let unit = pow(10.0, Double(digits))
+        let at = { (v: JSONValue?) in fixed(F.jsRound(num(v) * unit + 1e-9) / unit, digits) }
+        return "synced:" + at(order["price"]) + ":" + at(order["paidAmount"])
+    }
+
     public static func settle(_ order: inout Record, _ c: Context) throws -> Double {
         if F.isString(order["status"], "quote") || F.isString(order["status"], "cancelled")
             || truthy(order["voidedAt"]) || truthy(order["creditedAt"]) { return 0 }
@@ -442,8 +451,7 @@ public enum AboveBill {
         if truthy(F.field(order["aboveBillAsk"], "planHeld")), !(try aboveNow(order, c) >= half) {
             order["aboveBillAsk"] = nil
         }
-        let at = { (v: JSONValue?) in fixed(F.jsRound(num(v) * unit + 1e-9) / unit, digits) }
-        let key = "synced:" + at(order["price"]) + ":" + at(order["paidAmount"])
+        let key = syncedKey(order, c)
         let kept = try keep(&order, c, key: key, why: "price_cut", logKey: true)
         if kept > 0 {
             order["aboveBillAsk"] = .object(["key": .string(key), "amount": .number(kept), "at": .string(correctionDay(c))])
@@ -614,6 +622,19 @@ public enum AboveBill {
         let q = order["aboveBillAsk"]
         let planHeld = truthy(F.field(q, "planHeld"))
         let stillAbove = try aboveNow(order, c) >= 0.5 / unit(order, c)
+        // What is above the bill NOW is read only on the shop's own settings, as settle reads it (lib,
+        // #3285 review HIGH): with none, a tax-on-top job reads as above its bill.
+        let theShops = settingsAreTheShops(c.settings)
+        // Asked again after a refund, as settle would ask it: a repeated question at what is above now,
+        // under the key a merge writes now; the question only (paid is not touched).
+        func askAgain() throws {
+            guard theShops else { return }
+            let now = try aboveNow(order, c)
+            if now >= 0.5 / unit(order, c) {
+                order["aboveBillAsk"] = .object(["key": .string(syncedKey(order, c)), "amount": .number(now),
+                                                 "at": .string(correctionDay(c)), "repeated": .bool(true)])
+            }
+        }
         if planHeld && stillAbove && choice == "keep" {
             let r = try keepFromPlan(&order, c)
             if let code = r.refused { return Answer(ok: false, refused: code) }
@@ -630,7 +651,8 @@ public enum AboveBill {
         // AN ORDINARY QUESTION WHILE THE JOB IS ABOVE ITS BILL AGAIN (lib, Fable #3281 re-check): it is
         // about money already kept, so Keep would clear it with nothing kept. Refused `changed`, NOTHING
         // written; settle refreshes the question on the next merge or pull.
-        if choice == "keep", stillAbove, F.field(q, "repeated") != .bool(true), !(again.kept > 0) {
+        // `again.kept > 0`: keepRepeatedAsk has just kept money (a write), and `changed` writes nothing.
+        if choice == "keep", theShops, stillAbove, F.field(q, "repeated") != .bool(true), !(again.kept > 0) {
             return Answer(ok: false, refused: "changed", above: try aboveNow(order, c))
         }
         if choice == "keep" {
@@ -641,7 +663,9 @@ public enum AboveBill {
         let owed = try owedBack(order, orders: orders, c)
         let amount = milli(jsMin(num(F.field(q, "amount")), owed))
         if !(amount > 0) {
+            // Nothing owed back to refund (refunded since): cleared, and asked again if still above (#3285 MED).
             order["aboveBillAsk"] = nil
+            try askAgain()
             return Answer(ok: true, refunded: 0)
         }
         let at = nonEmpty(c.today) ?? correctionDay(c)
@@ -651,12 +675,8 @@ public enum AboveBill {
         }
         order["aboveBillAsk"] = nil
         // A stale question refunded while the job is above its bill again: never left above its bill with
-        // no question. The question only (paid untouched): a repeated one at what is above now.
-        let aboveAfter = try aboveNow(order, c)
-        if aboveAfter >= 0.5 / unit(order, c) {
-            order["aboveBillAsk"] = .object(["key": .string(jsString(F.field(q, "key"))), "amount": .number(aboveAfter),
-                                             "at": .string(correctionDay(c)), "repeated": .bool(true)])
-        }
+        // no question.
+        try askAgain()
         return Answer(ok: true, refunded: amount)
     }
 
@@ -680,7 +700,7 @@ public enum AboveBill {
         let done = try answer(&after, choice, c)
         if !done.ok {
             if done.refused == "no_question" { return gone }
-            return (order, Answer(ok: false, refused: done.refused ?? "not_kept"))
+            return (order, Answer(ok: false, refused: done.refused ?? "not_kept", above: done.above))
         }
         if let moved = done.refunded ?? done.kept, abs(moved - shown.amount) >= 0.0005 { return changed }
         if choice == "refund", (done.refunded ?? 0) <= 0 { return changed }

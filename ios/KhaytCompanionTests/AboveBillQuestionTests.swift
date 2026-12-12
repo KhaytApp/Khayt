@@ -157,7 +157,7 @@ final class AboveBillQuestionTests: XCTestCase {
     func testEveryStoryStepByStepThroughThePhonesAnswer() async throws {
         let engine = try Self.sharedEngine.get()
         let all = try vectors()
-        XCTAssertEqual(all.count, 64, "every vector in the file")
+        XCTAssertEqual(all.count, 70, "every vector in the file")
         var answers = 0
         for v in all {
             guard case .string(let name)? = v["name"], case .array(let steps)? = v["steps"],
@@ -193,7 +193,7 @@ final class AboveBillQuestionTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(answers, 51, "every answer step went through the phone's bridge")
+        XCTAssertEqual(answers, 58, "every answer step went through the phone's bridge")
         XCTAssertEqual(settles, Self.settleSteps(all), "every settle and arrive step went through the phone's bridge")
     }
 
