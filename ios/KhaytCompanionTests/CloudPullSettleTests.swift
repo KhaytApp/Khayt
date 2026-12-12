@@ -323,7 +323,7 @@ final class CloudPullSettleTests: XCTestCase {
         XCTAssertEqual(got["paidAmount"], .number(1200), "the payment stands")
         XCTAssertNil(got["aboveBillAsk"], "nothing written over it")
         XCTAssertNil(got["overpaid"])
-        XCTAssertEqual(SettleRetry.read(book), ["A"], "left for the next round")
+        XCTAssertEqual(SettleRetry.read(book), ["A": 1], "left for the next round")
 
         // The next round, with nothing new from the cloud: settled from the copy with the payment.
         (s, _) = try await sync().pull(s, now: now)
@@ -333,7 +333,7 @@ final class CloudPullSettleTests: XCTestCase {
         guard case .object(let ask)? = got["aboveBillAsk"] else { return XCTFail("asked") }
         XCTAssertEqual(ask["key"], .string("synced:1000.00:1200.00"))
         XCTAssertEqual(ask["amount"], .number(200), "the 50 taken meanwhile is in what is kept")
-        XCTAssertEqual(SettleRetry.read(book), [])
+        XCTAssertEqual(SettleRetry.read(book), [:])
     }
 
     /// MED 3: one job left for later does not hold back the others; the
@@ -361,14 +361,41 @@ final class CloudPullSettleTests: XCTestCase {
         else { return XCTFail() }
         XCTAssertNotNil(gotB["aboveBillAsk"], "B settled this round")
         XCTAssertNil(try jobA()["aboveBillAsk"])
-        XCTAssertEqual(SettleRetry.read(book), ["A"])
+        XCTAssertEqual(SettleRetry.read(book), ["A": 1])
     }
 
-    /// LOW 4: the settle's day is the UTC day, as the desktop's and the LAN
-    /// server's (lib correctionDay of `now`), whatever the phone's zone.
+    /// The settle's day is the LOCAL day, as lib's correctionDay stamps the
+    /// desktop's and the LAN server's `now` (node under TZ=Asia/Riyadh: 21:30Z,
+    /// 23:30Z and 00:30Z all give the 10th).
     func testTheSettleDayIsTheDesktopsDay() {
-        let late = ISO8601DateFormatter().date(from: "2026-12-08T22:30:00Z")!   // 01:30 on the 9th in Riyadh
-        XCTAssertEqual(CloudSync.settleDay(late), "2026-12-08")
+        let riyadh = TimeZone(identifier: "Asia/Riyadh")!
+        let f = ISO8601DateFormatter()
+        for t in ["2026-12-09T21:30:00Z", "2026-12-09T23:30:00Z", "2026-12-10T00:30:00Z"] {
+            XCTAssertEqual(CloudSync.settleDay(f.date(from: t)!, in: riyadh), "2026-12-10", t)
+        }
+        XCTAssertEqual(CloudSync.settleDay(f.date(from: "2026-12-09T21:30:00Z")!, in: TimeZone(identifier: "America/Los_Angeles")!),
+                       "2026-12-09")
+    }
+
+    /// The note is capped: a job left `cap` rounds running is dropped, never
+    /// tried for ever; one settled is dropped at once.
+    func testALeftOverJobIsNotTriedForEver() {
+        var tries: [String: Int] = [:]
+        for round in 1..<SettleRetry.cap {
+            tries = SettleRetry.next(["A"], after: tries)
+            XCTAssertEqual(tries["A"], round)
+        }
+        XCTAssertEqual(SettleRetry.next(["A"], after: tries), [:], "dropped at the cap")
+        XCTAssertEqual(SettleRetry.next([], after: ["A": 2, SettleRetry.all: 1]), [:], "settled: nothing left")
+    }
+
+    /// The note goes with the book on sign-out.
+    func testTheNoteIsErasedWithTheBook() throws {
+        try book.replace(with: ["settings": .object([:]), "printLog": .array([])], scope: nil)
+        SettleRetry.write(["A": 1], to: book)
+        XCTAssertEqual(SettleRetry.read(book), ["A": 1])
+        book.forget()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: SettleRetry.url(book).path))
     }
 
     /// LOW 5: the phone's own settle, pulled back (a phone that sees the

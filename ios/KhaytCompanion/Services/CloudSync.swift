@@ -1,4 +1,5 @@
 import Foundation
+import os
 import KhaytCore
 
 /**
@@ -411,7 +412,8 @@ struct CloudSync {
     func settleArrived(_ arrived: Set<String>?, now: Date) async {
         guard settlesAboveBill else { return }
         let book = book
-        let retry = SettleRetry.read(book)
+        let tries = SettleRetry.read(book)
+        let retry = Set(tries.keys)
         var ids: Set<String>? = arrived
         if retry.contains(SettleRetry.all) { ids = nil } else if let a = arrived { ids = a.union(retry) }
         guard ids?.isEmpty != true else { return }
@@ -445,14 +447,14 @@ struct CloudSync {
         } catch {
             later = ids ?? [SettleRetry.all]
         }
-        SettleRetry.write(later, to: book)
+        SettleRetry.write(SettleRetry.next(later, after: tries), to: book)
     }
 
-    /// The settle's day: the UTC day of `now`, as lib's correctionDay reads
-    /// the desktop's and the LAN server's `now` (#3278 review LOW 4), so two
-    /// devices settling the same merge write the same `at` at any hour.
-    nonisolated static func settleDay(_ now: Date) -> String {
-        BookWriter.localDay(now, in: TimeZone(identifier: "UTC") ?? .current)
+    /// The settle's day: the LOCAL day of `now`, as lib's correctionDay stamps
+    /// it from the desktop's and the LAN server's `now` (dayOnly reads the
+    /// device's zone: Riyadh at 21:30Z is already the next day; #3278 re-check).
+    nonisolated static func settleDay(_ now: Date, in zone: TimeZone = .current) -> String {
+        BookWriter.localDay(now, in: zone)
     }
 
     /// The settle's changes onto the job, only while it is still the copy the
@@ -642,29 +644,52 @@ struct CloudSync {
     }
 }
 
-/// Jobs a pull's settle left for the next round (`CloudSync.settleArrived`):
-/// beside the book, never in it (as `CompanionBook.scopeURL`). `all`: the
-/// whole book, when a whole pull's settle could not run.
+/// Jobs a pull's settle left for the next round (`CloudSync.settleArrived`),
+/// each with the rounds it has failed: beside the book, never in it (as
+/// `CompanionBook.scopeURL`), and erased with it (`CompanionBook.forget`).
+/// `all`: the whole book, when a whole pull's settle could not run.
+///
+/// CAPPED (#3278 re-check): a job left `cap` rounds running is dropped and
+/// logged, never tried for ever; it settles again when a pull next brings it
+/// (or, for `all`, at the next whole pull), as before this note existed.
 enum SettleRetry {
     static let all = "*"
+    static let cap = 5
+    nonisolated static let log = Logger(subsystem: "com.khaytapp.companion", category: "above-bill-settle")
 
     static func url(_ book: CompanionBook) -> URL { book.directory.appending(path: "above-bill-settle-later.json") }
 
-    static func read(_ book: CompanionBook) -> Set<String> {
+    /// Id → rounds failed so far.
+    static func read(_ book: CompanionBook) -> [String: Int] {
         guard let data = try? Data(contentsOf: url(book)),
-              let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }
-        return Set(ids)
+              let ids = try? JSONDecoder().decode([String: Int].self, from: data) else { return [:] }
+        return ids
+    }
+
+    /// The note after a round: what was left this round, one more round
+    /// counted; what reached the cap dropped, and said in the log.
+    static func next(_ left: Set<String>, after tries: [String: Int]) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for id in left {
+            let n = (tries[id] ?? 0) + 1
+            if n >= cap {
+                log.error("above-bill settle gave up on \(id, privacy: .public) after \(n, privacy: .public) rounds")
+            } else {
+                out[id] = n
+            }
+        }
+        return out
     }
 
     /// Best effort: a note not written settles nothing late, as before it.
-    static func write(_ ids: Set<String>, to book: CompanionBook) {
+    static func write(_ ids: [String: Int], to book: CompanionBook) {
         let file = url(book)
         if ids.isEmpty {
             guard FileManager.default.fileExists(atPath: file.path) else { return }
             try? ShopGate.write(requiring: book.url) { try FileManager.default.removeItem(at: file) }
             return
         }
-        guard let data = try? JSONEncoder().encode(ids.sorted()) else { return }
+        guard let data = try? JSONEncoder().encode(ids) else { return }
         try? ShopGate.write(requiring: book.url) { try data.write(to: file, options: .atomic) }
     }
 }
