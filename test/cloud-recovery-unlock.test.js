@@ -119,7 +119,7 @@ test('cloud-client: putKeyset sends If-Match only with a version, and carries th
 
 test('window: owners only, the placeholder is the cloud key, separators stripped, the copy is truthful', () => {
   const s = fs.readFileSync(path.join(root, 'renderer/settings.js'), 'utf8');
-  assert.match(s, /\(settings\.cloud\?\.role \|\| 'owner'\) === 'owner' \? `<button type="button" id="btnCloudRecover"/);
+  assert.match(s, /\(settings\.cloud\?\.role \|\| 'owner'\) === 'owner' \? html`<button type="button" id="btnCloudRecover"/);
   assert.doesNotMatch(s, /placeholder="KHAYT-…"/);
   assert.match(s, /\.value\.replace\(\/\[\\s-\]\+\/g, ''\)/);
   const g = {};
