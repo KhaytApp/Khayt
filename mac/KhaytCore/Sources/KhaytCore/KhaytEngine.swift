@@ -14296,6 +14296,27 @@ public actor KhaytEngine {
                         method.map(JSONValue.string) ?? .null], as: AboveBillAnswer.self)
     }
 
+    /// What `settleAboveBill` did to the jobs it was handed: each job it
+    /// changed, as it is after.
+    public struct AboveBillSettled: Decodable, Sendable {
+        public let changed: [JSONValue]
+    }
+
+    /// A price cut that arrived from another device (a cloud pull): lib
+    /// `KhaytOrderPayment.settleAboveBill(order, ctx)` on each job of `orders`
+    /// whose id is in `ids` (every job when nil), nothing worked out here.
+    /// What is above the bill is kept owed back and the shop asked; a payment
+    /// plan's question is refreshed to what is above the bill now, under the
+    /// key the merge computes (#120, item 105). Only the jobs it changed come
+    /// back. The same rule the desktop runs after a merge and the Mac's LAN
+    /// server after a phone's write.
+    public func settleAboveBill(orders: [JSONValue], ids: [String]?, settings: [String: JSONValue],
+                                clients: [JSONValue] = [], today: String) throws -> AboveBillSettled {
+        try refundDoor("settleAboveBill", settings: settings,
+                       [.array(orders), ids.map { .array($0.map(JSONValue.string)) } ?? .null,
+                        .array(clients), .string(today)], as: AboveBillSettled.self)
+    }
+
     /// The payment sheet's figures: what is billed, and what is already paid
     /// down without cash — so "owed" previews the way the saved order reads —
     /// and, in the same crossing, the cap a typed payment is refused above.
@@ -17567,9 +17588,10 @@ public actor KhaytEngine {
                        as: RefundAfterVoid.self)
     }
 
-    /// ONE crossing for the two money-back doors: a refund recorded
-    /// (`recordRefund`) and the answer to a price cut's question
-    /// (`answerAboveBill`, #120 / item 105). ARG0 names the door. Sharing it
+    /// ONE crossing for the money-back doors: a refund recorded
+    /// (`recordRefund`), the answer to a price cut's question
+    /// (`answerAboveBill`, #120 / item 105), and the settle that asks it
+    /// (`settleAboveBill`). ARG0 names the door. Sharing it
     /// keeps the Mac's JavaScript crossings at the ceiling
     /// (test/mac-js-ceiling.test.js): no new crossing for a new rule.
     /// `settings` is trimmed here, once, for both (RuleSettingsGuardTests):
@@ -17577,6 +17599,17 @@ public actor KhaytEngine {
     private func refundDoor<T: Decodable>(_ door: String, settings: [String: JSONValue],
                                           _ args: [JSONValue], as type: T.Type) throws -> T {
         try runtime.call2("(function(){var P = KhaytOrderPayment, S = ARG1, o = ARG2;"
+                        // ARG2 the book's jobs, ARG3 the ids to settle (null: all), ARG4 clients,
+                        // ARG5 the day. Each job settled against the whole book, as lib's callers do;
+                        // a job is changed when its JSON is.
+                        + " if (ARG0 === 'settleAboveBill') { var os2 = ARG2 || [], ids = ARG3, out = [];"
+                        + " var cx = {orders: os2, settings: S, clients: ARG4 || [], today: ARG5};"
+                        + " for (var i = 0; i < os2.length; i++) { var j = os2[i];"
+                        + " if (!j || typeof j !== 'object' || j.id == null) continue;"
+                        + " if (ids && ids.indexOf(String(j.id)) < 0) continue;"
+                        + " var was = JSON.stringify(j); P.settleAboveBill(j, cx);"
+                        + " if (JSON.stringify(j) !== was) out.push(j); }"
+                        + " return {changed: out}; }"
                         + " if (ARG0 === 'answerAboveBill') {"
                         // The book with THIS job object in it, as lib's callers hand it:
                         // the rule reads the job and the book together (owed back, carries).

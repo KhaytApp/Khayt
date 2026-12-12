@@ -122,6 +122,25 @@ final class AboveBillQuestionTests: XCTestCase {
                 if let k = done.kept { s["kept"] = .number(k) }
                 if let r = done.refunded { s["refunded"] = .number(r) }
                 said = .object(s)
+            } else if kind == "settle" || kind == "arrive", let i = indexOfA(book) {
+                // A merge's settle, through the phone's bridge (what a cloud pull
+                // runs, `CloudSync.settleArrived`): an arriving change first.
+                if kind == "arrive", case .object(let change)? = st["change"], case .object(var a) = book[i] {
+                    for (k, v) in change { a[k] = v }
+                    book[i] = .object(a)
+                }
+                let done = try await engine.settleAboveBill(orders: book, ids: ["A"], settings: settingsDict,
+                                                            today: Self.today)
+                // What it kept: the receipts it added (lib's return, read off the job).
+                func receipts(_ row: JSONValue) -> Double {
+                    guard case .object(let o) = row, case .object(let op)? = o["overpaid"],
+                          case .array(let rs)? = op["receipts"] else { return 0 }
+                    return rs.reduce(0) { n, r in if case .object(let x) = r, case .number(let a)? = x["amount"] { n + a } else { n } }
+                }
+                var kept = 0.0
+                if let job = done.changed.first { kept = receipts(job) - receipts(book[i]); book[i] = job }
+                settles += 1
+                said = .object(["kept": .number((kept * 1000).rounded() / 1000)])
             } else {
                 (book, said) = try await otherStep(step, book: book, original: original, settings: settings, engine: engine)
             }
@@ -129,6 +148,9 @@ final class AboveBillQuestionTests: XCTestCase {
         }
         return out
     }
+
+    /// Settle steps that went through the phone's bridge (`settleAboveBill`).
+    private var settles = 0
 
     private static let readKeys = ["paid", "kept", "refunded", "owedBack", "ask", "rows", "loweringRows"]
 
@@ -172,6 +194,14 @@ final class AboveBillQuestionTests: XCTestCase {
             }
         }
         XCTAssertEqual(answers, 42, "every answer step went through the phone's bridge")
+        XCTAssertEqual(settles, Self.settleSteps(all), "every settle and arrive step went through the phone's bridge")
+    }
+
+    private static func settleSteps(_ all: [[String: JSONValue]]) -> Int {
+        all.reduce(0) { n, v in
+            guard case .array(let steps)? = v["steps"] else { return n }
+            return n + steps.filter { if case .object(let st) = $0 { st["step"] == .string("settle") || st["step"] == .string("arrive") } else { false } }.count
+        }
     }
 
     /// Item 105: Keep on a plan's question ends EXACTLY where the same job with
