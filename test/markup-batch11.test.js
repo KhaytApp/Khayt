@@ -256,3 +256,18 @@ test('dashboard: an unpaid finished job shows its payment badge as markup; an of
     assert.equal(st.textContent.replace(/^⚠\s*/, ''), 'refused' + H);
   } finally { dom.teardown(); }
 });
+
+test('printers: linking a head with no spool to offer says so (an html`` value is truthy even when empty)', async () => {
+  const p = modalPage({ machines: [{ ...MACH, id: 'M1' }], machineStatusCache: { M1: { heads: 1, lastUpdated: Date.now() } }, inventory: [] });
+  try {
+    delete globalThis.operatorCan;
+    p.M.openHeadLink('M1', 0);
+    assert.ok(p.out.length, 'the sheet opened');
+    const el = p.out[0].el;
+    strict(el, 'head link', p.out[0].title);
+    const box = el.querySelector('.mlink-list');
+    assert.ok(box, 'the list box');
+    assert.equal(box.querySelectorAll('input[name="mlinkPick"]').length, 0, 'nothing to pick');
+    assert.ok(box.textContent.trim().length > 0, 'and it says why, not nothing');
+  } finally { p.dom.teardown(); }
+});

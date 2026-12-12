@@ -753,11 +753,12 @@ function openHeadLink(machineId, head) {
   let chosen = r.spool ? String(r.spool.id) : (candidates[0] ? String(candidates[0].id) : (prefill ? '__new' : ''));
   const card = (value, title, sub) => html`<label class="mlink-opt${value === chosen ? ' on' : ''}"><input type="radio" name="mlinkPick" value="${value}"${value === chosen ? ' checked' : ''}>
       <span class="mlink-title">${title}</span><span class="mlink-sub">${sub}</span></label>`;
+  // An html`` value is truthy even when it holds nothing: the fallback below asks what went into it.
   const list = html`${candidates.map((s, i) => card(String(s.id), [_spoolLabel(s), _kgOrG(s.weight) ? t('mach.heads_left', { left: _kgOrG(s.weight) }) : ''].filter(Boolean).join(' · '), i === 0 ? bestWhy : t('mach.heads_same')))}${prefill ? card('__new', t('mach.heads_add_new'), t('mach.heads_add_new_sub', { what: [prefill.material, _kgOrG(prefill.weight)].filter(Boolean).join(', ') })) : ''}`;
   openFormModal({
     title: t('mach.heads_which', { n: String(head + 1) }),
     bodyHtml: html`${from ? html`<p class="mlink-from">${t('mach.heads_from_tag', { what: from })}</p>` : ''}
-      <div class="mlink-list">${list || html`<p class="mlink-from">${t('mach.heads_none_to_link')}</p>`}</div>
+      <div class="mlink-list">${(candidates.length || prefill) ? list : html`<p class="mlink-from">${t('mach.heads_none_to_link')}</p>`}</div>
       <p class="mlink-note">${t('mach.heads_link_note')}</p>`,
     saveLabel: t('mach.heads_link_btn'),
     sizeLg: false,
