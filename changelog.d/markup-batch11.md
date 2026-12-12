@@ -1,0 +1,2 @@
+- The dashboard (live printer tiles, the attention bar, unpaid jobs, the material chart) and the printers tab (machine cards, needs, smart plugs, lights, the editor, maintenance and parts sheets) are built with the `html` tag (no visible change).
+- Fixed: the dashboard's attention bar and the "Log service" sheet title showed `&amp;` and the like when a name held `&`, `<` or quotes.

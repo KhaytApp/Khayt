@@ -1134,7 +1134,7 @@ async function refreshMachineCameras() {
          * safeImageSrc requires `;base64,` immediately after a known image type,
          * so the crafted value resolves to '' instead. */
         const src = safeImageSrc(r.dataUrl);
-        el.innerHTML = html`${src ? html`<img src="${src}" alt="" style="${style}">` : ''}`;
+        el.innerHTML = html`${src ? html`<img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(src)}" alt="" style="${style}">` : ''}`;
         const img = el.querySelector('img');
         sizeCameraBox(el, img, m, CAM_TILE_MAX);
         watchCameraFrame(el, img, m, CAM_TILE_MAX);
@@ -2615,7 +2615,7 @@ function logMachineService(machineId) {
   const machine = machines.find(m => m.id === machineId);
   if (!machine) return;
   openFormModal({
-    title: `${t('mach.log_service')} — ${escapeHtml(machine.name)}`,
+    title: `${t('mach.log_service')} — ${machine.name}`,
     sizeLg: false,
     saveLabel: t('mach.log_service'),
     bodyHtml: html`

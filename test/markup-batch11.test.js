@@ -90,7 +90,7 @@ test('printers: what a printer needs keeps its own words in a <bdi>, escaped onc
 });
 
 test('printers: the live badge carries its hint as a title attribute', () => {
-  const { dom, doc } = page({ machines: [MACH], machineStatusCache: { ['M1' + H]: { error: 'refused' + H } } });
+  const { dom, doc } = page({ machines: [MACH], machineStatusCache: {} });   // no reading yet: the badge with a hint
   try {
     delete require.cache[require.resolve('../renderer/machines.js')];
     const M = require('../renderer/machines.js');
@@ -99,7 +99,8 @@ test('printers: the live badge carries its hint as a title attribute', () => {
     clean(box, 'badge');
     const b = box.querySelector('.machine-live-state');
     assert.ok(b, 'a badge');
-    if (b.hasAttribute('title')) assert.ok(!b.getAttribute('title').includes('&quot;'), 'the title is the words, not escaped quotes');
+    assert.ok(b.hasAttribute('title'), 'the hint is a title attribute');
+    assert.ok(!/&(quot|amp|lt);/.test(b.getAttribute('title')), 'the title is the words, not escaped quotes');
     assert.ok(!box.textContent.includes('title='), 'never the attribute as text');
   } finally { dom.teardown(); }
 });
@@ -129,7 +130,7 @@ test('dashboard: the page escapes clients, jobs, spools and printers once; the b
 
 test('dashboard: the material chart is one SVG with its bars and labels', () => {
   const { dom, doc } = page({
-    printLog: [{ id: 'O1', project: 'J', status: 'completed', date: new Date().toISOString().slice(0, 10), material: 'PLA' + H, printWeight: 120, parts: [] }],
+    inventory: [{ id: 'S1', material: 'PLA' + H, color: '#ff0000', weight: 500, usageHistory: [{ date: new Date().toISOString().slice(0, 10), weightUsed: 120 }] }],
   });
   try {
     delete require.cache[require.resolve('../renderer/dashboard.js')];
@@ -138,9 +139,120 @@ test('dashboard: the material chart is one SVG with its bars and labels', () => 
     if (!host) { host = doc.createElement('div'); host.id = 'materialUsageChart'; doc.body.appendChild(host); }
     D.renderMaterialUsageChart();
     const svg = doc.querySelector('#materialUsageChart svg, svg[viewBox]');
-    if (svg) {
+    assert.ok(svg, 'the chart is drawn'); {
       assert.ok(svg.querySelectorAll('text').length > 0, 'labels are SVG text, not one escaped string');
       assert.ok(!svg.parentNode.textContent.includes('<line'), 'never the SVG as text');
     }
+  } finally { dom.teardown(); }
+});
+
+// ── The printers tab's sheets, opened with hostile values (the #3277 review's ask, carried to this area) ──
+function modalPage(state) {
+  const p = page(state);
+  for (const m of require('node:fs').readdirSync(require('node:path').join(__dirname, '..', 'lib'))) {
+    if (m.endsWith('.js')) { try { require('../lib/' + m); } catch (_) { /* a Node-only module */ } }
+  }
+  const out = [];
+  const mk = (o, body) => { const d = p.doc.createElement('div'); d.className = 'overlay'; d.innerHTML = String(body); p.doc.body.appendChild(d); out.push({ title: o && o.title, el: d }); try { if (o && o.onMount) o.onMount(d); } catch (_) { /* a mount's wiring is not under test */ } return d; };
+  globalThis.openFormModal = (o) => mk(o, o.bodyHtml);
+  globalThis.appendStackedModal = (b) => mk(null, b);
+  globalThis._escHandlerStack = [];
+  // app-state.js's secret-field helpers (a top-level script, so not reachable through require).
+  globalThis.secretFieldPlaceholder = (v) => (v ? 'Leave blank to keep current' : '');
+  globalThis.secretInputValue = (v) => (v === '••••' ? '' : (v || ''));
+  globalThis.usbOn = globalThis.usbOn || (() => false);
+  delete require.cache[require.resolve('../renderer/machines.js')];
+  return Object.assign(p, { out, M: require('../renderer/machines.js') });
+}
+const strict = (el, label, title) => {
+  clean(el, label);
+  for (const e of el.querySelectorAll('*')) for (const a of e.attributes) {
+    assert.ok(!/&(amp|lt|gt|quot|#39);/.test(a.value), `${label}: an attribute escaped twice: ${a.name}=${a.value.slice(0, 60)}`);
+    assert.ok(!/\[object Object\]/.test(a.value), `${label}: an object in ${a.name}`);
+  }
+  const walker = el.ownerDocument.createTreeWalker(el, 4); let n;
+  while ((n = walker.nextNode())) assert.ok(!/^\s*,[\s,]*$/.test(n.textContent), `${label}: a stray comma in <${n.parentNode.tagName}>`);
+  if (title != null) assert.ok(!/&(amp|lt|gt|quot|#39);/.test(String(title)), `${label}: the title is escaped before the modal escapes it`);
+};
+const MST = () => JSON.parse(JSON.stringify({
+  machines: [{ ...MACH, id: 'M1', nozzle: { installedAt: '2026-11-01', diameter: 0.4 }, serviceIntervalHours: 100 }],
+  machMaintTasks: [{ id: 'T1', machineId: 'M1', name: 'Belts' + H, intervalHours: 50 }],
+  machMaintLog: [{ id: 'L1', machineId: 'M1', date: '2026-11-01', note: 'Oiled' + H, cost: 3 }],
+  waTemplates: [{ id: 'W1', name: 'Tpl' + H, body: 'Hi {client}' + H }],
+  printLog: [{ id: 'O1', project: 'Job' + H, client: 'Cl' + H, status: 'pending' }],
+  clients: [{ id: 'C1', name: 'Client' + H, phone: '+9665' }],
+}));
+for (const [fn, args] of [
+  ['openMachineEditor', ['M1']], ['openMaintLog', ['M1']], ['logMachineService', ['M1']], ['logNozzleChange', ['M1']],
+  ['openPartsToBuy', []], ['openWaTemplateEditor', ['W1']],
+]) {
+  test(`printers sheet ${fn}: escaped once, every attribute and the title too`, async () => {
+    const p = modalPage(MST());
+    try {
+      globalThis.machMaintTasks = MST().machMaintTasks;
+      globalThis.machMaintLog = MST().machMaintLog;
+      await (p.M[fn] || globalThis[fn])(...args);
+      assert.ok(p.out.length, fn + ' opened');
+      p.out.forEach((o, i) => strict(o.el, fn + (i ? '#' + i : ''), o.title));
+    } finally { p.dom.teardown(); }
+  });
+}
+
+// ── Mutation gaps: the plug line's id, the needs box through its real wrapper, the unpaid badge, an offline tile ──
+test('printers: a smart plug line carries the machine id escaped once', () => {
+  const { dom, doc } = page({ machines: [{ ...MACH, smartPlug: { type: 'tasmota', host: '10.0.0.9' } }] });
+  try {
+    delete require.cache[require.resolve('../renderer/machines.js')];
+    const M = require('../renderer/machines.js');
+    M.renderMachines();
+    const line = doc.querySelector('#machinesList [data-plug-line]');
+    assert.ok(line, 'the plug line is drawn');
+    assert.equal(line.getAttribute('data-plug-line'), 'M1' + H);
+    for (const b of line.querySelectorAll('button[data-id]')) assert.equal(b.getAttribute('data-id'), 'M1' + H);
+  } finally { dom.teardown(); }
+});
+
+test('printers: the needs box, drawn the way renderMachineNeeds draws it, is rows and not text', async () => {
+  const { dom, doc } = page({ machines: [MACH] });
+  try {
+    delete require.cache[require.resolve('../renderer/machines.js')];
+    const M = require('../renderer/machines.js');
+    let list = doc.getElementById('machinesList');
+    if (!list) { list = doc.createElement('div'); list.id = 'machinesList'; doc.body.appendChild(list); }
+    const box = doc.createElement('div');
+    box.setAttribute('data-machine-needs', 'M1' + H);
+    list.appendChild(box);
+    await M.renderMachineNeeds({ ['M1' + H]: {
+      problems: [{ code: 'printer-error', message: 'Jam' + H, severity: 'bad', action: 'look' }],
+      waiting: [{ reason: 'bed-to-clear', since: Date.now() - 60000 }],
+    } });
+    clean(box, 'needs box');
+    assert.equal(box.querySelectorAll('.mn-row').length, 2, 'one problem and one wait, as rows');
+    const walker = doc.createTreeWalker(box, 4); let n;
+    while ((n = walker.nextNode())) assert.ok(!/^\s*,[\s,]*$/.test(n.textContent), 'no comma between the rows');
+  } finally { dom.teardown(); }
+});
+
+test('dashboard: an unpaid finished job shows its payment badge as markup; an offline printer its error once', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const { dom, doc } = page({
+    machines: [MACH],
+    machineStatusCache: { ['M1' + H]: { error: 'refused' + H } },
+    printLog: [{ id: 'O9', project: 'Done' + H, status: 'delivered', price: 80, date: today, printTime: 1, paymentStatus: 'unpaid' }],
+  });
+  try {
+    for (const k of ['updateNotifBadge', 'renderSimpleDashboard', 'populateFilamentDropdown']) globalThis[k] = globalThis[k] || (() => {});
+    globalThis.payStatus = () => 'unpaid';
+    globalThis.paymentBadge = () => '<span class="badge pay-test">Unpaid</span>';
+    delete globalThis.KhaytPrinterRelocate;
+    delete require.cache[require.resolve('../renderer/dashboard.js')];
+    const D = require('../renderer/dashboard.js');
+    D.renderDashboard();
+    const host = doc.getElementById('dashboardContent');
+    clean(host, 'dashboard');
+    assert.ok(host.querySelector('.pay-test'), 'the payment badge is an element');
+    const st = host.querySelector('.dash-printer-state');
+    assert.ok(st, 'the printer tile says why');
+    assert.equal(st.textContent.replace(/^⚠\s*/, ''), 'refused' + H);
   } finally { dom.teardown(); }
 });
