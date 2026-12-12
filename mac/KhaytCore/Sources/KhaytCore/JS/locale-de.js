@@ -1192,7 +1192,7 @@
   "calc.quote.client_save_new": "Als neuen Kunden speichern",
   "calc.quote.total": "Projektgesamt",
   "calc.quote.discount": "Rabatt",
-  "calc.quote.save": "Angebot speichern und in die Warteschlange senden",
+  "calc.quote.save": "Auftrag erstellen und in die Warteschlange senden",
   "calc.quote.saved": "Angebot gespeichert — öffnen Sie die Produktionswarteschlange zur Nachverfolgung.",
   "calc.quote.confirm_order": "Aus diesem Build einen nummerierten Auftrag erstellen und den Rechner leeren? Verwenden Sie stattdessen „Als Angebot speichern“, wenn der Kunde noch nicht zugestimmt hat.",
   "calc.quote.from_catalog": "Aus Katalog geladen: {name}",
