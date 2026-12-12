@@ -53,6 +53,12 @@ struct CloudSync {
     var withheldForMac: (Set<String>) -> Void = { _ in }
     /// Called when a whole pull adopted ANOTHER shop over the book.
     var switchedShop: () -> Void = {}
+    /// Whether a pull settles the jobs it brought (`settleArrived`): only on a
+    /// phone that writes its book and sends it up the chain
+    /// (`KhaytAPIClient.mayWriteBook`, `mayPushBookToCloud`). A phone that
+    /// may not would keep the settle as an edit it can never send; the device
+    /// that writes the book settles the same merge, under the same key.
+    var settlesAboveBill = false
 
     enum Pulled: Equatable {
         /// The shop has never pushed anything to the cloud.
@@ -270,6 +276,9 @@ struct CloudSync {
             // the old shop did not keep are not this shop's to report, and
             // the count so far goes with it (#2933 D3).
             if override { switchedShop() } else if !lost.isEmpty { notKept(lost) }
+            // Every job came down: each is settled, as the desktop's first
+            // pass over the whole book (a settled job is left as it is).
+            await settleArrived(nil, now: now)
             let book = book
             _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
             s.seenRev = reply.rev
@@ -350,9 +359,61 @@ struct CloudSync {
         }
         guard let folded else { throw CompanionBook.Failure.busy }
         if !lost.isEmpty { notKept(lost) }
+        await settleArrived(Self.arrivedJobs(forBook), now: now)
         s.seenRev = reply.rev
         SyncDiagnostics.record(.cloudDelta)
         return (s, .changes(folded.applied + folded.removed))
+    }
+
+    // MARK: - A price cut that arrived (#120, item 105)
+
+    /// The jobs a pull's changes carry: the ids of their `printLog` records.
+    nonisolated static func arrivedJobs(_ payloads: [[String: JSONValue]]) -> Set<String> {
+        var ids: Set<String> = []
+        for p in payloads {
+            guard case .array(let rows)? = p["deltas"] else { continue }
+            for case .object(let d) in rows where d["collection"] == .string("printLog") {
+                if case .object(let r)? = d["record"], case .string(let id)? = r["id"] { ids.insert(id) }
+            }
+        }
+        return ids
+    }
+
+    /// A job that arrived by cloud pull is settled as a LAN or local write is
+    /// (lib/lan-server.js settleChangedJobs, the desktop's afterMerge): lib's
+    /// `settleAboveBill`, through the engine. Paid above the bill after a cut
+    /// elsewhere is kept owed back and the shop asked; a payment plan's
+    /// question is refreshed to what is above the bill NOW, under the key the
+    /// merge computes, so the line the job page shows (`aboveBillNow`) is the
+    /// amount the book records and an answer bound to it (`BookWriter.
+    /// answerAboveBill`) is not refused `changed` for a stale record.
+    ///
+    /// `ids`: the jobs to settle; nil, every job. Each changed job is written
+    /// as an edit (stamped), so the settle goes up with this round's push, as
+    /// a LAN settle travels with the write. Never blocks the pull: a failure
+    /// leaves the job as it came, asked by the next device that settles it.
+    func settleArrived(_ ids: Set<String>?, now: Date) async {
+        guard settlesAboveBill, ids?.isEmpty != true else { return }
+        do {
+            let store = try book.read()
+            guard case .array(let rows)? = store["printLog"] else { return }
+            var settings: [String: JSONValue] = [:]
+            if case .object(let st)? = store["settings"] { settings = st }
+            var clients: [JSONValue] = []
+            if case .array(let c)? = store["clients"] { clients = c }
+            let done = try await engine.settleAboveBill(orders: rows, ids: ids.map { $0.sorted() }, settings: settings,
+                                                        clients: clients, today: BookWriter.localDay(now))
+            for job in done.changed {
+                guard case .object(let after) = job.order, case .string(let id)? = after["id"],
+                      case .object(let before)? = rows.first(where: {
+                          if case .object(let o) = $0, o["id"] == .string(id) { return true }
+                          return false
+                      }) else { continue }
+                try BookWriter.writeChanges(from: before, to: after, orderId: id, book: book)
+            }
+        } catch {
+            // The settle never blocks the pull (as lib/lan-server.js).
+        }
     }
 
     /// The shop a book says it is linked to — `settings.cloud.shopId`, which
