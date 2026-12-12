@@ -1,4 +1,5 @@
 import Foundation
+import os
 import KhaytCore
 
 /**
@@ -53,6 +54,17 @@ struct CloudSync {
     var withheldForMac: (Set<String>) -> Void = { _ in }
     /// Called when a whole pull adopted ANOTHER shop over the book.
     var switchedShop: () -> Void = {}
+    /// Whether a pull settles the jobs it brought (`settleArrived`): only on a
+    /// phone that writes its book and sends it up the chain
+    /// (`KhaytAPIClient.mayWriteBook`, `mayPushBookToCloud`). A phone that
+    /// may not would keep the settle as an edit it can never send; the device
+    /// that writes the book settles the same merge, under the same key.
+    var settlesAboveBill = false
+    #if DEBUG
+    /// Runs after the settle's rule and before its writes: a test lands a
+    /// payment here, as the main actor is free there in the app.
+    var afterSettleRuleForTesting: (() throws -> Void)?
+    #endif
 
     enum Pulled: Equatable {
         /// The shop has never pushed anything to the cloud.
@@ -270,6 +282,9 @@ struct CloudSync {
             // the old shop did not keep are not this shop's to report, and
             // the count so far goes with it (#2933 D3).
             if override { switchedShop() } else if !lost.isEmpty { notKept(lost) }
+            // Every job came down: each is settled, as the desktop's first
+            // pass over the whole book (a settled job is left as it is).
+            await settleArrived(nil, now: now)
             let book = book
             _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
             s.seenRev = reply.rev
@@ -280,6 +295,8 @@ struct CloudSync {
 
         s.adoptOtherShop = false
         guard !reply.deltas.isEmpty else {
+            // Nothing came, but a job left for later is settled now.
+            await settleArrived([], now: now)
             s.seenRev = reply.rev
             SyncDiagnostics.record(.cloudDelta)
             return (s, .changes(0))
@@ -350,9 +367,111 @@ struct CloudSync {
         }
         guard let folded else { throw CompanionBook.Failure.busy }
         if !lost.isEmpty { notKept(lost) }
+        await settleArrived(Self.arrivedJobs(forBook), now: now)
         s.seenRev = reply.rev
         SyncDiagnostics.record(.cloudDelta)
         return (s, .changes(folded.applied + folded.removed))
+    }
+
+    // MARK: - A price cut that arrived (#120, item 105)
+
+    /// The jobs a pull's changes carry: the ids of their `printLog` records.
+    nonisolated static func arrivedJobs(_ payloads: [[String: JSONValue]]) -> Set<String> {
+        var ids: Set<String> = []
+        for p in payloads {
+            guard case .array(let rows)? = p["deltas"] else { continue }
+            for case .object(let d) in rows where d["collection"] == .string("printLog") {
+                if case .object(let r)? = d["record"], case .string(let id)? = r["id"] { ids.insert(id) }
+            }
+        }
+        return ids
+    }
+
+    /// A job that arrived by cloud pull is settled as a LAN or local write is
+    /// (lib/lan-server.js settleChangedJobs, the desktop's afterMerge): lib's
+    /// `settleAboveBill`, through the engine. Paid above the bill after a cut
+    /// elsewhere is kept owed back and the shop asked; a payment plan's
+    /// question is refreshed to what is above the bill NOW, under the key the
+    /// merge computes, so the line the job page shows (`aboveBillNow`) is the
+    /// amount the book records and an answer bound to it (`BookWriter.
+    /// answerAboveBill`) is not refused `changed` for a stale record.
+    ///
+    /// `arrived`: the jobs this pull brought; nil, every job. Jobs not settled
+    /// on an earlier round (`SettleRetry`) go again with them. Each changed
+    /// job is written as an edit (stamped), so the settle goes up with this
+    /// round's push, as a LAN settle travels with the write.
+    ///
+    /// WRITTEN ONLY OVER THE COPY IT WAS WORKED OUT FROM (#3278 review HIGH):
+    /// the engine is awaited with the main actor free, and a payment taken
+    /// meanwhile (the sheet, a LAN adopt) must not be overwritten by the
+    /// settle's older paid and log and pushed as newest. A job changed since
+    /// the read is left as it is now and settled next round, from that copy.
+    /// So is one whose write failed, and every one when the rule could not run
+    /// (#3278 review MED 3): a phone-only shop has nobody else to settle it.
+    /// Never blocks the pull.
+    func settleArrived(_ arrived: Set<String>?, now: Date) async {
+        guard settlesAboveBill else { return }
+        let book = book
+        let tries = SettleRetry.read(book)
+        let retry = Set(tries.keys)
+        var ids: Set<String>? = arrived
+        if retry.contains(SettleRetry.all) { ids = nil } else if let a = arrived { ids = a.union(retry) }
+        guard ids?.isEmpty != true else { return }
+        var later: Set<String> = []
+        do {
+            // The whole printLog, off the main actor (#3278 review LOW 6).
+            let store = try await OffMain.run { try book.read() }
+            if case .array(let rows)? = store["printLog"] {
+                var settings: [String: JSONValue] = [:]
+                if case .object(let st)? = store["settings"] { settings = st }
+                var clients: [JSONValue] = []
+                if case .array(let c)? = store["clients"] { clients = c }
+                let done = try await engine.settleAboveBill(orders: rows, ids: ids.map { $0.sorted() }, settings: settings,
+                                                            clients: clients, today: Self.settleDay(now))
+                #if DEBUG
+                try afterSettleRuleForTesting?()
+                #endif
+                for changed in done.changed {
+                    guard case .object(let after) = changed, case .string(let id)? = after["id"],
+                          case .object(let before)? = rows.first(where: {
+                              if case .object(let o) = $0, o["id"] == .string(id) { return true }
+                              return false
+                          }) else { continue }
+                    do {
+                        if try !Self.writeSettle(from: before, to: after, id: id, book: book) { later.insert(id) }
+                    } catch {
+                        later.insert(id)
+                    }
+                }
+            }
+        } catch {
+            later = ids ?? [SettleRetry.all]
+        }
+        SettleRetry.write(SettleRetry.next(later, after: tries), to: book)
+    }
+
+    /// The settle's day: the LOCAL day of `now`, as lib's correctionDay stamps
+    /// it from the desktop's and the LAN server's `now` (dayOnly reads the
+    /// device's zone: Riyadh at 21:30Z is already the next day; #3278 re-check).
+    nonisolated static func settleDay(_ now: Date, in zone: TimeZone = .current) -> String {
+        BookWriter.localDay(now, in: zone)
+    }
+
+    /// The settle's changes onto the job, only while it is still the copy the
+    /// rule read (its rev and stamp aside). False: it changed meanwhile and
+    /// nothing was written. A job gone since is nothing to settle (true).
+    nonisolated static func writeSettle(from before: [String: JSONValue], to after: [String: JSONValue],
+                                        id: String, book: CompanionBook) throws -> Bool {
+        func content(_ r: [String: JSONValue]) -> [String: JSONValue] {
+            var c = r; c["rev"] = nil; c["updatedAt"] = nil; return c
+        }
+        var moved = false
+        try book.updateRecord(collection: "printLog", id: id) { record in
+            guard content(record) == content(before) else { moved = true; return }
+            for (key, value) in after where before[key] != value { record[key] = value }
+            for key in before.keys where after[key] == nil { record[key] = nil }
+        }
+        return !moved
     }
 
     /// The shop a book says it is linked to — `settings.cloud.shopId`, which
@@ -522,6 +641,56 @@ struct CloudSync {
             }
         }
         return (s, .needsTheMac)
+    }
+}
+
+/// Jobs a pull's settle left for the next round (`CloudSync.settleArrived`),
+/// each with the rounds it has failed: beside the book, never in it (as
+/// `CompanionBook.scopeURL`), and erased with it (`CompanionBook.forget`).
+/// `all`: the whole book, when a whole pull's settle could not run.
+///
+/// CAPPED (#3278 re-check): a job left `cap` rounds running is dropped and
+/// logged, never tried for ever; it settles again when a pull next brings it
+/// (or, for `all`, at the next whole pull), as before this note existed.
+enum SettleRetry {
+    static let all = "*"
+    static let cap = 5
+    nonisolated static let log = Logger(subsystem: "com.khaytapp.companion", category: "above-bill-settle")
+
+    static func url(_ book: CompanionBook) -> URL { book.directory.appending(path: "above-bill-settle-later.json") }
+
+    /// Id → rounds failed so far.
+    static func read(_ book: CompanionBook) -> [String: Int] {
+        guard let data = try? Data(contentsOf: url(book)),
+              let ids = try? JSONDecoder().decode([String: Int].self, from: data) else { return [:] }
+        return ids
+    }
+
+    /// The note after a round: what was left this round, one more round
+    /// counted; what reached the cap dropped, and said in the log.
+    static func next(_ left: Set<String>, after tries: [String: Int]) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for id in left {
+            let n = (tries[id] ?? 0) + 1
+            if n >= cap {
+                log.error("above-bill settle gave up on \(id, privacy: .public) after \(n, privacy: .public) rounds")
+            } else {
+                out[id] = n
+            }
+        }
+        return out
+    }
+
+    /// Best effort: a note not written settles nothing late, as before it.
+    static func write(_ ids: [String: Int], to book: CompanionBook) {
+        let file = url(book)
+        if ids.isEmpty {
+            guard FileManager.default.fileExists(atPath: file.path) else { return }
+            try? ShopGate.write(requiring: book.url) { try FileManager.default.removeItem(at: file) }
+            return
+        }
+        guard let data = try? JSONEncoder().encode(ids) else { return }
+        try? ShopGate.write(requiring: book.url) { try data.write(to: file, options: .atomic) }
     }
 }
 
