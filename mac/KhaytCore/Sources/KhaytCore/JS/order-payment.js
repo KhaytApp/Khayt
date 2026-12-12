@@ -800,7 +800,16 @@
     // A key already kept is never kept again, and NOTHING is lowered for it: lowering paid and then finding
     // the receipt already there would lose the difference (addOverpaid refuses a repeated key).
     const k = String(key || 'credit');
-    if (overpaidReceipts(order).some((x) => x && String(x.key) === k)) return 0;
+    // Held by ANY receipt, a fully reversed one (amount 0) included: addOverpaid refuses every held key, so
+    // a key read as free here lowered paid and then wrote nothing (the difference left the books).
+    if (keyHeld(order, k)) {
+      // …and the job is never left above its bill with no question (as settleAboveBill's fallback, for a
+      // credit note too): the question is a repeated one, so Keep and Refund use a fresh key.
+      const unit0 = Math.pow(10, minorDigitsOf(order, c));
+      const above = aboveBillNow(order, c);
+      if (!order.aboveBillAsk && above >= 0.5 / unit0) order.aboveBillAsk = { key: k, amount: above, at: correctionDay(c), repeated: true };
+      return 0;
+    }
     // A carry-in is tendered FIRST, at what was carried (#3191 review 2): the cash is what is kept above
     // the bill. Read at its effective value the carry would shrink to fit the cash, hand the difference
     // back to the voided job, and leave the journal (which books the whole carry) with this job's A/R in
@@ -874,7 +883,7 @@
       const now = aboveBillNow(order, c);
       if (now >= 0.5 / unit) {
         plan.amount = now;
-        if (/^synced:/.test(String(plan.key)) && !overpaidReceipts(order).some((x) => x && String(x.key) === key)) plan.key = key;
+        if (/^synced:/.test(String(plan.key)) && !keyHeld(order, key)) plan.key = key;
       }
     }
     // Nothing kept, and still above the bill (the key already kept for an earlier merge of the same
@@ -917,7 +926,9 @@
     if (!ask || typeof ask !== 'object' || (ask.repeated !== true && !ask.planHeld)) return { kept: 0 };
     const unit = Math.pow(10, minorDigitsOf(order, c));
     const day = correctionDay(c);
-    const taken = new Set(overpaidReceipts(order).map((x) => x && String(x.key)));
+    // Every key a receipt holds, a reversed one's too (keyHeld): the key chosen here must be one addOverpaid writes.
+    const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : {};
+    const taken = new Set((Array.isArray(op.receipts) ? op.receipts : []).filter((x) => x && x.key != null).map((x) => String(x.key)));
     // The plan's own question was never kept: its key first. A repeated one, or that key kept: the again keys.
     const again = String(ask.key) + ':again:' + day;
     let key = ask.repeated !== true && !taken.has(String(ask.key)) ? String(ask.key) : again;
@@ -1001,7 +1012,7 @@
     // itself keeps when no plan holds it: its own key, logged 'credit_note' with no key on the log row, so
     // the payment log reads the same with a plan or without. Any other question: as a cut's (keepRepeatedAsk).
     const ask = order.aboveBillAsk;
-    const noteKey = ask && /^credit:/.test(String(ask.key)) && !overpaidReceipts(order).some((x) => x && String(x.key) === String(ask.key)) ? String(ask.key) : null;
+    const noteKey = ask && /^credit:/.test(String(ask.key)) && !keyHeld(order, String(ask.key)) ? String(ask.key) : null;
     const again = noteKey ? { kept: keepAboveBill(order, c, noteKey, 'credit_note') } : keepRepeatedAsk(order, c);
     if (!(again.kept > 0)) {
       // Never half done: the rows go back exactly as they were.
