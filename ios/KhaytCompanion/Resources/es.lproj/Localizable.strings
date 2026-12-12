@@ -2124,3 +2124,17 @@
 "ends_at.when" = "Termina %@";
 "ends_at.tomorrow" = "mañana %@";
 "machines.time_left" = "quedan %@";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "Se pagó {amount} por encima de la factura tras un cambio de precio en otro dispositivo ({date}). Por ahora queda como saldo a devolver al cliente.";
+"above.ask_again" = "Hay {amount} pagado de nuevo por encima de la factura tras un cambio de precio en otro dispositivo ({date}); el mismo cambio ya se saldó una vez. Reembólsalo o déjalo como saldo a devolver al cliente.";
+"above.refund" = "Devolver {amount}…";
+"above.keep" = "Mantener como saldo a devolver";
+"above.not_kept" = "Aún no se pudo dejar como saldo a devolver, así que sigue en el trabajo. Inténtalo de nuevo o corrige el pago en la hoja de pago.";
+"above.plan_held" = "El plan de pagos de este trabajo registra {amount} más que su nueva factura ({date}). ¿Conservar la diferencia como saldo a favor del cliente?";
+"above.plan_keep" = "Conservar {amount} a favor del cliente";
+"above.plan_not_now" = "Ahora no";
+"above.plan_base" = "Este plan empezó con más ya pagado que la nueva factura, así que sus cuotas no pueden absorber la diferencia. La pregunta sigue en el trabajo.";
+"above.plan_recorded" = "El plan de pagos de este trabajo registra más que eso como pagado. Corrige primero los pagos del plan.";
+"above.changed" = "Esto cambió desde que se mostró: otro dispositivo cambió el precio o el pago. No se registró nada; ahora se muestra como está.";

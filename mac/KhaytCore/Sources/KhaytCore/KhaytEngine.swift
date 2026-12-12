@@ -14247,6 +14247,53 @@ public actor KhaytEngine {
         /// lib `paidAboveBill`'s excess, at the job's digits): what the
         /// sheet's Save asks about (item 80 B). 0 on a payment plan's floor.
         public var aboveBill: Double? = nil
+        /// The question a price cut from ANOTHER device left on the job (#120,
+        /// lib `order.aboveBillAsk`), as the book keeps it. Nil when none.
+        public var ask: AboveBillAsk? = nil
+        /// lib `aboveBillNow`: what is paid above the bill now, at the job's
+        /// digits (a plan's question is said only while it is above 0).
+        public var aboveNow: Double? = nil
+        /// lib `owedBackOf` for the job: what it keeps owed back now. The
+        /// question's Refund is at most this (`answerAboveBill`).
+        public var owedBack: Double? = nil
+    }
+
+    /// `order.aboveBillAsk` (#120, item 105): settled on a merge, answered by
+    /// `answerAboveBill`. `planHeld`: a payment plan's recorded rows hold the
+    /// money; `repeated`: the same change was settled once before.
+    public struct AboveBillAsk: Decodable, Sendable, Equatable {
+        public let key: String
+        public let amount: Double
+        public let at: String?
+        public var planHeld: Bool? = nil
+        public var repeated: Bool? = nil
+
+        public init(key: String, amount: Double, at: String?, planHeld: Bool? = nil, repeated: Bool? = nil) {
+            self.key = key; self.amount = amount; self.at = at; self.planHeld = planHeld; self.repeated = repeated
+        }
+    }
+
+    /// What `answerAboveBill` did. `order` is the job after it (mutated only
+    /// on ok); `refused` is lib's code (no_question, not_kept, plan_recorded,
+    /// base_above_bill, a refund's own refusal).
+    public struct AboveBillAnswer: Decodable, Sendable {
+        public let order: JSONValue
+        public let ok: Bool
+        public let refused: String?
+        public let kept: Double?
+        public let refunded: Double?
+    }
+
+    /// The shop's answer to a synced cut's question: lib
+    /// `KhaytOrderPayment.answerAboveBill(order, answer, ctx)`, nothing worked
+    /// out here. `answer` is "keep" or "refund"; a refund is recorded `today`
+    /// by `method`.
+    public func answerAboveBill(order: JSONValue, answer: String, orders: [JSONValue],
+                                settings: [String: JSONValue], clients: [JSONValue] = [],
+                                today: String, method: String? = nil) throws -> AboveBillAnswer {
+        try refundDoor("answerAboveBill", settings: settings,
+                       [order, .string(answer), .array(orders), .array(clients), .string(today),
+                        method.map(JSONValue.string) ?? .null], as: AboveBillAnswer.self)
     }
 
     /// The payment sheet's figures: what is billed, and what is already paid
@@ -14265,6 +14312,12 @@ public actor KhaytEngine {
                         // it was paid), as the sheet's Save would ask about it; 0 on a plan's floor.
                         + " if (P.paidAboveBill) { var cut = P.paidAboveBill(o, o.paidAmount,"
                         + " Object.assign({}, ctx, {refuseOverCap: true})); r.aboveBill = cut && !cut.plan ? cut.excess : 0; }"
+                        // #120 / item 105: the question a cut on another device left, as kept.
+                        + " var q = o.aboveBillAsk; if (q && typeof q === 'object' && q.key != null) {"
+                        + " r.ask = {key: String(q.key), amount: +q.amount || 0, at: q.at || null,"
+                        + " planHeld: q.planHeld === true, repeated: q.repeated === true};"
+                        + " if (P.aboveBillNow) r.aboveNow = P.aboveBillNow(o, ctx);"
+                        + " if (P.owedBackOf) r.owedBack = P.owedBackOf(o, ctx.orders && ctx.orders.length ? ctx.orders : [o], ctx); }"
                         + " return r; })"
                         + "(ARG0, {settings: ARG1, orders: ARG2, clients: ARG3})",
                           [order, .object(settings), .array(orders), .array(clients)], as: CashDue.self)
@@ -17509,11 +17562,34 @@ public actor KhaytEngine {
                                       method: String, orders: [JSONValue],
                                       settings: [String: JSONValue] = [:],
                                       clients: [JSONValue] = []) throws -> RefundAfterVoid {
-        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefund(o,"
-                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4, {orders: ARG4, settings: ARG5, clients: ARG6});"
+        try refundDoor("recordRefund", settings: settings,
+                       [order, .number(amount), .string(at), .string(method), .array(orders), .array(clients)],
+                       as: RefundAfterVoid.self)
+    }
+
+    /// ONE crossing for the two money-back doors: a refund recorded
+    /// (`recordRefund`) and the answer to a price cut's question
+    /// (`answerAboveBill`, #120 / item 105). ARG0 names the door. Sharing it
+    /// keeps the Mac's JavaScript crossings at the ceiling
+    /// (test/mac-js-ceiling.test.js): no new crossing for a new rule.
+    /// `settings` is trimmed here, once, for both (RuleSettingsGuardTests):
+    /// ARG0 the door, ARG1 the settings, then the door's own arguments.
+    private func refundDoor<T: Decodable>(_ door: String, settings: [String: JSONValue],
+                                          _ args: [JSONValue], as type: T.Type) throws -> T {
+        try runtime.call2("(function(){var P = KhaytOrderPayment, S = ARG1, o = ARG2;"
+                        + " if (ARG0 === 'answerAboveBill') {"
+                        // The book with THIS job object in it, as lib's callers hand it:
+                        // the rule reads the job and the book together (owed back, carries).
+                        + " var os = (ARG4 || []).map(function (x) { return x && o && x.id === o.id ? o : x; });"
+                        + " var a = P.answerAboveBill(o, ARG3,"
+                        + " {orders: os, settings: S, clients: ARG5, today: ARG6, method: ARG7 || undefined});"
+                        + " a = a || {ok: false, refused: 'no_answer'};"
+                        + " return {order: o, ok: a.ok === true, refused: a.refused || null,"
+                        + " kept: a.kept == null ? null : a.kept, refunded: a.refunded == null ? null : a.refunded}; }"
+                        + " var r = P.recordRefund(o,"
+                        + " {amount: ARG3, at: ARG4, method: ARG5}, ARG6, {orders: ARG6, settings: S, clients: ARG7});"
                         + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
-                          [order, .number(amount), .string(at), .string(method), .array(orders),
-                           .object(ruleSettings(settings)), .array(clients)], as: RefundAfterVoid.self)
+                          [.string(door), .object(ruleSettings(settings))] + args, as: type)
     }
 
     // MARK: - Carrying money paid after a void onto another job (#2981)

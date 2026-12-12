@@ -36,6 +36,11 @@ struct RecordPaymentSheet: View {
     /// Opened from the money card's Record refund… (frame D): the refund form
     /// alone, with what the job keeps owed back.
     var refundOnly: Double? = nil
+    /// Opened from a synced cut's question (#120): the refund is that
+    /// question's answer, recorded by lib's `answerAboveBill`.
+    /// The question's key and the amount it said: the save is refused as
+    /// `changed` if the rule would refund anything else (#3275 review).
+    var answersAboveBill: (key: String, amount: Double)? = nil
     let onSaved: () async -> Void
 
     @State private var amount = ""
@@ -296,7 +301,11 @@ struct RecordPaymentSheet: View {
         error = nil
         defer { isSaving = false }
         do {
-            try await api.recordRefund(orderId: orderId, amount: amount, method: refundMethod)
+            if let shown = answersAboveBill {
+                try await api.answerAboveBill(orderId: orderId, answer: "refund", method: refundMethod, shown: shown)
+            } else {
+                try await api.recordRefund(orderId: orderId, amount: amount, method: refundMethod)
+            }
             CompanionHaptics.success()
             await onSaved()
             dismiss()

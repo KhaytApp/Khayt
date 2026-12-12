@@ -2124,3 +2124,17 @@
 "ends_at.when" = "Endet %@";
 "ends_at.tomorrow" = "morgen %@";
 "machines.time_left" = "noch %@";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "{amount} wurde nach einer Preisänderung auf einem anderen Gerät über den Rechnungsbetrag hinaus bezahlt ({date}). Der Betrag wird vorerst als Guthaben des Kunden geführt.";
+"above.ask_again" = "{amount} ist nach einer Preisänderung auf einem anderen Gerät erneut über den Rechnungsbetrag hinaus bezahlt ({date}); dieselbe Änderung wurde schon einmal ausgeglichen. Erstatte den Betrag oder führe ihn als Guthaben des Kunden.";
+"above.refund" = "{amount} erstatten…";
+"above.keep" = "Als Guthaben behalten";
+"above.not_kept" = "Der Betrag konnte noch nicht als Guthaben des Kunden geführt werden und bleibt am Auftrag. Versuche es erneut oder korrigiere die Zahlung im Zahlungsfenster.";
+"above.plan_held" = "Der Zahlungsplan dieses Auftrags verbucht {amount} mehr als die neue Rechnung ({date}). Die Differenz als Guthaben des Kunden behalten?";
+"above.plan_keep" = "{amount} als Guthaben behalten";
+"above.plan_not_now" = "Nicht jetzt";
+"above.plan_base" = "Dieser Plan begann mit mehr bereits Bezahltem als die neue Rechnung, daher können seine Raten die Differenz nicht auffangen. Die Frage bleibt am Auftrag.";
+"above.plan_recorded" = "Der Zahlungsplan dieses Auftrags verbucht mehr als das als bezahlt. Zuerst die Planzahlungen korrigieren.";
+"above.changed" = "Das hat sich seit der Anzeige geändert: Ein anderes Gerät hat den Preis oder die Zahlung geändert. Es wurde nichts verbucht; es wird jetzt neu angezeigt.";
