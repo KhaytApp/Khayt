@@ -1,0 +1,1 @@
+- A test now keeps "Create order & send to queue" from reading as saving a quote in any language, and French writing VAT instead of TVA (no visible change).
