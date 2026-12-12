@@ -135,7 +135,7 @@ final class AboveBillQuestionTests: XCTestCase {
     func testEveryStoryStepByStepThroughThePhonesAnswer() async throws {
         let engine = try Self.sharedEngine.get()
         let all = try vectors()
-        XCTAssertEqual(all.count, 55, "every vector in the file")
+        XCTAssertEqual(all.count, 60, "every vector in the file")
         var answers = 0
         for v in all {
             guard case .string(let name)? = v["name"], case .array(let steps)? = v["steps"],
@@ -171,7 +171,7 @@ final class AboveBillQuestionTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(answers, 42, "every answer step went through the phone's bridge")
+        XCTAssertEqual(answers, 47, "every answer step went through the phone's bridge")
     }
 
     /// Item 105: Keep on a plan's question ends EXACTLY where the same job with
