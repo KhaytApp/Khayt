@@ -41,6 +41,12 @@ const job = (over) => Object.assign({ id: 'A', status: 'completed', date: '2026-
 
 // The conflict's key kept by an earlier merge and `refunded` of it refunded since; the record arrives paid 1150
 // again (a repeated question).
+// The earlier 150 kept and its question still standing, the record arrived paid 1150 again (paid and its
+// log from the older side, the receipt and the question from the newer).
+const staleAsk = () => Object.assign(job(), {
+  overpaid: { receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }], refunds: [] },
+  aboveBillAsk: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01' },
+});
 const refundedAgain = (refunded) => Object.assign(job(), { overpaid: {
   receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }],
   refunds: [{ at: '2026-12-02', amount: refunded == null ? 150 : refunded, method: 'cash' }] } });
@@ -87,6 +93,7 @@ function run(c) {
   const after = [];
   for (const st of c.steps) {
     const a = book.find((o) => o.id === 'A');
+    const was = JSON.stringify(book);
     let said = null;
     if (st.step === 'settle') said = { kept: r3(Pay.settleAboveBill(a, ctx())) };
     else if (st.step === 'answer') said = Pay.answerAboveBill(a, st.answer, ctx());
@@ -105,6 +112,8 @@ function run(c) {
       if (st.answer) Pay.answerAboveBill(b, st.answer, { settings, clients: [], orders: other, now: NOW, today: '2026-12-09' });
       said = { identical: JSON.stringify(b) === JSON.stringify(a) };
     } else throw new Error('step ' + st.step);
+    // 'changed' is refused before any write (the contract the iPhone and the Mac share): the book is byte-identical.
+    if (said && said.refused === 'changed' && JSON.stringify(book) !== was) throw new Error(`${c.name}: refused changed, yet the book was written`);
     after.push(Object.assign({ step: st.step, said }, read(book, settings)));
   }
   return after;
@@ -363,6 +372,21 @@ const CASES = [
     expect: { paid: 1150, receipts: 0, askAmount: null, taken: {} } },
   { name: 'raise_after_settle', about: 'settled, then the price raised here to 1100: paid stays 1000 (a raise never lowers paid, r7); 100 now owed by the customer and 150 owed back to them, both stated (netting them is the shop\'s answer)',
     book: [job()], steps: [{ step: 'settle' }, { step: 'edit', change: { price: 1100 } }], expect: { paid: 1000, owedBack: 150, ar: 100 } },
+  // AN ORDINARY QUESTION LEFT STANDING WHILE THE JOB IS ABOVE ITS BILL AGAIN (Fable, #3281 re-check): the
+  // earlier 150 kept and still asked about, the record arriving paid 1150 again. Keep on the old question
+  // cleared it with nothing kept; it is refused 'changed' and writes nothing, and settle asks again.
+  { name: 'stale_question_keep_refused', heldAbove: true, about: 'the earlier 150 kept and its question still standing, the job paid 1150 on 1000 again: Keep on the old question is refused changed (the amount above the bill now, 150, returned) and nothing is written: paid 1150, one receipt, the question as it was',
+    book: [staleAsk()], steps: [{ step: 'answer', answer: 'keep' }],
+    expect: { paid: 1150, receipts: 1, owedBack: 150, refused: 'changed', ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01' } } },
+  { name: 'stale_question_settle_asks_again', heldAbove: true, about: 'the same, then settled (a merge or pull): the question becomes a repeated one at what is above the bill now; Keep then keeps that 150 under …:again:<day>, so paid 1000 and 300 owed back',
+    book: [staleAsk()], steps: [{ step: 'answer', answer: 'keep' }, { step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 2, owedBack: 300, askAmount: null } },
+  { name: 'stale_question_after_arrival', heldAbove: true, about: 'settled (150 kept, asked), then the record arrives paid 1150 again: the merge\'s settle turns the standing question into a repeated one at 150, never left about the money already kept',
+    book: [job()], steps: [{ step: 'settle' }, { step: 'arrive', change: { paidAmount: 1150, paymentLog: [{ at: '2026-10-05', amount: 1150, method: 'cash' }] } }],
+    expect: { paid: 1150, receipts: 1, owedBack: 150, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-09', repeated: true } } },
+  { name: 'stale_question_refund_then_settle', heldAbove: true, about: 'the same, answered Refund: the earlier 150 (really owed) is refunded, and the 150 above the bill now is asked at once as a repeated question (paid untouched), never left above its bill with no question; the one-job settle the job page runs after it changes nothing more',
+    book: [staleAsk()], steps: [{ step: 'answer', answer: 'refund' }, { step: 'settle' }],
+    expect: { paid: 1150, receipts: 1, refunded: 150, owedBack: 0, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-09', repeated: true } } },
 ];
 
 function build() {

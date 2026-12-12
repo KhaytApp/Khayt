@@ -64,7 +64,9 @@ test('the job page asks once (Figma 263:151 A2): amber, Refund with the amount, 
   assert.match(src, /const planHeld = [^;]*&& stillAbove;/);
   assert.match(src, /t\(again \? 'jp\.above_ask_again' : 'jp\.above_ask', \{ amount: askAmount/);
   // Refund on a repeated question keeps what is above the bill first, saved, before the refund sheet opens.
-  assert.match(src, /if \(j\.aboveBillAsk\.repeated === true && OP && OP\.keepRepeatedAsk\) \{\s*const r = OP\.keepRepeatedAsk\(j, ctx\);[\s\S]{0,200}global\.saveAll\(\);\s*render\(\);[\s\S]{0,120}if \(r\.refused\) return;[\s\S]{0,400}\}\s*openRefundAfterVoid/);
+  assert.match(src, /if \(j\.aboveBillAsk\.repeated === true && OP && OP\.keepRepeatedAsk\) \{\s*const r = OP\.keepRepeatedAsk\(j, ctx\);[\s\S]{0,200}global\.saveAll\(\);\s*render\(\);[\s\S]{0,120}if \(r\.refused\) return;[\s\S]{0,400}\}\s*(?:\/\/[^\n]*\n\s*)*openRefundAfterVoid/);
+  // A recorded refund answers the question, then that ONE job is settled (a stale question: asked about what is above now).
+  assert.match(src, /openRefundAfterVoid\(openId, \+j\.aboveBillAsk\.amount, \(x\) => \{\s*delete x\.aboveBillAsk;\s*if \(OP && OP\.settleAboveBill\) OP\.settleAboveBill\(x, ctx\);\s*\}\);/);
   // A plan holding the money (#3213 review 1): the plan's words, Keep and Not now, no Refund.
   for (const f of fs.readdirSync(path.join(root, 'renderer', 'locales')).filter((x) => x.endsWith('.js'))) {
     const text = read('renderer/locales/' + f);
@@ -77,7 +79,6 @@ test('the job page asks once (Figma 263:151 A2): amber, Refund with the amount, 
   assert.match(src, /<div class="jp-ask" role="status">/);
   assert.match(src, /data-jp="above-refund">\$\{t\('jp\.above_refund', \{ amount: askAmount \}\)\}/);
   assert.match(src, /const pav = askHtml \|\| pavCard;/, 'the question stands in for the owed-back card until answered');
-  assert.match(src, /openRefundAfterVoid\(openId, \+j\.aboveBillAsk\.amount, \(x\) => \{ delete x\.aboveBillAsk; \}\)/);
   assert.match(src, /if \(typeof afterRecorded === 'function'\) afterRecorded\(o\);\s*if \(typeof global\.saveAll === 'function'\) global\.saveAll\(\);/);
   assert.match(src, /OP\.answerAboveBill\(j, 'keep', ctx\)/);
   assert.match(read('renderer/css/overpaid.css'), /\.jp-ask \{[^}]*--warning/);
@@ -244,7 +245,9 @@ test('a question on a job voided since is cleared; a refused Keep says why', () 
   assert.equal(o.aboveBillAsk, undefined);
   assert.equal(o.paidAmount, 1150, 'nothing kept: paid after void is the reversal\'s to settle');
   const src = read('renderer/job-page.js');
-  assert.match(src, /const out = OP && OP\.answerAboveBill \? OP\.answerAboveBill\(j, 'keep', ctx\) : null;\s*\/\/[^\n]*\n\s*if \(out && out\.refused && typeof global\.toast === 'function'\) \{\s*global\.toast\(t\(out\.refused === 'plan_recorded' \? 'pay\.plan_recorded' : out\.refused === 'base_above_bill' \? 'jp\.above_plan_base' : 'jp\.above_not_kept'\), 'error', 8000\);/);
+  assert.match(src, /const out = OP && OP\.answerAboveBill \? OP\.answerAboveBill\(j, 'keep', ctx\) : null;\s*\/\/[^\n]*\n\s*if \(out && out\.refused && typeof global\.toast === 'function'\) \{[\s\S]{0,900}else global\.toast\(t\(out\.refused === 'plan_recorded' \? 'pay\.plan_recorded' : out\.refused === 'base_above_bill' \? 'jp\.above_plan_base' : 'jp\.above_not_kept'\), 'error', 8000\);/);
+  // 'changed' (a stale question): the figure now, then that one job settled so the new question is asked.
+  assert.match(src, /if \(out\.refused === 'changed'\) \{\s*global\.toast\(t\('pay\.price_below_changed', \{ excess: money\(j, out\.above\) \}\), 'error', 15000\);\s*if \(OP && OP\.settleAboveBill\) OP\.settleAboveBill\(j, ctx\);\s*\}/);
   for (const f of fs.readdirSync(path.join(root, 'renderer', 'locales')).filter((x) => x.endsWith('.js'))) {
     assert.match(read('renderer/locales/' + f), /"jp\.above_not_kept": "[^"]+"/, f);
   }

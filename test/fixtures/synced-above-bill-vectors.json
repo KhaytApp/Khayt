@@ -6862,6 +6862,444 @@
           "cashFlowTotal": 1150
         }
       ]
+    },
+    {
+      "name": "stale_question_keep_refused",
+      "about": "the earlier 150 kept and its question still standing, the job paid 1150 on 1000 again: Keep on the old question is refused changed (the amount above the bill now, 150, returned) and nothing is written: paid 1150, one receipt, the question as it was",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "synced:1000.00:1150.00",
+                "at": "2026-12-01",
+                "amount": 150,
+                "method": "cash"
+              }
+            ],
+            "refunds": []
+          },
+          "aboveBillAsk": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-01"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "answer",
+          "said": {
+            "ok": false,
+            "refused": "changed",
+            "above": 150
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-01"
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": -150,
+          "journalCash": 1300,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "stale_question_settle_asks_again",
+      "about": "the same, then settled (a merge or pull): the question becomes a repeated one at what is above the bill now; Keep then keeps that 150 under …:again:<day>, so paid 1000 and 300 owed back",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "synced:1000.00:1150.00",
+                "at": "2026-12-01",
+                "amount": 150,
+                "method": "cash"
+              }
+            ],
+            "refunds": []
+          },
+          "aboveBillAsk": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-01"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "answer",
+          "answer": "keep"
+        },
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "keep"
+        }
+      ],
+      "after": [
+        {
+          "step": "answer",
+          "said": {
+            "ok": false,
+            "refused": "changed",
+            "above": 150
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-01"
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": -150,
+          "journalCash": 1300,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09",
+            "repeated": true
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": -150,
+          "journalCash": 1300,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            },
+            {
+              "key": "synced:1000.00:1150.00:again:2026-12-09",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 300,
+          "ask": null,
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00:again:2026-12-09"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -300,
+          "journalCash": 1300,
+          "cashFlowTotal": 1300
+        }
+      ]
+    },
+    {
+      "name": "stale_question_after_arrival",
+      "about": "settled (150 kept, asked), then the record arrives paid 1150 again: the merge's settle turns the standing question into a repeated one at 150, never left about the money already kept",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "arrive",
+          "change": {
+            "paidAmount": 1150,
+            "paymentLog": [
+              {
+                "at": "2026-10-05",
+                "amount": 1150,
+                "method": "cash"
+              }
+            ]
+          }
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "arrive",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09",
+            "repeated": true
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": -150,
+          "journalCash": 1300,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "stale_question_refund_then_settle",
+      "about": "the same, answered Refund: the earlier 150 (really owed) is refunded, and the 150 above the bill now is asked at once as a repeated question (paid untouched), never left above its bill with no question; the one-job settle the job page runs after it changes nothing more",
+      "heldAbove": true,
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "synced:1000.00:1150.00",
+                "at": "2026-12-01",
+                "amount": 150,
+                "method": "cash"
+              }
+            ],
+            "refunds": []
+          },
+          "aboveBillAsk": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-01"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "answer",
+          "answer": "refund"
+        },
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "refunded": 150
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 150,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09",
+            "repeated": true
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": 0,
+          "journalCash": 1150,
+          "cashFlowTotal": 1000
+        },
+        {
+          "step": "settle",
+          "said": {
+            "kept": 0
+          },
+          "paid": 1150,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 150,
+          "owedBack": 0,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09",
+            "repeated": true
+          },
+          "loweringRows": [],
+          "ar": -150,
+          "customerCredit": 0,
+          "journalCash": 1150,
+          "cashFlowTotal": 1000
+        }
+      ]
     }
   ]
 }
