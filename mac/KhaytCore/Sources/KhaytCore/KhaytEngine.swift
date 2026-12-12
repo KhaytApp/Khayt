@@ -14291,17 +14291,9 @@ public actor KhaytEngine {
     public func answerAboveBill(order: JSONValue, answer: String, orders: [JSONValue],
                                 settings: [String: JSONValue], clients: [JSONValue] = [],
                                 today: String, method: String? = nil) throws -> AboveBillAnswer {
-        // The book with THIS job object in it, as lib's callers hand it: the
-        // rule reads the job and the book together (owed back, carries).
-        try runtime.call2("(function(){var o = ARG0; var os = (ARG2 || []).map(function (x) {"
-                        + " return x && o && x.id === o.id ? o : x; });"
-                        + " var r = KhaytOrderPayment.answerAboveBill(o, ARG1,"
-                        + " {orders: os, settings: ARG3, clients: ARG4, today: ARG5, method: ARG6 || undefined});"
-                        + " r = r || {ok: false, refused: 'no_answer'};"
-                        + " return {order: o, ok: r.ok === true, refused: r.refused || null,"
-                        + " kept: r.kept == null ? null : r.kept, refunded: r.refunded == null ? null : r.refunded};})()",
-                          [order, .string(answer), .array(orders), .object(ruleSettings(settings)), .array(clients),
-                           .string(today), method.map(JSONValue.string) ?? .null], as: AboveBillAnswer.self)
+        try refundDoor("answerAboveBill", settings: settings,
+                       [order, .string(answer), .array(orders), .array(clients), .string(today),
+                        method.map(JSONValue.string) ?? .null], as: AboveBillAnswer.self)
     }
 
     /// The payment sheet's figures: what is billed, and what is already paid
@@ -17570,11 +17562,34 @@ public actor KhaytEngine {
                                       method: String, orders: [JSONValue],
                                       settings: [String: JSONValue] = [:],
                                       clients: [JSONValue] = []) throws -> RefundAfterVoid {
-        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefund(o,"
-                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4, {orders: ARG4, settings: ARG5, clients: ARG6});"
+        try refundDoor("recordRefund", settings: settings,
+                       [order, .number(amount), .string(at), .string(method), .array(orders), .array(clients)],
+                       as: RefundAfterVoid.self)
+    }
+
+    /// ONE crossing for the two money-back doors: a refund recorded
+    /// (`recordRefund`) and the answer to a price cut's question
+    /// (`answerAboveBill`, #120 / item 105). ARG0 names the door. Sharing it
+    /// keeps the Mac's JavaScript crossings at the ceiling
+    /// (test/mac-js-ceiling.test.js): no new crossing for a new rule.
+    /// `settings` is trimmed here, once, for both (RuleSettingsGuardTests):
+    /// ARG0 the door, ARG1 the settings, then the door's own arguments.
+    private func refundDoor<T: Decodable>(_ door: String, settings: [String: JSONValue],
+                                          _ args: [JSONValue], as type: T.Type) throws -> T {
+        try runtime.call2("(function(){var P = KhaytOrderPayment, S = ARG1, o = ARG2;"
+                        + " if (ARG0 === 'answerAboveBill') {"
+                        // The book with THIS job object in it, as lib's callers hand it:
+                        // the rule reads the job and the book together (owed back, carries).
+                        + " var os = (ARG4 || []).map(function (x) { return x && o && x.id === o.id ? o : x; });"
+                        + " var a = P.answerAboveBill(o, ARG3,"
+                        + " {orders: os, settings: S, clients: ARG5, today: ARG6, method: ARG7 || undefined});"
+                        + " a = a || {ok: false, refused: 'no_answer'};"
+                        + " return {order: o, ok: a.ok === true, refused: a.refused || null,"
+                        + " kept: a.kept == null ? null : a.kept, refunded: a.refunded == null ? null : a.refunded}; }"
+                        + " var r = P.recordRefund(o,"
+                        + " {amount: ARG3, at: ARG4, method: ARG5}, ARG6, {orders: ARG6, settings: S, clients: ARG7});"
                         + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
-                          [order, .number(amount), .string(at), .string(method), .array(orders),
-                           .object(ruleSettings(settings)), .array(clients)], as: RefundAfterVoid.self)
+                          [.string(door), .object(ruleSettings(settings))] + args, as: type)
     }
 
     // MARK: - Carrying money paid after a void onto another job (#2981)
