@@ -35,7 +35,7 @@ test('a retired printer can be returned to service from its row', () => {
 
 test('every day-to-day list of printers leaves the retired ones out', () => {
   const sites = {
-    'machines.js': /activeMachines\(\)\.map\(m => `<option/,
+    'machines.js': /activeMachines\(\)\.map\(m => html`<option/,
     'app-boot.js': /const apiMachines = activeMachines\(\)\.filter/,
     'kanban.js': /activeMachines\(\)\.filter\(machineMatchesActiveLocation\)/,
     'dashboard.js': /const machRows = activeMachines\(\)\.map/,

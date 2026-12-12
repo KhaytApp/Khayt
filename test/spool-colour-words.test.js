@@ -39,7 +39,7 @@ test('every place the window shows a spool\'s colour asks for its words, not its
   assert.match(inv, /rawHtml\(colourSwatchHtml\(item\.color, 10\)\)\}\s*\n\s*<span style="flex:1;font-size:12\.5px;font-weight:600;">\$\{item\.material\}\$\{spoolColourWord\(item\)/, 'low-stock alert');
   assert.match(inv, /\$\{spoolColourWord\(item\) \? html`<span>\$\{spoolColourWord\(item\)\}<\/span>` : ''\}/, 'printed label');
   assert.match(inv, /const tagColour = spoolColourWord\(\{ hex: nfcData\.hex, known: nfcData\.colorName \|\| '' \}\);/, 'NFC scan');
-  assert.match(read('dashboard.js'), /dash-low-spool">\$\{colourSwatchHtml\(i\.color, 8\)\}/, 'dashboard low stock');
+  assert.match(read('dashboard.js'), /dash-low-spool">\$\{\/\* vouched: [^*]*\*\/ rawHtml\(colourSwatchHtml\(i\.color, 8\)\)\}/, 'dashboard low stock');
   const mach = read('machines.js');
   // A head as a nozzle: its colour by NAME in bold, the material under it (page 29, frame 4).
   assert.match(mach, /spoolColourWord\(\{ hex, known: \(r\.spool && r\.spool\.colourVariant\) \|\| '' \}\)/, 'printer heads');

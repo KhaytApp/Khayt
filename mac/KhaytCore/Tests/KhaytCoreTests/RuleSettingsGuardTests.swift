@@ -53,7 +53,9 @@ struct RuleSettingsGuardTests {
     static let trimmed: Set<String> = [
         // refundDoor: the one crossing for recordRefundAfterVoid (lib recordRefund) and
         // answerAboveBill (#120 / item 105: keepRepeatedAsk, keepFromPlan, owedBackOf,
-        // recordRefund). Neither reads a heavy key or copies settings; it trims for both.
+        // recordRefund) and settleAboveBill (the cloud pull's settle: keepAboveBill,
+        // settingsAreTheShops, which a shop's currency or tax keys satisfy without
+        // the heavy ones). None reads a heavy key or copies settings; it trims for all.
         "refundDoor",
         "aiFeatures", "applyJobEdit", "bnpl", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
         "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",

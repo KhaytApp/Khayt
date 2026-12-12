@@ -259,6 +259,14 @@ final class KhaytAPIClient: ObservableObject {
         return true
     }
 
+    /// Whether a cloud pull settles a price cut that arrived (#120, item 105;
+    /// `CloudSync.settleArrived`): only a phone that writes its book AND may
+    /// send it up the chain. One that may not would keep the settle as an
+    /// edit it can never send; the device that writes the book settles it.
+    func settlesAboveBill(_ session: CloudSession) -> Bool {
+        mayWriteBook && mayPushBookToCloud(session)
+    }
+
     /// The book, when this phone may write it.
     var writableBook: CompanionBook? { mayWriteBook ? book : nil }
 
@@ -2201,6 +2209,9 @@ final class KhaytAPIClient: ObservableObject {
             sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
             sync.macPaired = settings.isConfigured
             sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
+            // A price cut from another device is settled here as the Mac's LAN
+            // server settles a phone's write (#120, item 105).
+            sync.settlesAboveBill = settlesAboveBill(session)
             // The names go with the count: another shop's must not come back (a
             // PIN-paired Mac's identity is "", so the shop check cannot tell).
             sync.switchedShop = { [weak self] in self?.dismissNotKept(); self?.forgetNotSaved(); PendingRoutes.clearAll() }

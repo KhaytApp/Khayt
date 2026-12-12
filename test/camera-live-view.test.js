@@ -107,7 +107,7 @@ test('a stream-only camera plays its stream; Close drops the connection', async 
 
 test('the tile opens the live view, takes the frame\'s own shape, and the dialog\'s CSS loads in both windows', () => {
   const src = read('renderer/machines.js');
-  assert.match(src, /class="mach-cam" data-cam="\$\{escapeHtml\(m\.id\)\}" role="button" tabindex="0"[^>]*width:160px;height:90px;/);
+  assert.match(src, /class="mach-cam" data-cam="\$\{m\.id\}" role="button" tabindex="0"[^>]*width:160px;height:90px;/);
   assert.match(src, /const CAM_TILE_MAX = \{ w: 160, h: 160 \};/);
   assert.match(src, /el\.addEventListener\('click', \(\) => openCameraLive\(m\.id\)\);/);
   assert.match(src, /object-fit:contain;/);
