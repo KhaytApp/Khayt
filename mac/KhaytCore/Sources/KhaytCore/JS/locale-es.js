@@ -4796,7 +4796,7 @@
   "gcExpired": "Vencido",
   "vatReturn": "Declaración de IVA",
   "exportVatReturn": "Exportar declaración de IVA",
-  "vatr.tax_default": "VAT",
+  "vatr.tax_default": "IVA",
   "vatr.box": "Casilla",
   "vatr.box_n": "Casilla {n}",
   "vatr.description": "Descripción",

@@ -1448,7 +1448,7 @@
   "ce.phone": "Téléphone",
   "ce.email": "E-mail",
   "ce.cr": "Numéro d'enregistrement commercial",
-  "ce.vat": "Numéro de TVA intracommunautaire",
+  "ce.vat": "Numéro de TVA",
   "ce.notes": "Notes",
   "ce.notes_ph": "Notes internes sur ce client (optionnel)",
   "ce.save": "Enregistrer le client",

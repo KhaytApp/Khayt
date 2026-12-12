@@ -1,1 +1,1 @@
-- Desktop wording: the calculator's "Create order & send to queue" button now says that in French, German, Spanish, Japanese and Chinese (it read as saving a quote), and French says TVA where it said VAT.
+- Desktop wording: the calculator's "Create order & send to queue" button now says that in French, German, Spanish, Japanese and Chinese (it read as saving a quote). French says TVA where it said VAT, and the default tax name is MwSt. in German and IVA in Spanish.
