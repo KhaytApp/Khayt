@@ -637,12 +637,9 @@ jobs:
     name: Mac app tests
     needs: mac-relevant
     if: needs.mac-relevant.outputs.run == 'true'
-    # The queue and pushes to main may run on Turki's laptop (runner group
-    # khayt-laptop, Dec 2026) when the repo variable LAPTOP_RUNNER_MAC is
-    # 'true'. A PR's own run never does: a pull_request run uses the PR's copy
-    # of this file, and the group only accepts this file from main. Variable
-    # unset or 'false' = GitHub's macOS runners, as before.
-    runs-on: ${{ (vars.LAPTOP_RUNNER_MAC == 'true' && github.event_name != 'pull_request') && fromJSON('["self-hosted","macOS","khayt-laptop"]') || 'macos-latest' }}
+    # GitHub-hosted only: no self-hosted runner on a public repository (the
+    # laptop option of #2877 is gone, Dec 9; macOS minutes are free here).
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
 

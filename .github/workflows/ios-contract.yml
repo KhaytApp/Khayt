@@ -116,20 +116,22 @@ jobs:
     # SDK. `macos-latest` (macos-26) tops out at Xcode 26.6 / iOS 26.5; GitHub's
     # `xcode-27` image (public preview) has Xcode 27.0 as default and iOS 27.0
     # simulators.
-    # On the laptop runner (LAPTOP_RUNNER_IOS == 'true', queue and main only;
-    # see the Mac job in ci.yml) the build uses the laptop's own Xcode.
-    runs-on: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && fromJSON('["self-hosted","macOS","khayt-laptop"]') || 'xcode-27' }}
-    # actions: write only so the step after "Save DerivedData" can delete the
-    # entry it replaces (GitHub caches cannot be overwritten in place).
+    # GitHub-hosted only: no self-hosted runner on a public repository (the
+    # laptop option of #2877 is gone, Dec 9).
+    runs-on: xcode-27
+    # This job runs PR and merge-queue code: contents: read only. Deleting the
+    # DerivedData entries a main push replaces needs actions: write, so that is
+    # the `prune-derived-data` job below, which runs on main pushes alone.
     permissions:
       contents: read
-      actions: write
+    outputs:
+      dd-key: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
     # Xcode 27.1, not the image's default 27.0: the iPhone Duo fold API
     # (`GeometryProxy.reservedRegions`, iOS 27.1) is only in the 27.1 SDK. The
     # image carries it (27A9275), the same build the TestFlight uploads use.
     # Tests still run on the iOS 27.0 simulator, the app's minimum.
     env:
-      DEVELOPER_DIR: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
@@ -309,24 +311,6 @@ jobs:
             ${{ runner.temp }}/dd-app
           key: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
 
-      # ONE DerivedData entry on main, ever: the one just saved. A cache key
-      # cannot be overwritten, and ~650 MB per main push would otherwise fill
-      # the repository's 10 GB and evict the Mac job's caches. Every older
-      # `ios-dd-` entry on main goes; a PR's or queue group's are never saved.
-      # A failure here costs disk, not the run.
-      - name: Keep only this DerivedData
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KEEP: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
-        run: |
-          gh cache list -R "$GITHUB_REPOSITORY" --key ios-dd- --ref refs/heads/main --limit 100 --json id,key \
-            --jq ".[] | select(.key != env.KEEP) | .id" |
-          while read -r id; do
-            gh cache delete "$id" -R "$GITHUB_REPOSITORY" && echo "Deleted older DerivedData cache $id"
-          done
-
       # The assertion lines are spread through the log, above tail's 60.
       - name: Which assertions failed
         if: failure()
@@ -335,3 +319,31 @@ jobs:
           # runner timed out, or a restarted test host (#2546 failed with no
           # `error:` line at all).
           grep -E 'error: |Failing tests:|^\s+[A-Za-z]+Tests\.test|Testing failed|[Cc]rash|[Tt]imed out|timeout|Restarting after|unexpected exit|lost connection|lockdown|Invalid device state|bootstrapping|Test Case .* failed' "$RUNNER_TEMP/companion-tests.log" | head -200 || true
+
+  # ONE DerivedData entry on main, ever: the one the contract job just saved.
+  # A cache key cannot be overwritten, and ~650 MB per main push would
+  # otherwise fill the repository's 10 GB and evict the Mac job's caches.
+  # Every older `ios-dd-` entry on main goes; a PR's or queue group's are never
+  # saved. Its own job, on GitHub's Ubuntu runner, so that actions: write
+  # (needed to delete a cache) is never held by a job running PR or merge-queue
+  # code, nor on a self-hosted runner. A failure here costs disk, not the run.
+  prune-derived-data:
+    name: Keep only main's newest iPhone DerivedData
+    needs: contract
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.contract.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    continue-on-error: true
+    steps:
+      - name: Delete older DerivedData caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ needs.contract.outputs.dd-key }}
+        run: |
+          [ -n "$KEEP" ] || { echo "No key from the contract job: nothing deleted."; exit 1; }
+          gh cache list -R "$GITHUB_REPOSITORY" --key ios-dd- --ref refs/heads/main --limit 100 --json id,key \
+            --jq ".[] | select(.key != env.KEEP) | .id" |
+          while read -r id; do
+            gh cache delete "$id" -R "$GITHUB_REPOSITORY" && echo "Deleted older DerivedData cache $id"
+          done
