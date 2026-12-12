@@ -1748,11 +1748,12 @@ async function openStorefrontModal() {
         if (s.empty) { insEl.textContent = t('store.insights_empty') || 'No storefront activity yet.'; return; }
         const conv = s.conversionPct;
         const stat = (n, lbl) => html`<span style="display:inline-block;margin-inline-end:14px;"><b style="color:var(--text);font-size:15px;">${n}</b> ${lbl}</span>`;
-        const funnel = stat(s.views, t('store.ins_views') || 'views') + stat(s.carts, t('store.ins_carts') || 'carts')
-          + stat(s.orders, t('store.ins_orders') || 'orders') + stat(conv + '%', t('store.ins_conv') || 'conversion');
+        // An array, never +: adding html`` pieces makes one plain string that the tag escapes as text.
+        const funnel = [stat(s.views, t('store.ins_views') || 'views'), stat(s.carts, t('store.ins_carts') || 'carts'),
+          stat(s.orders, t('store.ins_orders') || 'orders'), stat(conv + '%', t('store.ins_conv') || 'conversion')];
         const top = s.top
           .map((it) => html`<div style="display:flex;justify-content:space-between;padding:2px 0;"><span>${it.name || it.id}</span><span class="muted">${it.orders || 0} ${t('store.ins_orders') || 'orders'} · ${it.carts || 0} ${t('store.ins_carts') || 'carts'}</span></div>`);
-        insEl.innerHTML = html`${html`<div style="margin-bottom:6px;">${funnel}</div>`}${top ? html`<div style="margin-top:6px;border-top:1px solid var(--border-soft);padding-top:6px;">${top}</div>` : ''}`;
+        insEl.innerHTML = html`${html`<div style="margin-bottom:6px;">${funnel}</div>`}${top.length ? html`<div style="margin-top:6px;border-top:1px solid var(--border-soft);padding-top:6px;">${top}</div>` : ''}`;
       }).catch(() => { if (insEl) insEl.textContent = t('store.insights_empty') || 'No storefront activity yet.'; });
       // The Publish button counts what will go up, as the boxes are ticked.
       const pubBtn = modal.querySelector('#storePublish');

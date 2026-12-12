@@ -48,6 +48,8 @@ function page(extra) {
   const settings = { currency: 'SAR', mode: 'professional', shopName: H, enableVat: true };
   for (const k of SUBS) settings[k] = hostile();
   settings.cloud = hostile({ enabled: true, shopId: 'S' + H });
+  settings.storefront = { shipping: [{ label: 'Ship' + H, price: 5 }], prices: {}, categories: {}, soldOut: {}, options: {}, stockQty: {},
+    stockCountedAt: {}, promos: [{ code: 'P' + H, pct: 10 }], note: 'Note' + H, payUrl: 'https://pay.example/' + H, name: 'Shop' + H };
   settings.telemetry = hostile({ crashOptIn: false, usageOptIn: false, asked: false, askedAt: null });
   Object.assign(settings, {
     holidays: [{ date: '2026-12-25', name: 'Hol' + H }],
@@ -88,14 +90,23 @@ function page(extra) {
     if (!document.getElementById(id)) { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); }
   }
   const out = [];
-  const mk = (o, body) => { const d = document.createElement('div'); d.className = 'overlay'; d.innerHTML = String(body); document.body.appendChild(d); out.push({ title: o && o.title, el: d }); try { if (o && o.onMount) o.onMount(d); } catch (_) { /* wiring not under test */ } return d; };
+  // A sheet's onMount draws parts of it (the storefront's reviews and insights): its errors are kept, never
+  // swallowed, so a sheet that cannot draw fails the test (#3284 review LOW 3).
+  const mountErrors = [];
+  const mk = (o, body) => {
+    const d = document.createElement('div'); d.className = 'overlay'; d.innerHTML = String(body); document.body.appendChild(d);
+    out.push({ title: o && o.title, el: d });
+    try { const r = o && o.onMount && o.onMount(d); if (r && typeof r.catch === 'function') r.catch((e) => mountErrors.push((o.title || '') + ': ' + e.message)); }
+    catch (e) { mountErrors.push((o && o.title || '') + ': ' + e.message); }
+    return d;
+  };
   g.openFormModal = (o) => mk(o, o.bodyHtml);
   g.appendStackedModal = (b) => mk(null, b);
   delete require.cache[require.resolve('../renderer/settings.js')];
   const S = require('../renderer/settings.js');
   // Renders start hubAPI calls; let them finish before the page goes away.
   const done = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); dom.teardown(); };
-  return { dom, doc: document, S, out, done };
+  return { dom, doc: document, S, out, done, mountErrors };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -109,6 +120,7 @@ test('every settings screen and sheet escapes what it is given once', async () =
       await settle();
     }
     clean(p.doc.body, 'settings');
+    assert.deepEqual(p.mountErrors, [], 'a sheet failed to draw');
     for (const o of p.out) assert.ok(!/&(amp|lt|gt|quot|#39);/.test(String(o.title || '')), 'a title escaped before the modal escapes it: ' + o.title);
   } finally { await p.done(); }
 });
@@ -239,5 +251,183 @@ test('the organisation overview reads the server\'s branch names and figures as 
     assert.ok(body && body.textContent.trim(), 'the overview is drawn');
     clean(body, 'organisation overview');
     for (const w of ['B' + H, 'E' + H, 'refused' + H, '7' + H]) assert.ok(body.textContent.includes(w), 'reads as written: ' + w.slice(0, 4));
+  } finally { await p.done(); }
+});
+
+test('repo-wide: an html`` piece is never added to a string or put in a plain template (the string is escaped as text) (#3284 HIGH)', () => {
+  // `funnel = stat(…) + stat(…)` made one plain string of four html`` pieces, and the storefront insights
+  // showed "<span>…<b>10</b> views…" as text. Use an array (the tag joins it) or one html`` template. A
+  // string that goes straight into innerHTML or a modal's bodyHtml renders as markup, so only those are let be.
+  const acorn = require('acorn'), walk = require('acorn-walk');
+  // Unconverted files whose plain strings still reach bodyHtml through another template: their own batch.
+  const LEFT = new Map([['renderer/color-planner.js', /const rowHtml = \(p, i\) => `/]]);
+  const scan = (src) => {
+    const ast = acorn.parse(src, { ecmaVersion: 'latest', locations: true });
+    const isTag = (n) => n && n.type === 'TaggedTemplateExpression' && n.tag.type === 'Identifier' && n.tag.name === 'html';
+    const isFn = (n) => n && /Function/.test(n.type);
+    const scopes = new Map();
+    const chain = (anc) => { const out = []; for (let i = anc.length - 1; i >= 0; i--) if (isFn(anc[i]) || anc[i].type === 'Program') out.push(anc[i]); return out; };
+    const lookup = (name, anc) => { for (const s of chain(anc)) { const m = scopes.get(s); if (m && m.has(name)) return m.get(name); } return null; };
+    const bind = (anc, name, kind) => { const s = chain(anc)[0]; if (!scopes.has(s)) scopes.set(s, new Map()); scopes.get(s).set(name, kind); };
+    let isH;
+    const returnsH = (fn, anc) => {
+      if (fn.body.type !== 'BlockStatement') return isH(fn.body, anc);
+      let yes = false;
+      walk.simple(fn.body, { ReturnStatement(r) { if (r.argument && isH(r.argument, anc)) yes = true; } }, { ...walk.base, Function() {} });
+      return yes;
+    };
+    isH = (n, anc) => {
+      if (!n) return false;
+      if (isTag(n)) return true;
+      if (n.type === 'ConditionalExpression') return isH(n.consequent, anc) || isH(n.alternate, anc);
+      if (n.type === 'LogicalExpression') return isH(n.left, anc) || isH(n.right, anc);
+      if (n.type === 'Identifier') return lookup(n.name, anc) === 'val';
+      if (n.type === 'CallExpression' && n.callee.type === 'Identifier') return lookup(n.callee.name, anc) === 'fn';
+      return false;
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      walk.ancestor(ast, {
+        FunctionDeclaration(n, anc) { if (n.id && returnsH(n, anc)) bind(anc.slice(0, -1), n.id.name, 'fn'); },
+        VariableDeclarator(n, anc) {
+          if (n.id.type !== 'Identifier' || !n.init) return;
+          if (isFn(n.init)) { if (returnsH(n.init, anc)) bind(anc, n.id.name, 'fn'); } else if (isH(n.init, anc)) bind(anc, n.id.name, 'val');
+        },
+      });
+    }
+    const direct = (n, anc) => {
+      let i = anc.length - 2, child = n;
+      while (i >= 0 && anc[i].type === 'BinaryExpression' && anc[i].operator === '+') { child = anc[i]; i--; }
+      const p = anc[i];
+      if (!p) return false;
+      if (p.type === 'AssignmentExpression' && p.right === child && p.left.type === 'MemberExpression' && p.left.property.name === 'innerHTML') return true;
+      return p.type === 'Property' && p.value === child && (p.key.name === 'bodyHtml' || p.key.value === 'bodyHtml');
+    };
+    const found = [];
+    walk.ancestor(ast, {
+      BinaryExpression(n, anc) { if (n.operator === '+' && (isH(n.left, anc) || isH(n.right, anc)) && !direct(n, anc)) found.push(n); },
+      AssignmentExpression(n, anc) { if (n.operator === '+=' && isH(n.right, anc)) found.push(n); },
+      TemplateLiteral(n, anc) {
+        const parent = anc[anc.length - 2];
+        if (parent && parent.type === 'TaggedTemplateExpression') return;
+        if (n.expressions.some((e) => isH(e, anc)) && !direct(n, anc)) found.push(n);
+      },
+    });
+    return found;
+  };
+  const root = path.join(__dirname, '..');
+  const files = [];
+  (function list(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'locales') list(p); } else if (e.name.endsWith('.js')) files.push(p); } })(path.join(root, 'renderer'));
+  const bad = [];
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    const rel = path.relative(root, f);
+    for (const n of scan(src)) {
+      const left = LEFT.get(rel);
+      const lineStart = src.lastIndexOf('\n', n.start) + 1;
+      if (left && left.test(src.slice(lineStart, src.indexOf('\n', n.start) + 1))) continue;
+      bad.push(rel + ':' + n.loc.start.line);
+    }
+  }
+  assert.deepEqual(bad, [], 'an html`` piece turned into a plain string:\n' + bad.join('\n'));
+});
+
+const CLOUD = () => ({ cloud: hostile({ enabled: true, shopId: 'S1', token: 'tok', url: 'https://c.example', role: 'owner' }) });
+const until = async (fn) => { for (let i = 0; i < 20; i++) { const v = fn(); if (v) return v; await settle(); } return fn(); };
+
+test('the storefront sheet draws its reviews and its insights from hostile replies: figures bold, words as written (#3284 HIGH, LOW 3, 5)', async () => {
+  const p = page({
+    settings: CLOUD(),
+    state: { products: [{ id: 'P1', nameEn: 'Prod' + H, price: 5, storefront: true }] },
+    hub: {
+      cloudListReviews: async () => ({ ok: true, reviews: [{ id: 'R' + H, rating: 4, comment: 'Comment' + H, name: 'Name' + H, createdAt: '2026-12-01' }] }),
+      cloudStorefrontStats: async () => ({ ok: true, stats: { views: 10, carts: 3, orders: 1, items: [{ id: 'I1', name: 'Top' + H, orders: 2 }] } }),
+    },
+  });
+  try {
+    await p.S.openStorefrontModal();
+    const el = p.out[0].el;
+    const ins = await until(() => { const x = el.querySelector('#storeInsights'); return x && x.querySelector('b') && x; });
+    assert.ok(ins, 'the insights are drawn');
+    clean(ins, 'insights');
+    assert.deepEqual([...ins.querySelectorAll('b')].map((b) => b.textContent), ['10', '3', '1', '10%'], 'the funnel figures are bold, as markup');
+    assert.ok(ins.textContent.includes('Top' + H), 'a top product reads as written');
+    assert.ok(el.querySelector('.rev-del'), 'the reviews are drawn');
+    const box = el.querySelector('.rev-del').parentNode.parentNode;
+    clean(box, 'reviews');
+    assert.ok(box.textContent.includes('Comment' + H) && box.textContent.includes('Name' + H), 'a review reads as written');
+    assert.equal(el.querySelector('.rev-del').getAttribute('data-rid'), 'R' + H, 'its id escaped once');
+    assert.ok(el.textContent.includes('Prod' + H), 'a product reads as written');
+    clean(el, 'storefront');
+    assert.deepEqual(p.mountErrors, [], 'the sheet drew whole');
+  } finally { await p.done(); }
+  // No top product: no empty box under the funnel.
+  const q = page({ settings: CLOUD(), hub: { cloudStorefrontStats: async () => ({ ok: true, stats: { views: 4, carts: 1, orders: 1, items: [] } }) } });
+  try {
+    await q.S.openStorefrontModal();
+    const ins = await until(() => { const x = q.out[0].el.querySelector('#storeInsights'); return x && x.querySelector('b') && x; });
+    assert.equal(ins.children.length, 1, 'only the funnel, no empty bordered box');
+  } finally { await q.done(); }
+});
+
+test('hostile cloud and webhook replies read as written: deliveries, team, PIN phones, snapshots, an organisation\'s error (#3284 LOW 4)', async () => {
+  // The webhook log: an event, an error and an id from a delivery.
+  let p = page({ settings: { webhooks: { subscriptions: [{ id: 'W1', url: 'https://h.example/x' }],
+    deliveries: [{ id: 'D' + H, subscriptionId: 'W1', event: 'ev' + H, status: 'failed', httpStatus: 500, error: 'err' + H, at: '2026-12-01T10:00:00Z', attempts: 2 }] } } });
+  try {
+    p.S.openWebhookDeliveryLog();
+    const el = p.out[0].el;
+    clean(el, 'webhook log');
+    assert.ok(el.textContent.includes('ev' + H) && el.textContent.includes('err' + H), 'event and error read as written');
+    assert.equal(el.querySelector('[data-resend]').getAttribute('data-resend'), 'D' + H);
+  } finally { await p.done(); }
+  // The team: a member's email.
+  p = page({ settings: CLOUD(), hub: { cloudMembersList: async () => ({ ok: true, members: [{ email: 'e' + H, role: 'manager', verified: false }] }) } });
+  try {
+    p.S.renderCloudSettings();
+    p.doc.getElementById('btnCloudTeam').click();
+    const el = await until(() => p.out.map((o) => o.el).find((x) => x.querySelector('[data-mem]')));
+    assert.ok(el, 'the team sheet opened');
+    clean(el, 'team');
+    assert.ok(el.textContent.includes('e' + H), 'the email reads as written');
+    assert.equal(el.querySelector('[data-mem]').getAttribute('data-mem'), 'e' + H);
+  } finally { await p.done(); }
+  // The phones still sending the PIN: an address and a build.
+  p = page({ hub: { lanPinPhones: async () => ({ ok: true, pairBy: '2026-12-20T00:00:00Z', phones: [{ address: '10.0.0.9' + H, build: 'b' + H, lastSeen: '2026-12-10T10:00:00Z' }] }) } });
+  try {
+    p.S.renderLanApiSettings();
+    const box = await until(() => { const x = p.doc.getElementById('lanPinPhones'); return x && !x.hidden && x.textContent.includes('10.0.0.9') && x; });
+    assert.ok(box, 'the phones are listed');
+    clean(box, 'pin phones');
+    assert.ok(box.textContent.includes('10.0.0.9' + H) && box.textContent.includes('b' + H), 'address and build read as written');
+  } finally { await p.done(); }
+  // Snapshots: an id, and a refusal's words.
+  p = page({ hub: { cloudSnapshotsList: async () => ({ ok: true, snapshots: [{ id: 'X' + H, rev: 3, createdAt: '2026-12-01T10:00:00Z', bytes: 10 }] }) } });
+  try {
+    await p.S.openCloudSnapshotsModal();
+    const btn = await until(() => p.doc.querySelector('.csRestore'));
+    assert.ok(btn, 'a snapshot row');
+    assert.equal(btn.getAttribute('data-id'), 'X' + H, 'its id escaped once');
+    clean(btn.closest('.overlay') || p.doc.body, 'snapshots');
+  } finally { await p.done(); }
+  p = page({ hub: { cloudSnapshotsList: async () => ({ ok: false, error: 'boom' + H }) } });
+  try {
+    await p.S.openCloudSnapshotsModal();
+    const el = await until(() => [...p.doc.querySelectorAll('div')].find((d) => d.textContent === 'boom' + H));
+    assert.ok(el, 'the refusal reads as written');
+    clean(p.doc.body, 'snapshots refused');
+  } finally { await p.done(); }
+  // An organisation overview the server refused.
+  p = page({ settings: CLOUD(), hub: {
+    orgGet: async () => ({ ok: true, org: { id: 'G1', name: 'Org', role: 'owner' } }), orgMembers: async () => ({ ok: true, members: [] }),
+    orgStatus: async () => ({ unlocked: true }), orgOverview: async () => ({ ok: false, error: 'boom' + H }) } });
+  try {
+    p.S.renderCloudSettings();
+    p.doc.getElementById('btnCloudOrg').click();
+    const ov = await until(() => p.out.map((o) => o.el.querySelector('#orgOverviewBtn')).find(Boolean));
+    ov.click();
+    const body = await until(() => { const b = p.out.map((o) => o.el.querySelector('#orgOvBody')).find(Boolean); return b && b.textContent.includes('boom') && b; });
+    assert.ok(body, 'the refusal is drawn');
+    clean(body, 'organisation refused');
+    assert.ok(body.textContent.includes('boom' + H), 'it reads as written');
   } finally { await p.done(); }
 });
