@@ -16,14 +16,16 @@ if (typeof KhaytWorkingWeek === 'undefined' && typeof require === 'function') {
   require('../lib/working-week.js');
 }
 (function (global) {
+const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
 /** The shop floor's rules, however this file happens to be loaded. */
 const MachineEdit = (typeof globalThis !== 'undefined' && globalThis.KhaytMachineEdit)
   || (() => { try { return require('../lib/machine-edit.js'); } catch (e) { return null; } })();
 
 // Bed Ready swaps decorative emoji for its bespoke drafting glyphs; Khayt keeps the emoji.
+// vouched (html``, #128): BedReadyIcons.get is the flavour's own fixed SVG set.
 const _mBdr = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.app === 'bedready');
-function _mIco(name, emoji, size) { return (_mBdr && window.BedReadyIcons) ? `<span class="br-ico">${window.BedReadyIcons.get(name, size || 15)}</span>` : emoji; }
-function _mIcoL(name, emoji, size) { return (_mBdr && window.BedReadyIcons) ? `<span class="br-ico">${window.BedReadyIcons.get(name, size || 15)}</span>` : emoji + ' '; }
+function _mIco(name, emoji, size) { return (_mBdr && window.BedReadyIcons) ? html`<span class="br-ico">${rawHtml(window.BedReadyIcons.get(name, size || 15))}</span>` : emoji; }
+function _mIcoL(name, emoji, size) { return (_mBdr && window.BedReadyIcons) ? html`<span class="br-ico">${rawHtml(window.BedReadyIcons.get(name, size || 15))}</span>` : emoji + ' '; }
 /* ============================================================
    Machine profiles (physical printers you assign jobs to)
    ============================================================ */
@@ -77,7 +79,7 @@ function machineLiveBadge(m) {
   // Reconnecting is a missed poll or two, not an error.
   // `tail` is a figure ("62%"), kept in its own direction inside Arabic.
   const badge = (cls, text, title, tail) =>
-    `<span class="machine-live-state is-${cls}"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(text)}${tail ? ` · <bdi>${escapeHtml(tail)}</bdi>` : ''}</span>`;
+    html`<span class="machine-live-state is-${cls}"${title ? html` title="${title}"` : ''}>${text}${tail ? html` · <bdi>${tail}</bdi>` : ''}</span>`;
 
   if (st === 'unknown') return badge('unknown', t('mach.live_not_known') || 'Not known yet', t('mach.live_no_reading_hint') || 'This printer is configured but has not answered yet.');
   if (st === 'error') return badge('error', t('mach.live_error') || 'Error', (entry && entry.state) || '');
@@ -123,7 +125,7 @@ function machineLiveDetailHtml(m) {
     return fin(target) && target > 0 ? `${Math.round(cur)}/${Math.round(target)}°` : `${Math.round(cur)}°`;
   };
   const bits = [];
-  const add = (label, fig) => { if (fig != null) bits.push(`${escapeHtml(label)} <bdi>${escapeHtml(fig)}</bdi>`); };
+  const add = (label, fig) => { if (fig != null) bits.push(html`${label} <bdi>${fig}</bdi>`); };
   add(t('mach.live_nozzle'), deg(s.tempNozzle, s.targetNozzle));
   add(t('mach.live_bed'), deg(s.tempBed, s.targetBed));
   add(t('mach.live_chamber'), deg(s.tempChamber, s.targetChamber));
@@ -131,7 +133,7 @@ function machineLiveDetailHtml(m) {
   const onJob = /paus/.test(raw) || (/print/.test(raw) && !/error/.test(raw));
   if (onJob) {
     if (fin(s.layer) && fin(s.totalLayers)) {
-      bits.push(`<bdi>${escapeHtml(t('mach.live_layer', { layer: String(s.layer), total: String(s.totalLayers) }))}</bdi>`);
+      bits.push(html`<bdi>${t('mach.live_layer', { layer: String(s.layer), total: String(s.totalLayers) })}</bdi>`);
     }
     add(t('mach.live_fan'), fin(s.fanPart) ? `${s.fanPart}%` : null);
     add(t('mach.live_speed'), fin(s.speedFactor) ? `${s.speedFactor}%` : null);
@@ -145,10 +147,10 @@ function machineLiveDetailHtml(m) {
   // ShopFloor card draws the same line.
   const fault = typeof s.fault === 'string' ? s.fault.trim().slice(0, 200) : '';
   const faultHtml = fault
-    ? `<div class="machine-fault" style="font-size:11px;color:var(--warning);text-align:start;">⚠ <bdi>${escapeHtml(fault)}</bdi></div>`
+    ? html`<div class="machine-fault" style="font-size:11px;color:var(--warning);text-align:start;">⚠ <bdi>${fault}</bdi></div>`
     : '';
   if (!bits.length && !msg) return faultHtml;
-  return `${faultHtml}<div style="font-size:11px;color:var(--text-muted);">${bits.join(' · ')}${msg ? `${bits.length ? ' · ' : ''}<span style="font-style:italic;">${escapeHtml(msg)}</span>` : ''}</div>`;
+  return html`${faultHtml}<div style="font-size:11px;color:var(--text-muted);">${bits.join(' · ')}${msg ? html`${bits.length ? ' · ' : ''}<span style="font-style:italic;">${msg}</span>` : ''}</div>`;
 }
 
 /* ── JOB CONTROL on the machine card ──────────────────────────────────────────
@@ -185,40 +187,40 @@ function measuredPowerHtml(draft) {
   if (!PE || !draft || !draft.id) return '';
   const s = PE.suggestPowerDraw(printLog, draft.id);
   if (!s || Math.round(Number(draft.powerDraw)) === s.watts) return '';
-  return `<div id="machPowerMeasured" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--text-muted);margin-top:5px;">
-        <span>${escapeHtml(t('mach.power_measured', { watts: s.watts, n: s.basedOn }))}</span>
-        <button class="btn ghost small" id="machPowerUse" type="button" data-watts="${escapeHtml(String(s.watts))}">${escapeHtml(t('mach.power_use'))}</button>
+  return html`<div id="machPowerMeasured" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--text-muted);margin-top:5px;">
+        <span>${t('mach.power_measured', { watts: s.watts, n: s.basedOn })}</span>
+        <button class="btn ghost small" id="machPowerUse" type="button" data-watts="${String(s.watts)}">${t('mach.power_use')}</button>
       </div>`;
 }
 
 function smartPlugEditorHtml(draft) {
   const p = draft.smartPlug || {};
   const type = p.type || 'none';
-  const opt = (v, label) => `<option value="${v}"${type === v ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  const opt = (v, label) => html`<option value="${v}"${type === v ? ' selected' : ''}>${label}</option>`;
   const show = (kinds) => (kinds.includes(type) ? '' : 'display:none;');
-  return `<div id="plugSection" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
-    <label style="margin-top:0; font-weight:600;">${escapeHtml(t('splug.title'))}</label>
+  return html`<div id="plugSection" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
+    <label style="margin-top:0; font-weight:600;">${t('splug.title')}</label>
     <select id="plugType">${opt('none', t('splug.none'))}${opt('shelly', t('splug.kind_shelly'))}${opt('shelly-rpc', 'Shelly (Gen 2+ / Plus)')}${opt('tasmota', 'Tasmota')}${opt('homeassistant', 'Home Assistant')}</select>
     <div data-plug-fields style="${type === 'none' ? 'display:none;' : ''}">
-      <label>${escapeHtml(t('splug.host'))}</label>
-      <input type="text" id="plugHost" value="${escapeHtml(p.host || '')}" placeholder="192.168.1.50" autocomplete="off" spellcheck="false">
+      <label>${t('splug.host')}</label>
+      <input type="text" id="plugHost" value="${p.host || ''}" placeholder="192.168.1.50" autocomplete="off" spellcheck="false">
       <div data-plug-for="homeassistant" style="${show(['homeassistant'])}">
-        <label>${escapeHtml(t('splug.entity'))}</label><input type="text" id="plugEntity" value="${escapeHtml(p.entity || '')}" placeholder="switch.printer_plug">
-        <label>${escapeHtml(t('splug.token'))}</label><input type="password" id="plugToken" value="" placeholder="${escapeHtml(secretFieldPlaceholder(p.token))}" autocomplete="off">
+        <label>${t('splug.entity')}</label><input type="text" id="plugEntity" value="${p.entity || ''}" placeholder="switch.printer_plug">
+        <label>${t('splug.token')}</label><input type="password" id="plugToken" value="" placeholder="${secretFieldPlaceholder(p.token)}" autocomplete="off">
       </div>
       <div data-plug-for="tasmota" style="${show(['tasmota'])}">
-        <label>${escapeHtml(t('splug.user'))}</label><input type="text" id="plugUser" value="${escapeHtml(p.user || '')}" autocomplete="off">
-        <label>${escapeHtml(t('splug.password'))}</label><input type="password" id="plugPassword" value="" placeholder="${escapeHtml(secretFieldPlaceholder(p.password))}" autocomplete="off">
+        <label>${t('splug.user')}</label><input type="text" id="plugUser" value="${p.user || ''}" autocomplete="off">
+        <label>${t('splug.password')}</label><input type="password" id="plugPassword" value="" placeholder="${secretFieldPlaceholder(p.password)}" autocomplete="off">
       </div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
-        <input type="checkbox" id="plugAutoOff" style="width:auto;margin:0;" ${p.autoOff === true ? 'checked' : ''}> ${escapeHtml(t('splug.auto_off'))}
+        <input type="checkbox" id="plugAutoOff" style="width:auto;margin:0;" ${p.autoOff === true ? 'checked' : ''}> ${t('splug.auto_off')}
       </label>
       <div style="display:flex;align-items:center;gap:6px;margin:6px 0 0 24px;">
-        <span>${escapeHtml(t('splug.delay'))}</span>
-        <input type="number" id="plugDelay" min="0" max="240" value="${escapeHtml(String(p.delayMin ?? 10))}" style="width:70px;">
-        <span>${escapeHtml(t('splug.minutes'))}</span>
+        <span>${t('splug.delay')}</span>
+        <input type="number" id="plugDelay" min="0" max="240" value="${String(p.delayMin ?? 10)}" style="width:70px;">
+        <span>${t('splug.minutes')}</span>
       </div>
-      <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0 24px;">${escapeHtml(t('splug.why'))}</div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0 24px;">${t('splug.why')}</div>
     </div>
   </div>`;
 }
@@ -240,11 +242,11 @@ function smartPlugCardHtml(m) {
   const st = _plugState[m.id];
   const word = !st ? '' : st.on === true ? t('splug.on') : st.on === false ? t('splug.off') : t('splug.unknown');
   const watts = st && Number.isFinite(st.watts) ? ` · ${Math.round(st.watts)} W` : '';
-  const id = escapeHtml(m.id);
-  return `<div class="plug-line" data-plug-line="${id}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;">
-    <span style="color:var(--text-muted);">🔌 ${escapeHtml(word)}${escapeHtml(watts)}</span>
-    <button class="btn small ghost" data-act="plug-on" data-id="${id}">${escapeHtml(t('splug.turn_on'))}</button>
-    <button class="btn small ghost" data-act="plug-off" data-id="${id}">${escapeHtml(t('splug.turn_off'))}</button>
+  const id = m.id;
+  return html`<div class="plug-line" data-plug-line="${id}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;">
+    <span style="color:var(--text-muted);">🔌 ${word}${watts}</span>
+    <button class="btn small ghost" data-act="plug-on" data-id="${id}">${t('splug.turn_on')}</button>
+    <button class="btn small ghost" data-act="plug-off" data-id="${id}">${t('splug.turn_off')}</button>
   </div>`;
 }
 
@@ -312,11 +314,11 @@ function renderMachineAccessories(modal, draft) {
   const addons = machineAddonsFor(machineCatalogId(draft));
   if (!addons.length) { el.innerHTML = ''; return; }
   const have = new Set(Array.isArray(draft.addons) ? draft.addons : []);
-  el.innerHTML = `<div class="mcap-acc">
-      <div class="mcap-acc-head">${escapeHtml(t('mach.accessories'))}</div>
-      ${addons.map((a) => `<label class="mcap-acc-row"><input type="checkbox" data-addon="${escapeHtml(a)}"${have.has(a) ? ' checked' : ''}>
-        <span><span class="mcap-acc-name">${escapeHtml(t('mach.addon.' + a))}</span><span class="mcap-acc-sub">${escapeHtml(t('mach.addon.' + a + '.hint'))}</span></span></label>`).join('')}
-      <div class="mcap-acc-note">${escapeHtml(t('mach.accessories_note'))}</div>
+  el.innerHTML = html`<div class="mcap-acc">
+      <div class="mcap-acc-head">${t('mach.accessories')}</div>
+      ${addons.map((a) => html`<label class="mcap-acc-row"><input type="checkbox" data-addon="${a}"${have.has(a) ? ' checked' : ''}>
+        <span><span class="mcap-acc-name">${t('mach.addon.' + a)}</span><span class="mcap-acc-sub">${t('mach.addon.' + a + '.hint')}</span></span></label>`)}
+      <div class="mcap-acc-note">${t('mach.accessories_note')}</div>
     </div>`;
   el.querySelectorAll('[data-addon]').forEach((cb) => cb.addEventListener('change', () => {
     const set = new Set(Array.isArray(draft.addons) ? draft.addons : []);
@@ -337,26 +339,26 @@ function machineControlsHtml(m) {
   // still report its last job's progress, and that is no job to pause.
   const paused = /paus/.test(raw);
   const running = !paused && /print/.test(raw) && !/error/.test(raw);
-  const id = escapeHtml(m.id);
+  const id = m.id;
   const out = [];
   // The lights work idle too; the job's controls only while there is a job.
   const lights = machineLightSwitchesHtml(m, entry);
   if (!(paused || running)) return lights;
   if (paused) {
-    if (_printerVerbOk(m, 'resume')) out.push(`<button class="btn small" data-act="printer-resume" data-id="${id}">${escapeHtml(t('mach.printer_resume'))}</button>`);
+    if (_printerVerbOk(m, 'resume')) out.push(html`<button class="btn small" data-act="printer-resume" data-id="${id}">${t('mach.printer_resume')}</button>`);
   } else if (_printerVerbOk(m, 'pause')) {
-    out.push(`<button class="btn small" data-act="printer-pause" data-id="${id}">${escapeHtml(t('mach.printer_pause'))}</button>`);
+    out.push(html`<button class="btn small" data-act="printer-pause" data-id="${id}">${t('mach.printer_pause')}</button>`);
   }
-  if (_printerVerbOk(m, 'cancel')) out.push(`<button class="btn small danger" data-act="printer-cancel" data-id="${id}">${escapeHtml(t('mach.printer_cancel'))}</button>`);
-  if (_capShown(machineCapability(m, 'exclude-object'))) out.push(`<button class="btn small ghost" data-act="printer-drop" data-id="${id}">${escapeHtml(t('mach.drop_object'))}…</button>`);
+  if (_printerVerbOk(m, 'cancel')) out.push(html`<button class="btn small danger" data-act="printer-cancel" data-id="${id}">${t('mach.printer_cancel')}</button>`);
+  if (_capShown(machineCapability(m, 'exclude-object'))) out.push(html`<button class="btn small ghost" data-act="printer-drop" data-id="${id}">${t('mach.drop_object')}…</button>`);
   // A Bambu's speed preset, while a job runs; a change event sends it, and the
   // menu resets to its label.
   if (_capShown(machineCapability(m, 'speed'))) {
-    const speeds = [1, 2, 3, 4].map((n) => `<option value="speed:${n}">${escapeHtml(t('mach.printer_speed_' + n))}</option>`).join('');
-    out.push(`<select class="btn small ghost" style="width:auto;flex:none;" data-printer-control="${id}" aria-label="${escapeHtml(t('mach.printer_speed'))}">
-      <option value="" selected>${escapeHtml(t('mach.printer_speed'))}…</option>${speeds}</select>`);
+    const speeds = [1, 2, 3, 4].map((n) => html`<option value="speed:${n}">${t('mach.printer_speed_' + n)}</option>`);
+    out.push(html`<select class="btn small ghost" style="width:auto;flex:none;" data-printer-control="${id}" aria-label="${t('mach.printer_speed')}">
+      <option value="" selected>${t('mach.printer_speed')}…</option>${speeds}</select>`);
   }
-  return out.join('') + lights;
+  return html`${out}${lights}`;
 }
 
 /* What a switch last sent, by machine and control: neither printer reports its
@@ -378,10 +380,10 @@ async function printerSwitch(machineId, control, on) {
 
 /** The light switches a card draws, and why one is missing (CAP1's notes). */
 function machineLightSwitchesHtml(m, entry) {
-  const id = escapeHtml(m.id);
+  const id = m.id;
   const out = [];
-  const sw = (control, label, on) => `<button type="button" class="mcap-switch${on ? ' on' : ''}" role="switch" aria-checked="${on ? 'true' : 'false'}" data-printer-switch="${id}" data-control="${control}">
-      <span class="mcap-switch-label">${escapeHtml(label)}</span><span class="mcap-track" aria-hidden="true"><span class="mcap-knob"></span></span></button>`;
+  const sw = (control, label, on) => html`<button type="button" class="mcap-switch${on ? ' on' : ''}" role="switch" aria-checked="${on ? 'true' : 'false'}" data-printer-switch="${id}" data-control="${control}">
+      <span class="mcap-switch-label">${label}</span><span class="mcap-track" aria-hidden="true"><span class="mcap-knob"></span></span></button>`;
   const light = machineCapability(m, 'light');
   const seen = (control, fromPrinter) => (typeof fromPrinter === 'boolean' ? fromPrinter : _switchSent.get(m.id + '|' + control) === true);
   if (_capShown(light)) out.push(sw('light', t('mach.printer_light'), seen('light', entry && entry.light)));
@@ -392,7 +394,7 @@ function machineLightSwitchesHtml(m, entry) {
   else if (light.state === 'unknown' && machineCatalogId(m) && m.printerApi && m.printerApi.type === 'bambu') {
     note = t('mach.cap_light_unknown', { model: (typeof KhaytPrinterCatalog !== 'undefined' && KhaytPrinterCatalog.get(machineCatalogId(m)) || {}).name || '' });
   }
-  return out.join('') + (note ? `<span class="mcap-note">${escapeHtml(note)}</span>` : '');
+  return html`${out}${note ? html`<span class="mcap-note">${note}</span>` : ''}`;
 }
 
 const _printerBusy = new Set();
@@ -403,7 +405,7 @@ async function printerJobCommand(machineId, command, confirmed = false) {
   if (command === 'cancel' && !confirmed) {
     openFormModal({
       title: t('mach.cancel_ask', { machine: m.name || '' }),
-      bodyHtml: `<p style="margin:0;">${escapeHtml(t('mach.cancel_why'))}</p>`,
+      bodyHtml: html`<p style="margin:0;">${t('mach.cancel_why')}</p>`,
       saveLabel: t('mach.printer_cancel'),
       onSave: () => { printerJobCommand(machineId, 'cancel', true); return true; },
     });
@@ -427,7 +429,7 @@ async function printerControl(machineId, control, value, confirmed = false) {
   if (control === 'speed' && !confirmed) {
     openFormModal({
       title: t('mach.speed_ask', { machine: m.name || '', speed: t('mach.printer_speed_' + value) }),
-      bodyHtml: `<p style="margin:0;">${escapeHtml(t('mach.speed_why'))}</p>`,
+      bodyHtml: html`<p style="margin:0;">${t('mach.speed_why')}</p>`,
       saveLabel: t('mach.speed_set'),
       onSave: () => { printerControl(machineId, control, value, true); return true; },
     });
@@ -450,16 +452,16 @@ async function openDropObject(machineId) {
   if (!plate || !plate.ok) { toast(t('mach.printer_failed', { error: (plate && plate.error) || '' }), 'error'); return; }
   const remaining = Array.isArray(plate.remaining) ? plate.remaining : [];
   let body;
-  if (!plate.supported) body = `<p style="margin:0;">${escapeHtml(t('mach.drop_unsupported'))}</p>`;
-  else if (!remaining.length) body = `<p style="margin:0;">${escapeHtml(t('mach.drop_nothing'))}</p>`;
+  if (!plate.supported) body = html`<p style="margin:0;">${t('mach.drop_unsupported')}</p>`;
+  else if (!remaining.length) body = html`<p style="margin:0;">${t('mach.drop_nothing')}</p>`;
   else {
-    body = `<div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;">${remaining.map((name, i) => `
+    body = html`<div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;">${remaining.map((name, i) => html`
       <label style="display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer;">
         <input type="radio" name="dropObj" value="${i}" style="width:auto;margin:0;">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(name)}</span>
-        ${name === plate.current ? `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('mach.drop_printing_now'))}</span>` : ''}
-      </label>`).join('')}</div>
-      <p style="margin:10px 0 0;font-size:12px;color:var(--warning);">${escapeHtml(t('mach.drop_forever'))}</p>`;
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</span>
+        ${name === plate.current ? html`<span style="font-size:11px;color:var(--text-muted);">${t('mach.drop_printing_now')}</span>` : ''}
+      </label>`)}</div>
+      <p style="margin:10px 0 0;font-size:12px;color:var(--warning);">${t('mach.drop_forever')}</p>`;
   }
   const canDrop = plate.supported && remaining.length > 0;
   openFormModal({
@@ -491,15 +493,15 @@ function updateMachinesLiveStatus() {
   renderMachineHeads();
   document.querySelectorAll('#machinesList [data-machine-live]').forEach((el) => {
     const m = (typeof machines !== 'undefined' ? machines : []).find((x) => x.id === el.dataset.machineLive);
-    if (m) el.innerHTML = machineLiveBadge(m);
+    if (m) el.innerHTML = html`${machineLiveBadge(m)}`;
   });
   document.querySelectorAll('#machinesList [data-machine-detail]').forEach((el) => {
     const m = (typeof machines !== 'undefined' ? machines : []).find((x) => x.id === el.dataset.machineDetail);
-    if (m) el.innerHTML = machineLiveDetailHtml(m);
+    if (m) el.innerHTML = html`${machineLiveDetailHtml(m)}`;
   });
   document.querySelectorAll('#machinesList [data-machine-ctl]').forEach((el) => {
     const m = (typeof machines !== 'undefined' ? machines : []).find((x) => x.id === el.dataset.machineCtl);
-    if (m) el.innerHTML = machineControlsHtml(m);
+    if (m) el.innerHTML = html`${machineControlsHtml(m)}`;
   });
 }
 
@@ -525,9 +527,9 @@ async function renderMachineNeeds(given) {
   if (seq !== _machineNeedsSeq) return;   // a newer render is under way
   document.querySelectorAll('#machinesList [data-machine-needs]').forEach((el) => {
     const id = el.dataset.machineNeeds;
-    const html = machineNeedsHtml((typeof machines !== 'undefined' ? machines : []).find((x) => x.id === id), needs[id]);
-    el.innerHTML = html;
-    el.hidden = !html;
+    const body = machineNeedsHtml((typeof machines !== 'undefined' ? machines : []).find((x) => x.id === id), needs[id]);
+    el.innerHTML = html`${body}`;
+    el.hidden = !body;
   });
 }
 
@@ -546,26 +548,28 @@ function machineNeedsHtml(m, need) {
     // The printer's own words keep their own direction (<bdi>): an English
     // message inside an Arabic sentence otherwise pulls the quote marks round.
     let title;
-    if (own) title = escapeHtml(t('needs.printer_says', { message: '\u0001' })).replace('\u0001', () => `<bdi>${escapeHtml(String(p.message))}</bdi>`);
+    if (own) {
+      const [before, after = ''] = String(t('needs.printer_says', { message: '\u0001' })).split('\u0001');
+      title = html`${before}<bdi>${String(p.message)}</bdi>${after}`;
+    }
     else {
       title = t('needs.problem.' + p.code) || p.code;
       if (Number.isInteger(p.head)) title = t('needs.on_tool', { what: title, n: String(p.head + 1) });
-      title = escapeHtml(title);
     }
     const actKey = own ? 'needs.own_message' : (p.code === 'power-lost' ? 'needs.action.power-lost' : 'needs.action.' + p.action);
     const act = p.action === 'none' && !own ? '' : t(actKey);
-    return `<div class="mn-row"><span class="mn-ico mn-${tone}" aria-hidden="true">${tone === 'info' ? 'i' : '!'}</span>
-      <div class="mn-text"><div class="mn-title">${title}</div>${act ? `<div class="mn-sub">${escapeHtml(act)}</div>` : ''}</div></div>`;
-  }).join('');
+    return html`<div class="mn-row"><span class="mn-ico mn-${tone}" aria-hidden="true">${tone === 'info' ? 'i' : '!'}</span>
+      <div class="mn-text"><div class="mn-title">${title}</div>${act ? html`<div class="mn-sub">${act}</div>` : ''}</div></div>`;
+  });
   const cache = (typeof machineStatusCache !== 'undefined' && machineStatusCache) || {};
   const entry = cache[m.id];
   const answering = !!(entry && !entry.error) && !m.isOffline;
-  const waits = waiting.slice(0, 2).map((w) => `<div class="mn-row mn-wait">
-      <div class="mn-text"><div class="mn-title mn-amber">${escapeHtml(t('needs.wait.' + w.reason))}</div>
-      <div class="mn-sub">${escapeHtml([machineNeedsSince(w.since), t(answering ? 'needs.wait_live' : 'needs.wait_offline')].filter(Boolean).join(' '))}</div></div>
-      <button type="button" class="btn small mn-clear" data-machine-bed-clear="${escapeHtml(m.id)}">${escapeHtml(t('needs.bed_clear'))}</button>
-    </div>`).join('');
-  return rows + waits;
+  const waits = waiting.slice(0, 2).map((w) => html`<div class="mn-row mn-wait">
+      <div class="mn-text"><div class="mn-title mn-amber">${t('needs.wait.' + w.reason)}</div>
+      <div class="mn-sub">${[machineNeedsSince(w.since), t(answering ? 'needs.wait_live' : 'needs.wait_offline')].filter(Boolean).join(' ')}</div></div>
+      <button type="button" class="btn small mn-clear" data-machine-bed-clear="${m.id}">${t('needs.bed_clear')}</button>
+    </div>`);
+  return html`${rows}${waits}`;
 }
 
 /** "Since 14:10 today." / "Since yesterday, 18:40." / "Since 20 Nov, 09:05." in the shop's language. */
@@ -691,20 +695,16 @@ function _headNozzleHtml(m, r, ctx) {
   }[state];
   const sizeLine = nozzle ? t('mach.heads_mm', { n: String(nozzle) }) : '';
   const block = (state === 'offline' || state === 'empty' || !hex)
-    ? `<span class="mnoz-block mnoz-${state === 'offline' ? 'offline' : 'empty'}"></span>`
-    : `<span class="mnoz-block${state === 'not-in-printer' ? ' mnoz-faded' : ''}" style="background:${safeCssColor(hex)}"></span>`;
-  const glyph = `<span class="mnoz-glyph" aria-hidden="true">${block}<span class="mnoz-tip"></span></span>`;
-  const text = `<span class="mnoz-tool">${escapeHtml(tool)}</span>`
-    + `<span class="mnoz-name">${escapeHtml(nameLine)}</span>`
-    + (materialLine ? `<span class="mnoz-material">${escapeHtml(materialLine)}</span>` : '')
-    + (sizeLine ? `<span class="mnoz-size">${escapeHtml(sizeLine)}</span>` : '')
-    + (status[0] ? `<span class="mnoz-status ${status[1]}">${escapeHtml(status[0])}</span>` : '');
+    ? html`<span class="mnoz-block mnoz-${state === 'offline' ? 'offline' : 'empty'}"></span>`
+    : html`<span class="mnoz-block${state === 'not-in-printer' ? ' mnoz-faded' : ''}" style="background:${safeCssColor(hex)}"></span>`;
+  const glyph = html`<span class="mnoz-glyph" aria-hidden="true">${block}<span class="mnoz-tip"></span></span>`;
+  const text = html`${html`<span class="mnoz-tool">${tool}</span>`}${html`<span class="mnoz-name">${nameLine}</span>`}${materialLine ? html`<span class="mnoz-material">${materialLine}</span>` : ''}${sizeLine ? html`<span class="mnoz-size">${sizeLine}</span>` : ''}${status[0] ? html`<span class="mnoz-status ${status[1]}">${status[0]}</span>` : ''}`;
   // Everything a screen reader needs, the colour by its name.
   const label = [tool, nameLine, materialLine, sizeLine, status[0]].filter(Boolean).join(', ');
   const linkable = state !== 'offline' && state !== 'empty';
   return linkable
-    ? `<button type="button" class="mnoz" data-head-link="${escapeHtml(m.id)}" data-head="${r.head}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${glyph}${text}</button>`
-    : `<div class="mnoz mnoz-static" role="group" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${glyph}${text}</div>`;
+    ? html`<button type="button" class="mnoz" data-head-link="${m.id}" data-head="${r.head}" aria-label="${label}" title="${label}">${glyph}${text}</button>`
+    : html`<div class="mnoz mnoz-static" role="group" aria-label="${label}" title="${label}">${glyph}${text}</div>`;
 }
 
 function paintMachineHeads(machineId) {
@@ -721,10 +721,10 @@ function paintMachineHeads(machineId) {
     RT: (typeof KhaytRfidTray !== 'undefined') ? KhaytRfidTray : null,
   };
   // Tool 1 first in reading order: on the left, and on the right in Arabic (the row follows the page's direction).
-  el.innerHTML = `<div class="mheads-eyebrow">${escapeHtml(t('mach.heads_title'))}</div>
-    <div class="mnoz-row">${rows.map((r) => _headNozzleHtml(m, r, ctx)).join('')}</div>
-    <button type="button" class="btn-link mheads-add" data-heads-add="1">${escapeHtml(t('mach.heads_add'))}</button>
-    <div class="mheads-note">${escapeHtml(t('mach.heads_note'))}</div>`;
+  el.innerHTML = html`<div class="mheads-eyebrow">${t('mach.heads_title')}</div>
+    <div class="mnoz-row">${rows.map((r) => _headNozzleHtml(m, r, ctx))}</div>
+    <button type="button" class="btn-link mheads-add" data-heads-add="1">${t('mach.heads_add')}</button>
+    <div class="mheads-note">${t('mach.heads_note')}</div>`;
 }
 
 /** U1-2: which of the shop's spools is in this head. Never edits a spool. */
@@ -751,15 +751,14 @@ function openHeadLink(machineId, head) {
   }
   const prefill = mayCreate && r.tag && RT ? (RT.spoolMatch(r.tag, []).prefill || null) : null;
   let chosen = r.spool ? String(r.spool.id) : (candidates[0] ? String(candidates[0].id) : (prefill ? '__new' : ''));
-  const card = (value, title, sub) => `<label class="mlink-opt${value === chosen ? ' on' : ''}"><input type="radio" name="mlinkPick" value="${escapeHtml(value)}"${value === chosen ? ' checked' : ''}>
-      <span class="mlink-title">${escapeHtml(title)}</span><span class="mlink-sub">${escapeHtml(sub)}</span></label>`;
-  const list = candidates.map((s, i) => card(String(s.id), [_spoolLabel(s), _kgOrG(s.weight) ? t('mach.heads_left', { left: _kgOrG(s.weight) }) : ''].filter(Boolean).join(' · '), i === 0 ? bestWhy : t('mach.heads_same'))).join('')
-    + (prefill ? card('__new', t('mach.heads_add_new'), t('mach.heads_add_new_sub', { what: [prefill.material, _kgOrG(prefill.weight)].filter(Boolean).join(', ') })) : '');
+  const card = (value, title, sub) => html`<label class="mlink-opt${value === chosen ? ' on' : ''}"><input type="radio" name="mlinkPick" value="${value}"${value === chosen ? ' checked' : ''}>
+      <span class="mlink-title">${title}</span><span class="mlink-sub">${sub}</span></label>`;
+  const list = html`${candidates.map((s, i) => card(String(s.id), [_spoolLabel(s), _kgOrG(s.weight) ? t('mach.heads_left', { left: _kgOrG(s.weight) }) : ''].filter(Boolean).join(' · '), i === 0 ? bestWhy : t('mach.heads_same')))}${prefill ? card('__new', t('mach.heads_add_new'), t('mach.heads_add_new_sub', { what: [prefill.material, _kgOrG(prefill.weight)].filter(Boolean).join(', ') })) : ''}`;
   openFormModal({
     title: t('mach.heads_which', { n: String(head + 1) }),
-    bodyHtml: `${from ? `<p class="mlink-from">${escapeHtml(t('mach.heads_from_tag', { what: from }))}</p>` : ''}
-      <div class="mlink-list">${list || `<p class="mlink-from">${escapeHtml(t('mach.heads_none_to_link'))}</p>`}</div>
-      <p class="mlink-note">${escapeHtml(t('mach.heads_link_note'))}</p>`,
+    bodyHtml: html`${from ? html`<p class="mlink-from">${t('mach.heads_from_tag', { what: from })}</p>` : ''}
+      <div class="mlink-list">${list || html`<p class="mlink-from">${t('mach.heads_none_to_link')}</p>`}</div>
+      <p class="mlink-note">${t('mach.heads_link_note')}</p>`,
     saveLabel: t('mach.heads_link_btn'),
     sizeLg: false,
     onMount: (modal) => {
@@ -839,19 +838,19 @@ function camLookable(m) {
     && api && api.type && api.type !== 'none' && String(api.host || '').trim() && mayTurnOnCamera());
 }
 function camFoundHtml(id) {
-  return `<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;">
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(t('cam.found_none'))}</div>
-    <div style="font-weight:600;font-size:13px;">${escapeHtml(t('cam.found_title'))}</div>
-    <div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px;">${escapeHtml(t('cam.found_note'))}</div>
+  return html`<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;">
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${t('cam.found_none')}</div>
+    <div style="font-weight:600;font-size:13px;">${t('cam.found_title')}</div>
+    <div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px;">${t('cam.found_note')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn small primary" data-act="cam-found-on" data-id="${escapeHtml(id)}">${escapeHtml(t('cam.found_turn_on'))}</button>
-      <button class="btn small" data-act="cam-found-not-now" data-id="${escapeHtml(id)}">${escapeHtml(t('cam.found_not_now'))}</button>
+      <button class="btn small primary" data-act="cam-found-on" data-id="${id}">${t('cam.found_turn_on')}</button>
+      <button class="btn small" data-act="cam-found-not-now" data-id="${id}">${t('cam.found_not_now')}</button>
     </div></div>`;
 }
 function drawCamFound(id) {
   const el = document.querySelector(`[data-cam-found="${CSS.escape(id)}"]`);
   if (!el) return;
-  if (_camFound[id]) { el.innerHTML = camFoundHtml(id); el.hidden = false; } else { el.innerHTML = ''; el.hidden = true; }
+  if (_camFound[id]) { el.innerHTML = html`${camFoundHtml(id)}`; el.hidden = false; } else { el.innerHTML = ''; el.hidden = true; }
 }
 async function lookForCameras() {
   if (!window.hubAPI || typeof window.hubAPI.webcamDiscover !== 'function') return;
@@ -917,7 +916,7 @@ function renderMachines() {
   const list = $('#machinesList');
   if (!list) return;
   if (machines.length === 0) {
-    list.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">${escapeHtml(t('mach.empty'))}</div>`;
+    list.innerHTML = html`<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">${t('mach.empty')}</div>`;
     return;
   }
   // Retired printers last: still listed, for their history and to be
@@ -925,20 +924,20 @@ function renderMachines() {
   const MS = typeof KhaytMachineStatus !== 'undefined' ? KhaytMachineStatus : null;
   const isRetired = (m) => !!(MS && MS.isRetired(m));
   const ordered = machines.filter(m => !isRetired(m)).concat(machines.filter(isRetired));
-  list.innerHTML = ordered.map(m => {
+  list.innerHTML = html`${ordered.map(m => {
     const retired = isRetired(m);
     const active = printLog.filter(o => o.machineId === m.id && KhaytOrderStatus.isOpen(o)).length;
     const svc = machineServiceStatus(m);
     const svcBadge = svc.due
-      ? `<span class="machine-jobs-badge" style="background:var(--danger); color:#fff;">⚠ ${escapeHtml(t('mach.service_due'))}</span>`
+      ? html`<span class="machine-jobs-badge" style="background:var(--danger); color:#fff;">⚠ ${t('mach.service_due')}</span>`
       : svc.warning
-        ? `<span class="machine-jobs-badge" style="background:var(--warning); color:#000;">⚠ ${escapeHtml(t('mach.service_warn'))}</span>`
+        ? html`<span class="machine-jobs-badge" style="background:var(--warning); color:#000;">⚠ ${t('mach.service_warn')}</span>`
         : '';
-    const hrsLine = `<span class="machine-hrs-stat">${_mIcoL('wrench', '🔧', 13)}${svc.total.toFixed(1)}h ${escapeHtml(t('mach.hours_total'))}${m.serviceInterval > 0 ? ` · ${svc.hours.toFixed(1)}h since service` : ''}</span>`;
+    const hrsLine = html`<span class="machine-hrs-stat">${_mIcoL('wrench', '🔧', 13)}${svc.total.toFixed(1)}h ${t('mach.hours_total')}${m.serviceInterval > 0 ? ` · ${svc.hours.toFixed(1)}h since service` : ''}</span>`;
     const now2Str = new Date().toISOString();
     const hasDowntime = (m.downtimeBlocks || []).some(b => b.to && b.to > now2Str);
     const downtimeBadge = hasDowntime
-      ? `<span class="machine-jobs-badge" style="background:var(--warning); color:#000;">🔧 ${escapeHtml(t('mach.downtime_badge'))}</span>`
+      ? html`<span class="machine-jobs-badge" style="background:var(--warning); color:#000;">🔧 ${t('mach.downtime_badge')}</span>`
       : '';
     // Feature 4: Nozzle info
     const nz = machineNozzleWear(m);
@@ -951,16 +950,16 @@ function renderMachines() {
     // alarming and unexplained on its own; "300 g printed · PLA-CF counts 8×"
     // is the same fact with its reason attached.
     const nozzleCount = nz.abrasive
-      ? `${nz.wear.toFixed(0)}g/${nozzleThreshold}g ${escapeHtml(t('mach.nozzle_wear_suffix') || 'wear')}`
+      ? `${nz.wear.toFixed(0)}g/${nozzleThreshold}g ${t('mach.nozzle_wear_suffix') || 'wear'}`
       : `${nz.grams.toFixed(0)}g/${nozzleThreshold}g`;
     const nozzleWhy = nz.abrasive && nz.worst
-      ? ` <span title="${escapeHtml(t('mach.nozzle_abrasive_hint') || 'Abrasive filament wears a nozzle faster than its weight suggests.')}">· ${nz.grams.toFixed(0)}g ${escapeHtml(t('mach.nozzle_printed') || 'printed')} · ${escapeHtml(nz.worst.material)} ${nz.worst.mult}×</span>`
+      ? html` <span title="${t('mach.nozzle_abrasive_hint') || 'Abrasive filament wears a nozzle faster than its weight suggests.'}">· ${nz.grams.toFixed(0)}g ${t('mach.nozzle_printed') || 'printed'} · ${nz.worst.material} ${nz.worst.mult}×</span>`
       : '';
-    const nozzleHtml = m.nozzle?.installedAt ? `
+    const nozzleHtml = m.nozzle?.installedAt ? html`
       <div style="margin-top:4px; font-size:11px; color:var(--text-muted);">
-        ${_mIcoL('nozzle', '🔩', 13)}${escapeHtml(m.nozzle.material || 'brass')} nozzle${m.nozzleDiameter ? ` · ${m.nozzleDiameter}mm` : ''}${m.extruderType ? ` · ${escapeHtml(m.extruderType)}` : ''}
+        ${_mIcoL('nozzle', '🔩', 13)}${m.nozzle.material || 'brass'} nozzle${m.nozzleDiameter ? ` · ${m.nozzleDiameter}mm` : ''}${m.extruderType ? ` · ${m.extruderType}` : ''}
         · ${nozzleCount}${nozzleWhy}
-        ${nozzleOver ? `<span class="machine-jobs-badge" style="background:var(--danger);color:#fff;">${_mIcoL('nozzle', '🔩', 12)}${escapeHtml(t('mach.nozzle_replace'))}</span>` : ''}
+        ${nozzleOver ? html`<span class="machine-jobs-badge" style="background:var(--danger);color:#fff;">${_mIcoL('nozzle', '🔩', 12)}${t('mach.nozzle_replace')}</span>` : ''}
       </div>
       <div class="nozzle-progress" style="max-width:200px;margin-top:3px;">
         <div class="nozzle-progress-bar" style="width:${nozzlePct.toFixed(1)}%;background:${nozzleOver ? 'var(--danger)' : 'var(--primary)'};"></div>
@@ -977,58 +976,58 @@ function renderMachines() {
      * nothing here rather than a row of dashes.
      */
     const specBits = [];
-    if (m.maxHotendC) specBits.push(`${m.maxHotendC}°C ${escapeHtml(t('mach.hotend') || 'hotend')}`);
-    if (m.maxBedC) specBits.push(`${m.maxBedC}°C ${escapeHtml(t('mach.bed') || 'bed')}`);
-    if (m.chamber === 'active') specBits.push(`${m.maxChamberC || '?'}°C ${escapeHtml(t('mach.chamber') || 'chamber')}`);
-    else if (m.chamber === 'passive') specBits.push(escapeHtml(t('mach.chamber_passive') || 'enclosed'));
-    if (m.filamentMm && m.filamentMm !== 1.75) specBits.push(`${m.filamentMm} mm ${escapeHtml(t('mach.filament') || 'filament')}`);
-    if (m.toolheads > 1) specBits.push(`${m.toolheads} ${escapeHtml(t('mach.toolheads') || 'toolheads')}`);
-    if (m.lcdK) specBits.push(`${escapeHtml(m.lcdK)} ${escapeHtml(t('mach.screen') || 'screen')}`);
+    if (m.maxHotendC) specBits.push(`${m.maxHotendC}°C ${t('mach.hotend') || 'hotend'}`);
+    if (m.maxBedC) specBits.push(`${m.maxBedC}°C ${t('mach.bed') || 'bed'}`);
+    if (m.chamber === 'active') specBits.push(`${m.maxChamberC || '?'}°C ${t('mach.chamber') || 'chamber'}`);
+    else if (m.chamber === 'passive') specBits.push(t('mach.chamber_passive') || 'enclosed');
+    if (m.filamentMm && m.filamentMm !== 1.75) specBits.push(`${m.filamentMm} mm ${t('mach.filament') || 'filament'}`);
+    if (m.toolheads > 1) specBits.push(`${m.toolheads} ${t('mach.toolheads') || 'toolheads'}`);
+    if (m.lcdK) specBits.push(`${m.lcdK} ${t('mach.screen') || 'screen'}`);
     if (m.xyMicrons) specBits.push(`${m.xyMicrons} µm XY`);
-    const specsHtml = (specBits.length || m.support) ? `
+    const specsHtml = (specBits.length || m.support) ? html`
       <div style="margin-top:4px; font-size:11px; color:var(--text-muted);">
         ${specBits.join(' · ')}
-        ${m.support ? `${specBits.length ? ' · ' : ''}<a href="#" class="mach-support" data-url="${escapeHtml(m.support)}" style="color:var(--primary);">${escapeHtml(t('mach.support') || 'Support')} ↗</a>` : ''}
+        ${m.support ? html`${specBits.length ? ' · ' : ''}<a href="#" class="mach-support" data-url="${m.support}" style="color:var(--primary);">${t('mach.support') || 'Support'} ↗</a>` : ''}
       </div>` : '';
     // Feature 3: compat materials
     const compatHtml = (m.compatMaterials && m.compatMaterials.length > 0)
-      ? `<span style="font-size:10.5px;color:var(--text-muted);margin-inline-start:6px;">[${escapeHtml(m.compatMaterials.join(', '))}]</span>`
+      ? html`<span style="font-size:10.5px;color:var(--text-muted);margin-inline-start:6px;">[${m.compatMaterials.join(', ')}]</span>`
       : '';
-    return `
-      <div class="machine-row" data-machine-id="${escapeHtml(m.id)}" style="flex-wrap:wrap;">
+    return html`
+      <div class="machine-row" data-machine-id="${m.id}" style="flex-wrap:wrap;">
         <span class="machine-dot" style="background:${safeCssColor(m.color)};"></span>
-        <span class="machine-name">${escapeHtml(m.name)}</span>
+        <span class="machine-name">${m.name}</span>
         ${compatHtml}
-        ${retired ? `<span class="machine-jobs-badge" style="background:var(--text-muted); color:#fff;">${escapeHtml(t('mach.retired_badge', { date: m.retiredAt || '' }))}</span>` : ''}
-        ${m.isOffline ? `<span class="machine-jobs-badge" style="background:var(--danger); color:#fff;">${_mIcoL('alert', '⚠', 12)}${escapeHtml(t('mach.offline_badge'))}</span>` : ''}
-        <span data-machine-live="${escapeHtml(m.id)}">${machineLiveBadge(m)}</span>
-        <span data-machine-ctl="${escapeHtml(m.id)}" style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;">${retired ? '' : machineControlsHtml(m)}</span>
+        ${retired ? html`<span class="machine-jobs-badge" style="background:var(--text-muted); color:#fff;">${t('mach.retired_badge', { date: m.retiredAt || '' })}</span>` : ''}
+        ${m.isOffline ? html`<span class="machine-jobs-badge" style="background:var(--danger); color:#fff;">${_mIcoL('alert', '⚠', 12)}${t('mach.offline_badge')}</span>` : ''}
+        <span data-machine-live="${m.id}">${machineLiveBadge(m)}</span>
+        <span data-machine-ctl="${m.id}" style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;">${retired ? '' : machineControlsHtml(m)}</span>
         ${retired ? '' : smartPlugCardHtml(m)}
-        ${active > 0 ? `<span class="machine-jobs-badge">${escapeHtml(t(active === 1 ? 'mach.active_jobs_one' : 'mach.active_jobs_many', { n: active }))}</span>` : ''}
-        ${svcBadge ? `<span class="pro-only">${svcBadge}</span>` : ''}
-        ${downtimeBadge ? `<span class="pro-only">${downtimeBadge}</span>` : ''}
+        ${active > 0 ? html`<span class="machine-jobs-badge">${t(active === 1 ? 'mach.active_jobs_one' : 'mach.active_jobs_many', { n: active })}</span>` : ''}
+        ${svcBadge ? html`<span class="pro-only">${svcBadge}</span>` : ''}
+        ${downtimeBadge ? html`<span class="pro-only">${downtimeBadge}</span>` : ''}
         ${hrsLine}
-        ${(m.printerApi && m.printerApi.type && m.printerApi.type !== 'none') ? `<button class="btn small ghost" data-act="slice-print" data-id="${m.id}" title="${escapeHtml(t('slicer.send_title') || 'Slice & print')}" style="font-size:11px;">${_mIco('printer', '🖨')}</button>` : ''}
-        <button class="btn small pro-only" data-act="maint-log" data-id="${m.id}" title="${escapeHtml(t('maint.btn'))}" aria-label="${escapeHtml(t('maint.btn'))}"><span aria-hidden="true">🔧</span></button>
-        <button class="btn small ghost pro-only" data-act="log-nozzle-change" data-id="${m.id}" title="${escapeHtml(t('mach.log_nozzle'))}" style="font-size:11px;" aria-label="${escapeHtml(t('mach.log_nozzle'))}"><span aria-hidden="true">🔩</span></button>
-        ${m.printerApi?.type === 'moonraker' ? `<button class="btn small ghost pro-only" data-act="import-history" data-id="${m.id}" title="${escapeHtml(t('mach.import_history_hint') || 'Read every job this printer has run. Read-only — safe while it is printing.')}" style="font-size:11px;" aria-label="${escapeHtml(t('mach.import_history') || 'Import print history')}"><span aria-hidden="true">📥</span></button>` : ''}
-        <button class="btn small" data-act="edit-mach" data-id="${m.id}">${escapeHtml(t('common.edit'))}</button>
+        ${(m.printerApi && m.printerApi.type && m.printerApi.type !== 'none') ? html`<button class="btn small ghost" data-act="slice-print" data-id="${m.id}" title="${t('slicer.send_title') || 'Slice & print'}" style="font-size:11px;">${_mIco('printer', '🖨')}</button>` : ''}
+        <button class="btn small pro-only" data-act="maint-log" data-id="${m.id}" title="${t('maint.btn')}" aria-label="${t('maint.btn')}"><span aria-hidden="true">🔧</span></button>
+        <button class="btn small ghost pro-only" data-act="log-nozzle-change" data-id="${m.id}" title="${t('mach.log_nozzle')}" style="font-size:11px;" aria-label="${t('mach.log_nozzle')}"><span aria-hidden="true">🔩</span></button>
+        ${m.printerApi?.type === 'moonraker' ? html`<button class="btn small ghost pro-only" data-act="import-history" data-id="${m.id}" title="${t('mach.import_history_hint') || 'Read every job this printer has run. Read-only — safe while it is printing.'}" style="font-size:11px;" aria-label="${t('mach.import_history') || 'Import print history'}"><span aria-hidden="true">📥</span></button>` : ''}
+        <button class="btn small" data-act="edit-mach" data-id="${m.id}">${t('common.edit')}</button>
         ${retired
-          ? `<button class="btn small" data-act="unretire-mach" data-id="${m.id}">${escapeHtml(t('mach.unretire'))}</button>`
-          : `<button class="btn danger small" data-act="del-mach" data-id="${m.id}">${escapeHtml(t('common.delete'))}</button>`}
-        <div data-machine-detail="${escapeHtml(m.id)}" style="flex-basis:100%;">${retired ? '' : machineLiveDetailHtml(m)}</div>
-        ${retired ? '' : `<div class="mach-needs" data-machine-needs="${escapeHtml(m.id)}" hidden></div>`}
-        ${(!retired && m.printerApi && m.printerApi.type === 'moonraker') ? `<div class="mheads" data-machine-heads="${escapeHtml(m.id)}"></div>` : ''}
-        ${(!retired && m.usb && usbOn()) ? `<div class="usb-slot" data-usb-card="${escapeHtml(m.id)}" style="flex-basis:100%;"></div>` : ''}
+          ? html`<button class="btn small" data-act="unretire-mach" data-id="${m.id}">${t('mach.unretire')}</button>`
+          : html`<button class="btn danger small" data-act="del-mach" data-id="${m.id}">${t('common.delete')}</button>`}
+        <div data-machine-detail="${m.id}" style="flex-basis:100%;">${retired ? '' : machineLiveDetailHtml(m)}</div>
+        ${retired ? '' : html`<div class="mach-needs" data-machine-needs="${m.id}" hidden></div>`}
+        ${(!retired && m.printerApi && m.printerApi.type === 'moonraker') ? html`<div class="mheads" data-machine-heads="${m.id}"></div>` : ''}
+        ${(!retired && m.usb && usbOn()) ? html`<div class="usb-slot" data-usb-card="${m.id}" style="flex-basis:100%;"></div>` : ''}
         ${nozzleHtml}
         ${specsHtml}
-        ${(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m)) ? `
-        <div class="mach-cam" data-cam="${escapeHtml(m.id)}" role="button" tabindex="0" title="${escapeHtml(t('cam.open_live'))}" aria-label="${escapeHtml(t('cam.open_live'))}" style="margin-top:8px;position:relative;width:160px;height:90px;background:var(--bg-elev);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;">
-          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('cam.loading') || 'Camera…')}</span>
+        ${(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m)) ? html`
+        <div class="mach-cam" data-cam="${m.id}" role="button" tabindex="0" title="${t('cam.open_live')}" aria-label="${t('cam.open_live')}" style="margin-top:8px;position:relative;width:160px;height:90px;background:var(--bg-elev);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;">
+          <span style="font-size:11px;color:var(--text-muted);">${t('cam.loading') || 'Camera…'}</span>
         </div>` : ''}
-        ${(!retired && camLookable(m)) ? `<div class="mach-cam-found" data-cam-found="${escapeHtml(m.id)}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
+        ${(!retired && camLookable(m)) ? html`<div class="mach-cam-found" data-cam-found="${m.id}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
       </div>`;
-  }).join('');
+  })}`;
   renderMachineNeeds();
   renderMachineHeads();
   lookForCameras();
@@ -1113,7 +1112,7 @@ async function refreshMachineCameras() {
       // MJPEG stream, which browsers render natively. (The proxy deliberately refuses
       // to buffer a stream; see snapshotUrlFor.)
       if (!W.snapshotUrlFor(m) && m.webcam.streamUrl) {
-        el.innerHTML = `<img src="${escapeHtml(m.webcam.streamUrl)}" alt="" style="${style}">`;
+        el.innerHTML = html`<img src="${m.webcam.streamUrl}" alt="" style="${style}">`;
         const img = el.querySelector('img');
         sizeCameraBox(el, img, m, CAM_TILE_MAX);
         watchCameraFrame(el, img, m, CAM_TILE_MAX);
@@ -1135,7 +1134,7 @@ async function refreshMachineCameras() {
          * safeImageSrc requires `;base64,` immediately after a known image type,
          * so the crafted value resolves to '' instead. */
         const src = safeImageSrc(r.dataUrl);
-        el.innerHTML = src ? `<img src="${src}" alt="" style="${style}">` : '';
+        el.innerHTML = html`${src ? html`<img src="${src}" alt="" style="${style}">` : ''}`;
         const img = el.querySelector('img');
         sizeCameraBox(el, img, m, CAM_TILE_MAX);
         watchCameraFrame(el, img, m, CAM_TILE_MAX);
@@ -1148,7 +1147,7 @@ async function refreshMachineCameras() {
         const msg = noFrame
           ? (t('cam.no_frame') || 'No picture yet')
           : (t('cam.offline') || 'Camera offline');
-        el.innerHTML = `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(msg)}</span>`;
+        el.innerHTML = html`<span style="font-size:11px;color:var(--text-muted);">${msg}</span>`;
       }
     } catch (e) {
       // Still must not break the machines view — but the tile was left reading "Camera…"
@@ -1156,7 +1155,7 @@ async function refreshMachineCameras() {
       // Never the camera's address (#3201 review): the error's name only.
       console.error('webcamSnapshot failed:', e && e.name ? e.name : 'error');
       try {
-        el.innerHTML = `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('cam.offline') || 'Camera offline')}</span>`;
+        el.innerHTML = html`<span style="font-size:11px;color:var(--text-muted);">${t('cam.offline') || 'Camera offline'}</span>`;
       } catch (_) { /* element gone — nothing to show */ }
     }
   }
@@ -1189,16 +1188,16 @@ function openCameraLive(machineId) {
   overlay.id = 'camLiveOverlay';
   overlay.className = 'modal-backdrop confirm-modal-overlay';
   overlay.style.zIndex = '10040';
-  overlay.innerHTML = `<div class="modal modal-form cam-live" role="dialog" aria-modal="true" aria-labelledby="camLiveTitle">
-      <div class="modal-header"><h3 id="camLiveTitle">${escapeHtml(`${m.name || ''} · ${t('cam.live')}`)}</h3></div>
+  overlay.innerHTML = html`<div class="modal modal-form cam-live" role="dialog" aria-modal="true" aria-labelledby="camLiveTitle">
+      <div class="modal-header"><h3 id="camLiveTitle">${`${m.name || ''} · ${t('cam.live')}`}</h3></div>
       <div class="modal-body">
         <div class="cam-live-frame">
           <img alt="" class="cam-live-img">
           <span class="cam-live-msg" hidden></span>
-          ${hasLight ? `<button type="button" class="cam-live-light" aria-pressed="${lightOn() ? 'true' : 'false'}">${escapeHtml(t('mach.chamber_light'))}</button>` : ''}
+          ${hasLight ? html`<button type="button" class="cam-live-light" aria-pressed="${lightOn() ? 'true' : 'false'}">${t('mach.chamber_light')}</button>` : ''}
         </div>
       </div>
-      <div class="modal-footer"><span style="flex:1"></span><button type="button" class="btn" data-cam-live="close">${escapeHtml(t('common.close'))}</button></div>
+      <div class="modal-footer"><span style="flex:1"></span><button type="button" class="btn" data-cam-live="close">${t('common.close')}</button></div>
     </div>`;
   (document.getElementById('modalMount') || document.body).appendChild(overlay);
   const box = overlay.querySelector('.cam-live-frame');
@@ -1261,19 +1260,18 @@ function openCameraLive(machineId) {
 }
 
 function renderMachineDropdown() {
-  const optionsHtml = `<option value="">${escapeHtml(t('mach.unassigned'))}</option>` +
-    activeMachines().map(m => `<option value="${m.id}">${escapeHtml(m.name)}${m.isOffline ? ' (' + escapeHtml(t('mach.offline_badge')) + ')' : ''}</option>`).join('');
+  const optionsHtml = html`${html`<option value="">${t('mach.unassigned')}</option>`}${activeMachines().map(m => html`<option value="${m.id}">${m.name}${m.isOffline ? ' (' + t('mach.offline_badge') + ')' : ''}</option>`)}`;
   const sel = $('#machineAssign');
   if (sel) {
     const prev = sel.value;
-    sel.innerHTML = optionsHtml;
+    sel.innerHTML = html`${optionsHtml}`;
     if (prev && machines.find(m => m.id === prev)) sel.value = prev;
   }
   // Also populate per-part machine select in calculator
   const partSel = $('#partMachineId');
   if (partSel) {
     const prev2 = partSel.value;
-    partSel.innerHTML = optionsHtml;
+    partSel.innerHTML = html`${optionsHtml}`;
     if (prev2 && machines.find(m => m.id === prev2)) partSel.value = prev2;
   }
 }
@@ -1287,42 +1285,42 @@ function openMachineEditor(machineId = null) {
   openFormModal({
     title: existing ? t('mach.edit') : t('mach.add'),
     sizeLg: false,
-    bodyHtml: `
-      <label>${escapeHtml(t('mach.name'))}</label>
-      <input type="text" id="machName" value="${escapeHtml(draft.name)}" placeholder="${escapeHtml(t('mach.name_ph'))}">
-      <label style="margin-top:12px;">${escapeHtml(t('mach.printer_model') || 'Printer model')}</label>
-      <input type="text" id="machPrinterModel" list="machPrinterModelList" value="${escapeHtml(draft.printerModelName || '')}" placeholder="${escapeHtml(t('mach.printer_model_ph') || "Search — e.g. 'Bambu X1', 'Ender 3'")}" autocomplete="off">
+    bodyHtml: html`
+      <label>${t('mach.name')}</label>
+      <input type="text" id="machName" value="${draft.name}" placeholder="${t('mach.name_ph')}">
+      <label style="margin-top:12px;">${t('mach.printer_model') || 'Printer model'}</label>
+      <input type="text" id="machPrinterModel" list="machPrinterModelList" value="${draft.printerModelName || ''}" placeholder="${t('mach.printer_model_ph') || "Search — e.g. 'Bambu X1', 'Ender 3'"}" autocomplete="off">
       <datalist id="machPrinterModelList"></datalist>
       <div style="display:flex;align-items:center;gap:8px;margin-top:5px;">
-        <button class="btn ghost small" id="btnScanNetwork" type="button">${escapeHtml(t('mach.scan_network'))}</button>
+        <button class="btn ghost small" id="btnScanNetwork" type="button">${t('mach.scan_network')}</button>
         <span id="machScanStatus" style="font-size:11px;color:var(--text-muted);"></span>
       </div>
       <div id="machScanResults" style="display:none;margin-top:6px;"></div>
-      <div id="machPrinterModelHint" style="font-size:11px;color:var(--text-muted);margin-top:3px;">${escapeHtml(t('mach.printer_model_hint') || 'Pick a model to auto-fill nozzle, build volume, colours and power.')}</div>
+      <div id="machPrinterModelHint" style="font-size:11px;color:var(--text-muted);margin-top:3px;">${t('mach.printer_model_hint') || 'Pick a model to auto-fill nozzle, build volume, colours and power.'}</div>
       <div id="machAccessories"></div>
       ${measuredPowerHtml(draft)}
-      <label style="margin-top:12px;">${escapeHtml(t('mach.color'))}</label>
+      <label style="margin-top:12px;">${t('mach.color')}</label>
       <div id="machColorPicker" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
-        ${MACHINE_COLORS.map(c => `
+        ${MACHINE_COLORS.map(c => html`
           <label style="cursor:pointer;">
-            <input type="radio" name="machColor" value="${c}" ${draft.color === c ? 'checked' : ''} class="visually-hidden-input" aria-label="${escapeHtml(t('mach.color') || 'Colour')} ${escapeHtml(c)}">
+            <input type="radio" name="machColor" value="${c}" ${draft.color === c ? 'checked' : ''} class="visually-hidden-input" aria-label="${t('mach.color') || 'Colour'} ${c}">
             <span class="mach-color-swatch" style="background:${c};outline:${draft.color === c ? '3px solid #fff' : '3px solid transparent'};"></span>
-          </label>`).join('')}
+          </label>`)}
       </div>
       <div class="inline-pair" style="margin-top:14px;">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('mach.target_hours'))}</label>
+          <label style="margin-top:0;">${t('mach.target_hours')}</label>
           <input type="number" id="machTargetHours" value="${draft.targetHoursPerDay || ''}" min="0" step="0.5" placeholder="8">
         </div>
-        <div style="padding-top:20px; font-size:11.5px; color:var(--text-muted);">${escapeHtml(t('mach.target_hours_hint'))}</div>
+        <div style="padding-top:20px; font-size:11.5px; color:var(--text-muted);">${t('mach.target_hours_hint')}</div>
       </div>
       <div class="inline-pair" data-simple-pro="machineUpkeep" style="margin-top:14px;">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('mach.service_interval'))}</label>
+          <label style="margin-top:0;">${t('mach.service_interval')}</label>
           <input type="number" id="machServiceInterval" value="${draft.serviceInterval || ''}" min="0" step="1" placeholder="500">
         </div>
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('mach.last_service'))}</label>
+          <label style="margin-top:0;">${t('mach.last_service')}</label>
           <input type="number" id="machLastServiceHours" value="${draft.lastServiceHours || ''}" min="0" step="0.1" placeholder="0">
         </div>
       </div>
@@ -1332,96 +1330,96 @@ function openMachineEditor(machineId = null) {
          * ONE place its wear reaches the P&L (lib/pnl-report.js, the
          * maintainer's decision of 2026-09-28). No price, no depreciation. */
         const dep = draft.depreciation || {};
-        const v = (x) => (x == null || x === '' ? '' : escapeHtml(String(x)));
+        const v = (x) => (x == null || x === '' ? '' : String(x));
         const sel = (a, b) => (a === b ? ' selected' : '');
-        return `<div data-simple-pro="machineUpkeep" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
-        <label style="margin-top:0; font-weight:600;">${escapeHtml(t('mach.dep_title'))}</label>
-        <div style="font-size:11.5px; color:var(--text-muted); margin:2px 0 8px;">${escapeHtml(t(document.documentElement.dataset.app === 'bedready' ? 'mach.dep_hint_maker' : 'mach.dep_hint'))}</div>
+        return html`<div data-simple-pro="machineUpkeep" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
+        <label style="margin-top:0; font-weight:600;">${t('mach.dep_title')}</label>
+        <div style="font-size:11.5px; color:var(--text-muted); margin:2px 0 8px;">${t(document.documentElement.dataset.app === 'bedready' ? 'mach.dep_hint_maker' : 'mach.dep_hint')}</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 12px;">
-          <div><label style="margin-top:0;">${escapeHtml(t('mach.dep_price'))}</label>
+          <div><label style="margin-top:0;">${t('mach.dep_price')}</label>
             <input type="number" id="machDepPrice" min="0" step="0.01" value="${v(dep.price)}"></div>
-          <div><label style="margin-top:0;">${escapeHtml(t('mach.dep_date'))}</label>
+          <div><label style="margin-top:0;">${t('mach.dep_date')}</label>
             <input type="date" id="machDepDate" value="${v(dep.purchaseDate)}"></div>
-          <div><label style="margin-top:0;">${escapeHtml(t('mach.dep_life'))}</label>
+          <div><label style="margin-top:0;">${t('mach.dep_life')}</label>
             <div style="display:flex; gap:6px;">
               <input type="number" id="machDepLife" min="0" step="1" value="${v(dep.life)}" style="flex:1;">
               <select id="machDepLifeUnit" style="flex:1;">
-                <option value="hours"${sel(dep.lifeUnit || 'hours', 'hours')}>${escapeHtml(t('mach.dep_unit_hours'))}</option>
-                <option value="years"${sel(dep.lifeUnit, 'years')}>${escapeHtml(t('mach.dep_unit_years'))}</option>
+                <option value="hours"${sel(dep.lifeUnit || 'hours', 'hours')}>${t('mach.dep_unit_hours')}</option>
+                <option value="years"${sel(dep.lifeUnit, 'years')}>${t('mach.dep_unit_years')}</option>
               </select>
             </div></div>
-          <div><label style="margin-top:0;">${escapeHtml(t('mach.dep_residual'))}</label>
+          <div><label style="margin-top:0;">${t('mach.dep_residual')}</label>
             <input type="number" id="machDepResidual" min="0" step="0.01" value="${v(dep.residual)}" placeholder="0"></div>
-          <div><label style="margin-top:0;">${escapeHtml(t('mach.dep_method'))}</label>
+          <div><label style="margin-top:0;">${t('mach.dep_method')}</label>
             <select id="machDepMethod">
-              <option value="perHour"${sel(dep.method || (dep.lifeUnit === 'years' ? 'straightLine' : 'perHour'), 'perHour')}>${escapeHtml(t('mach.dep_per_hour'))}</option>
-              <option value="straightLine"${sel(dep.method || (dep.lifeUnit === 'years' ? 'straightLine' : 'perHour'), 'straightLine')}>${escapeHtml(t('mach.dep_straight'))}</option>
+              <option value="perHour"${sel(dep.method || (dep.lifeUnit === 'years' ? 'straightLine' : 'perHour'), 'perHour')}>${t('mach.dep_per_hour')}</option>
+              <option value="straightLine"${sel(dep.method || (dep.lifeUnit === 'years' ? 'straightLine' : 'perHour'), 'straightLine')}>${t('mach.dep_straight')}</option>
             </select></div>
-          <div><label style="margin-top:0;">${escapeHtml(t('mach.dep_monthly_hours'))}</label>
+          <div><label style="margin-top:0;">${t('mach.dep_monthly_hours')}</label>
             <input type="number" id="machDepMonthlyHours" min="0" step="1" value="${v(dep.monthlyHours)}"></div>
         </div>
       </div>`;
       })()}
-      <label style="margin-top:14px;">${escapeHtml(t('mach.location'))}</label>
+      <label style="margin-top:14px;">${t('mach.location')}</label>
       <select id="machLocationId" style="margin-top:6px;">
-        <option value="">— ${escapeHtml(t('an.unassigned_location'))} —</option>
-        ${locations.map(l => `<option value="${escapeHtml(l.id)}"${draft.locationId === l.id ? ' selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}
+        <option value="">— ${t('an.unassigned_location')} —</option>
+        ${locations.map(l => html`<option value="${l.id}"${draft.locationId === l.id ? ' selected' : ''}>${l.name}</option>`)}
       </select>
 
       <label style="margin-top:16px; display:flex; align-items:center; gap:8px; cursor:pointer;">
         <input type="checkbox" id="machOffline" style="width:auto; margin:0;" ${draft.isOffline ? 'checked' : ''}>
-        <span data-i18n="mach.mark_offline">${escapeHtml(t('mach.mark_offline'))}</span>
+        <span data-i18n="mach.mark_offline">${t('mach.mark_offline')}</span>
       </label>
 
       <label style="margin-top:10px; display:flex; align-items:center; gap:8px; cursor:pointer;">
         <input type="checkbox" id="machClearsOwnBed" style="width:auto; margin:0;" ${draft.clearsOwnBed === true ? 'checked' : ''}>
-        <span>${escapeHtml(t('mach.clears_own_bed'))}</span>
+        <span>${t('mach.clears_own_bed')}</span>
       </label>
       <div style="font-size:11.5px; color:var(--text-muted); margin:4px 0 0 24px; line-height:1.45;">
-        ${escapeHtml(t('mach.clears_own_bed_hint'))} ${escapeHtml(t('mach.clears_own_bed_mac'))}
+        ${t('mach.clears_own_bed_hint')} ${t('mach.clears_own_bed_mac')}
       </div>
 
       ${smartPlugEditorHtml(draft)}
 
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
-        <label style="font-size:12.5px; font-weight:600; margin-bottom:8px;">${escapeHtml(t('mach.compat_materials'))}</label>
+        <label style="font-size:12.5px; font-weight:600; margin-bottom:8px;">${t('mach.compat_materials')}</label>
         <div id="machCompatMaterialsSection" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
           <div>
-            <label style="margin:0;">${escapeHtml(t('mach.nozzle_diameter'))}</label>
+            <label style="margin:0;">${t('mach.nozzle_diameter')}</label>
             <input type="number" id="machNozzleDiameter" value="${draft.nozzleDiameter || ''}" step="0.1" min="0.1" placeholder="0.4" style="font-size:12.5px;">
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml(t('mach.extruder_type'))}</label>
-            <input type="text" id="machExtruderType" value="${escapeHtml(draft.extruderType || '')}" placeholder="Bowden / Direct Drive" style="font-size:12.5px;">
+            <label style="margin:0;">${t('mach.extruder_type')}</label>
+            <input type="text" id="machExtruderType" value="${draft.extruderType || ''}" placeholder="Bowden / Direct Drive" style="font-size:12.5px;">
           </div>
         </div>
       </div>
 
       <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-soft);">
-        <label style="font-size:12.5px; font-weight:600; margin:0 0 8px;">${escapeHtml(t('mach.nozzle'))}</label>
+        <label style="font-size:12.5px; font-weight:600; margin:0 0 8px;">${t('mach.nozzle')}</label>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
           <div>
-            <label style="margin:0;">${escapeHtml(t('mach.nozzle_material'))}</label>
+            <label style="margin:0;">${t('mach.nozzle_material')}</label>
             <select id="machNozzleMaterial" style="font-size:12.5px;">
-              <option value="brass"${(draft.nozzle?.material||'brass') === 'brass' ? ' selected' : ''}>${escapeHtml(t('mach.nozzle_brass'))}</option>
-              <option value="hardened"${draft.nozzle?.material === 'hardened' ? ' selected' : ''}>${escapeHtml(t('mach.nozzle_hardened'))}</option>
-              <option value="ruby"${draft.nozzle?.material === 'ruby' ? ' selected' : ''}>${escapeHtml(t('mach.nozzle_ruby'))}</option>
+              <option value="brass"${(draft.nozzle?.material||'brass') === 'brass' ? ' selected' : ''}>${t('mach.nozzle_brass')}</option>
+              <option value="hardened"${draft.nozzle?.material === 'hardened' ? ' selected' : ''}>${t('mach.nozzle_hardened')}</option>
+              <option value="ruby"${draft.nozzle?.material === 'ruby' ? ' selected' : ''}>${t('mach.nozzle_ruby')}</option>
               <option value="stainless"${draft.nozzle?.material === 'stainless' ? ' selected' : ''}>Stainless</option>
               <option value="other"${draft.nozzle?.material === 'other' ? ' selected' : ''}>Other</option>
             </select>
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml(t('mach.nozzle_installed'))}</label>
-            <input type="date" id="machNozzleInstalledAt" value="${escapeHtml(draft.nozzle?.installedAt || '')}" style="font-size:12.5px;">
+            <label style="margin:0;">${t('mach.nozzle_installed')}</label>
+            <input type="date" id="machNozzleInstalledAt" value="${draft.nozzle?.installedAt || ''}" style="font-size:12.5px;">
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml(t('mach.nozzle_threshold'))}</label>
+            <label style="margin:0;">${t('mach.nozzle_threshold')}</label>
             <input type="number" id="machNozzleGramsThreshold" value="${draft.nozzle?.gramsThreshold || KhaytNozzleWear.defaultThresholdFor(draft.nozzle?.material, settings)}" min="0" step="100" style="font-size:12.5px;">
-            <p id="machNozzleHint" style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.')}</p>
+            <p id="machNozzleHint" style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml('Lifetime grams at install')}</label>
+            <label style="margin:0;">${'Lifetime grams at install'}</label>
             <input type="number" id="machNozzleGramsAtInstall" value="${draft.nozzle?.gramsAtInstall || 0}" min="0" step="1" style="font-size:12.5px;">
           </div>
         </div>
@@ -1430,38 +1428,38 @@ function openMachineEditor(machineId = null) {
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;">
           <input type="checkbox" id="machWebcamEnabled" style="width:auto;margin:0;" ${draft.webcam?.enabled ? 'checked' : ''}>
-          ${escapeHtml(t('cam.section') || 'Camera')}
+          ${t('cam.section') || 'Camera'}
         </label>
-        <p style="font-size:11px;color:var(--text-muted);margin:6px 0 8px;">${escapeHtml(t('cam.hint') || 'Show a live view of this printer. The camera stays on your network — Khayt only reads it from the printer’s own address.')}</p>
+        <p style="font-size:11px;color:var(--text-muted);margin:6px 0 8px;">${t('cam.hint') || 'Show a live view of this printer. The camera stays on your network — Khayt only reads it from the printer’s own address.'}</p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
-            <label style="margin:0;">${escapeHtml(t('cam.snapshot_url') || 'Snapshot URL')}</label>
-            <input type="text" id="machWebcamSnapshot" value="${escapeHtml(draft.webcam?.snapshotUrl || '')}" placeholder="/webcam/?action=snapshot" style="font-size:12px;">
+            <label style="margin:0;">${t('cam.snapshot_url') || 'Snapshot URL'}</label>
+            <input type="text" id="machWebcamSnapshot" value="${draft.webcam?.snapshotUrl || ''}" placeholder="/webcam/?action=snapshot" style="font-size:12px;">
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml(t('cam.stream_url') || 'Stream URL')}</label>
-            <input type="text" id="machWebcamStream" value="${escapeHtml(draft.webcam?.streamUrl || '')}" placeholder="/webcam/?action=stream" style="font-size:12px;">
+            <label style="margin:0;">${t('cam.stream_url') || 'Stream URL'}</label>
+            <input type="text" id="machWebcamStream" value="${draft.webcam?.streamUrl || ''}" placeholder="/webcam/?action=stream" style="font-size:12px;">
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml(t('cam.rotate') || 'Rotate')}</label>
+            <label style="margin:0;">${t('cam.rotate') || 'Rotate'}</label>
             <select id="machWebcamRotate" style="font-size:12px;">
-              ${[0, 90, 180, 270].map(r => `<option value="${r}"${(+(draft.webcam?.rotate || 0)) === r ? ' selected' : ''}>${r}°</option>`).join('')}
+              ${[0, 90, 180, 270].map(r => html`<option value="${r}"${(+(draft.webcam?.rotate || 0)) === r ? ' selected' : ''}>${r}°</option>`)}
             </select>
           </div>
           <div style="display:flex;align-items:end;gap:12px;padding-bottom:4px;">
             <label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px;cursor:pointer;margin:0;">
-              <input type="checkbox" id="machWebcamFlipH" style="width:auto;margin:0;" ${draft.webcam?.flipH ? 'checked' : ''}> ${escapeHtml(t('cam.flip_h') || 'Flip H')}</label>
+              <input type="checkbox" id="machWebcamFlipH" style="width:auto;margin:0;" ${draft.webcam?.flipH ? 'checked' : ''}> ${t('cam.flip_h') || 'Flip H'}</label>
             <label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px;cursor:pointer;margin:0;">
-              <input type="checkbox" id="machWebcamFlipV" style="width:auto;margin:0;" ${draft.webcam?.flipV ? 'checked' : ''}> ${escapeHtml(t('cam.flip_v') || 'Flip V')}</label>
+              <input type="checkbox" id="machWebcamFlipV" style="width:auto;margin:0;" ${draft.webcam?.flipV ? 'checked' : ''}> ${t('cam.flip_v') || 'Flip V'}</label>
           </div>
         </div>
-        <button type="button" class="btn small ghost" id="btnDetectWebcam" style="margin-top:10px;">${escapeHtml(t('cam.detect') || 'Detect from printer')}</button>
+        <button type="button" class="btn small ghost" id="btnDetectWebcam" style="margin-top:10px;">${t('cam.detect') || 'Detect from printer'}</button>
       </div>
 
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);" class="pro-only">
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-          <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('mach.downtime'))}</label>
-          <button class="btn ghost small" id="btnAddDowntime" type="button">${escapeHtml(t('mach.downtime_add'))}</button>
+          <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${t('mach.downtime')}</label>
+          <button class="btn ghost small" id="btnAddDowntime" type="button">${t('mach.downtime_add')}</button>
         </div>
         <div id="downtimeBlocksList"></div>
       </div>
@@ -1469,11 +1467,11 @@ function openMachineEditor(machineId = null) {
       ${typeof KhaytMarlinUsbUi !== 'undefined' ? KhaytMarlinUsbUi.formHtml(draft, t, usbOn()) : ''}
 
       <details style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);" class="pro-only">
-        <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-dim); user-select:none; padding:2px 0;">${escapeHtml(t('mach.api_live'))}</summary>
+        <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-dim); user-select:none; padding:2px 0;">${t('mach.api_live')}</summary>
         <div style="margin-top:10px;">
-          <label style="margin-top:0;">${escapeHtml(t('mach.api_type'))}</label>
+          <label style="margin-top:0;">${t('mach.api_type')}</label>
           <select id="machApiType" style="font-size:12.5px;">
-            <option value="none">${escapeHtml(t('common.none'))}</option>
+            <option value="none">${t('common.none')}</option>
             <option value="octoprint">OctoPrint</option>
             <option value="moonraker">Moonraker / Klipper</option>
             <option value="bambu">Bambu Lab (local network)</option>
@@ -1485,16 +1483,16 @@ function openMachineEditor(machineId = null) {
           <div id="machApiFields" style="display:none; margin-top:8px;">
             <div class="inline-pair">
               <div>
-                <label style="margin-top:0;">${escapeHtml(t('mach.api_host'))}</label>
-                <input id="machApiHost" placeholder="192.168.1.50" style="font-size:12.5px;" value="${escapeHtml(draft.printerApi?.host || '')}">
+                <label style="margin-top:0;">${t('mach.api_host')}</label>
+                <input id="machApiHost" placeholder="192.168.1.50" style="font-size:12.5px;" value="${draft.printerApi?.host || ''}">
               </div>
               <div>
-                <label style="margin-top:0;">${escapeHtml(t('mach.api_port'))}</label>
+                <label style="margin-top:0;">${t('mach.api_port')}</label>
                 <input id="machApiPort" type="number" placeholder="default" style="font-size:12.5px;" value="${draft.printerApi?.port || ''}">
               </div>
             </div>
-            <label style="margin-top:8px;">${escapeHtml(t('mach.api_key'))}</label>
-            <input id="machApiKey" type="password" placeholder="API key / token" style="font-size:12.5px;" value="${escapeHtml(secretInputValue(draft.printerApi?.apiKey))}" autocomplete="off">
+            <label style="margin-top:8px;">${t('mach.api_key')}</label>
+            <input id="machApiKey" type="password" placeholder="API key / token" style="font-size:12.5px;" value="${secretInputValue(draft.printerApi?.apiKey)}" autocomplete="off">
             <!-- One field, several names. A Duet has no API key: it has a machine
                  password (M551), and until now there was nowhere to put it, so a
                  password-protected Duet could not be polled at all — every
@@ -1503,10 +1501,10 @@ function openMachineEditor(machineId = null) {
                  that gets you in. Said out loud because "API key" is exactly what
                  stops someone typing their Duet password here. -->
             <div class="muted" style="font-size:11px;margin-top:4px;line-height:1.45;">
-              ${escapeHtml(t('mach.api_key_hint') || 'PrusaLink calls this the Password (Settings → Network → PrusaLink). On a Duet it is the machine password from M551 — leave it empty if you have not set one.')}
+              ${t('mach.api_key_hint') || 'PrusaLink calls this the Password (Settings → Network → PrusaLink). On a Duet it is the machine password from M551 — leave it empty if you have not set one.'}
             </div>
             <label style="margin-top:8px;">Access code (Bambu)</label>
-            <input id="machApiAccessCode" type="password" placeholder="Bambu access code" style="font-size:12.5px;" value="${escapeHtml(secretInputValue(draft.printerApi?.accessCode))}" autocomplete="off">
+            <input id="machApiAccessCode" type="password" placeholder="Bambu access code" style="font-size:12.5px;" value="${secretInputValue(draft.printerApi?.accessCode)}" autocomplete="off">
             <!-- Said here rather than only in the error, because the error only
                  arrives after an eight-second wait that looks like a dead
                  printer. Developer Mode is a SEPARATE toggle from LAN-only Mode
@@ -1521,11 +1519,11 @@ function openMachineEditor(machineId = null) {
                  A network scan fills either one in, which matters more for SDCP
                  because a mainboard id is not printed anywhere on the printer. -->
             <label style="margin-top:8px;">Serial number (Bambu) / Mainboard ID (Elegoo SDCP)</label>
-            <input id="machApiSerial" placeholder="e.g. 00M00A000000000" style="font-size:12.5px;" value="${escapeHtml(draft.printerApi?.serial || '')}" autocomplete="off">
+            <input id="machApiSerial" placeholder="e.g. 00M00A000000000" style="font-size:12.5px;" value="${draft.printerApi?.serial || ''}" autocomplete="off">
             <label style="margin-top:8px;">Printer slug (Repetier)</label>
-            <input id="machApiSlug" placeholder="default" style="font-size:12.5px;" value="${escapeHtml(draft.printerApi?.printerSlug || '')}">
+            <input id="machApiSlug" placeholder="default" style="font-size:12.5px;" value="${draft.printerApi?.printerSlug || ''}">
             <div style="display:flex; align-items:center; gap:8px; margin-top:10px;">
-              <button type="button" id="btnTestApi" class="btn small">${escapeHtml(t('mach.api_test'))}</button>
+              <button type="button" id="btnTestApi" class="btn small">${t('mach.api_test')}</button>
               <span id="apiTestResult" style="font-size:12px;"></span>
             </div>
           </div>
@@ -1562,7 +1560,7 @@ function openMachineEditor(machineId = null) {
           const seen = new Set(); const uniq = [];
           for (const p of catalog) { const k = p.name.toLowerCase(); if (!seen.has(k)) { seen.add(k); uniq.push(p.name); } }
           for (const n of orcaNames) { const k = String(n).toLowerCase(); if (!seen.has(k)) { seen.add(k); uniq.push(n); } if (uniq.length > 1500) break; }
-          pmList.innerHTML = uniq.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+          pmList.innerHTML = html`${uniq.map(n => html`<option value="${n}"></option>`)}`;
         };
         rebuildList();
         if (window.hubAPI?.orcaPrinters) {
@@ -1683,30 +1681,30 @@ function openMachineEditor(machineId = null) {
             if (statusEl) statusEl.textContent = '';
             if (!resultsEl) return;
             resultsEl.style.display = '';
-            resultsEl.innerHTML = ordered.map((p, i) => {
+            resultsEl.innerHTML = html`${ordered.map((p, i) => {
               const isMoved = !!moved && p.host === moved.to;
               // Say plainly what Khayt can do with each result rather than implying
               // every discovered printer is connectable.
               const note = p.connection
-                ? `${escapeHtml(p.host)}${p.port ? ':' + p.port : ''}`
-                : escapeHtml(t('mach.scan_no_adapter'));
+                ? `${p.host}${p.port ? ':' + p.port : ''}`
+                : t('mach.scan_no_adapter');
               // The old address is shown alongside the new one because that is the
               // whole explanation: nothing is broken, it is somewhere else.
               const movedBadge = isMoved
-                ? `<div style="font-size:11px;color:var(--warning);margin-top:2px;">${_mIcoL('alert', '⚠', 12)}${escapeHtml(t('mach.scan_moved'))} — ${escapeHtml(moved.from)} → ${escapeHtml(moved.to)}</div>`
+                ? html`<div style="font-size:11px;color:var(--warning);margin-top:2px;">${_mIcoL('alert', '⚠', 12)}${t('mach.scan_moved')} — ${moved.from} → ${moved.to}</div>`
                 : '';
               // NOTE: no cloud-mode warning. link_mode=wan means the printer is bound to
               // its vendor cloud, but that does NOT stop local control — the Snapmaker U1
               // serves a full Moonraker API on the LAN while in wan mode (verified).
-              return `<div class="card" style="padding:7px 9px;margin-bottom:5px;display:flex;align-items:center;gap:9px;">
+              return html`<div class="card" style="padding:7px 9px;margin-bottom:5px;display:flex;align-items:center;gap:9px;">
                 <div style="flex:1;min-width:0;">
-                  <div style="font-size:12.5px;font-weight:600;">${escapeHtml(p.name)}</div>
+                  <div style="font-size:12.5px;font-weight:600;">${p.name}</div>
                   <div style="font-size:11px;color:var(--text-muted);">${note}</div>
                   ${movedBadge}
                 </div>
-                <button class="btn ${isMoved ? '' : 'ghost'} small" type="button" data-scan-pick="${i}">${escapeHtml(t('mach.scan_use'))}</button>
+                <button class="btn ${isMoved ? '' : 'ghost'} small" type="button" data-scan-pick="${i}">${t('mach.scan_use')}</button>
               </div>`;
-            }).join('');
+            })}`;
             resultsEl.querySelectorAll('[data-scan-pick]').forEach(el => {
               el.addEventListener('click', () => applyFound(ordered[+el.dataset.scanPick]));
             });
@@ -1872,13 +1870,13 @@ function openMachineEditor(machineId = null) {
       if (compatEl) {
         const COMMON_MATS = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PA/Nylon', 'PC', 'PVA', 'HIPS', 'Resin'];
         const allMats = [...new Set([...COMMON_MATS, ...inventory.map(i => i.material).filter(Boolean)])];
-        compatEl.innerHTML = allMats.map(mat => {
+        compatEl.innerHTML = html`${allMats.map(mat => {
           const checked = draft.compatMaterials.includes(mat);
-          return `<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:var(--surface-2);padding:3px 8px;border-radius:4px;border:1px solid ${checked ? 'var(--primary)' : 'var(--border)'};">
-            <input type="checkbox" class="compat-mat-cb" data-mat="${escapeHtml(mat)}" style="width:auto;margin:0;" ${checked ? 'checked' : ''}>
-            ${escapeHtml(mat)}
+          return html`<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:var(--surface-2);padding:3px 8px;border-radius:4px;border:1px solid ${checked ? 'var(--primary)' : 'var(--border)'};">
+            <input type="checkbox" class="compat-mat-cb" data-mat="${mat}" style="width:auto;margin:0;" ${checked ? 'checked' : ''}>
+            ${mat}
           </label>`;
-        }).join('');
+        })}`;
         compatEl.querySelectorAll('.compat-mat-cb').forEach(cb => {
           cb.addEventListener('change', () => {
             const m = cb.dataset.mat;
@@ -1935,16 +1933,16 @@ function openMachineEditor(machineId = null) {
         const el = modal.querySelector('#downtimeBlocksList');
         if (!el) return;
         if (!draft.downtimeBlocks || draft.downtimeBlocks.length === 0) {
-          el.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${escapeHtml(t('mach.empty') || 'No downtime blocks.')}</div>`;
+          el.innerHTML = html`<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${t('mach.empty') || 'No downtime blocks.'}</div>`;
           return;
         }
-        el.innerHTML = draft.downtimeBlocks.map((b, i) => `
+        el.innerHTML = html`${draft.downtimeBlocks.map((b, i) => html`
           <div style="display:grid; grid-template-columns:1fr 1fr auto auto; gap:6px; align-items:center; margin-bottom:6px; font-size:12px;">
-            <input type="datetime-local" class="dt-from" data-dti="${i}" value="${escapeHtml(b.from || '')}" style="font-size:11.5px;">
-            <input type="datetime-local" class="dt-to" data-dti="${i}" value="${escapeHtml(b.to || '')}" style="font-size:11.5px;">
-            <input type="text" class="dt-reason" data-dti="${i}" value="${escapeHtml(b.reason || '')}" placeholder="${escapeHtml(t('mach.downtime_reason'))}" style="font-size:11.5px; min-width:80px;">
-            <button class="btn danger small dt-rm" data-dti="${i}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button>
-          </div>`).join('');
+            <input type="datetime-local" class="dt-from" data-dti="${i}" value="${b.from || ''}" style="font-size:11.5px;">
+            <input type="datetime-local" class="dt-to" data-dti="${i}" value="${b.to || ''}" style="font-size:11.5px;">
+            <input type="text" class="dt-reason" data-dti="${i}" value="${b.reason || ''}" placeholder="${t('mach.downtime_reason')}" style="font-size:11.5px; min-width:80px;">
+            <button class="btn danger small dt-rm" data-dti="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
+          </div>`)}`;
         el.querySelectorAll('.dt-from').forEach(inp => { inp.addEventListener('change', () => { draft.downtimeBlocks[+inp.dataset.dti].from = inp.value; }); });
         el.querySelectorAll('.dt-to').forEach(inp => { inp.addEventListener('change', () => { draft.downtimeBlocks[+inp.dataset.dti].to = inp.value; }); });
         el.querySelectorAll('.dt-reason').forEach(inp => { inp.addEventListener('input', () => { draft.downtimeBlocks[+inp.dataset.dti].reason = inp.value; }); });
@@ -2104,20 +2102,20 @@ function logNozzleChange(machineId) {
     title: `${machine.name} — ${t('mach.log_nozzle')}`,
     sizeLg: false,
     saveLabel: t('common.save'),
-    bodyHtml: `
-      <label>${escapeHtml(t('mach.nozzle_material'))}</label>
+    bodyHtml: html`
+      <label>${t('mach.nozzle_material')}</label>
       <select id="nlNozzleMat" style="margin-bottom:10px;">
-        <option value="brass">${escapeHtml(t('mach.nozzle_brass'))}</option>
-        <option value="hardened">${escapeHtml(t('mach.nozzle_hardened'))}</option>
-        <option value="ruby">${escapeHtml(t('mach.nozzle_ruby'))}</option>
+        <option value="brass">${t('mach.nozzle_brass')}</option>
+        <option value="hardened">${t('mach.nozzle_hardened')}</option>
+        <option value="ruby">${t('mach.nozzle_ruby')}</option>
         <option value="stainless">Stainless</option>
         <option value="other">Other</option>
       </select>
-      <label>${escapeHtml(t('mach.nozzle_installed'))}</label>
+      <label>${t('mach.nozzle_installed')}</label>
       <input type="date" id="nlInstalledAt" value="${localDateStr()}">
-      <label style="margin-top:10px;">${escapeHtml(t('mach.nozzle_threshold'))}</label>
+      <label style="margin-top:10px;">${t('mach.nozzle_threshold')}</label>
       <input type="number" id="nlThreshold" value="${machine.nozzle?.gramsThreshold || KhaytNozzleWear.defaultThresholdFor(machine.nozzle?.material, settings)}" min="0" step="100">
-      <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.')}</p>
+      <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
       <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">
         Lifetime grams at install: <strong>${totalGrams.toFixed(0)}g</strong>
       </p>`,
@@ -2213,21 +2211,21 @@ function openMaintLog(machineId) {
   function listHtml() {
     const list = getEntries();
     if (list.length === 0)
-      return `<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px 0;">${escapeHtml(t('maint.empty'))}</p>`;
-    return `<div class="table-wrap"><table>
+      return html`<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px 0;">${t('maint.empty')}</p>`;
+    return html`<div class="table-wrap"><table>
       <thead><tr>
-        <th>${escapeHtml(t('maint.date'))}</th>
-        <th>${escapeHtml(t('maint.note'))}</th>
-        <th>${escapeHtml(t('maint.cost'))}</th>
+        <th>${t('maint.date')}</th>
+        <th>${t('maint.note')}</th>
+        <th>${t('maint.cost')}</th>
         <th></th>
       </tr></thead>
-      <tbody>${list.map(e => `
+      <tbody>${list.map(e => html`
         <tr>
-          <td style="white-space:nowrap;">${escapeHtml(e.date)}</td>
-          <td>${escapeHtml(e.note || '')}</td>
+          <td style="white-space:nowrap;">${e.date}</td>
+          <td>${e.note || ''}</td>
           <td style="white-space:nowrap;">${e.cost > 0 ? fmtPrice(e.cost) : '—'}</td>
-          <td><button class="btn danger small" data-act="del-maint" data-id="${e.id}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button></td>
-        </tr>`).join('')}
+          <td><button class="btn danger small" data-act="del-maint" data-id="${e.id}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button></td>
+        </tr>`)}
       </tbody>
     </table></div>`;
   }
@@ -2237,9 +2235,9 @@ function openMaintLog(machineId) {
   function taskListHtml() {
     const tasks = (typeof machMaintTasks !== 'undefined' ? machMaintTasks : []).filter(tk => tk.machineId === machineId);
     if (!tasks.length)
-      return `<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:10px 0;">${escapeHtml(t('maint.no_tasks') || 'No recurring tasks')}</p>`;
+      return html`<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:10px 0;">${t('maint.no_tasks') || 'No recurring tasks'}</p>`;
     const hours = machineHoursMeter(machineId);
-    return `<div class="table-wrap"><table><tbody>${tasks.map(tk => {
+    return html`<div class="table-wrap"><table><tbody>${tasks.map(tk => {
       const st = (typeof KhaytMaintenance !== 'undefined') ? KhaytMaintenance.taskStatus(tk, hours, Date.now()) : { status: 'ok' };
       const every = tk.intervalHours ? `${tk.intervalHours}h` : (tk.intervalDays ? `${tk.intervalDays}d` : '—');
       // "Inspected, not needed yet" replaces OK while a deferral is running; once
@@ -2248,16 +2246,16 @@ function openMaintLog(machineId) {
       // "Not needed" only on a task that is asking for attention: deferring an OK
       // task would push it further out than the interval ever said.
       const notNeeded = st.status !== 'ok'
-        ? `<button class="btn small" data-act="mt-defer" data-id="${tk.id}" title="${escapeHtml(t('maint.not_needed_help'))}">${escapeHtml(t('maint.not_needed'))}</button> `
+        ? html`<button class="btn small" data-act="mt-defer" data-id="${tk.id}" title="${t('maint.not_needed_help')}">${t('maint.not_needed')}</button> `
         : '';
-      return `<tr>
-        <td><strong>${escapeHtml(tk.name || '')}</strong><br><span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('maint.every') || 'every')} ${every}</span></td>
-        <td style="white-space:nowrap;color:${STATUS_COLOR[st.status] || 'var(--text-muted)'};font-weight:600;font-size:12px;" data-status="${escapeHtml(st.status)}"${st.deferred ? ' data-deferred="1"' : ''}>${escapeHtml(label)}</td>
+      return html`<tr>
+        <td><strong>${tk.name || ''}</strong><br><span style="font-size:11px;color:var(--text-muted);">${t('maint.every') || 'every'} ${every}</span></td>
+        <td style="white-space:nowrap;color:${STATUS_COLOR[st.status] || 'var(--text-muted)'};font-weight:600;font-size:12px;" data-status="${st.status}"${st.deferred ? html` data-deferred="1"` : ''}>${label}</td>
         <td style="white-space:nowrap;text-align:end;">
-          ${notNeeded}<button class="btn small" data-act="mt-done" data-id="${tk.id}">${escapeHtml(t('maint.mark_done') || 'Done')}</button>
-          <button class="btn danger small" data-act="mt-del" data-id="${tk.id}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button>
+          ${notNeeded}<button class="btn small" data-act="mt-done" data-id="${tk.id}">${t('maint.mark_done') || 'Done'}</button>
+          <button class="btn danger small" data-act="mt-del" data-id="${tk.id}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
         </td></tr>`;
-    }).join('')}</tbody></table></div>`;
+    })}</tbody></table></div>`;
   }
 
   // Common tasks a shop can start from instead of a blank form
@@ -2272,10 +2270,10 @@ function openMaintLog(machineId) {
       .filter(tk => tk.machineId === machineId).map(tk => String(tk.name || '').trim().toLowerCase()));
     const list = M.starterTasks(machine.kind).filter(st => !have.has(t('maint.t_' + st.id).trim().toLowerCase()));
     if (!list.length) return '';
-    return `<div style="margin-bottom:10px;">
-      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(t('maint.common'))}</div>
+    return html`<div style="margin-bottom:10px;">
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">${t('maint.common')}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">${list.map(st =>
-        `<button type="button" class="btn small" data-act="mt-starter" data-id="${escapeHtml(st.id)}" data-h="${st.intervalHours || ''}" data-d="${st.intervalDays || ''}">${escapeHtml(t('maint.t_' + st.id))}</button>`).join('')}</div>
+        html`<button type="button" class="btn small" data-act="mt-starter" data-id="${st.id}" data-h="${st.intervalHours || ''}" data-d="${st.intervalDays || ''}">${t('maint.t_' + st.id)}</button>`)}</div>
     </div>`;
   }
 
@@ -2303,32 +2301,27 @@ function openMaintLog(machineId) {
     const plans = CP.plansFor(cpBrand);
     if (!plans.some(p => p.id === cpPlanId)) cpPlanId = plans[0] ? plans[0].id : '';
     const p = CP.plan(cpPlanId);
-    const opt = (v, label, on) => `<option value="${escapeHtml(v)}"${on ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    const opt = (v, label, on) => html`<option value="${v}"${on ? ' selected' : ''}>${label}</option>`;
     let body = '';
     if (p) {
       const cmp = CP.comparePlan(machMaintTasks, machineId, p.id, cpNamesById(p.id));
       const source = p.source === 'starter'
-        ? `<p style="font-size:12px;color:var(--text-muted);margin:8px 0;">${escapeHtml(t('maint.cp_source_starter'))}</p>`
-        : `<p style="font-size:12px;color:var(--text-muted);margin:8px 0;">${escapeHtml(t('maint.cp_source'))} <a href="#" data-act="cp-source" data-url="${escapeHtml(p.source)}">${escapeHtml(t('maint.cp_open_source'))}</a></p>`;
-      const row = (task, extra) => `<li style="margin:4px 0;"><strong>${escapeHtml(t('maint.t_' + task.id))}</strong> · ${escapeHtml(cpEvery(task.intervalHours, task.intervalDays))}${
-        task.parts && task.parts.length ? `<br><span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('maint.cp_parts_used').replace('{parts}', cpPartsText(task)))}</span>` : ''}${
-        task.source === 'starter' && p.source !== 'starter' ? `<br><span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('maint.cp_task_starter'))}</span>` : ''}${extra || ''}</li>`;
-      body = source
-        + (cmp.add.length ? `<ul id="cpAddList" style="margin:6px 0;padding-inline-start:18px;font-size:12.5px;">${cmp.add.map(x => row(x)).join('')}</ul>`
-          : `<p id="cpNothing" style="font-size:12.5px;margin:6px 0;">${escapeHtml(t('maint.cp_nothing'))}</p>`)
-        + (cmp.same.length ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('maint.cp_have'))}: ${cmp.same.map(r => escapeHtml(t('maint.t_' + r.task.id))).join(', ')}</div>` : '')
-        + (cmp.differ.length ? `<div style="margin-top:10px;font-size:12.5px;">${escapeHtml(t('maint.cp_differ_title'))}
-            <ul style="margin:4px 0;padding-inline-start:18px;">${cmp.differ.map(r => `<li>${escapeHtml(t('maint.t_' + r.task.id))}: ${escapeHtml(cpEvery(r.hadHours, r.hadDays))} → ${escapeHtml(cpEvery(r.task.intervalHours, r.task.intervalDays))}</li>`).join('')}</ul>
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0;font-size:12.5px;"><input type="checkbox" id="cpUsePlan" style="width:auto;margin:0;"> <span>${escapeHtml(t('maint.cp_use_plan'))}</span></label>
-            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('maint.cp_differ_keep'))}</div></div>` : '');
+        ? html`<p style="font-size:12px;color:var(--text-muted);margin:8px 0;">${t('maint.cp_source_starter')}</p>`
+        : html`<p style="font-size:12px;color:var(--text-muted);margin:8px 0;">${t('maint.cp_source')} <a href="#" data-act="cp-source" data-url="${p.source}">${t('maint.cp_open_source')}</a></p>`;
+      const row = (task, extra) => html`<li style="margin:4px 0;"><strong>${t('maint.t_' + task.id)}</strong> · ${cpEvery(task.intervalHours, task.intervalDays)}${task.parts && task.parts.length ? html`<br><span style="font-size:11px;color:var(--text-muted);">${t('maint.cp_parts_used').replace('{parts}', cpPartsText(task))}</span>` : ''}${task.source === 'starter' && p.source !== 'starter' ? html`<br><span style="font-size:11px;color:var(--text-muted);">${t('maint.cp_task_starter')}</span>` : ''}${extra || ''}</li>`;
+      body = html`${source}${cmp.add.length ? html`<ul id="cpAddList" style="margin:6px 0;padding-inline-start:18px;font-size:12.5px;">${cmp.add.map(x => row(x))}</ul>`
+          : html`<p id="cpNothing" style="font-size:12.5px;margin:6px 0;">${t('maint.cp_nothing')}</p>`}${cmp.same.length ? html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('maint.cp_have')}: ${cmp.same.map(r => t('maint.t_' + r.task.id)).join(', ')}</div>` : ''}${cmp.differ.length ? html`<div style="margin-top:10px;font-size:12.5px;">${t('maint.cp_differ_title')}
+            <ul style="margin:4px 0;padding-inline-start:18px;">${cmp.differ.map(r => html`<li>${t('maint.t_' + r.task.id)}: ${cpEvery(r.hadHours, r.hadDays)} → ${cpEvery(r.task.intervalHours, r.task.intervalDays)}</li>`)}</ul>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0;font-size:12.5px;"><input type="checkbox" id="cpUsePlan" style="width:auto;margin:0;"> <span>${t('maint.cp_use_plan')}</span></label>
+            <div style="font-size:11px;color:var(--text-muted);">${t('maint.cp_differ_keep')}</div></div>` : ''}`;
     }
-    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div><label style="margin:0;">${escapeHtml(t('maint.cp_brand'))}</label><select id="cpBrand">${CP.brands().map(b => opt(b, b, b === cpBrand)).join('')}</select></div>
-        <div><label style="margin:0;">${escapeHtml(t('maint.cp_model'))}</label><select id="cpPlan">${plans.map(x => opt(x.id, x.model, x.id === cpPlanId)).join('')}</select></div>
+    return html`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><label style="margin:0;">${t('maint.cp_brand')}</label><select id="cpBrand">${CP.brands().map(b => opt(b, b, b === cpBrand))}</select></div>
+        <div><label style="margin:0;">${t('maint.cp_model')}</label><select id="cpPlan">${plans.map(x => opt(x.id, x.model, x.id === cpPlanId))}</select></div>
       </div>${body}
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
-        <button type="button" class="btn small" data-act="cp-cancel">${escapeHtml(t('common.cancel'))}</button>
-        <button type="button" class="btn primary small" data-act="cp-apply"${p ? '' : ' disabled'}>${escapeHtml(t('maint.cp_apply_btn'))}</button>
+        <button type="button" class="btn small" data-act="cp-cancel">${t('common.cancel')}</button>
+        <button type="button" class="btn primary small" data-act="cp-apply"${p ? '' : ' disabled'}>${t('maint.cp_apply_btn')}</button>
       </div>`;
   }
 
@@ -2336,42 +2329,42 @@ function openMaintLog(machineId) {
     title: `${machine.name} — ${t('maint.title')}`,
     noSave: true,
     sizeLg: true,
-    bodyHtml: `
+    bodyHtml: html`
       <div style="background:var(--surface-2);padding:14px;border-radius:var(--radius);margin-bottom:14px;">
         <div style="display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px;align-items:end;">
           <div>
-            <label style="margin:0;">${escapeHtml(t('maint.date'))}</label>
+            <label style="margin:0;">${t('maint.date')}</label>
             <input type="date" id="maintDate" value="${localDateStr()}" max="${localDateStr()}">
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml(t('maint.note'))}</label>
-            <input type="text" id="maintNote" placeholder="${escapeHtml(t('maint.note_ph'))}">
+            <label style="margin:0;">${t('maint.note')}</label>
+            <input type="text" id="maintNote" placeholder="${t('maint.note_ph')}">
           </div>
           <div>
-            <label style="margin:0;">${escapeHtml(t('maint.cost'))} (${currencySymbol()})</label>
+            <label style="margin:0;">${t('maint.cost')} (${currencySymbol()})</label>
             <input type="number" id="maintCost" value="0" min="0" step="0.01">
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:12.5px;">
             <input type="checkbox" id="maintAddExpense" style="width:auto;margin:0;">
-            <span>${escapeHtml(t('maint.expense_q'))}</span>
+            <span>${t('maint.expense_q')}</span>
           </label>
-          <button class="btn primary small" id="btnAddMaintEntry">${escapeHtml(t('maint.add'))}</button>
+          <button class="btn primary small" id="btnAddMaintEntry">${t('maint.add')}</button>
         </div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-        <span style="font-weight:600;font-size:13px;">${escapeHtml(t('maint.recurring') || 'Recurring maintenance')}</span>
-        ${CP ? `<button type="button" class="btn small" id="btnCarePlan">${escapeHtml(t('maint.cp_apply'))}</button>` : ''}
+        <span style="font-weight:600;font-size:13px;">${t('maint.recurring') || 'Recurring maintenance'}</span>
+        ${CP ? html`<button type="button" class="btn small" id="btnCarePlan">${t('maint.cp_apply')}</button>` : ''}
       </div>
       <div id="cpPanel" hidden style="background:var(--surface-2);padding:12px;border-radius:var(--radius);margin-bottom:8px;border:1px solid var(--border);"></div>
       <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius);margin-bottom:8px;">
         <div id="mtStarters">${starterHtml()}</div>
         <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;">
-          <div><label style="margin:0;">${escapeHtml(t('maint.task_name') || 'Task')}</label><input type="text" id="mtName" placeholder="${escapeHtml(t('maint.task_ph') || 'e.g. Replace nozzle')}"></div>
-          <div><label style="margin:0;">${escapeHtml(t('maint.every_hours') || 'Every (hours)')}</label><input type="number" id="mtHours" min="0" step="1"></div>
-          <div><label style="margin:0;">${escapeHtml(t('maint.or_days') || 'or (days)')}</label><input type="number" id="mtDays" min="0" step="1"></div>
-          <button class="btn primary small" id="btnAddMaintTask">${escapeHtml(t('maint.add') )}</button>
+          <div><label style="margin:0;">${t('maint.task_name') || 'Task'}</label><input type="text" id="mtName" placeholder="${t('maint.task_ph') || 'e.g. Replace nozzle'}"></div>
+          <div><label style="margin:0;">${t('maint.every_hours') || 'Every (hours)'}</label><input type="number" id="mtHours" min="0" step="1"></div>
+          <div><label style="margin:0;">${t('maint.or_days') || 'or (days)'}</label><input type="number" id="mtDays" min="0" step="1"></div>
+          <button class="btn primary small" id="btnAddMaintTask">${t('maint.add')}</button>
         </div>
       </div>
       <div id="maintTasksList" style="margin-bottom:16px;">${taskListHtml()}</div>
@@ -2379,16 +2372,16 @@ function openMaintLog(machineId) {
     onMount(modal) {
       const refresh = () => {
         const el = modal.querySelector('#maintEntriesList');
-        if (el) el.innerHTML = listHtml();
+        if (el) el.innerHTML = html`${listHtml()}`;
       };
       const refreshTasks = () => {
         const el = modal.querySelector('#maintTasksList');
-        if (el) el.innerHTML = taskListHtml();
+        if (el) el.innerHTML = html`${taskListHtml()}`;
         const st = modal.querySelector('#mtStarters');
-        if (st) st.innerHTML = starterHtml();
+        if (st) st.innerHTML = html`${starterHtml()}`;
       };
       const cpPanel = modal.querySelector('#cpPanel');
-      const cpPaint = () => { if (cpPanel) cpPanel.innerHTML = cpPanelHtml(); };
+      const cpPaint = () => { if (cpPanel) cpPanel.innerHTML = html`${cpPanelHtml()}`; };
       modal.querySelector('#btnCarePlan')?.addEventListener('click', () => {
         if (!cpPanel) return;
         cpPanel.hidden = !cpPanel.hidden;
@@ -2553,29 +2546,29 @@ function partsToBuyText(rows) {
 function openPartsToBuy() {
   const rows = partsToBuyRows();
   const day = (iso) => new Date(iso).toLocaleDateString(localeTag());
-  const table = rows.length ? `<div class="table-wrap"><table id="pbTable"><tbody>${rows.map(r => `
-      <tr data-part="${escapeHtml(r.partId)}">
-        <td><strong>${escapeHtml(t('maint.part_' + r.partId))}</strong> ×${r.qty}<br><span style="font-size:11px;color:var(--text-muted);">${escapeHtml(r.machineName)} · ${escapeHtml(r.taskName)}</span></td>
-        <td style="white-space:nowrap;font-size:12px;${r.late ? 'color:var(--danger);font-weight:600;' : ''}">${escapeHtml(r.late ? t('maint.pb_late') : t('maint.pb_order_by').replace('{date}', day(r.orderBy)))}</td>
-        <td style="white-space:nowrap;font-size:12px;color:var(--text-muted);">${escapeHtml(t('maint.pb_due').replace('{date}', day(r.dueAt)))}</td>
-      </tr>`).join('')}</tbody></table></div>`
-    : `<p id="pbNone" style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px 0;">${escapeHtml(t('maint.pb_none'))}</p>`;
+  const table = rows.length ? html`<div class="table-wrap"><table id="pbTable"><tbody>${rows.map(r => html`
+      <tr data-part="${r.partId}">
+        <td><strong>${t('maint.part_' + r.partId)}</strong> ×${r.qty}<br><span style="font-size:11px;color:var(--text-muted);">${r.machineName} · ${r.taskName}</span></td>
+        <td style="white-space:nowrap;font-size:12px;${r.late ? 'color:var(--danger);font-weight:600;' : ''}">${r.late ? t('maint.pb_late') : t('maint.pb_order_by').replace('{date}', day(r.orderBy))}</td>
+        <td style="white-space:nowrap;font-size:12px;color:var(--text-muted);">${t('maint.pb_due').replace('{date}', day(r.dueAt))}</td>
+      </tr>`)}</tbody></table></div>`
+    : html`<p id="pbNone" style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px 0;">${t('maint.pb_none')}</p>`;
   openFormModal({
     title: t('maint.pb_title'),
     noSave: true,
     sizeLg: true,
-    bodyHtml: `<p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('maint.pb_hint'))}</p>
+    bodyHtml: html`<p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('maint.pb_hint')}</p>
       ${table}
-      ${rows.length ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
-        <button type="button" class="btn small" id="pbCopy">${escapeHtml(t('maint.pb_copy'))}</button>
-        <button type="button" class="btn small" id="pbPrint">${escapeHtml(t('common.print'))}</button>
+      ${rows.length ? html`<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+        <button type="button" class="btn small" id="pbCopy">${t('maint.pb_copy')}</button>
+        <button type="button" class="btn small" id="pbPrint">${t('common.print')}</button>
       </div>` : ''}`,
     onMount(modal) {
       modal.querySelector('#pbCopy')?.addEventListener('click', () => { copyAndToast(partsToBuyText(rows)); });
       modal.querySelector('#pbPrint')?.addEventListener('click', () => {
         const area = document.getElementById('work-order-print-area');
         if (!area) return;
-        area.innerHTML = `<div class="inv-wrap wo-wrap" dir="${document.documentElement.dir || 'ltr'}"><h2>${escapeHtml(t('maint.pb_title'))}</h2>${table}</div>`;
+        area.innerHTML = html`<div class="inv-wrap wo-wrap" dir="${document.documentElement.dir || 'ltr'}"><h2>${t('maint.pb_title')}</h2>${table}</div>`;
         setTimeout(() => window.print(), 80);
       });
     },
@@ -2625,11 +2618,11 @@ function logMachineService(machineId) {
     title: `${t('mach.log_service')} — ${escapeHtml(machine.name)}`,
     sizeLg: false,
     saveLabel: t('mach.log_service'),
-    bodyHtml: `
-      <label>${escapeHtml(t('mach.service_note'))}</label>
-      <input type="text" id="svcNoteInput" placeholder="${escapeHtml(t('maint.note_ph'))}">
+    bodyHtml: html`
+      <label>${t('mach.service_note')}</label>
+      <input type="text" id="svcNoteInput" placeholder="${t('maint.note_ph')}">
       <p style="font-size:12px; color:var(--text-muted); margin:8px 0 0;">
-        ${escapeHtml(t('mach.hours_total'))}: <strong>${machineHoursMeter(machineId).toFixed(1)}h</strong>
+        ${t('mach.hours_total')}: <strong>${machineHoursMeter(machineId).toFixed(1)}h</strong>
       </p>`,
     onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#svcNoteInput'), 40); },
     async onSave(modal) {
@@ -2658,30 +2651,30 @@ function renderWaTemplates() {
   const el = $('#waTemplatesList');
   if (!el) return;
   if (waTemplates.length === 0) {
-    el.innerHTML = `<p class="empty-state" style="padding:8px 0; font-size:13px;">${escapeHtml(t('wa.no_templates_hint'))}</p>`;
+    el.innerHTML = html`<p class="empty-state" style="padding:8px 0; font-size:13px;">${t('wa.no_templates_hint')}</p>`;
     return;
   }
-  el.innerHTML = waTemplates.map(tpl => `
+  el.innerHTML = html`${waTemplates.map(tpl => html`
     <div class="wa-tpl-row">
       <div class="wa-tpl-info">
-        <span class="wa-tpl-name">${escapeHtml(tpl.name)}</span>
-        <span class="wa-tpl-preview">${escapeHtml(tpl.body.slice(0, 70))}${tpl.body.length > 70 ? '…' : ''}</span>
+        <span class="wa-tpl-name">${tpl.name}</span>
+        <span class="wa-tpl-preview">${tpl.body.slice(0, 70)}${tpl.body.length > 70 ? '…' : ''}</span>
       </div>
       <div class="wa-tpl-actions">
-        <button class="btn small" data-act="edit-wa-tpl" data-id="${tpl.id}">${escapeHtml(t('common.edit'))}</button>
-        <button class="btn danger small" data-act="del-wa-tpl" data-id="${tpl.id}">${escapeHtml(t('common.delete'))}</button>
+        <button class="btn small" data-act="edit-wa-tpl" data-id="${tpl.id}">${t('common.edit')}</button>
+        <button class="btn danger small" data-act="del-wa-tpl" data-id="${tpl.id}">${t('common.delete')}</button>
       </div>
-    </div>`).join('');
+    </div>`)}`;
 }
 
 function openWaTemplateEditor(tplId = null) {
   const existing = tplId ? waTemplates.find(x => x.id === tplId) : null;
   const draft = existing ? { ...existing } : { id: uid('WATPL'), name: '', body: '' };
-  const bodyHtml = `
-    <label>${escapeHtml(t('wa.tpl_name'))}</label>
-    <input type="text" id="waTplName" value="${escapeHtml(draft.name)}" placeholder="${escapeHtml(t('wa.tpl_name_ph'))}">
-    <label style="margin-top:10px;">${escapeHtml(t('wa.tpl_body'))}</label>
-    <textarea id="waTplBody" rows="5" style="resize:vertical;">${escapeHtml(draft.body)}</textarea>
+  const bodyHtml = html`
+    <label>${t('wa.tpl_name')}</label>
+    <input type="text" id="waTplName" value="${draft.name}" placeholder="${t('wa.tpl_name_ph')}">
+    <label style="margin-top:10px;">${t('wa.tpl_body')}</label>
+    <textarea id="waTplBody" rows="5" style="resize:vertical;">${draft.body}</textarea>
     <p style="font-size:11.5px; color:var(--text-muted); margin:6px 0 0;" data-i18n="wa.tpl_hint"></p>
     <p style="font-size:11px; color:var(--text-muted); margin:2px 0 0; font-family:monospace;">{{client}} · {{id}} · {{price}} · {{due}} · {{status}}</p>
   `;
@@ -2718,15 +2711,15 @@ function openWaSendModal(orderId) {
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   if (waTemplates.length === 0) { toast(t('wa.no_templates'), 'info'); return; }
   const tplOptions = waTemplates.map((tpl, i) =>
-    `<option value="${i}">${escapeHtml(tpl.name)}</option>`).join('');
-  const bodyHtml = `
+    html`<option value="${i}">${tpl.name}</option>`);
+  const bodyHtml = html`
     <div style="margin-bottom:10px;">
-      <label>${escapeHtml(t('wa.phone'))}</label>
-      <input type="tel" id="waSendPhone" value="${escapeHtml(client?.phone || '')}" placeholder="+966 5x xxx xxxx">
+      <label>${t('wa.phone')}</label>
+      <input type="tel" id="waSendPhone" value="${client?.phone || ''}" placeholder="+966 5x xxx xxxx">
     </div>
-    <label>${escapeHtml(t('wa.template'))}</label>
+    <label>${t('wa.template')}</label>
     <select id="waTplSelect">${tplOptions}</select>
-    <label style="margin-top:12px;">${escapeHtml(t('wa.preview'))}</label>
+    <label style="margin-top:12px;">${t('wa.preview')}</label>
     <textarea id="waMsgPreview" rows="5" style="resize:vertical; font-size:12.5px;" readonly></textarea>
   `;
   openFormModal({
@@ -2843,38 +2836,38 @@ function renderNozzleWearSettings() {
 
   const sourceCell = (row) => {
     if (row.source) {
-      return `<a href="#" class="nw-src" data-url="${escapeHtml(row.source.url)}" title="${escapeHtml(row.source.what)}" style="color:var(--primary);">${escapeHtml(row.source.name.split('—')[0].trim())}</a>`;
+      return html`<a href="#" class="nw-src" data-url="${row.source.url}" title="${row.source.what}" style="color:var(--primary);">${row.source.name.split('—')[0].trim()}</a>`;
     }
-    return `<span title="${escapeHtml(row.note)}" style="color:var(--warning,#d97706);">${escapeHtml(t('nw.estimated') || 'estimate, unverified')}</span>`;
+    return html`<span title="${row.note}" style="color:var(--warning,#d97706);">${t('nw.estimated') || 'estimate, unverified'}</span>`;
   };
 
-  const rows = (list, kind, unit) => list.map((row) => `
+  const rows = (list, kind, unit) => list.map((row) => html`
     <tr>
-      <td style="padding:4px 8px 4px 0;">${escapeHtml(row.label)}</td>
+      <td style="padding:4px 8px 4px 0;">${row.label}</td>
       <td style="padding:4px 8px 4px 0;white-space:nowrap;">
-        <input type="number" class="nw-input" data-kind="${kind}" data-key="${escapeHtml(row.key)}"
+        <input type="number" class="nw-input" data-kind="${kind}" data-key="${row.key}"
                value="${row.override != null ? row.override : ''}" placeholder="${kind === 'life' ? row.grams : row.multiplier}"
                min="0" step="${kind === 'life' ? '500' : '0.5'}" style="width:88px;font-size:12px;padding:2px 6px;">
-        <span style="color:var(--text-muted);font-size:11px;">${escapeHtml(unit)}</span>
+        <span style="color:var(--text-muted);font-size:11px;">${unit}</span>
       </td>
       <td style="padding:4px 8px 4px 0;font-size:11.5px;color:var(--text-muted);">${sourceCell(row)}</td>
-      <td style="padding:4px 0;font-size:11px;color:var(--text-muted);">${escapeHtml(row.note)}</td>
-    </tr>`).join('');
+      <td style="padding:4px 0;font-size:11px;color:var(--text-muted);">${row.note}</td>
+    </tr>`);
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;line-height:1.55;">
-      ${escapeHtml(t('nw.intro') || 'These figures decide when Khayt says a nozzle is due for replacement. They come from published tests, which disagree with each other — so treat them as a starting point and put your own numbers in once you know how your filament wears yours. Leave a box empty to use the published figure.')}
-      <br><span style="font-size:11px;">${escapeHtml(t('nw.checked') || 'Sources checked')}: ${escapeHtml(s.checkedOn)}</span>
+      ${t('nw.intro') || 'These figures decide when Khayt says a nozzle is due for replacement. They come from published tests, which disagree with each other — so treat them as a starting point and put your own numbers in once you know how your filament wears yours. Leave a box empty to use the published figure.'}
+      <br><span style="font-size:11px;">${t('nw.checked') || 'Sources checked'}: ${s.checkedOn}</span>
     </p>
     <div style="overflow-x:auto;">
       <table style="font-size:12px;border-collapse:collapse;min-width:520px;">
-        <tr><th colspan="4" style="text-align:start;padding:6px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${escapeHtml(t('nw.life') || 'Nozzle life on ordinary filament')}</th></tr>
+        <tr><th colspan="4" style="text-align:start;padding:6px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${t('nw.life') || 'Nozzle life on ordinary filament'}</th></tr>
         ${rows(s.life, 'life', 'g')}
-        <tr><th colspan="4" style="text-align:start;padding:12px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${escapeHtml(t('nw.abrasive') || 'How much faster filled filament wears it')}</th></tr>
+        <tr><th colspan="4" style="text-align:start;padding:12px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${t('nw.abrasive') || 'How much faster filled filament wears it'}</th></tr>
         ${rows(s.abrasive, 'abrasive', '×')}
       </table>
     </div>
-    <button class="btn small ghost" id="btnNozzleWearReset" style="margin-top:10px;">${escapeHtml(t('nw.reset') || 'Reset to the published figures')}</button>`;
+    <button class="btn small ghost" id="btnNozzleWearReset" style="margin-top:10px;">${t('nw.reset') || 'Reset to the published figures'}</button>`;
 
   el.querySelectorAll('.nw-input').forEach((input) => {
     input.addEventListener('change', () => {

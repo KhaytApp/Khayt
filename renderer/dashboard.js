@@ -2,6 +2,7 @@
  * Dashboard tab: KPI row, studio panels, filament analytics, material usage chart.
  */
 (function (global) {
+const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
 /* ============================================================
    Khayt Studio — dashboard & queue presentation
    ============================================================ */
@@ -30,32 +31,32 @@ function buildFarmLocationOverview() {
   const unassigned = printLog.filter(o => !orderLocationId(o) && KhaytOrderStatus.isOpen(o));
   const unassignedHrs = unassigned.reduce((s, o) => s + (+o.printTime || 0), 0);
 
-  const cards = rows.map((r) => `
-    <button type="button" class="farm-loc-card card" data-act="filter-location" data-id="${escapeHtml(r.loc.id)}"
+  const cards = rows.map((r) => html`
+    <button type="button" class="farm-loc-card card" data-act="filter-location" data-id="${r.loc.id}"
       style="text-align:start;padding:12px 14px;cursor:pointer;border:1px solid var(--border);${activeLocation === r.loc.id ? 'border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);' : ''}">
-      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${escapeHtml(r.loc.name)}</div>
+      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${r.loc.name}</div>
       <div style="font-size:11px;color:var(--text-muted);line-height:1.5;">
-        ${r.printers} ${escapeHtml(t('farm.loc_printers') || 'printers')}
-        · ${r.printing} ${escapeHtml(t('farm.loc_printing') || 'printing')}
-        · ${r.pending} ${escapeHtml(t('farm.loc_pending') || 'pending')}
+        ${r.printers} ${t('farm.loc_printers') || 'printers'}
+        · ${r.printing} ${t('farm.loc_printing') || 'printing'}
+        · ${r.pending} ${t('farm.loc_pending') || 'pending'}
       </div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
-        ${r.activeHrs.toFixed(1)}h ${escapeHtml(t('farm.loc_queue') || 'in queue')}
-        · ${escapeHtml(t('farm.loc_today') || 'today')} ${fmtMoney(r.todayRev)}
+        ${r.activeHrs.toFixed(1)}h ${t('farm.loc_queue') || 'in queue'}
+        · ${t('farm.loc_today') || 'today'} ${fmtMoney(r.todayRev)}
       </div>
-    </button>`).join('');
+    </button>`);
 
   const unassignedHtml = unassigned.length
-    ? `<p style="font-size:11px;color:var(--text-muted);margin:8px 0 0;">
-        ${escapeHtml(t('farm.unassigned_jobs', { n: unassigned.length, h: unassignedHrs.toFixed(1) }) || `${unassigned.length} jobs (${unassignedHrs.toFixed(1)}h) not tied to a site printer yet`)}
+    ? html`<p style="font-size:11px;color:var(--text-muted);margin:8px 0 0;">
+        ${t('farm.unassigned_jobs', { n: unassigned.length, h: unassignedHrs.toFixed(1) }) || `${unassigned.length} jobs (${unassignedHrs.toFixed(1)}h) not tied to a site printer yet`}
       </p>`
     : '';
 
-  return `
+  return html`
     <div class="dash-section farm-loc-overview pro-only" style="margin-bottom:14px;">
       <div class="row between wrap gap8" style="margin-bottom:10px;">
-        <h3 class="dash-section-head" style="margin:0;">${escapeHtml(t('farm.loc_overview') || 'Sites overview')}</h3>
-        ${activeLocation ? `<button type="button" class="btn small ghost" data-act="clear-location-filter">${escapeHtml(t('loc.show_all'))}</button>` : ''}
+        <h3 class="dash-section-head" style="margin:0;">${t('farm.loc_overview') || 'Sites overview'}</h3>
+        ${activeLocation ? html`<button type="button" class="btn small ghost" data-act="clear-location-filter">${t('loc.show_all')}</button>` : ''}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;">${cards}</div>
       ${unassignedHtml}
@@ -69,10 +70,10 @@ function buildSoloDashboardQuickRow(ctx) {
   const intakeCount = waitingList.filter((w) => w.status === 'active' || w.status === 'reminded').length;
   const quotesCount = printLog.filter((o) => o.status === 'quote').length;
   const printingLabel = nowPrinting.length
-    ? `${nowPrinting.length} · ${escapeHtml(nowPrinting[0].project || nowPrinting[0].id)}`
-    : escapeHtml(t('dash.solo_idle') || 'Nothing printing');
+    ? `${nowPrinting.length} · ${nowPrinting[0].project || nowPrinting[0].id}`
+    : (t('dash.solo_idle') || 'Nothing printing');
 
-  return `
+  return html`
     <div class="solo-dash-quick card" style="padding:14px 16px;margin-bottom:14px;border:1px solid var(--border);">
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;" data-i18n="dash.solo_title">Your shop today</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;">
@@ -86,30 +87,30 @@ function buildSoloDashboardQuickRow(ctx) {
         <button type="button" class="btn ghost" data-act="goto-tab" data-tab="queue-tab" style="justify-content:flex-start;text-align:start;">
           <span style="font-size:18px;">📥</span>
           <span class="col" style="gap:2px;align-items:flex-start;">
-            <strong style="font-size:13px;">${escapeHtml(t('waiting.title') || 'Job Intake')}</strong>
-            <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${intakeCount} ${escapeHtml(t('dash.solo_active') || 'active')}</span>
+            <strong style="font-size:13px;">${t('waiting.title') || 'Job Intake'}</strong>
+            <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${intakeCount} ${t('dash.solo_active') || 'active'}</span>
           </span>
         </button>
         <button type="button" class="btn ghost" data-act="goto-tab" data-tab="queue-tab" style="justify-content:flex-start;text-align:start;">
           <span style="font-size:18px;">📋</span>
           <span class="col" style="gap:2px;align-items:flex-start;">
-            <strong style="font-size:13px;">${escapeHtml(t('dash.solo_quotes') || 'Open quotes')}</strong>
+            <strong style="font-size:13px;">${t('dash.solo_quotes') || 'Open quotes'}</strong>
             <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${quotesCount}</span>
           </span>
         </button>
         <div class="btn ghost" style="cursor:default;justify-content:flex-start;text-align:start;opacity:1;">
           <span style="font-size:18px;">▤</span>
           <span class="col" style="gap:2px;align-items:flex-start;">
-            <strong style="font-size:13px;">${escapeHtml(t('dash.now_printing') || 'Printing')}</strong>
+            <strong style="font-size:13px;">${t('dash.now_printing') || 'Printing'}</strong>
             <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${printingLabel}</span>
           </span>
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-soft);font-size:12px;">
         <span><strong>${fmtMoney(todayRev)}</strong> <span style="color:var(--text-muted);" data-i18n="dash.today_rev">today</span></span>
-        ${receivables > 0 ? `<span style="color:var(--warn);"><strong>${fmtMoney(receivables)}</strong> <span data-i18n="dash.receivables">due</span></span>` : ''}
-        ${settings.onlineEnabled ? `<button type="button" class="btn small" id="btnDashCopyIntake">${escapeHtml(t('dash.solo_copy_intake') || 'Copy customer link')}</button>` : ''}
-        ${expiringQuotes.length ? `<button type="button" class="btn small ghost" data-act="goto-tab" data-tab="queue-tab">${escapeHtml(t('dash.expiring_quotes'))} (${expiringQuotes.length})</button>` : ''}
+        ${receivables > 0 ? html`<span style="color:var(--warn);"><strong>${fmtMoney(receivables)}</strong> <span data-i18n="dash.receivables">due</span></span>` : ''}
+        ${settings.onlineEnabled ? html`<button type="button" class="btn small" id="btnDashCopyIntake">${t('dash.solo_copy_intake') || 'Copy customer link'}</button>` : ''}
+        ${expiringQuotes.length ? html`<button type="button" class="btn small ghost" data-act="goto-tab" data-tab="queue-tab">${t('dash.expiring_quotes')} (${expiringQuotes.length})</button>` : ''}
       </div>
     </div>`;
 }
@@ -118,17 +119,17 @@ function buildSoloDashboardQuickRow(ctx) {
 // Print files) so they're discoverable from the dashboard, not just the side nav. These tabs are
 // shown in every mode; this row surfaces them in the maker-centric tiers (enthusiast + simple).
 function buildMakerToolsRow() {
-  const card = (tab, icon, titleKey, titleFallback, subKey, subFallback) => `
+  const card = (tab, icon, titleKey, titleFallback, subKey, subFallback) => html`
     <button type="button" class="btn ghost" data-act="goto-tab" data-tab="${tab}" style="justify-content:flex-start;text-align:start;">
       <span style="font-size:18px;" aria-hidden="true">${icon}</span>
       <span class="col" style="gap:2px;align-items:flex-start;">
-        <strong style="font-size:13px;">${escapeHtml(t(titleKey) || titleFallback)}</strong>
-        <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${escapeHtml(t(subKey) || subFallback)}</span>
+        <strong style="font-size:13px;">${t(titleKey) || titleFallback}</strong>
+        <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${t(subKey) || subFallback}</span>
       </span>
     </button>`;
-  return `
+  return html`
     <div class="maker-tools-quick card" style="padding:14px 16px;margin-bottom:14px;border:1px solid var(--border);">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(t('dash.maker_tools') || 'Maker tools')}</div>
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;">${t('dash.maker_tools') || 'Maker tools'}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
         ${card('converter-tab', '🔄', 'tab.converter', 'Converter', 'dash.maker_convert_sub', '3MF / STL → any printer')}
         ${card('colorstudio-tab', '🎨', 'tab.colorstudio', 'Colour Studio', 'dash.maker_colour_sub', 'Plan multi-colour prints')}
@@ -174,10 +175,10 @@ function buildAttentionBar(attn, machineCount) {
   if (!attn) return '';
 
   if (!attn.count) {
-    return `<div class="dash-attn is-clear" role="status" aria-live="polite">
+    return html`<div class="dash-attn is-clear" role="status" aria-live="polite">
       <span class="dash-attn-n" aria-hidden="true">✓</span>
-      <span class="dash-attn-lbl">${escapeHtml(t('dash.attn_all_clear'))}</span>
-      <span class="dash-attn-why">${escapeHtml(t('dash.attn_clear_why', { n: String(machineCount || 0) }))}</span>
+      <span class="dash-attn-lbl">${t('dash.attn_all_clear')}</span>
+      <span class="dash-attn-why">${t('dash.attn_clear_why', { n: String(machineCount || 0) })}</span>
     </div>`;
   }
 
@@ -205,12 +206,12 @@ function buildAttentionBar(attn, machineCount) {
   // past that the count carries it and the queue has the detail.
   const shown = attn.items.slice(0, 3).map(reason);
   const rest = attn.items.length - shown.length;
-  const why = shown.map(escapeHtml).join(' · ') + (rest > 0 ? ` · +${rest}` : '');
+  const why = shown.join(' · ') + (rest > 0 ? ` · +${rest}` : '');   // plain words: the tag escapes them
   const worst = attn.items.some(a => a.severity === 'crit') ? 'is-crit' : 'is-warn';
 
-  return `<div class="dash-attn ${worst}" role="status" aria-live="polite">
+  return html`<div class="dash-attn ${worst}" role="status" aria-live="polite">
     <span class="dash-attn-n">${attn.count}</span>
-    <span class="dash-attn-lbl">${escapeHtml(t('dash.attn_need_you'))}</span>
+    <span class="dash-attn-lbl">${t('dash.attn_need_you')}</span>
     <span class="dash-attn-why">${why}</span>
   </div>`;
 }
@@ -312,7 +313,7 @@ function renderDashboard() {
   const prevMonthRev = _trade(prevMonthDate);
   const revDeltaPct = prevMonthRev > 0 ? ((monthlyRev - prevMonthRev) / prevMonthRev * 100) : null;
   const revDeltaHtml = revDeltaPct !== null
-    ? `<span class="delta-chip ${revDeltaPct >= 0 ? 'delta-up' : 'delta-down'}" style="font-size:10px;padding:1px 6px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:${revDeltaPct >= 0 ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'};color:${revDeltaPct >= 0 ? 'var(--success)' : 'var(--danger)'};">${revDeltaPct >= 0 ? '▲' : '▼'} ${Math.abs(revDeltaPct).toFixed(0)}%</span>`
+    ? html`<span class="delta-chip ${revDeltaPct >= 0 ? 'delta-up' : 'delta-down'}" style="font-size:10px;padding:1px 6px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:${revDeltaPct >= 0 ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'};color:${revDeltaPct >= 0 ? 'var(--success)' : 'var(--danger)'};">${revDeltaPct >= 0 ? '▲' : '▼'} ${Math.abs(revDeltaPct).toFixed(0)}%</span>`
     : '';
 
   // Revenue forecast: project month-end based on daily rate so far
@@ -322,7 +323,7 @@ function renderDashboard() {
     ? Math.round((monthlyRev / dayOfMonth) * daysInMonth)
     : monthlyRev;
   const forecastHtml = dayOfMonth < daysInMonth && monthlyRev > 0
-    ? `<span style="font-size:10px;padding:1px 7px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:rgba(99,102,241,0.15);color:#818cf8;" title="${escapeHtml(t('dash.forecast_tip'))}">📈 ${escapeHtml(t('dash.forecast'))} ${fmtPrice(forecastRev)}</span>`
+    ? html`<span style="font-size:10px;padding:1px 7px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:rgba(99,102,241,0.15);color:#818cf8;" title="${t('dash.forecast_tip')}">📈 ${t('dash.forecast')} ${fmtPrice(forecastRev)}</span>`
     : '';
 
   // 30-day daily revenue sparkline data
@@ -343,9 +344,9 @@ function renderDashboard() {
     const y = Math.round(sparkH - (v / sparkMax) * sparkH * 0.9);
     return `${x},${y}`;
   }).join(' ');
-  const sparkHtml = `
+  const sparkHtml = html`
     <div style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;">
-      <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dash.sparkline_30d'))}</span>
+      <span style="font-size:11px;color:var(--text-muted);">${t('dash.sparkline_30d')}</span>
       <svg width="${sparkW}" height="${sparkH}" style="display:block;overflow:visible;">
         <polyline points="${sparkPts}" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
         <circle cx="${sparkData.map((v,i)=>Math.round((i/(sparkDays-1))*sparkW)).slice(-1)[0]}" cy="${Math.round(sparkH-(sparkData[sparkData.length-1]/sparkMax)*sparkH*0.9)}" r="3" fill="var(--primary)"/>
@@ -411,25 +412,25 @@ function renderDashboard() {
     const client = o.clientId ? clientById(o.clientId) : null;
     const hasPhone = !!(client?.phone || '').trim();
     const reminderBtn = (isUnpaid && hasPhone)
-      ? `<button class="btn small ghost" data-act="pay-remind" data-id="${o.id}" title="${escapeHtml(t('pay.remind_btn'))}" aria-label="${escapeHtml(t('pay.remind_btn'))}"><span aria-hidden="true">💰</span></button>`
+      ? html`<button class="btn small ghost" data-act="pay-remind" data-id="${o.id}" title="${t('pay.remind_btn')}" aria-label="${t('pay.remind_btn')}"><span aria-hidden="true">💰</span></button>`
       : '';
-    return `
+    return html`
     <div class="dash-order-row">
       <div class="dash-order-info">
-        <strong>${escapeHtml(o.project || t('inv.walk_in'))}</strong>
-        <span class="dash-order-id">${escapeHtml(jobRef(o))}</span>
+        <strong>${o.project || t('inv.walk_in')}</strong>
+        <span class="dash-order-id">${jobRef(o)}</span>
       </div>
       <div class="dash-order-meta">
         ${badge}
-        <span class="badge ${escapeHtml(o.status)}">${escapeHtml(t('queue.' + o.status))}</span>
+        <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
         <span class="dash-price">${fmtOrderPrice(o.price, o)}</span>
         ${reminderBtn}
-        <button class="btn small" data-act="edit-log" data-id="${o.id}">${escapeHtml(t('common.edit'))}</button>
+        <button class="btn small" data-act="edit-log" data-id="${o.id}">${t('common.edit')}</button>
       </div>
     </div>`;
   };
 
-  const noItems = (key) => `<p class="dash-empty">${escapeHtml(t(key))}</p>`;
+  const noItems = (key) => html`<p class="dash-empty">${t(key)}</p>`;
 
   // Both branches of the ternaries these replaced were identical: shopField()
   // resolves the shop's content languages itself, so there is nothing to pick.
@@ -441,28 +442,28 @@ function renderDashboard() {
   // Stale order alerts
   const staleOrders = getStaleOrders().filter(o =>
     typeof orderMatchesActiveLocation !== 'function' || orderMatchesActiveLocation(o));
-  const staleHtml = staleOrders.length === 0 ? '' : `
+  const staleHtml = staleOrders.length === 0 ? '' : html`
     <div class="card" style="margin-bottom:16px; border-inline-start:3px solid var(--warning);">
       <h3 class="card-head" style="margin-bottom:10px;"><span class="swatch" style="background:var(--warning);"></span>
-        ⚠ ${escapeHtml(t('dash.stale_title') || 'Orders Stalled')}
+        ⚠ ${t('dash.stale_title') || 'Orders Stalled'}
         <span class="count" style="background:var(--warning);color:#000;margin-inline-start:8px;">${staleOrders.length}</span>
       </h3>
       ${staleOrders.slice(0, 5).map(o => {
         const threshold = (settings.staleHours || {})[o.status] || 24;
         const lastAt = (o.statusHistory?.length ? o.statusHistory[o.statusHistory.length-1].at : o.printingStartedAt || o.date + 'T00:00:00Z');
         const hoursAgo = Math.round((Date.now() - new Date(lastAt).getTime()) / 3600000);
-        return `<div class="dash-order-row">
+        return html`<div class="dash-order-row">
           <div class="dash-order-info">
-            <strong>${escapeHtml(o.project || t('inv.walk_in'))}</strong>
-            <span class="dash-order-id">${escapeHtml(jobRef(o))}</span>
+            <strong>${o.project || t('inv.walk_in')}</strong>
+            <span class="dash-order-id">${jobRef(o)}</span>
           </div>
           <div class="dash-order-meta">
-            <span class="badge ${escapeHtml(o.status)}">${escapeHtml(t('queue.' + o.status))}</span>
+            <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
             <span style="font-size:11px; color:var(--warning);">🕐 ${hoursAgo}h (>${threshold}h)</span>
           </div>
         </div>`;
-      }).join('')}
-      ${staleOrders.length > 5 ? `<div style="font-size:11.5px;color:var(--text-muted);padding:6px 0;">+${staleOrders.length - 5} more</div>` : ''}
+      })}
+      ${staleOrders.length > 5 ? html`<div style="font-size:11.5px;color:var(--text-muted);padding:6px 0;">+${staleOrders.length - 5} more</div>` : ''}
     </div>`;
 
 
@@ -484,20 +485,20 @@ function renderDashboard() {
     ? KhaytTiers.showsBusiness(settings.mode)
     : settings.mode !== 'enthusiast';
 
-  el.innerHTML = `<div class="khayt-dash col gap16 fade">
+  el.innerHTML = html`<div class="khayt-dash col gap16 fade">
     <div class="dash-hero khayt-dash-hero">
       <div class="dash-hero-brand">
-        <div class="dash-hero-logo">${safeBizLogo() ? `<img src="${safeBizLogo()}" alt="logo">` : BRAND_MARK_SVG}</div>
+        <div class="dash-hero-logo">${safeBizLogo() ? html`<img src="${safeBizLogo()}" alt="logo">` : /* vouched: invoicing.js's fixed brand mark */ rawHtml(BRAND_MARK_SVG)}</div>
         <div class="dash-hero-info">
-          <div class="dash-hero-name">${escapeHtml(dashBizPrimary || 'Khayt')}</div>
-          ${dashBizSecondary ? `<div class="dash-hero-name-sec">${escapeHtml(dashBizSecondary)}</div>` : ''}
-          ${dashTagline ? `<div class="dash-hero-tagline">${escapeHtml(dashTagline)}</div>` : ''}
+          <div class="dash-hero-name">${dashBizPrimary || 'Khayt'}</div>
+          ${dashBizSecondary ? html`<div class="dash-hero-name-sec">${dashBizSecondary}</div>` : ''}
+          ${dashTagline ? html`<div class="dash-hero-tagline">${dashTagline}</div>` : ''}
         </div>
       </div>
       <div class="dash-hero-right">
-        <span class="dash-greeting">${escapeHtml(t('dash.greeting'))}</span>
+        <span class="dash-greeting">${t('dash.greeting')}</span>
         <span class="dash-date">${today.toLocaleDateString(localeTag(), { weekday:'long', year:'numeric', month:'long', day:'numeric' })}</span>
-        <button class="btn small" data-act="ask-ai" style="margin-top:8px;">✨ ${escapeHtml(t('ai.assistant_btn') || 'Ask AI')}</button>
+        <button class="btn small" data-act="ask-ai" style="margin-top:8px;">✨ ${t('ai.assistant_btn') || 'Ask AI'}</button>
       </div>
     </div>
 
@@ -508,47 +509,45 @@ function renderDashboard() {
     ${soloQuickRow}
     ${makerToolsRow}
 
-    ${(todayDone.length > 0 || todayNew.length > 0 || nowPrinting.length > 0) ? `
+    ${(todayDone.length > 0 || todayNew.length > 0 || nowPrinting.length > 0) ? html`
     <div class="dash-section" style="margin-bottom:14px;padding:12px 16px;background:var(--bg-card);border-radius:var(--radius);border:1px solid var(--border-soft);">
-      <h3 class="dash-section-head" style="margin-bottom:10px;">📅 ${escapeHtml(t('dash.today_title'))}</h3>
+      <h3 class="dash-section-head" style="margin-bottom:10px;">📅 ${t('dash.today_title')}</h3>
       <div style="display:flex;flex-wrap:wrap;gap:16px;">
         <div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
           <span style="font-size:22px;font-weight:700;color:${todayDone.length > 0 ? 'var(--success)' : 'var(--text-muted)'};">${todayDone.length}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dash.today_done'))}</span>
+          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_done')}</span>
         </div>
-        ${biz && todayDone.length > 0 ? `<div style="display:flex;flex-direction:column;align-items:center;min-width:90px;">
+        ${biz && todayDone.length > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:90px;">
           <span style="font-size:22px;font-weight:700;color:var(--primary);">${fmtMoney(todayRev)}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dash.today_rev'))}</span>
+          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_rev')}</span>
         </div>` : ''}
-        ${todayNew.length > 0 ? `<div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
+        ${todayNew.length > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
           <span style="font-size:22px;font-weight:700;color:var(--text);">${todayNew.length}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dash.today_new'))}</span>
+          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_new')}</span>
         </div>` : ''}
-        ${nowPrinting.length > 0 ? `<div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
+        ${nowPrinting.length > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
           <span style="font-size:22px;font-weight:700;color:var(--warning);">${nowPrinting.length}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dash.now_printing'))}</span>
+          <span style="font-size:11px;color:var(--text-muted);">${t('dash.now_printing')}</span>
         </div>` : ''}
-        ${todayMatG > 0 ? `<div style="display:flex;flex-direction:column;align-items:center;min-width:90px;">
+        ${todayMatG > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:90px;">
           <span style="font-size:22px;font-weight:700;color:var(--text);">${Math.round(todayMatG)}g</span>
-          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dash.today_mat'))}</span>
+          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_mat')}</span>
         </div>` : ''}
       </div>
-      ${biz && todayDone.length > 0 ? `<div style="margin-top:10px;border-top:1px solid var(--border-soft);padding-top:8px;">${
-        todayDone.slice(0, 5).map(o => `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:12.5px;">
-          <span style="color:var(--text);">${escapeHtml(o.project || t('inv.walk_in'))}</span>
+      ${biz && todayDone.length > 0 ? html`<div style="margin-top:10px;border-top:1px solid var(--border-soft);padding-top:8px;">${todayDone.slice(0, 5).map(o => html`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:12.5px;">
+          <span style="color:var(--text);">${o.project || t('inv.walk_in')}</span>
           <span style="color:var(--success);font-weight:600;">${fmtOrderPrice(o.price, o)}</span>
-        </div>`).join('')
-      }${todayDone.length > 5 ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">+${todayDone.length - 5} more</div>` : ''}</div>` : ''}
+        </div>`)}${todayDone.length > 5 ? html`<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">+${todayDone.length - 5} more</div>` : ''}</div>` : ''}
     </div>` : ''}
 
     ${biz && settings.monthlyGoal > 0 ? (() => {
       const pct = Math.min(100, (monthlyRev / settings.monthlyGoal) * 100);
       const monthName = today.toLocaleDateString(localeTag(), { month: 'long' });
       const col = pct >= 100 ? 'var(--success)' : pct >= 60 ? 'var(--primary)' : 'var(--warning)';
-      return `
+      return html`
         <div class="dash-goal">
           <div class="dash-goal-top">
-            <span class="dash-goal-label">${escapeHtml(monthName)} ${escapeHtml(t('dash.goal'))}</span>
+            <span class="dash-goal-label">${monthName} ${t('dash.goal')}</span>
             <span class="dash-goal-nums">${fmtMoney(monthlyRev)}${revDeltaHtml}${forecastHtml} / ${fmtPrice(settings.monthlyGoal)} · ${Math.round(pct)}%</span>
           </div>
           <div class="dash-goal-bar"><div class="dash-goal-fill" style="width:${pct}%; background:${col};"></div></div>
@@ -567,12 +566,12 @@ function renderDashboard() {
         const mHrs   = mJobs.reduce((s, o) => s + +o.printTime, 0);
         const estDays = mHrs > 0 ? Math.ceil(mHrs / WORK_HRS_PER_DAY) : 0;
         const clearHtml = estDays > 0
-          ? ` · <span style="color:var(--text-muted);">${escapeHtml(t('dash.est_clear', { n: estDays }))}</span>`
+          ? html` · <span style="color:var(--text-muted);">${t('dash.est_clear', { n: estDays })}</span>`
           : '';
-        return `<div class="dash-mach-row">
+        return html`<div class="dash-mach-row">
           <span class="dash-mach-dot" style="background:${safeCssColor(m.color)};"></span>
-          <span class="dash-mach-name">${escapeHtml(m.name)}</span>
-          <span class="dash-mach-stat">${mJobs.length} ${escapeHtml(t('dash.mach_jobs'))} · ${mHrs.toFixed(1)} ${escapeHtml(t('common.hours'))}${clearHtml}</span>
+          <span class="dash-mach-name">${m.name}</span>
+          <span class="dash-mach-stat">${mJobs.length} ${t('dash.mach_jobs')} · ${mHrs.toFixed(1)} ${t('common.hours')}${clearHtml}</span>
         </div>`;
       });
       const unassigned = activeOrds.filter(o => !o.machineId);
@@ -580,42 +579,42 @@ function renderDashboard() {
         const uHrs = unassigned.reduce((s, o) => s + +o.printTime, 0);
         const uDays = uHrs > 0 ? Math.ceil(uHrs / WORK_HRS_PER_DAY) : 0;
         const uClearHtml = uDays > 0
-          ? ` · <span style="color:var(--text-muted);">${escapeHtml(t('dash.est_clear', { n: uDays }))}</span>`
+          ? html` · <span style="color:var(--text-muted);">${t('dash.est_clear', { n: uDays })}</span>`
           : '';
-        machRows.push(`<div class="dash-mach-row">
+        machRows.push(html`<div class="dash-mach-row">
           <span class="dash-mach-dot" style="background:var(--text-muted);"></span>
-          <span class="dash-mach-name">${escapeHtml(t('dash.unassigned'))}</span>
-          <span class="dash-mach-stat">${unassigned.length} ${escapeHtml(t('dash.mach_jobs'))} · ${uHrs.toFixed(1)} ${escapeHtml(t('common.hours'))}${uClearHtml}</span>
+          <span class="dash-mach-name">${t('dash.unassigned')}</span>
+          <span class="dash-mach-stat">${unassigned.length} ${t('dash.mach_jobs')} · ${uHrs.toFixed(1)} ${t('common.hours')}${uClearHtml}</span>
         </div>`);
       }
-      return `<div class="dash-section" style="margin-bottom:14px;">
-        <h3 class="dash-section-head">${escapeHtml(t('dash.machine_load'))}</h3>
-        ${machRows.join('')}
+      return html`<div class="dash-section" style="margin-bottom:14px;">
+        <h3 class="dash-section-head">${t('dash.machine_load')}</h3>
+        ${machRows}
       </div>`;
     })() : ''}
 
     ${(() => {
       const lowSpools = inventory.filter(i => i.weight <= (i.reorderPoint ?? settings.lowStockThreshold));
       if (lowSpools.length === 0) return '';
-      return `<div class="dash-low-stock">
+      return html`<div class="dash-low-stock">
         <span class="dash-low-stock-icon">⚠</span>
-        <span class="dash-low-stock-label">${escapeHtml(t('dash.low_stock_alert'))}</span>
+        <span class="dash-low-stock-label">${t('dash.low_stock_alert')}</span>
         <span class="dash-low-stock-items">${lowSpools.map(i =>
-          `<span class="dash-low-spool">${colourSwatchHtml(i.color, 8)} ${escapeHtml([i.material, spoolColourWord(i)].filter(Boolean).join(' '))} (${Math.round(i.weight)}g)</span>`
-        ).join('')}</span>
-        <button class="btn small" data-act="reorder-suggest" style="margin-inline-start:8px;">${escapeHtml(t('reorder.suggest_btn') || 'Reorder suggestions')}</button>
+          html`<span class="dash-low-spool">${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(i.color, 8))} ${[i.material, spoolColourWord(i)].filter(Boolean).join(' ')} (${Math.round(i.weight)}g)</span>`
+        )}</span>
+        <button class="btn small" data-act="reorder-suggest" style="margin-inline-start:8px;">${t('reorder.suggest_btn') || 'Reorder suggestions'}</button>
       </div>`;
     })()}
 
     ${(() => {
       const lowPkg = consumables.filter(c => c.isPackaging && (c.stock || 0) <= (c.minStock || 0));
       if (lowPkg.length === 0) return '';
-      return `<div class="dash-low-stock">
+      return html`<div class="dash-low-stock">
         <span class="dash-low-stock-icon">📦</span>
-        <span class="dash-low-stock-label">${escapeHtml(t('cons.packaging_badge'))} — ${escapeHtml(t('dash.low_stock_alert'))}</span>
+        <span class="dash-low-stock-label">${t('cons.packaging_badge')} — ${t('dash.low_stock_alert')}</span>
         <span class="dash-low-stock-items">${lowPkg.map(c =>
-          `<span class="dash-low-spool">📦 ${escapeHtml(c.name)}: ${c.stock || 0} ${escapeHtml(c.unit || '')}</span>`
-        ).join('')}</span>
+          html`<span class="dash-low-spool">📦 ${c.name}: ${c.stock || 0} ${c.unit || ''}</span>`
+        )}</span>
       </div>`;
     })()}
 
@@ -633,39 +632,39 @@ function renderDashboard() {
       const nozzleAlerts = machines.filter(m => m.nozzle?.installedAt && KhaytNozzleWear.nozzleWear(printLog, m, settings).over);
       const totalAlerts = maintMachines.length + nozzleAlerts.length;
       if (totalAlerts === 0) return '';
-      return `<div class="dash-section dash-maint-section pro-only">
-        <h3 class="dash-section-head" style="color:var(--danger);">🔧 ${escapeHtml(t('dash.maint_title'))} (${totalAlerts})</h3>
+      return html`<div class="dash-section dash-maint-section pro-only">
+        <h3 class="dash-section-head" style="color:var(--danger);">🔧 ${t('dash.maint_title')} (${totalAlerts})</h3>
         ${maintMachines.map(m => {
           const s = machineServiceStatus(m);
           const badge = s.due
-            ? `<span class="due-badge overdue">${escapeHtml(t('mach.service_due'))}</span>`
-            : `<span class="due-badge due-soon">${escapeHtml(t('mach.service_warn'))}</span>`;
-          return `<div class="dash-order-row">
+            ? html`<span class="due-badge overdue">${t('mach.service_due')}</span>`
+            : html`<span class="due-badge due-soon">${t('mach.service_warn')}</span>`;
+          return html`<div class="dash-order-row">
             <div class="dash-order-info">
               <span class="machine-dot" style="background:${safeCssColor(m.color)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle;"></span>
-              <strong>${escapeHtml(m.name)}</strong>
+              <strong>${m.name}</strong>
               <span class="dash-order-id">${s.hours.toFixed(1)}h since service / ${s.interval}h interval</span>
             </div>
             <div class="dash-order-meta">
               ${badge}
-              <button class="btn small primary" data-act="log-service" data-id="${m.id}">${escapeHtml(t('mach.log_service'))}</button>
+              <button class="btn small primary" data-act="log-service" data-id="${m.id}">${t('mach.log_service')}</button>
             </div>
           </div>`;
-        }).join('')}
+        })}
         ${nozzleAlerts.map(m => {
           const nz = KhaytNozzleWear.nozzleWear(printLog, m, settings);
-          return `<div class="dash-order-row">
+          return html`<div class="dash-order-row">
             <div class="dash-order-info">
               <span class="machine-dot" style="background:${safeCssColor(m.color)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle;"></span>
-              <strong>${escapeHtml(m.name)}</strong>
-              <span class="dash-order-id">🔩 ${nz.wear.toFixed(0)}g / ${nz.threshold}g${nz.abrasive && nz.worst ? ` · ${nz.grams.toFixed(0)}g ${escapeHtml(t('mach.nozzle_printed') || 'printed')}, ${escapeHtml(nz.worst.material)} ${nz.worst.mult}×` : ''}</span>
+              <strong>${m.name}</strong>
+              <span class="dash-order-id">🔩 ${nz.wear.toFixed(0)}g / ${nz.threshold}g${nz.abrasive && nz.worst ? ` · ${nz.grams.toFixed(0)}g ${t('mach.nozzle_printed') || 'printed'}, ${nz.worst.material} ${nz.worst.mult}×` : ''}</span>
             </div>
             <div class="dash-order-meta">
-              <span class="due-badge overdue">${escapeHtml(t('mach.nozzle_replace'))}</span>
-              <button class="btn small ghost" data-act="log-nozzle-change" data-id="${m.id}">${escapeHtml(t('mach.log_nozzle'))}</button>
+              <span class="due-badge overdue">${t('mach.nozzle_replace')}</span>
+              <button class="btn small ghost" data-act="log-nozzle-change" data-id="${m.id}">${t('mach.log_nozzle')}</button>
             </div>
           </div>`;
-        }).join('')}
+        })}
       </div>`;
     })()}
 
@@ -678,61 +677,61 @@ function renderDashboard() {
         return nd <= sevenDays;
       }).sort((a, b) => a.recurring.nextDue.localeCompare(b.recurring.nextDue));
       if (dueClients.length === 0) return '';
-      return `<div class="dash-section pro-only" style="border-inline-start:3px solid var(--primary); padding-inline-start:12px;">
-        <h3 class="dash-section-head" style="color:var(--primary);">${escapeHtml(t('dash.recurring_due'))} (${dueClients.length})</h3>
+      return html`<div class="dash-section pro-only" style="border-inline-start:3px solid var(--primary); padding-inline-start:12px;">
+        <h3 class="dash-section-head" style="color:var(--primary);">${t('dash.recurring_due')} (${dueClients.length})</h3>
         ${dueClients.map(c => {
           const nd = new Date(c.recurring.nextDue + 'T00:00:00');
           const daysLeft = Math.round((nd - today) / 86400000);
           const badge = daysLeft < 0
-            ? `<span class="due-badge overdue">${escapeHtml(t('dash.recurring_overdue'))}</span>`
+            ? html`<span class="due-badge overdue">${t('dash.recurring_overdue')}</span>`
             : daysLeft === 0
-              ? `<span class="due-badge due-today">${escapeHtml(t('dash.recurring_today'))}</span>`
-              : `<span class="due-badge due-soon">${escapeHtml(t('dash.recurring_in', { n: daysLeft }))}</span>`;
+              ? html`<span class="due-badge due-today">${t('dash.recurring_today')}</span>`
+              : html`<span class="due-badge due-soon">${t('dash.recurring_in', { n: daysLeft })}</span>`;
           const dn = localName(c);
-          return `<div class="dash-order-row">
+          return html`<div class="dash-order-row">
             <div class="dash-order-info">
-              <strong>${escapeHtml(dn)}</strong>
-              <span class="dash-order-id">${escapeHtml(t('rec.interval.' + (c.recurring.interval || 'monthly')))}</span>
+              <strong>${dn}</strong>
+              <span class="dash-order-id">${t('rec.interval.' + (c.recurring.interval || 'monthly'))}</span>
             </div>
             <div class="dash-order-meta">
               ${badge}
-              <button class="btn small primary" data-act="cl-quote" data-id="${c.id}">${escapeHtml(t('dash.recurring_start'))}</button>
+              <button class="btn small primary" data-act="cl-quote" data-id="${c.id}">${t('dash.recurring_start')}</button>
             </div>
           </div>`;
-        }).join('')}
+        })}
       </div>`;
     })()}
 
-    ${biz && overdue.length > 0 ? `
+    ${biz && overdue.length > 0 ? html`
     <div class="dash-section">
-      <h3 class="dash-section-head overdue-head">${escapeHtml(t('dash.overdue_section'))} (${overdue.length})</h3>
-      ${overdue.map(o => orderCard(o, formatDueDateBadge(o.dueDate))).join('')}
+      <h3 class="dash-section-head overdue-head">${t('dash.overdue_section')} (${overdue.length})</h3>
+      ${overdue.map(o => orderCard(o, /* vouched: app-helpers.js escapes the label */ rawHtml(formatDueDateBadge(o.dueDate))))}
     </div>` : ''}
 
-    ${biz ? `<div class="dash-section">
-      <h3 class="dash-section-head">${escapeHtml(t('dash.due_soon_section'))}</h3>
-      ${dueSoon.length > 0 ? dueSoon.map(o => orderCard(o, formatDueDateBadge(o.dueDate))).join('') : noItems('dash.no_due_soon')}
+    ${biz ? html`<div class="dash-section">
+      <h3 class="dash-section-head">${t('dash.due_soon_section')}</h3>
+      ${dueSoon.length > 0 ? dueSoon.map(o => orderCard(o, /* vouched: app-helpers.js escapes the label */ rawHtml(formatDueDateBadge(o.dueDate)))) : noItems('dash.no_due_soon')}
     </div>` : ''}
 
     ${staleHtml}
 
-    ${biz ? `<div class="dash-section">
-      <h3 class="dash-section-head">${escapeHtml(t('dash.unpaid_section'))}</h3>
-      ${unpaid.length > 0 ? unpaid.map(o => orderCard(o, paymentBadge(o))).join('') : noItems('dash.no_unpaid')}
+    ${biz ? html`<div class="dash-section">
+      <h3 class="dash-section-head">${t('dash.unpaid_section')}</h3>
+      ${unpaid.length > 0 ? unpaid.map(o => orderCard(o, /* vouched: order-flows.js escapes the label */ rawHtml(paymentBadge(o)))) : noItems('dash.no_unpaid')}
     </div>` : ''}
 
     ${biz && unpaidOrders.length > 0 ? (() => {
       const agingCell = (label, bucket, urgency) => {
         if (bucket.count === 0) return '';
         const col = urgency === 'high' ? 'var(--danger)' : urgency === 'med' ? 'var(--warning)' : 'var(--text-dim)';
-        return `<div class="aging-bucket">
-          <div class="aging-label">${escapeHtml(label)}</div>
+        return html`<div class="aging-bucket">
+          <div class="aging-label">${label}</div>
           <div class="aging-count" style="color:${col};">${bucket.count}</div>
           <div class="aging-amount">${fmtPrice(bucket.amount)}</div>
         </div>`;
       };
-      return `<div class="dash-section">
-        <h3 class="dash-section-head">${escapeHtml(t('dash.aging_title'))}</h3>
+      return html`<div class="dash-section">
+        <h3 class="dash-section-head">${t('dash.aging_title')}</h3>
         <div class="aging-grid">
           ${agingCell(t('dash.aging_0_30'), agingBuckets.c0_30, 'ok')}
           ${agingCell(t('dash.aging_31_60'), agingBuckets.c31_60, 'low')}
@@ -742,37 +741,37 @@ function renderDashboard() {
       </div>`;
     })() : ''}
 
-    ${biz && followUpQuotes.length > 0 ? `
+    ${biz && followUpQuotes.length > 0 ? html`
     <div class="dash-section" style="border-inline-start:3px solid var(--warning); padding-inline-start:12px;">
-      <h3 class="dash-section-head" style="color:var(--warning);">⏳ ${escapeHtml(t('dash.expiring_quotes'))} (${followUpQuotes.length})</h3>
+      <h3 class="dash-section-head" style="color:var(--warning);">⏳ ${t('dash.expiring_quotes')} (${followUpQuotes.length})</h3>
       ${followUpQuotes.map(q => {
         const daysLeft = Math.round((new Date(q.quoteExpiresAt + 'T00:00:00') - today0) / 86400000);
         const badge = daysLeft < 0
-          ? `<span class="due-badge overdue">${escapeHtml(t('quote.expired'))}</span>`
-          : `<span class="due-badge due-soon">${escapeHtml(t('quote.expires_in', { n: daysLeft }))}</span>`;
+          ? html`<span class="due-badge overdue">${t('quote.expired')}</span>`
+          : html`<span class="due-badge due-soon">${t('quote.expires_in', { n: daysLeft })}</span>`;
         const client = q.clientId ? clientById(q.clientId) : null;
         const hasPhone = !!(client?.phone || '').trim();
         const sentCount = +q.followUpCount || 0;
         const sentChip = sentCount > 0
-          ? `<span style="font-size:10.5px;color:var(--text-muted);" title="${escapeHtml(t('quote.followup_count', { n: sentCount }))}">✓${sentCount}</span>`
+          ? html`<span style="font-size:10.5px;color:var(--text-muted);" title="${t('quote.followup_count', { n: sentCount })}">✓${sentCount}</span>`
           : '';
         const followBtn = hasPhone
-          ? `<button class="btn small ghost" data-act="quote-followup" data-id="${q.id}" title="${escapeHtml(t('quote.followup_btn'))}">💬 ${escapeHtml(t('quote.followup_btn'))}</button>`
-          : `<span style="font-size:10.5px;color:var(--text-muted);">${escapeHtml(t('quote.followup_no_phone'))}</span>`;
-        return `<div class="dash-order-row">
+          ? html`<button class="btn small ghost" data-act="quote-followup" data-id="${q.id}" title="${t('quote.followup_btn')}">💬 ${t('quote.followup_btn')}</button>`
+          : html`<span style="font-size:10.5px;color:var(--text-muted);">${t('quote.followup_no_phone')}</span>`;
+        return html`<div class="dash-order-row">
           <div class="dash-order-info">
-            <strong>${escapeHtml(q.project || t('inv.walk_in'))}</strong>
-            <span class="dash-order-id">${escapeHtml(jobRef(q))}${client ? ' · ' + escapeHtml(localName(client)) : ''}</span>
+            <strong>${q.project || t('inv.walk_in')}</strong>
+            <span class="dash-order-id">${jobRef(q)}${client ? ' · ' + localName(client) : ''}</span>
           </div>
           <div class="dash-order-meta">
             ${badge}
             ${sentChip}
             <span class="dash-price">${fmtOrderPrice(q.price, q)}</span>
             ${followBtn}
-            <button class="btn small" data-act="edit-log" data-id="${q.id}">${escapeHtml(t('common.edit'))}</button>
+            <button class="btn small" data-act="edit-log" data-id="${q.id}">${t('common.edit')}</button>
           </div>
         </div>`;
-      }).join('')}
+      })}
     </div>` : ''}
 
     ${(() => {
@@ -788,27 +787,27 @@ function renderDashboard() {
         });
       }
       if (paymentsDue.length === 0) return '';
-      return `<div class="dash-section pro-only" style="border-inline-start:3px solid var(--primary); padding-inline-start:12px; margin-bottom:14px;">
-        <h3 class="dash-section-head" style="color:var(--primary);">💳 ${escapeHtml(t('dash.payments_due'))} (${paymentsDue.length})</h3>
+      return html`<div class="dash-section pro-only" style="border-inline-start:3px solid var(--primary); padding-inline-start:12px; margin-bottom:14px;">
+        <h3 class="dash-section-head" style="color:var(--primary);">💳 ${t('dash.payments_due')} (${paymentsDue.length})</h3>
         ${paymentsDue.map(({ order: o, inst, instIndex, client }) => {
           const clientName = client ? localName(client) : (o.project || jobRef(o));
           const daysUntil = Math.round((new Date(inst.dueDate + 'T00:00:00') - new Date(new Date().setHours(0,0,0,0))) / 86400000);
           const badge = daysUntil < 0
-            ? `<span class="due-badge overdue">${Math.abs(daysUntil)}d overdue</span>`
+            ? html`<span class="due-badge overdue">${Math.abs(daysUntil)}d overdue</span>`
             : daysUntil === 0
-              ? `<span class="due-badge due-today">${escapeHtml(t('oe.due_today'))}</span>`
-              : `<span class="due-badge due-soon">${escapeHtml(t('oe.due_soon', { n: daysUntil }))}</span>`;
-          return `<div class="dash-order-row">
+              ? html`<span class="due-badge due-today">${t('oe.due_today')}</span>`
+              : html`<span class="due-badge due-soon">${t('oe.due_soon', { n: daysUntil })}</span>`;
+          return html`<div class="dash-order-row">
             <div class="dash-order-info">
-              <strong>${escapeHtml(clientName)}</strong>
-              <span class="dash-order-id">${escapeHtml(jobRef(o))} · ${escapeHtml(inst.note || '')} · ${fmtPrice(inst.amount || 0)}</span>
+              <strong>${clientName}</strong>
+              <span class="dash-order-id">${jobRef(o)} · ${inst.note || ''} · ${fmtPrice(inst.amount || 0)}</span>
             </div>
             <div class="dash-order-meta">
               ${badge}
-              ${client?.phone ? `<button class="btn small ghost" data-act="remind-instalment" data-order-id="${o.id}" data-inst-index="${instIndex}" title="${escapeHtml(t('dash.inst_remind'))}" aria-label="${escapeHtml(t('dash.inst_remind'))}"><span aria-hidden="true">💬</span></button>` : ''}
+              ${client?.phone ? html`<button class="btn small ghost" data-act="remind-instalment" data-order-id="${o.id}" data-inst-index="${instIndex}" title="${t('dash.inst_remind')}" aria-label="${t('dash.inst_remind')}"><span aria-hidden="true">💬</span></button>` : ''}
             </div>
           </div>`;
-        }).join('')}
+        })}
       </div>`;
     })()}
 
@@ -819,16 +818,16 @@ function renderDashboard() {
     ${(() => {
       const forecastItems = computeMaterialForecast();
       if (forecastItems.length === 0) return '';
-      return `<div class="dash-card forecast-card" style="margin-bottom:14px;">
-        <h3 class="dash-section-head" style="color:var(--warning);">⚠ ${escapeHtml(t('dash.mat_forecast'))}</h3>
-        ${forecastItems.map(f => `
+      return html`<div class="dash-card forecast-card" style="margin-bottom:14px;">
+        <h3 class="dash-section-head" style="color:var(--warning);">⚠ ${t('dash.mat_forecast')}</h3>
+        ${forecastItems.map(f => html`
           <div class="forecast-row ${f.urgent ? 'urgent' : 'warn'}" style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:5px;margin-bottom:4px;background:${f.urgent ? 'rgba(220,38,38,0.08)' : 'rgba(245,166,35,0.08)'};">
-            <span class="forecast-mat" style="font-weight:500;">${escapeHtml(f.material)}</span>
+            <span class="forecast-mat" style="font-weight:500;">${f.material}</span>
             <span class="forecast-days" style="font-size:12px;color:${f.urgent ? 'var(--danger)' : 'var(--warning)'};">
-              ${f.available < 0 ? escapeHtml(t('dash.mat_queue_exceeds')) : escapeHtml(t('dash.mat_days_left', { n: f.daysRemaining }))}
+              ${f.available < 0 ? t('dash.mat_queue_exceeds') : t('dash.mat_days_left', { n: f.daysRemaining })}
             </span>
             <span class="forecast-stock" style="font-size:11px;color:var(--text-muted);">${f.available}g</span>
-          </div>`).join('')}
+          </div>`)}
       </div>`;
     })()}
 
@@ -865,7 +864,7 @@ function studioSparkSvg(data, w, h, color) {
     const y = Math.round(h - (v / max) * h * 0.9);
     return `${x},${y}`;
   }).join(' ');
-  return `<svg width="${w}" height="${h}" class="khayt-spark" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/></svg>`;
+  return html`<svg width="${w}" height="${h}" class="khayt-spark" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/></svg>`;
 }
 
 
@@ -886,36 +885,36 @@ function renderFilamentAnalytics() {
     revenueOf: orderEarnedBase,
   });
   if (rows.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.filament_no_data'))}</p>`;
+    el.innerHTML = html`<p style="color:var(--text-muted);font-size:13px;">${t('an.filament_no_data')}</p>`;
     return;
   }
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <div class="table-wrap">
       <table>
         <thead><tr>
-          <th>${escapeHtml(t('inv.material'))}</th>
-          <th>${escapeHtml(t('an.filament_orders'))}</th>
-          <th>${escapeHtml(t('an.revenue'))}</th>
-          <th>${escapeHtml(t('an.filament_margin'))}</th>
-          <th>${escapeHtml(t('an.filament_time_pg'))}</th>
+          <th>${t('inv.material')}</th>
+          <th>${t('an.filament_orders')}</th>
+          <th>${t('an.revenue')}</th>
+          <th>${t('an.filament_margin')}</th>
+          <th>${t('an.filament_time_pg')}</th>
         </tr></thead>
         <tbody>
           ${rows.map(r => {
             const margin = r.marginPct;
             const avgTPG = r.avgTimePerGram;
             const mCol = margin >= 60 ? 'var(--success)' : margin >= 30 ? 'var(--primary)' : 'var(--warning)';
-            return `<tr>
+            return html`<tr>
               <td style="display:flex;align-items:center;gap:8px;">
                 <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${safeCssColor(r.color)};flex-shrink:0;border:1px solid rgba(255,255,255,0.15);"></span>
-                <strong>${escapeHtml(r.label)}</strong>
+                <strong>${r.label}</strong>
               </td>
               <td style="font-variant-numeric:tabular-nums;">${r.orders}</td>
               <td style="font-variant-numeric:tabular-nums;color:var(--success);">${fmtPrice(r.revenue)}</td>
               <td style="font-weight:600;color:${mCol};">${margin.toFixed(0)}%</td>
-              <td style="color:var(--text-dim);">${avgTPG != null ? (avgTPG * 100).toFixed(2) + ' ' + escapeHtml(t('common.hours')) : '—'}</td>
+              <td style="color:var(--text-dim);">${avgTPG != null ? (avgTPG * 100).toFixed(2) + ' ' + t('common.hours') : '—'}</td>
             </tr>`;
-          }).join('')}
+          })}
         </tbody>
       </table>
     </div>`;
@@ -946,7 +945,7 @@ function renderMaterialUsageChart() {
   const materials = usage.materials;
 
   if (materials.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;padding:8px 0;">${escapeHtml(t('an.mat_usage_empty') || 'No usage data yet. Spool weights update as orders complete.')}</p>`;
+    el.innerHTML = html`<p style="color:var(--text-muted);font-size:13px;padding:8px 0;">${t('an.mat_usage_empty') || 'No usage data yet. Spool weights update as orders complete.'}</p>`;
     return;
   }
 
@@ -964,15 +963,16 @@ function renderMaterialUsageChart() {
   const maxG = usage.maxGrams;
   const TICKS = 4;
 
-  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  // The chart's pieces in order: an array the tag joins (+= would make it a string and escape it).
+  const s = [html`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`];
 
   // Grid + y-labels
   for (let i = 0; i <= TICKS; i++) {
     const y = padT + chartH - (i / TICKS) * chartH;
     const val = (maxG / TICKS) * i;
     const lbl = val >= 1000 ? (val / 1000).toFixed(1) + 'kg' : val.toFixed(0) + 'g';
-    s += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#ffffff10" stroke-width="1"/>`;
-    s += `<text x="${(padL - 5).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#6b7793">${escapeHtml(lbl)}</text>`;
+    s.push(html`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#ffffff10" stroke-width="1"/>`);
+    s.push(html`<text x="${(padL - 5).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#6b7793">${lbl}</text>`);
   }
 
   // Stacked bars
@@ -985,24 +985,24 @@ function renderMaterialUsageChart() {
       if (grams <= 0) continue;
       const bh = Math.max(2, (grams / maxG) * chartH);
       yOff -= bh;
-      s += `<rect x="${x.toFixed(1)}" y="${yOff.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${escapeHtml(matColors[mat])}" rx="2" opacity="0.82"/>`;
+      s.push(html`<rect x="${x.toFixed(1)}" y="${yOff.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${matColors[mat]}" rx="2" opacity="0.82"/>`);
     }
     // Month label
     const cx = (x + bw / 2).toFixed(1);
-    s += `<text x="${cx}" y="${(padT + chartH + 18).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#6b7793">${escapeHtml(m.label)}</text>`;
+    s.push(html`<text x="${cx}" y="${(padT + chartH + 18).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#6b7793">${m.label}</text>`);
   });
 
-  s += `</svg>`;
+  s.push(html`</svg>`);
 
   // Legend
   const legendHtml = materials.map(mat =>
-    `<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-dim);">
+    html`<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-dim);">
       <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${safeCssColor(matColors[mat])};"></span>
-      ${escapeHtml(mat)}
+      ${mat}
     </span>`
-  ).join('');
+  );
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <div style="overflow-x:auto;">${s}</div>
     <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;padding:0 4px;">${legendHtml}</div>`;
 }
@@ -1036,13 +1036,12 @@ function renderMaterialUsageChart() {
         const hint = (typeof KhaytPrinterRelocate !== 'undefined')
           ? KhaytPrinterRelocate.relocationHint(s) : null;
         const msg = hint
-          ? escapeHtml(t('mach.moved_found', { host: hint.to }))
-          : (s && s.error ? escapeHtml(s.error) : escapeHtml(t('dash.printer_offline')));
-        body = `<div role="status" aria-live="polite" class="dash-printer-state" style="color:${hint ? 'var(--warning)' : 'var(--text-muted)'};">⚠ ${msg}</div>`;
+          ? t('mach.moved_found', { host: hint.to })
+          : (s && s.error ? s.error : t('dash.printer_offline'));
+        body = html`<div role="status" aria-live="polite" class="dash-printer-state" style="color:${hint ? 'var(--warning)' : 'var(--text-muted)'};">⚠ ${msg}</div>`;
       } else if (isStale) {
         const mins = Math.round(age / 60000);
-        body = `<div role="status" aria-live="polite" class="dash-printer-state dash-printer-stale" style="color:var(--text-muted);">⚠ ${escapeHtml(
-          t('dash.printer_stale', { mins: String(mins) }) || `No update for ${mins} min`)}</div>`;
+        body = html`<div role="status" aria-live="polite" class="dash-printer-state dash-printer-stale" style="color:var(--text-muted);">⚠ ${t('dash.printer_stale', { mins: String(mins) }) || `No update for ${mins} min`}</div>`;
       } else {
         const st = String(s.state || '');
         const lc = st.toLowerCase();
@@ -1061,21 +1060,22 @@ function renderMaterialUsageChart() {
         // "· Ends 2:04 PM" after the time left, from the same figure (lib/ends-at.js); one
         // piece that moves to its own line when the tile is tight.
         const ends = eta && typeof KhaytEndsAtView !== 'undefined' ? KhaytEndsAtView.endsAtFor(s) : '';
-        const meta = [
-          temps ? `🌡 ${escapeHtml(temps)}` : '',
-          eta ? `⏱ ${escapeHtml(t('mach.api_eta'))} ${escapeHtml(eta)}` : '',
-        ].filter(Boolean).join(' · ') + (ends ? ` <span class="dash-ends">· ${escapeHtml(ends)}</span>` : '');
-        body = `
-          <div role="status" aria-live="polite" class="dash-printer-state" style="color:${col};font-weight:600;">${escapeHtml(label)}${printing ? ` · ${pct}%` : ''}</div>
-          ${printing ? `<div class="dash-printer-bar"><div style="width:${pct}%;background:${col};"></div></div>` : ''}
-          ${s.filename ? `<div class="dash-printer-job" title="${escapeHtml(s.filename)}">${escapeHtml(s.filename)}</div>` : ''}
-          ${meta ? `<div class="dash-printer-meta">${meta}</div>` : ''}`;
+        const metaText = [
+          temps ? `🌡 ${temps}` : '',
+          eta ? `⏱ ${t('mach.api_eta')} ${eta}` : '',
+        ].filter(Boolean).join(' · ');
+        const meta = metaText || ends ? html`${metaText}${ends ? html` <span class="dash-ends">· ${ends}</span>` : ''}` : '';
+        body = html`
+          <div role="status" aria-live="polite" class="dash-printer-state" style="color:${col};font-weight:600;">${label}${printing ? ` · ${pct}%` : ''}</div>
+          ${printing ? html`<div class="dash-printer-bar"><div style="width:${pct}%;background:${col};"></div></div>` : ''}
+          ${s.filename ? html`<div class="dash-printer-job" title="${s.filename}">${s.filename}</div>` : ''}
+          ${meta ? html`<div class="dash-printer-meta">${meta}</div>` : ''}`;
       }
-      return `<div class="dash-printer-tile">
-        <div class="dash-printer-head"><span class="dash-mach-dot" style="background:${dot};"></span><span class="dash-printer-name">${escapeHtml(m.name)}</span></div>
+      return html`<div class="dash-printer-tile">
+        <div class="dash-printer-head"><span class="dash-mach-dot" style="background:${dot};"></span><span class="dash-printer-name">${m.name}</span></div>
         ${body}
       </div>`;
-    }).join('');
+    });
   }
 
   /* ── Filament status (dashboard panel) ──────────────────────────
@@ -1102,14 +1102,14 @@ function renderMaterialUsageChart() {
       const days = (s.daysLeft != null && isFinite(s.daysLeft)) ? t('dash.spool_days', { n: Math.max(0, Math.round(s.daysLeft)) }) : '';
       const meta = [`${Math.round(+it.weight || 0)}g${pct != null ? ` · ${pct}%` : ''}`, s.low ? t('dash.spool_low') : days].filter(Boolean).join('  ·  ');
       const dot = it.hex && /^#?[0-9a-fA-F]{3,8}$/.test(it.hex) ? (it.hex[0] === '#' ? it.hex : '#' + it.hex) : col;
-      return `<div class="dash-printer-tile">
-        <div class="dash-printer-head"><span class="dash-mach-dot" style="background:${safeCssColor(dot)};"></span><span class="dash-printer-name">${escapeHtml(name)}</span></div>
-        ${pct != null ? `<div class="dash-printer-bar"><div style="width:${pct}%;background:${col};"></div></div>` : ''}
-        <div class="dash-printer-meta" style="color:${col};">${escapeHtml(meta)}</div>
+      return html`<div class="dash-printer-tile">
+        <div class="dash-printer-head"><span class="dash-mach-dot" style="background:${safeCssColor(dot)};"></span><span class="dash-printer-name">${name}</span></div>
+        ${pct != null ? html`<div class="dash-printer-bar"><div style="width:${pct}%;background:${col};"></div></div>` : ''}
+        <div class="dash-printer-meta" style="color:${col};">${meta}</div>
       </div>`;
-    }).join('');
-    return `<div class="card khayt-panel">
-      <h3 class="dash-section-head" style="margin-bottom:10px;">🧵 ${escapeHtml(t('dash.filament_title'))}</h3>
+    });
+    return html`<div class="card khayt-panel">
+      <h3 class="dash-section-head" style="margin-bottom:10px;">🧵 ${t('dash.filament_title')}</h3>
       <div class="dash-printer-grid">${tiles}</div>
     </div>`;
   }
@@ -1117,8 +1117,8 @@ function renderMaterialUsageChart() {
   function renderDashLivePrinters() {
     const tiles = dashLivePrinterTiles();
     if (!tiles) return '';
-    return `<div class="card khayt-panel" id="dashLivePrinters">
-      <h3 class="dash-section-head" style="margin-bottom:10px;">🖨 ${escapeHtml(t('dash.printers_live'))}</h3>
+    return html`<div class="card khayt-panel" id="dashLivePrinters">
+      <h3 class="dash-section-head" style="margin-bottom:10px;">🖨 ${t('dash.printers_live')}</h3>
       <div class="dash-printer-grid">${tiles}</div>
     </div>`;
   }
@@ -1126,7 +1126,7 @@ function renderMaterialUsageChart() {
   // Refresh the panel in place (called from the printer-status-update handler).
   function updateDashLivePrinters() {
     const grid = document.querySelector('#dashLivePrinters .dash-printer-grid');
-    if (grid) grid.innerHTML = dashLivePrinterTiles();
+    if (grid) grid.innerHTML = html`${dashLivePrinterTiles()}`;
 
     // The attention bar is derived from the same telemetry, so it has to move
     // with it. Without this a printer could go offline and the tile would say so
