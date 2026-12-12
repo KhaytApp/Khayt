@@ -321,7 +321,7 @@ test('wiring: USB lives in machine.usb (never printerApi), behind settings.usbPr
   assert.match(m, /const usbOn = \(\) => typeof settings !== 'undefined' && !!settings && settings\.usbPrinters === true;/);
   assert.match(m, /KhaytMarlinUsbUi\.readForm\(document, draft\.usb, usbOn\(\)\);\s*if \(usb\) draft\.usb = usb; else delete draft\.usb;/);
   assert.doesNotMatch(m, /['"]usb['"]|printerApi\.usb|value="usb"/, 'USB is never a printerApi type');
-  assert.match(m, /\(!retired && m\.usb && usbOn\(\)\) \? `<div class="usb-slot" data-usb-card=/);
+  assert.match(m, /\(!retired && m\.usb && usbOn\(\)\) \? html`<div class="usb-slot" data-usb-card=/);
   const html = read('renderer/index.html');
   assert.match(html, /<input type="checkbox" id="set_usbPrinters"/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((x) => x[1]);

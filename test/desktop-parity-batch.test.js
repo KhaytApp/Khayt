@@ -67,10 +67,11 @@ test('the machine card draws the fault line', () => {
   const ctx = {
     machineStatusCache: { M1: { state: 'Paused', fault: 'Filament ran out. (0300_8004)', lastUpdated: Date.now() } },
     t: (k) => k, escapeHtml: (s) => String(s).replace(/</g, '&lt;'), MACHINE_LIVE_STALE_MS: 90000,
+    html: require('../lib/html-tag.js').html,   // the window's tag (#128)
   };
   vm.createContext(ctx);
   vm.runInContext(fn + '; this.machineLiveDetailHtml = machineLiveDetailHtml;', ctx);
-  const html = ctx.machineLiveDetailHtml({ id: 'M1', printerApi: { type: 'bambu' } });
+  const html = String(ctx.machineLiveDetailHtml({ id: 'M1', printerApi: { type: 'bambu' } }));
   assert.match(html, /machine-fault/);
   assert.match(html, /Filament ran out/);
 });
