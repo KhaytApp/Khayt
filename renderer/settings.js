@@ -16,21 +16,23 @@ if (typeof KhaytWorkingWeek === 'undefined' && typeof require === 'function') {
   require('../lib/working-week.js');
 }
 (function (global) {
+// The html`` tag escapes every value (lib/html-tag.js loads first in both windows; required under Node).
+const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
 // Bed Ready swaps decorative emoji for its bespoke drafting glyphs; Khayt keeps the emoji.
 const _sBdr = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.app === 'bedready');
-function _sIco(name, emoji, size) { return (_sBdr && window.BedReadyIcons) ? `<span class="br-ico">${window.BedReadyIcons.get(name, size || 15)}</span>` : emoji; }
-function _sIcoL(name, emoji, size) { return (_sBdr && window.BedReadyIcons) ? `<span class="br-ico">${window.BedReadyIcons.get(name, size || 15)}</span>` : emoji + ' '; }
+function _sIco(name, emoji, size) { return (_sBdr && window.BedReadyIcons) ? html`<span class="br-ico">${/* vouched: bedready-icons.js, a fixed SVG by name */ rawHtml(window.BedReadyIcons.get(name, size || 15))}</span>` : emoji; }
+function _sIcoL(name, emoji, size) { return (_sBdr && window.BedReadyIcons) ? html`<span class="br-ico">${/* vouched: bedready-icons.js, a fixed SVG by name */ rawHtml(window.BedReadyIcons.get(name, size || 15))}</span>` : emoji + ' '; }
 function renderLocationsSettings() {
   const el = $('#locationsSettingsSection');
   if (!el) return;
   ensureDefaultLocation();
-  el.innerHTML = locations.map(loc => `
+  el.innerHTML = html`${locations.map(loc => html`
     <div class="machine-row">
-      <span class="machine-name">${escapeHtml(loc.name)}</span>
-      ${loc.address ? `<span style="font-size:12px;color:var(--text-muted);margin-inline-start:8px;">${escapeHtml(loc.address)}</span>` : ''}
-      <button class="btn small" data-act="edit-loc" data-id="${loc.id}">${escapeHtml(t('common.edit'))}</button>
-      ${locations.length > 1 ? `<button class="btn danger small" data-act="del-loc" data-id="${loc.id}">${escapeHtml(t('common.delete'))}</button>` : ''}
-    </div>`).join('');
+      <span class="machine-name">${loc.name}</span>
+      ${loc.address ? html`<span style="font-size:12px;color:var(--text-muted);margin-inline-start:8px;">${loc.address}</span>` : ''}
+      <button class="btn small" data-act="edit-loc" data-id="${loc.id}">${t('common.edit')}</button>
+      ${locations.length > 1 ? html`<button class="btn danger small" data-act="del-loc" data-id="${loc.id}">${t('common.delete')}</button>` : ''}
+    </div>`)}`;
 }
 
 function renderEmailNotificationSettings() {
@@ -41,80 +43,80 @@ function renderEmailNotificationSettings() {
   // checkboxes, and a key in one app's literal and not the other's is a
   // trigger a shop can switch on that never fires.
   const triggers = KhaytOrderEmail.TRIGGERS;
-  el.innerHTML = `
+  el.innerHTML = html`
     <div style="margin-bottom:12px;">
-      <label style="margin-top:0;">${escapeHtml(t('set.email_provider'))}</label>
+      <label style="margin-top:0;">${t('set.email_provider')}</label>
       <select id="emailProviderSel" style="font-size:12.5px;">
-        <option value="none"${cfg.provider === 'none' || !cfg.provider ? ' selected' : ''}>${escapeHtml(t('set.smtp_none'))}</option>
-        <option value="sendgrid"${cfg.provider === 'sendgrid' ? ' selected' : ''}>${escapeHtml(t('set.smtp_sendgrid'))}</option>
-        <option value="mailgun"${cfg.provider === 'mailgun' ? ' selected' : ''}>${escapeHtml(t('set.smtp_mailgun'))}</option>
-        <option value="custom"${cfg.provider === 'custom' ? ' selected' : ''}>${escapeHtml(t('set.smtp_custom'))}</option>
-        <option value="mailto"${cfg.provider === 'mailto' ? ' selected' : ''}>${escapeHtml(t('set.smtp_mailto'))}</option>
+        <option value="none"${cfg.provider === 'none' || !cfg.provider ? ' selected' : ''}>${t('set.smtp_none')}</option>
+        <option value="sendgrid"${cfg.provider === 'sendgrid' ? ' selected' : ''}>${t('set.smtp_sendgrid')}</option>
+        <option value="mailgun"${cfg.provider === 'mailgun' ? ' selected' : ''}>${t('set.smtp_mailgun')}</option>
+        <option value="custom"${cfg.provider === 'custom' ? ' selected' : ''}>${t('set.smtp_custom')}</option>
+        <option value="mailto"${cfg.provider === 'mailto' ? ' selected' : ''}>${t('set.smtp_mailto')}</option>
       </select>
     </div>
     <div id="emailProviderFields" style="${cfg.provider && cfg.provider !== 'none' && cfg.provider !== 'mailto' ? '' : 'display:none;'}">
       <div id="emailApiFields" style="${cfg.provider === 'custom' ? 'display:none;' : ''}">
       <div class="inline-pair">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('set.email_api_key'))}</label>
-          <input type="text" id="emailApiKey" value="${escapeHtml(cfg.apiKey || '')}" placeholder="sk-..." style="font-size:12.5px;">
+          <label style="margin-top:0;">${t('set.email_api_key')}</label>
+          <input type="text" id="emailApiKey" value="${cfg.apiKey || ''}" placeholder="sk-..." style="font-size:12.5px;">
         </div>
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('set.email_domain'))} (Mailgun)</label>
-          <input type="text" id="emailDomain" value="${escapeHtml(cfg.domain || '')}" placeholder="mg.yourshop.com" style="font-size:12.5px;">
+          <label style="margin-top:0;">${t('set.email_domain')} (Mailgun)</label>
+          <input type="text" id="emailDomain" value="${cfg.domain || ''}" placeholder="mg.yourshop.com" style="font-size:12.5px;">
         </div>
       </div>
       </div>
       <div id="emailCustomSmtpFields" style="${cfg.provider === 'custom' ? '' : 'display:none;'}">
         <div class="inline-pair">
           <div>
-            <label style="margin-top:0;">${escapeHtml(t('set.smtp_host'))}</label>
-            <input type="text" id="emailSmtpHost" value="${escapeHtml(cfg.smtpHost || '')}" placeholder="smtp.yourshop.com" style="font-size:12.5px;">
+            <label style="margin-top:0;">${t('set.smtp_host')}</label>
+            <input type="text" id="emailSmtpHost" value="${cfg.smtpHost || ''}" placeholder="smtp.yourshop.com" style="font-size:12.5px;">
           </div>
           <div>
-            <label style="margin-top:0;">${escapeHtml(t('set.smtp_port'))}</label>
+            <label style="margin-top:0;">${t('set.smtp_port')}</label>
             <input type="number" id="emailSmtpPort" value="${cfg.smtpPort || 587}" min="1" max="65535" style="font-size:12.5px;">
           </div>
         </div>
         <div class="inline-pair">
           <div>
-            <label style="margin-top:0;">${escapeHtml(t('set.smtp_user'))}</label>
-            <input type="text" id="emailSmtpUser" value="${escapeHtml(cfg.smtpUser || '')}" placeholder="orders@yourshop.com" style="font-size:12.5px;">
+            <label style="margin-top:0;">${t('set.smtp_user')}</label>
+            <input type="text" id="emailSmtpUser" value="${cfg.smtpUser || ''}" placeholder="orders@yourshop.com" style="font-size:12.5px;">
           </div>
           <div>
-            <label style="margin-top:0;">${escapeHtml(t('set.smtp_pass'))}</label>
-            <input type="password" id="emailSmtpPass" value="${escapeHtml(cfg.smtpPassword || '')}" placeholder="••••••••" style="font-size:12.5px;">
+            <label style="margin-top:0;">${t('set.smtp_pass')}</label>
+            <input type="password" id="emailSmtpPass" value="${cfg.smtpPassword || ''}" placeholder="••••••••" style="font-size:12.5px;">
           </div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:400;">
           <input type="checkbox" id="emailSmtpSecure" style="width:auto;margin:0;" ${cfg.smtpSecure ? 'checked' : ''}>
-          <span>${escapeHtml(t('set.smtp_secure'))}</span>
+          <span>${t('set.smtp_secure')}</span>
         </label>
       </div>
       <div class="inline-pair">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('set.email_from'))}</label>
-          <input type="email" id="emailFrom" value="${escapeHtml(cfg.fromEmail || '')}" placeholder="orders@yourshop.com" style="font-size:12.5px;">
+          <label style="margin-top:0;">${t('set.email_from')}</label>
+          <input type="email" id="emailFrom" value="${cfg.fromEmail || ''}" placeholder="orders@yourshop.com" style="font-size:12.5px;">
         </div>
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('set.email_from_name'))}</label>
-          <input type="text" id="emailFromName" value="${escapeHtml(cfg.fromName || '')}" placeholder="${escapeHtml(shopName() || 'Khayt')}" style="font-size:12.5px;">
+          <label style="margin-top:0;">${t('set.email_from_name')}</label>
+          <input type="text" id="emailFromName" value="${cfg.fromName || ''}" placeholder="${shopName() || 'Khayt'}" style="font-size:12.5px;">
         </div>
       </div>
     </div>
     <div style="margin-top:10px;">
-      <label style="margin-top:0;font-size:12.5px;font-weight:600;">${escapeHtml(t('set.email_triggers'))}</label>
+      <label style="margin-top:0;font-size:12.5px;font-weight:600;">${t('set.email_triggers')}</label>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
-        ${triggers.map(tr => `
+        ${triggers.map(tr => html`
           <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;">
-            <input type="checkbox" class="email-trigger-cb" data-trigger="${escapeHtml(tr.key)}" style="width:auto;margin:0;" ${(cfg.triggers || []).includes(tr.key) ? 'checked' : ''}>
-            <span>${escapeHtml(tr.label)}</span>
-          </label>`).join('')}
+            <input type="checkbox" class="email-trigger-cb" data-trigger="${tr.key}" style="width:auto;margin:0;" ${(cfg.triggers || []).includes(tr.key) ? 'checked' : ''}>
+            <span>${tr.label}</span>
+          </label>`)}
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
-      <button id="btnSaveEmailCfg" class="btn small primary">${escapeHtml(t('common.save'))}</button>
-      <button id="btnTestEmail" class="btn small">${escapeHtml(t('set.email_test'))}</button>
+      <button id="btnSaveEmailCfg" class="btn small primary">${t('common.save')}</button>
+      <button id="btnTestEmail" class="btn small">${t('set.email_test')}</button>
       <span id="emailTestResult" style="font-size:12px;color:var(--text-muted);"></span>
     </div>`;
 
@@ -205,9 +207,9 @@ function renderIntegrationsSettings() {
   // reports as delivered and the cloud never sees.
   const importUrl = (pid) => KhaytIntegrations.importUrl(cloud.url, cloud.shopId, pid);
   const feedUrl = (pid) => KhaytIntegrations.feedUrl(cloud.url, cloud.shopId, pid);
-  const pill = (label) => `<span style="font-size:10px;color:var(--text-muted);border:1px solid var(--border-soft);border-radius:999px;padding:1px 7px;">${escapeHtml(label)}</span>`;
-  const linkBtn = (url, label) => `<button class="btn small ghost integCopy" type="button" data-url="${escapeHtml(url)}">${escapeHtml(label)}</button>`;
-  const codeBtn = (label) => `<button class="btn small ghost integCode" type="button">${escapeHtml(label)}</button>`;
+  const pill = (label) => html`<span style="font-size:10px;color:var(--text-muted);border:1px solid var(--border-soft);border-radius:999px;padding:1px 7px;">${label}</span>`;
+  const linkBtn = (url, label) => html`<button class="btn small ghost integCopy" type="button" data-url="${url}">${label}</button>`;
+  const codeBtn = (label) => html`<button class="btn small ghost integCode" type="button">${label}</button>`;
   const storefrontRows = m.storefronts.map((sf) => {
     const actions = [];
     if (sf.dir.includes('in')) actions.push(cloudReady ? linkBtn(importUrl(sf.id), t('integ.copy_import') || 'Copy import link') : pill(t('integ.connect_cloud') || 'connect cloud'));
@@ -216,39 +218,39 @@ function renderIntegrationsSettings() {
     if (sf.setup === 'subscriber' && cloudReady) actions.push(codeBtn(t('integ.copy_subscriber') || 'Copy subscriber code'));
     if (sf.dir.includes('out')) actions.push(cloudReady ? linkBtn(feedUrl(sf.id), t('integ.copy_feed') || 'Copy feed link') : pill(t('integ.connect_cloud') || 'connect cloud'));
     if (!actions.length) actions.push(pill(t('integ.soon') || 'soon'));
-    return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-soft);flex-wrap:wrap;">
-      <span style="flex:1;font-size:13px;font-weight:600;">${escapeHtml(sf.name)}</span>
+    return html`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-soft);flex-wrap:wrap;">
+      <span style="flex:1;font-size:13px;font-weight:600;">${sf.name}</span>
       <span style="font-size:10.5px;color:var(--text-muted);">${sf.dir.map(dirLabel).map(escapeHtml).join(' · ')}</span>
-      ${actions.join('')}
+      ${actions}
     </div>`;
-  }).join('');
+  });
 
   const payRows = m.payments.map((p) => {
     const cfg = settings.paymentProviders[p.id] || {};
-    return `<div style="padding:7px 0;border-bottom:1px solid var(--border-soft);">
+    return html`<div style="padding:7px 0;border-bottom:1px solid var(--border-soft);">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
-        <input type="checkbox" class="payEnable" data-pid="${escapeHtml(p.id)}" style="width:auto;margin:0;" ${cfg.enabled ? 'checked' : ''}>
-        <span style="font-weight:600;flex:1;">${escapeHtml(p.name)}</span>
+        <input type="checkbox" class="payEnable" data-pid="${p.id}" style="width:auto;margin:0;" ${cfg.enabled ? 'checked' : ''}>
+        <span style="font-weight:600;flex:1;">${p.name}</span>
       </label>
-      <input class="payLink" data-pid="${escapeHtml(p.id)}" type="url" placeholder="${escapeHtml(t('integ.pay_link_ph') || 'your payment link (optional) — use {amount}')}"
-        value="${escapeHtml(cfg.payLink || '')}" style="font-size:12px;margin-top:5px;${cfg.enabled ? '' : 'opacity:.5;'}">
+      <input class="payLink" data-pid="${p.id}" type="url" placeholder="${t('integ.pay_link_ph') || 'your payment link (optional) — use {amount}'}"
+        value="${cfg.payLink || ''}" style="font-size:12px;margin-top:5px;${cfg.enabled ? '' : 'opacity:.5;'}">
     </div>`;
-  }).join('');
+  });
 
-  el.innerHTML = `
-    <label style="margin-top:0;">${escapeHtml(t('integ.market') || 'Market')}</label>
+  el.innerHTML = html`
+    <label style="margin-top:0;">${t('integ.market') || 'Market'}</label>
     <select id="integMarket" style="font-size:12.5px;">
-      ${markets.map((loc) => `<option value="${loc}"${loc === viewLoc ? ' selected' : ''}>${escapeHtml(KhaytIntegrations.forLocale(loc).country[lang] || KhaytIntegrations.forLocale(loc).country.en)}</option>`).join('')}
+      ${markets.map((loc) => html`<option value="${loc}"${loc === viewLoc ? ' selected' : ''}>${KhaytIntegrations.forLocale(loc).country[lang] || KhaytIntegrations.forLocale(loc).country.en}</option>`)}
     </select>
-    <div style="margin-top:14px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(t('integ.storefronts') || 'Storefronts')} — ${escapeHtml(country(lang))}</div>
+    <div style="margin-top:14px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${t('integ.storefronts') || 'Storefronts'} — ${country(lang)}</div>
     ${cloudReady
-      ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.5;"><strong>${escapeHtml(t('integ.import') || 'Import orders')}:</strong> ${escapeHtml(t('integ.import_help') || 'paste the import link as an order webhook in your store — new orders arrive in Order requests.')}<br><strong>${escapeHtml(t('integ.publish') || 'Publish catalog')}:</strong> ${escapeHtml(t('integ.feed_help') || 'add the feed link as a product import URL in your store — it mirrors your published storefront catalog.')}</div>`
-      : `<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.5;">${escapeHtml(t('integ.cloud_hint') || 'Connect cloud sync (Settings → Cloud) to get import & feed links for these storefronts.')}</div>`}
+      ? html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.5;"><strong>${t('integ.import') || 'Import orders'}:</strong> ${t('integ.import_help') || 'paste the import link as an order webhook in your store — new orders arrive in Order requests.'}<br><strong>${t('integ.publish') || 'Publish catalog'}:</strong> ${t('integ.feed_help') || 'add the feed link as a product import URL in your store — it mirrors your published storefront catalog.'}</div>`
+      : html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.5;">${t('integ.cloud_hint') || 'Connect cloud sync (Settings → Cloud) to get import & feed links for these storefronts.'}</div>`}
     <div style="margin-top:4px;">${storefrontRows}</div>
-    <div style="margin-top:16px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(t('integ.payments') || 'Payment systems')}</div>
+    <div style="margin-top:16px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${t('integ.payments') || 'Payment systems'}</div>
     <div style="margin-top:4px;">${payRows}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
-      <button id="btnSavePayProviders" class="btn small primary">${escapeHtml(t('common.save'))}</button>
+      <button id="btnSavePayProviders" class="btn small primary">${t('common.save')}</button>
       <span id="integResult" style="font-size:12px;color:var(--text-muted);"></span>
     </div>`;
 
@@ -295,35 +297,35 @@ function renderAccountingSyncSettings() {
   const el = $('#accountingSyncSection');
   if (!el) return;
   const cfg = settings.accountingSync || {};
-  const v = (x) => escapeHtml(x || '');
+  const v = (x) => x || '';   // plain: the html`` tag escapes it once
   const fmt = cfg.format || 'generic';
-  const fmtOpt = (val, label) => `<option value="${val}"${fmt === val ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-  el.innerHTML = `
+  const fmtOpt = (val, label) => html`<option value="${val}"${fmt === val ? ' selected' : ''}>${label}</option>`;
+  el.innerHTML = html`
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:0;">
       <input type="checkbox" id="acctEnabled" style="width:auto;margin:0;" ${cfg.enabled ? 'checked' : ''}>
-      <span>${escapeHtml(t('acct.enable') || 'Enable accounting sync')}</span>
+      <span>${t('acct.enable') || 'Enable accounting sync'}</span>
     </label>
     <div class="inline-pair" style="margin-top:10px;">
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('acct.format') || 'Format')}</label>
+        <label style="margin-top:0;">${t('acct.format') || 'Format'}</label>
         <select id="acctFormat" style="font-size:12.5px;">
           ${fmtOpt('generic', t('acct.fmt_generic') || 'Generic')}${fmtOpt('quickbooks', 'QuickBooks')}${fmtOpt('xero', 'Xero')}${fmtOpt('zoho', 'Zoho Books')}
         </select>
       </div>
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('acct.secret') || 'Shared secret (optional)')}</label>
+        <label style="margin-top:0;">${t('acct.secret') || 'Shared secret (optional)'}</label>
         <input type="password" id="acctSecret" value="${v(cfg.secret)}" placeholder="••••••••" style="font-size:12.5px;">
       </div>
     </div>
-    <label style="margin-top:8px;">${escapeHtml(t('acct.url') || 'Webhook URL')}</label>
+    <label style="margin-top:8px;">${t('acct.url') || 'Webhook URL'}</label>
     <input type="url" id="acctUrl" value="${v(cfg.webhookUrl)}" placeholder="https://hooks…/khayt" style="font-size:12.5px;">
     <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
       <input type="checkbox" id="acctPushOnPaid" style="width:auto;margin:0;" ${cfg.pushOnPaid !== false ? 'checked' : ''}>
-      <span>${escapeHtml(t('acct.push_on_paid') || 'Push automatically when an invoice is marked paid')}</span>
+      <span>${t('acct.push_on_paid') || 'Push automatically when an invoice is marked paid'}</span>
     </label>
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
-      <button id="btnSaveAcct" class="btn small primary">${escapeHtml(t('common.save'))}</button>
-      <button id="btnTestAcct" class="btn small">${escapeHtml(t('acct.test') || 'Send test')}</button>
+      <button id="btnSaveAcct" class="btn small primary">${t('common.save')}</button>
+      <button id="btnTestAcct" class="btn small">${t('acct.test') || 'Send test'}</button>
       <span id="acctTestResult" style="font-size:12px;color:var(--text-muted);"></span>
     </div>`;
 
@@ -357,12 +359,12 @@ function renderSmsNotificationSettings() {
   if (!el) return;
   const cfg = settings.smsConfig || {};
   const prov = cfg.provider || 'none';
-  const v = (x) => escapeHtml(x || '');
-  const opt = (val, label) => `<option value="${val}"${prov === val ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-  el.innerHTML = `
+  const v = (x) => x || '';   // plain: the html`` tag escapes it once
+  const opt = (val, label) => html`<option value="${val}"${prov === val ? ' selected' : ''}>${label}</option>`;
+  el.innerHTML = html`
     <div class="inline-pair">
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('sms.provider') || 'Provider')}</label>
+        <label style="margin-top:0;">${t('sms.provider') || 'Provider'}</label>
         <select id="smsProvider" style="font-size:12.5px;">
           ${opt('none', t('sms.none') || 'Off')}
           ${opt('twilio', 'Twilio (SMS + WhatsApp)')}
@@ -372,7 +374,7 @@ function renderSmsNotificationSettings() {
         </select>
       </div>
       <div>
-        <label style="margin-top:0;">${escapeHtml(t('sms.channel') || 'Channel')}</label>
+        <label style="margin-top:0;">${t('sms.channel') || 'Channel'}</label>
         <select id="smsChannel" style="font-size:12.5px;">
           <option value="whatsapp"${(cfg.channel || 'whatsapp') === 'whatsapp' ? ' selected' : ''}>WhatsApp</option>
           <option value="sms"${cfg.channel === 'sms' ? ' selected' : ''}>SMS</option>
@@ -385,7 +387,7 @@ function renderSmsNotificationSettings() {
           <div><label style="margin-top:0;">Account SID</label><input id="smsTwSid" value="${v(cfg.accountSid)}" placeholder="AC…" style="font-size:12.5px;"></div>
           <div><label style="margin-top:0;">Auth Token</label><input id="smsTwToken" type="password" value="${v(cfg.authToken)}" placeholder="••••••••" style="font-size:12.5px;"></div>
         </div>
-        <label style="margin-top:8px;">${escapeHtml(t('sms.from') || 'From number')}</label>
+        <label style="margin-top:8px;">${t('sms.from') || 'From number'}</label>
         <input id="smsTwFrom" value="${v(cfg.from)}" placeholder="+1 555…" style="font-size:12.5px;">
       </div>
       <div data-prov="whatsapp_cloud" style="${prov === 'whatsapp_cloud' ? '' : 'display:none;'}">
@@ -393,7 +395,7 @@ function renderSmsNotificationSettings() {
           <div><label style="margin-top:0;">Phone Number ID</label><input id="smsWaId" value="${v(cfg.phoneNumberId)}" placeholder="1234567890" style="font-size:12.5px;"></div>
           <div><label style="margin-top:0;">Access Token</label><input id="smsWaToken" type="password" value="${v(cfg.token)}" placeholder="EAA…" style="font-size:12.5px;"></div>
         </div>
-        <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('wab.hint'))}</p>
+        <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('wab.hint')}</p>
         ${(() => {
           // Which approved template each milestone sends by itself — the
           // Mac's WhatsAppBusinessSettings, writing the same
@@ -404,16 +406,16 @@ function renderSmsNotificationSettings() {
           const rows = WMsg.MILESTONES.map((m) => {
             const tp = map[m] || {};
             const langs = Array.isArray(tp.langs) ? tp.langs.join(', ') : '';
-            return `<span style="font-size:12px;align-self:center;">${escapeHtml(t('cu.m_' + m))}</span>
+            return html`<span style="font-size:12px;align-self:center;">${t('cu.m_' + m)}</span>
               <input data-wab-name="${m}" value="${v(tp.name)}" placeholder="${v(WMsg.SUGGESTED_TEMPLATES[m])}" style="font-size:12.5px;">
               <input data-wab-langs="${m}" value="${v(langs)}" placeholder="ar, en" style="font-size:12.5px;">`;
-          }).join('');
-          return `<label style="margin-top:12px;">${escapeHtml(t('cu.templates'))}</label>
-            <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 4px;">${escapeHtml(t('cu.templates_hint'))}</p>
-            <p style="font-size:11.5px;color:var(--text-muted);margin:0;">${escapeHtml(t('cu.params_basic'))}</p>
-            <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 6px;">${escapeHtml(t('cu.m_shipped'))}: ${escapeHtml(t('cu.params_shipped'))}</p>
+          });
+          return html`<label style="margin-top:12px;">${t('cu.templates')}</label>
+            <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 4px;">${t('cu.templates_hint')}</p>
+            <p style="font-size:11.5px;color:var(--text-muted);margin:0;">${t('cu.params_basic')}</p>
+            <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 6px;">${t('cu.m_shipped')}: ${t('cu.params_shipped')}</p>
             <div id="wabTemplates" style="display:grid;grid-template-columns:auto minmax(0,1fr) 110px;gap:6px 8px;">
-              <span></span><span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t('cu.template_name'))}</span><span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t('cu.langs'))}</span>
+              <span></span><span style="font-size:11.5px;color:var(--text-muted);">${t('cu.template_name')}</span><span style="font-size:11.5px;color:var(--text-muted);">${t('cu.langs')}</span>
               ${rows}
             </div>`;
         })()}
@@ -421,19 +423,19 @@ function renderSmsNotificationSettings() {
       <div data-prov="unifonic" style="${prov === 'unifonic' ? '' : 'display:none;'}">
         <div class="inline-pair">
           <div><label style="margin-top:0;">AppSid</label><input id="smsUnSid" type="password" value="${v(cfg.appSid)}" placeholder="••••••••" style="font-size:12.5px;"></div>
-          <div><label style="margin-top:0;">${escapeHtml(t('sms.sender') || 'Sender ID')}</label><input id="smsUnSender" value="${v(cfg.senderId)}" placeholder="Acme" style="font-size:12.5px;"></div>
+          <div><label style="margin-top:0;">${t('sms.sender') || 'Sender ID'}</label><input id="smsUnSender" value="${v(cfg.senderId)}" placeholder="Acme" style="font-size:12.5px;"></div>
         </div>
       </div>
       <div data-prov="webhook" style="${prov === 'webhook' ? '' : 'display:none;'}">
-        <label style="margin-top:0;">${escapeHtml(t('sms.url') || 'Webhook URL')}</label>
+        <label style="margin-top:0;">${t('sms.url') || 'Webhook URL'}</label>
         <input id="smsHookUrl" value="${v(cfg.url)}" placeholder="https://…" style="font-size:12.5px;">
-        <label style="margin-top:8px;">${escapeHtml(t('sms.secret') || 'Shared secret (optional)')}</label>
+        <label style="margin-top:8px;">${t('sms.secret') || 'Shared secret (optional)'}</label>
         <input id="smsHookSecret" type="password" value="${v(cfg.secret)}" placeholder="••••••••" style="font-size:12.5px;">
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
-      <button id="btnSaveSmsCfg" class="btn small primary">${escapeHtml(t('common.save'))}</button>
-      <button id="btnTestSms" class="btn small">${escapeHtml(t('sms.test') || 'Send test')}</button>
+      <button id="btnSaveSmsCfg" class="btn small primary">${t('common.save')}</button>
+      <button id="btnTestSms" class="btn small">${t('sms.test') || 'Send test'}</button>
       <span id="smsTestResult" style="font-size:12px;color:var(--text-muted);"></span>
     </div>`;
 
@@ -548,29 +550,28 @@ function aiSpendHtml() {
     const spec = P && P.AI_FEATURES[task];
     return spec ? (t(spec.labelKey) || task) : task;
   };
-  const body = rows.map((r) => `
+  const body = rows.map((r) => html`
     <div class="ai-spend-row">
-      <span class="ai-spend-name">${escapeHtml(label(r.task))}</span>
-      <span class="ai-spend-calls">${escapeHtml(String(r.calls))}</span>
-      <span class="ai-spend-cost">${escapeHtml(U.fmtUsd(r.costExact))}</span>
-    </div>`).join('');
+      <span class="ai-spend-name">${label(r.task)}</span>
+      <span class="ai-spend-calls">${String(r.calls)}</span>
+      <span class="ai-spend-cost">${U.fmtUsd(r.costExact)}</span>
+    </div>`);
   const est = U.isEstimatedModel((settings.ai || {}).model);
-  return `
+  return html`
     <details class="ai-spend">
       <summary>
-        <span>${escapeHtml(t('set.ai_spend') || 'This month’s AI usage')}</span>
-        <b>${escapeHtml(U.fmtUsd(total.cost))}</b>
+        <span>${t('set.ai_spend') || 'This month’s AI usage'}</span>
+        <b>${U.fmtUsd(total.cost)}</b>
       </summary>
       <div class="ai-spend-head">
-        <span>${escapeHtml(t('set.ai_spend_feature') || 'Feature')}</span>
-        <span>${escapeHtml(t('set.ai_spend_calls') || 'Calls')}</span>
-        <span>${escapeHtml(t('set.ai_spend_cost') || 'Est. cost')}</span>
+        <span>${t('set.ai_spend_feature') || 'Feature'}</span>
+        <span>${t('set.ai_spend_calls') || 'Calls'}</span>
+        <span>${t('set.ai_spend_cost') || 'Est. cost'}</span>
       </div>
       ${body}
-      <p class="ai-spend-note">${escapeHtml(
-        (t('set.ai_spend_note') || 'Estimated from token counts at list prices. Your Anthropic console is authoritative.')
+      <p class="ai-spend-note">${(t('set.ai_spend_note') || 'Estimated from token counts at list prices. Your Anthropic console is authoritative.')
         + ' ' + (t('set.ai_spend_device') || 'Counted on this device only — settings do not sync between machines.')
-        + (est ? ' ' + (t('set.ai_spend_unknown_model') || 'Prices for this model are unknown — Opus rates assumed.') : ''))}</p>
+        + (est ? ' ' + (t('set.ai_spend_unknown_model') || 'Prices for this model are unknown — Opus rates assumed.') : '')}</p>
     </details>`;
 }
 
@@ -589,8 +590,8 @@ function renderAiSettings() {
   const AP = window.KhaytAiProviders;
   const all = AP ? AP.providers() : [];
   const chosen = (AP ? AP.providerOf(settings) : { id: 'anthropic', defaultModel: '', needsBaseUrl: false });
-  const providerOptions = all.map((p) => `
-    <option value="${escapeHtml(p.id)}" ${p.id === chosen.id ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('');
+  const providerOptions = all.map((p) => html`
+    <option value="${p.id}" ${p.id === chosen.id ? 'selected' : ''}>${p.label}</option>`);
 
   // A feature only another app performs (`hosts`, e.g. the Mac's linked-
   // folder sorting) is not offered here: a switch that does nothing where
@@ -599,40 +600,40 @@ function renderAiSettings() {
     .filter((f) => !f.hosts || f.hosts.includes('desktop')).map((f) => {
     const pii = f.dataClass === P.DATA_CLASS.CUSTOMER;
     const needsConsent = reconsentRequired.includes(f.id);
-    return `
+    return html`
       <div class="ai-feat${pii ? ' ai-feat-pii' : ''}">
         <label class="ai-feat-head">
-          <input type="checkbox" class="ai-feat-toggle" data-feature="${escapeHtml(f.id)}"
+          <input type="checkbox" class="ai-feat-toggle" data-feature="${f.id}"
                  ${features[f.id] ? 'checked' : ''} ${ai.enabled ? '' : 'disabled'}>
-          <span class="ai-feat-name">${escapeHtml(t(f.labelKey) || f.id)}</span>
-          ${pii ? `<span class="ai-feat-badge">${escapeHtml(t('set.ai_pii_badge') || 'Customer data')}</span>` : ''}
+          <span class="ai-feat-name">${t(f.labelKey) || f.id}</span>
+          ${pii ? html`<span class="ai-feat-badge">${t('set.ai_pii_badge') || 'Customer data'}</span>` : ''}
         </label>
-        <p class="ai-feat-sends"><span class="ai-feat-sends-label">${escapeHtml((t('set.ai_sends_to') || 'Sends to {provider}:').replace('{provider}', chosen.label || 'the provider'))}</span> ${escapeHtml(t(f.sendsKey) || f.sends.join('; '))}</p>
-        ${needsConsent ? `<p class="ai-feat-reconsent">${escapeHtml(t('set.ai_reconsent') || 'Turned off in this update because it sends a customer’s personal data. Tick it to re-enable.')}</p>` : ''}
+        <p class="ai-feat-sends"><span class="ai-feat-sends-label">${(t('set.ai_sends_to') || 'Sends to {provider}:').replace('{provider}', chosen.label || 'the provider')}</span> ${t(f.sendsKey) || f.sends.join('; ')}</p>
+        ${needsConsent ? html`<p class="ai-feat-reconsent">${t('set.ai_reconsent') || 'Turned off in this update because it sends a customer’s personal data. Tick it to re-enable.'}</p>` : ''}
       </div>`;
-  }).join('');
+  });
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:0;">
       <input type="checkbox" id="aiEnabled" style="width:auto;margin:0;" ${ai.enabled ? 'checked' : ''}>
-      <span style="font-weight:600;font-size:13px;">${escapeHtml(t('set.ai_master') || 'AI assist')}</span>
+      <span style="font-weight:600;font-size:13px;">${t('set.ai_master') || 'AI assist'}</span>
     </label>
-    <p class="ai-master-hint">${escapeHtml(t('set.ai_hint') || '')}</p>
+    <p class="ai-master-hint">${t('set.ai_hint') || ''}</p>
     <div class="ai-feats" id="aiFeatureList">${featureRows}</div>
     ${aiSpendHtml()}
-    <label style="margin-top:10px;">${escapeHtml(t('set.ai_provider') || 'Provider')}</label>
+    <label style="margin-top:10px;">${t('set.ai_provider') || 'Provider'}</label>
     <select id="aiProviderSetting">${providerOptions}</select>
-    ${chosen.needsBaseUrl || ai.baseUrl ? `
-      <label style="margin-top:10px;">${escapeHtml(t('set.ai_base_url') || 'Address')}</label>
-      <input type="text" id="aiBaseUrlSetting" value="${escapeHtml(ai.baseUrl || '')}"
+    ${chosen.needsBaseUrl || ai.baseUrl ? html`
+      <label style="margin-top:10px;">${t('set.ai_base_url') || 'Address'}</label>
+      <input type="text" id="aiBaseUrlSetting" value="${ai.baseUrl || ''}"
              placeholder="http://localhost:11434">` : ''}
-    <label style="margin-top:10px;">${escapeHtml(t('calc.ai_key') || 'API key')}</label>
-    <input type="password" id="aiKeySetting" value="${escapeHtml(secretInputValue(ai.apiKey))}" placeholder="${escapeHtml(chosen.id === 'anthropic' ? 'sk-ant-...' : 'sk-...')}">
-    <label style="margin-top:10px;">${escapeHtml(t('set.ai_model') || 'Model')}</label>
-    <input type="text" id="aiModelSetting" value="${escapeHtml(ai.model || chosen.defaultModel)}" placeholder="${escapeHtml(chosen.defaultModel || 'llama3')}">
+    <label style="margin-top:10px;">${t('calc.ai_key') || 'API key'}</label>
+    <input type="password" id="aiKeySetting" value="${secretInputValue(ai.apiKey)}" placeholder="${chosen.id === 'anthropic' ? 'sk-ant-...' : 'sk-...'}">
+    <label style="margin-top:10px;">${t('set.ai_model') || 'Model'}</label>
+    <input type="text" id="aiModelSetting" value="${ai.model || chosen.defaultModel}" placeholder="${chosen.defaultModel || 'llama3'}">
     <div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
-      <button id="btnSaveAiSettings" class="btn primary small">${escapeHtml(t('common.save') || 'Save')}</button>
-      <button id="btnTestAiSettings" class="btn small">🔌 ${escapeHtml(t('calc.ai_test') || 'Test connection')}</button>
+      <button id="btnSaveAiSettings" class="btn primary small">${t('common.save') || 'Save'}</button>
+      <button id="btnTestAiSettings" class="btn small">🔌 ${t('calc.ai_test') || 'Test connection'}</button>
       <span id="aiSettingsTestResult" style="font-size:12px;"></span>
     </div>`;
 
@@ -783,45 +784,45 @@ function renderSlicerSettings() {
     orca: '--slice 0 --load-settings "machine.json;process.json" --load-filaments "filament.json" --outputdir {outdir} {model}',
   };
 
-  const rows = list.map((s) => `
-    <div class="slicer-row" data-id="${escapeHtml(s.id)}">
-      <label class="slicer-default" title="${escapeHtml(t('slicer.set_default') || 'Use as default')}">
-        <input type="radio" name="slicerDefault" value="${escapeHtml(s.id)}" ${s.id === settings.defaultSlicerId ? 'checked' : ''} data-act="slicer-default">
+  const rows = list.map((s) => html`
+    <div class="slicer-row" data-id="${s.id}">
+      <label class="slicer-default" title="${t('slicer.set_default') || 'Use as default'}">
+        <input type="radio" name="slicerDefault" value="${s.id}" ${s.id === settings.defaultSlicerId ? 'checked' : ''} data-act="slicer-default">
       </label>
       <div class="slicer-info">
-        <div class="slicer-name">${escapeHtml(s.name || KhaytSlicers.slicerDisplayName(s.path))}${s.id === settings.defaultSlicerId ? ` <span class="slicer-badge">${escapeHtml(t('slicer.default') || 'default')}</span>` : ''}</div>
-        <div class="slicer-path" title="${escapeHtml(s.path)}">${escapeHtml(s.path)}</div>
+        <div class="slicer-name">${s.name || KhaytSlicers.slicerDisplayName(s.path)}${s.id === settings.defaultSlicerId ? html` <span class="slicer-badge">${t('slicer.default') || 'default'}</span>` : ''}</div>
+        <div class="slicer-path" title="${s.path}">${s.path}</div>
       </div>
-      <button class="btn ghost small" type="button" data-act="slicer-test" data-id="${escapeHtml(s.id)}">${_sIcoL('play', '🔌')}${escapeHtml(t('slicer.test') || 'Test')}</button>
-      <button class="btn ghost small danger" type="button" data-act="slicer-remove" data-id="${escapeHtml(s.id)}" title="${escapeHtml(t('common.delete') || 'Remove')}">${_sIco('trash', '🗑')}</button>
-      <span class="slicer-test-result" data-result="${escapeHtml(s.id)}"></span>
-    </div>`).join('');
+      <button class="btn ghost small" type="button" data-act="slicer-test" data-id="${s.id}">${_sIcoL('play', '🔌')}${t('slicer.test') || 'Test'}</button>
+      <button class="btn ghost small danger" type="button" data-act="slicer-remove" data-id="${s.id}" title="${t('common.delete') || 'Remove'}">${_sIco('trash', '🗑')}</button>
+      <span class="slicer-test-result" data-result="${s.id}"></span>
+    </div>`);
 
-  el.innerHTML = `
-    <p class="slicer-intro" style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('slicer.multi_intro') || 'Add the slicers you use. When you open a print file you can pick which one to launch; the default is used for slice-and-print elsewhere.')}</p>
+  el.innerHTML = html`
+    <p class="slicer-intro" style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${t('slicer.multi_intro') || 'Add the slicers you use. When you open a print file you can pick which one to launch; the default is used for slice-and-print elsewhere.'}</p>
     <div style="display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap;">
-      <button id="btnDetectSlicers" class="btn small" type="button">${_sIcoL('search', '🔍')}${escapeHtml(t('slicer.detect') || 'Detect installed slicers')}</button>
+      <button id="btnDetectSlicers" class="btn small" type="button">${_sIcoL('search', '🔍')}${t('slicer.detect') || 'Detect installed slicers'}</button>
       <span id="slicerDetectResult" style="font-size:12px;color:var(--text-muted);"></span>
     </div>
-    <div class="slicer-list">${list.length ? rows : `<p class="slicer-empty" style="font-size:12.5px;color:var(--text-muted);">${escapeHtml(t('slicer.none') || 'No slicers configured yet.')}</p>`}</div>
+    <div class="slicer-list">${list.length ? rows : html`<p class="slicer-empty" style="font-size:12.5px;color:var(--text-muted);">${t('slicer.none') || 'No slicers configured yet.'}</p>`}</div>
     <details class="slicer-add" ${list.length ? '' : 'open'}>
-      <summary style="cursor:pointer;font-size:12.5px;font-weight:600;margin-top:12px;">＋ ${escapeHtml(t('slicer.add') || 'Add a slicer')}</summary>
+      <summary style="cursor:pointer;font-size:12.5px;font-weight:600;margin-top:12px;">＋ ${t('slicer.add') || 'Add a slicer'}</summary>
       <div style="margin-top:10px;">
-        <label style="margin-top:0;">${escapeHtml(t('slicer.name_label') || 'Name (optional)')}</label>
+        <label style="margin-top:0;">${t('slicer.name_label') || 'Name (optional)'}</label>
         <input type="text" id="slicerName" placeholder="PrusaSlicer" style="font-size:12.5px;">
-        <label style="margin-top:10px;">${escapeHtml(t('slicer.path_label') || 'Slicer program')}</label>
+        <label style="margin-top:10px;">${t('slicer.path_label') || 'Slicer program'}</label>
         <div style="display:flex;gap:8px;">
           <input type="text" id="slicerPath" placeholder="/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer" style="flex:1;font-size:12.5px;">
-          <button id="btnSlicerBrowse" class="btn small" type="button">${escapeHtml(t('slicer.browse') || 'Browse…')}</button>
+          <button id="btnSlicerBrowse" class="btn small" type="button">${t('slicer.browse') || 'Browse…'}</button>
         </div>
-        <label style="margin-top:10px;">${escapeHtml(t('slicer.args_label') || 'Slice command (advanced)')}</label>
+        <label style="margin-top:10px;">${t('slicer.args_label') || 'Slice command (advanced)'}</label>
         <textarea id="slicerArgs" rows="2" style="font-size:12px;font-family:var(--mono,monospace);" placeholder="--export-gcode -o {output} {model}"></textarea>
-        <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('slicer.args_help') || 'Used for slice-and-print. Leave blank to just open the file in the slicer.')}</p>
+        <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${t('slicer.args_help') || 'Used for slice-and-print. Leave blank to just open the file in the slicer.'}</p>
         <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('slicer.preset') || 'Preset:')}</span>
+          <span style="font-size:12px;color:var(--text-muted);">${t('slicer.preset') || 'Preset:'}</span>
           <button class="btn ghost small" type="button" data-slicer-preset="prusa">PrusaSlicer</button>
           <button class="btn ghost small" type="button" data-slicer-preset="orca">OrcaSlicer</button>
-          <button id="btnAddSlicer" class="btn primary small" type="button">＋ ${escapeHtml(t('slicer.add') || 'Add slicer')}</button>
+          <button id="btnAddSlicer" class="btn primary small" type="button">＋ ${t('slicer.add') || 'Add slicer'}</button>
           <span id="slicerAddResult" style="font-size:12px;"></span>
         </div>
       </div>
@@ -901,23 +902,23 @@ async function openTeamModal() {
     members = r.members || [];
   } catch (e) { toast('✗ ' + e.message, 'error'); return; }
   const roleLabel = (r) => t('role.' + r) || r;
-  const rolesOpts = ['manager', 'operator', 'viewer'].map((r) => `<option value="${r}">${escapeHtml(roleLabel(r))}</option>`).join('');
-  const rows = members.map((m) => `<div class="card" data-mem="${escapeHtml(m.email)}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-bottom:6px;">
-      <div><div style="font-size:13px;">${escapeHtml(m.email)}</div><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(roleLabel(m.role))}${m.verified ? '' : ' · ' + escapeHtml(t('team.unverified') || 'unverified')}</div></div>
-      ${m.role === 'owner' ? `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('team.owner') || 'owner')}</span>` : `<button class="btn danger small" data-rm="${escapeHtml(m.email)}">${escapeHtml(t('common.remove') || 'Remove')}</button>`}
-    </div>`).join('');
+  const rolesOpts = ['manager', 'operator', 'viewer'].map((r) => html`<option value="${r}">${roleLabel(r)}</option>`);
+  const rows = members.map((m) => html`<div class="card" data-mem="${m.email}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-bottom:6px;">
+      <div><div style="font-size:13px;">${m.email}</div><div style="font-size:11px;color:var(--text-muted);">${roleLabel(m.role)}${m.verified ? '' : ' · ' + t('team.unverified') || 'unverified'}</div></div>
+      ${m.role === 'owner' ? html`<span style="font-size:11px;color:var(--text-muted);">${t('team.owner') || 'owner'}</span>` : html`<button class="btn danger small" data-rm="${m.email}">${t('common.remove') || 'Remove'}</button>`}
+    </div>`);
   openFormModal({
     title: `👥 ${t('team.title') || 'Team'}`,
     noSave: true,
-    bodyHtml: `<div id="teamList">${rows}</div>
+    bodyHtml: html`<div id="teamList">${rows}</div>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:12px 0;">
-      <label>${escapeHtml(t('team.invite_label') || 'Invite a member')}</label>
+      <label>${t('team.invite_label') || 'Invite a member'}</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <input id="invEmail" type="email" placeholder="name@email.com" style="flex:1;min-width:160px;">
         <select id="invRole">${rolesOpts}</select>
-        <button id="invBtn" class="btn primary small" type="button">${escapeHtml(t('team.send_invite') || 'Send invite')}</button>
+        <button id="invBtn" class="btn primary small" type="button">${t('team.send_invite') || 'Send invite'}</button>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('team.invite_hint') || 'They get an emailed code, choose “Join a team” in Khayt, and unlock with the shop’s shared sync passphrase.')}</p>
+      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('team.invite_hint') || 'They get an emailed code, choose “Join a team” in Khayt, and unlock with the shop’s shared sync passphrase.'}</p>
       <span id="teamResult" style="font-size:12px;"></span>`,
     onMount(modal) {
       modal.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
@@ -977,33 +978,33 @@ async function openOrgModal() {
     if (m.ok) members = m.members || [];
   }
 
-  const memberRows = members.map((id) => `<div style="font-size:12.5px;padding:3px 0;font-family:monospace;">
-      ${escapeHtml(id)}${id === c.shopId ? ` <span style="color:var(--text-muted);font-family:inherit;">· ${escapeHtml(t('org.this_branch') || 'this branch')}</span>` : ''}
-    </div>`).join('');
+  const memberRows = members.map((id) => html`<div style="font-size:12.5px;padding:3px 0;font-family:monospace;">
+      ${id}${id === c.shopId ? html` <span style="color:var(--text-muted);font-family:inherit;">· ${t('org.this_branch') || 'this branch'}</span>` : ''}
+    </div>`);
 
   const inOrg = !!org;
   openFormModal({
     title: `🏢 ${t('org.title') || 'Organisation'}`,
     noSave: true,
-    bodyHtml: inOrg ? `
-      <p style="font-size:13px;margin:0 0 8px;">${escapeHtml(t('org.in_org') || 'This branch is part of an organisation. One organisation passphrase opens every branch in it.')}</p>
+    bodyHtml: inOrg ? html`
+      <p style="font-size:13px;margin:0 0 8px;">${t('org.in_org') || 'This branch is part of an organisation. One organisation passphrase opens every branch in it.'}</p>
 
-      <label>${escapeHtml(t('org.branches') || 'Branches')}</label>
+      <label>${t('org.branches') || 'Branches'}</label>
       <div style="max-height:150px;overflow:auto;border:1px solid var(--border-soft);border-radius:6px;padding:6px 8px;">${memberRows}</div>
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="orgOverviewBtn" class="btn primary small" type="button">${escapeHtml(t('org.overview') || 'Across the branches')}</button>
-        <button id="orgInviteBtn" class="btn small" type="button">${escapeHtml(t('org.add_branch') || 'Add a branch')}</button>
-        <button id="orgLeaveBtn" class="btn danger small" type="button">${escapeHtml(t('org.leave') || 'Remove this branch')}</button>
+        <button id="orgOverviewBtn" class="btn primary small" type="button">${t('org.overview') || 'Across the branches'}</button>
+        <button id="orgInviteBtn" class="btn small" type="button">${t('org.add_branch') || 'Add a branch'}</button>
+        <button id="orgLeaveBtn" class="btn danger small" type="button">${t('org.leave') || 'Remove this branch'}</button>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('org.leave_note') || 'Removing this branch only closes the organisation’s way in. This branch’s own passphrase and recovery key keep working exactly as before.')}</p>
+      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('org.leave_note') || 'Removing this branch only closes the organisation’s way in. This branch’s own passphrase and recovery key keep working exactly as before.'}</p>
       <span id="orgResult" style="font-size:12px;"></span>`
-    : `
-      <p style="font-size:13px;margin:0 0 8px;">${escapeHtml(t('org.intro') || 'Run several branches? An organisation lets one passphrase open all of them, so you don’t keep a separate one per branch.')}</p>
+    : html`
+      <p style="font-size:13px;margin:0 0 8px;">${t('org.intro') || 'Run several branches? An organisation lets one passphrase open all of them, so you don’t keep a separate one per branch.'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <button id="orgCreateBtn" class="btn primary small" type="button">${escapeHtml(t('org.create') || 'Create an organisation')}</button>
-        <button id="orgJoinBtn" class="btn small" type="button">${escapeHtml(t('org.join') || 'Join with a code')}</button>
+        <button id="orgCreateBtn" class="btn primary small" type="button">${t('org.create') || 'Create an organisation'}</button>
+        <button id="orgJoinBtn" class="btn small" type="button">${t('org.join') || 'Join with a code'}</button>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t('org.own_pass_note') || 'The organisation gets its own passphrase and its own recovery key. This branch keeps the passphrase and recovery key it already has.')}</p>
+      <p style="font-size:11.5px;color:var(--text-muted);">${t('org.own_pass_note') || 'The organisation gets its own passphrase and its own recovery key. This branch keeps the passphrase and recovery key it already has.'}</p>
       <span id="orgResult" style="font-size:12px;"></span>`,
     onMount(modal) {
       const res = modal.querySelector('#orgResult');
@@ -1079,9 +1080,9 @@ function promptOrgUnlock(c) {
     openFormModal({
       title: t('org.unlock_title') || 'Open your branches',
       saveLabel: t('org.unlock_do') || 'Open',
-      bodyHtml: `
-        <p style="font-size:13px;">${escapeHtml(t('org.unlock_hint') || 'Enter the organisation passphrase to read your other branches. It is not stored — Khayt asks again next time.')}</p>
-        <label>${escapeHtml(t('org.org_pass') || 'Organisation passphrase')}</label>
+      bodyHtml: html`
+        <p style="font-size:13px;">${t('org.unlock_hint') || 'Enter the organisation passphrase to read your other branches. It is not stored — Khayt asks again next time.'}</p>
+        <label>${t('org.org_pass') || 'Organisation passphrase'}</label>
         <input type="password" id="orgUnlockPass" autocomplete="off">
         <p id="orgUnlockErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
       onSave: async (modal) => {
@@ -1113,13 +1114,13 @@ function orgLateLine(su) {
   if (!su || typeof su.overdue !== 'number') return '';
   const bits = [];
   if (su.overdue > 0) {
-    bits.push(`<strong style="color:var(--danger);">${escapeHtml(String(su.overdue))}</strong> ${escapeHtml(t('org.overdue') || 'late')}`);
+    bits.push(html`<strong style="color:var(--danger);">${String(su.overdue)}</strong> ${t('org.overdue') || 'late'}`);
   }
   if (su.dueToday > 0) {
-    bits.push(`<strong>${escapeHtml(String(su.dueToday))}</strong> ${escapeHtml(t('org.due_today') || 'due today')}`);
+    bits.push(html`<strong>${String(su.dueToday)}</strong> ${t('org.due_today') || 'due today'}`);
   }
   if (!bits.length) return '';
-  return `<div style="font-size:12px;margin-top:1px;">${bits.join(' · ')}</div>`;
+  return html`<div style="font-size:12px;margin-top:1px;">${bits.map((b, i) => (i ? html` · ${b}` : b))}</div>`;
 }
 
 /**
@@ -1133,9 +1134,9 @@ function orgMoneyLine(m) {
   if (!m || typeof m !== 'object') return '';
   const rev = fmtMoneyIn(m.revenue || 0, m.currency);
   const owed = m.outstanding > 0
-    ? ` · <span style="color:var(--warning,#d97706);">${escapeHtml(fmtMoneyIn(m.outstanding, m.currency))} ${escapeHtml(t('org.outstanding') || 'outstanding')}</span>`
+    ? html` · <span style="color:var(--warning,#d97706);">${fmtMoneyIn(m.outstanding, m.currency)} ${t('org.outstanding') || 'outstanding'}</span>`
     : '';
-  return `<div style="font-size:12px;margin-top:1px;">${escapeHtml(rev)} ${escapeHtml(t('org.earned') || 'earned')}${owed}</div>`;
+  return html`<div style="font-size:12px;margin-top:1px;">${rev} ${t('org.earned') || 'earned'}${owed}</div>`;
 }
 
 /**
@@ -1148,18 +1149,16 @@ function orgTotalMoneyLine(m) {
   if (!m || typeof m !== 'object') return '';
   if (m.mixed) {
     const list = (m.currencies || []).join(', ');
-    return `<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">${escapeHtml(
-      (t('org.money_mixed') || 'Branches price in {list}, so there is no single chain total to show.').replace('{list}', list)
-    )}</div>`;
+    return html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">${(t('org.money_mixed') || 'Branches price in {list}, so there is no single chain total to show.').replace('{list}', list)}</div>`;
   }
   const owed = m.outstanding > 0
-    ? ` · <strong>${escapeHtml(fmtMoneyIn(m.outstanding, m.currency))}</strong> ${escapeHtml(t('org.outstanding') || 'outstanding')}`
+    ? html` · <strong>${fmtMoneyIn(m.outstanding, m.currency)}</strong> ${t('org.outstanding') || 'outstanding'}`
     : '';
   const partial = m.partial
-    ? ` <span style="color:var(--warning,#d97706);">${escapeHtml(t('org.money_partial') || '(some branches left out)')}</span>`
+    ? html` <span style="color:var(--warning,#d97706);">${t('org.money_partial') || '(some branches left out)'}</span>`
     : '';
-  return `<div style="font-size:12.5px;margin-top:4px;">
-    <strong>${escapeHtml(fmtMoneyIn(m.revenue || 0, m.currency))}</strong> ${escapeHtml(t('org.earned') || 'earned')}${owed}${partial}
+  return html`<div style="font-size:12.5px;margin-top:4px;">
+    <strong>${fmtMoneyIn(m.revenue || 0, m.currency)}</strong> ${t('org.earned') || 'earned'}${owed}${partial}
   </div>`;
 }
 
@@ -1167,7 +1166,7 @@ async function renderOrgOverview(c) {
   openFormModal({
     title: `🏢 ${t('org.overview') || 'Across the branches'}`,
     noSave: true,
-    bodyHtml: `<p id="orgOvLoading" style="font-size:13px;color:var(--text-muted);">${escapeHtml(t('org.loading') || 'Reading your branches…')}</p>
+    bodyHtml: html`<p id="orgOvLoading" style="font-size:13px;color:var(--text-muted);">${t('org.loading') || 'Reading your branches…'}</p>
       <div id="orgOvBody"></div>`,
     onMount: async (modal) => {
       // The day that decides what is late is the day of the person reading, not
@@ -1181,21 +1180,21 @@ async function renderOrgOverview(c) {
       const body = modal.querySelector('#orgOvBody');
       if (loading) loading.remove();
       if (!r.ok) {
-        body.innerHTML = `<p style="color:var(--danger);font-size:13px;">✗ ${escapeHtml(r.error || 'failed')}</p>`;
+        body.innerHTML = html`<p style="color:var(--danger);font-size:13px;">✗ ${r.error || 'failed'}</p>`;
         return;
       }
-      const n = (v) => escapeHtml(String(v ?? 0));
+      const n = (v) => String(v ?? 0);
       const rows = (r.branches || []).map((b) => {
-        const name = escapeHtml(b.shopId) + (b.isSelf ? ` <span style="color:var(--text-muted);">· ${escapeHtml(t('org.this_branch') || 'this branch')}</span>` : '');
+        const name = html`${b.shopId}${b.isSelf ? html` <span style="color:var(--text-muted);">· ${t('org.this_branch') || 'this branch'}</span>` : ''}`;
         if (b.error) {
-          return `<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
+          return html`<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
             <div style="font-family:monospace;font-size:12.5px;">${name}</div>
-            <div style="font-size:12px;color:var(--danger);">✗ ${escapeHtml(b.error)}</div></div>`;
+            <div style="font-size:12px;color:var(--danger);">✗ ${b.error}</div></div>`;
         }
         if (b.empty) {
-          return `<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
+          return html`<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
             <div style="font-family:monospace;font-size:12.5px;">${name}</div>
-            <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('org.never_synced') || 'has not synced anything yet')}</div></div>`;
+            <div style="font-size:12px;color:var(--text-muted);">${t('org.never_synced') || 'has not synced anything yet'}</div></div>`;
         }
         const su = b.summary || {};
         // localeTag() is what every other date in the app formats through, so a
@@ -1204,34 +1203,34 @@ async function renderOrgOverview(c) {
         const when = su.lastActivity
           ? new Date(su.lastActivity).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' })
           : '—';
-        return `<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
+        return html`<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
           <div style="font-family:monospace;font-size:12.5px;">${name}</div>
           <div style="font-size:12.5px;margin-top:2px;">
-            <strong>${n(su.inFlight)}</strong> ${escapeHtml(t('org.in_flight') || 'in flight')}
-            · <strong>${n(su.printing)}</strong> ${escapeHtml(t('org.printing') || 'printing')}
-            ${su.onHold ? ` · <strong>${n(su.onHold)}</strong> ${escapeHtml(t('org.on_hold') || 'on hold')}` : ''}
-            ${su.quotes ? ` · <strong>${n(su.quotes)}</strong> ${escapeHtml(t('org.quotes') || 'quotes')}` : ''}
+            <strong>${n(su.inFlight)}</strong> ${t('org.in_flight') || 'in flight'}
+            · <strong>${n(su.printing)}</strong> ${t('org.printing') || 'printing'}
+            ${su.onHold ? html` · <strong>${n(su.onHold)}</strong> ${t('org.on_hold') || 'on hold'}` : ''}
+            ${su.quotes ? html` · <strong>${n(su.quotes)}</strong> ${t('org.quotes') || 'quotes'}` : ''}
           </div>
           ${orgLateLine(su)}
           ${orgMoneyLine(su.money)}
-          <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t('org.last_activity') || 'last change')}: ${escapeHtml(when)}</div>
+          <div style="font-size:11.5px;color:var(--text-muted);">${t('org.last_activity') || 'last change'}: ${when}</div>
         </div>`;
-      }).join('');
+      });
 
       const tot = r.total || {};
       const unreachable = (tot.branches || 0) - (tot.reachable || 0);
-      body.innerHTML = `
+      body.innerHTML = html`
         <div style="padding:8px 10px;background:var(--bg-soft,rgba(127,127,127,.08));border-radius:6px;margin-bottom:8px;font-size:13px;">
-          <strong>${n(tot.inFlight)}</strong> ${escapeHtml(t('org.in_flight') || 'in flight')}
-          · <strong>${n(tot.printing)}</strong> ${escapeHtml(t('org.printing') || 'printing')}
-          ${escapeHtml(((tot.reachable === 1 ? t('org.across_one') : t('org.across_many'))
-              || (tot.reachable === 1 ? 'across one branch' : 'across {n} branches')).replace('{n}', String(tot.reachable || 0)))}
-          ${tot.overdue > 0 ? `<div style="font-size:12.5px;margin-top:2px;"><strong style="color:var(--danger);">${n(tot.overdue)}</strong> ${escapeHtml(t('org.overdue') || 'late')}${tot.dueToday > 0 ? ` · <strong>${n(tot.dueToday)}</strong> ${escapeHtml(t('org.due_today') || 'due today')}` : ''}</div>` : ''}
+          <strong>${n(tot.inFlight)}</strong> ${t('org.in_flight') || 'in flight'}
+          · <strong>${n(tot.printing)}</strong> ${t('org.printing') || 'printing'}
+          ${((tot.reachable === 1 ? t('org.across_one') : t('org.across_many'))
+              || (tot.reachable === 1 ? 'across one branch' : 'across {n} branches')).replace('{n}', String(tot.reachable || 0))}
+          ${tot.overdue > 0 ? html`<div style="font-size:12.5px;margin-top:2px;"><strong style="color:var(--danger);">${n(tot.overdue)}</strong> ${t('org.overdue') || 'late'}${tot.dueToday > 0 ? html` · <strong>${n(tot.dueToday)}</strong> ${t('org.due_today') || 'due today'}` : ''}</div>` : ''}
           ${orgTotalMoneyLine(tot.money)}
         </div>
         ${rows}
-        ${unreachable > 0 ? `<p style="font-size:11.5px;color:var(--warning,#d97706);margin-top:8px;">${escapeHtml((t('org.n_unreadable') || '{n} branch(es) could not be read — the totals above leave them out.').replace('{n}', String(unreachable)))}</p>` : ''}
-        <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('org.from_last_sync') || 'These figures come from each branch’s last sync, not from its screen right now.')}</p>`;
+        ${unreachable > 0 ? html`<p style="font-size:11.5px;color:var(--warning,#d97706);margin-top:8px;">${(t('org.n_unreadable') || '{n} branch(es) could not be read — the totals above leave them out.').replace('{n}', String(unreachable))}</p>` : ''}
+        <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('org.from_last_sync') || 'These figures come from each branch’s last sync, not from its screen right now.'}</p>`;
     },
   });
 }
@@ -1242,9 +1241,9 @@ function showOrgJoinCodeModal(code, expiresInSeconds) {
   openFormModal({
     title: t('org.code_title') || 'Add a branch',
     saveLabel: t('common.done') || 'Done',
-    bodyHtml: `
-      <p style="font-size:13px;">${escapeHtml((t('org.code_hint') || 'On the other branch’s computer, open Khayt Cloud → Organisation → “Join with a code” and enter this. It works once, and expires in {h} hours.').replace('{h}', String(hours)))}</p>
-      <input type="text" readonly value="${escapeHtml(code)}" style="font-family:monospace;font-size:15px;letter-spacing:1px;" onclick="this.select()">`,
+    bodyHtml: html`
+      <p style="font-size:13px;">${(t('org.code_hint') || 'On the other branch’s computer, open Khayt Cloud → Organisation → “Join with a code” and enter this. It works once, and expires in {h} hours.').replace('{h}', String(hours))}</p>
+      <input type="text" readonly value="${code}" style="font-family:monospace;font-size:15px;letter-spacing:1px;" onclick="this.select()">`,
     onSave: () => {},
   });
 }
@@ -1255,14 +1254,14 @@ function createOrganisation(c) {
   openFormModal({
     title: t('org.create') || 'Create an organisation',
     saveLabel: t('org.create_do') || 'Create',
-    bodyHtml: `
-      <label>${escapeHtml(t('org.new_pass') || 'Organisation passphrase')}</label>
-      <input type="password" id="orgPass" placeholder="${escapeHtml(t('org.new_pass_ph') || 'opens every branch — never uploaded')}">
-      <label style="margin-top:8px;">${escapeHtml(t('org.new_pass_confirm') || 'Confirm')}</label>
+    bodyHtml: html`
+      <label>${t('org.new_pass') || 'Organisation passphrase'}</label>
+      <input type="password" id="orgPass" placeholder="${t('org.new_pass_ph') || 'opens every branch — never uploaded'}">
+      <label style="margin-top:8px;">${t('org.new_pass_confirm') || 'Confirm'}</label>
       <input type="password" id="orgPass2">
-      <label style="margin-top:8px;">${escapeHtml(t('org.this_pass') || 'This branch’s sync passphrase')}</label>
-      <input type="password" id="orgShopPass" placeholder="${escapeHtml(t('org.this_pass_ph') || 'so this branch can be added to the organisation')}">
-      <p style="font-size:11.5px;color:var(--text-muted);margin:8px 0 0;">${escapeHtml(t('org.create_note') || 'This branch keeps its own passphrase and recovery key. The organisation passphrase is a second way in, not a replacement.')}</p>
+      <label style="margin-top:8px;">${t('org.this_pass') || 'This branch’s sync passphrase'}</label>
+      <input type="password" id="orgShopPass" placeholder="${t('org.this_pass_ph') || 'so this branch can be added to the organisation'}">
+      <p style="font-size:11.5px;color:var(--text-muted);margin:8px 0 0;">${t('org.create_note') || 'This branch keeps its own passphrase and recovery key. The organisation passphrase is a second way in, not a replacement.'}</p>
       <p id="orgErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
     onSave: async (modal) => {
       const pass = modal.querySelector('#orgPass').value;
@@ -1305,13 +1304,13 @@ function joinOrganisation(c) {
   openFormModal({
     title: t('org.join') || 'Join with a code',
     saveLabel: t('org.join_do') || 'Join',
-    bodyHtml: `
-      <label>${escapeHtml(t('org.code') || 'Join code')}</label>
+    bodyHtml: html`
+      <label>${t('org.code') || 'Join code'}</label>
       <input type="text" id="orgJoinCode" autocomplete="off" style="font-family:monospace;text-transform:uppercase;letter-spacing:1px;">
-      <label style="margin-top:8px;">${escapeHtml(t('org.org_pass') || 'Organisation passphrase')}</label>
+      <label style="margin-top:8px;">${t('org.org_pass') || 'Organisation passphrase'}</label>
       <input type="password" id="orgJoinPass">
-      <label style="margin-top:8px;">${escapeHtml(t('org.this_pass') || 'This branch’s sync passphrase')}</label>
-      <input type="password" id="orgJoinShopPass" placeholder="${escapeHtml(t('org.this_pass_ph') || 'so this branch can be added to the organisation')}">
+      <label style="margin-top:8px;">${t('org.this_pass') || 'This branch’s sync passphrase'}</label>
+      <input type="password" id="orgJoinShopPass" placeholder="${t('org.this_pass_ph') || 'so this branch can be added to the organisation'}">
       <p id="orgJoinErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
     onSave: async (modal) => {
       const code = modal.querySelector('#orgJoinCode').value.trim().toUpperCase();
@@ -1345,9 +1344,9 @@ function showOrgRecoveryKeyModal(recoveryKey) {
   openFormModal({
     title: t('org.recovery_title') || 'Save the organisation recovery key',
     saveLabel: t('cloud.recovery_saved') || 'I saved it',
-    bodyHtml: `
-      <p style="font-size:13px;">${escapeHtml(t('org.recovery_hint') || 'This opens the organisation if the organisation passphrase is forgotten. There is one for the whole organisation, and it is shown ONCE. Each branch also keeps its own recovery key, which still works.')}</p>
-      <input type="text" readonly value="${escapeHtml(recoveryKey)}" style="font-family:monospace;font-size:13px;" onclick="this.select()">`,
+    bodyHtml: html`
+      <p style="font-size:13px;">${t('org.recovery_hint') || 'This opens the organisation if the organisation passphrase is forgotten. There is one for the whole organisation, and it is shown ONCE. Each branch also keeps its own recovery key, which still works.'}</p>
+      <input type="text" readonly value="${recoveryKey}" style="font-family:monospace;font-size:13px;" onclick="this.select()">`,
     onSave: () => {},
   });
 }
@@ -1455,22 +1454,24 @@ async function openStorefrontModal() {
    * SC.publishable without the flag, which leaves hidden products out. */
   const pubProducts = SC.publishable(products, settings, sfLang, { includeHidden: true });
   const listedCount = () => SC.publishable(products, settings, sfLang).length;
-  const priceRows = pubProducts.map((p) => {
+  const priceRowList = pubProducts.map((p) => {
     const nm = (p.nameEn || (typeof localName === 'function' ? localName(p) : '') || '').trim();
-    return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
-      <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${escapeHtml(t('store.on_store_hint'))}">
-        <input class="sfShow" data-pid="${escapeHtml(p.id)}" aria-label="${escapeHtml(nm || p.id)} — ${escapeHtml(t('store.on_store'))}" type="checkbox" style="width:auto;margin:0;" ${p.storefrontHidden ? '' : 'checked'}>${escapeHtml(t('store.on_store'))}
+    return html`<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+      <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${t('store.on_store_hint')}">
+        <input class="sfShow" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.on_store')}" type="checkbox" style="width:auto;margin:0;" ${p.storefrontHidden ? '' : 'checked'}>${t('store.on_store')}
       </label>
-      <span style="flex:1;min-width:90px;font-size:12.5px;">${escapeHtml(nm)}</span>
-      <input class="sfPrice" data-pid="${escapeHtml(p.id)}" aria-label="${escapeHtml(nm || p.id)} — ${escapeHtml(cur)}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${escapeHtml(p.price != null ? String(p.price) : (p.basePrice != null ? String(p.basePrice) : '0'))}" value="${escapeHtml(sf.prices[p.id] != null ? String(sf.prices[p.id]) : '')}" style="width:72px;font-size:12.5px;text-align:end;" title="${escapeHtml(cur)}">
-      <input class="sfCat" data-pid="${escapeHtml(p.id)}" aria-label="${escapeHtml(nm || p.id)} — ${escapeHtml(t('store.category_ph') || 'category')}" type="text" maxlength="60" placeholder="${escapeHtml((typeof productCategoryOf === 'function' ? productCategoryOf(p) : (p.category || '')) || t('store.category_ph') || 'category')}" value="${escapeHtml(sf.categories[p.id] || '')}" list="sfCatList" style="width:96px;font-size:12px;">
-      <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${escapeHtml(t('store.sold_out') || 'Sold out')}">
-        <input class="sfSold" data-pid="${escapeHtml(p.id)}" aria-label="${escapeHtml(nm || p.id)} — ${escapeHtml(t('store.sold_out') || 'Sold out')}" type="checkbox" style="width:auto;margin:0;" ${sf.soldOut[p.id] ? 'checked' : ''}>${escapeHtml(t('store.sold_out') || 'Sold out')}
+      <span style="flex:1;min-width:90px;font-size:12.5px;">${nm}</span>
+      <input class="sfPrice" data-pid="${p.id}" aria-label="${nm || p.id} — ${cur}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${p.price != null ? String(p.price) : (p.basePrice != null ? String(p.basePrice) : '0')}" value="${sf.prices[p.id] != null ? String(sf.prices[p.id]) : ''}" style="width:72px;font-size:12.5px;text-align:end;" title="${cur}">
+      <input class="sfCat" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.category_ph') || 'category'}" type="text" maxlength="60" placeholder="${(typeof productCategoryOf === 'function' ? productCategoryOf(p) : (p.category || '')) || t('store.category_ph') || 'category'}" value="${sf.categories[p.id] || ''}" list="sfCatList" style="width:96px;font-size:12px;">
+      <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${t('store.sold_out') || 'Sold out'}">
+        <input class="sfSold" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.sold_out') || 'Sold out'}" type="checkbox" style="width:auto;margin:0;" ${sf.soldOut[p.id] ? 'checked' : ''}>${t('store.sold_out') || 'Sold out'}
       </label>
-      <input class="sfStock" data-pid="${escapeHtml(p.id)}" aria-label="${escapeHtml(nm || p.id)} — ${escapeHtml(t('store.stock_qty'))}" type="number" min="0" step="1" inputmode="numeric" placeholder="${escapeHtml(t('store.stock_qty'))}" value="${escapeHtml(sf.stockQty[p.id] != null ? String(sf.stockQty[p.id]) : '')}" title="${escapeHtml(t('store.stock_hint'))}" style="width:64px;font-size:12.5px;text-align:end;">
-      <input class="sfOpts" data-pid="${escapeHtml(p.id)}" type="text" maxlength="240" placeholder="${escapeHtml(t('store.options_ph') || 'Options — Color: Black, White; Size: S, M')}" value="${escapeHtml(sf.options[p.id] || '')}" title="${escapeHtml(t('store.options_hint') || 'Optional product choices. Format: Group: value, value; Group: value')}" style="flex-basis:100%;font-size:12px;">
+      <input class="sfStock" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.stock_qty')}" type="number" min="0" step="1" inputmode="numeric" placeholder="${t('store.stock_qty')}" value="${sf.stockQty[p.id] != null ? String(sf.stockQty[p.id]) : ''}" title="${t('store.stock_hint')}" style="width:64px;font-size:12.5px;text-align:end;">
+      <input class="sfOpts" data-pid="${p.id}" type="text" maxlength="240" placeholder="${t('store.options_ph') || 'Options — Color: Black, White; Size: S, M'}" value="${sf.options[p.id] || ''}" title="${t('store.options_hint') || 'Optional product choices. Format: Group: value, value; Group: value'}" style="flex-basis:100%;font-size:12px;">
     </div>`;
-  }).join('') || `<p style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('store.no_products') || 'Add products to your catalog first')}</p>`;
+  });
+  // An array is truthy even when empty: ask its length (the empty catalogue says so).
+  const priceRows = priceRowList.length ? priceRowList : html`<p style="font-size:12px;color:var(--text-muted);">${t('store.no_products') || 'Add products to your catalog first'}</p>`;
   /* Offer the categories the CATALOGUE already uses, not only the ones typed
    * into this dialog before — otherwise the box that is meant to stop drift is
    * the one place that cannot see it. */
@@ -1481,65 +1482,65 @@ async function openStorefrontModal() {
   openFormModal({
     title: `🏬 ${t('store.title') || 'Storefront'}`,
     noSave: true,
-    bodyHtml: `
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 12px;">${escapeHtml(t('store.intro') || 'Publish your product catalog as a public page customers can browse. Their selections arrive in Order requests as draft quotes.')}</p>
-      <label>${escapeHtml(t('store.note_label') || 'Shop note (optional)')}</label>
-      <input id="storeNote" type="text" maxlength="200" placeholder="${escapeHtml(t('store.note_ph') || 'e.g. Lead time ~3 days · Riyadh pickup')}" value="${escapeHtml(sf.note || '')}">
-      <label style="margin-top:14px;">${escapeHtml(t('store.prices_label') || 'Prices (leave blank to hide)')}</label>
+    bodyHtml: html`
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 12px;">${t('store.intro') || 'Publish your product catalog as a public page customers can browse. Their selections arrive in Order requests as draft quotes.'}</p>
+      <label>${t('store.note_label') || 'Shop note (optional)'}</label>
+      <input id="storeNote" type="text" maxlength="200" placeholder="${t('store.note_ph') || 'e.g. Lead time ~3 days · Riyadh pickup'}" value="${sf.note || ''}">
+      <label style="margin-top:14px;">${t('store.prices_label') || 'Prices (leave blank to hide)'}</label>
       <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:8px;padding:8px;">${priceRows}</div>
-      <datalist id="sfCatList">${catList.map((c) => `<option value="${escapeHtml(c)}">`).join('')}</datalist>
+      <datalist id="sfCatList">${catList.map((c) => html`<option value="${c}">`)}</datalist>
       <div class="inline-pair" style="margin-top:12px;">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('store.lead_time') || 'Lead time (optional)')}</label>
-          <input id="storeLead" type="text" maxlength="80" placeholder="${escapeHtml(t('store.lead_ph') || 'e.g. 3–5 days')}" value="${escapeHtml(sf.leadTime || '')}">
+          <label style="margin-top:0;">${t('store.lead_time') || 'Lead time (optional)'}</label>
+          <input id="storeLead" type="text" maxlength="80" placeholder="${t('store.lead_ph') || 'e.g. 3–5 days'}" value="${sf.leadTime || ''}">
         </div>
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('store.min_order') || 'Minimum order')}</label>
-          <input id="storeMinOrder" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" value="${escapeHtml(sf.minOrder ? String(sf.minOrder) : '')}">
+          <label style="margin-top:0;">${t('store.min_order') || 'Minimum order'}</label>
+          <input id="storeMinOrder" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" value="${sf.minOrder ? String(sf.minOrder) : ''}">
         </div>
       </div>
       <div class="inline-pair" style="margin-top:12px;">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('store.deposit_pct') || 'Deposit %')}</label>
-          <input id="storeDeposit" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0" value="${escapeHtml(sf.depositPct ? String(sf.depositPct) : '')}">
+          <label style="margin-top:0;">${t('store.deposit_pct') || 'Deposit %'}</label>
+          <input id="storeDeposit" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0" value="${sf.depositPct ? String(sf.depositPct) : ''}">
         </div>
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('store.pay_url') || 'Payment link')}</label>
-          <input id="storePayUrl" type="url" placeholder="https://pay…/{amount}" value="${escapeHtml(sf.payUrl || '')}">
+          <label style="margin-top:0;">${t('store.pay_url') || 'Payment link'}</label>
+          <input id="storePayUrl" type="url" placeholder="https://pay…/{amount}" value="${sf.payUrl || ''}">
         </div>
       </div>
-      <p style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('store.pay_url_hint') || 'Paste a payment link from any provider; use {amount} or {total} where the figure goes. The customer pays there before sending the order.')}</p>
+      <p style="font-size:11px;color:var(--text-muted);margin-top:4px;">${t('store.pay_url_hint') || 'Paste a payment link from any provider; use {amount} or {total} where the figure goes. The customer pays there before sending the order.'}</p>
       <div class="inline-pair" style="margin-top:12px;">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('store.tax_rate') || 'Tax / VAT %')}</label>
-          <input id="storeTax" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0" value="${escapeHtml(sf.taxRate ? String(sf.taxRate) : '')}">
+          <label style="margin-top:0;">${t('store.tax_rate') || 'Tax / VAT %'}</label>
+          <input id="storeTax" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0" value="${sf.taxRate ? String(sf.taxRate) : ''}">
         </div>
         <div></div>
       </div>
-      <label style="margin-top:14px;">${escapeHtml(t('store.shipping_label') || 'Shipping methods')}</label>
+      <label style="margin-top:14px;">${t('store.shipping_label') || 'Shipping methods'}</label>
       <div id="sfShipping"></div>
-      <button id="sfAddShip" class="btn ghost small" type="button" style="margin-top:6px;">+ ${escapeHtml(t('store.add_shipping') || 'Add method')}</button>
-      <label style="margin-top:14px;">${escapeHtml(t('store.promos_label') || 'Promo codes')}</label>
+      <button id="sfAddShip" class="btn ghost small" type="button" style="margin-top:6px;">+ ${t('store.add_shipping') || 'Add method'}</button>
+      <label style="margin-top:14px;">${t('store.promos_label') || 'Promo codes'}</label>
       <div id="sfPromos"></div>
-      <button id="sfAddPromo" class="btn ghost small" type="button" style="margin-top:6px;">+ ${escapeHtml(t('store.add_promo') || 'Add code')}</button>
+      <button id="sfAddPromo" class="btn ghost small" type="button" style="margin-top:6px;">+ ${t('store.add_promo') || 'Add code'}</button>
       <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;">
-        <input type="checkbox" id="storePhotos" checked style="width:auto;"> ${escapeHtml(t('store.include_photos') || 'Include product photos')}
+        <input type="checkbox" id="storePhotos" checked style="width:auto;"> ${t('store.include_photos') || 'Include product photos'}
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
-        <button id="storePublish" class="btn primary small" type="button">${escapeHtml(t('store.publish') || 'Publish')} (${listedCount()})</button>
-        <button id="storeCopy" class="btn ghost small" type="button">${escapeHtml(t('store.copy_link') || 'Copy link')}</button>
-        <button id="storeUnpublish" class="btn danger small" type="button">${escapeHtml(t('store.unpublish') || 'Unpublish')}</button>
+        <button id="storePublish" class="btn primary small" type="button">${t('store.publish') || 'Publish'} (${listedCount()})</button>
+        <button id="storeCopy" class="btn ghost small" type="button">${t('store.copy_link') || 'Copy link'}</button>
+        <button id="storeUnpublish" class="btn danger small" type="button">${t('store.unpublish') || 'Unpublish'}</button>
       </div>
-      <div style="margin-top:10px;font-size:11.5px;color:var(--text-muted);word-break:break-all;">${escapeHtml(link)}</div>
+      <div style="margin-top:10px;font-size:11.5px;color:var(--text-muted);word-break:break-all;">${link}</div>
       <span id="storeResult" style="font-size:12px;display:block;margin-top:8px;"></span>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:14px 0;">
-      <label style="margin-top:0;">${escapeHtml(t('store.insights') || 'Storefront insights')}</label>
-      <div id="storeInsights" style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('common.loading') || '…')}</div>
+      <label style="margin-top:0;">${t('store.insights') || 'Storefront insights'}</label>
+      <div id="storeInsights" style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">${t('common.loading') || '…'}</div>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:14px 0;">
-      <label style="margin-top:0;">${escapeHtml(t('store.reviews') || 'Customer reviews')} <span id="storeRating" style="color:var(--accent);font-weight:600;"></span></label>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 6px;">${escapeHtml(t('store.reviews_hint') || 'Share this link after an order to collect a rating; the average shows on your storefront.')}</p>
-      <button id="storeReviewCopy" class="btn ghost small" type="button">${escapeHtml(t('store.review_link') || 'Copy review link')}</button>
-      <div style="margin-top:6px;font-size:11.5px;color:var(--text-muted);word-break:break-all;">${escapeHtml(reviewLink)}</div>
+      <label style="margin-top:0;">${t('store.reviews') || 'Customer reviews'} <span id="storeRating" style="color:var(--accent);font-weight:600;"></span></label>
+      <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 6px;">${t('store.reviews_hint') || 'Share this link after an order to collect a rating; the average shows on your storefront.'}</p>
+      <button id="storeReviewCopy" class="btn ghost small" type="button">${t('store.review_link') || 'Copy review link'}</button>
+      <div style="margin-top:6px;font-size:11.5px;color:var(--text-muted);word-break:break-all;">${reviewLink}</div>
       <div id="storeReviewList" style="margin-top:10px;font-size:12px;"></div>`,
     onMount(modal) {
       /* Remember that a human TOUCHED a stock box, not merely that the number
@@ -1569,13 +1570,13 @@ async function openStorefrontModal() {
         const row = document.createElement('div');
         row.className = 'sfPromoRow';
         row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;';
-        row.innerHTML = `
-          <input class="pCode" type="text" maxlength="32" placeholder="${escapeHtml(t('store.promo_code') || 'CODE')}" value="${escapeHtml(p.code || '')}" style="flex:1;min-width:90px;font-size:12px;text-transform:uppercase;">
-          <select class="pType" style="font-size:12px;width:auto;"><option value="pct"${p.type !== 'fixed' ? ' selected' : ''}>%</option><option value="fixed"${p.type === 'fixed' ? ' selected' : ''}>${escapeHtml(cur)}</option></select>
-          <input class="pValue" type="number" min="0" step="0.01" placeholder="0" value="${escapeHtml(p.value != null ? String(p.value) : '')}" style="width:62px;font-size:12px;">
-          <input class="pExpires" type="date" value="${escapeHtml(p.expires || '')}" title="${escapeHtml(t('store.promo_expires') || 'Expires (optional)')}" style="width:130px;font-size:12px;">
-          <input class="pMax" type="number" min="0" step="1" placeholder="∞" value="${escapeHtml(p.maxUses ? String(p.maxUses) : '')}" title="${escapeHtml(t('store.promo_max') || 'Max uses (blank = unlimited)')}" style="width:54px;font-size:12px;">
-          <button type="button" class="btn danger small pDel" style="font-size:11px;" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">✕</button>`;
+        row.innerHTML = html`
+          <input class="pCode" type="text" maxlength="32" placeholder="${t('store.promo_code') || 'CODE'}" value="${p.code || ''}" style="flex:1;min-width:90px;font-size:12px;text-transform:uppercase;">
+          <select class="pType" style="font-size:12px;width:auto;"><option value="pct"${p.type !== 'fixed' ? ' selected' : ''}>%</option><option value="fixed"${p.type === 'fixed' ? ' selected' : ''}>${cur}</option></select>
+          <input class="pValue" type="number" min="0" step="0.01" placeholder="0" value="${p.value != null ? String(p.value) : ''}" style="width:62px;font-size:12px;">
+          <input class="pExpires" type="date" value="${p.expires || ''}" title="${t('store.promo_expires') || 'Expires (optional)'}" style="width:130px;font-size:12px;">
+          <input class="pMax" type="number" min="0" step="1" placeholder="∞" value="${p.maxUses ? String(p.maxUses) : ''}" title="${t('store.promo_max') || 'Max uses (blank = unlimited)'}" style="width:54px;font-size:12px;">
+          <button type="button" class="btn danger small pDel" style="font-size:11px;" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
         row.querySelector('.pDel').addEventListener('click', () => row.remove());
         return row;
       };
@@ -1595,10 +1596,10 @@ async function openStorefrontModal() {
         const row = document.createElement('div');
         row.className = 'sfShipRow';
         row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;';
-        row.innerHTML = `
-          <input class="shLabel" type="text" maxlength="60" placeholder="${escapeHtml(t('store.ship_label_ph') || 'e.g. Courier, Pickup')}" value="${escapeHtml(m.label || '')}" style="flex:1;font-size:12.5px;">
-          <input class="shPrice" type="number" min="0" step="0.01" placeholder="0" value="${escapeHtml(m.price != null && m.price !== '' ? String(m.price) : '')}" style="width:80px;font-size:12.5px;text-align:end;" title="${escapeHtml(cur)}">
-          <button type="button" class="btn danger small shDel" style="font-size:11px;" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">✕</button>`;
+        row.innerHTML = html`
+          <input class="shLabel" type="text" maxlength="60" placeholder="${t('store.ship_label_ph') || 'e.g. Courier, Pickup'}" value="${m.label || ''}" style="flex:1;font-size:12.5px;">
+          <input class="shPrice" type="number" min="0" step="0.01" placeholder="0" value="${m.price != null && m.price !== '' ? String(m.price) : ''}" style="width:80px;font-size:12.5px;text-align:end;" title="${cur}">
+          <button type="button" class="btn danger small shDel" style="font-size:11px;" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
         row.querySelector('.shDel').addEventListener('click', () => row.remove());
         return row;
       };
@@ -1717,17 +1718,17 @@ async function openStorefrontModal() {
         // `lib/storefront-insights.js reviewRows` — the Mac lists the same rows.
         const list = SI.reviewRows(r.reviews);
         if (!list.length) { revEl.textContent = t('store.reviews_none') || 'No reviews yet.'; return; }
-        revEl.innerHTML = list.map((rv) => `
+        revEl.innerHTML = html`${list.map((rv) => html`
           <div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border-soft);">
             <span style="color:var(--accent);white-space:nowrap;">${'★'.repeat(rv.stars)}</span>
             <div style="flex:1;min-width:0;">
-              <div style="word-break:break-word;">${escapeHtml(rv.comment)}</div>
-              <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(rv.name || t('store.review_anon') || 'Anonymous')}
-                · ${escapeHtml(rv.day)}
-                · ${rv.verified ? escapeHtml(t('store.review_verified') || 'verified customer') : escapeHtml(t('store.review_unverified') || 'unverified')}</div>
+              <div style="word-break:break-word;">${rv.comment}</div>
+              <div style="font-size:11px;color:var(--text-muted);">${rv.name || t('store.review_anon') || 'Anonymous'}
+                · ${rv.day}
+                · ${rv.verified ? t('store.review_verified') || 'verified customer' : t('store.review_unverified') || 'unverified'}</div>
             </div>
-            <button class="btn ghost small rev-del" data-rid="${escapeHtml(String(rv.id))}" type="button">${escapeHtml(t('common.delete') || 'Delete')}</button>
-          </div>`).join('');
+            <button class="btn ghost small rev-del" data-rid="${String(rv.id)}" type="button">${t('common.delete') || 'Delete'}</button>
+          </div>`)}`;
         revEl.querySelectorAll('.rev-del').forEach((btn) => {
           btn.addEventListener('click', async () => {
             if (!(await confirmModal(t('store.review_delete_q') || 'Remove this review from your storefront? This cannot be undone.', { danger: true }))) return;
@@ -1746,12 +1747,12 @@ async function openStorefrontModal() {
         const s = SI.insights(r && r.ok && r.stats);
         if (s.empty) { insEl.textContent = t('store.insights_empty') || 'No storefront activity yet.'; return; }
         const conv = s.conversionPct;
-        const stat = (n, lbl) => `<span style="display:inline-block;margin-inline-end:14px;"><b style="color:var(--text);font-size:15px;">${n}</b> ${escapeHtml(lbl)}</span>`;
+        const stat = (n, lbl) => html`<span style="display:inline-block;margin-inline-end:14px;"><b style="color:var(--text);font-size:15px;">${n}</b> ${lbl}</span>`;
         const funnel = stat(s.views, t('store.ins_views') || 'views') + stat(s.carts, t('store.ins_carts') || 'carts')
           + stat(s.orders, t('store.ins_orders') || 'orders') + stat(conv + '%', t('store.ins_conv') || 'conversion');
         const top = s.top
-          .map((it) => `<div style="display:flex;justify-content:space-between;padding:2px 0;"><span>${escapeHtml(it.name || it.id)}</span><span class="muted">${it.orders || 0} ${escapeHtml(t('store.ins_orders') || 'orders')} · ${it.carts || 0} ${escapeHtml(t('store.ins_carts') || 'carts')}</span></div>`).join('');
-        insEl.innerHTML = `<div style="margin-bottom:6px;">${funnel}</div>` + (top ? `<div style="margin-top:6px;border-top:1px solid var(--border-soft);padding-top:6px;">${top}</div>` : '');
+          .map((it) => html`<div style="display:flex;justify-content:space-between;padding:2px 0;"><span>${it.name || it.id}</span><span class="muted">${it.orders || 0} ${t('store.ins_orders') || 'orders'} · ${it.carts || 0} ${t('store.ins_carts') || 'carts'}</span></div>`);
+        insEl.innerHTML = html`${html`<div style="margin-bottom:6px;">${funnel}</div>`}${top ? html`<div style="margin-top:6px;border-top:1px solid var(--border-soft);padding-top:6px;">${top}</div>` : ''}`;
       }).catch(() => { if (insEl) insEl.textContent = t('store.insights_empty') || 'No storefront activity yet.'; });
       // The Publish button counts what will go up, as the boxes are ticked.
       const pubBtn = modal.querySelector('#storePublish');
@@ -1847,11 +1848,11 @@ function openCloudSignInAgain(c) {
     title: t('cloud.signin_again'),
     saveLabel: t('cloud.signin_again'),
     sizeLg: false,
-    bodyHtml: `
-      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.signin_body'))}</p>
-      <label>${escapeHtml(t('cloud.email') || 'Email')}</label>
-      <input type="email" value="${escapeHtml(c.email || '')}" disabled>
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.password') || 'Account password')}</label>
+    bodyHtml: html`
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${t('cloud.signin_body')}</p>
+      <label>${t('cloud.email') || 'Email'}</label>
+      <input type="email" value="${c.email || ''}" disabled>
+      <label style="margin-top:8px;">${t('cloud.password') || 'Account password'}</label>
       <input type="password" id="signInAgainPass" autocomplete="current-password">
       <p id="signInAgainError" role="alert" style="color:var(--danger);font-size:12.5px;margin:10px 0 0;" hidden></p>`,
     async onSave(modal) {
@@ -1896,16 +1897,16 @@ function openCloudRecovery(c) {
     title: t('cloud.recover_title'),
     saveLabel: t('cloud.recover_save'),
     sizeLg: false,
-    bodyHtml: `
-      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.recover_body'))}</p>
-      <label>${escapeHtml(t('cloud.recover_key'))}</label>
-      <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(t('cloud.recover_key_ph'))}" dir="ltr">
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_new'))}</label>
+    bodyHtml: html`
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${t('cloud.recover_body')}</p>
+      <label>${t('cloud.recover_key')}</label>
+      <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="${t('cloud.recover_key_ph')}" dir="ltr">
+      <label style="margin-top:8px;">${t('cloud.recover_new')}</label>
       <input type="password" id="recoverPass" autocomplete="new-password">
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_again'))}</label>
+      <label style="margin-top:8px;">${t('cloud.recover_again')}</label>
       <input type="password" id="recoverPass2" autocomplete="new-password">
       <p id="recoverError" role="alert" style="color:var(--danger);background:color-mix(in srgb, var(--danger) 10%, transparent);border-radius:6px;padding:8px 10px;font-size:12.5px;margin:10px 0 0;" hidden></p>
-      <p class="muted" style="font-size:11.5px;margin:12px 0 0;">${escapeHtml(t('cloud.recover_keeps'))}</p>`,
+      <p class="muted" style="font-size:11.5px;margin:12px 0 0;">${t('cloud.recover_keeps')}</p>`,
     async onSave(modal) {
       const say = (key) => { const p = modal.querySelector('#recoverError'); p.textContent = t(key); p.hidden = false; return false; };
       // Spaces, dashes and line breaks as it was written down do not matter.
@@ -1935,9 +1936,9 @@ function showRecoveryKeyModal(recoveryKey, onDone) {
   openFormModal({
     title: t('cloud.recovery_title') || 'Save your recovery key',
     saveLabel: t('cloud.recovery_saved') || 'I saved it',
-    bodyHtml: `
-      <p style="font-size:13px;">${escapeHtml(t('cloud.recovery_hint') || 'This recovers your cloud data if you forget your passphrase. Shown ONCE — store it safely; it cannot be recovered for you.')}</p>
-      <input type="text" readonly value="${escapeHtml(recoveryKey)}" style="font-family:monospace;font-size:13px;" onclick="this.select()">`,
+    bodyHtml: html`
+      <p style="font-size:13px;">${t('cloud.recovery_hint') || 'This recovers your cloud data if you forget your passphrase. Shown ONCE — store it safely; it cannot be recovered for you.'}</p>
+      <input type="text" readonly value="${recoveryKey}" style="font-family:monospace;font-size:13px;" onclick="this.select()">`,
     onSave: () => { if (typeof onDone === 'function') setTimeout(onDone, 0); },
   });
 }
@@ -1947,13 +1948,13 @@ function showResetPasswordModal(url, email) {
   openFormModal({
     title: t('cloud.reset_title') || 'Reset password',
     saveLabel: t('cloud.reset_do') || 'Reset password',
-    bodyHtml: `
-      <p style="font-size:13px;">${escapeHtml(t('cloud.reset_sent') || 'If that email has an account, we sent a reset code to')} <strong>${escapeHtml(email)}</strong>. ${escapeHtml(t('cloud.reset_enter') || 'Enter it below with your new account password.')}</p>
-      <label>${escapeHtml(t('cloud.reset_code') || 'Reset code')}</label>
+    bodyHtml: html`
+      <p style="font-size:13px;">${t('cloud.reset_sent') || 'If that email has an account, we sent a reset code to'} <strong>${email}</strong>. ${t('cloud.reset_enter') || 'Enter it below with your new account password.'}</p>
+      <label>${t('cloud.reset_code') || 'Reset code'}</label>
       <input type="text" id="rpCode" autocomplete="one-time-code" style="font-family:monospace;text-transform:uppercase;">
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.reset_newpw') || 'New account password')}</label>
-      <input type="password" id="rpPass" placeholder="${escapeHtml(t('cloud.password_ph') || 'signs you in on any device (8+ chars)')}">
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('cloud.reset_note') || 'This changes your account password only — your data stays encrypted; you’ll still unlock with your sync passphrase.')}</p>
+      <label style="margin-top:8px;">${t('cloud.reset_newpw') || 'New account password'}</label>
+      <input type="password" id="rpPass" placeholder="${t('cloud.password_ph') || 'signs you in on any device (8+ chars)'}">
+      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.reset_note') || 'This changes your account password only — your data stays encrypted; you’ll still unlock with your sync passphrase.'}</p>
       <p id="rpErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
     onSave: async (modal) => {
       const code = modal.querySelector('#rpCode').value.trim().toUpperCase();
@@ -1999,18 +2000,18 @@ function showVerifyEmailModal(url, email, sender) {
   // take, name the address it comes from when the server tells us, and offer a
   // resend without making them close the dialog and start again.
   const fromLine = sender
-    ? `<p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('cloud.verify_from', { sender }) || `It is sent from ${sender}.`)}</p>`
+    ? html`<p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${t('cloud.verify_from', { sender }) || `It is sent from ${sender}.`}</p>`
     : '';
   openFormModal({
     title: t('cloud.verify_title') || 'Verify your email',
     saveLabel: t('cloud.verify_do') || 'Verify',
-    bodyHtml: `
-      <p style="font-size:13px;">${escapeHtml(t('cloud.verify_sent') || 'We emailed a verification code to')} <strong>${escapeHtml(email)}</strong>.</p>
-      <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('cloud.verify_spam') || 'It can take a minute. If it does not arrive, check your spam or junk folder.')}</p>
+    bodyHtml: html`
+      <p style="font-size:13px;">${t('cloud.verify_sent') || 'We emailed a verification code to'} <strong>${email}</strong>.</p>
+      <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${t('cloud.verify_spam') || 'It can take a minute. If it does not arrive, check your spam or junk folder.'}</p>
       ${fromLine}
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.verify_code') || 'Verification code')}</label>
+      <label style="margin-top:8px;">${t('cloud.verify_code') || 'Verification code'}</label>
       <input type="text" id="veCode" autocomplete="one-time-code" style="font-family:monospace;text-transform:uppercase;">
-      <button type="button" id="veResend" class="btn ghost small" style="margin-top:6px;">${escapeHtml(t('cloud.verify_resend') || 'Send it again')}</button>
+      <button type="button" id="veResend" class="btn ghost small" style="margin-top:6px;">${t('cloud.verify_resend') || 'Send it again'}</button>
       <p id="veErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
     onMount: (modal) => {
       modal.querySelector('#veResend')?.addEventListener('click', async (ev) => {
@@ -2165,28 +2166,28 @@ function openDuplicateNumbers() {
   // A credit note (kind credit_note) is named as one, and is offered "New number" only when it never
   // left the shop (not printed, not sent): a number on a customer's paper is never changed (#3075 review).
   const action = (g, j) => {
-    if (g.kind !== 'credit_note') return `<button type="button" class="btn ghost small dupRenumber" data-id="${escapeHtml(j.id)}" data-number="${escapeHtml(g.number)}" data-year="${escapeHtml(g.year)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
-    if (j.sent) return `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dupnum.cn_out'))}</span>`;
-    return `<button type="button" class="btn ghost small dupRenumberCn" data-id="${escapeHtml(j.id)}" data-note="${escapeHtml(j.noteId)}" data-number="${escapeHtml(g.number)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
+    if (g.kind !== 'credit_note') return html`<button type="button" class="btn ghost small dupRenumber" data-id="${j.id}" data-number="${g.number}" data-year="${g.year}">${t('dupnum.renumber')}</button>`;
+    if (j.sent) return html`<span style="font-size:11px;color:var(--text-muted);">${t('dupnum.cn_out')}</span>`;
+    return html`<button type="button" class="btn ghost small dupRenumberCn" data-id="${j.id}" data-note="${j.noteId}" data-number="${g.number}">${t('dupnum.renumber')}</button>`;
   };
-  const rows = dups.map((g) => `
+  const rows = dups.map((g) => html`
       <div style="margin:10px 0;">
-        <div style="font-weight:600;font-family:var(--font-num);">${g.kind === 'credit_note' ? escapeHtml(t('dupnum.cn')) + ' ' : ''}${escapeHtml(g.number)}</div>
-        ${g.jobs.map((j) => `
+        <div style="font-weight:600;font-family:var(--font-num);">${g.kind === 'credit_note' ? t('dupnum.cn') + ' ' : ''}${g.number}</div>
+        ${g.jobs.map((j) => html`
           <div style="display:flex;gap:8px;align-items:center;padding:3px 0;">
-            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(j.project || j.ref)}</span>
-            <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-num);">${escapeHtml(j.date)}</span>
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${j.project || j.ref}</span>
+            <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-num);">${j.date}</span>
             ${action(g, j)}
-          </div>`).join('')}
-      </div>`).join('');
-  const overlay = appendStackedModal(`
+          </div>`)}
+      </div>`);
+  const overlay = appendStackedModal(html`
       <div class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="dupNumbersTitle">
         <div class="modal-header">
-          <h3 id="dupNumbersTitle">${escapeHtml(t('dupnum.title'))}</h3>
+          <h3 id="dupNumbersTitle">${t('dupnum.title')}</h3>
           <button class="btn ghost small" id="dupNumbersClose" aria-label="Close" title="Close">×</button>
         </div>
         <div class="modal-body">
-          <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">${escapeHtml(t('dupnum.why'))}</p>
+          <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">${t('dupnum.why')}</p>
           ${rows}
         </div>
       </div>`);
@@ -2606,8 +2607,8 @@ async function showCloudPlanPicker(c, billing) {
     const per = p.period === 'year' ? t('cplan.per_year') : t('plans.per_month');
     const usd = Number(p.priceUsd) || (lp && lp.price && Number(lp.price.USD)) || 0;
     const price = sar
-      ? `<span style="font-weight:700;">${escapeHtml(`${sar} SAR`)}</span><span style="font-size:11px;color:var(--text-muted);">${escapeHtml(per)}${usd ? ` · $${usd}` : ''}</span>`
-      : `<span style="font-weight:700;">${escapeHtml(t('plans.price_free'))}</span>`;
+      ? html`<span style="font-weight:700;">${`${sar} SAR`}</span><span style="font-size:11px;color:var(--text-muted);">${per}${usd ? ` · $${usd}` : ''}</span>`
+      : html`<span style="font-weight:700;">${t('plans.price_free')}</span>`;
     // The catalogue's own words when this app knows the plan; otherwise the
     // server's limits, so a plan added on the server is still described.
     const L = p.limits || {};
@@ -2616,29 +2617,29 @@ async function showCloudPlanPicker(c, billing) {
       L.maxActiveLinks ? t('cplan.links', { n: L.maxActiveLinks }) : (L.maxVaultBytes ? t('cplan.no_links') : ''),
       L.publishing ? t('cplan.selling') : '',
     ].filter(Boolean);
-    const chip = (text, tint) => `<div style="display:inline-block;font-size:11.5px;font-weight:700;margin-top:3px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb, ${tint} 18%, transparent);">${escapeHtml(text)}</div>`;
+    const chip = (text, tint) => html`<div style="display:inline-block;font-size:11.5px;font-weight:700;margin-top:3px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb, ${tint} 18%, transparent);">${text}</div>`;
     const btn = {
       current: chip(t('cplan.current'), 'var(--accent,#3b82f6)'),
-      upgrade: `<button type="button" class="btn small primary" data-plan-pick="${escapeHtml(p.name)}">${escapeHtml(t('cplan.upgrade_free'))}</button>`,
-      downgrade: `<button type="button" class="btn small" data-plan-pick="${escapeHtml(p.name)}">${escapeHtml(t('cplan.switch_to', { plan: label }))}</button>`,
-      soon: `<button type="button" class="btn small" disabled>${escapeHtml(t('cplan.opens_soon'))}</button>`,
-      paid: `<span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t('cplan.paid_elsewhere'))}</span>`,
+      upgrade: html`<button type="button" class="btn small primary" data-plan-pick="${p.name}">${t('cplan.upgrade_free')}</button>`,
+      downgrade: html`<button type="button" class="btn small" data-plan-pick="${p.name}">${t('cplan.switch_to', { plan: label })}</button>`,
+      soon: html`<button type="button" class="btn small" disabled>${t('cplan.opens_soon')}</button>`,
+      paid: html`<span style="font-size:11.5px;color:var(--text-muted);">${t('cplan.paid_elsewhere')}</span>`,
       none: '',
     }[a.action] || '';
-    return `
-      <div data-plan-card="${escapeHtml(p.name)}" style="flex:1 1 180px;min-width:170px;border:1px solid ${a.action === 'current' ? 'var(--accent,#3b82f6)' : 'var(--border,#3a3a3a)'};border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;">
-        <div style="font-weight:600;font-size:13px;">${escapeHtml(label)}</div>
+    return html`
+      <div data-plan-card="${p.name}" style="flex:1 1 180px;min-width:170px;border:1px solid ${a.action === 'current' ? 'var(--accent,#3b82f6)' : 'var(--border,#3a3a3a)'};border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;">
+        <div style="font-weight:600;font-size:13px;">${label}</div>
         <div style="display:flex;align-items:baseline;gap:3px;flex-wrap:wrap;">${price}</div>
         ${sar && betaFree ? chip(t('plans.free_during_beta'), 'var(--success,#16a34a)') : ''}
         <ul style="margin:6px 0 8px;padding-inline-start:16px;font-size:11.5px;line-height:1.55;flex:1;">
-          ${lines.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}
+          ${lines.map((x) => html`<li>${x}</li>`)}
         </ul>
         <div>${btn}</div>
       </div>`;
   };
 
   const byName = new Map(cat.plans.map((p) => [p.name, p]));
-  row.innerHTML = actions.map((a) => card(byName.get(a.name), a)).join('');
+  row.innerHTML = html`${actions.map((a) => card(byName.get(a.name), a))}`;
   const note = document.getElementById('cloudPlanPickNote');
   if (note) {
     // A beta upgrade after the beta's end runs on its grace: say until when,
@@ -3485,9 +3486,9 @@ function cloudPortalTrialHtml() {
   // Tint carries the state; the text stays on the theme's normal foreground, so
   // it cannot fail contrast in a light theme the way a coloured text token can.
   const tint = over ? 'var(--danger,#dc2626)' : 'var(--warning,#d97706)';
-  return `
+  return html`
     <p style="font-size:11.5px;margin:0 0 10px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb, ${tint} 12%, transparent);border:1px solid color-mix(in srgb, ${tint} 55%, transparent);">
-      ${escapeHtml(msg)}
+      ${msg}
     </p>`;
 }
 
@@ -3499,45 +3500,45 @@ function cloudPlansHtml() {
   const betaFree = Plans.isBetaFree();
 
   const card = (p) => {
-    const priceText = escapeHtml(cloudPlanPriceText(p.price));
+    const priceText = cloudPlanPriceText(p.price);
     // Struck through, dimmed and marked aria-hidden-ish for meaning: the number
     // is information about the future, not the amount due today.
     const price = p.price.strike
-      ? `<s style="color:var(--text-muted);font-weight:600;">${priceText}</s>`
-      : `<span style="font-weight:700;">${priceText}</span>`;
+      ? html`<s style="color:var(--text-muted);font-weight:600;">${priceText}</s>`
+      : html`<span style="font-weight:700;">${priceText}</span>`;
     const per = p.price.free ? '' :
-      `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('plans.per_month') || '/mo')}</span>`;
+      html`<span style="font-size:11px;color:var(--text-muted);">${t('plans.per_month') || '/mo'}</span>`;
     // Colour carries meaning through the TINT, never through the text colour.
     // --success and --warning are not defined by every theme (flow defines
     // neither), so they fall back to the styles.css defaults — and #f5a623 as
     // text on a light background is the 1.77:1 contrast failure that shipped in
     // beta.18. A tinted panel with normal-coloured text cannot fail that way.
     const now = p.price.strike
-      ? `<div style="display:inline-block;font-size:11.5px;font-weight:700;margin-top:3px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb, var(--success,#16a34a) 18%, transparent);">${escapeHtml(t('plans.free_during_beta') || 'Free during beta')}</div>`
+      ? html`<div style="display:inline-block;font-size:11.5px;font-weight:700;margin-top:3px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb, var(--success,#16a34a) 18%, transparent);">${t('plans.free_during_beta') || 'Free during beta'}</div>`
       : '';
     const soon = p.soon
-      ? `<span style="font-size:10.5px;font-weight:600;color:var(--text-muted);border:1px solid var(--border,#3a3a3a);border-radius:999px;padding:1px 6px;margin-inline-start:6px;">${escapeHtml(t('plans.soon') || 'Not built yet')}</span>`
+      ? html`<span style="font-size:10.5px;font-weight:600;color:var(--text-muted);border:1px solid var(--border,#3a3a3a);border-radius:999px;padding:1px 6px;margin-inline-start:6px;">${t('plans.soon') || 'Not built yet'}</span>`
       : '';
-    return `
+    return html`
       <div style="flex:1 1 180px;min-width:170px;border:1px solid var(--border,#3a3a3a);border-radius:8px;padding:10px 12px;">
-        <div style="font-weight:600;font-size:13px;margin-bottom:2px;">${escapeHtml(p.label)}${soon}</div>
+        <div style="font-weight:600;font-size:13px;margin-bottom:2px;">${p.label}${soon}</div>
         <div style="display:flex;align-items:baseline;gap:3px;">${price}${per}</div>
         ${now}
-        <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${escapeHtml(p.tagline)}</div>
+        <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${p.tagline}</div>
         <ul style="margin:0;padding-inline-start:16px;font-size:11.5px;line-height:1.55;">
-          ${p.features.map((f) => `<li>${escapeHtml(f.label)}</li>`).join('')}
+          ${p.features.map((f) => html`<li>${f.label}</li>`)}
         </ul>
       </div>`;
   };
 
-  return `
+  return html`
     <div style="margin-top:14px;border-top:1px solid var(--border,#3a3a3a);padding-top:12px;">
       ${cloudPortalTrialHtml()}
-      <p style="font-size:12.5px;font-weight:600;margin:0 0 2px;">${escapeHtml(t('plans.title') || 'What Khayt Cloud costs')}</p>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('plans.intro') || 'The desktop app is free forever and works with no account. These prices are only for the hosted service.')}</p>
-      ${betaFree ? `<p style="font-size:11.5px;margin:0 0 10px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb, var(--success,#16a34a) 12%, transparent);border:1px solid color-mix(in srgb, var(--success,#16a34a) 55%, transparent);">${escapeHtml(t('plans.beta_note') || 'Khayt Cloud is in beta, so every plan is free right now. The prices below are what they will cost, shown early so nothing comes as a surprise later.')}</p>` : ''}
+      <p style="font-size:12.5px;font-weight:600;margin:0 0 2px;">${t('plans.title') || 'What Khayt Cloud costs'}</p>
+      <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 10px;">${t('plans.intro') || 'The desktop app is free forever and works with no account. These prices are only for the hosted service.'}</p>
+      ${betaFree ? html`<p style="font-size:11.5px;margin:0 0 10px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb, var(--success,#16a34a) 12%, transparent);border:1px solid color-mix(in srgb, var(--success,#16a34a) 55%, transparent);">${t('plans.beta_note') || 'Khayt Cloud is in beta, so every plan is free right now. The prices below are what they will cost, shown early so nothing comes as a surprise later.'}</p>` : ''}
       <p id="cloudPlanPickNote" style="display:none;font-size:11.5px;margin:0 0 10px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb, var(--warning,#d97706) 12%, transparent);border:1px solid color-mix(in srgb, var(--warning,#d97706) 55%, transparent);"></p>
-      <div id="cloudPlanCards" style="display:flex;gap:8px;flex-wrap:wrap;">${rows.map(card).join('')}</div>
+      <div id="cloudPlanCards" style="display:flex;gap:8px;flex-wrap:wrap;">${rows.map(card)}</div>
     </div>`;
 }
 
@@ -3575,77 +3576,77 @@ function renderCloudSettings() {
   const connected = !!(c.enabled && c.shopId);
   const syncStatus = (connected && window.KhaytCloudSync) ? cloudSyncStatusLabel(KhaytCloudSync.status()) : '';
   const showUnverified = connected && c.email && c.verified === false;
-  el.innerHTML = `
-    ${connected ? `<p style="font-size:12.5px;margin:0 0 8px;">${escapeHtml(t('cloud.signed_in_as') || 'Signed in as')}: <strong>${escapeHtml(c.email || c.shopId)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(c.url || '')}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${escapeHtml(syncStatus)}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${escapeHtml(t('cloud.accept_rollback') || "Trust the cloud's older copy")}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${escapeHtml(t('cloud.signin_again'))}</button></p>` : ''}
-    ${showUnverified ? `<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:12.5px;">⚠ ${escapeHtml(t('cloud.unverified') || 'Email not verified.')} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${escapeHtml(t('cloud.verify_email') || 'Verify email')}</button></div>` : ''}
-    ${connected ? `<p id="cloudPlan" style="font-size:12.5px;margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
-    <label>${escapeHtml(t('cloud.url') || 'Server URL')}</label>
-    <input type="text" id="cloudUrl" value="${escapeHtml(c.url || 'https://cloud.khaytapp.com')}" ${connected ? 'disabled' : ''} placeholder="https://cloud.khaytapp.com">
-    ${!connected ? `
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.email') || 'Email')}</label>
+  el.innerHTML = html`
+    ${connected ? html`<p style="font-size:12.5px;margin:0 0 8px;">${t('cloud.signed_in_as') || 'Signed in as'}: <strong>${c.email || c.shopId}</strong> · <span style="color:var(--text-muted);">${c.url || ''}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${syncStatus}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${t('cloud.accept_rollback') || "Trust the cloud's older copy"}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${t('cloud.signin_again')}</button></p>` : ''}
+    ${showUnverified ? html`<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:12.5px;">⚠ ${t('cloud.unverified') || 'Email not verified.'} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${t('cloud.verify_email') || 'Verify email'}</button></div>` : ''}
+    ${connected ? html`<p id="cloudPlan" style="font-size:12.5px;margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
+    <label>${t('cloud.url') || 'Server URL'}</label>
+    <input type="text" id="cloudUrl" value="${c.url || 'https://cloud.khaytapp.com'}" ${connected ? 'disabled' : ''} placeholder="https://cloud.khaytapp.com">
+    ${!connected ? html`
+      <label style="margin-top:8px;">${t('cloud.email') || 'Email'}</label>
       <input type="email" id="cloudEmail" placeholder="you@example.com" autocomplete="username">
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.password') || 'Account password')}</label>
-      <input type="password" id="cloudAcctPass" placeholder="${escapeHtml(t('cloud.password_ph') || 'signs you in on any device (8+ chars)')}" autocomplete="current-password">
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.passphrase') || 'Sync passphrase')}</label>
-      <input type="password" id="cloudPass" placeholder="${escapeHtml(t('cloud.passphrase_ph') || 'encrypts your data — never uploaded')}">
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('cloud.passphrase_explain') || 'The sync passphrase encrypts your data and is never sent to the server. Same passphrase on every device.')}</p>
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.secret') || 'Invite secret (optional)')}</label>
-      <input type="password" id="cloudSecret" placeholder="${escapeHtml(t('cloud.secret_ph') || 'only if your server requires one for sign-up')}">
+      <label style="margin-top:8px;">${t('cloud.password') || 'Account password'}</label>
+      <input type="password" id="cloudAcctPass" placeholder="${t('cloud.password_ph') || 'signs you in on any device (8+ chars)'}" autocomplete="current-password">
+      <label style="margin-top:8px;">${t('cloud.passphrase') || 'Sync passphrase'}</label>
+      <input type="password" id="cloudPass" placeholder="${t('cloud.passphrase_ph') || 'encrypts your data — never uploaded'}">
+      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.passphrase_explain') || 'The sync passphrase encrypts your data and is never sent to the server. Same passphrase on every device.'}</p>
+      <label style="margin-top:8px;">${t('cloud.secret') || 'Invite secret (optional)'}</label>
+      <input type="password" id="cloudSecret" placeholder="${t('cloud.secret_ph') || 'only if your server requires one for sign-up'}">
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <button id="btnCloudSignup" class="btn primary small">${escapeHtml(t('cloud.signup') || 'Create account')}</button>
-        <button id="btnCloudLogin" class="btn small">${escapeHtml(t('cloud.login') || 'Log in (existing)')}</button>
-        <button id="btnCloudJoin" class="btn small">${escapeHtml(t('team.join') || 'Join a team')}</button>
-        <button id="btnCloudForgot" class="btn ghost small">${escapeHtml(t('cloud.forgot') || 'Forgot password?')}</button>
+        <button id="btnCloudSignup" class="btn primary small">${t('cloud.signup') || 'Create account'}</button>
+        <button id="btnCloudLogin" class="btn small">${t('cloud.login') || 'Log in (existing)'}</button>
+        <button id="btnCloudJoin" class="btn small">${t('team.join') || 'Join a team'}</button>
+        <button id="btnCloudForgot" class="btn ghost small">${t('cloud.forgot') || 'Forgot password?'}</button>
         <span id="cloudResult" style="font-size:12px;"></span>
       </div>`
-    : `
-      <label style="margin-top:8px;">${escapeHtml(t('cloud.passphrase') || 'Sync passphrase')}</label>
-      <input type="password" id="cloudPass" placeholder="${escapeHtml(t('cloud.unlock_ph') || 'enter to unlock this session')}">
+    : html`
+      <label style="margin-top:8px;">${t('cloud.passphrase') || 'Sync passphrase'}</label>
+      <input type="password" id="cloudPass" placeholder="${t('cloud.unlock_ph') || 'enter to unlock this session'}">
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <button id="btnCloudUnlock" class="btn small">${escapeHtml(t('cloud.unlock') || 'Unlock')}</button>
-        ${(settings.cloud?.role || 'owner') === 'owner' ? `<button type="button" id="btnCloudRecover" class="btn ghost small">${escapeHtml(t('cloud.recover_link'))}</button>` : ''}
-        <button id="btnCloudSync" class="btn small">${escapeHtml(t('cloud.sync_now') || 'Sync now')}</button>
-        <button id="btnCloudRestore" class="btn small">${escapeHtml(t('cloud.restore') || 'Restore from cloud')}</button>
-        <button id="btnCloudSnapshots" class="btn small">🕑 ${escapeHtml(t('cloud.snapshots') || 'Snapshot history')}</button>
-        <button id="btnCloudRequests" class="btn small">🛎 ${escapeHtml(t('intake.requests') || 'Order requests')}</button>
-        <button id="btnCloudIntakeLink" class="btn ghost small">${escapeHtml(t('intake.copy_link') || 'Copy request link')}</button>
-        ${(settings.cloud?.role || 'owner') === 'owner' ? `<button id="btnCloudTeam" class="btn small">👥 ${escapeHtml(t('team.title') || 'Team')}</button>` : ''}
-        ${(settings.cloud?.role || 'owner') === 'owner' ? `<button id="btnCloudOrg" class="btn small">🏢 ${escapeHtml(t('org.title') || 'Organisation')}</button>` : ''}
-        ${(settings.cloud?.role || 'owner') === 'owner' ? `<button id="btnCloudStorefront" class="btn small">🏬 ${escapeHtml(t('store.title') || 'Storefront')}</button>` : ''}
-        <button id="btnCloudDisconnect" class="btn danger small">${escapeHtml(t('cloud.disconnect') || 'Sign out')}</button>
+        <button id="btnCloudUnlock" class="btn small">${t('cloud.unlock') || 'Unlock'}</button>
+        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button type="button" id="btnCloudRecover" class="btn ghost small">${t('cloud.recover_link')}</button>` : ''}
+        <button id="btnCloudSync" class="btn small">${t('cloud.sync_now') || 'Sync now'}</button>
+        <button id="btnCloudRestore" class="btn small">${t('cloud.restore') || 'Restore from cloud'}</button>
+        <button id="btnCloudSnapshots" class="btn small">🕑 ${t('cloud.snapshots') || 'Snapshot history'}</button>
+        <button id="btnCloudRequests" class="btn small">🛎 ${t('intake.requests') || 'Order requests'}</button>
+        <button id="btnCloudIntakeLink" class="btn ghost small">${t('intake.copy_link') || 'Copy request link'}</button>
+        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudTeam" class="btn small">👥 ${t('team.title') || 'Team'}</button>` : ''}
+        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudOrg" class="btn small">🏢 ${t('org.title') || 'Organisation'}</button>` : ''}
+        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudStorefront" class="btn small">🏬 ${t('store.title') || 'Storefront'}</button>` : ''}
+        <button id="btnCloudDisconnect" class="btn danger small">${t('cloud.disconnect') || 'Sign out'}</button>
         <span id="cloudResult" style="font-size:12px;"></span>
       </div>
-      ${window.KhaytCloudShopData ? window.KhaytCloudShopData.html(c) : ''}
-      ${(settings.cloud?.role || 'owner') === 'owner' ? `
+      ${window.KhaytCloudShopData ? /* vouched: cloud-shop-data.js escapes its values (esc) */ rawHtml(window.KhaytCloudShopData.html(c)) : ''}
+      ${(settings.cloud?.role || 'owner') === 'owner' ? html`
       <!-- A shop id is shop_282eb707… — not something anyone puts on a card. -->
-      <label style="margin-top:12px;">${escapeHtml(t('cloud.slug_label') || 'Public web address')}</label>
+      <label style="margin-top:12px;">${t('cloud.slug_label') || 'Public web address'}</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <span style="font-size:12px;color:var(--text-muted);" dir="ltr">${escapeHtml(String(settings.cloud?.url || '').replace(/\/+$/, ''))}/shop/</span>
+        <span style="font-size:12px;color:var(--text-muted);" dir="ltr">${String(settings.cloud?.url || '').replace(/\/+$/, '')}/shop/</span>
         <input type="text" id="cloudSlug" dir="ltr" spellcheck="false" maxlength="32" style="width:180px;"
-               placeholder="${escapeHtml(t('cloud.slug_ph') || 'your-shop-name')}">
-        <button id="btnCloudSlug" class="btn small">${escapeHtml(t('common.save') || 'Save')}</button>
+               placeholder="${t('cloud.slug_ph') || 'your-shop-name'}">
+        <button id="btnCloudSlug" class="btn small">${t('common.save') || 'Save'}</button>
         <span id="cloudSlugResult" style="font-size:12px;"></span>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('cloud.slug_hint') || 'Lower case letters, numbers and hyphens. Your old address keeps working for 90 days if you change it, and the original link never stops working.')}</p>` : ''}
-      ${['owner', 'manager'].includes(settings.cloud?.role || 'owner') ? `
+      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.slug_hint') || 'Lower case letters, numbers and hyphens. Your old address keeps working for 90 days if you change it, and the original link never stops working.'}</p>` : ''}
+      ${['owner', 'manager'].includes(settings.cloud?.role || 'owner') ? html`
       <!-- Cloud #155: the shop's own payment link, shown on its customer pages. -->
-      <label style="margin-top:12px;">${escapeHtml(t('cloud.paylink_title'))}</label>
+      <label style="margin-top:12px;">${t('cloud.paylink_title')}</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <input type="url" id="cloudPayLink" dir="ltr" spellcheck="false" maxlength="500" style="flex:1 1 260px;min-width:0;"
-               placeholder="https://" aria-label="${escapeHtml(t('cloud.paylink_url'))}">
+               placeholder="https://" aria-label="${t('cloud.paylink_url')}">
         <input type="text" id="cloudPayLabel" maxlength="40" style="width:160px;"
-               placeholder="${escapeHtml(t('cloud.paylink_label'))}" aria-label="${escapeHtml(t('cloud.paylink_label'))}">
-        <button id="btnCloudPayLink" class="btn small">${escapeHtml(t('common.save'))}</button>
-        <button id="btnCloudPayLinkRemove" class="btn ghost small" style="display:none;">${escapeHtml(t('cloud.paylink_remove'))}</button>
+               placeholder="${t('cloud.paylink_label')}" aria-label="${t('cloud.paylink_label')}">
+        <button id="btnCloudPayLink" class="btn small">${t('common.save')}</button>
+        <button id="btnCloudPayLinkRemove" class="btn ghost small" style="display:none;">${t('cloud.paylink_remove')}</button>
         <span id="cloudPayLinkResult" style="font-size:12px;"></span>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('cloud.paylink_note'))}</p>` : ''}
+      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.paylink_note')}</p>` : ''}
       <!-- Cloud "portal crossShop": this shop's orders beside other Khayt shops in a customer's portal. -->
       <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;">
         <input type="checkbox" id="cloudCrossShop" style="width:auto;margin:0;" checked disabled>
-        <span>${escapeHtml(t('cloud.cross_shop'))}</span>
+        <span>${t('cloud.cross_shop')}</span>
       </label>
-      <p id="cloudCrossShopNote" style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('cloud.cross_shop_note'))}</p>`}
+      <p id="cloudCrossShopNote" style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${t('cloud.cross_shop_note')}</p>`}
     ${cloudPlansHtml()}`;
 
   const result = (msg, color) => { const r = el.querySelector('#cloudResult'); if (r) { r.textContent = msg; r.style.color = color || 'var(--text-muted)'; } };
@@ -3763,8 +3764,8 @@ function renderCloudSettings() {
     openFormModal({
       title: t('team.join') || 'Join a team',
       saveLabel: t('team.join') || 'Join',
-      bodyHtml: `<p style="color:var(--text-muted);font-size:12.5px;margin:0 0 10px;">${escapeHtml(t('team.join_hint') || 'Enter the invite code from your shop owner. Use your own email + password (above) and the shop’s shared sync passphrase.')}</p>
-        <label>${escapeHtml(t('team.code') || 'Invite code')}</label><input id="joinCode" autocomplete="off" style="text-transform:uppercase;">`,
+      bodyHtml: html`<p style="color:var(--text-muted);font-size:12.5px;margin:0 0 10px;">${t('team.join_hint') || 'Enter the invite code from your shop owner. Use your own email + password (above) and the shop’s shared sync passphrase.'}</p>
+        <label>${t('team.code') || 'Invite code'}</label><input id="joinCode" autocomplete="off" style="text-transform:uppercase;">`,
       onSave: async (modal) => {
         const code = modal.querySelector('#joinCode').value.trim();
         if (!code) { toast(t('team.code_required'), 'error'); return false; }
@@ -4060,16 +4061,16 @@ function renderContentFields() {
   const build = (host, base, label, kind) => {
     const el = $(host);
     if (!el) return;
-    el.innerHTML = langs.map((lang) => {
+    el.innerHTML = html`${langs.map((lang) => {
       const key = CL.fieldKey(base, lang);
-      const rtl = lang === 'ar' ? ' dir="rtl"' : '';
-      const val = escapeHtml(settings[key] || '');
-      const cap = `${escapeHtml(label)} · ${escapeHtml(CL.languageName(lang))}`;
+      const rtl = lang === 'ar' ? html` dir="rtl"` : '';
+      const val = settings[key] || '';
+      const cap = `${label} · ${CL.languageName(lang)}`;
       const input = kind === 'textarea'
-        ? `<textarea id="set_${key}" rows="3"${rtl} style="resize:vertical;">${val}</textarea>`
-        : `<input type="text" id="set_${key}"${rtl} value="${val}">`;
-      return `<div><label>${cap}</label>${input}</div>`;
-    }).join('');
+        ? html`<textarea id="set_${key}" rows="3"${rtl} style="resize:vertical;">${val}</textarea>`
+        : html`<input type="text" id="set_${key}"${rtl} value="${val}">`;
+      return html`<div><label>${cap}</label>${input}</div>`;
+    })}`;
   };
 
   build('#bizNameFields', 'biz', t('set.biz_name') || 'Business name');
@@ -4102,12 +4103,12 @@ function renderContentLangsPicker() {
   if (!el || typeof KhaytContentLanguages === 'undefined') return;
   const CL = KhaytContentLanguages;
   const chosen = CL.contentLangs(settings);
-  el.innerHTML = CL.SUPPORTED.map((code) => `
+  el.innerHTML = html`${CL.SUPPORTED.map((code) => html`
     <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:400;margin:0;">
-      <input type="checkbox" class="content-lang" value="${escapeHtml(code)}"
+      <input type="checkbox" class="content-lang" value="${code}"
              ${chosen.includes(code) ? 'checked' : ''} style="width:auto;margin:0;">
-      ${escapeHtml(CL.languageName(code))}
-    </label>`).join('');
+      ${CL.languageName(code)}
+    </label>`)}`;
 
   el.querySelectorAll('.content-lang').forEach((box) => box.addEventListener('change', () => {
     const picked = [...el.querySelectorAll('.content-lang:checked')].map((b) => b.value);
@@ -4136,8 +4137,8 @@ function renderDigestSettings() {
   if (!el) return;
   const d = settings.emailDigest || {};
   const hourOpts = Array.from({ length: 24 }, (_, i) =>
-    `<option value="${i}" ${(d.hour ?? 8) === i ? 'selected' : ''}>${String(i).padStart(2,'0')}:00</option>`
-  ).join('');
+    html`<option value="${i}" ${(d.hour ?? 8) === i ? 'selected' : ''}>${String(i).padStart(2,'0')}:00</option>`
+  );
   // Weekday names come from Intl, not from locale keys: the digest picker needs
   // all seven in whatever language is active, and Intl already knows them for
   // every language we ship (and every one we don't). 2023-01-01 was a Sunday,
@@ -4146,57 +4147,57 @@ function renderDigestSettings() {
   const dayFmt = new Intl.DateTimeFormat(lang, { weekday: 'long' });
   const dayNames = Array.from({ length: 7 }, (_, i) => dayFmt.format(new Date(Date.UTC(2023, 0, i + 1))));
   const dayOpts = dayNames.map((n, i) =>
-    `<option value="${i}" ${(d.weekday ?? 1) === i ? 'selected' : ''}>${escapeHtml(n)}</option>`
-  ).join('');
+    html`<option value="${i}" ${(d.weekday ?? 1) === i ? 'selected' : ''}>${n}</option>`
+  );
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <div id="cloudDigestBox"></div>
     <div style="margin-bottom:12px;">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:0;">
         <input type="checkbox" id="digestEnabled" style="width:auto;margin:0;" ${d.enabled ? 'checked' : ''}>
-        <span style="font-weight:600;font-size:13px;">${escapeHtml(t('digest.enable') || 'Enable automated email digest')}</span>
+        <span style="font-weight:600;font-size:13px;">${t('digest.enable') || 'Enable automated email digest'}</span>
       </label>
     </div>
     <div id="digestFields" style="${d.enabled ? '' : 'opacity:.5;pointer-events:none;'}">
       <div style="margin-bottom:10px;">
-        <label style="margin-top:0;">${escapeHtml(t('digest.frequency') || 'Frequency')}</label>
+        <label style="margin-top:0;">${t('digest.frequency') || 'Frequency'}</label>
         <div style="display:flex;gap:16px;margin-top:4px;">
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:normal;">
             <input type="radio" name="digestFreq" value="daily" ${d.frequency !== 'weekly' ? 'checked' : ''} style="width:auto;margin:0;">
-            ${escapeHtml(t('digest.daily') || 'Daily')}
+            ${t('digest.daily') || 'Daily'}
           </label>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:normal;">
             <input type="radio" name="digestFreq" value="weekly" ${d.frequency === 'weekly' ? 'checked' : ''} style="width:auto;margin:0;">
-            ${escapeHtml(t('digest.weekly') || 'Weekly')}
+            ${t('digest.weekly') || 'Weekly'}
           </label>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:normal;">
             <input type="radio" name="digestFreq" value="monthly" ${d.frequency === 'monthly' ? 'checked' : ''} style="width:auto;margin:0;">
-            ${escapeHtml(t('digest.monthly') || 'Monthly')}
+            ${t('digest.monthly') || 'Monthly'}
           </label>
         </div>
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
-          <label style="margin-top:0;">${escapeHtml(t('digest.send_hour') || 'Send at hour')}</label>
+          <label style="margin-top:0;">${t('digest.send_hour') || 'Send at hour'}</label>
           <select id="digestHour" style="font-size:12.5px;">${hourOpts}</select>
         </div>
         <div id="digestWeekdayWrap" style="${d.frequency === 'weekly' ? '' : 'display:none;'}">
-          <label style="margin-top:0;">${escapeHtml(t('digest.weekday') || 'Day of week')}</label>
+          <label style="margin-top:0;">${t('digest.weekday') || 'Day of week'}</label>
           <select id="digestWeekday" style="font-size:12.5px;">${dayOpts}</select>
         </div>
         <div id="digestMonthdayWrap" style="${d.frequency === 'monthly' ? '' : 'display:none;'}">
-          <label style="margin-top:0;">${escapeHtml(t('digest.monthday') || 'Day of month')}</label>
-          <select id="digestMonthday" style="font-size:12.5px;">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${(d.monthday ?? 1) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>
+          <label style="margin-top:0;">${t('digest.monthday') || 'Day of month'}</label>
+          <select id="digestMonthday" style="font-size:12.5px;">${Array.from({ length: 28 }, (_, i) => html`<option value="${i + 1}" ${(d.monthday ?? 1) === i + 1 ? 'selected' : ''}>${i + 1}</option>`)}</select>
         </div>
       </div>
       <div style="margin-bottom:10px;">
-        <label style="margin-top:0;">${escapeHtml(t('digest.recipient') || 'Recipient email')}</label>
-        <input type="email" id="digestRecipient" value="${escapeHtml(d.recipientEmail || '')}" placeholder="${escapeHtml(settings.email || 'defaults to shop email')}" style="font-size:12.5px;">
+        <label style="margin-top:0;">${t('digest.recipient') || 'Recipient email'}</label>
+        <input type="email" id="digestRecipient" value="${d.recipientEmail || ''}" placeholder="${settings.email || 'defaults to shop email'}" style="font-size:12.5px;">
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
-      <button id="btnSaveDigest" class="btn small primary">${escapeHtml(t('common.save'))}</button>
-      <button id="btnTestDigest" class="btn small">${escapeHtml(t('digest.send_test') || 'Send Test Now')}</button>
+      <button id="btnSaveDigest" class="btn small primary">${t('common.save')}</button>
+      <button id="btnTestDigest" class="btn small">${t('digest.send_test') || 'Send Test Now'}</button>
       <span id="digestTestResult" style="font-size:12px;color:var(--text-muted);"></span>
     </div>`;
 
@@ -4264,14 +4265,14 @@ async function renderCloudDigest() {
   if (!r || !r.ok) { box.innerHTML = ''; return; }  // an older cloud without the route: nothing to offer
   const status = !r.serverEnabled ? t('cdigest.not_sent')
     : (r.lastSentWeek ? t('cdigest.last', { day: r.lastSentWeek }) : '');
-  box.innerHTML = `
+  box.innerHTML = html`
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
-      <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(t('cdigest.title'))} · Khayt Cloud</div>
+      <div style="font-weight:600;margin-bottom:4px;">${t('cdigest.title')} · Khayt Cloud</div>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-        <input type="checkbox" id="cloudDigestOn" style="width:auto;margin:0;" ${r.enabled ? 'checked' : ''}> ${escapeHtml(t('cdigest.toggle'))}
+        <input type="checkbox" id="cloudDigestOn" style="width:auto;margin:0;" ${r.enabled ? 'checked' : ''}> ${t('cdigest.toggle')}
       </label>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('cdigest.hint'))}</p>
-      ${status ? `<p style="font-size:11.5px;color:var(--text-dim);margin:4px 0 0;">${escapeHtml(status)}</p>` : ''}
+      <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${t('cdigest.hint')}</p>
+      ${status ? html`<p style="font-size:11.5px;color:var(--text-dim);margin:4px 0 0;">${status}</p>` : ''}
     </div>`;
   box.querySelector('#cloudDigestOn')?.addEventListener('change', async (e) => {
     e.target.disabled = true;
@@ -4285,30 +4286,30 @@ function renderOperatorLockSettings() {
   const el = $('#operatorLockSection');
   if (!el) return;
   const activeOp = settings.activeOperatorId ? operators.find(o => o.id === settings.activeOperatorId) : null;
-  el.innerHTML = `
+  el.innerHTML = html`
     <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
       ${activeOp
-        ? `${escapeHtml(t('op.active_label'))}: <strong>${escapeHtml(activeOp.name)}</strong> (${escapeHtml(activeOp.role || t('op.no_role'))})`
-        : escapeHtml(t('op.none_active'))}
+        ? html`${t('op.active_label')}: <strong>${activeOp.name}</strong> (${activeOp.role || t('op.no_role')})`
+        : t('op.none_active')}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button id="btnSwitchOperator" class="btn small primary">${escapeHtml(t('op.switch') || 'Switch operator')}</button>
-      ${activeOp ? `<button id="btnLockNow" class="btn small">${escapeHtml(t('op.lock') || 'Lock now')}</button>` : ''}
+      <button id="btnSwitchOperator" class="btn small primary">${t('op.switch') || 'Switch operator'}</button>
+      ${activeOp ? html`<button id="btnLockNow" class="btn small">${t('op.lock') || 'Lock now'}</button>` : ''}
     </div>
     ${operators.length === 0
-      ? `<p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('op.add_hint'))}</p>`
-      : `<div style="margin-top:12px;font-size:12.5px;font-weight:600;margin-bottom:6px;">${escapeHtml(t('op.pins'))}</div>
+      ? html`<p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('op.add_hint')}</p>`
+      : html`<div style="margin-top:12px;font-size:12.5px;font-weight:600;margin-bottom:6px;">${t('op.pins')}</div>
          <div style="display:flex;flex-direction:column;gap:6px;">
-           ${operators.map(op => `
+           ${operators.map(op => html`
              <div style="display:flex;align-items:center;gap:10px;">
-               <span style="flex:1;font-size:13px;">${escapeHtml(op.name)}</span>
-               <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(op.role || '')}</span>
-               <input type="password" class="op-pin-input" data-op-id="${op.id}" aria-label="${escapeHtml(t('ops.pin_for') || 'PIN for')} ${escapeHtml(op.name || op.id)}"
+               <span style="flex:1;font-size:13px;">${op.name}</span>
+               <span style="font-size:11px;color:var(--text-muted);">${op.role || ''}</span>
+               <input type="password" class="op-pin-input" data-op-id="${op.id}" aria-label="${t('ops.pin_for') || 'PIN for'} ${op.name || op.id}"
                  value="${op.pinHash ? '****' : ''}"
-                 placeholder="${escapeHtml(op.pinHash ? t('op.pin_set_ph') : t('op.pin_new_ph'))}"
+                 placeholder="${op.pinHash ? t('op.pin_set_ph') : t('op.pin_new_ph')}"
                  maxlength="8" style="width:80px;font-size:12px;">
-               <button class="btn small op-save-pin" data-op-id="${op.id}">${escapeHtml(t('op.save_pin'))}</button>
-             </div>`).join('')}
+               <button class="btn small op-save-pin" data-op-id="${op.id}">${t('op.save_pin')}</button>
+             </div>`)}
          </div>`}`;
 
   el.querySelector('#btnSwitchOperator')?.addEventListener('click', () => openPinPadModal());
@@ -4352,21 +4353,21 @@ function renderLoyaltyTiersSettings() {
   if (!el) return;
   const tiers = settings.loyaltyTiers || [];
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <div id="loyaltyTiersList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
-      ${tiers.map((tier, idx) => `
+      ${tiers.map((tier, idx) => html`
         <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2);">
-          <input type="text" class="tier-name" data-idx="${idx}" value="${escapeHtml(tier.name || '')}" placeholder="e.g. Gold" style="flex:1.5;font-size:12.5px;">
-          <input type="number" class="tier-min-orders" data-idx="${idx}" value="${tier.minOrders || ''}" placeholder="${escapeHtml(t('set.loyalty_min_orders') || 'Min orders')}" min="0" style="flex:1;font-size:12.5px;">
-          <input type="number" class="tier-min-spend" data-idx="${idx}" value="${tier.minSpend || ''}" placeholder="${escapeHtml(t('set.loyalty_min_spend') || 'Min spend')}" min="0" style="flex:1;font-size:12.5px;">
-          <input type="number" class="tier-discount" data-idx="${idx}" value="${tier.discountPct || ''}" placeholder="${escapeHtml(t('set.loyalty_benefit') || 'Discount %')}" min="0" max="100" style="flex:1;font-size:12.5px;">
-          <button class="btn small danger tier-del" data-idx="${idx}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button>
-        </div>`).join('')}
+          <input type="text" class="tier-name" data-idx="${idx}" value="${tier.name || ''}" placeholder="e.g. Gold" style="flex:1.5;font-size:12.5px;">
+          <input type="number" class="tier-min-orders" data-idx="${idx}" value="${tier.minOrders || ''}" placeholder="${t('set.loyalty_min_orders') || 'Min orders'}" min="0" style="flex:1;font-size:12.5px;">
+          <input type="number" class="tier-min-spend" data-idx="${idx}" value="${tier.minSpend || ''}" placeholder="${t('set.loyalty_min_spend') || 'Min spend'}" min="0" style="flex:1;font-size:12.5px;">
+          <input type="number" class="tier-discount" data-idx="${idx}" value="${tier.discountPct || ''}" placeholder="${t('set.loyalty_benefit') || 'Discount %'}" min="0" max="100" style="flex:1;font-size:12.5px;">
+          <button class="btn small danger tier-del" data-idx="${idx}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
+        </div>`)}
     </div>
     <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">Name · Min completed orders · Min total spend (${currencySymbol()}) · Auto-discount %</div>
     <div style="display:flex;gap:8px;">
-      <button id="btnAddLoyaltyTier" class="btn small primary">${escapeHtml(t('set.loyalty_add_tier') || '+ Add tier')}</button>
-      <button id="btnSaveLoyaltyTiers" class="btn small">${escapeHtml(t('common.save'))}</button>
+      <button id="btnAddLoyaltyTier" class="btn small primary">${t('set.loyalty_add_tier') || '+ Add tier'}</button>
+      <button id="btnSaveLoyaltyTiers" class="btn small">${t('common.save')}</button>
     </div>`;
 
   el.querySelector('#btnAddLoyaltyTier')?.addEventListener('click', () => {
@@ -4427,23 +4428,23 @@ function openWebhookDeliveryLog() {
     const tone = d.status === 'ok' ? 'var(--success,#159a6b)' : d.status === 'retrying' ? 'var(--warning,#b7791f)' : 'var(--danger,#c23b42)';
     const result = d.status === 'ok' ? (d.httpStatus ? `HTTP ${d.httpStatus}` : 'OK')
       : `${d.status}${d.httpStatus ? ' · HTTP ' + d.httpStatus : ''}${d.error && String(d.error) !== `HTTP ${d.httpStatus}` ? ' · ' + String(d.error).slice(0, 80) : ''}`;
-    return `<tr>
-      <td style="font-size:11.5px;white-space:nowrap;">${escapeHtml(fmt(d.at))}</td>
-      <td style="font-family:var(--font-mono,monospace);font-size:12px;">${escapeHtml(d.event || '')}</td>
-      <td style="font-size:12px;">${escapeHtml(sub ? host(sub.url) : '—')}</td>
-      <td style="font-size:12px;color:${tone};">${escapeHtml(result)}</td>
-      <td style="font-size:12px;text-align:center;">${escapeHtml(String(d.attempts || 1))}</td>
-      <td>${sub ? `<button type="button" class="btn small ghost" data-resend="${escapeHtml(d.id)}">${escapeHtml(t('whklog.resend'))}</button>` : ''}</td>
+    return html`<tr>
+      <td style="font-size:11.5px;white-space:nowrap;">${fmt(d.at)}</td>
+      <td style="font-family:var(--font-mono,monospace);font-size:12px;">${d.event || ''}</td>
+      <td style="font-size:12px;">${sub ? host(sub.url) : '—'}</td>
+      <td style="font-size:12px;color:${tone};">${result}</td>
+      <td style="font-size:12px;text-align:center;">${String(d.attempts || 1)}</td>
+      <td>${sub ? html`<button type="button" class="btn small ghost" data-resend="${d.id}">${t('whklog.resend')}</button>` : ''}</td>
     </tr>`;
-  }).join('');
+  });
   openFormModal({
     title: t('whklog.title'),
     sizeLg: true,
     noSave: true,
-    bodyHtml: rows
-      ? `<p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('whklog.hint'))}</p>
-         <div class="table-wrap"><table><thead><tr><th>${escapeHtml(t('whklog.when'))}</th><th>${escapeHtml(t('whklog.event'))}</th><th>${escapeHtml(t('whklog.to'))}</th><th>${escapeHtml(t('whklog.result'))}</th><th>#</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<p style="color:var(--text-muted);">${escapeHtml(t('whklog.none'))}</p>`,
+    bodyHtml: rows.length
+      ? html`<p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('whklog.hint')}</p>
+         <div class="table-wrap"><table><thead><tr><th>${t('whklog.when')}</th><th>${t('whklog.event')}</th><th>${t('whklog.to')}</th><th>${t('whklog.result')}</th><th>#</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : html`<p style="color:var(--text-muted);">${t('whklog.none')}</p>`,
     onMount(modal) {
       modal.addEventListener('click', (e) => {
         const b = e.target.closest('[data-resend]');
@@ -4468,23 +4469,23 @@ function renderWebhookSettings() {
     { key: 'qc_failed',        label: 'QC failed' },
     { key: 'rma_opened',       label: 'RMA opened' },
   ];
-  el.innerHTML = `
+  el.innerHTML = html`
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px;">
       <input type="checkbox" id="whk_enabled" style="width:auto;margin:0;" ${wh.enabled ? 'checked' : ''}>
       <span data-i18n="whk.enabled">Enable outbound webhooks</span>
     </label>
     <div style="margin-bottom:12px;">
       <label data-i18n="whk.secret">Signing secret (HMAC-SHA256, optional)</label>
-      <input type="text" id="whk_secret" value="${escapeHtml(wh.secret||'')}" placeholder="my-secret-key" style="font-family:var(--font-mono,monospace);">
+      <input type="text" id="whk_secret" value="${wh.secret||''}" placeholder="my-secret-key" style="font-family:var(--font-mono,monospace);">
     </div>
     <h4 style="margin:0 0 10px;font-size:13px;font-weight:600;" data-i18n="whk.event_urls">Webhook URLs per event</h4>
-    ${events.map(ev => `
+    ${events.map(ev => html`
       <div style="margin-bottom:10px;">
-        <label style="font-size:12px;color:var(--text-dim);">${escapeHtml(ev.label)}</label>
-        <input type="url" id="whk_${ev.key}" value="${escapeHtml((wh.events||{})[ev.key]||'')}" placeholder="https://hooks.zapier.com/...">
-      </div>`).join('')}
+        <label style="font-size:12px;color:var(--text-dim);">${ev.label}</label>
+        <input type="url" id="whk_${ev.key}" value="${(wh.events||{})[ev.key]||''}" placeholder="https://hooks.zapier.com/...">
+      </div>`)}
     <button class="btn primary" id="btnSaveWebhooks" data-i18n="common.save">Save</button>
-    <button class="btn ghost" id="btnWebhookLog">${escapeHtml(t('whklog.title'))}</button>
+    <button class="btn ghost" id="btnWebhookLog">${t('whklog.title')}</button>
     <button class="btn ghost small" id="btnTestWebhook" style="margin-inline-start:8px;" data-i18n="whk.test">Test (send ping)</button>`;
 
   el.querySelector('#btnWebhookLog')?.addEventListener('click', openWebhookDeliveryLog);
@@ -4524,25 +4525,25 @@ function renderEventWebhookSettings() {
     { key: 'status',  label: t('ewh.ev_status')  || 'order.status (status changed)' },
     { key: 'paid',    label: t('ewh.ev_paid')    || 'order.paid (fully paid)' },
   ];
-  el.innerHTML = `
+  el.innerHTML = html`
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px;">
       <input type="checkbox" id="ewh_enabled" style="width:auto;margin:0;" ${w.enabled ? 'checked' : ''}>
       <span data-i18n="ewh.enabled">Enable signed event webhooks</span>
     </label>
     <div style="margin-bottom:12px;">
       <label data-i18n="ewh.url">Endpoint URL (https only)</label>
-      <input type="url" id="ewh_url" value="${escapeHtml(w.url || '')}" placeholder="https://api.example.com/khayt/webhook">
+      <input type="url" id="ewh_url" value="${w.url || ''}" placeholder="https://api.example.com/khayt/webhook">
     </div>
     <div style="margin-bottom:12px;">
       <label data-i18n="ewh.secret">Signing secret (HMAC-SHA256)</label>
-      <input type="text" id="ewh_secret" value="${escapeHtml(w.secret || '')}" placeholder="whsec_…" style="font-family:var(--font-mono,monospace);">
+      <input type="text" id="ewh_secret" value="${w.secret || ''}" placeholder="whsec_…" style="font-family:var(--font-mono,monospace);">
     </div>
     <h4 style="margin:0 0 10px;font-size:13px;font-weight:600;" data-i18n="ewh.events">Events to send</h4>
-    ${events.map(e => `
+    ${events.map(e => html`
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;font-size:12.5px;">
         <input type="checkbox" id="ewh_ev_${e.key}" style="width:auto;margin:0;" ${ev[e.key] === false ? '' : 'checked'}>
-        <span>${escapeHtml(e.label)}</span>
-      </label>`).join('')}
+        <span>${e.label}</span>
+      </label>`)}
     <div style="margin-top:12px;">
       <button class="btn primary" id="btnSaveEwh" data-i18n="common.save">Save</button>
       <button class="btn ghost small" id="btnTestEwh" style="margin-inline-start:8px;" data-i18n="ewh.test">Test (send sample)</button>
@@ -4581,16 +4582,15 @@ function renderFixedCostSettings() {
   const el = $('#fixedCostsSection');
   if (!el) return;
   const fixedCosts = settings.fixedCosts || [];
-  el.innerHTML = `
+  el.innerHTML = html`
     <div id="fixedCostList" style="margin-bottom:12px;">
-      ${fixedCosts.length === 0 ? '<p style="color:var(--text-muted);font-size:12.5px;margin:0;">No fixed costs added yet.</p>' :
-        fixedCosts.map((c, i) => `
+      ${fixedCosts.length === 0 ? html`<p style="color:var(--text-muted);font-size:12.5px;margin:0;">No fixed costs added yet.</p>` :
+        fixedCosts.map((c, i) => html`
           <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
-            <span style="flex:1;">${escapeHtml(c.name)}</span>
+            <span style="flex:1;">${c.name}</span>
             <strong>${fmtPrice(c.amount)}</strong>
-            <button class="btn danger small" data-del-fc="${i}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">✕</button>
-          </div>`).join('')
-      }
+            <button class="btn danger small" data-del-fc="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>
+          </div>`)}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <input type="text"   id="fcName"   placeholder="e.g. Rent"   style="flex:2;min-width:120px;">
@@ -4660,22 +4660,22 @@ function overheadSettingsHtml() {
     ? KhaytOverheadRate.clean(settings.overheadPerHour) : { enabled: false, monthlyHours: 0 };
   const r = overheadResolved();
   const left = r && r.left.length
-    ? `<p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${escapeHtml(t('set.overhead_left', { names: r.left.map((x) => x.name).join(', ') }))}</p>` : '';
-  return `
+    ? html`<p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${t('set.overhead_left', { names: r.left.map((x) => x.name).join(', ') })}</p>` : '';
+  return html`
     <div id="overheadSettings" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
-      <div class="settings-section-head" style="font-size:13px;">${escapeHtml(t('set.overhead_title'))}</div>
+      <div class="settings-section-head" style="font-size:13px;">${t('set.overhead_title')}</div>
       <label style="display:flex;gap:8px;align-items:center;margin:6px 0;">
         <input type="checkbox" id="ohEnabled" ${oh.enabled ? 'checked' : ''}>
-        <span>${escapeHtml(t('set.overhead_on'))}</span>
+        <span>${t('set.overhead_on')}</span>
       </label>
-      <p style="color:var(--text-muted);font-size:12px;margin:0 0 8px;">${escapeHtml(t('set.overhead_hint'))}</p>
+      <p style="color:var(--text-muted);font-size:12px;margin:0 0 8px;">${t('set.overhead_hint')}</p>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <label for="ohHours" style="font-size:12.5px;">${escapeHtml(t('set.overhead_hours'))}</label>
+        <label for="ohHours" style="font-size:12.5px;">${t('set.overhead_hours')}</label>
         <input type="number" id="ohHours" min="0" step="1" style="width:110px;"
-          placeholder="${escapeHtml(t('set.overhead_hours_ph'))}" value="${oh.monthlyHours > 0 ? oh.monthlyHours : ''}">
+          placeholder="${t('set.overhead_hours_ph')}" value="${oh.monthlyHours > 0 ? oh.monthlyHours : ''}">
       </div>
-      <p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${escapeHtml(t('set.overhead_hours_hint'))}</p>
-      <p id="ohRateLine" style="font-size:12.5px;margin:8px 0 0;font-weight:600;">${escapeHtml(overheadExplanation(r))}</p>
+      <p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${t('set.overhead_hours_hint')}</p>
+      <p id="ohRateLine" style="font-size:12.5px;margin:8px 0 0;font-weight:600;">${overheadExplanation(r)}</p>
       ${left}
     </div>`;
 }
@@ -4715,7 +4715,7 @@ function renderEstimatorSettings() {
     ? CAL.calibrate(typeof printLog !== 'undefined' ? printLog : [], { allocate: OL.allocateActuals }, {})
     : null;
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <div class="inline-pair">
       <div>
         <label data-i18n="est.density">Filament density (g/cm³)</label>
@@ -4740,9 +4740,9 @@ function renderEstimatorSettings() {
     <div style="margin-top:10px;">
       <label data-i18n="est.rate">How fast your printers actually run (g/hour)</label>
       <input type="number" id="est_rate" step="0.1" min="0.1" value="${Math.round(cur.densityGPerCm3 * cur.throughputMm3PerS * 3.6 * 10) / 10}"${cal ? ' disabled' : ''}>
-      <div style="font-size:11px;margin-top:4px;color:${cal ? 'var(--ok,#159d68)' : 'var(--text-muted)'};">${escapeHtml(cal
+      <div style="font-size:11px;margin-top:4px;color:${cal ? 'var(--ok,#159d68)' : 'var(--text-muted)'};">${cal
         ? t('est.rate_measured', { rate: cal.gramsPerHour, n: cal.jobs })
-        : t('est.rate_guess'))}</div>
+        : t('est.rate_guess')}</div>
     </div>`;
 
   // Saved as they are edited — this panel has no save button, and a shop that
@@ -4811,20 +4811,20 @@ async function renderLanPinPhones() {
   const when = (iso) => { try { return new Date(iso).toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
   const after = Date.now() >= Date.parse(res.pairBy);
   const date = day(res.pairBy);
-  box.innerHTML = `
-    <label>${escapeHtml(t('lan.pinphones_head'))}</label>
+  box.innerHTML = html`
+    <label>${t('lan.pinphones_head')}</label>
     <div role="status" style="background:color-mix(in srgb, var(--warning, #d97706) 14%, transparent);color:var(--warning-text, #92400e);border-radius:8px;padding:10px 12px;margin:6px 0 8px;font-size:12.5px;">
-      <b>${escapeHtml(t(after ? 'lan.pinphones_since' : 'lan.pinphones_by', { date }))}</b>
-      <div style="margin-top:3px;">${escapeHtml(t(after ? 'lan.pinphones_since_body' : 'lan.pinphones_by_body'))}</div>
+      <b>${t(after ? 'lan.pinphones_since' : 'lan.pinphones_by', { date })}</b>
+      <div style="margin-top:3px;">${t(after ? 'lan.pinphones_since_body' : 'lan.pinphones_by_body')}</div>
     </div>
-    ${phones.map((ph) => `
+    ${phones.map((ph) => html`
       <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;padding:4px 0;">
-        <span dir="ltr" style="font-variant-numeric:tabular-nums;">${escapeHtml(ph.address)}</span>
-        ${ph.build ? `<span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_build', { build: ph.build }))}</span>` : ''}
-        <span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_seen', { when: when(ph.lastSeen) }))}</span>
-      </div>`).join('')}
-    <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${escapeHtml(t('lan.pinphones_how'))}</div>
-    <button type="button" class="btn primary small" id="btnPinPhonesPair">${escapeHtml(t('pp.pair_btn'))}…</button>`;
+        <span dir="ltr" style="font-variant-numeric:tabular-nums;">${ph.address}</span>
+        ${ph.build ? html`<span style="color:var(--text-muted);">${t('lan.pinphones_build', { build: ph.build })}</span>` : ''}
+        <span style="color:var(--text-muted);">${t('lan.pinphones_seen', { when: when(ph.lastSeen) })}</span>
+      </div>`)}
+    <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${t('lan.pinphones_how')}</div>
+    <button type="button" class="btn primary small" id="btnPinPhonesPair">${t('pp.pair_btn')}…</button>`;
   box.hidden = false;
   box.querySelector('#btnPinPhonesPair')?.addEventListener('click', () => {
     if (window.KhaytPhonePairing && typeof window.KhaytPhonePairing.openDialog === 'function') {
@@ -4848,18 +4848,18 @@ async function renderLanPairedPhones() {
     return;
   }
   if (!devices.length) {
-    box.innerHTML = `<div style="color:var(--text-muted);">${escapeHtml(t('lan.phones_none'))}</div>`;
+    box.innerHTML = html`<div style="color:var(--text-muted);">${t('lan.phones_none')}</div>`;
     return;
   }
   const canSignOut = canSignOutPhones();
-  box.innerHTML = devices.map((d) => `
+  box.innerHTML = html`${devices.map((d) => html`
     <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
       <div style="flex:1;min-width:0;">
-        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(d.name || t('lan.phones_unnamed'))}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('lan.phones_seen', { date: day(d.lastSeenAt) }))}</div>
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${d.name || t('lan.phones_unnamed')}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${t('lan.phones_seen', { date: day(d.lastSeenAt) })}</div>
       </div>
-      ${canSignOut ? `<button type="button" class="btn ghost small" data-sign-out="${escapeHtml(d.deviceId)}" data-name="${escapeHtml(d.name || '')}">${escapeHtml(t('lan.phones_sign_out'))}…</button>` : ''}
-    </div>`).join('');
+      ${canSignOut ? html`<button type="button" class="btn ghost small" data-sign-out="${d.deviceId}" data-name="${d.name || ''}">${t('lan.phones_sign_out')}…</button>` : ''}
+    </div>`)}`;
 }
 
 function renderLanApiSettings() {
@@ -4873,7 +4873,7 @@ function renderLanApiSettings() {
   // one (a tunnel left running, say) can still see it and turn it off.
   const devOnly = (inUse) => (inUse ? "" : " pro-only");
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px;">
       <input type="checkbox" id="lan_enabled" style="width:auto;margin:0;" ${lan.enabled ? 'checked' : ''}>
       <span data-i18n="lan.enabled">Enable LAN REST API</span>
@@ -4885,13 +4885,13 @@ function renderLanApiSettings() {
       </div>
       <div>
         <label data-i18n="lan.pin">Owner LAN PIN (queue API, kiosk, tunnel)</label>
-        <input type="password" id="lan_pin" value="${escapeHtml(secretInputValue(lan.pin))}" minlength="8" maxlength="64" placeholder="${escapeHtml(secretFieldPlaceholder(lan.pin) || t('lan.pin_placeholder', { n: 8 }))}" autocomplete="off">
+        <input type="password" id="lan_pin" value="${secretInputValue(lan.pin)}" minlength="8" maxlength="64" placeholder="${secretFieldPlaceholder(lan.pin) || t('lan.pin_placeholder', { n: 8 })}" autocomplete="off">
       </div>
     </div>
     <div class="inline-pair lan-dev${devOnly(!!lan.intakePin)}" style="margin-top:10px;">
       <div>
         <label data-i18n="lan.intake_pin">Intake form PIN (customers)</label>
-        <input type="text" id="lan_intake_pin" value="${escapeHtml(secretInputValue(lan.intakePin))}" maxlength="12" placeholder="${escapeHtml(secretFieldPlaceholder(lan.intakePin) || 'Auto-generated on start')}" autocomplete="off" style="font-family:monospace;letter-spacing:.1em;">
+        <input type="text" id="lan_intake_pin" value="${secretInputValue(lan.intakePin)}" maxlength="12" placeholder="${secretFieldPlaceholder(lan.intakePin) || 'Auto-generated on start'}" autocomplete="off" style="font-family:monospace;letter-spacing:.1em;">
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.intake_pin_hint">Optional legacy PIN — customers open /intake directly; no PIN required on current versions</div>
         <div id="lanIntakePinLive" style="font-size:11px;color:var(--text-muted);margin-top:4px;display:none;"></div>
       </div>
@@ -4922,14 +4922,14 @@ function renderLanApiSettings() {
             <label data-i18n="lan.iq_printer">Price using this printer preset</label>
             <select id="lan_iq_preset">
               <option value="" data-i18n="lan.iq_pick">— Select —</option>
-              ${(printers || []).map((p) => `<option value="${escapeHtml(p.id)}" ${lan.intakeQuote?.presetId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+              ${(printers || []).map((p) => html`<option value="${p.id}" ${lan.intakeQuote?.presetId === p.id ? 'selected' : ''}>${p.name}</option>`)}
             </select>
           </div>
           <div>
             <label data-i18n="lan.iq_filament">Material</label>
             <select id="lan_iq_filament">
               <option value="" data-i18n="lan.iq_flat">Use the figures below</option>
-              ${(inventory || []).filter((i) => i && i.id).map((i) => `<option value="${escapeHtml(i.id)}" ${lan.intakeQuote?.filamentId === i.id ? 'selected' : ''}>${escapeHtml(i.material || i.name || i.id)}</option>`).join('')}
+              ${(inventory || []).filter((i) => i && i.id).map((i) => html`<option value="${i.id}" ${lan.intakeQuote?.filamentId === i.id ? 'selected' : ''}>${i.material || i.name || i.id}</option>`)}
             </select>
           </div>
         </div>
@@ -4970,7 +4970,7 @@ function renderLanApiSettings() {
       <div style="flex:1;">
         <label data-i18n="lan.webhook_token">Printer Webhook Token</label>
         <div style="display:flex;gap:6px;">
-          <input type="password" id="lan_wh_token" value="${escapeHtml(secretInputValue(lan.webhookToken))}" placeholder="${escapeHtml(secretFieldPlaceholder(lan.webhookToken) || 'e.g. secret123')}" style="flex:1;" autocomplete="off">
+          <input type="password" id="lan_wh_token" value="${secretInputValue(lan.webhookToken)}" placeholder="${secretFieldPlaceholder(lan.webhookToken) || 'e.g. secret123'}" style="flex:1;" autocomplete="off">
           <button class="btn ghost small" id="btnGenWebhookToken" data-i18n="lan.wh_generate">Generate</button>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_token_hint">Used to authenticate printer webhook calls</div>
@@ -4980,21 +4980,21 @@ function renderLanApiSettings() {
     <div class="inline-pair lan-dev${devOnly(!!(lan.sallaWebhookSecret || lan.zidWebhookSecret))}" style="margin-top:10px;">
       <div style="flex:1;">
         <label data-i18n="lan.salla_secret">Salla webhook secret</label>
-        <input type="password" id="lan_salla_secret" value="${escapeHtml(secretInputValue(lan.sallaWebhookSecret))}" placeholder="${escapeHtml(secretFieldPlaceholder(lan.sallaWebhookSecret) || 'From Salla dashboard')}" autocomplete="off">
+        <input type="password" id="lan_salla_secret" value="${secretInputValue(lan.sallaWebhookSecret)}" placeholder="${secretFieldPlaceholder(lan.sallaWebhookSecret) || 'From Salla dashboard'}" autocomplete="off">
       </div>
       <div style="flex:1;">
         <label data-i18n="lan.zid_secret">Zid webhook secret</label>
-        <input type="password" id="lan_zid_secret" value="${escapeHtml(secretInputValue(lan.zidWebhookSecret))}" placeholder="${escapeHtml(secretFieldPlaceholder(lan.zidWebhookSecret) || 'From Zid dashboard')}" autocomplete="off">
+        <input type="password" id="lan_zid_secret" value="${secretInputValue(lan.zidWebhookSecret)}" placeholder="${secretFieldPlaceholder(lan.zidWebhookSecret) || 'From Zid dashboard'}" autocomplete="off">
       </div>
     </div>
     <div id="lanStatusRow" style="margin:12px 0;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);font-size:13px;">${lan.enabled ? '🟢 Server active' : '⚫ Server stopped'}</div>
     <div id="lanQrWrap" style="margin-bottom:12px;display:${lan.enabled ? 'block' : 'none'};"></div>
     <div style="margin:12px 0;">
-      <label>${escapeHtml(t('lan.phones_title'))}</label>
+      <label>${t('lan.phones_title')}</label>
       <div id="lanPairedPhones" style="font-size:13px;"></div>
       <div id="lanPairedPhonesFoot"></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('lan.phones_hint'))}</div>
-      ${global.KhaytConnectHelp ? `<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${t('lan.phones_hint')}</div>
+      ${global.KhaytConnectHelp ? html`<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
     </div>
     <div id="lanPinPhones" style="margin:12px 0;" hidden></div>
     <div id="lanWebhookSection" style="display:${lan.enabled && lan.webhookToken ? 'block' : 'none'};margin:10px 0;">
@@ -5128,12 +5128,12 @@ function renderZatcaPhase2Settings() {
   const hasCsid  = !!z2.csid;
   const hasPcsid = !!z2.pcsid;
 
-  const stepClass = (done) => done ? 'style="color:var(--success)"' : '';
+  const stepClass = (done) => done ? html`style="color:var(--success)"` : '';
   // Registered with ZATCA, ZATCA invoices on, reporting OFF: every invoice issued now goes
   // unreported, so it is said where the switch is (#2958 read, D3).
   const unreported = settings.enableZatca !== false && (hasCsid || hasPcsid) && !z2.enabled;
-  el.innerHTML = `
-    ${unreported ? `<div class="z2-unreported" role="alert" style="margin-bottom:10px;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);color:var(--warning);font-size:12.5px;">${escapeHtml(t('zatca2.reporting_off'))}</div>` : ''}
+  el.innerHTML = html`
+    ${unreported ? html`<div class="z2-unreported" role="alert" style="margin-bottom:10px;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);color:var(--warning);font-size:12.5px;">${t('zatca2.reporting_off')}</div>` : ''}
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:12px;">
       <input type="checkbox" id="z2_enabled" style="width:auto;margin:0;" ${z2.enabled ? 'checked' : ''}>
       <span data-i18n="zatca2.enable">Send invoices to ZATCA (Phase 2 e-invoicing)</span>
@@ -5149,17 +5149,17 @@ function renderZatcaPhase2Settings() {
         </div>
         <div>
           <label data-i18n="zatca2.city">City</label>
-          <input type="text" id="z2_city" value="${escapeHtml(z2.city || 'Riyadh')}" placeholder="Riyadh">
+          <input type="text" id="z2_city" value="${z2.city || 'Riyadh'}" placeholder="Riyadh">
         </div>
       </div>
       <div class="inline-pair">
         <div>
           <label data-i18n="zatca2.org">Organization name (for CSR)</label>
-          <input type="text" id="z2_org" value="${escapeHtml(z2.org || shopName() || '')}" placeholder="My Shop LLC">
+          <input type="text" id="z2_org" value="${z2.org || shopName() || ''}" placeholder="My Shop LLC">
         </div>
         <div>
           <label data-i18n="zatca2.industry">Industry (for CSR)</label>
-          <input type="text" id="z2_industry" value="${escapeHtml(z2.industry || '3D Printing')}" placeholder="3D Printing">
+          <input type="text" id="z2_industry" value="${z2.industry || '3D Printing'}" placeholder="3D Printing">
         </div>
       </div>
 
@@ -5185,7 +5185,7 @@ function renderZatcaPhase2Settings() {
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;" data-i18n="zatca2.step2_hint">Khayt prepares a registration request. In ZATCA’s Fatoora portal, create a one-time code, enter it below, and Khayt registers this computer as your invoicing device (for testing first).</div>
         <label data-i18n="zatca2.egs_cn">Device name for ZATCA (EGS serial)</label>
-        <input type="text" id="z2_cn" value="${escapeHtml(z2.cn || '')}" placeholder="1-123456789-1|MyShop|SN001" style="margin-bottom:8px;">
+        <input type="text" id="z2_cn" value="${z2.cn || ''}" placeholder="1-123456789-1|MyShop|SN001" style="margin-bottom:8px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <button class="btn ghost small" id="btnZ2GenCsr" data-i18n="zatca2.gen_csr">Prepare registration request</button>
         </div>
@@ -5225,7 +5225,7 @@ function renderZatcaPhase2Settings() {
           <span data-i18n="zatca2.email_after_submit">Email invoice to client after successful submission</span>
         </label>
         <div id="z2SubmitStatus" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
-          ${(z2.invoiceCounter||0) > 0 ? `✅ ${z2.invoiceCounter} ${escapeHtml(t('zatca2.invoices_submitted') || 'invoice(s) submitted')}` : t('zatca2.no_submissions')}
+          ${(z2.invoiceCounter||0) > 0 ? `✅ ${z2.invoiceCounter} ${t('zatca2.invoices_submitted') || 'invoice(s) submitted'}` : t('zatca2.no_submissions')}
         </div>
         <div id="z2SubmissionLog" style="max-height:180px;overflow:auto;font-size:11px;"></div>
       </div>
@@ -5261,7 +5261,7 @@ function renderZatcaPhase2Settings() {
     const res = await window.hubAPI?.zatcaGetPubkey?.();
     const ks = el.querySelector('#z2KeyStatus');
     if (res?.ok) {
-      if (ks) ks.innerHTML = `<details><summary>Public Key (click to expand)</summary><pre style="font-size:9px;white-space:pre-wrap;word-break:break-all;">${escapeHtml(res.publicKey)}</pre></details>`;
+      if (ks) ks.innerHTML = html`<details><summary>Public Key (click to expand)</summary><pre style="font-size:9px;white-space:pre-wrap;word-break:break-all;">${res.publicKey}</pre></details>`;
     } else {
       if (ks) ks.textContent = 'No key pair found — generate one first';
     }
@@ -5338,22 +5338,22 @@ function renderZatcaPhase2Settings() {
   const subs = (settings.zatcaPhase2?.submissions || []).slice(0, 20);
   if (logEl) {
     if (!subs.length) {
-      logEl.innerHTML = `<p style="color:var(--text-muted);margin:0;">${escapeHtml(t('zatca2.log_empty') || 'No submission attempts yet.')}</p>`;
+      logEl.innerHTML = html`<p style="color:var(--text-muted);margin:0;">${t('zatca2.log_empty') || 'No submission attempts yet.'}</p>`;
     } else {
-      logEl.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+      logEl.innerHTML = html`<table style="width:100%;border-collapse:collapse;">
         <thead><tr style="text-align:start;color:var(--text-muted);">
-          <th style="padding:4px 6px;">${escapeHtml(t('inv.date') || 'Date')}</th>
-          <th style="padding:4px 6px;">${escapeHtml(t('inv.invoice_no') || 'Invoice')}</th>
-          <th style="padding:4px 6px;">${escapeHtml(t('common.status') || 'Status')}</th>
+          <th style="padding:4px 6px;">${t('inv.date') || 'Date'}</th>
+          <th style="padding:4px 6px;">${t('inv.invoice_no') || 'Invoice'}</th>
+          <th style="padding:4px 6px;">${t('common.status') || 'Status'}</th>
         </tr></thead>
         <tbody>${subs.map(s => {
           const color = s.status === 'accepted' ? 'var(--success)' : s.status === 'rejected' ? 'var(--danger)' : 'var(--warning)';
-          return `<tr style="border-top:1px solid var(--border);">
-            <td style="padding:4px 6px;">${escapeHtml((s.at || '').slice(0, 10))}</td>
-            <td style="padding:4px 6px;">${escapeHtml(s.invoiceNumber || s.orderId || '—')}</td>
-            <td style="padding:4px 6px;color:${color};">${escapeHtml(s.status || '—')}</td>
+          return html`<tr style="border-top:1px solid var(--border);">
+            <td style="padding:4px 6px;">${(s.at || '').slice(0, 10)}</td>
+            <td style="padding:4px 6px;">${s.invoiceNumber || s.orderId || '—'}</td>
+            <td style="padding:4px 6px;color:${color};">${s.status || '—'}</td>
           </tr>`;
-        }).join('')}</tbody></table>`;
+        })}</tbody></table>`;
     }
   }
 }
@@ -5371,37 +5371,37 @@ function renderExchangeRatesSettings() {
     // not converted to zero (lib/order-money.js convertToBase), and a field
     // reading 0.00 said the opposite (Nov 11 review, W10).
     const rate = +rates[code] > 0 ? rates[code] : '';
-    return `<tr>
+    return html`<tr>
       <td style="padding:6px 8px;font-size:12.5px;">
-        <strong>${escapeHtml(code)}</strong>
-        <span style="color:var(--text-muted);margin-inline-start:4px;font-size:11px;">${escapeHtml(cur.label)}</span>
+        <strong>${code}</strong>
+        <span style="color:var(--text-muted);margin-inline-start:4px;font-size:11px;">${cur.label}</span>
       </td>
       <td style="padding:6px 8px;">
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="font-size:11px;color:var(--text-muted);">1 ${escapeHtml(code)} =</span>
-          <input type="number" class="xr-input" data-code="${escapeHtml(code)}" aria-label="1 ${escapeHtml(code)} = ? ${escapeHtml(base)}" value="${escapeHtml(String(rate))}" min="0" step="0.0001" placeholder="${escapeHtml(t('xr.not_set'))}" style="width:90px;padding:3px 6px;font-size:12px;">
-          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(base)}</span>
+          <span style="font-size:11px;color:var(--text-muted);">1 ${code} =</span>
+          <input type="number" class="xr-input" data-code="${code}" aria-label="1 ${code} = ? ${base}" value="${String(rate)}" min="0" step="0.0001" placeholder="${t('xr.not_set')}" style="width:90px;padding:3px 6px;font-size:12px;">
+          <span style="font-size:11px;color:var(--text-muted);">${base}</span>
         </div>
       </td>
     </tr>`;
-  }).join('');
+  });
 
   const updatedAt = settings.exchangeRatesUpdatedAt;
   const updatedHtml = updatedAt
-    ? `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml((t('xr.updated') || 'Updated') + ' ' + new Date(updatedAt).toLocaleString())}</span>`
+    ? html`<span style="font-size:11px;color:var(--text-muted);">${(t('xr.updated') || 'Updated') + ' ' + new Date(updatedAt).toLocaleString()}</span>`
     : '';
-  el.innerHTML = `
+  el.innerHTML = html`
     <div style="margin-bottom:6px;">
-      <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('xr.hint') || 'Exchange rates are used to convert foreign-currency orders into your base currency for analytics reporting.')}</p>
+      <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('xr.hint') || 'Exchange rates are used to convert foreign-currency orders into your base currency for analytics reporting.'}</p>
       <div style="display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap;">
-        <button type="button" id="xrFetchBtn" class="btn small">⟳ ${escapeHtml(t('xr.fetch') || 'Fetch live rates')}</button>
+        <button type="button" id="xrFetchBtn" class="btn small">⟳ ${t('xr.fetch') || 'Fetch live rates'}</button>
         ${updatedHtml}
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
         <thead>
           <tr style="border-bottom:1px solid var(--border);">
-            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:11px;">${escapeHtml(t('xr.currency') || 'Currency')}</th>
-            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:11px;">${escapeHtml(t('xr.rate') || 'Rate')} (${escapeHtml(t('xr.rate_hint') || 'base currency units per 1 foreign unit')})</th>
+            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:11px;">${t('xr.currency') || 'Currency'}</th>
+            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:11px;">${t('xr.rate') || 'Rate'} (${t('xr.rate_hint') || 'base currency units per 1 foreign unit'})</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -5476,32 +5476,32 @@ function renderBnplSettings() {
   const apiRows = apiSvcs.map(svc => {
     const cfg = b[svc.id] || {};
     const flds = svc.fields.map(f =>
-      `<div style="flex:1;min-width:140px;">
-        <label style="font-size:11px;">${escapeHtml(f.label)}</label>
-        <input type="${f.type}" id="bnpl_${svc.id}_${f.key}" value="${escapeHtml(cfg[f.key]||'')}" placeholder="${escapeHtml(f.ph)}" autocomplete="off">
+      html`<div style="flex:1;min-width:140px;">
+        <label style="font-size:11px;">${f.label}</label>
+        <input type="${f.type}" id="bnpl_${svc.id}_${f.key}" value="${cfg[f.key]||''}" placeholder="${f.ph}" autocomplete="off">
       </div>`
-    ).join('');
-    return `
+    );
+    return html`
     <div style="padding:12px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:10px;">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;font-weight:600;">
         <input type="checkbox" id="bnpl_${svc.id}_en" style="width:auto;margin:0;" ${cfg.enabled?'checked':''}>
-        <span style="color:${BNPL_CATALOG.find(c=>c.id===svc.id)?.color||'inherit'}">${escapeHtml(svc.label)}</span>
-        <span style="font-size:11px;font-weight:400;color:var(--text-muted);">${escapeHtml(BNPL_CATALOG.find(c=>c.id===svc.id)?.desc||'')}</span>
+        <span style="color:${BNPL_CATALOG.find(c=>c.id===svc.id)?.color||'inherit'}">${svc.label}</span>
+        <span style="font-size:11px;font-weight:400;color:var(--text-muted);">${BNPL_CATALOG.find(c=>c.id===svc.id)?.desc||''}</span>
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">${flds}</div>
     </div>`;
-  }).join('');
+  });
 
   // Directory cards for info-only services
   const dirCards = BNPL_CATALOG.filter(s => !s.hasApi).map(s =>
-    `<a href="#" class="bnpl-dir-card" data-url="${escapeHtml(s.dashUrl)}" style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid ${escapeHtml(s.color)};text-decoration:none;color:inherit;cursor:pointer;">
-      <div style="font-weight:600;font-size:13px;">${escapeHtml(s.name)}</div>
+    html`<a href="#" class="bnpl-dir-card" data-url="${s.dashUrl}" style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid ${s.color};text-decoration:none;color:inherit;cursor:pointer;">
+      <div style="font-weight:600;font-size:13px;">${s.name}</div>
       <div style="font-size:11px;color:var(--text-muted);">${s.regions.slice(0,5).join(' · ')}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${escapeHtml(s.desc)}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${s.desc}</div>
     </a>`
-  ).join('');
+  );
 
-  el.innerHTML = `
+  el.innerHTML = html`
     <h4 style="margin-bottom:10px;font-size:13px;" data-i18n="bnpl.integrated">${t('bnpl.integrated')}</h4>
     ${apiRows}
     <button class="btn primary small" id="btnSaveBnpl" style="margin-bottom:18px;" data-i18n="common.save">${t('common.save')}</button>
@@ -5561,27 +5561,27 @@ function renderShippingSettings() {
   })();
   const rows = carriers.map(c => {
     const cfg = sh[c.id] || {};
-    const flds = fields.map(f => `
+    const flds = fields.map(f => html`
       <div style="flex:1;min-width:150px;">
-        <label style="font-size:11px;">${escapeHtml(f.label)}</label>
-        <input type="${f.type}" id="ship_${c.id}_${f.key}" value="${escapeHtml(f.type === 'password' ? secretInputValue(cfg[f.key]) : (cfg[f.key] || ''))}" placeholder="${escapeHtml(f.type === 'password' ? (secretFieldPlaceholder(cfg[f.key]) || f.ph) : f.ph)}" autocomplete="off">
-      </div>`).join('');
+        <label style="font-size:11px;">${f.label}</label>
+        <input type="${f.type}" id="ship_${c.id}_${f.key}" value="${f.type === 'password' ? secretInputValue(cfg[f.key]) : (cfg[f.key] || '')}" placeholder="${f.type === 'password' ? (secretFieldPlaceholder(cfg[f.key]) || f.ph) : f.ph}" autocomplete="off">
+      </div>`);
     const hookUrl = `${baseUrl}/api/webhook/${c.id}`;
-    return `
+    return html`
     <div style="padding:12px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:10px;">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;font-weight:600;">
         <input type="checkbox" id="ship_${c.id}_en" style="width:auto;margin:0;" ${cfg.enabled ? 'checked' : ''}>
-        <span>${escapeHtml(c.label)}</span>
+        <span>${c.label}</span>
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">${flds}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('ship.webhook_url') || 'Inbound status webhook')}: <code style="user-select:all;">${escapeHtml(hookUrl)}</code></div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">${t('ship.webhook_url') || 'Inbound status webhook'}: <code style="user-select:all;">${hookUrl}</code></div>
     </div>`;
-  }).join('');
+  });
 
-  el.innerHTML = `
-    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(t('ship.settings_hint') || 'Optional — shipping works fully by hand. Add a carrier key to auto-create labels, and a webhook secret to receive live status updates.')}</p>
+  el.innerHTML = html`
+    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('ship.settings_hint') || 'Optional — shipping works fully by hand. Add a carrier key to auto-create labels, and a webhook secret to receive live status updates.'}</p>
     ${rows}
-    <button class="btn primary small" id="btnSaveShipping" data-i18n="common.save">${escapeHtml(t('common.save'))}</button>`;
+    <button class="btn primary small" id="btnSaveShipping" data-i18n="common.save">${t('common.save')}</button>`;
 
   el.querySelector('#btnSaveShipping')?.addEventListener('click', () => {
     const saved = { ...(settings.shipping || {}) };
@@ -5634,7 +5634,7 @@ async function setTelemetryConsent(crash, usage) {
   if (anyOn && !installId) {
     // Rotating, non-identifying install id — created only on opt-in.
     const b = new Uint8Array(8); crypto.getRandomValues(b);
-    installId = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    installId = Array.from(b, x => x.toString(16).padStart(2, '0'));
   }
   settings.telemetry = {
     crashOptIn: crash, usageOptIn: usage,
@@ -5692,19 +5692,19 @@ function renderTelemetryAsk() {
     card.setAttribute('aria-labelledby', 'telemetryAskTitle');
     main.prepend(card);
   }
-  card.innerHTML = `
-    <div class="telemetry-ask-title" id="telemetryAskTitle">${escapeHtml(t('tel.ask_title'))}</div>
-    <p class="telemetry-ask-body" id="telemetryAskBody">${escapeHtml(t('tel.ask_body'))}</p>
+  card.innerHTML = html`
+    <div class="telemetry-ask-title" id="telemetryAskTitle">${t('tel.ask_title')}</div>
+    <p class="telemetry-ask-body" id="telemetryAskBody">${t('tel.ask_body')}</p>
     <label class="telemetry-ask-usage">
       <input type="checkbox" id="telemetryAskUsage">
-      <span><span>${escapeHtml(t('tel.ask_usage'))}</span><br>
-      <span class="telemetry-ask-hint">${escapeHtml(t('tel.usage_hint'))}</span></span>
+      <span><span>${t('tel.ask_usage')}</span><br>
+      <span class="telemetry-ask-hint">${t('tel.usage_hint')}</span></span>
     </label>
     <div class="telemetry-ask-foot">
-      <span class="telemetry-ask-hint">${escapeHtml(t('tel.ask_later', { section: t('tel.section') }))}</span>
+      <span class="telemetry-ask-hint">${t('tel.ask_later', { section: t('tel.section') })}</span>
       <span class="telemetry-ask-buttons">
-        <button type="button" class="btn small" data-tel-ask="not-now">${escapeHtml(t('tel.ask_not_now'))}</button>
-        <button type="button" class="btn small primary" data-tel-ask="share">${escapeHtml(t('tel.ask_share'))}</button>
+        <button type="button" class="btn small" data-tel-ask="not-now">${t('tel.ask_not_now')}</button>
+        <button type="button" class="btn small primary" data-tel-ask="share">${t('tel.ask_share')}</button>
       </span>
     </div>`;
   // Once the anonymous install count is live, "sends nothing unless you allow
@@ -5740,11 +5740,11 @@ async function renderActiveCountRow(el) {
   // "Sends nothing by default" stops being true the day the count is live.
   const hint = el.querySelector('#telHint');
   if (hint) hint.textContent = t('tel.hint_count');
-  row.innerHTML = `
+  row.innerHTML = html`
     <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;margin-top:8px;">
       <input type="checkbox" id="tel_active" style="width:auto;margin-top:3px;" ${st.on ? 'checked' : ''}>
-      <span><b>${escapeHtml(t('tel.active'))}</b><br>
-      <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('tel.active_hint'))}</span></span>
+      <span><b>${t('tel.active')}</b><br>
+      <span style="font-size:12px;color:var(--text-muted);">${t('tel.active_hint')}</span></span>
     </label>`;
   row.querySelector('#tel_active')?.addEventListener('change', async (e) => {
     const box = e.target;
@@ -5763,22 +5763,22 @@ function renderTelemetrySettings() {
   const el = $('#telemetrySection');
   if (!el) return;
   const tm = settings.telemetry || {};
-  el.innerHTML = `
-    <p id="telHint" style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(t('tel.hint') || 'Khayt sends nothing by default. You can optionally share crash reports and anonymous usage counts to help fix bugs. Never your orders, customers, prices or files.')}</p>
+  el.innerHTML = html`
+    <p id="telHint" style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('tel.hint') || 'Khayt sends nothing by default. You can optionally share crash reports and anonymous usage counts to help fix bugs. Never your orders, customers, prices or files.'}</p>
     <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;margin-bottom:8px;">
       <input type="checkbox" id="tel_crash" style="width:auto;margin-top:3px;" ${tm.crashOptIn ? 'checked' : ''}>
-      <span><b>${escapeHtml(t('tel.crash') || 'Share crash reports')}</b><br>
-      <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('tel.crash_hint') || 'A scrubbed error message and stack trace when something breaks.')}</span></span>
+      <span><b>${t('tel.crash') || 'Share crash reports'}</b><br>
+      <span style="font-size:12px;color:var(--text-muted);">${t('tel.crash_hint') || 'A scrubbed error message and stack trace when something breaks.'}</span></span>
     </label>
     <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;">
       <input type="checkbox" id="tel_usage" style="width:auto;margin-top:3px;" ${tm.usageOptIn ? 'checked' : ''}>
-      <span><b>${escapeHtml(t('tel.usage') || 'Share anonymous usage counts')}</b><br>
-      <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('tel.usage_hint') || 'Which features are used, as counts only — never what is in them.')}</span></span>
+      <span><b>${t('tel.usage') || 'Share anonymous usage counts'}</b><br>
+      <span style="font-size:12px;color:var(--text-muted);">${t('tel.usage_hint') || 'Which features are used, as counts only — never what is in them.'}</span></span>
     </label>
     <div id="activeCountRow"></div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
-      <button class="btn small" id="btnViewTelemetry">${escapeHtml(t('tel.view') || 'View what’s collected')}</button>
-      ${tm.consentAt ? `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('tel.consented') || 'Consented')}: ${escapeHtml(String(tm.consentAt).split('T')[0])}</span>` : ''}
+      <button class="btn small" id="btnViewTelemetry">${t('tel.view') || 'View what’s collected'}</button>
+      ${tm.consentAt ? html`<span style="font-size:11px;color:var(--text-muted);">${t('tel.consented') || 'Consented'}: ${String(tm.consentAt).split('T')[0]}</span>` : ''}
     </div>`;
 
   const persist = async () => {
@@ -5812,9 +5812,9 @@ function renderTelemetrySettings() {
       });
     }
     const body = (!sample.crash && !sample.usage)
-      ? `<p style="font-size:13px;">${escapeHtml(t('tel.nothing') || 'Nothing is collected — both options are off.')}</p>`
-      : `<p style="font-size:12.5px;color:var(--text-dim);margin-bottom:8px;">${escapeHtml(t('tel.view_hint') || 'This is exactly what would be sent — nothing else.')}</p>
-         <pre style="max-height:52vh;overflow:auto;background:var(--bg-elev);padding:12px;border-radius:var(--radius);font-size:11.5px;white-space:pre-wrap;">${escapeHtml(JSON.stringify(sample, null, 2))}</pre>`;
+      ? html`<p style="font-size:13px;">${t('tel.nothing') || 'Nothing is collected — both options are off.'}</p>`
+      : html`<p style="font-size:12.5px;color:var(--text-dim);margin-bottom:8px;">${t('tel.view_hint') || 'This is exactly what would be sent — nothing else.'}</p>
+         <pre style="max-height:52vh;overflow:auto;background:var(--bg-elev);padding:12px;border-radius:var(--radius);font-size:11.5px;white-space:pre-wrap;">${JSON.stringify(sample, null, 2)}</pre>`;
     openFormModal({ title: t('tel.view') || 'What’s collected', sizeLg: false, noSave: true, bodyHtml: body });
   });
 }
@@ -5832,28 +5832,28 @@ function renderApiTokensSettings() {
   const toks = ((settings.lanApi || {}).apiTokens) || [];
   const mayManage = canManageApiTokens();
 
-  const list = toks.length ? toks.map(tk => `
+  const list = toks.length ? toks.map(tk => html`
     <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:6px;flex-wrap:wrap;">
-      <b style="font-size:13px;">${escapeHtml(tk.label || tk.id)}</b>
-      <span style="font-size:11px;color:var(--text-muted);">${escapeHtml((tk.scopes || []).join(', ') || '—')}</span>
+      <b style="font-size:13px;">${tk.label || tk.id}</b>
+      <span style="font-size:11px;color:var(--text-muted);">${(tk.scopes || []).join(', ') || '—'}</span>
       <span class="grow" style="flex:1;"></span>
-      <span style="font-size:11px;color:var(--text-muted);">${escapeHtml((tk.createdAt || '').split('T')[0] || '')}</span>
-      ${tk.lastUsedAt ? `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('apitok.last_used', { date: (() => { try { return new Date(tk.lastUsedAt).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(tk.lastUsedAt).split('T')[0]; } })() }))}</span>` : ''}
-      ${mayManage ? `<button class="btn danger small" data-act="revoke-api-token" data-id="${escapeHtml(tk.id)}" style="margin:0;">${escapeHtml(t('api.revoke') || 'Revoke')}</button>` : ''}
-    </div>`).join('') : `<div class="empty-state" style="padding:12px;font-size:12px;">${escapeHtml(t('api.none') || 'No API tokens yet.')}</div>`;
+      <span style="font-size:11px;color:var(--text-muted);">${(tk.createdAt || '').split('T')[0] || ''}</span>
+      ${tk.lastUsedAt ? html`<span style="font-size:11px;color:var(--text-muted);">${t('apitok.last_used', { date: (() => { try { return new Date(tk.lastUsedAt).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(tk.lastUsedAt).split('T')[0]; } })() })}</span>` : ''}
+      ${mayManage ? html`<button class="btn danger small" data-act="revoke-api-token" data-id="${tk.id}" style="margin:0;">${t('api.revoke') || 'Revoke'}</button>` : ''}
+    </div>`) : html`<div class="empty-state" style="padding:12px;font-size:12px;">${t('api.none') || 'No API tokens yet.'}</div>`;
 
-  el.innerHTML = `
-    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(t('api.hint') || 'Give an automation tool (Zapier, Make, a script) access to this shop over the local API. A token only gets the scopes you tick, and is shown once.')}</p>
+  el.innerHTML = html`
+    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('api.hint') || 'Give an automation tool (Zapier, Make, a script) access to this shop over the local API. A token only gets the scopes you tick, and is shown once.'}</p>
     ${list}
-    ${mayManage ? '' : `<p style="font-size:11.5px;color:var(--text-muted);margin-top:10px;">${escapeHtml(t('apitok.owner_only'))}</p>`}
+    ${mayManage ? '' : html`<p style="font-size:11.5px;color:var(--text-muted);margin-top:10px;">${t('apitok.owner_only')}</p>`}
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-soft);${mayManage ? '' : 'display:none;'}">
-      <label>${escapeHtml(t('api.label') || 'Label')}</label>
-      <input type="text" id="apiTokLabel" placeholder="${escapeHtml(t('api.label_ph') || 'e.g. Zapier')}" style="max-width:260px;">
+      <label>${t('api.label') || 'Label'}</label>
+      <input type="text" id="apiTokLabel" placeholder="${t('api.label_ph') || 'e.g. Zapier'}" style="max-width:260px;">
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;">
-        ${API_TOKEN_SCOPES.map(sc => `<label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px;cursor:pointer;">
-          <input type="checkbox" class="apiScope" value="${sc}" style="width:auto;margin:0;"> ${escapeHtml(sc)}</label>`).join('')}
+        ${API_TOKEN_SCOPES.map(sc => html`<label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px;cursor:pointer;">
+          <input type="checkbox" class="apiScope" value="${sc}" style="width:auto;margin:0;"> ${sc}</label>`)}
       </div>
-      <button class="btn primary small" id="btnMintApiToken" style="margin-top:12px;">${escapeHtml(t('api.mint') || 'Create token')}</button>
+      <button class="btn primary small" id="btnMintApiToken" style="margin-top:12px;">${t('api.mint') || 'Create token'}</button>
     </div>`;
 
   if (!mayManage) return;
@@ -5875,9 +5875,9 @@ function renderApiTokensSettings() {
       title: t('api.created') || 'API token created',
       sizeLg: false,
       noSave: true,
-      bodyHtml: `
-        <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:10px;">${escapeHtml(t('api.copy_now') || 'Copy this now — it is shown only once and cannot be recovered.')}</p>
-        <input type="text" readonly value="${escapeHtml(r.token)}" style="width:100%;font-family:monospace;font-size:12px;" onclick="this.select()">`,
+      bodyHtml: html`
+        <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:10px;">${t('api.copy_now') || 'Copy this now — it is shown only once and cannot be recovered.'}</p>
+        <input type="text" readonly value="${r.token}" style="width:100%;font-family:monospace;font-size:12px;" onclick="this.select()">`,
     });
   });
 
@@ -5910,25 +5910,24 @@ function renderPrivacySettings() {
   // qualify it exactly when it stops holding.
   const aiP = window.KhaytAiPrivacy;
   const aiSending = aiP ? aiP.activeCustomerDataFeatures(settings.ai) : [];
-  const aiCaveat = aiSending.length ? `
+  const aiCaveat = aiSending.length ? html`
     <p class="priv-ai-caveat">
-      ${escapeHtml(t('priv.ai_active') || 'Except: an AI feature you enabled sends customer data to Anthropic.')}
-      <strong>${escapeHtml(aiSending.map((id) => t(aiP.AI_FEATURES[id].labelKey) || id).join(', '))}</strong>
-      <button type="button" class="btn small ghost" id="btnPrivReviewAi">${escapeHtml(t('priv.ai_review') || 'Review AI settings')}</button>
+      ${t('priv.ai_active') || 'Except: an AI feature you enabled sends customer data to Anthropic.'}
+      <strong>${aiSending.map((id) => t(aiP.AI_FEATURES[id].labelKey) || id).join(', ')}</strong>
+      <button type="button" class="btn small ghost" id="btnPrivReviewAi">${t('priv.ai_review') || 'Review AI settings'}</button>
     </p>` : '';
 
-  el.innerHTML = `
-    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(t('priv.settings_hint') || 'Customer data stays on this machine. Optionally anonymize old intake submissions after a set period — their contact details are removed, the request record is kept.')}</p>
+  el.innerHTML = html`
+    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('priv.settings_hint') || 'Customer data stays on this machine. Optionally anonymize old intake submissions after a set period — their contact details are removed, the request record is kept.'}</p>
     ${aiCaveat}
     <div style="max-width:240px;">
-      <label>${escapeHtml(t('priv.retention_months') || 'Anonymize intake data after (months)')}</label>
+      <label>${t('priv.retention_months') || 'Anonymize intake data after (months)'}</label>
       <input type="number" id="set_privacyRetention" min="0" step="1" value="${months}" placeholder="0 = keep indefinitely">
     </div>
     <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
-      <button class="btn small primary" id="btnSavePrivacy">${escapeHtml(t('common.save'))}</button>
-      <button class="btn small" id="btnRunRetention" ${stale ? '' : 'disabled'}>${escapeHtml(t('priv.run_sweep') || 'Anonymize stale intake now')}</button>
-      <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(
-        months > 0 ? (t('priv.stale_count', { n: stale }) || `${stale} submission(s) older than ${months} month(s)`) : (t('priv.retention_off') || 'Retention off'))}</span>
+      <button class="btn small primary" id="btnSavePrivacy">${t('common.save')}</button>
+      <button class="btn small" id="btnRunRetention" ${stale ? '' : 'disabled'}>${t('priv.run_sweep') || 'Anonymize stale intake now'}</button>
+      <span style="font-size:11.5px;color:var(--text-muted);">${months > 0 ? (t('priv.stale_count', { n: stale }) || `${stale} submission(s) older than ${months} month(s)`) : (t('priv.retention_off') || 'Retention off')}</span>
     </div>`;
 
   el.querySelector('#btnPrivReviewAi')?.addEventListener('click', () => {
@@ -5969,12 +5968,12 @@ function renderSavedFilterPresets() {
     return;
   }
   el.style.display = 'flex';
-  el.innerHTML = `
+  el.innerHTML = html`
     <span style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;">Saved:</span>
-    ${saved.map((f, i) => `
-      <button class="btn ghost small" data-load-filter="${i}" title="${escapeHtml(f.name)}" style="font-size:12px;">${escapeHtml(f.name)}</button>
-      <button class="btn ghost small" data-del-filter="${i}" style="font-size:10px;padding:2px 5px;color:var(--text-muted);" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">✕</button>
-    `).join('')}`;
+    ${saved.map((f, i) => html`
+      <button class="btn ghost small" data-load-filter="${i}" title="${f.name}" style="font-size:12px;">${f.name}</button>
+      <button class="btn ghost small" data-del-filter="${i}" style="font-size:10px;padding:2px 5px;color:var(--text-muted);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>
+    `)}`;
 
   el.querySelectorAll('[data-load-filter]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -6008,7 +6007,7 @@ function saveCurrentFilterPreset() {
   openFormModal({
     title: '💾 Save Filter Preset',
     saveLabel: 'Save',
-    bodyHtml: `<label>Preset name</label><input type="text" id="filterPresetName" placeholder="e.g. Unpaid this month">`,
+    bodyHtml: html`<label>Preset name</label><input type="text" id="filterPresetName" placeholder="e.g. Unpaid this month">`,
     onSave: () => {
       const name = $('#filterPresetName')?.value?.trim();
       if (!name) {
@@ -6088,9 +6087,9 @@ function syncInvLanguageControls() {
     // labels printed twice, and the resolver refuses it anyway.
     const langs = KhaytInvoiceLanguage.LANGS.filter((l) => l !== primary);
     const want = KhaytInvoiceLanguage.resolveSecondary(primary, settings.invoiceSecondLang);
-    sel.innerHTML = langs.map((l) =>
-      `<option value="${escapeHtml(l)}"${l === want ? ' selected' : ''}>${escapeHtml(LANG_ENDONYMS[l] || l)}</option>`
-    ).join('');
+    sel.innerHTML = html`${langs.map((l) =>
+      html`<option value="${l}"${l === want ? ' selected' : ''}>${LANG_ENDONYMS[l] || l}</option>`
+    )}`;
     sel.value = want;
   }
 
@@ -6129,8 +6128,7 @@ function syncTaxControls() {
   if (sel && !sel.options.length) {
     const codes = Object.keys(KhaytTax.PRESETS).sort((a, b) =>
       (TAX_COUNTRY_NAMES[a] || a).localeCompare(TAX_COUNTRY_NAMES[b] || b));
-    sel.innerHTML = '<option value="">' + escapeHtml(t('set.tax_country_custom') || 'Custom') + '</option>'
-      + codes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(TAX_COUNTRY_NAMES[c] || c)}</option>`).join('');
+    sel.innerHTML = html`<option value="">${t('set.tax_country_custom') || 'Custom'}</option>${codes.map((c) => html`<option value="${c}">${TAX_COUNTRY_NAMES[c] || c}</option>`)}`;
   }
   if (sel) sel.value = settings.tax?.country || '';
   const modeEl = $('#set_taxMode');
@@ -6231,9 +6229,8 @@ function loadSettingsIntoForm() {
   // 2.0 worldwide / regional
   const curSel = $('#set_currency');
   if (curSel && !curSel.options.length) {
-    curSel.innerHTML = Object.entries(CURRENCIES)
-      .map(([code, c]) => `<option value="${code}">${escapeHtml(c.label)}</option>`)
-      .join('');
+    curSel.innerHTML = html`${Object.entries(CURRENCIES)
+      .map(([code, c]) => html`<option value="${code}">${c.label}</option>`)}`;
   }
   if (curSel) {
     curSel.value = settings.currency || 'SAR';
@@ -6501,16 +6498,16 @@ async function renderStorageUsage() {
     : pct >= 70
       ? (t('set.store_filling') || 'Filling up. Opening Print Files moves model previews out of the data file.')
       : (t('set.store_room') || 'Plenty of room.');
-  el.innerHTML = `
+  el.innerHTML = html`
     <div style="margin-bottom:6px;">
-      <span style="font-weight:600;">${escapeHtml(t('set.store_file') || 'Storage file')}:</span> khayt-store.json
+      <span style="font-weight:600;">${t('set.store_file') || 'Storage file'}:</span> khayt-store.json
     </div>
     <div style="margin-bottom:6px;">
-      <span style="font-weight:600;">${escapeHtml(t('set.store_size') || 'Size')}:</span>
-      <span style="color:${tone};">${escapeHtml(t('set.store_of_limit', { used: sizeMB, limit: String(limitMB), pct: String(pct) }))}</span>
+      <span style="font-weight:600;">${t('set.store_size') || 'Size'}:</span>
+      <span style="color:${tone};">${t('set.store_of_limit', { used: sizeMB, limit: String(limitMB), pct: String(pct) })}</span>
     </div>
-    <div style="color:${tone}; font-size:12px;">${escapeHtml(note)}</div>
-    <button id="btnRevealStoreFile" class="btn small" style="margin-top:10px;">${escapeHtml(t('set.reveal_store') || 'Reveal data file')}</button>`;
+    <div style="color:${tone}; font-size:12px;">${note}</div>
+    <button id="btnRevealStoreFile" class="btn small" style="margin-top:10px;">${t('set.reveal_store') || 'Reveal data file'}</button>`;
   el.querySelector('#btnRevealStoreFile')?.addEventListener('click', () => {
     window.hubAPI?.revealStoreFile?.();
   });
@@ -6535,14 +6532,12 @@ async function renderQuoteSheetLine(el) {
   if (!line) { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.style.display = '';
   if (line.needsCloud) {
-    box.innerHTML = `<span style="color:var(--text-muted);">${escapeHtml(t('lan.qs_needs_cloud'))}</span>`;
+    box.innerHTML = html`<span style="color:var(--text-muted);">${t('lan.qs_needs_cloud')}</span>`;
     return;
   }
   const reason = line.reasonKey ? ' ' + t(line.reasonKey, { code: line.code }) : (line.reasonText ? ' ' + line.reasonText : '');
   const when = line.at ? new Date(line.at).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }) : '';
-  box.innerHTML = `<span style="color:var(--text-muted);">${escapeHtml(t('lan.qs_last'))}</span>&nbsp;&nbsp;`
-    + `<span data-qs-said="${escapeHtml(line.key)}" style="color:${line.problem ? 'var(--danger)' : 'var(--text-muted)'};">${escapeHtml(t(line.key) + reason)}</span>`
-    + (when ? `&nbsp;&nbsp;<span style="color:var(--text-faint, var(--text-muted));font-variant-numeric:tabular-nums;">${escapeHtml(when)}</span>` : '');
+  box.innerHTML = html`${html`<span style="color:var(--text-muted);">${t('lan.qs_last')}</span>&nbsp;&nbsp;`}${html`<span data-qs-said="${line.key}" style="color:${line.problem ? 'var(--danger)' : 'var(--text-muted)'};">${t(line.key) + reason}</span>`}${when ? html`&nbsp;&nbsp;<span style="color:var(--text-faint, var(--text-muted));font-variant-numeric:tabular-nums;">${when}</span>` : ''}`;
 }
 
 function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
@@ -6824,30 +6819,30 @@ async function renderOffsiteBackup() {
   try { st = await window.hubAPI.offsiteGet(); } catch (_) { return; }
   const s = st.settings || {}, status = st.status || {};
   const when = (iso) => { try { return new Date(iso).toLocaleString(localeTag()); } catch (_) { return iso; } };
-  const opt = (v, label) => `<option value="${v}" ${s.destination === v ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  const opt = (v, label) => html`<option value="${v}" ${s.destination === v ? 'selected' : ''}>${label}</option>`;
   let line = status.lastAt ? t('offsite.last', { when: when(status.lastAt), size: _offsiteSize(status.lastBytes) }) : t('offsite.never');
   const failing = status.failingSince
-    ? `<p style="font-size:12px;color:var(--danger);margin:6px 0 0;">${escapeHtml(t('offsite.failing', { when: when(status.failingSince), why: _offsiteWords(status.lastCode, status.lastError) }))}</p>` : '';
+    ? html`<p style="font-size:12px;color:var(--danger);margin:6px 0 0;">${t('offsite.failing', { when: when(status.failingSince), why: _offsiteWords(status.lastCode, status.lastError) })}</p>` : '';
   const problem = !st.ready ? _offsiteWords(st.problem) : (!st.unlocked ? t('offsite.needs_unlock') : '');
-  el.innerHTML = `
-    <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(t('offsite.title'))}</div>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 8px;">${escapeHtml(t('offsite.why'))}</p>
+  el.innerHTML = html`
+    <div style="font-weight:600;margin-bottom:4px;">${t('offsite.title')}</div>
+    <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 8px;">${t('offsite.why')}</p>
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-      <input type="checkbox" id="offsiteOn" style="width:auto;margin:0;" ${s.enabled ? 'checked' : ''}> ${escapeHtml(t('offsite.on'))}
+      <input type="checkbox" id="offsiteOn" style="width:auto;margin:0;" ${s.enabled ? 'checked' : ''}> ${t('offsite.on')}
     </label>
     <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
-      <label for="offsiteDest" style="margin:0;">${escapeHtml(t('offsite.where'))}</label>
+      <label for="offsiteDest" style="margin:0;">${t('offsite.where')}</label>
       <select id="offsiteDest" style="width:auto;">${opt('folder', t('offsite.dest_folder'))}${opt('bucket', t('offsite.dest_bucket'))}${opt('drive', t('offsite.dest_drive'))}</select>
-      ${s.destination === 'folder' ? `<button class="btn small" id="offsiteChoose">${escapeHtml(t('offsite.choose'))}</button>` : ''}
+      ${s.destination === 'folder' ? html`<button class="btn small" id="offsiteChoose">${t('offsite.choose')}</button>` : ''}
     </div>
-    ${st.where ? `<p style="font-size:11.5px;color:var(--text-dim);margin:6px 0 0;word-break:break-all;">${escapeHtml(st.where)}</p>` : ''}
-    ${problem ? `<p style="font-size:12px;color:var(--warning, #b7791f);margin:6px 0 0;">${escapeHtml(problem)}</p>` : ''}
-    <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('offsite.encrypted'))} ${escapeHtml(t('offsite.secrets_note'))}</p>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(line)}</p>
+    ${st.where ? html`<p style="font-size:11.5px;color:var(--text-dim);margin:6px 0 0;word-break:break-all;">${st.where}</p>` : ''}
+    ${problem ? html`<p style="font-size:12px;color:var(--warning, #b7791f);margin:6px 0 0;">${problem}</p>` : ''}
+    <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('offsite.encrypted')} ${t('offsite.secrets_note')}</p>
+    <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${line}</p>
     ${failing}
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-      <button class="btn" id="offsiteNow" ${st.ready && st.unlocked ? '' : 'disabled'}>${escapeHtml(t('offsite.now'))}</button>
-      <button class="btn" id="offsiteRestore" ${st.ready && st.unlocked ? '' : 'disabled'}>${escapeHtml(t('offsite.restore'))}</button>
+      <button class="btn" id="offsiteNow" ${st.ready && st.unlocked ? '' : 'disabled'}>${t('offsite.now')}</button>
+      <button class="btn" id="offsiteRestore" ${st.ready && st.unlocked ? '' : 'disabled'}>${t('offsite.restore')}</button>
     </div>`;
   el.querySelector('#offsiteOn')?.addEventListener('change', async (e) => {
     await window.hubAPI.offsiteSet({ enabled: e.target.checked }); renderOffsiteBackup();
@@ -6876,16 +6871,16 @@ async function openOffsiteRestoreModal() {
   const r = await window.hubAPI.offsiteList().catch((e) => ({ ok: false, error: e.message }));
   if (!r || !r.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(r && r.code, r && r.error), 'error'); return; }
   if (!r.entries.length) { toast(t('offsite.none'), 'info'); return; }
-  const listHtml = r.entries.map((b, i) => `
+  const listHtml = r.entries.map((b, i) => html`
     <label style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer;border:1px solid var(--border);margin-bottom:6px;">
-      <input type="radio" name="offsiteChoice" value="${escapeHtml(b.name)}" ${i === 0 ? 'checked' : ''} style="width:auto;margin:0;">
-      <span style="flex:1;font-size:13px;">${escapeHtml(b.name.replace(/^khayt-book-|\.khaytbak$/g, ''))}</span>
-      <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(_offsiteSize(b.bytes))}</span>
-    </label>`).join('');
+      <input type="radio" name="offsiteChoice" value="${b.name}" ${i === 0 ? 'checked' : ''} style="width:auto;margin:0;">
+      <span style="flex:1;font-size:13px;">${b.name.replace(/^khayt-book-|\.khaytbak$/g, '')}</span>
+      <span style="font-size:11px;color:var(--text-muted);">${_offsiteSize(b.bytes)}</span>
+    </label>`);
   openFormModal({
     title: t('offsite.restore_title'),
     saveLabel: t('common.confirm'),
-    bodyHtml: `<p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">${escapeHtml(t('offsite.restore_explain'))}</p>${listHtml}`,
+    bodyHtml: html`<p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">${t('offsite.restore_explain')}</p>${listHtml}`,
     async onSave(modal) {
       const chosen = modal.querySelector('input[name="offsiteChoice"]:checked');
       if (!chosen) return false;
@@ -6945,18 +6940,18 @@ async function openRestoreBackupModal() {
     toast(t('set.restore_error') + ': no backups found', 'error');
     return;
   }
-  const listHtml = backups.map((b, i) => `
+  const listHtml = backups.map((b, i) => html`
     <label style="display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:6px; cursor:pointer; border:1px solid var(--border); margin-bottom:6px; ${i === 0 ? 'background:rgba(91,156,240,0.07);' : ''}">
-      <input type="radio" name="backupChoice" value="${escapeHtml(b.filename)}" ${i === 0 ? 'checked' : ''} style="width:auto; margin:0;">
-      <span style="flex:1; font-size:13px; font-weight:${i === 0 ? '600' : '400'};">${escapeHtml(b.name)}</span>
+      <input type="radio" name="backupChoice" value="${b.filename}" ${i === 0 ? 'checked' : ''} style="width:auto; margin:0;">
+      <span style="flex:1; font-size:13px; font-weight:${i === 0 ? '600' : '400'};">${b.name}</span>
       <span style="font-size:11px; color:var(--text-muted);">${new Date(b.mtime).toLocaleDateString(localeTag())}</span>
-    </label>`).join('');
+    </label>`);
   openFormModal({
     title: t('set.restore_title'),
     saveLabel: t('common.confirm'),
     sizeLg: false,
-    bodyHtml: `
-      <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px;">${escapeHtml(t('set.restore_hint'))}</p>
+    bodyHtml: html`
+      <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px;">${t('set.restore_hint')}</p>
       <div id="backupList">${listHtml}</div>`,
     async onSave(modal) {
       const chosen = modal.querySelector('input[name="backupChoice"]:checked');
@@ -7019,17 +7014,17 @@ async function openRestorePointsModal() {
   const render = async (modal) => {
     let list = [];
     try { list = await window.hubAPI.listRestorePoints() || []; } catch (e) { /* ignore */ }
-    const rows = list.length ? list.map((rp) => `
+    const rows = list.length ? list.map((rp) => html`
       <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border-soft);">
-        <div style="flex:1;"><div style="font-size:13px;font-weight:600;">${escapeHtml(rp.label)}</div><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(fmtWhen(rp.mtime))}</div></div>
-        <button class="btn small primary rpRestore" data-f="${escapeHtml(rp.filename)}">${escapeHtml(t('rp.restore') || 'Restore')}</button>
-        <button class="btn small ghost rpDelete" data-f="${escapeHtml(rp.filename)}" style="color:var(--danger);" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">✕</button>
-      </div>`).join('') : `<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${escapeHtml(t('rp.empty') || 'No restore points yet.')}</div>`;
-    modal.querySelector('#rpBody').innerHTML = `
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('rp.hint') || 'Save a labeled snapshot of all your data you can roll back to anytime — e.g. before a big import or month-end.')}</p>
+        <div style="flex:1;"><div style="font-size:13px;font-weight:600;">${rp.label}</div><div style="font-size:11px;color:var(--text-muted);">${fmtWhen(rp.mtime)}</div></div>
+        <button class="btn small primary rpRestore" data-f="${rp.filename}">${t('rp.restore') || 'Restore'}</button>
+        <button class="btn small ghost rpDelete" data-f="${rp.filename}" style="color:var(--danger);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>
+      </div>`) : html`<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('rp.empty') || 'No restore points yet.'}</div>`;
+    modal.querySelector('#rpBody').innerHTML = html`
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${t('rp.hint') || 'Save a labeled snapshot of all your data you can roll back to anytime — e.g. before a big import or month-end.'}</p>
       <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <input id="rpLabel" type="text" maxlength="60" placeholder="${escapeHtml(t('rp.label_ph') || 'Label (e.g. Before June import)')}" style="flex:1;">
-        <button id="rpCreate" class="btn small primary">+ ${escapeHtml(t('rp.create') || 'Create')}</button>
+        <input id="rpLabel" type="text" maxlength="60" placeholder="${t('rp.label_ph') || 'Label (e.g. Before June import)'}" style="flex:1;">
+        <button id="rpCreate" class="btn small primary">+ ${t('rp.create') || 'Create'}</button>
       </div>
       ${rows}`;
     modal.querySelector('#rpCreate')?.addEventListener('click', async () => {
@@ -7062,7 +7057,7 @@ async function openRestorePointsModal() {
   openFormModal({
     title: '🛟 ' + (t('rp.title') || 'Restore points'),
     noSave: true,
-    bodyHtml: `<div id="rpBody"></div>`,
+    bodyHtml: html`<div id="rpBody"></div>`,
     onMount(modal) { render(modal); },
   });
 }
@@ -7089,24 +7084,24 @@ async function openCloudSnapshotsModal() {
   const fmtBytes = (n) => (n >= 1024 * 1024 ? (n / (1024 * 1024)).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
   const render = async (modal) => {
     const body = modal.querySelector('#csBody');
-    body.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${escapeHtml(t('common.loading') || 'Loading…')}</div>`;
+    body.innerHTML = html`<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('common.loading') || 'Loading…'}</div>`;
     const r = await window.hubAPI.cloudSnapshotsList();
     if (!r?.ok) {
       const msg = r?.error === 'locked' ? (t('cloud.locked') || 'Unlock first (enter passphrase)') : (r?.error || 'Failed to load');
-      body.innerHTML = `<div style="text-align:center;color:var(--danger);padding:18px 0;">${escapeHtml(msg)}</div>`;
+      body.innerHTML = html`<div style="text-align:center;color:var(--danger);padding:18px 0;">${msg}</div>`;
       return;
     }
     const list = r.snapshots || [];
-    const rows = list.length ? list.map((s) => `
+    const rows = list.length ? list.map((s) => html`
       <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border-soft);">
         <div style="flex:1;">
-          <div style="font-size:13px;font-weight:600;">${escapeHtml(t('cloud.snap_rev') || 'Version')} ${Number(s.rev)}</div>
-          <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(fmtWhen(s.createdAt))} · ${escapeHtml(fmtBytes(Number(s.bytes) || 0))}</div>
+          <div style="font-size:13px;font-weight:600;">${t('cloud.snap_rev') || 'Version'} ${Number(s.rev)}</div>
+          <div style="font-size:11px;color:var(--text-muted);">${fmtWhen(s.createdAt)} · ${fmtBytes(Number(s.bytes) || 0)}</div>
         </div>
-        <button class="btn small primary csRestore" data-id="${escapeHtml(String(s.id))}" data-rev="${Number(s.rev)}">${escapeHtml(t('cloud.restore_this') || 'Restore')}</button>
-      </div>`).join('') : `<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${escapeHtml(t('cloud.snapshots_empty') || 'No cloud snapshots yet — Sync now first.')}</div>`;
-    body.innerHTML = `
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('cloud.snapshots_hint') || 'Your shop is versioned in the cloud on every sync. Restore any version here — it replaces local data on this device and syncs to the others.')}</p>
+        <button class="btn small primary csRestore" data-id="${String(s.id)}" data-rev="${Number(s.rev)}">${t('cloud.restore_this') || 'Restore'}</button>
+      </div>`) : html`<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('cloud.snapshots_empty') || 'No cloud snapshots yet — Sync now first.'}</div>`;
+    body.innerHTML = html`
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${t('cloud.snapshots_hint') || 'Your shop is versioned in the cloud on every sync. Restore any version here — it replaces local data on this device and syncs to the others.'}</p>
       ${rows}`;
     body.querySelectorAll('.csRestore').forEach((b) => b.addEventListener('click', async () => {
       const rev = b.dataset.rev;
@@ -7130,7 +7125,7 @@ async function openCloudSnapshotsModal() {
   openFormModal({
     title: '🕑 ' + (t('cloud.snapshots') || 'Cloud snapshot history'),
     noSave: true,
-    bodyHtml: `<div id="csBody"></div>`,
+    bodyHtml: html`<div id="csBody"></div>`,
     onMount(modal) { render(modal); },
   });
 }
@@ -7146,14 +7141,14 @@ function renderHolidayList() {
   // Mac lists them from the same reader.
   const holidays = KhaytWorkingWeek.holidays(settings);
   if (holidays.length === 0) {
-    el.innerHTML = `<span style="font-size:12px; color:var(--text-muted);">${escapeHtml(t('set.holidays'))}: none</span>`;
+    el.innerHTML = html`<span style="font-size:12px; color:var(--text-muted);">${t('set.holidays')}: none</span>`;
     return;
   }
-  el.innerHTML = holidays.map(d => `
+  el.innerHTML = html`${holidays.map(d => html`
     <span class="holiday-chip" style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border-soft); border-radius:16px; padding:2px 10px; font-size:12px;">
-      ${escapeHtml(d)}
-      <button type="button" data-act="rm-holiday" data-date="${escapeHtml(d)}" aria-label="${escapeHtml(t('common.delete'))}" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:13px; padding:0; line-height:1;" title="${escapeHtml(t('common.delete'))}">×</button>
-    </span>`).join('');
+      ${d}
+      <button type="button" data-act="rm-holiday" data-date="${d}" aria-label="${t('common.delete')}" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:13px; padding:0; line-height:1;" title="${t('common.delete')}">×</button>
+    </span>`)}`;
 }
 
 function renderPostChecklistSettings() {
@@ -7161,15 +7156,15 @@ function renderPostChecklistSettings() {
   if (!el) return;
   const list = settings.postChecklist || [];
   if (list.length === 0) {
-    el.innerHTML = `<div style="color:var(--text-muted); font-size:12.5px; padding:6px 0;" data-i18n="post.empty">${escapeHtml(t('post.empty'))}</div>`;
+    el.innerHTML = html`<div style="color:var(--text-muted); font-size:12.5px; padding:6px 0;" data-i18n="post.empty">${t('post.empty')}</div>`;
     return;
   }
-  el.innerHTML = list.map((ch, i) => `
+  el.innerHTML = html`${list.map((ch, i) => html`
     <div class="post-check-setting-row">
-      <span style="flex:1; font-size:13px;">${escapeHtml(ch.label)}</span>
-      <button class="btn danger small sm-pro-form" data-act="del-post-check" data-idx="${i}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button>
-      <button type="button" class="btn ghost small sm-simple-only sm-link-btn" data-act="del-post-check" data-idx="${i}" aria-label="${escapeHtml(t('common.remove'))}: ${escapeHtml(ch.label)}" title="${escapeHtml(t('common.remove'))}: ${escapeHtml(ch.label)}">${escapeHtml(t('common.remove'))}</button>
-    </div>`).join('');
+      <span style="flex:1; font-size:13px;">${ch.label}</span>
+      <button class="btn danger small sm-pro-form" data-act="del-post-check" data-idx="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
+      <button type="button" class="btn ghost small sm-simple-only sm-link-btn" data-act="del-post-check" data-idx="${i}" aria-label="${t('common.remove')}: ${ch.label}" title="${t('common.remove')}: ${ch.label}">${t('common.remove')}</button>
+    </div>`)}`;
 }
 
 function addPostCheckItem() {
@@ -7200,16 +7195,16 @@ function renderCustomFieldsSettings() {
   if (!el) return;
   const fields = settings.customFields || [];
   if (fields.length === 0) {
-    el.innerHTML = `<div style="color:var(--text-muted); font-size:12.5px; padding:6px 0;">${escapeHtml(t('set.custom_fields_empty'))}</div>`;
+    el.innerHTML = html`<div style="color:var(--text-muted); font-size:12.5px; padding:6px 0;">${t('set.custom_fields_empty')}</div>`;
     return;
   }
-  el.innerHTML = fields.map((f, i) => `
+  el.innerHTML = html`${fields.map((f, i) => html`
     <div class="post-check-setting-row">
-      <span style="flex:1; font-size:13px;">${escapeHtml(f.label)}<span class="sm-simple-only sm-row-sub">${escapeHtml(t('sm.cf_text_sub'))}</span></span>
-      <span class="sm-pro-form" style="font-size:11px; color:var(--text-muted); margin-inline-end:8px;">${escapeHtml(f.type || 'text')}</span>
-      <button class="btn danger small sm-pro-form" data-act="del-custom-field" data-idx="${i}" aria-label="${escapeHtml(t('common.delete'))}" title="${escapeHtml(t('common.delete'))}">×</button>
-      <button type="button" class="btn ghost small sm-simple-only sm-link-btn" data-act="edit-custom-field" data-idx="${i}" aria-label="${escapeHtml(t('common.edit'))}: ${escapeHtml(f.label)}" title="${escapeHtml(t('common.edit'))}: ${escapeHtml(f.label)}">${escapeHtml(t('common.edit'))}</button>
-    </div>`).join('');
+      <span style="flex:1; font-size:13px;">${f.label}<span class="sm-simple-only sm-row-sub">${t('sm.cf_text_sub')}</span></span>
+      <span class="sm-pro-form" style="font-size:11px; color:var(--text-muted); margin-inline-end:8px;">${f.type || 'text'}</span>
+      <button class="btn danger small sm-pro-form" data-act="del-custom-field" data-idx="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
+      <button type="button" class="btn ghost small sm-simple-only sm-link-btn" data-act="edit-custom-field" data-idx="${i}" aria-label="${t('common.edit')}: ${f.label}" title="${t('common.edit')}: ${f.label}">${t('common.edit')}</button>
+    </div>`)}`;
 }
 
 function addCustomField() {
@@ -7234,10 +7229,10 @@ function editCustomField(idx) {
   openFormModal({
     title: t('sm.cf_edit_title'),
     sizeLg: false,
-    bodyHtml: `<label for="smCfLabel">${escapeHtml(t('common.name'))}</label>
-      <input type="text" id="smCfLabel" value="${escapeHtml(f.label || '')}" required>
-      <p class="settings-hint" style="margin:6px 0 0;">${escapeHtml(t('sm.cf_text_sub'))}</p>
-      <button type="button" class="btn ghost small" id="smCfRemove" style="margin-top:14px;color:var(--danger);">${escapeHtml(t('common.remove'))}</button>`,
+    bodyHtml: html`<label for="smCfLabel">${t('common.name')}</label>
+      <input type="text" id="smCfLabel" value="${f.label || ''}" required>
+      <p class="settings-hint" style="margin:6px 0 0;">${t('sm.cf_text_sub')}</p>
+      <button type="button" class="btn ghost small" id="smCfRemove" style="margin-top:14px;color:var(--danger);">${t('common.remove')}</button>`,
     onMount(modal) {
       modal.querySelector('#smCfRemove')?.addEventListener('click', () => {
         modal.querySelector('[data-act="cancel"]')?.click();
@@ -7510,21 +7505,21 @@ function renderSecuritySettings() {
   const el = $('#securitySettingsSection');
   if (!el) return;
   const enabled = securityIsEnabled();
-  el.innerHTML = `
+  el.innerHTML = html`
     <div style="padding:14px 16px;background:var(--bg-soft);border:1px solid var(--border-soft);border-radius:var(--radius);">
       <div style="font-size:13px;font-weight:600;margin-bottom:8px;" data-i18n="sec.settings_title">App security</div>
       <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">
         ${enabled
-          ? escapeHtml(t('sec.settings_enabled'))
-          : escapeHtml(t('sec.settings_disabled'))}
+          ? t('sec.settings_enabled')
+          : t('sec.settings_disabled')}
       </p>
-      ${enabled ? `
+      ${enabled ? html`
         <div class="btn-row" style="gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn small" id="btnChangeAdminPin">${escapeHtml(t('sec.change_pin'))}</button>
-          <button type="button" class="btn small" id="btnRegenRecovery">${escapeHtml(t('sec.regen_recovery'))}</button>
-          <button type="button" class="btn small ghost" id="btnDisableSecurity">${escapeHtml(t('sec.disable'))}</button>
-        </div>` : `
-        <button type="button" class="btn small primary" id="btnEnableSecurity">${escapeHtml(t('sec.enable'))}</button>`}
+          <button type="button" class="btn small" id="btnChangeAdminPin">${t('sec.change_pin')}</button>
+          <button type="button" class="btn small" id="btnRegenRecovery">${t('sec.regen_recovery')}</button>
+          <button type="button" class="btn small ghost" id="btnDisableSecurity">${t('sec.disable')}</button>
+        </div>` : html`
+        <button type="button" class="btn small primary" id="btnEnableSecurity">${t('sec.enable')}</button>`}
     </div>`;
   i18n.applyToDom(el);
 
@@ -7538,10 +7533,10 @@ function openEnableSecurityModal() {
   openFormModal({
     title: t('sec.enable'),
     sizeLg: false,
-    bodyHtml: `
-      <label>${escapeHtml(t('sec.pin_label'))}</label>
+    bodyHtml: html`
+      <label>${t('sec.pin_label')}</label>
       <input type="password" id="enableSecPin" inputmode="numeric" maxlength="8" class="form-control">
-      <label style="margin-top:10px;">${escapeHtml(t('sec.pin_confirm'))}</label>
+      <label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
       <input type="password" id="enableSecPin2" inputmode="numeric" maxlength="8" class="form-control">
       <p id="enableSecErr" style="color:var(--danger);font-size:12px;min-height:18px;margin-top:8px;"></p>`,
     async onSave(modal) {
@@ -7572,22 +7567,22 @@ function openEnableSecurityModal() {
 }
 
 function showRecoveryCodeModal(code, title) {
-  const overlay = appendStackedModal(`
+  const overlay = appendStackedModal(html`
       <div class="modal modal-form" role="dialog" aria-modal="true" style="max-width:480px;">
         <div class="modal-header">
-          <h3>${escapeHtml(title || t('sec.recovery_title'))}</h3>
+          <h3>${title || t('sec.recovery_title')}</h3>
           <button class="btn ghost small" data-act="close" aria-label="Close" title="Close">×</button>
         </div>
         <div class="modal-body">
-        <p style="font-size:13px;color:var(--text-muted);margin:0 0 8px;">${escapeHtml(t('sec.recovery_subtitle'))}</p>
-        <div style="font-family:ui-monospace,monospace;font-size:17px;text-align:center;padding:12px;background:var(--bg-soft);border-radius:8px;margin:12px 0;" id="recoveryCodeDisplay">${escapeHtml(formatRecoveryCode(code))}</div>
+        <p style="font-size:13px;color:var(--text-muted);margin:0 0 8px;">${t('sec.recovery_subtitle')}</p>
+        <div style="font-family:ui-monospace,monospace;font-size:17px;text-align:center;padding:12px;background:var(--bg-soft);border-radius:8px;margin:12px 0;" id="recoveryCodeDisplay">${formatRecoveryCode(code)}</div>
         <div class="btn-row" style="justify-content:center;gap:8px;">
-          <button class="btn" id="modalRecoveryCopy">${escapeHtml(t('sec.copy'))}</button>
-          <button class="btn" id="modalRecoveryDownload">${escapeHtml(t('sec.download'))}</button>
+          <button class="btn" id="modalRecoveryCopy">${t('sec.copy')}</button>
+          <button class="btn" id="modalRecoveryDownload">${t('sec.download')}</button>
         </div>
         </div>
         <div class="modal-footer">
-          <button class="btn primary" data-act="close">${escapeHtml(t('common.close'))}</button>
+          <button class="btn primary" data-act="close">${t('common.close')}</button>
         </div>
       </div>`);
   if (!overlay) return;
@@ -7610,10 +7605,10 @@ async function openChangePinModal() {
   openFormModal({
     title: t('sec.change_pin'),
     sizeLg: false,
-    bodyHtml: `
-      <label>${escapeHtml(t('sec.pin_label'))}</label>
+    bodyHtml: html`
+      <label>${t('sec.pin_label')}</label>
       <input type="password" id="newSecPin" inputmode="numeric" maxlength="8" class="form-control">
-      <label style="margin-top:10px;">${escapeHtml(t('sec.pin_confirm'))}</label>
+      <label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
       <input type="password" id="newSecPin2" inputmode="numeric" maxlength="8" class="form-control">`,
     async onSave(modal) {
       const pin = modal.querySelector('#newSecPin').value.trim();
@@ -7662,8 +7657,8 @@ async function disableSecurity() {
 // sentence "Send a message when …" (the Mac's wording). The print notices are
 // opt-in per channel; the faults default as lib/alert-routes.js says.
 function _alertSwitchesHtml(prefix, vals) {
-  const row = (id, on, label) => `<label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-        <input type="checkbox" id="${prefix}${id}" style="width:auto;" ${on ? 'checked' : ''}> ${escapeHtml(label)}</label>`;
+  const row = (id, on, label) => html`<label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+        <input type="checkbox" id="${prefix}${id}" style="width:auto;" ${on ? 'checked' : ''}> ${label}</label>`;
   return [
     row('Error', vals.error, t('alerts.printer_error')),
     row('Offline', vals.offline, t('alerts.printer_offline')),
@@ -7673,8 +7668,8 @@ function _alertSwitchesHtml(prefix, vals) {
     row('Failed', vals.failed, t('alerts.notify_failed')),
     row('Paused', vals.paused, t('alerts.notify_paused')),
     row('Names', vals.names, t('alerts.notice_names')),
-    `<div style="font-size:11px;color:var(--text-muted);margin:3px 0 0 24px;">${escapeHtml(t('alerts.notice_names_hint'))}</div>`,
-  ].join('');
+    html`<div style="font-size:11px;color:var(--text-muted);margin:3px 0 0 24px;">${t('alerts.notice_names_hint')}</div>`,
+  ];
 }
 function _readAlertSwitches(el, prefix) {
   const on = (id) => !!el.querySelector('#' + prefix + id)?.checked;
@@ -7690,25 +7685,25 @@ function renderTelegramSettings() {
   const el = document.getElementById('telegramSettingsContainer');
   if (!el) return;
   const tg = settings.telegram || {};
-  el.innerHTML = `
-    <label for="tgBotToken">${escapeHtml(t('tg.bot_token'))}</label>
-    <input type="password" id="tgBotToken" dir="ltr" value="${escapeHtml(tg.botToken || '')}" placeholder="123456:ABC-...">
-    <label for="tgChatId" style="margin-top:8px;">${escapeHtml(t('tg.chat_id'))}</label>
-    <input type="text" id="tgChatId" dir="ltr" value="${escapeHtml(tg.chatId || '')}" placeholder="-100123456789 · @yourchannel">
-    <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${escapeHtml(t('tg.chat_id_hint') || 'A numeric id for a group, or the @username of a public channel.')}</div>
+  el.innerHTML = html`
+    <label for="tgBotToken">${t('tg.bot_token')}</label>
+    <input type="password" id="tgBotToken" dir="ltr" value="${tg.botToken || ''}" placeholder="123456:ABC-...">
+    <label for="tgChatId" style="margin-top:8px;">${t('tg.chat_id')}</label>
+    <input type="text" id="tgChatId" dir="ltr" value="${tg.chatId || ''}" placeholder="-100123456789 · @yourchannel">
+    <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${t('tg.chat_id_hint') || 'A numeric id for a group, or the @username of a public channel.'}</div>
     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
-      <button class="btn small" id="btnTgTest">${escapeHtml(t('alerts.send_test'))}</button>
+      <button class="btn small" id="btnTgTest">${t('alerts.send_test')}</button>
     </div>
     <div style="margin-top:12px;">
-      <div style="font-weight:600;font-size:13px;">${escapeHtml(t('alerts.when'))}</div>
+      <div style="font-weight:600;font-size:13px;">${t('alerts.when')}</div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-        <input type="checkbox" id="tgNotifyComplete" style="width:auto;" ${tg.notifyOnComplete ? 'checked' : ''}> ${escapeHtml(t('tg.notify_complete'))}
+        <input type="checkbox" id="tgNotifyComplete" style="width:auto;" ${tg.notifyOnComplete ? 'checked' : ''}> ${t('tg.notify_complete')}
       </label>
       <label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-        <input type="checkbox" id="tgNotifyHold" style="width:auto;" ${tg.notifyOnHold ? 'checked' : ''}> ${escapeHtml(t('tg.notify_hold'))}
+        <input type="checkbox" id="tgNotifyHold" style="width:auto;" ${tg.notifyOnHold ? 'checked' : ''}> ${t('tg.notify_hold')}
       </label>
       <label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-        <input type="checkbox" id="tgNotifyLowStock" style="width:auto;" ${tg.notifyOnLowStock ? 'checked' : ''}> ${escapeHtml(t('tg.notify_low'))}
+        <input type="checkbox" id="tgNotifyLowStock" style="width:auto;" ${tg.notifyOnLowStock ? 'checked' : ''}> ${t('tg.notify_low')}
       </label>
       ${_alertSwitchesHtml('tgA', {
         error: tg.notifyPrinterError !== false, offline: tg.notifyPrinterOffline !== false,
@@ -7767,22 +7762,22 @@ function renderNtfySettings() {
   const ev = n.events || {};
   const AR = (typeof KhaytAlertRoutes !== 'undefined') ? KhaytAlertRoutes : null;
   const def = (k) => ev[k] === undefined ? !!(AR && AR.DEFAULT_ON[k]) : !!ev[k];
-  el.innerHTML = `
-    <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('ntfy.hint'))}</p>
+  el.innerHTML = html`
+    <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('ntfy.hint')}</p>
     <label style="display:flex;align-items:center;gap:8px;">
-      <input type="checkbox" id="ntfyEnabled" style="width:auto;" ${n.enabled ? 'checked' : ''}> ${escapeHtml(t('ntfy.enable'))}
+      <input type="checkbox" id="ntfyEnabled" style="width:auto;" ${n.enabled ? 'checked' : ''}> ${t('ntfy.enable')}
     </label>
-    <label style="margin-top:8px;">${escapeHtml(t('ntfy.topic'))}</label>
+    <label style="margin-top:8px;">${t('ntfy.topic')}</label>
     <div style="display:flex;gap:8px;">
-      <input type="text" id="ntfyTopic" value="${escapeHtml(n.topic || '')}" maxlength="64" style="flex:1;" autocomplete="off" spellcheck="false">
-      <button class="btn small ghost" id="btnNtfyMakeTopic" type="button">${escapeHtml(t('ntfy.make_topic'))}</button>
+      <input type="text" id="ntfyTopic" value="${n.topic || ''}" maxlength="64" style="flex:1;" autocomplete="off" spellcheck="false">
+      <button class="btn small ghost" id="btnNtfyMakeTopic" type="button">${t('ntfy.make_topic')}</button>
     </div>
-    <label style="margin-top:8px;">${escapeHtml(t('ntfy.server'))}</label>
-    <input type="url" id="ntfyServer" value="${escapeHtml(n.server || '')}" placeholder="https://ntfy.sh">
-    <label style="margin-top:8px;">${escapeHtml(t('ntfy.token'))}</label>
-    <input type="password" id="ntfyToken" value="" placeholder="${escapeHtml(secretFieldPlaceholder(n.token))}" autocomplete="off">
+    <label style="margin-top:8px;">${t('ntfy.server')}</label>
+    <input type="url" id="ntfyServer" value="${n.server || ''}" placeholder="https://ntfy.sh">
+    <label style="margin-top:8px;">${t('ntfy.token')}</label>
+    <input type="password" id="ntfyToken" value="" placeholder="${secretFieldPlaceholder(n.token)}" autocomplete="off">
     <div style="margin-top:12px;">
-      <div style="font-weight:600;font-size:13px;">${escapeHtml(t('alerts.when'))}</div>
+      <div style="font-weight:600;font-size:13px;">${t('alerts.when')}</div>
       ${_alertSwitchesHtml('ntA', {
         error: def('error'), offline: def('offline'), stall: def('stall'), runout: def('runout'),
         finished: ev.finished === true, failed: ev.failed === true, paused: ev.paused === true,
@@ -7790,14 +7785,14 @@ function renderNtfySettings() {
       })}
     </div>
     <div style="margin-top:12px;display:flex;gap:8px;">
-      <button class="btn primary small" id="btnSaveNtfy">${escapeHtml(t('common.save') || 'Save')}</button>
-      <button class="btn small" id="btnNtfyTest">${escapeHtml(t('alerts.send_test'))}</button>
+      <button class="btn primary small" id="btnSaveNtfy">${t('common.save') || 'Save'}</button>
+      <button class="btn small" id="btnNtfyTest">${t('alerts.send_test')}</button>
     </div>`;
 
   el.querySelector('#btnNtfyMakeTopic')?.addEventListener('click', () => {
     // A topic nobody would guess: on public ntfy.sh, knowing it is reading it.
     const b = new Uint8Array(9); crypto.getRandomValues(b);
-    el.querySelector('#ntfyTopic').value = 'khayt-' + Array.from(b, (x) => x.toString(36).padStart(2, '0')).join('').slice(0, 16);
+    el.querySelector('#ntfyTopic').value = 'khayt-' + Array.from(b, (x) => x.toString(36).padStart(2, '0')).slice(0, 16);
   });
 
   const save = () => {
