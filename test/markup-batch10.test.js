@@ -30,7 +30,7 @@ function page(state) {
   require('../renderer/icons.js');   // the shared line icons: the vouched SVG must stay markup
   window.KhaytIcons = globalThis.KhaytIcons;
   for (const m of ['../lib/spool-edit.js', '../lib/reorder.js', '../lib/consumable-categories.js', '../lib/consumable-reorder.js',
-    '../lib/product-images.js', '../lib/content-languages.js', '../lib/inventory-list.js', '../lib/filament-catalog.js']) {
+    '../lib/product-images.js', '../lib/content-languages.js', '../lib/inventory-list.js', '../lib/filament-catalog.js', '../lib/product-pricing.js']) {
     try { require(m); } catch (_) { /* not every helper is needed by every screen */ }
   }
   dom.seedState(Object.assign({ settings: { currency: 'SAR', lowStockThreshold: 200 } }, state));
@@ -159,4 +159,190 @@ test('the guided tour: from the second step the Back button is a button, not tex
     assert.ok(back && back.tagName === 'BUTTON', 'Back is a button');
     assert.ok(!ov.textContent.includes('<button'), 'never markup as text');
   } finally { dom.teardown(); }
+});
+
+// ── #3277 review: the modals, the product editor, the vouched pieces and the URLs ─────────────────────
+
+/** Every modal the inventory tab opens, drawn with hostile values and checked the way the review did. */
+function modalPage(state) {
+  const p = page(state);
+  // The editors reach for most of the shared rules: every lib module, as the window loads them.
+  for (const m of require('node:fs').readdirSync(require('node:path').join(__dirname, '..', 'lib'))) {
+    if (m.endsWith('.js')) { try { require('../lib/' + m); } catch (_) { /* a Node-only module */ } }
+  }
+  const out = [];
+  const mk = (o, body) => { const d = p.doc.createElement('div'); d.className = 'overlay'; d.innerHTML = String(body); p.doc.body.appendChild(d); out.push({ title: o && o.title, el: d }); try { if (o && o.onMount) o.onMount(d); } catch (_) { /* a mount's wiring is not under test */ } return d; };
+  globalThis.openFormModal = (o) => mk(o, o.bodyHtml);
+  globalThis.appendStackedModal = (b) => mk(null, b);
+  globalThis.activeMachines = () => (globalThis.machines || []);
+  globalThis._escHandlerStack = [];
+  globalThis.CSS = globalThis.CSS || { escape: (v) => String(v) };
+  return Object.assign(p, { out });
+}
+const strict = (el, label, title) => {
+  clean(el, label);
+  for (const e of el.querySelectorAll('*')) for (const a of e.attributes) {
+    assert.ok(!/&(amp|lt|gt|quot|#39);/.test(a.value), `${label}: an attribute escaped twice: ${a.name}=${a.value.slice(0, 60)}`);
+    assert.ok(!/\[object Object\]/.test(a.value), `${label}: an object in ${a.name}`);
+  }
+  const walker = el.ownerDocument.createTreeWalker(el, 4); let n;
+  while ((n = walker.nextNode())) assert.ok(!/^\s*,[\s,]*$/.test(n.textContent), `${label}: a stray comma in <${n.parentNode.tagName}>`);
+  if (title != null) assert.ok(!/&(amp|lt|gt|quot|#39);/.test(String(title)), `${label}: the title is escaped before the modal escapes it`);
+};
+const SP2 = { ...SPOOL, id: 'S1', spoolWeight: 1000, cost: 80, locationId: 'LOC1', priceHistory: [{ date: '2026-10-01', cost: 70 }, { date: '2026-11-01', cost: 75 }],
+  dryingLog: [{ id: 'D1', date: '2026-12-01', tempC: 50, durationH: 4, notes: 'n' + H }], usageHistory: [{ date: '2026-12-02', orderId: 'O1', project: 'Proj' + H, client: 'Cl' + H, weightUsed: 20, lot: 'L' + H }] };
+const MSTATE = () => JSON.parse(JSON.stringify({
+  inventory: [SP2], suppliers: [SUP], locations: [{ id: 'LOC1', name: 'Loc' + H }, { id: 'LOC2', name: 'B' + H }],
+  products: [{ id: 'P1', nameEn: 'Prod' + H, name: 'Prod' + H, price: 10, parts: [{ id: 'PT1', name: 'Part' + H, printWeight: 10, printTime: 1, filamentId: 'S1', printFileId: 'F1' }],
+    priceTiers: [{ label: 'T' + H, margin: 20 }], images: [{ id: 'I1', thumbnail: 'https://cdn.example/t.png?w=1&h=2', kind: 'photo' }] }],
+  consumables: [{ id: 'C1', name: 'Glue' + H, category: 'cat' + H, stock: 1, minStock: 5, unit: 'pc' + H, cost: 3 }],
+  machines: [{ id: 'M1', name: 'Mach' + H }], printLog: [{ id: 'O1', project: 'Proj' + H }],
+  printFiles: [{ id: 'F1', name: 'File' + H, filename: 'f' + H + '.3mf' }],
+}));
+
+for (const [fn, args, expect] of [
+  ['openInventoryEditor', ['S1']], ['openPriceHistory', ['S1']], ['openStockAdjustModal', ['S1']],
+  ['openSpoolHistory', ['S1'], (el) => assert.ok(el.querySelector('a.spool-hist-order-link'), 'the job is a link')],
+  ['openLotRecall', ['L' + H]],
+  ['openDryingLog', ['S1'], (el) => assert.equal(el.querySelectorAll('#dryLogList tbody tr').length, 1, 'the drying log is a table with its row')],
+  ['openConsumableEditor', ['C1']], ['openSupplierEditor', ['SUP1']], ['openLogPurchaseModal', ['SUP1']], ['openSupplierHistory', ['SUP1']],
+  ['openStockTransferModal', ['S1']], ['openReorderSuggestions', []],
+  ['openProductEditor', ['P1'], (el) => {
+    const sel = el.querySelector('select.part-printfile');
+    assert.ok(sel, 'the part\'s print-file picker');
+    assert.ok([...sel.options].some((o) => o.value === 'F1'), 'the print file is an option, not text');
+    const img = el.querySelector('#productImageStrip img');
+    assert.equal(img && img.getAttribute('src'), 'https://cdn.example/t.png?w=1&h=2', 'a staged picture\'s address, escaped once');
+  }],
+]) {
+  test(`modal ${fn}: escaped once, every attribute and the title too`, async () => {
+    const { dom, api, out } = modalPage(MSTATE());
+    try {
+      await (api[fn] || globalThis[fn])(...args);
+      assert.ok(out.length, fn + ' opened');
+      out.forEach((o, i) => strict(o.el, fn + (i ? '#' + i : ''), o.title));
+      if (expect) expect(out[0].el);
+    } finally { dom.teardown(); }
+  });
+}
+
+test('URLs: a supplier\'s website and a product\'s thumbnail with & keep their address (escaped once)', () => {
+  const site = 'https://s.example/shop?a=1&b=2';
+  const thumb = 'https://cdn.example/t.png?w=1&h=2';
+  let p = page({ inventory: [{ ...SPOOL, id: 'S1', supplierId: 'SUP1' }], suppliers: [{ ...SUP, website: site }] });
+  try {
+    p.api.renderSupplierReorderList();
+    const a = [...p.doc.querySelectorAll('#supplierReorderList a')].find((x) => !x.getAttribute('href').startsWith('https://wa.me'));
+    assert.equal(a && a.getAttribute('href'), site);
+  } finally { p.dom.teardown(); }
+  p = page({ products: [{ id: 'P1', nameEn: 'A', name: 'A', price: 1, parts: [], thumbnail: thumb }] });
+  try {
+    p.api.renderCatalog();
+    assert.equal(p.doc.querySelector('#catalogGrid img').getAttribute('src'), thumb);
+  } finally { p.dom.teardown(); }
+});
+
+test('vouched pieces stay markup: the location badge, the list\'s checkbox, Bed Ready\'s row, the licence and the label\'s QR', async () => {
+  let p = page({ inventory: [{ ...SPOOL, id: 'S1', locationId: 'LOC1' }], locations: [{ id: 'LOC1', name: 'Loc' + H }] });
+  try {
+    globalThis.locationBadgeHtml = (id) => `<span class="location-badge">${String(id).replace(/[<>&"]/g, '')}</span>`;
+    delete require.cache[require.resolve('../renderer/inventory-list-ui.js')];
+    require('../renderer/inventory-list-ui.js');
+    window.KhaytInventoryListUI = globalThis.KhaytInventoryListUI;
+    delete require.cache[require.resolve('../renderer/inventory.js')];
+    const api = require('../renderer/inventory.js');
+    api.renderInventory();
+    const body = p.doc.querySelector('#inventoryTable tbody');
+    assert.ok(body.querySelector('.location-badge'), 'the location badge is an element');
+    assert.ok(body.querySelector('input.inv-row-check'), 'the row\'s checkbox is an input');
+  } finally { delete globalThis.locationBadgeHtml; p.dom.teardown(); }
+
+  p = page({ inventory: [{ ...SPOOL, id: 'S1' }] });
+  try {
+    window.KhaytBedReadyUI = { renderInventoryRow: () => '<tr class="br-row-test" data-inv-id="S1"><td>row</td></tr>' };
+    p.api.renderInventory();
+    assert.ok(p.doc.querySelector('#inventoryTable tbody tr.br-row-test'), 'Bed Ready\'s row is a row, not text');
+  } finally { delete window.KhaytBedReadyUI; p.dom.teardown(); }
+
+  p = modalPage(MSTATE());
+  try {
+    globalThis.licenceAtSaleHtml = () => '<div class="lic-test">licence</div>';
+    await p.api.openProductEditor('P1');
+    assert.ok(p.out[0].el.querySelector('.lic-test'), 'the licence block is markup');
+  } finally { delete globalThis.licenceAtSaleHtml; p.dom.teardown(); }
+
+  p = page({ inventory: [{ ...SPOOL, id: 'S1' }] });
+  try {
+    let written = '';
+    window.hubAPI = { generateQR: async () => '<svg class="qr-test" viewBox="0 0 1 1"></svg>' };
+    window.open = () => ({ document: { open() {}, write(s) { written += s; }, close() {} } });
+    globalThis.sanitizePrintHtml = (s) => s;
+    await p.api.printSpoolLabels(['S1']);
+    assert.match(written, /<div class="qr"><svg class="qr-test"/, 'the QR is SVG in the label');
+    assert.ok(!written.includes('&lt;svg'), 'never the SVG as text');
+  } finally { delete window.hubAPI; p.dom.teardown(); }
+});
+
+test('NFC tags: the colour is a plain "#rrggbb" string, not an html`` value (review LOW 2)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'inventory.js'), 'utf8');
+  const cut = (name) => { const at = src.indexOf('function ' + name + '('); const end = src.indexOf('\nfunction ', at + 10); return src.slice(at, end); };
+  const ot3d = new Function('html', `${cut('_ot3dReadStr')}\n${cut('parseOpenTag3DBytes')}\nreturn parseOpenTag3DBytes;`)(require('../lib/html-tag.js').html);
+  const bytes = new Uint8Array(0x70);
+  bytes.set([0x50, 0x4c, 0x41], 0x02);   // "PLA"
+  bytes.set([0xff, 0x10, 0x00], 0x4B);
+  const a = ot3d(bytes);
+  assert.equal(typeof a.hex, 'string');
+  assert.equal(a.hex, '#ff1000');
+  const opt = new Function('html', '_decodeCBOR', '_OPT_MATERIALS', `${cut('parseOpenPrintTagCBOR')}\nreturn parseOpenPrintTagCBOR;`)(
+    require('../lib/html-tag.js').html, () => ({ v: { 9: 0, 10: 'PLA', 19: [0, 128, 255] } }), ['PLA']);
+  const b = opt(new Uint8Array(4));
+  assert.equal(typeof b.hex, 'string');
+  assert.equal(b.hex, '#0080ff');
+});
+
+test('Bed Ready\'s inventory actions escape the spool id, so the row inventory.js vouches for is safe (review LOW 4)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'bedready', 'ui.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function invActionsHtml('), src.indexOf('function renderInventoryRow('));
+  assert.ok(fn.length > 100, 'invActionsHtml is where it was');
+  assert.doesNotMatch(fn, /data-id="\$\{item\.id\}"/, 'never the raw id in an attribute');
+  assert.equal((fn.match(/data-id="\$\{escapeHtml\(item\.id\)\}"/g) || []).length, 8, 'all eight buttons escape it');
+});
+
+test('repo-wide: no helper that already escapes (escapeHtml, safeHttpUrl, safeImageSrc) sits in an html`` slot unvouched', () => {
+  // Each returns an escaped string; the tag escapes it again (`&` in a link becomes `&amp;`). Wrap the
+  // URL helpers in rawHtml with a vouch, and drop escapeHtml. Found by the #3277 review in inventory.js and,
+  // on main, job-page-cards.js.
+  const fs = require('node:fs'), path = require('node:path');
+  const acorn = require('acorn'), walk = require('acorn-walk');
+  const root = path.join(__dirname, '..', 'renderer');
+  const files = [];
+  (function list(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'locales') list(p); } else if (e.name.endsWith('.js')) files.push(p); } })(root);
+  const found = [];
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    if (!src.includes('html`')) continue;
+    let ast; try { ast = acorn.parse(src, { ecmaVersion: 'latest', locations: true }); } catch (_) { continue; }
+    walk.simple(ast, {
+      TaggedTemplateExpression(tt) {
+        if (tt.tag.name !== 'html') return;
+        for (const e of tt.quasi.expressions) {
+          walk.ancestor(e, {
+            CallExpression(c, anc) {
+              const name = src.slice(c.callee.start, c.callee.end);
+              if (!/^(safeHttpUrl|safeImageSrc|escapeHtml)$/.test(name)) return;
+              for (const a of anc.slice(0, -1).reverse()) {
+                if (a.type === 'CallExpression' && /rawHtml$/.test(src.slice(a.callee.start, a.callee.end))) return;
+                if (a.type === 'TaggedTemplateExpression') return;   // its own visit
+                if (a.type === 'ConditionalExpression' && a.test && c.start >= a.test.start && c.end <= a.test.end) return;   // a test, not output
+                if (a.type === 'LogicalExpression' && c.end <= a.left.end) return;
+                if (a === e) break;
+              }
+              found.push(path.relative(path.join(__dirname, '..'), f) + ':' + c.loc.start.line + ' ' + name);
+            },
+          });
+        }
+      },
+    });
+  }
+  assert.deepEqual(found, [], 'escaped twice:\n' + found.join('\n'));
 });

@@ -400,7 +400,7 @@ function parseOpenTag3DBytes(bytes) {
   const manufacturer = str(0x1B, 16);
   const colorName    = str(0x2B, 32);
   const r = u8(0x4B), g = u8(0x4C), b = u8(0x4D);
-  const hex = (r || g || b) ? html`#${[r, g, b].map(x => x.toString(16).padStart(2, '0'))}` : null;
+  const hex = (r || g || b) ? '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('') : null;
   const weight    = u16(0x5E);
   const printTemp = u8(0x60) * 5;
   const bedTemp   = u8(0x61) * 5;
@@ -508,7 +508,7 @@ function parseOpenPrintTagCBOR(bytes) {
       if (Array.isArray(cd) && cd.length >= 3)      { [r, g, b] = cd; }
       else if (typeof cd === 'object' && !Array.isArray(cd)) { r = cd[0]; g = cd[1]; b = cd[2]; }
       if (r !== undefined && g !== undefined && b !== undefined) {
-        hex = html`#${[r, g, b].map(x => Math.round(x).toString(16).padStart(2, '0'))}`;
+        hex = '#' + [r, g, b].map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
       }
     }
 
@@ -1209,7 +1209,7 @@ function openPriceHistory(itemId) {
   </tr>`;
 
   openFormModal({
-    title: `${t('inv.price_history')} — ${escapeHtml(item.material)}`,
+    title: `${t('inv.price_history')} — ${item.material}`,
     noSave: true,
     bodyHtml: html`
       <div class="table-wrap">
@@ -1900,7 +1900,7 @@ function openStockAdjustModal(itemId) {
       </div>`;
 
   openFormModal({
-    title: `${t('inv.adjust_title')} — ${escapeHtml(item.material)}`,
+    title: `${t('inv.adjust_title')} — ${item.material}`,
     saveLabel: t('common.save'),
     bodyHtml: html`
       <p style="font-size:13px; color:var(--text-muted); margin:0 0 12px;">
@@ -1970,7 +1970,7 @@ function openSpoolHistory(itemId) {
         })}</tbody>
       </table></div>`;
   openFormModal({
-    title: `${t('inv.spool_history')} — ${escapeHtml(item.material)}`,
+    title: `${t('inv.spool_history')} — ${item.material}`,
     noSave: true,
     sizeLg: true,
     bodyHtml: html`
@@ -2153,7 +2153,7 @@ function openDryingLog(itemId) {
   }
 
   openFormModal({
-    title: `${escapeHtml(item.material)} — ${t('inv.dry_log')}`,
+    title: `${item.material} — ${t('inv.dry_log')}`,
     saveLabel: t('inv.dry_add'),
     sizeLg: true,
     bodyHtml: html`
@@ -2263,7 +2263,7 @@ function openTestPrintLog(itemId) {
   const resultOptions = TEST_RESULTS.map(r => html`<option value="${r}">${t('inv.test.' + r)}</option>`);
 
   openFormModal({
-    title: `${escapeHtml(item.material)} — ${t('inv.test_prints')}`,
+    title: `${item.material} — ${t('inv.test_prints')}`,
     saveLabel: t('inv.test_add'),
     sizeLg: true,
     bodyHtml: html`
@@ -2687,7 +2687,7 @@ function renderSupplierReorderList() {
       ? html`<a href="https://wa.me/${encodeURIComponent(sup.phone.replace(/\D/g, ''))}" target="_blank" class="btn small ghost" style="font-size:11px;">📲 ${sup.phone}</a>`
       : '';
     const webBtn = sup?.website && safeHttpUrl(sup.website)
-      ? html`<a href="${safeHttpUrl(sup.website)}" target="_blank" rel="noopener noreferrer" class="btn small ghost" style="font-size:11px;">🌐 ${t('sup.website') || 'Website'}</a>`
+      ? html`<a href="${/* vouched: util.js safeHttpUrl returns the checked http(s) URL already escaped */ rawHtml(safeHttpUrl(sup.website))}" target="_blank" rel="noopener noreferrer" class="btn small ghost" style="font-size:11px;">🌐 ${t('sup.website') || 'Website'}</a>`
       : '';
     const itemRows = items.map(item => {
       const needed = Math.max(0, (item.reorderPoint ?? settings.lowStockThreshold ?? 200) * 2 - item.weight);
@@ -2942,7 +2942,7 @@ function openSupplierHistory(supplierId) {
       </div>`;
 
   openFormModal({
-    title: `${escapeHtml(sup.name)} — ${t('sup.history')}`,
+    title: `${sup.name} — ${t('sup.history')}`,
     noSave: true,
     sizeLg: true,
     bodyHtml: html`
@@ -3056,7 +3056,7 @@ function renderCatalog() {
     const printedLabel = stats.count > 0 ? t('cat.printed_n', { n: stats.count }) : t('cat.never_printed');
     const lastLabel = stats.lastDate ? t('cat.last', { date: stats.lastDate }) : '';
     const photo = p.thumbnail && safeImageSrc(p.thumbnail)
-      ? html`<img src="${safeImageSrc(p.thumbnail)}" alt="${displayName}">`
+      ? html`<img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(safeImageSrc(p.thumbnail))}" alt="${displayName}">`
       : html`<div class="no-photo">
            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
            <span>${t('cat.no_photo')}</span>
@@ -3793,7 +3793,7 @@ function openProductEditor(productId = null) {
     <div class="photo-uploader">
       <div class="photo-drop ${stagedImages.length ? 'has-photo' : ''}" data-act="pick-photo">
         ${stagedImages[0]
-            ? html`<img src="${stagedImages[0].thumbnail || ''}" alt="">`
+            ? html`<img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(safeImageSrc(stagedImages[0].thumbnail))}" alt="">`
             : html`<span>${t('pe.photo_drop')}</span>`}
       </div>
       <div class="photo-actions">
@@ -3804,7 +3804,7 @@ function openProductEditor(productId = null) {
     <div id="productImageStrip" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
       ${stagedImages.map((img, i) => html`
         <div style="width:120px;border:1px solid var(--border);border-radius:8px;padding:6px;${i === 0 ? 'outline:2px solid var(--primary);' : ''}">
-          <img src="${img.thumbnail || ''}" alt="" style="width:100%;height:74px;object-fit:cover;border-radius:5px;display:block;">
+          <img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(safeImageSrc(img.thumbnail))}" alt="" style="width:100%;height:74px;object-fit:cover;border-radius:5px;display:block;">
           <select class="pi-kind" data-id="${img.id}" style="width:100%;font-size:11px;margin-top:5px;padding:2px;">
             ${KhaytProductImages.KINDS.map((k) => html`<option value="${k.key}"${img.kind === k.key ? ' selected' : ''} title="${k.hint}">${t('pe.kind_' + k.key) || k.label}</option>`)}
           </select>
@@ -4981,7 +4981,7 @@ async function openStockTransferModal(itemId) {
   const maxQty = Math.round(+item.weight || 0);
 
   openFormModal({
-    title: `${t('inv.transfer_title') || 'Transfer Stock'} — ${escapeHtml(item.material)}`,
+    title: `${t('inv.transfer_title') || 'Transfer Stock'} — ${item.material}`,
     saveLabel: t('inv.transfer_confirm') || 'Transfer',
     sizeLg: false,
     bodyHtml: html`
