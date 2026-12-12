@@ -60,7 +60,10 @@ test('printed outside: the runs are markup, each name and id text; choosing one 
   assert.equal(runs.length, 2, 'two runs, as labels: the list is markup, not text');
   assert.equal(runs[0].dataset.poutRun, 'h"1');
   assert.equal(runs[0].querySelector('.pout-file').textContent, BAD);
-  assert.ok(!w.document.querySelector('.pout-runs').innerHTML.includes(','), 'no comma from an unjoined array');
+  // An unjoined array puts its commas BETWEEN the runs; a run's own date may hold one ("10 Dec 2026, 23:00"
+  // once a day-old run is two calendar days back, between 00:00 and 01:00 local time).
+  const between = [...w.document.querySelector('.pout-runs').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('');
+  assert.ok(!between.includes(','), 'no comma from an unjoined array');
   assert.match(runs[0].querySelector('.pout-lapse').textContent, /34 MB/);
   const radio = runs[0].querySelector('input[name="poutRun"]');
   radio.checked = true;

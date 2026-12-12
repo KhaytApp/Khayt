@@ -40,7 +40,7 @@
     const photos = Array.isArray(o.printPhotos) ? o.printPhotos : [];
     const product = productOf(o);
     const cells = photos.map((ph, i) => html`<div class="jp-photo">
-        <img src="${safeImageSrc(ph.thumb)}" alt="">
+        <img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(safeImageSrc(ph.thumb))}" alt="">
         <button type="button" class="jp-photo-rm" data-jpc="rm-photo" data-i="${i}" aria-label="${t('jpc.remove_photo')}" title="${t('jpc.remove_photo')}">×</button>
         ${product && ph.thumb ? html`<button type="button" class="jp-photo-star" data-jpc="photo-product" data-i="${i}" aria-label="${t('oe.use_as_product_photo')}" title="${t('oe.use_as_product_photo')}">★</button>` : ''}
       </div>`);
