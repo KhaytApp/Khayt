@@ -150,7 +150,7 @@ function machineLiveDetailHtml(m) {
     ? html`<div class="machine-fault" style="font-size:11px;color:var(--warning);text-align:start;">⚠ <bdi>${fault}</bdi></div>`
     : '';
   if (!bits.length && !msg) return faultHtml;
-  return html`${faultHtml}<div style="font-size:11px;color:var(--text-muted);">${bits.join(' · ')}${msg ? html`${bits.length ? ' · ' : ''}<span style="font-style:italic;">${msg}</span>` : ''}</div>`;
+  return html`${faultHtml}<div style="font-size:11px;color:var(--text-muted);">${bits.map((b, i) => (i ? html` · ${b}` : b))}${msg ? html`${bits.length ? ' · ' : ''}<span style="font-style:italic;">${msg}</span>` : ''}</div>`;
 }
 
 /* ── JOB CONTROL on the machine card ──────────────────────────────────────────
@@ -1112,8 +1112,8 @@ async function refreshMachineCameras() {
       // A stream-only camera has no still to proxy — point the <img> straight at the
       // MJPEG stream, which browsers render natively. (The proxy deliberately refuses
       // to buffer a stream; see snapshotUrlFor.)
-      if (!W.snapshotUrlFor(m) && m.webcam.streamUrl) {
-        el.innerHTML = html`<img src="${m.webcam.streamUrl}" alt="" style="${style}">`;
+      if (!W.snapshotUrlFor(m) && _camStreamUrl(m)) {
+        el.innerHTML = html`<img src="${_camStreamUrl(m)}" alt="" style="${style}">`;
         const img = el.querySelector('img');
         sizeCameraBox(el, img, m, CAM_TILE_MAX);
         watchCameraFrame(el, img, m, CAM_TILE_MAX);
@@ -1172,6 +1172,14 @@ async function refreshMachineCameras() {
  */
 const CAM_LIVE_MAX = { w: 720, h: 480 };
 const CAM_LIVE_EVERY_MS = 1000;
+/** The camera's stream address, only if it is http(s). Camera discovery fills it from the network
+ * (turnOnFoundCamera), so a javascript: or other scheme never reaches an <img>. Plain text: the html``
+ * tag escapes it once. '' when there is none or it is not http(s). */
+function _camStreamUrl(m) {
+  const u = String((m && m.webcam && m.webcam.streamUrl) || '').trim();
+  return /^https?:\/\//i.test(u) ? u : '';
+}
+
 function openCameraLive(machineId) {
   const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
   const m = (typeof machines !== 'undefined' ? machines : []).find((x) => x.id === machineId);
@@ -1236,8 +1244,8 @@ function openCameraLive(machineId) {
     });
   }
 
-  if (!W.snapshotUrlFor(m) && m.webcam.streamUrl) {
-    img.src = m.webcam.streamUrl;   // a property, never markup: no escaping to get wrong
+  if (!W.snapshotUrlFor(m) && _camStreamUrl(m)) {
+    img.src = _camStreamUrl(m);   // a property, never markup: no escaping to get wrong
     img.addEventListener('error', () => { if (!closed) say(t('cam.offline') || 'Camera offline'); });
     return;
   }
