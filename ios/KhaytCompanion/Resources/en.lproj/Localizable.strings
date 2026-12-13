@@ -2048,14 +2048,14 @@
 "pay.price_now" = "Price now";
 "pay.already_paid" = "Already paid";
 "pay.price_below_gone" = "This job changed since you were asked. Check the figures and save again.";
-"pay.refund_exactly" = "Exactly the difference. It stays owed back until this is recorded.";
-"pay.refund_not_now" = "Not now: keep it owed back";
+"pay.refund_exactly" = "Exactly the difference. It stays customer credit until this is recorded.";
+"pay.refund_not_now" = "Not now: keep it as customer credit";
 "pay.above_price" = "Paid above the price";
-"pay.above_price_sub" = "The price was cut after it was paid. Nothing is owed back yet.";
-"pay.owed_back" = "Owed back";
+"pay.above_price_sub" = "The price was cut after it was paid. None of it is customer credit yet.";
+"pay.owed_back" = "Customer credit";
 "pay.owed_back_sub" = "Kept for the customer, to refund or carry to another job.";
 "pay.record_refund" = "Record refund…";
-"pay.refund_refused" = "That refund can’t be recorded: it’s more than this job keeps owed back.";
+"pay.refund_refused" = "That refund can’t be recorded: it’s more than this job keeps as customer credit.";
 "pav.refund_amount" = "Amount refunded";
 "pav.refund_date" = "Refunded on";
 "pav.refund_method" = "Refunded by";
@@ -2127,13 +2127,13 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "{amount} was paid above the bill after a price change on another device ({date}). It's kept as owed back for now.";
-"above.ask_again" = "{amount} is paid above the bill again after a price change on another device ({date}); the same change was settled once before. Refund it, or keep it as owed back.";
+"above.ask" = "{amount} was paid above the bill after a price change on another device ({date}). It's kept as customer credit for now.";
+"above.ask_again" = "{amount} is paid above the bill again after a price change on another device ({date}); the same change was settled once before. Refund it, or keep it as customer credit.";
 "above.refund" = "Refund {amount}…";
-"above.keep" = "Keep as owed back";
-"above.not_kept" = "This couldn't be kept as owed back yet, so it stays on the job. Try again, or correct the payment on the payment sheet.";
-"above.plan_held" = "This job's payment plan records {amount} more than its new bill ({date}). Keep the difference as owed back to the customer?";
-"above.plan_keep" = "Keep {amount} as owed back";
+"above.keep" = "Keep as customer credit";
+"above.not_kept" = "This couldn't be kept as customer credit yet, so it stays on the job. Try again, or correct the payment on the payment sheet.";
+"above.plan_held" = "This job's payment plan records {amount} more than its new bill ({date}). Keep the difference as customer credit?";
+"above.plan_keep" = "Keep {amount} as customer credit";
 "above.plan_not_now" = "Not now";
 "above.plan_base" = "This plan started from more than the new bill was already paid, so its instalments can't make room for the difference. The question stays on the job.";
 "above.plan_recorded" = "This job’s payment plan records more than that as paid. Correct the plan’s payments first.";

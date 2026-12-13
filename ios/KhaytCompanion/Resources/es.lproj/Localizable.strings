@@ -2048,14 +2048,14 @@
 "pay.price_now" = "Precio ahora";
 "pay.already_paid" = "Ya pagado";
 "pay.price_below_gone" = "El trabajo cambió desde que se te preguntó. Revisa las cifras y guarda de nuevo.";
-"pay.refund_exactly" = "Exactamente la diferencia. Sigue como saldo a devolver hasta que esto se registre.";
-"pay.refund_not_now" = "Ahora no: mantener como saldo a devolver";
+"pay.refund_exactly" = "Exactamente la diferencia. Sigue como saldo a favor del cliente hasta que esto se registre.";
+"pay.refund_not_now" = "Ahora no: mantener como saldo a favor del cliente";
 "pay.above_price" = "Pagado por encima del precio";
-"pay.above_price_sub" = "El precio se rebajó después del pago. Aún no hay nada a devolver.";
-"pay.owed_back" = "A devolver";
+"pay.above_price_sub" = "El precio se rebajó después del pago. Aún nada queda como saldo a favor del cliente.";
+"pay.owed_back" = "Saldo a favor del cliente";
 "pay.owed_back_sub" = "Guardado para el cliente, para reembolsar o pasar a otro trabajo.";
 "pay.record_refund" = "Registrar reembolso…";
-"pay.refund_refused" = "No se puede registrar ese reembolso: es más de lo que este trabajo tiene a devolver.";
+"pay.refund_refused" = "No se puede registrar ese reembolso: es más que el saldo a favor del cliente de este trabajo.";
 "pav.refund_amount" = "Importe reembolsado";
 "pav.refund_date" = "Reembolsado el";
 "pav.refund_method" = "Reembolsado por";
@@ -2127,13 +2127,13 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "Se pagó {amount} por encima de la factura tras un cambio de precio en otro dispositivo ({date}). Por ahora queda como saldo a devolver al cliente.";
-"above.ask_again" = "Hay {amount} pagado de nuevo por encima de la factura tras un cambio de precio en otro dispositivo ({date}); el mismo cambio ya se saldó una vez. Reembólsalo o déjalo como saldo a devolver al cliente.";
+"above.ask" = "Se pagó {amount} por encima de la factura tras un cambio de precio en otro dispositivo ({date}). Por ahora queda como saldo a favor del cliente.";
+"above.ask_again" = "Hay {amount} pagado de nuevo por encima de la factura tras un cambio de precio en otro dispositivo ({date}); el mismo cambio ya se saldó una vez. Reembólsalo o déjalo como saldo a favor del cliente.";
 "above.refund" = "Devolver {amount}…";
-"above.keep" = "Mantener como saldo a devolver";
-"above.not_kept" = "Aún no se pudo dejar como saldo a devolver, así que sigue en el trabajo. Inténtalo de nuevo o corrige el pago en la hoja de pago.";
+"above.keep" = "Mantener como saldo a favor del cliente";
+"above.not_kept" = "Aún no se pudo dejar como saldo a favor del cliente, así que sigue en el trabajo. Inténtalo de nuevo o corrige el pago en la hoja de pago.";
 "above.plan_held" = "El plan de pagos de este trabajo registra {amount} más que su nueva factura ({date}). ¿Conservar la diferencia como saldo a favor del cliente?";
-"above.plan_keep" = "Conservar {amount} a favor del cliente";
+"above.plan_keep" = "Conservar {amount} como saldo a favor del cliente";
 "above.plan_not_now" = "Ahora no";
 "above.plan_base" = "Este plan empezó con más ya pagado que la nueva factura, así que sus cuotas no pueden absorber la diferencia. La pregunta sigue en el trabajo.";
 "above.plan_recorded" = "El plan de pagos de este trabajo registra más que eso como pagado. Corrige primero los pagos del plan.";
