@@ -9899,7 +9899,7 @@ public actor KhaytEngine {
                            counter: [String: JSONValue] = [:], year: Int? = nil,
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
                            digits: Int? = nil, stampInvoice: Bool = false,
-                           liveTax: Bool = false) throws -> CreditIssued {
+                           liveTax: Bool = false, full: Bool = false) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9910,6 +9910,8 @@ public actor KhaytEngine {
           + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
           + " if (year && Number(R.creditRoom(o)) >= 0.01) number = R.allocateCreditNoteNumber(c, year, book);"
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
+          // Credit in full BY NAME (#3292): an empty or 0 amount no longer means the whole invoice.
+          + " if (ARG15) opts.full = true;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
           // `liveTax` (the Mac, #3132): no stamp, settings that are the
@@ -9935,7 +9937,7 @@ public actor KhaytEngine {
              .object(ruleSettings(settings)), .string(language), kept,
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
              try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
-             .bool(stampInvoice), .bool(liveTax)],
+             .bool(stampInvoice), .bool(liveTax), .bool(full)],
             as: CreditIssued.self)
     }
 

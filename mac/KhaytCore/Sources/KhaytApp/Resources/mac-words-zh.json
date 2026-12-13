@@ -3975,7 +3975,6 @@
  "mac.customer_papers": "对账单和发票",
  "mac.order_details": "订单详情",
  "mac.void_waste_amount": "{grams} 克 {material}",
- "mac.credit_room": "最多还可贷记 {amount}。",
  "mac.rma_refund_hint": "退款将记为贷项通知单，接下来会打开它。",
  "mac.reprint_hint": "将用相同的零件新建一个订单，并与此订单关联。之后可以修改其价格。",
  "mac.timeline_current": "当前",

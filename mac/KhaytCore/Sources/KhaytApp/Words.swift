@@ -450,8 +450,6 @@ final class Words {
         // these are the few it never needed.
         "mac.order_details": ["en": "Order Details", "ar": "تفاصيل الطلب"],
         "mac.void_waste_amount": ["en": "{grams} g {material}", "ar": "{grams} غ {material}"],
-        "mac.credit_room": ["en": "Up to {amount} can still be credited.",
-                            "ar": "يمكن إصدار إشعار دائن بما يصل إلى {amount}."],
         "mac.rma_refund_hint": ["en": "A refund is written as a credit note, which opens next.",
                                 "ar": "يُسجَّل الاسترداد كإشعار دائن، وسيُفتح بعد الحفظ."],
         "mac.reprint_hint": ["en": "A new job is made with the same parts and linked to this one. Its price can be changed afterwards.",
