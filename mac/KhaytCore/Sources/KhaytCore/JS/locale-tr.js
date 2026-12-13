@@ -930,6 +930,7 @@
   "pay.unpaid": "Ödenmedi",
   "pay.partial": "Kısmi",
   "pay.paid": "Ödendi",
+  "pay.voided": "İptal edildi",
   "pay.mark_paid": "Ödendi işaretle",
   "pay.mark_unpaid": "Ödenmedi işaretle",
   "pay.amount_paid": "Ödenen tutar",

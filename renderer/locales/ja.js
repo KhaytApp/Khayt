@@ -930,6 +930,7 @@
   "pay.unpaid": "未払い",
   "pay.partial": "一部払い",
   "pay.paid": "支払済",
+  "pay.voided": "取り消し",
   "pay.mark_paid": "支払済にする",
   "pay.mark_unpaid": "未払いにする",
   "pay.amount_paid": "支払金額",

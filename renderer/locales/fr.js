@@ -930,6 +930,7 @@
   "pay.unpaid": "Non payé",
   "pay.partial": "Partiel",
   "pay.paid": "Payé",
+  "pay.voided": "Annulé",
   "pay.mark_paid": "Marquer comme payé",
   "pay.mark_unpaid": "Marquer comme non payé",
   "pay.amount_paid": "Montant payé",

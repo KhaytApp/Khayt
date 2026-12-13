@@ -1091,6 +1091,7 @@
   "pay.unpaid": "غير مدفوع",
   "pay.partial": "مدفوع جزئياً",
   "pay.paid": "مدفوع",
+  "pay.voided": "مُلغاة",
   "pay.mark_paid": "تأكيد الدفع",
   "pay.mark_unpaid": "إلغاء حالة الدفع",
   "pay.amount_paid": "المبلغ المدفوع",
