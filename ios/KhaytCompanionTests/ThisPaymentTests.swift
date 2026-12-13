@@ -213,25 +213,148 @@ final class ThisPaymentTests: XCTestCase {
         XCTAssertEqual(try paid(), .number(300))
     }
 
-    /// The write-time guard: a record whose payment moved after the rule read
-    /// it is not written over.
+    /// The write-time guard: a record that moved after the rule read it (any
+    /// field, rev and updatedAt aside: a payment, a credit note, a void) is
+    /// not written over; a record gone is said as gone.
     func testTheWriteIsOnlyOverTheCopyTheRuleRead() throws {
         try open(paid: 300)
         let before = try order()
         var after = before
         after["paidAmount"] = .number(500)
-        try change { $0["paidAmount"] = .number(400) }
-        let wrote = try BookWriter.writeChanges(from: before, to: after, orderId: "O-1", book: book,
-                                                onlyIfUnchanged: BookWriter.paymentFields)
-        XCTAssertFalse(wrote)
-        XCTAssertEqual(try paid(), .number(400))
-        // Unmoved, it writes.
+        try change { $0["creditNotes"] = .array([.object(["id": .string("CN-1"), "amount": .number(50)])]) }
+        XCTAssertEqual(try BookWriter.writeChanges(from: before, to: after, orderId: "O-1", book: book, onlyIfUnchanged: true), .moved)
+        XCTAssertEqual(try paid(), .number(300))
+        // Unmoved, it writes; the rev alone moving is not a move.
         let now = try order()
         var next = now
         next["paidAmount"] = .number(600)
-        XCTAssertTrue(try BookWriter.writeChanges(from: now, to: next, orderId: "O-1", book: book,
-                                                  onlyIfUnchanged: BookWriter.paymentFields))
+        XCTAssertEqual(try BookWriter.writeChanges(from: now, to: next, orderId: "O-1", book: book, onlyIfUnchanged: true), .written)
         XCTAssertEqual(try paid(), .number(600))
+        XCTAssertEqual(try BookWriter.writeChanges(from: now, to: next, orderId: "NOPE", book: book, onlyIfUnchanged: true), .gone)
+    }
+
+    /// #3293 Fable MED: a pull landing between the guard's read and the
+    /// rule's is impossible now; the rule reads the guarded copy, and a book
+    /// that moved after that copy is refused, never saved as 500.
+    func testAPullBetweenTheReadsIsRefused() async throws {
+        try open(paid: 300)
+        let copy = try book.read()
+        try change { $0["paidAmount"] = .number(400) }   // landed after the copy was read
+        do {
+            _ = try await BookWriter(book: book).recordPayment(orderId: "O-1", totalPaid: 500, method: "cash",
+                                                               engine: try await reader.sharedEngine(),
+                                                               sheetKey: "manual:test", answer: nil, store: copy)
+            XCTFail("saved over a payment that landed in between")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) {
+            XCTAssertEqual(code, "changed")
+        }
+        XCTAssertEqual(try paid(), .number(400))
+    }
+
+    /// A job deleted while saving is said as gone, never as saved.
+    func testAJobGoneMidSaveIsNotSaved() async throws {
+        try open(paid: 300)
+        let copy = try book.read()
+        try book.replace(with: ["settings": .object([:]), "printLog": .array([]), "clients": .array([])], scope: nil)
+        do {
+            _ = try await BookWriter(book: book).recordPayment(orderId: "O-1", totalPaid: 500, method: "cash",
+                                                               engine: try await reader.sharedEngine(),
+                                                               sheetKey: "manual:test", answer: nil, store: copy)
+            XCTFail("said as saved")
+        } catch BookWriter.Refusal.noSuchOrder {}
+    }
+
+    /// The money kept owed back moved under the sheet: refused as changed.
+    func testHeldMoneyMovedUnderTheSheetIsRefused() async throws {
+        try open(paid: 300, extra: ["overpaid": .object(["receipts": .array([
+            .object(["key": .string("manual:earlier:350"), "amount": .number(50), "at": .string("2026-12-01")]),
+        ])])])
+        let shown = try await state()
+        try change { $0["overpaid"] = .object(["receipts": .array([
+            .object(["key": .string("manual:earlier:350"), "amount": .number(50), "at": .string("2026-12-01")]),
+        ]), "refunds": .array([.object(["at": .string("2026-12-02"), "amount": .number(50), "method": .string("cash")])])]) }
+        do {
+            try await pay(200, shown: shown)
+            XCTFail("saved against old held money")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) { XCTAssertEqual(code, "changed") }
+        XCTAssertEqual(try paid(), .number(300))
+    }
+
+    /// A credit note pulled in under the sheet: what is due moved, refused.
+    func testACreditNoteUnderTheSheetIsRefused() async throws {
+        try open(paid: 300)
+        let shown = try await state()
+        try change { $0["creditNotes"] = .array([.object(["id": .string("CN-1"), "amount": .number(100), "at": .string("2026-12-09")])]) }
+        do {
+            try await pay(200, shown: shown)
+            XCTFail("saved against an old bill")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) { XCTAssertEqual(code, "changed") }
+        XCTAssertEqual(try paid(), .number(300))
+    }
+
+    /// A gift card's share is not owed in cash: Paid in full is the cash
+    /// owed, and pays the job.
+    func testAGiftCardJob() async throws {
+        try open(paid: 300, extra: ["giftCardDiscount": .number(100)])
+        let s = try await state()
+        XCTAssertEqual(s.owed, 600, accuracy: 1e-9)
+        try await pay(s.owed, shown: s)
+        XCTAssertEqual(try paid(), .number(900))
+        XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+    }
+
+    /// A payment plan's job: this payment ends exactly where the same total
+    /// typed in the old box ends (the same rule, rows and all).
+    func testAPlanJobEndsLikeTheTotal() async throws {
+        let plan: [String: JSONValue] = ["instalmentBase": .number(0), "instalments": .array([
+            .object(["id": .string("r1"), "amount": .number(500), "dueDate": .string("2026-12-01")]),
+            .object(["id": .string("r2"), "amount": .number(500), "dueDate": .string("2027-01-01")]),
+        ])]
+        try open(paid: 0, extra: plan)
+        try await pay(500)
+        let viaThis = try order()
+        try open(paid: 0, extra: plan)
+        _ = try await BookWriter(book: book).recordPayment(orderId: "O-1", totalPaid: 500, method: "cash",
+                                                           engine: try await reader.sharedEngine(),
+                                                           sheetKey: "manual:test", answer: nil)
+        let viaTotal = try order()
+        for k in ["paidAmount", "paymentStatus", "instalments"] { XCTAssertEqual(viaThis[k], viaTotal[k], k) }
+    }
+
+    /// Paid above the price now (a cut below what was paid): nothing is owed,
+    /// and the sheet asks at once, as Save on the total did (#3293 Fable HIGH):
+    /// the rule asks Refund or Keep for the paid total.
+    func testACutBelowPaidAsksAtOnce() async throws {
+        try open(paid: 1150)
+        let s = try await state()
+        XCTAssertGreaterThan(s.aboveBill, 0, "the sheet opens on the question")
+        XCTAssertEqual(s.owed, 0)
+        let outcome = try await BookWriter(book: book).recordPayment(orderId: "O-1", totalPaid: s.paid, method: "cash",
+                                                                     engine: try await reader.sharedEngine(),
+                                                                     sheetKey: "manual:test", answer: nil)
+        guard case .asked(let q) = outcome else { return XCTFail("not asked: \(outcome)") }
+        XCTAssertEqual(q.excess, 150, accuracy: 1e-9)
+        XCTAssertEqual(try paid(), .number(1150), "nothing written until the shop picks")
+    }
+
+    /// The box's text round trip: Paid in full writes owed as the box takes
+    /// it, and reading it back is owed exactly, saveable; a unit above is not.
+    func testTheBoxTextRoundTripAndSave() {
+        for (places, cap, paid) in [(2, 1000.0, 300.0), (3, 10.345, 7.245), (0, 211.6, 100.0), (0, 1105.5, 0.0), (2, 133.335, 0.0)] {
+            let s = BookWriter.PaymentState(billed: cap, cashDue: cap, paid: paid, places: places, cap: cap)
+            let text = s.typed(s.owed)
+            XCTAssertEqual(SpoolDraft.price(text) ?? -1, s.owed, accuracy: 1e-9, "\(places) \(cap): \(text)")
+            XCTAssertTrue(RecordPaymentSheet.canSave(text, state: s, thisPayment: true, receivedNow: false), text)
+            XCTAssertEqual(s.total(thisPayment: SpoolDraft.price(text)!), cap, accuracy: 1e-9)
+            let over = s.typed(s.owed + 1)
+            XCTAssertFalse(RecordPaymentSheet.canSave(over, state: s, thisPayment: true, receivedNow: false), over)
+            XCTAssertTrue(RecordPaymentSheet.canSave(over, state: s, thisPayment: true, receivedNow: true), "a manager's: the Mac decides")
+            XCTAssertTrue(RecordPaymentSheet.canSave(over, state: s, thisPayment: false, receivedNow: false), "the total: the rule decides")
+        }
+        let s = BookWriter.PaymentState(billed: 1000, cashDue: 1000, paid: 300, places: 2, cap: 1000)
+        for empty in ["", "0", "-5", "abc"] {
+            XCTAssertFalse(RecordPaymentSheet.canSave(empty, state: s, thisPayment: true, receivedNow: false), empty)
+        }
     }
 
     /// Save is off on empty, 0 or below after rounding; above what is owed,

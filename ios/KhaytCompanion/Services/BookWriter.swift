@@ -1296,7 +1296,16 @@ struct BookWriter {
     func recordPayment(orderId: String, totalPaid: Double, method: String,
                        engine: KhaytEngine, now: Date = Date(), sheetKey: String?,
                        answer: KhaytEngine.PriceCutAnswer?) async throws -> PaymentOutcome {
-        let store = try book.read()
+        try await recordPayment(orderId: orderId, totalPaid: totalPaid, method: method, engine: engine, now: now,
+                                sheetKey: sheetKey, answer: answer, store: try book.read())
+    }
+
+    /// The same, on a copy of the book already read (`recordThisPayment`'s:
+    /// the copy its guard checked is the copy the rule reads and the write is
+    /// held to, so nothing can land between them, #3293 Fable MED).
+    func recordPayment(orderId: String, totalPaid: Double, method: String,
+                       engine: KhaytEngine, now: Date = Date(), sheetKey: String?,
+                       answer: KhaytEngine.PriceCutAnswer?, store: [String: JSONValue]) async throws -> PaymentOutcome {
         guard case .array(let rows)? = store["printLog"],
               let order = rows.first(where: {
                   if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
@@ -1360,9 +1369,10 @@ struct BookWriter {
         // Written only over the copy the rule read (Dec 13, as the cloud-pull
         // settle in #3278): a pull or another write that moved the payment in
         // between is never overwritten by a total worked out from the old one.
-        guard try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book,
-                                    onlyIfUnchanged: Self.paymentFields) else {
-            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        switch try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book, onlyIfUnchanged: true) {
+        case .written: break
+        case .moved: throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        case .gone: throw Refusal.noSuchOrder
         }
         if let kept = done.kept { return .kept(amount: kept, refund: done.refund) }
         return .saved
@@ -1373,25 +1383,26 @@ struct BookWriter {
     /// and dropped it), and money kept owed back (`overpaid`). A field the
     /// rule took away is taken away.
     ///
-    /// `onlyIfUnchanged`: fields the record must still hold as `before` held
-    /// them, checked inside the write; if any moved, nothing is written and
-    /// the result is false.
+    /// `onlyIfUnchanged`: the record must still be, rev and updatedAt aside,
+    /// the one `before` was read as (a credit note, a void or a payment pulled
+    /// in between is never written over, #3293 Fable LOW); checked inside the
+    /// write. The result says whether it was written, moved, or is gone.
+    enum Written: Equatable { case written, moved, gone }
+
     @discardableResult
     nonisolated static func writeChanges(from before: [String: JSONValue], to after: [String: JSONValue],
                                          orderId: String, book: CompanionBook,
-                                         onlyIfUnchanged: [String] = []) throws -> Bool {
-        var moved = false
+                                         onlyIfUnchanged: Bool = false) throws -> Written {
+        let content = { (r: [String: JSONValue]) in r.filter { $0.key != "rev" && $0.key != "updatedAt" } }
+        var result = Written.gone
         try book.updateRecord(collection: "printLog", id: orderId) { record in
-            if onlyIfUnchanged.contains(where: { record[$0] != before[$0] }) { moved = true; return }
+            if onlyIfUnchanged, content(record) != content(before) { result = .moved; return }
+            result = .written
             for (key, value) in after where before[key] != value { record[key] = value }
             for key in before.keys where after[key] == nil { record[key] = nil }
         }
-        return !moved
+        return result
     }
-
-    /// The fields a payment is worked out from: the write-time guard's.
-    nonisolated static let paymentFields = ["paidAmount", "paidAt", "paymentMethod", "paymentLog", "overpaid",
-                                            "aboveBillAsk", "price", "total", "instalments"]
 
     /// "This payment" (Turki, Dec 13): the owner's sheet takes the money in
     /// hand today, and the total is worked out HERE, from the book as it is
@@ -1430,7 +1441,7 @@ struct BookWriter {
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
         return try await recordPayment(orderId: orderId, totalPaid: now0.total(thisPayment: d), method: method,
-                                       engine: engine, now: now, sheetKey: sheetKey, answer: answer)
+                                       engine: engine, now: now, sheetKey: sheetKey, answer: answer, store: store)
     }
 
     /// The figure in the sheet's key, as the desktop writes `${sheetKey}:${amount}`:

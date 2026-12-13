@@ -77,13 +77,18 @@ struct RecordPaymentSheet: View {
     private var thisPayment: Bool { receivedNow || !correcting }
     /// This payment would put the job above what is owed.
     private var aboveBill: Bool { thisPayment && (typed.map { st.owedAfter($0) < 0 } ?? false) }
-    private var ready: Bool {
-        guard let typed else { return false }
+    private var ready: Bool { Self.canSave(amount, state: st, thisPayment: thisPayment, receivedNow: receivedNow) }
+
+    /// Whether Save is on for the box's text. The total (correcting): any
+    /// figure, the rule decides. This payment: above nothing on lib's grid,
+    /// and not above what is owed on the owner's phone (no keep-excess until
+    /// item 80 B phase 2, so the over-owed sentence instead, as the rule
+    /// refuses today). The Mac takes a manager's payment by its own rule.
+    nonisolated static func canSave(_ text: String, state: BookWriter.PaymentState, thisPayment: Bool,
+                                    receivedNow: Bool) -> Bool {
+        guard let typed = SpoolDraft.price(text) else { return false }
         if !thisPayment { return true }
-        // Above what is owed: the owner's phone has no keep-excess until
-        // item 80 B phase 2, so Save is off with the over-owed sentence, as
-        // the rule refuses today. The Mac takes a manager's payment by its own.
-        return st.isPayment(typed) && (receivedNow || !aboveBill)
+        return state.isPayment(typed) && (receivedNow || state.owedAfter(typed) >= 0)
     }
 
     var body: some View {
@@ -115,6 +120,24 @@ struct RecordPaymentSheet: View {
                     method = held.method ?? method
                     return
                 }
+                // Paid above the price now (a cut below what was paid, item 80 B):
+                // nothing is owed, so there is no payment to type. The question
+                // is asked at once, as Save on the total paid asked it before
+                // Dec 13: Refund now, or Keep as owed back (#3293 Fable HIGH).
+                if !receivedNow, state.aboveBill > 0 {
+                    correcting = true
+                    amount = state.typed(state.paid)
+                    Task {
+                        await save()
+                        #if DEBUG
+                        // `-KhaytPriceCut refund` (OrderDetailPage): the answer too, Figma 403:3's C.
+                        if UserDefaults.standard.string(forKey: "KhaytPriceCut") == "refund", question != nil {
+                            await answer(.refund)
+                        }
+                        #endif
+                    }
+                    return
+                }
                 // Empty (Dec 13): the shop types the money in hand, or taps Paid in full.
                 amount = ""
                 #if DEBUG
@@ -124,15 +147,6 @@ struct RecordPaymentSheet: View {
                 case "above"?: amount = state.typed((state.owed * 8 / 7).rounded())
                 case "correct"?: correcting = true; amount = state.typed(state.paid)
                 default: break
-                }
-                // `-KhaytPriceCut question|refund` (OrderDetailPage): Save pressed,
-                // and for `refund` the answer too, for Figma 403:3's A and C.
-                if let ask = UserDefaults.standard.string(forKey: "KhaytPriceCut"), ask == "question" || ask == "refund" {
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(600))
-                        await save()
-                        if ask == "refund", question != nil { await answer(.refund) }
-                    }
                 }
                 #endif
             }
