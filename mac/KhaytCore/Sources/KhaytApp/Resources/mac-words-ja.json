@@ -3230,6 +3230,8 @@
  "mac.takings_month": "{month} · {amount}",
  "mac.takings_up": "上昇傾向 — 来月は {amount} で、先月より {pct}% 高い見込みです。",
  "mac.tax_exclusive": "{name} {pct}% を上乗せ",
+ "mac.tax_short_inclusive": "税込 {pct}%",
+ "mac.tax_short_exclusive": "+ 税 {pct}%",
  "mac.tax_inclusive": "{name} {pct}% が価格に含まれます",
  "mac.tax_none": "税は課されません。",
  "mac.team_email": "メールアドレス",

@@ -344,6 +344,8 @@ final class Shop {
     /// told rather than shown a screen of keys.
     private(set) var engineProblem: String?
     private(set) var taxSummary: String?
+    /// The sidebar's short form of `taxSummary` (`describeTax(short:)`).
+    private(set) var taxShort: String?
     /// The tax's name in the app's language — "VAT", «ضريبة القيمة المضافة» —
     /// for a line that labels a figure with it. Nil for an unregistered shop.
     private(set) var taxName: String?
@@ -1784,9 +1786,11 @@ final class Shop {
             aiLibraryAllowed = aiFeatures.first { $0.id == "library" }?.enabled ?? false
             aiPicturesAllowed = aiFeatures.first { $0.id == "pictures" }?.enabled ?? false
             let tax = await describeTax(root["settings"])
+            let short = await describeTax(root["settings"], short: true)
             let taxWord = await nameTax(root["settings"])
             if overtaken() { return }
             taxSummary = tax
+            taxShort = short
             taxName = taxWord
             await readSettingsTables(root)
             if overtaken() { return }

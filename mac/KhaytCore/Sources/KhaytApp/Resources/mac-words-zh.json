@@ -3230,6 +3230,8 @@
  "mac.takings_month": "{month} · {amount}",
  "mac.takings_up": "呈上升趋势——预计下个月为 {amount}，比上月高 {pct}%。",
  "mac.tax_exclusive": "{name} {pct}%，另行加收",
+ "mac.tax_short_inclusive": "含税 {pct}%",
+ "mac.tax_short_exclusive": "+ 税 {pct}%",
  "mac.tax_inclusive": "{name} {pct}%，含在价格中",
  "mac.tax_none": "不收取税款。",
  "mac.team_email": "电子邮件地址",

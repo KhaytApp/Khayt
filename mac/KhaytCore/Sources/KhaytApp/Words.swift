@@ -5762,6 +5762,8 @@ final class Words {
                               "ar": "السعر شامل {name} بنسبة {pct}%"],
         "mac.tax_exclusive": ["en": "{name} {pct}% added on top",
                               "ar": "تُضاف {name} بنسبة {pct}% على السعر"],
+        "mac.tax_short_inclusive": ["en": "Incl. tax {pct}%", "ar": "شامل الضريبة {pct}%"],
+        "mac.tax_short_exclusive": ["en": "+ tax {pct}%", "ar": "+ الضريبة {pct}%"],
         // Six months of takings on the dashboard, and the sentence over them.
         //
         // A SENTENCE, not the word "Revenue" over an axis. The HIG asks a chart

@@ -105,6 +105,8 @@ struct JobPills: View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 6, height: 6)
             Text(text).font(compact ? .caption2.weight(.medium) : .caption.weight(.medium))
+                // One line, at its own width: the title beside it truncates instead (UI review O6).
+                .lineLimit(1).fixedSize()
         }
         .padding(.horizontal, compact ? 6 : 8).padding(.vertical, compact ? 1 : 3)
         .background(color.opacity(0.14), in: Capsule())
@@ -299,6 +301,17 @@ struct StageTrack: View {
     var held = false
     let shop: Shop
 
+    /// Where the job is: the current stage, else the first not yet done, else the last.
+    var currentIndex: Int {
+        nodes.firstIndex { $0.state == "current" } ?? nodes.firstIndex { $0.state == "todo" } ?? max(0, nodes.count - 1)
+    }
+
+    /// Whether a stage's name is written under its dot. Five or fewer: all of them. More: the current
+    /// stage and the one either side, so the labels have room and never run together.
+    static func labelled(_ index: Int, current: Int, count: Int) -> Bool {
+        count <= 5 || abs(index - current) <= 1
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(nodes.enumerated()), id: \.offset) { index, node in
@@ -308,14 +321,19 @@ struct StageTrack: View {
                         dot(node)
                         line(index == nodes.count - 1 ? .clear : color(node, next: nodes[index + 1]))
                     }
-                    Text(JobPage.stageWord(node.stage, words: shop.words))
+                    // Named only where it fits (UI review O7): with seven stages the Arabic labels ran
+                    // together and the English truncated, and a shrunk label read smaller than the
+                    // rest. Every stage keeps its name in the tooltip and for VoiceOver.
+                    Text(Self.labelled(index, current: currentIndex, count: nodes.count)
+                         ? JobPage.stageWord(node.stage, words: shop.words) : " ")
                         .font(node.state == "current" ? .caption.weight(.semibold) : .caption)
                         .foregroundStyle(node.state == "todo" ? Color.secondary : Color.primary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .lineLimit(1).truncationMode(.tail)
                     Text(JobPage.dayText(node.at, words: shop.words) ?? " ")
                         .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity)
+                .help(JobPage.stageWord(node.stage, words: shop.words))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(JobPage.stageWord(node.stage, words: shop.words))
                 .accessibilityValue(JobPage.dayText(node.at, words: shop.words) ?? "")

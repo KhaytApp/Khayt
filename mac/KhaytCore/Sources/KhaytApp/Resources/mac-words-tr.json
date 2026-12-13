@@ -3230,6 +3230,8 @@
  "mac.takings_month": "{month} · {amount}",
  "mac.takings_up": "Yükseliş eğiliminde — gelecek ay {amount} gibi görünüyor, geçen aydan %{pct} yüksek.",
  "mac.tax_exclusive": "{name} %{pct} üzerine eklenir",
+ "mac.tax_short_inclusive": "Vergi dahil %{pct}",
+ "mac.tax_short_exclusive": "+ vergi %{pct}",
  "mac.tax_inclusive": "{name} %{pct} fiyata dahildir",
  "mac.tax_none": "Vergi uygulanmaz.",
  "mac.team_email": "E-posta adresi",

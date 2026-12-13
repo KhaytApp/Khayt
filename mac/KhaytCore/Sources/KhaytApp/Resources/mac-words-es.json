@@ -3230,6 +3230,8 @@
  "mac.takings_month": "{month} · {amount}",
  "mac.takings_up": "Tendencia al alza: el mes que viene parece {amount}, un {pct} % más que el último.",
  "mac.tax_exclusive": "{name} {pct} % añadido encima",
+ "mac.tax_short_inclusive": "Impuesto incl. {pct}%",
+ "mac.tax_short_exclusive": "+ impuesto {pct}%",
  "mac.tax_inclusive": "{name} {pct} % incluido en el precio",
  "mac.tax_none": "No se cobran impuestos.",
  "mac.team_email": "Dirección de correo",
