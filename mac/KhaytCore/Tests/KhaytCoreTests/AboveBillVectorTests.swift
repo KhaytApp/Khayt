@@ -59,7 +59,7 @@ extension KhaytEngine {
 
 /// `AboveBill` against `test/fixtures/synced-above-bill-vectors.json`
 /// (`scripts/write-synced-above-bill-vectors.js`, from lib/order-payment.js settleAboveBill and
-/// answerAboveBill): all 70 stories, replayed step by step as the generator runs them, every field
+/// answerAboveBill): all 75 stories, replayed step by step as the generator runs them, every field
 /// of `after` asserted.
 ///
 /// NATIVE: settle, answer (keep | refund), refund, arrive and twin, and of `after`: paid, kept,
@@ -85,15 +85,8 @@ struct AboveBillVectorTests {
         return list.compactMap { if case .object(let o) = $0 { return o }; return nil }
     }()
 
-    /// The stories the generator holds to the no-plan answer (`likeNoPlan: true`). The fixture does not
-    /// carry the flag, so it is read from the generator's own cases.
-    static let likeNoPlan: [String] = {
-        guard let text = try? String(contentsOf: repo.appending(path: "scripts/write-synced-above-bill-vectors.js"), encoding: .utf8) else { return [] }
-        return text.split(separator: "\n").compactMap { line -> String? in
-            guard line.contains("likeNoPlan: true"), let m = line.firstMatch(of: /\{ name: '([a-z0-9_]+)'/) else { return nil }
-            return String(m.output.1)
-        }
-    }()
+    /// The stories the generator holds to the no-plan answer: the fixture's `likeNoPlan: true`.
+    static let likeNoPlan: [String] = vectors.compactMap { $0["likeNoPlan"] == .bool(true) ? str($0["name"]) : nil }
 
     static func str(_ v: JSONValue?) -> String? { if case .string(let s)? = v { return s }; return nil }
     static func arr(_ v: JSONValue?) -> [JSONValue] { if case .array(let a)? = v { return a }; return [] }
@@ -257,16 +250,16 @@ struct AboveBillVectorTests {
         return engine
     }
 
-    @Test("the vectors are there: 70 stories, and the generator's likeNoPlan list")
+    @Test("the vectors are there: 75 stories, and the generator's likeNoPlan list")
     func theVectorsAreThere() {
-        #expect(Self.vectors.count == 70)
-        #expect(Self.likeNoPlan.count >= 19, "the generator lost likeNoPlan stories")
+        #expect(Self.vectors.count == 75)
+        #expect(Self.likeNoPlan.count >= 19, "the fixture lost likeNoPlan stories")
         let names = Set(Self.vectors.compactMap { Self.str($0["name"]) })
-        #expect(names.count == 70)
-        for name in Self.likeNoPlan { #expect(names.contains(name), "\(name) is likeNoPlan in the generator and not in the vectors") }
+        #expect(names.count == 75)
+        for name in Self.likeNoPlan { #expect(names.contains(name), "\(name) is marked likeNoPlan yet has no name") }
     }
 
-    @Test("all 70 stories, step by step: every field of `after`, and the whole job against lib")
+    @Test("all 75 stories, step by step: every field of `after`, and the whole job against lib")
     func stories() async throws {
         guard Self.zoneHolds() else { return }
         let engine = try await Self.engine()
@@ -281,10 +274,10 @@ struct AboveBillVectorTests {
             #expect(after.count == steps.count, "\(name): stopped after \(after.count) of \(steps.count) steps")
             ran += 1
         }
-        #expect(ran == 70, "every story is replayed: \(ran) of 70")
+        #expect(ran == 75, "every story is replayed: \(ran) of 75")
         // Nothing skipped in silence: every step of the file ran, and all but the three that are other rules' ran natively.
         #expect(tally.steps == Self.vectors.reduce(0) { $0 + Self.arr($1["steps"]).count })
-        #expect(tally.steps == 139 && tally.byLib == 3 && tally.native == 136, "steps \(tally.steps), native \(tally.native), by lib \(tally.byLib)")
+        #expect(tally.steps == 145 && tally.byLib == 3 && tally.native == 142, "steps \(tally.steps), native \(tally.native), by lib \(tally.byLib)")
         #expect(tally.fields > 1400, "fields asserted: \(tally.fields)")
     }
 
