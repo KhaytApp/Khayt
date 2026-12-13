@@ -930,6 +930,7 @@
   "pay.unpaid": "Unpaid",
   "pay.partial": "Partial",
   "pay.paid": "Paid",
+  "pay.voided": "Voided",
   "pay.mark_paid": "Mark paid",
   "pay.mark_unpaid": "Mark unpaid",
   "pay.amount_paid": "Amount paid",

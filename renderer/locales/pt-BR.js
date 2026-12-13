@@ -931,6 +931,7 @@
   "pay.unpaid": "Não pago",
   "pay.partial": "Parcial",
   "pay.paid": "Pago",
+  "pay.voided": "Anulado",
   "pay.mark_paid": "Marcar como pago",
   "pay.mark_unpaid": "Marcar como não pago",
   "pay.amount_paid": "Valor pago",

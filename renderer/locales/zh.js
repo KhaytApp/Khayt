@@ -930,6 +930,7 @@
   "pay.unpaid": "未付款",
   "pay.partial": "部分付款",
   "pay.paid": "已付款",
+  "pay.voided": "已作废",
   "pay.mark_paid": "标记为已付款",
   "pay.mark_unpaid": "标记为未付款",
   "pay.amount_paid": "已付金额",
