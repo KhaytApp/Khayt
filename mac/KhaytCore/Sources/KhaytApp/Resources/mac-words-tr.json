@@ -2297,6 +2297,8 @@
  "mac.pct_under": "%{pct} az",
  "mac.people": "Kişiler",
  "mac.per_kilo": "Kilo başına",
+ "mac.per_kilo_before_tax": "Kilo başına {amount} ({tax} hariç)",
+ "mac.costed_to_jobs_at": "İşlere {amount} olarak yansıtılır",
  "mac.phones_hint": "Bir telefon bir kez eşleşir: burada Telefon Eşleştir'e tıkladıktan sonra sayıyla; ondan sonra isteklerini imzalar ve siz burada oturumunu kapatana kadar kalır. Daha önce LAN PIN'iyle eşleşmiş bir telefon PIN değişene kadar çalışır; eşli dilimleyiciler ise “Bağlı uygulamalar” altında oturumlarını kapatana kadar kalır.",
  "mac.phones_none": "Henüz yok",
  "mac.phones_seen": "Son görülme: {date}",

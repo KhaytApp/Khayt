@@ -2297,6 +2297,8 @@
  "mac.pct_under": "{pct}% 下回る",
  "mac.people": "人",
  "mac.per_kilo": "1キロあたり",
+ "mac.per_kilo_before_tax": "1kgあたり {amount}（{tax}抜き）",
+ "mac.costed_to_jobs_at": "ジョブへの計上額 {amount}",
  "mac.phones_hint": "スマートフォンは一度だけペアリングします（ここで「スマートフォンをペアリング」をクリックした後に数字で）。以降はリクエストに署名し、ここでサインアウトするまで残ります。以前にLANのPINでペアリングしたスマートフォンはPINが変更されるまで使えます。ペアリング済みのスライサーは「接続済みアプリ」でサインアウトするまで残ります。",
  "mac.phones_none": "まだありません",
  "mac.phones_seen": "最終確認 {date}",

@@ -1,0 +1,1 @@
+- Mac: the spool sheet's price per kilo is on the same basis jobs are costed at. A shop that reclaims VAT sees "Per kilo 65.22 before VAT" beside "Costed to jobs at 65.22", instead of the gross 75.00 next to the net figure.

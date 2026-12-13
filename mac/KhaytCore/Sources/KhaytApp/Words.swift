@@ -3659,6 +3659,8 @@ final class Words {
         "mac.weight":        ["en": "Weight",          "ar": "الوزن"],
         "mac.cost":          ["en": "Cost",            "ar": "التكلفة"],
         "mac.per_kilo":      ["en": "Per kilo",        "ar": "لكل كيلو"],
+        "mac.per_kilo_before_tax": ["en": "Per kilo {amount} before {tax}", "ar": "لكل كيلو {amount} قبل {tax}"],
+        "mac.costed_to_jobs_at":   ["en": "Costed to jobs at {amount}", "ar": "يُحتسب على الطلبات بـ {amount}"],
         "mac.inventory":     ["en": "Inventory",       "ar": "المخزون"],
         "mac.no_machines":   ["en": "No machines yet", "ar": "لا طابعات بعد"],
         // WAS "Printers added in Khayt appear here." Same stale pointer: this
@@ -7529,7 +7531,6 @@ final class Words {
         // supplying it here would shadow eight other languages with two.
         "mach.api_key",
         "exp.vat_paid", "exp.vat_paid_hint", "exp.vat_reclaimed", "exp.vat_due",
-        "inv.costs_a_job",
         "queue.quote", "queue.pending", "queue.printing", "queue.completed",
         "queue.delivered", "doc.client", "doc.due", "doc.notes", "common.total",
         "an.range.month", "an.range.last_month", "an.range.quarter", "an.range.year",

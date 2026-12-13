@@ -2297,6 +2297,8 @@
  "mac.pct_under": "{pct} % en dessous",
  "mac.people": "Personnes",
  "mac.per_kilo": "Par kilo",
+ "mac.per_kilo_before_tax": "Par kilo {amount} hors {tax}",
+ "mac.costed_to_jobs_at": "Imputé aux travaux à {amount}",
  "mac.phones_hint": "Un téléphone s’associe une fois, par nombre après que vous avez cliqué ici sur Associer un téléphone, puis signe ensuite ses requêtes. Il reste jusqu’à ce que vous le déconnectiez ici. Un téléphone associé auparavant avec le code PIN du LAN continue de fonctionner jusqu’au changement du code PIN, et les trancheurs associés restent jusqu’à ce que vous les déconnectiez dans « Apps connectées ».",
  "mac.phones_none": "Aucun pour l’instant",
  "mac.phones_seen": "Vu pour la dernière fois le {date}",

@@ -2297,6 +2297,8 @@
  "mac.pct_under": "{pct} % por debajo",
  "mac.people": "Personas",
  "mac.per_kilo": "Por kilo",
+ "mac.per_kilo_before_tax": "Por kilo {amount} antes de {tax}",
+ "mac.costed_to_jobs_at": "Se imputa a los trabajos a {amount}",
  "mac.phones_hint": "Un teléfono se vincula una vez, por número después de hacer clic aquí en Vincular un teléfono, y firma sus solicitudes a partir de entonces. Sigue hasta que cierres su sesión aquí. Un teléfono vinculado antes con el PIN de LAN sigue funcionando hasta que cambie el PIN, y los laminadores emparejados siguen hasta que cierres su sesión en «Apps conectadas».",
  "mac.phones_none": "Ninguno todavía",
  "mac.phones_seen": "Visto por última vez el {date}",
