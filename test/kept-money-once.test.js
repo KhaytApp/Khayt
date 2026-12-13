@@ -47,7 +47,7 @@ test('r1 B: a price cut kept as owed back, the price back up, Save untouched: 10
 
 test('the sheet passes what it opened at, and the box always holds every kept receipt (source)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
-  assert.match(src, /const opening = Math\.round\(\(\(\+order\.paidAmount \|\| 0\) \+ keptBack\)/);
+  assert.match(src, /const opening = toMinor\(\(\+order\.paidAmount \|\| 0\) \+ keptBack\) \/ payScale;/);
   assert.match(src, /key: `\$\{sheetKey\}:\$\{draft\.paidAmount\}`,\s*opening,/);
   assert.doesNotMatch(src, /keptBack > 0 && \+order\.paidAmount > 0/, 'no longer only when something was paid');
 });
@@ -63,10 +63,10 @@ test('#3187 review 2: an opening that is not a number is refused, never read as 
 
 test('#3187 review 1 + 3: the preflight reads the same delta, and a take-back reaching paid is confirmed first (source)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
-  assert.match(src, /const delta = unitR\(draft\.paidAmount - opening\);/);
-  assert.match(src, /const rest = delta > 0 \? unitR\(m\.paidBefore \+ delta - m\.cap\) : 0;/);
+  assert.match(src, /const libDelta = \(total\) => unitD\(total - unitD\(opening\)\);[\s\S]*const delta = libDelta\(draft\.paidAmount\);/);
+  assert.match(src, /const rest = delta > 0 \? unitR\(delta - Math\.max\(0, unitR\(m\.cap - m\.paidBefore\)\)\) : 0;/);
   assert.match(src, /const lowers = live && !between && delta < 0 \? unitR\(-delta - mineHeld\) : 0;/);
-  assert.match(src, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower;/);
+  assert.match(src, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower \|\| \(payMode === 'this' && !thisValid\(\)\);/);
   assert.match(src, /draft\.lowerConfirmed = false;   \/\/ and a lowering confirmed again/);
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const loc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', lang + '.js'), 'utf8');
