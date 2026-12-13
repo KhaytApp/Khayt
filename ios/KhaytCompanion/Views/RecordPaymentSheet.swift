@@ -4,14 +4,18 @@ import KhaytCore
 /// Record what a customer paid, at the counter — the Mac's "Record payment"
 /// sheet, on the phone.
 ///
-/// The figure is the TOTAL paid on the job (the shop's rule sets `paidAmount`
-/// to it), so the field opens on what was already paid plus what is owed:
-/// "paid in full" is one tap, and a part payment is a smaller number.
+/// THIS PAYMENT (Turki, Dec 13, every app; Figma iPhone 431:3): the box is
+/// the money in hand today, not the running total. It opens empty; under it
+/// "Paid so far", then a live "Owed after this" (or "Above the bill by");
+/// "Paid in full" fills what is owed. The owner's Save adds it to what the
+/// book holds at Save (`BookWriter.recordThisPayment`), refused as `changed`
+/// if the job moved since the sheet read it. "Correct the total paid" keeps
+/// the old box, the TOTAL paid, so a total can still be lowered.
 ///
-/// On a manager's phone (no `book:write`) the figure is the money RECEIVED
-/// NOW instead, opening on what is owed: the Mac adds it to what its live
-/// book holds (`POST /api/orders/:id/payment {amount}`, #2941 D2), so a
-/// total worked out from this phone's copy never overwrites another's.
+/// On a manager's phone (no `book:write`) the payment goes to the Mac as the
+/// money received now: the Mac adds it to what its live book holds
+/// (`POST /api/orders/:id/payment {amount}`, #2941 D2), so a total worked out
+/// from this phone's copy never overwrites another's.
 ///
 /// A manager's payment sent and never answered (#2975 reads) may already be
 /// saved on the Mac: the sheet says so and takes no other amount until it is
@@ -59,11 +63,28 @@ struct RecordPaymentSheet: View {
     /// After Refund now: the refund to record, exactly the difference.
     @State private var refundDue: Double?
     @State private var refundMethod = "cash"
+    /// "Correct the total paid": the old box, the total paid (owner only).
+    @State private var correcting = false
+    /// The job as read again after a `changed` refusal: what the sheet shows.
+    @State private var live: BookWriter.PaymentState?
 
     private var typed: Double? { SpoolDraft.price(amount) }
     /// The money received now, not a new total: a manager's phone.
     private var receivedNow: Bool { !api.mayWriteBook }
-    private var ready: Bool { guard let typed else { return false }; return !receivedNow || typed > 0.005 }
+    /// The figures the sheet shows and Save is bound to.
+    private var st: BookWriter.PaymentState { live ?? state }
+    /// The box is this payment (not the total): every phone, unless correcting.
+    private var thisPayment: Bool { receivedNow || !correcting }
+    /// This payment would put the job above what is owed.
+    private var aboveBill: Bool { thisPayment && (typed.map { st.owedAfter($0) < 0 } ?? false) }
+    private var ready: Bool {
+        guard let typed else { return false }
+        if !thisPayment { return true }
+        // Above what is owed: the owner's phone has no keep-excess until
+        // item 80 B phase 2, so Save is off with the over-owed sentence, as
+        // the rule refuses today. The Mac takes a manager's payment by its own.
+        return st.isPayment(typed) && (receivedNow || !aboveBill)
+    }
 
     var body: some View {
         NavigationStack {
@@ -94,10 +115,16 @@ struct RecordPaymentSheet: View {
                     method = held.method ?? method
                     return
                 }
-                // Paid in full, as the opening figure — the commonest case at a counter.
-                // A manager's figure is what is received now: what is still owed.
-                amount = state.typed(receivedNow ? state.owed : state.paidInFull)
+                // Empty (Dec 13): the shop types the money in hand, or taps Paid in full.
+                amount = ""
                 #if DEBUG
+                // `-KhaytThisPayment typed|above|correct` (OrderDetailPage): Figma 431:3's B–D.
+                switch UserDefaults.standard.string(forKey: "KhaytThisPayment") {
+                case "typed"?: amount = state.typed((state.owed * 2 / 7).rounded())
+                case "above"?: amount = state.typed((state.owed * 8 / 7).rounded())
+                case "correct"?: correcting = true; amount = state.typed(state.paid)
+                default: break
+                }
                 // `-KhaytPriceCut question|refund` (OrderDetailPage): Save pressed,
                 // and for `refund` the answer too, for Figma 403:3's A and C.
                 if let ask = UserDefaults.standard.string(forKey: "KhaytPriceCut"), ask == "question" || ask == "refund" {
@@ -168,80 +195,121 @@ struct RecordPaymentSheet: View {
     }
 
     private var paymentForm: some View {
-                VStack(alignment: .leading, spacing: 12) {
-                    V2FieldCard {
-                        V2Field(label: L10n.tr("pay.billed")) {
-                            Text(state.shown(state.due, currency))
-                                .font(.khayt(17, .semibold, relativeTo: .headline).monospacedDigit())
-                                .foregroundStyle(KhaytDesign.ink)
-                        }
-                        V2Field(label: L10n.tr(receivedNow ? "pay.received_now" : "pay.amount_paid")) {
-                            TextField(L10n.tr(receivedNow ? "pay.received_now" : "pay.amount_paid"), text: $amount,
-                                      prompt: Text(verbatim: "0.00"))
-                                .disabled(unanswered != nil)
-                                .keyboardType(.decimalPad)
-                                .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
-                        }
-                        V2Field(label: L10n.tr("pay.method"), last: true) {
-                            V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
-                                .padding(.vertical, 4)
-                                .disabled(unanswered != nil)
-                        }
-                    }
-                    if alreadySaved {
-                        V2Note(text: L10n.tr("pay.already_saved"), tone: KhaytDesign.done)
-                    } else if let unanswered {
-                        V2Note(text: L10n.format("pay.pending_note", Money.text(unanswered.amount ?? 0, currency)),
-                               tone: KhaytDesign.attention)
-                        switch checked {
-                        case .notLanded(let st)?:
-                            V2Note(text: L10n.format("pay.not_landed", Money.text(st?.paid ?? 0, currency)))
-                        case .unreachable?:
-                            V2Note(text: L10n.tr("pay.check_unreachable"), tone: KhaytDesign.late)
-                        default: EmptyView()
-                        }
-                    } else {
-                        V2Note(text: L10n.tr(receivedNow ? "pay.received_hint" : "pay.total_hint"))
-                    }
-                    if let error { V2Note(text: error, tone: KhaytDesign.late) }
-                    if alreadySaved {
-                        V2PrimaryButton(title: L10n.tr("common.done"), busy: false, disabled: false) { dismiss() }
-                            .padding(.top, 4)
-                    } else if let unanswered {
-                        V2PrimaryButton(title: L10n.tr("pay.check"), busy: isChecking, disabled: isSaving) {
-                            Task { await check() }
-                        }
-                        .padding(.top, 4)
-                        // Only once Check has said it is not there, or could not ask.
-                        if checked != nil, checked != .landed {
-                            sheetLink(L10n.tr("pay.resend_same")) { Task { await save() } }
-                        }
-                        sheetLink(L10n.tr("pay.discard_saved")) {
-                            api.discardPendingRoute(form: unanswered.form)
-                            alreadySaved = true
-                            Task { await onSaved() }
-                        }
-                    } else {
-                        V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
-                            Task { await save() }
-                        }
-                        .padding(.top, 4)
-                    }
+        VStack(alignment: .leading, spacing: 12) {
+            V2FieldCard {
+                V2Field(label: L10n.tr("pay.billed")) {
+                    Text(st.shown(st.due, currency))
+                        .font(.khayt(17, .semibold, relativeTo: .headline).monospacedDigit())
+                        .foregroundStyle(KhaytDesign.ink)
                 }
+                V2Field(label: L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far")) {
+                    TextField(L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far"), text: $amount,
+                              prompt: Text(verbatim: st.typed(0)))
+                        .disabled(unanswered != nil)
+                        .keyboardType(.decimalPad)
+                        .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
+                        .accessibilityIdentifier("pay.amount")
+                }
+                V2Field(label: L10n.tr("pay.method"), last: true) {
+                    V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
+                        .padding(.vertical, 4)
+                        .disabled(unanswered != nil)
+                }
+            }
+            if alreadySaved {
+                V2Note(text: L10n.tr("pay.already_saved"), tone: KhaytDesign.done)
+            } else if let unanswered {
+                V2Note(text: L10n.format("pay.pending_note", Money.text(unanswered.amount ?? 0, currency)),
+                       tone: KhaytDesign.attention)
+                switch checked {
+                case .notLanded(let st)?:
+                    V2Note(text: L10n.format("pay.not_landed", Money.text(st?.paid ?? 0, currency)))
+                case .unreachable?:
+                    V2Note(text: L10n.tr("pay.check_unreachable"), tone: KhaytDesign.late)
+                default: EmptyView()
+                }
+            } else if thisPayment {
+                afterThis
+            } else {
+                V2Note(text: L10n.tr("pay.total_hint"))
+            }
+            if let error { V2Note(text: error, tone: KhaytDesign.late) }
+            if alreadySaved {
+                V2PrimaryButton(title: L10n.tr("common.done"), busy: false, disabled: false) { dismiss() }
+                    .padding(.top, 4)
+            } else if let unanswered {
+                V2PrimaryButton(title: L10n.tr("pay.check"), busy: isChecking, disabled: isSaving) {
+                    Task { await check() }
+                }
+                .padding(.top, 4)
+                // Only once Check has said it is not there, or could not ask.
+                if checked != nil, checked != .landed {
+                    sheetLink(L10n.tr("pay.resend_same")) { Task { await save() } }
+                }
+                sheetLink(L10n.tr("pay.discard_saved")) {
+                    api.discardPendingRoute(form: unanswered.form)
+                    alreadySaved = true
+                    Task { await onSaved() }
+                }
+            } else {
+                if thisPayment, st.owed > 0 {
+                    // What is owed now (lib manualCap owedNow), always saveable.
+                    V2SecondaryButton(title: L10n.tr("pay.paid_in_full")) { amount = st.typed(st.owed) }
+                        .accessibilityIdentifier("pay.paid_in_full")
+                }
+                V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
+                    Task { await save() }
+                }
+                .padding(.top, 4)
+                if !receivedNow {
+                    sheetLink(L10n.tr(correcting ? "pay.back_to_this_payment" : "pay.correct_total")) {
+                        correcting.toggle()
+                        error = nil
+                        // The old box opens on the total paid so far; this payment, empty.
+                        amount = correcting ? st.typed(st.paid) : ""
+                    }
+                    .accessibilityIdentifier("pay.mode")
+                }
+            }
+        }
+    }
+
+    /// Paid so far, then Owed after this (or Above the bill by), live.
+    @ViewBuilder private var afterThis: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.format("pay.paid_so_far", st.shown(st.paidSoFar, currency)))
+                .font(.khayt(14, relativeTo: .subheadline).monospacedDigit())
+                .foregroundStyle(KhaytDesign.note)
+            let after = st.owedAfter(typed ?? 0)
+            if after < 0 {
+                Text(L10n.format("pay.above_bill_by", st.shown(-after, currency)))
+                    .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
+                    .foregroundStyle(KhaytDesign.attention)
+            } else {
+                Text(L10n.format("pay.owed_after", st.shown(after, currency)))
+                    .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
+                    .foregroundStyle(KhaytDesign.ink)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        if aboveBill, !receivedNow {
+            // The rule's own sentence, with what is owed now.
+            V2Note(text: L10n.format("pay.over_owed_now", st.shown(st.owed, currency)), tone: KhaytDesign.attention)
+        }
     }
 
     private func save() async {
-        guard let total = typed else { return }
+        guard let figure = typed else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
         do {
             if receivedNow {
-                try await api.recordPaymentReceived(orderId: orderId, amount: unanswered?.amount ?? total,
+                try await api.recordPaymentReceived(orderId: orderId, amount: unanswered?.amount ?? figure,
                                                     method: unanswered?.method ?? method, currency: currency)
             } else {
-                let outcome = try await api.recordPayment(orderId: orderId, totalPaid: total, method: method,
-                                                          sheetKey: sheetKey, answer: nil)
+                let outcome = try await owners(figure, answer: nil)
                 if case .asked(let q) = outcome {
                     // Nothing written: the sheet asks what happens to the difference.
                     question = q
@@ -252,6 +320,11 @@ struct RecordPaymentSheet: View {
             CompanionHaptics.success()
             await onSaved()
             dismiss()
+        } catch BookWriter.Refusal.paymentRefused("changed", let words) {
+            // The job moved since the sheet read it: read again, said.
+            error = words
+            CompanionHaptics.warning()
+            await reread()
         } catch {
             self.error = error.localizedDescription
             CompanionHaptics.warning()
@@ -266,13 +339,12 @@ struct RecordPaymentSheet: View {
     /// saved the same way, then Record refund with exactly the difference.
     /// The figures moved since the question: said; Save asks again.
     private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice) async {
-        guard let total = typed, let q = question else { return }
+        guard let figure = typed, let q = question else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
         do {
-            let outcome = try await api.recordPayment(orderId: orderId, totalPaid: total, method: method, sheetKey: sheetKey,
-                                                      answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: q.excess))
+            let outcome = try await owners(figure, answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: q.excess))
             CompanionHaptics.success()
             await onSaved()
             if choice == .refund, case .kept(_, let refund?) = outcome, refund > 0 {
@@ -290,10 +362,28 @@ struct RecordPaymentSheet: View {
             // shop saves again, which asks again where it must. Never saved
             // here on its own: the shop answered a question that is gone.
             if code == "changed" || code == "no_question" { question = nil }
+            if code == "changed" { await reread() }
         } catch {
             self.error = error.localizedDescription
             CompanionHaptics.warning()
         }
+    }
+
+    /// The owner's Save: this payment added to what the book holds at Save,
+    /// or (correcting) the total paid, as before Dec 13.
+    private func owners(_ figure: Double, answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
+        if correcting {
+            return try await api.recordPayment(orderId: orderId, totalPaid: figure, method: method,
+                                               sheetKey: sheetKey, answer: answer)
+        }
+        return try await api.recordThisPayment(orderId: orderId, thisPayment: figure, shown: st, method: method,
+                                               sheetKey: sheetKey, answer: answer)
+    }
+
+    /// The job as the book holds it now: Paid so far and Owed after this
+    /// re-read, the box kept as typed.
+    private func reread() async {
+        if let fresh = await api.paymentState(orderId: orderId) { live = fresh }
     }
 
     private func recordRefund(_ amount: Double) async {

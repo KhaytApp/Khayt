@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Ödeme kaydet";
-"pay.amount_paid" = "Ödenen tutar";
 "pay.method" = "Yöntem";
 "pay.method.cash" = "Nakit";
 "pay.method.mada" = "Mada";
@@ -652,8 +651,6 @@
 "pay.owed" = "%@ alacak";
 "pay.billed" = "Faturalanan";
 "pay.total_hint" = "Bu iş için şimdiye kadar ödenen her şey, yalnızca bugünün parası değil.";
-"pay.received_now" = "Şimdi alınan";
-"pay.received_hint" = "Şu an aldığınız para. Bu işte daha önce ödenene eklenir.";
 "pay.over_balance" = "Bu, borçtan fazla. Kalan bakiye %@.";
 "pay.positive_only" = "Alınan parayı girin. İadeyi işletme sahibi kaydeder.";
 "pay.not_payable" = "Bu iş iptal edildi veya alacaklandırıldı, ödeme alınamaz.";
@@ -2138,3 +2135,14 @@
 "above.plan_base" = "Bu plan, yeni faturadan fazla ödenmiş tutarla başladı; bu yüzden taksitleri farkı karşılayamaz. Soru işte kalır.";
 "above.plan_recorded" = "Bu işin ödeme planı bundan fazlasını ödendi olarak kaydediyor. Önce planın ödemelerini düzeltin.";
 "above.changed" = "Bu, gösterildiğinden beri değişti: başka bir cihaz fiyatı veya ödemeyi değiştirdi. Hiçbir şey kaydedilmedi; şimdi güncel hâliyle gösteriliyor.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "Bu ödeme";
+"pay.paid_so_far" = "Şimdiye kadar ödenen: %@";
+"pay.owed_after" = "Bundan sonra kalan: %@";
+"pay.above_bill_by" = "Faturayı %@ aşıyor";
+"pay.paid_in_full" = "Tamamı ödendi";
+"pay.correct_total" = "Ödenen toplamı düzelt";
+"pay.total_paid_so_far" = "Şimdiye kadar ödenen toplam";
+"pay.back_to_this_payment" = "Bunun yerine yeni ödeme kaydet";
+"pay.over_owed_now" = "Bu, borçtan fazla (%@).";

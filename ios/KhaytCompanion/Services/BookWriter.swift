@@ -1056,6 +1056,48 @@ struct BookWriter {
         /// The question a price cut from ANOTHER device left (#120, item 105),
         /// when the job page says it: `AboveQuestion.of`.
         var question: AboveQuestion? = nil
+        /// Money the job keeps owed back now (lib `owedBackOf`): with `paid`,
+        /// what the "This payment" sheet says was paid so far (Dec 13).
+        var held: Double = 0
+
+        /// "Paid so far" on the This payment sheet: paid, and the money kept
+        /// owed back that the job still holds (what lib's sheet opens at).
+        var paidSoFar: Double { Self.milli(paid + held) }
+
+        /// lib's owedNow grid (`underHalfUnit`'s): thousandths for SAR and
+        /// JPY, ten-thousandths for KWD. "This payment" is added on it on every
+        /// app (Dev Hub, Dec 13), so Paid in full is exactly what the rule takes.
+        var grid: Double { pow(10.0, Double(max(3, max(0, places) + 1))) }
+
+        /// The total the owner's phone sends for `thisPayment` (Dec 13): what
+        /// is paid now plus this payment, on lib's owedNow grid (a yen job
+        /// owing 111.6 after 100 paid is paid in full at 211.6, not 212).
+        ///
+        /// PAID + d, NOT OPENING + d: the phone's door is lib's FIGURE rule
+        /// (`refuseOverCap` without `overpaidWrites`: no keep-excess on the
+        /// phone until item 80 B phase 2), which sets paidAmount to the figure.
+        /// Adding the money kept owed back would move it into paid. With
+        /// keep-excess the sheet would send opening + d and lib's delta rule
+        /// would read the change; that is phase 2, not this.
+        func total(thisPayment d: Double) -> Double {
+            let g = grid
+            return ((paid + (d * g).rounded() / g) * g).rounded() / g
+        }
+
+        /// This payment, on the grid, is above nothing: Save stays off
+        /// (empty, 0 or below).
+        func isPayment(_ d: Double?) -> Bool {
+            guard let d, d.isFinite else { return false }
+            return (d * grid).rounded() >= 1
+        }
+
+        /// What is owed after this payment; below 0, the job would be above
+        /// the bill by that much. On the grid, so Paid in full leaves 0.
+        func owedAfter(_ d: Double) -> Double {
+            let g = grid
+            let rest = ((owed - (d * g).rounded() / g) * g).rounded() / g
+            return abs(rest) < 0.5 / g ? 0 : rest
+        }
 
         private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
 
@@ -1189,14 +1231,15 @@ struct BookWriter {
     /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
     static func paymentState(order: [String: JSONValue], gross: Double, cash: Double,
                              cap: Double? = nil, places: Int = 2, status: String? = nil,
-                             aboveBill: Double? = nil, question: AboveQuestion? = nil) -> PaymentState? {
+                             aboveBill: Double? = nil, question: AboveQuestion? = nil,
+                             owedBack: Double? = nil) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
         guard gross > 0 else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
         return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap, libStatus: status,
-                            aboveBill: max(0, aboveBill ?? 0), question: question)
+                            aboveBill: max(0, aboveBill ?? 0), question: question, held: max(0, owedBack ?? 0))
     }
 
     /// Record what a customer has paid, by the shop's own rule
@@ -1314,7 +1357,13 @@ struct BookWriter {
         }
         if done.repeat == true { return .repeated }
         guard case .object(let paid) = done.order, case .object(let before) = order else { throw Refusal.noSuchOrder }
-        try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book)
+        // Written only over the copy the rule read (Dec 13, as the cloud-pull
+        // settle in #3278): a pull or another write that moved the payment in
+        // between is never overwritten by a total worked out from the old one.
+        guard try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book,
+                                    onlyIfUnchanged: Self.paymentFields) else {
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        }
         if let kept = done.kept { return .kept(amount: kept, refund: done.refund) }
         return .saved
     }
@@ -1323,12 +1372,65 @@ struct BookWriter {
     /// itself, its `paymentLog` row (the phone used to copy five named fields
     /// and dropped it), and money kept owed back (`overpaid`). A field the
     /// rule took away is taken away.
+    ///
+    /// `onlyIfUnchanged`: fields the record must still hold as `before` held
+    /// them, checked inside the write; if any moved, nothing is written and
+    /// the result is false.
+    @discardableResult
     nonisolated static func writeChanges(from before: [String: JSONValue], to after: [String: JSONValue],
-                                         orderId: String, book: CompanionBook) throws {
+                                         orderId: String, book: CompanionBook,
+                                         onlyIfUnchanged: [String] = []) throws -> Bool {
+        var moved = false
         try book.updateRecord(collection: "printLog", id: orderId) { record in
+            if onlyIfUnchanged.contains(where: { record[$0] != before[$0] }) { moved = true; return }
             for (key, value) in after where before[key] != value { record[key] = value }
             for key in before.keys where after[key] == nil { record[key] = nil }
         }
+        return !moved
+    }
+
+    /// The fields a payment is worked out from: the write-time guard's.
+    nonisolated static let paymentFields = ["paidAmount", "paidAt", "paymentMethod", "paymentLog", "overpaid",
+                                            "aboveBillAsk", "price", "total", "instalments"]
+
+    /// "This payment" (Turki, Dec 13): the owner's sheet takes the money in
+    /// hand today, and the total is worked out HERE, from the book as it is
+    /// at Save (`PaymentState.total(thisPayment:)`: paid + d).
+    ///
+    /// BOUND TO WHAT THE SHEET SHOWED: `shown` is the state the sheet's
+    /// "Paid so far" and "Owed after this" were read from. If the job's paid,
+    /// its money kept owed back or what it is due moved since (a pull landed,
+    /// another write), nothing is written and `changed` is thrown, so the
+    /// sheet reads again and the shop sees the new figures before saving:
+    /// two devices taking the same money is noticed, never counted twice.
+    /// A payment another device made that this phone has not pulled yet is
+    /// the sync's (whole records, higher rev wins, the loss reported), not
+    /// this door's.
+    func recordThisPayment(orderId: String, thisPayment d: Double, shown: PaymentState, method: String,
+                           engine: KhaytEngine, now: Date = Date(), sheetKey: String,
+                           answer: KhaytEngine.PriceCutAnswer?) async throws -> PaymentOutcome {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"],
+              case .object(let order)? = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }) else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let due = try await engine.cashDue(order: .object(order), settings: settings, orders: rows, clients: clients)
+        guard let now0 = Self.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
+                                           places: Self.moneyPlaces(order: order, settings: settings, clients: clients),
+                                           status: due.status, aboveBill: due.aboveBill, owedBack: due.owedBack)
+        else { throw Refusal.noSuchOrder }
+        let half = 0.5 / pow(10.0, Double(max(0, now0.places)))
+        let same = { (a: Double, b: Double) in abs(a - b) < half }
+        guard same(now0.paid, shown.paid), same(now0.held, shown.held), same(now0.due, shown.due) else {
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        }
+        return try await recordPayment(orderId: orderId, totalPaid: now0.total(thisPayment: d), method: method,
+                                       engine: engine, now: now, sheetKey: sheetKey, answer: answer)
     }
 
     /// The figure in the sheet's key, as the desktop writes `${sheetKey}:${amount}`:

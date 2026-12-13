@@ -95,6 +95,28 @@ struct V2PrimaryButton: View {
     }
 }
 
+/// The outlined companion of `V2PrimaryButton` (the payment sheet's Paid in
+/// full, Figma 431:3): the brand on the card, a 1.5 pt brand edge.
+struct V2SecondaryButton: View {
+    let title: String
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.khayt(17, .semibold, relativeTo: .headline))
+                .foregroundStyle(KhaytDesign.brand)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+    }
+}
+
 struct V2Note: View {
     let text: String
     var tone: Color = KhaytDesign.note

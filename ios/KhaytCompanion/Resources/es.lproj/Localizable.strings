@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Registrar pago";
-"pay.amount_paid" = "Importe pagado";
 "pay.method" = "Método";
 "pay.method.cash" = "Efectivo";
 "pay.method.mada" = "Mada";
@@ -652,8 +651,6 @@
 "pay.owed" = "%@ pendientes";
 "pay.billed" = "Facturado";
 "pay.total_hint" = "Todo lo pagado en este trabajo hasta ahora, no solo el dinero de hoy.";
-"pay.received_now" = "Recibido ahora";
-"pay.received_hint" = "El dinero que cobras ahora. Se suma a lo ya pagado en este trabajo.";
 "pay.over_balance" = "Es más de lo que se debe. El saldo es %@.";
 "pay.positive_only" = "Introduce el dinero recibido. Un reembolso lo registra el propietario.";
 "pay.not_payable" = "Este trabajo está cancelado o abonado, así que no admite pagos.";
@@ -2138,3 +2135,14 @@
 "above.plan_base" = "Este plan empezó con más ya pagado que la nueva factura, así que sus cuotas no pueden absorber la diferencia. La pregunta sigue en el trabajo.";
 "above.plan_recorded" = "El plan de pagos de este trabajo registra más que eso como pagado. Corrige primero los pagos del plan.";
 "above.changed" = "Esto cambió desde que se mostró: otro dispositivo cambió el precio o el pago. No se registró nada; ahora se muestra como está.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "Este pago";
+"pay.paid_so_far" = "Pagado hasta ahora: %@";
+"pay.owed_after" = "Pendiente después: %@";
+"pay.above_bill_by" = "Por encima de la factura en %@";
+"pay.paid_in_full" = "Pagado por completo";
+"pay.correct_total" = "Corregir el total pagado";
+"pay.total_paid_so_far" = "Total pagado hasta ahora";
+"pay.back_to_this_payment" = "Registrar un pago nuevo en su lugar";
+"pay.over_owed_now" = "Es más de lo que se debe (%@).";

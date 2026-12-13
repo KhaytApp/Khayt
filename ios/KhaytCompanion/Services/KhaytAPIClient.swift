@@ -3181,7 +3181,8 @@ final class KhaytAPIClient: ObservableObject {
         return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
                                        places: BookWriter.moneyPlaces(order: order, settings: settings, clients: clients),
                                        status: due.status, aboveBill: due.aboveBill,
-                                       question: .of(due.ask, aboveNow: due.aboveNow, owedBack: due.owedBack))
+                                       question: .of(due.ask, aboveNow: due.aboveNow, owedBack: due.owedBack),
+                                       owedBack: due.owedBack)
     }
 
     /// The margin a job was priced at (`lib/order-edit.js marginOf`), from
@@ -3291,7 +3292,33 @@ final class KhaytAPIClient: ObservableObject {
         return outcome
     }
 
+    /// "This payment" on the owner's sheet (Dec 13): the money in hand today,
+    /// added to what the book holds at Save (`BookWriter.recordThisPayment`).
+    func recordThisPayment(orderId: String, thisPayment: Double, shown: BookWriter.PaymentState, method: String,
+                           sheetKey: String, answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
+        try requireBookWrite()
+        guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
+        let engine = try await reader.sharedEngine()
+        let outcome = try await BookWriter(book: book).recordThisPayment(orderId: orderId, thisPayment: thisPayment,
+                                                                         shown: shown, method: method, engine: engine,
+                                                                         sheetKey: sheetKey, answer: answer)
+        if case .asked = outcome { return outcome }   // nothing written, nothing to send
+        await refreshPendingCount()
+        await deliverPending()
+        return outcome
+    }
+
     #if DEBUG
+    /// Screenshots only (`-KhaytThisPayment`, the sample shop): the job paid `paid`.
+    func debugSetPaid(orderId: String, paid: Double) async throws {
+        guard settings.isSampleShop, let book else { return }
+        try book.updateRecord(collection: "printLog", id: orderId) { job in
+            job["paidAmount"] = .number(paid); job["paidGross"] = .bool(true)
+            job["paymentMethod"] = .string("cash"); job["paidAt"] = .string("2026-12-01")
+            job["paymentStatus"] = .string("partial")
+        }
+    }
+
     /// Screenshots only (`-KhaytPriceCut`, the sample shop): the job paid
     /// `by` above `price`, as after a price cut.
     func debugPayAbovePrice(orderId: String, by: Double, price: Double) async throws {

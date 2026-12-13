@@ -1,0 +1,267 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// "This payment" (Turki, Dec 13, every app; Figma iPhone 431:3): the owner's
+/// Record payment box takes the money in hand today. The phone adds it to what
+/// the book holds at Save and sends the total through the same rule
+/// (`KhaytOrderPayment.recordPayment`, the figure rule), never arithmetic that
+/// writes the book itself.
+final class ThisPaymentTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var reader: BookReader!
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appending(path: "thispay-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        reader = BookReader(book: book)
+    }
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
+
+    private func open(price: Double = 1000, paid: Double = 0, currency: String? = nil,
+                      settings: [String: JSONValue] = [:], extra: [String: JSONValue] = [:]) throws {
+        var order: [String: JSONValue] = ["id": .string("O-1"), "status": .string("completed"), "price": .number(price),
+                                          "paidAmount": .number(paid), "paymentStatus": .string(paid > 0 ? "partial" : "unpaid"),
+                                          "clientId": .string("C-1"), "rev": .number(2)]
+        if let currency { order["currency"] = .string(currency) }
+        for (k, v) in extra { order[k] = v }
+        try book.replace(with: ["settings": .object(settings), "printLog": .array([.object(order)]),
+                                "clients": .array([.object(["id": .string("C-1"), "name": .string("Maya")])])],
+                         scope: nil)
+    }
+
+    private func order() throws -> [String: JSONValue] {
+        guard case .array(let rows)? = try book.read()["printLog"], case .object(let o)? = rows.first else { return [:] }
+        return o
+    }
+
+    private func change(_ edit: (inout [String: JSONValue]) -> Void) throws {
+        try book.updateRecord(collection: "printLog", id: "O-1") { edit(&$0) }
+    }
+
+    /// The sheet's state, as `KhaytAPIClient.paymentState` reads it.
+    private func state() async throws -> BookWriter.PaymentState {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"], case .object(let o)? = rows.first else { throw CocoaError(.fileReadCorruptFile) }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        let due = try await reader.sharedEngine().cashDue(order: .object(o), settings: settings, orders: rows, clients: [])
+        return try XCTUnwrap(BookWriter.paymentState(order: o, gross: due.gross, cash: due.cash, cap: due.cap,
+                                                     places: BookWriter.moneyPlaces(order: o, settings: settings),
+                                                     status: due.status, aboveBill: due.aboveBill, owedBack: due.owedBack))
+    }
+
+    @discardableResult
+    private func pay(_ d: Double, shown: BookWriter.PaymentState? = nil) async throws -> BookWriter.PaymentOutcome {
+        let s: BookWriter.PaymentState
+        if let shown { s = shown } else { s = try await state() }
+        return try await BookWriter(book: book).recordThisPayment(orderId: "O-1", thisPayment: d, shown: s, method: "cash",
+                                                                  engine: try await reader.sharedEngine(),
+                                                                  sheetKey: "manual:test", answer: nil)
+    }
+
+    private func paid() throws -> JSONValue? { try order()["paidAmount"] }
+
+    func testThreeHundredThenTwoHundredIsFiveHundred() async throws {
+        try open()
+        try await pay(300)
+        XCTAssertEqual(try paid(), .number(300))
+        try await pay(200)
+        XCTAssertEqual(try paid(), .number(500), "this payment is added, never the new total")
+        XCTAssertEqual(try order()["paymentStatus"], .string("partial"))
+        let s = try await state()
+        XCTAssertEqual(s.paidSoFar, 500)
+        XCTAssertEqual(s.owed, 500)
+    }
+
+    func testPaidInFullIsTheBill() async throws {
+        try open(paid: 300)
+        let s = try await state()
+        XCTAssertEqual(s.owed, 700, "Paid in full fills what is owed now (manualCap owedNow)")
+        try await pay(s.owed)
+        XCTAssertEqual(try paid(), .number(1000))
+        XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+    }
+
+    /// Added on lib's owedNow grid, not at whole yen: a yen job owing 111.6
+    /// after 100 paid is paid in full at exactly 211.6, which the rule takes.
+    func testPaidInFullOnAFractionalYenBillIsExactlyTheBill() async throws {
+        try open(price: 211.6, paid: 100, currency: "JPY")
+        let s = try await state()
+        XCTAssertEqual(s.places, 0)
+        XCTAssertEqual(s.owed, 111.6, accuracy: 1e-9)
+        XCTAssertEqual(s.total(thisPayment: s.owed), 211.6, "211.6, not 212")
+        XCTAssertEqual(s.owedAfter(s.owed), 0)
+        try await pay(s.owed, shown: s)
+        XCTAssertEqual(try paid(), .number(211.6))
+        XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+    }
+
+    /// "Correct the total paid": the old box, the total, so a total can still
+    /// be lowered.
+    func testTheCorrectionLowersTheTotal() async throws {
+        try open(paid: 500)
+        try await BookWriter(book: book).recordPayment(orderId: "O-1", totalPaid: 200, method: "cash",
+                                                       engine: try await reader.sharedEngine())
+        XCTAssertEqual(try paid(), .number(200))
+    }
+
+    /// Fils: 7.245 + 3.1 = 10.345 exactly (no float drift), and paid in full.
+    func testFilsDigits() async throws {
+        try open(price: 10.345, paid: 7.245, currency: "KWD")
+        let s = try await state()
+        XCTAssertEqual(s.places, 3)
+        XCTAssertEqual(s.total(thisPayment: 3.1), 10.345)
+        try await pay(3.1, shown: s)
+        XCTAssertEqual(try paid(), .number(10.345))
+        XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+    }
+
+    private static let yenTenOnTop: [String: JSONValue] = [
+        "currency": .string("JPY"),
+        "tax": .object(["mode": .string("exclusive"),
+                        "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"),
+                                                  "percent": .number(10), "compound": .bool(false)])])]),
+    ]
+
+    /// #3289 Fable 1: Paid in full is never refused. JPY, 10% on top, 1005
+    /// unpaid owes 1105.5; compared on the owedNow grid, never at whole yen.
+    func testPaidInFullWithTaxOnTopInYenIsNeverRefused() async throws {
+        try open(price: 1005, settings: Self.yenTenOnTop)
+        let s = try await state()
+        XCTAssertEqual(s.owed, 1105.5, accuracy: 1e-9)
+        XCTAssertTrue(s.isPayment(s.owed))
+        XCTAssertEqual(s.owedAfter(s.owed), 0, "never Above the bill")
+        try await pay(s.owed, shown: s)
+        XCTAssertEqual(try paid(), .number(1105.5))
+        XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+    }
+
+    /// The same with 500 paid of 1015 + 10%: 616.5 owed, saved in full.
+    func testPaidInFullWithTaxOnTopInYenAfterAPart() async throws {
+        try open(price: 1015, paid: 500, settings: Self.yenTenOnTop)
+        let s = try await state()
+        XCTAssertEqual(s.owed, 616.5, accuracy: 1e-9)
+        try await pay(s.owed, shown: s)
+        XCTAssertEqual(try paid(), .number(1116.5))
+        XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+    }
+
+    /// #3289 Fable 2: the base added to stays on the grid, unrounded.
+    func testTheBaseStaysUnrounded() async throws {
+        try open(price: 1000, paid: 211.6, currency: "JPY")
+        try await pay(50)
+        XCTAssertEqual(try paid(), .number(261.6), "JPY 211.6 + 50")
+        try open(price: 1000, paid: 133.335)
+        try await pay(50)
+        XCTAssertEqual(try paid(), .number(183.335), "SAR 133.335 + 50")
+    }
+
+    /// Yen: whole yen add as whole yen.
+    func testYenDigits() async throws {
+        try open(price: 1000, paid: 300, currency: "JPY")
+        let yen = try await state()
+        XCTAssertEqual(yen.places, 0)
+        try await pay(200, shown: yen)
+        XCTAssertEqual(try paid(), .number(500))
+    }
+
+    /// The phone's door is lib's FIGURE rule (no keep-excess until item 80 B
+    /// phase 2): a job keeping money owed back records paid + d, never
+    /// opening + d, which would move the kept money into paid.
+    func testAJobKeepingMoneyRecordsPaidPlusThisPayment() async throws {
+        try open(paid: 300, extra: ["overpaid": .object(["receipts": .array([
+            .object(["key": .string("manual:earlier:350"), "amount": .number(50), "at": .string("2026-12-01")]),
+        ])])])
+        let s = try await state()
+        XCTAssertEqual(s.held, 50, "the job keeps 50 owed back")
+        XCTAssertEqual(s.paidSoFar, 350, "Paid so far: paid and the kept money still held")
+        try await pay(200, shown: s)
+        XCTAssertEqual(try paid(), .number(500), "paid + this payment, not opening + this payment (550)")
+    }
+
+    /// The job moved while the sheet was open (a pull landed, another write):
+    /// nothing is written, `changed`, and the sheet reads again.
+    func testAStaleSheetIsRefusedAsChanged() async throws {
+        try open(paid: 300)
+        let shown = try await state()
+        try change { $0["paidAmount"] = .number(400) }   // another device's 100, pulled in
+        do {
+            try await pay(200, shown: shown)
+            XCTFail("a payment worked out from the old copy was saved")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) {
+            XCTAssertEqual(code, "changed")
+        }
+        XCTAssertEqual(try paid(), .number(400), "the other device's payment stands")
+        try await pay(200)   // read again: Paid so far 400
+        XCTAssertEqual(try paid(), .number(600))
+    }
+
+    /// The price moved under the sheet: what is owed is another figure now.
+    func testAPriceMovedUnderTheSheetIsRefusedAsChanged() async throws {
+        try open(paid: 300)
+        let shown = try await state()
+        try change { $0["price"] = .number(800) }
+        do {
+            try await pay(200, shown: shown)
+            XCTFail("saved against an old price")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) {
+            XCTAssertEqual(code, "changed")
+        }
+        XCTAssertEqual(try paid(), .number(300))
+    }
+
+    /// The write-time guard: a record whose payment moved after the rule read
+    /// it is not written over.
+    func testTheWriteIsOnlyOverTheCopyTheRuleRead() throws {
+        try open(paid: 300)
+        let before = try order()
+        var after = before
+        after["paidAmount"] = .number(500)
+        try change { $0["paidAmount"] = .number(400) }
+        let wrote = try BookWriter.writeChanges(from: before, to: after, orderId: "O-1", book: book,
+                                                onlyIfUnchanged: BookWriter.paymentFields)
+        XCTAssertFalse(wrote)
+        XCTAssertEqual(try paid(), .number(400))
+        // Unmoved, it writes.
+        let now = try order()
+        var next = now
+        next["paidAmount"] = .number(600)
+        XCTAssertTrue(try BookWriter.writeChanges(from: now, to: next, orderId: "O-1", book: book,
+                                                  onlyIfUnchanged: BookWriter.paymentFields))
+        XCTAssertEqual(try paid(), .number(600))
+    }
+
+    /// Save is off on empty, 0 or below after rounding; above what is owed,
+    /// the sheet says by how much.
+    func testWhatSaveTakes() {
+        let sar = BookWriter.PaymentState(billed: 1000, cashDue: 1000, paid: 300, places: 2, cap: 1000)
+        XCTAssertFalse(sar.isPayment(nil))
+        XCTAssertFalse(sar.isPayment(0))
+        XCTAssertFalse(sar.isPayment(-5))
+        XCTAssertFalse(sar.isPayment(0.0004), "under half a thousandth, lib's grid")
+        XCTAssertTrue(sar.isPayment(0.001))
+        XCTAssertEqual(sar.owedAfter(200), 500)
+        XCTAssertEqual(sar.owedAfter(800), -100, "above the bill by 100")
+        let yen = BookWriter.PaymentState(billed: 1000, cashDue: 1000, paid: 0, places: 0, cap: 1000)
+        XCTAssertFalse(yen.isPayment(0.0004))
+        XCTAssertTrue(yen.isPayment(0.5))
+    }
+
+    /// Every locale has the sheet's words (Dec 13 keys, Electron's names).
+    func testEveryLocaleHasTheWords() throws {
+        let res = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Resources")
+        let keys = ["pay.this_payment", "pay.paid_so_far", "pay.owed_after", "pay.above_bill_by", "pay.paid_in_full",
+                    "pay.correct_total", "pay.total_paid_so_far", "pay.back_to_this_payment", "pay.over_owed_now"]
+        for dir in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            let table = try XCTUnwrap(NSDictionary(contentsOf: res.appending(path: "\(dir).lproj/Localizable.strings")), dir)
+            for k in keys { XCTAssertNotNil(table[k], "\(dir): \(k)") }
+            for k in ["pay.paid_so_far", "pay.owed_after", "pay.above_bill_by", "pay.over_owed_now"] {
+                XCTAssertTrue((table[k] as? String)?.contains("%@") == true, "\(dir): \(k) takes the amount")
+            }
+        }
+    }
+}

@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "تسجيل دفعة";
-"pay.amount_paid" = "المبلغ المدفوع";
 "pay.method" = "طريقة الدفع";
 "pay.method.cash" = "نقدي";
 "pay.method.mada" = "مدى";
@@ -652,8 +651,6 @@
 "pay.owed" = "متبقٍّ %@";
 "pay.billed" = "المطلوب";
 "pay.total_hint" = "كل ما دُفع على هذا الطلب حتى الآن، لا دفعة اليوم فقط.";
-"pay.received_now" = "المستلم الآن";
-"pay.received_hint" = "المبلغ الذي تستلمه الآن، ويُضاف إلى ما دُفع سابقًا على هذا الطلب.";
 "pay.over_balance" = "المبلغ أكبر من المستحق. الرصيد المتبقي %@.";
 "pay.positive_only" = "أدخل المبلغ المستلم. الاسترداد يسجّله المالك.";
 "pay.not_payable" = "هذا الطلب ملغى أو صدر له إشعار دائن، فلا يُسجَّل عليه دفع.";
@@ -2138,3 +2135,14 @@
 "above.plan_base" = "بدأت هذه الخطة بمبلغ مدفوع أكبر من الفاتورة الجديدة، فلا تستطيع أقساطها استيعاب الفرق. يبقى السؤال على الطلب.";
 "above.plan_recorded" = "خطة الدفع لهذا الطلب تسجّل مدفوعًا أكثر من ذلك. صحّح دفعات الخطة أولًا.";
 "above.changed" = "تغيّر هذا منذ عرضه: غيّر جهاز آخر السعر أو الدفعة. لم يُسجَّل شيء، ويظهر الآن كما هو.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "هذه الدفعة";
+"pay.paid_so_far" = "المدفوع حتى الآن: %@";
+"pay.owed_after" = "المتبقي بعد هذه الدفعة: %@";
+"pay.above_bill_by" = "زيادةً على الفاتورة بمبلغ %@";
+"pay.paid_in_full" = "دفع المبلغ كاملًا";
+"pay.correct_total" = "تصحيح إجمالي المدفوع";
+"pay.total_paid_so_far" = "إجمالي المدفوع حتى الآن";
+"pay.back_to_this_payment" = "تسجيل دفعة جديدة بدلًا من ذلك";
+"pay.over_owed_now" = "هذا أكثر من المستحق (%@).";
