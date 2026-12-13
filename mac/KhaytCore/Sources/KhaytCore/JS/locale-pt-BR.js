@@ -6417,6 +6417,8 @@
   "js.refused_name_only": "Não é possível salvar: o pedido está concluído, só o nome de uma peça pode mudar.",
   "js.refused_delivered_part": "Não é possível salvar: uma peça que o cliente já tem não pode ser alterada nem removida.",
   "js.refused_no_parts": "Não é possível salvar: um pedido precisa de pelo menos uma peça.",
+  "js.need_part": "Adicione uma peça para aceitar o pedido ou salvá-lo como orçamento.",
+  "js.need_part_typed": "Toque em Adicionar peça para colocar “{name}” no pedido primeiro.",
   "js.refused_other": "Não é possível salvar esta alteração.",
   "jp.quote_money_note": "Nada é devido em um orçamento, então Pago e A receber mostram “—” até ele ser aprovado.",
   "jp.portal_not_updated": "A página do cliente não foi atualizada: a nuvem recusou. Abra o portal do cliente deste trabalho e publique de novo.",

@@ -6416,6 +6416,8 @@
   "js.refused_name_only": "无法保存：订单已完成，只能更改部件名称。",
   "js.refused_delivered_part": "无法保存：客户已收到的部件不能更改或移除。",
   "js.refused_no_parts": "无法保存：订单至少需要一个部件。",
+  "js.need_part": "添加一个部件即可接单或保存为报价。",
+  "js.need_part_typed": "请先点击“添加部件”，把“{name}”加入订单。",
   "js.refused_other": "无法保存此更改。",
   "jp.quote_money_note": "报价阶段无需付款，因此在批准前“已付”和“待付”显示为“—”。",
   "jp.portal_not_updated": "客户页面未更新：云端拒绝了它。请打开此任务的客户门户并重新发布。",

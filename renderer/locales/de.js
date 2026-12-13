@@ -6416,6 +6416,8 @@
   "js.refused_name_only": "Speichern nicht möglich: Der Auftrag ist abgeschlossen, nur der Name eines Teils kann sich ändern.",
   "js.refused_delivered_part": "Speichern nicht möglich: Ein Teil, das der Kunde schon hat, kann nicht geändert oder entfernt werden.",
   "js.refused_no_parts": "Speichern nicht möglich: Ein Auftrag braucht mindestens ein Teil.",
+  "js.need_part": "Fügen Sie ein Teil hinzu, um den Auftrag anzunehmen oder als Angebot zu speichern.",
+  "js.need_part_typed": "Tippen Sie zuerst auf „Teil hinzufügen“, um „{name}“ in den Auftrag aufzunehmen.",
   "js.refused_other": "Diese Änderung kann nicht gespeichert werden.",
   "jp.quote_money_note": "Bei einem Angebot ist nichts offen, deshalb zeigen Bezahlt und Offen „—“, bis es angenommen ist.",
   "jp.portal_not_updated": "Die Seite des Kunden wurde nicht aktualisiert: Die Cloud hat sie abgelehnt. Öffne das Kundenportal für diesen Auftrag und veröffentliche sie erneut.",

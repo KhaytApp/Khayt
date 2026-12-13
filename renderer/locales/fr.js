@@ -6416,6 +6416,8 @@
   "js.refused_name_only": "Impossible d’enregistrer : la commande est terminée, seul le nom d’une pièce peut changer.",
   "js.refused_delivered_part": "Impossible d’enregistrer : une pièce que le client a déjà ne peut être ni modifiée ni retirée.",
   "js.refused_no_parts": "Impossible d’enregistrer : une commande doit avoir au moins une pièce.",
+  "js.need_part": "Ajoutez une pièce pour accepter la commande ou l’enregistrer en devis.",
+  "js.need_part_typed": "Appuyez sur Ajouter une pièce pour mettre « {name} » sur la commande d’abord.",
   "js.refused_other": "Impossible d’enregistrer cette modification.",
   "jp.quote_money_note": "Rien n’est dû sur un devis : Payé et Reste dû affichent « — » jusqu’à son acceptation.",
   "jp.portal_not_updated": "La page du client n'a pas été mise à jour : le cloud l'a refusée. Ouvrez le portail client de ce travail et publiez-la à nouveau.",
