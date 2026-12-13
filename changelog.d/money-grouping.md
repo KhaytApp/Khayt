@@ -1,0 +1,1 @@
+- Money on screen now has thousands separators: 15,605.00, not 15605.00. They use Western digits in every language, Arabic included. CSV exports, number boxes, and printed invoices and statements keep the plain figure.

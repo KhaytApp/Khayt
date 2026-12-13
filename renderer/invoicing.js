@@ -1704,7 +1704,9 @@ function renderInvoice(order, money) {
   const docSettings = (money && money.settings) || settings;
   const docShopField = (money && typeof money.shopField === 'function') ? money.shopField : shopField;
   const out = D.invoiceHtml(order, Object.assign({}, money, {
-    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney,
+    // The plain figure, as the Mac hands it (lib/invoice-document.js is shared): the paper groups its own digits
+    // (groupDigits, #3301), so a screen's grouping never reaches it twice.
+    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney: (typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney),
     // The book, so the Paid / Balance due rows count a payment carried in from a voided invoice.
     orders: typeof printLog !== 'undefined' ? printLog : [],
     // Neither the printed date nor the contact line under the bill-to name is
