@@ -33,7 +33,9 @@ g.KhaytOrderPayment = {
   overpaidReceipts: () => [{ at: '2026-11-03', amount: 50, method: 'cash' }], overpaidIn: () => 50,
   effectiveCarry: () => 20, carryProblemOf: () => ({ reason: 'excess', counts: 20 }),
   aboveBillNow: () => 150, answerAboveBill: (j, a) => { calls.push([j.id, a]); return answer; },
+  settleAboveBill: (j) => { settles.push(j.id); return 0; },
 };
+const settles = [];
 const calls = [];
 let answer = { ok: true };
 const toasts = [];
@@ -116,9 +118,20 @@ test('Keep answers the question as keep, and saves', () => {
 });
 
 test('a Keep the plan cannot make room for says why, and the question stays', () => {
-  calls.length = 0; toasts.length = 0; answer = { ok: false, refused: 'base_above_bill' };
+  calls.length = 0; toasts.length = 0; settles.length = 0; answer = { ok: false, refused: 'base_above_bill' };
   page('J2').querySelector('[data-jp="above-keep"]').click();
+  assert.deepEqual(settles, [], 'only a changed refusal settles');
   assert.deepEqual(toasts.map((x) => x[1]), ['error']);
   assert.ok(toasts[0][0].startsWith('jp.above_plan_base'));
+  assert.ok(document.querySelector('#jobPage [data-jp="above-keep"]'), 'still asked');
+});
+
+test('a Keep on a question the job has moved past says the figure changed, with what is above now', () => {
+  calls.length = 0; toasts.length = 0; settles.length = 0; answer = { ok: false, refused: 'changed', above: 150 };
+  page('J2').querySelector('[data-jp="above-keep"]').click();
+  assert.deepEqual(settles, ['J2'], 'that one job is settled after the refusal, so the new question is asked');
+  assert.deepEqual(toasts.map((x) => x[1]), ['error']);
+  assert.ok(toasts[0][0].startsWith('pay.price_below_changed'), toasts[0][0]);
+  assert.ok(toasts[0][0].includes('150'), 'the amount above the bill now');
   assert.ok(document.querySelector('#jobPage [data-jp="above-keep"]'), 'still asked');
 });

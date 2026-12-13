@@ -46,6 +46,18 @@ const reversedHeld = () => Object.assign(job(), { overpaid: {
   reversals: [{ key: 'rev', at: '2026-12-02', amount: 150, of: 'synced:1000.00:1150.00', why: 'taken_back' }],
 } });
 const heldTwice = () => { const j = reversedHeld(); j.overpaid.receipts.push({ key: 'synced:1000.00:1150.00:again:2026-12-09', at: '2026-12-09', amount: 0, method: 'cash' }); return j; };
+// The earlier 150 kept and its question still standing, the record arrived paid 1150 again (paid and its
+// log from the older side, the receipt and the question from the newer).
+// A tax-on-top job paid in full (1150 on 1000 + 15%), its 115 above an earlier 1265 kept and still asked about.
+// Read without the shop's settings, it looks 150 above its bill: the 15% (#3285 review HIGH).
+const taxOnTopAsk = () => Object.assign(job(), {
+  overpaid: { receipts: [{ key: 'synced:1000.00:1265.00', at: '2026-12-01', amount: 115, method: 'cash' }], refunds: [] },
+  aboveBillAsk: { key: 'synced:1000.00:1265.00', amount: 115, at: '2026-12-01' },
+});
+const staleAsk = () => Object.assign(job(), {
+  overpaid: { receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }], refunds: [] },
+  aboveBillAsk: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01' },
+});
 const refundedAgain = (refunded) => Object.assign(job(), { overpaid: {
   receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }],
   refunds: [{ at: '2026-12-02', amount: refunded == null ? 150 : refunded, method: 'cash' }] } });
@@ -92,6 +104,7 @@ function run(c) {
   const after = [];
   for (const st of c.steps) {
     const a = book.find((o) => o.id === 'A');
+    const was = JSON.stringify(book);
     let said = null;
     if (st.step === 'settle') said = { kept: r3(Pay.settleAboveBill(a, ctx())) };
     else if (st.step === 'answer') said = Pay.answerAboveBill(a, st.answer, ctx());
@@ -110,6 +123,8 @@ function run(c) {
       if (st.answer) Pay.answerAboveBill(b, st.answer, { settings, clients: [], orders: other, now: NOW, today: '2026-12-09' });
       said = { identical: JSON.stringify(b) === JSON.stringify(a) };
     } else throw new Error('step ' + st.step);
+    // 'changed' is refused before any write (the contract the iPhone and the Mac share): the book is byte-identical.
+    if (said && said.refused === 'changed' && JSON.stringify(book) !== was) throw new Error(`${c.name}: refused changed, yet the book was written`);
     after.push(Object.assign({ step: st.step, said }, read(book, settings)));
   }
   return after;
@@ -394,6 +409,50 @@ const CASES = [
       { overpaid: { receipts: [{ key: 'credit:CN-1', at: '2026-12-01', amount: 0, method: 'cash' }], refunds: [] } })],
     steps: [{ step: 'credit', amount: 700, id: 'CN-1' }, { step: 'answer', answer: 'keep' }],
     expect: { paid: 800, owedBack: 200, askAmount: null, taken: { r2: 300 }, kept: [{ key: 'credit:CN-1', amount: 0 }, { key: 'credit:CN-1:again:2026-12-09', amount: 200 }] } },
+  // AN ORDINARY QUESTION LEFT STANDING WHILE THE JOB IS ABOVE ITS BILL AGAIN (Fable, #3281 re-check): the
+  // earlier 150 kept and still asked about, the record arriving paid 1150 again. Keep on the old question
+  // cleared it with nothing kept; it is refused 'changed' and writes nothing, and settle asks again.
+  { name: 'stale_question_keep_refused', heldAbove: true, about: 'the earlier 150 kept and its question still standing, the job paid 1150 on 1000 again: Keep on the old question is refused changed (the amount above the bill now, 150, returned) and nothing is written: paid 1150, one receipt, the question as it was',
+    book: [staleAsk()], steps: [{ step: 'answer', answer: 'keep' }],
+    expect: { paid: 1150, receipts: 1, owedBack: 150, refused: 'changed', ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01' } } },
+  { name: 'stale_question_settle_asks_again', heldAbove: true, about: 'the same, then settled (a merge or pull): the question becomes a repeated one at what is above the bill now; Keep then keeps that 150 under …:again:<day>, so paid 1000 and 300 owed back',
+    book: [staleAsk()], steps: [{ step: 'answer', answer: 'keep' }, { step: 'settle' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 2, owedBack: 300, askAmount: null } },
+  { name: 'stale_question_after_arrival', heldAbove: true, about: 'settled (150 kept, asked), then the record arrives paid 1150 again: the merge\'s settle turns the standing question into a repeated one at 150, never left about the money already kept',
+    book: [job()], steps: [{ step: 'settle' }, { step: 'arrive', change: { paidAmount: 1150, paymentLog: [{ at: '2026-10-05', amount: 1150, method: 'cash' }] } }],
+    expect: { paid: 1150, receipts: 1, owedBack: 150, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-09', repeated: true } } },
+  { name: 'stale_question_refund_then_settle', heldAbove: true, about: 'the same, answered Refund: the earlier 150 (really owed) is refunded, and the 150 above the bill now is asked at once as a repeated question (paid untouched), never left above its bill with no question; the one-job settle the job page runs after it changes nothing more',
+    book: [staleAsk()], steps: [{ step: 'answer', answer: 'refund' }, { step: 'settle' }],
+    expect: { paid: 1150, receipts: 1, refunded: 150, owedBack: 0, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-09', repeated: true } } },
+  // NOT ON THE SHOP'S SETTINGS (#3285 review HIGH): staleness is judged, and a question asked again, only on
+  // the shop's own settings, as settle is. With none, or the counters alone, the answer is main's: Keep
+  // clears, Refund refunds what is owed and asks nothing about the tax.
+  { name: 'stale_question_not_shops_keep', notShops: true, about: 'a tax-on-top job paid in full, its earlier 115 kept and asked about, settings empty: Keep clears the question (never refused changed for the 15%), nothing else written',
+    settings: {}, book: [taxOnTopAsk()], steps: [{ step: 'answer', answer: 'keep' }],
+    expect: { paid: 1150, receipts: 1, owedBack: 115, refused: null, ask: null } },
+  { name: 'stale_question_not_shops_refund', notShops: true, about: 'the same with the counters alone: Refund refunds the 115 owed and asks nothing again (the 150 it would read is the tax)',
+    settings: { invNumNext: 5, invNumYear: 2026 }, book: [taxOnTopAsk()], steps: [{ step: 'answer', answer: 'refund' }],
+    expect: { paid: 1150, receipts: 1, refunded: 115, owedBack: 0, ask: null } },
+  { name: 'stale_question_not_shops_refund_then_keep', notShops: true, about: 'settings empty, Refund then Keep: the refund asks nothing, so Keep finds no question and paid stays 1150 (never lowered to 1000 with a 150 receipt)',
+    settings: {}, book: [taxOnTopAsk()], steps: [{ step: 'answer', answer: 'refund' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1150, receipts: 1, refunded: 115, owedBack: 0, refused: 'no_question', ask: null } },
+  // REFUNDED SINCE (#3285 review MED): nothing owed back is left to refund, so the answer refunds 0 and clears
+  // the question; the job still above its bill is asked again, never left paid above it with no question.
+  { name: 'stale_question_refunded_since', heldAbove: true, about: 'the earlier 150 kept, asked and refunded since; the job paid 1150 on 1000 again: Refund refunds 0 and asks again, a repeated question at 150',
+    book: [Object.assign(staleAsk(), { overpaid: { receipts: [{ key: 'synced:1000.00:1150.00', at: '2026-12-01', amount: 150, method: 'cash' }],
+      refunds: [{ at: '2026-12-02', amount: 150, method: 'cash' }] } })], steps: [{ step: 'answer', answer: 'refund' }],
+    expect: { paid: 1150, receipts: 1, refunded: 150, owedBack: 0, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-09', repeated: true } } },
+  // ASKED AGAIN UNDER THE KEY A MERGE WRITES NOW, AT WHAT IS ABOVE NOW (#3285 review LOW): the stale question
+  // is 50 under an older conflict's key, which its receipt holds. Refund refunds its 50 and asks 150 under
+  // synced:1000.00:1150.00; under the old key Keep could keep nothing (the key held) and was refused for ever.
+  { name: 'stale_question_other_key_refund_then_keep', heldAbove: true, about: 'an older conflict (paid 1150 on 1100) kept 50 and is still asked about; the job is 1000 paid 1150: Refund refunds 50 and asks 150 under the key a merge writes now, and Keep keeps that 150',
+    book: [Object.assign(job(), { overpaid: { receipts: [{ key: 'synced:1100.00:1150.00', at: '2026-12-01', amount: 50, method: 'cash' }], refunds: [] },
+      aboveBillAsk: { key: 'synced:1100.00:1150.00', amount: 50, at: '2026-12-01' } })], steps: [{ step: 'answer', answer: 'refund' }, { step: 'answer', answer: 'keep' }],
+    expect: { paid: 1000, receipts: 2, refunded: 50, owedBack: 150, refused: null, ask: null } },
+  // A REPEATED QUESTION IS NOT STALE: settle leaves it as it was, the day it was asked included.
+  { name: 'repeated_question_settle_leaves_it', heldAbove: true, about: 'a repeated question already standing at 150 (asked 2026-12-01): settle leaves it whole, never re-asks it as of today',
+    book: [Object.assign(staleAsk(), { aboveBillAsk: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01', repeated: true } })], steps: [{ step: 'settle' }],
+    expect: { paid: 1150, receipts: 1, owedBack: 150, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01', repeated: true } } },
 ];
 
 function build() {
@@ -411,7 +470,9 @@ function build() {
     // HELD ABOVE (#3213 review): the rule acts but deliberately leaves the job paid above its bill (a
     // plan's floor holds it; a key already kept). The cash flow caps paid at the bill, so the two differ
     // until the shop answers; the job is asked instead, which these cases check.
-    if (!c.untouched && !c.heldAbove) for (const s of after) if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: cash flow ${s.cashFlowTotal} ≠ journal cash ${s.journalCash}`);
+    // NOT THE SHOP'S SETTINGS (`notShops`, #3285 review HIGH): the cash flow reads the job without its tax
+    // setting, so the two are not compared; the story states what the answer leaves instead.
+    if (!c.untouched && !c.heldAbove && !c.notShops) for (const s of after) if (Math.abs(s.journalCash - s.cashFlowTotal) > 0.0005) throw new Error(`${c.name}: cash flow ${s.cashFlowTotal} ≠ journal cash ${s.journalCash}`);
     // Once a held case's question is answered (no question, nothing refused), the job is at its bill again
     // and the cash flow agrees with the journal (#3213 follow-up b: never above the bill with no question).
     // A job in another currency than the shop's (`foreign`): the cash flow is in the shop's currency and the
@@ -434,7 +495,7 @@ function build() {
         if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) throw new Error(`${c.name}: ${k} is ${JSON.stringify(a[k])}, the same job with no plan ${JSON.stringify(b[k])}`);
       }
     }
-    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), ...(c.foreign ? { foreign: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
+    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), ...(c.notShops ? { notShops: true } : {}), ...(c.foreign ? { foreign: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
   });
   return {
     about: 'A PRICE CUT FROM ANOTHER DEVICE left paid above the bill (#120). Written by scripts/write-synced-above-bill-vectors.js from lib/order-payment.js '

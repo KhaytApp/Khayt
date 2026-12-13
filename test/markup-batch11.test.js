@@ -314,14 +314,17 @@ test('printers: camera tiles take a checked still and only an http(s) stream (#3
     { ...MACH, id: 'C2', webcam: { enabled: true, snapshotUrl: 'http://10.0.0.6/snap' } },
     { ...MACH, id: 'C3', webcam: { enabled: true, streamUrl: 'javascript:alert(1)//' + H } },
     { ...MACH, id: 'C4', webcam: { enabled: true, streamUrl: stream } },
+    // An https still with a quote (Fable, #3282 re-check): safeImageSrc passes it escaped, so rawHtml of the raw value would inject.
+    { ...MACH, id: 'C5', webcam: { enabled: true, snapshotUrl: 'http://10.0.0.7/snap' } },
   ];
+  const httpsStill = 'https://c.example/x" onerror="alert(1)';
   const { dom, doc } = page({ machines: ms, machineStatusCache: {} });
   try {
     require('../renderer/util.js');
     require('../lib/webcam.js');
     const asked = [];
     globalThis.window.hubAPI = globalThis.hubAPI = {
-      webcamSnapshot: async ({ machineId }) => { asked.push(machineId); return { ok: true, dataUrl: machineId === 'C1' ? good : bad }; },
+      webcamSnapshot: async ({ machineId }) => { asked.push(machineId); return { ok: true, dataUrl: machineId === 'C1' ? good : machineId === 'C5' ? httpsStill : bad }; },
     };
     delete require.cache[require.resolve('../renderer/machines.js')];
     const M = require('../renderer/machines.js');
@@ -334,6 +337,7 @@ test('printers: camera tiles take a checked still and only an http(s) stream (#3
     assert.equal(doc.querySelectorAll('[onerror]').length, 0);
     for (const img of doc.querySelectorAll('[data-cam] img')) assert.ok(!/^javascript:/i.test(img.getAttribute('src')), 'never a javascript: src');
     assert.equal(tile('C4').querySelector('img').getAttribute('src'), stream, 'an http stream, escaped once');
+    assert.equal(tile('C5').querySelector('img').getAttribute('src'), httpsStill, 'an https still with a quote, escaped once');
     assert.ok(!asked.includes('C4'), 'a stream camera is never asked for a still');
   } finally { delete globalThis.hubAPI; dom.teardown(); }
 });
