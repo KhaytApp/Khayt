@@ -1749,17 +1749,36 @@ async function openQuoteApprovalLinkModal(orderId) {
 
   const lanInfo = await window.hubAPI?.getLanUrl?.();
   if (!lanInfo?.ok) {
+    // SEND QUOTE NO LONGER DEAD-ENDS (UI review Dec 13): the link is served by this computer's LAN server, and
+    // with it off the sheet only said so. It now says why, and offers the other ways to send the quote: a cloud
+    // link (the portal's, when Khayt Cloud is connected and the job can be published) or the quote as a PDF.
+    const c = settings.cloud || {};
+    const canCloud = !!(c.enabled && c.shopId && order.trackingToken && !order.portalTakedownPending
+      && typeof publishOrderToCloudPortal === 'function');
     openFormModal({
       title: t('ord.quote_approval_link_title') || 'Quote Approval Link',
       noSave: true,
       sizeLg: false,
       bodyHtml: `
-        <div style="text-align:center;padding:16px 0;">
-          <div style="font-size:32px;margin-bottom:12px;">⚠</div>
-          <p style="color:var(--warning);font-weight:600;margin-bottom:8px;">${escapeHtml(t('lan.not_running') || 'LAN server is not running')}</p>
-          <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">${escapeHtml(t('lan.start_hint') || 'Start the LAN server in Settings first')}</p>
-          <button type="button" class="btn primary" data-act="open-settings-from-modal">${escapeHtml(t('nav.settings') || 'Go to Settings')}</button>
+        <div class="quote-lan-off">
+          <p style="font-weight:600;margin:0 0 6px;">${escapeHtml(t('lan.not_running') || 'LAN server is not running')}</p>
+          <p style="font-size:13px;color:var(--text-muted);margin:0 0 6px;">${escapeHtml(t('quote.lan_off_why'))}</p>
+          <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">${escapeHtml(t('quote.lan_off_choose'))}</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${canCloud ? `<button type="button" class="btn primary" id="quoteLanOffCloud">${escapeHtml(t('quote.send_cloud'))}</button>` : ''}
+            <button type="button" class="btn${canCloud ? '' : ' primary'}" id="quoteLanOffPdf">${escapeHtml(t('quote.share_pdf'))}</button>
+            <button type="button" class="btn ghost" data-act="open-settings-from-modal">${escapeHtml(t('quote.start_lan'))}</button>
+          </div>
+          ${canCloud ? '' : `<p id="quoteLanOffCloudHint" style="font-size:12px;color:var(--text-muted);margin:12px 0 0;">${escapeHtml(t('quote.cloud_hint'))}</p>`}
         </div>`,
+      onMount(modal) {
+        const closeThis = () => modal.querySelector('[data-act="cancel"]')?.click();
+        modal.querySelector('#quoteLanOffCloud')?.addEventListener('click', () => { closeThis(); publishOrderToCloudPortal(order.id); });
+        modal.querySelector('#quoteLanOffPdf')?.addEventListener('click', () => {
+          closeThis();
+          if (typeof exportInvoicePDF === 'function') exportInvoicePDF(order.id, { askWhere: true, openAfter: true });
+        });
+      },
     });
     return;
   }
