@@ -117,6 +117,36 @@ final class AboveBillResettleTests: XCTestCase {
         XCTAssertEqual(after["paidAmount"], before["paidAmount"])
     }
 
+    /// With no shop settings (the desktop reads none as "not the shop's"):
+    /// a refund of 0 clears the question and asks nothing again, as lib and
+    /// the desktop do; that is written, said as changed.
+    func testARefundOfNothingWithNoShopSettingsClearsTheQuestion() async throws {
+        var v = try vector("stale_question_refunded_since")
+        v["settings"] = .object([:])
+        try open(v)
+        let before = try jobA()
+        await refusedChanged { try await self.answer("refund", shown: ("synced:1000.00:1150.00", 150)) }
+        let after = try jobA()
+        XCTAssertNil(after["aboveBillAsk"], "lib's cleared question, written")
+        XCTAssertEqual(after["overpaid"], before["overpaid"], "no refund recorded")
+        XCTAssertEqual(after["rev"], .number(3), "stamped, so it travels")
+    }
+
+    /// Not gated in (a phone that may not send a settle): the refused Keep
+    /// writes nothing, as before.
+    func testARefusedKeepNotGatedInWritesNothing() async throws {
+        let v = try vector("stale_question_settle_asks_again")
+        try open(v)
+        let before = try jobA()
+        do {
+            try await BookWriter(book: book).answerAboveBill(orderId: "A", answer: "keep", method: "cash",
+                                                             shown: ("synced:1000.00:1150.00", 150),
+                                                             engine: try engine, now: now, settles: false)
+            XCTFail("not refused")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) { XCTAssertEqual(code, "changed") }
+        XCTAssertEqual(try jobA(), before)
+    }
+
     /// Only the question is written: a refund of 0 that would move money is
     /// not written here (it is said as changed; the pull settles it).
     func testOnlyTheQuestion() {

@@ -1352,9 +1352,12 @@ struct BookWriter {
     /// question is another one now, or the rule would keep or refund a
     /// different amount (a second cut synced in since the page read it),
     /// nothing is written and `changed` is thrown, so the page reads again.
+    ///
+    /// `settles`: whether a refused answer settles the job again here (#3285
+    /// follow-up), the cloud pull's gate (`KhaytAPIClient.settlesAboveBill`).
     func answerAboveBill(orderId: String, answer: String, method: String? = nil,
                          shown: (key: String, amount: Double), engine: KhaytEngine,
-                         now: Date = Date()) async throws {
+                         now: Date = Date(), settles: Bool = true) async throws {
         let store = try book.read()
         guard case .array(let rows)? = store["printLog"],
               let order = rows.first(where: {
@@ -1386,7 +1389,7 @@ struct BookWriter {
             // so the page shows the question as it is (a repeated one at what
             // is above the bill now), never "not kept" until a pull.
             if code == "changed" {
-                await resettle(orderId: orderId, engine: engine, now: now)
+                if settles { await resettle(orderId: orderId, engine: engine, now: now) }
                 throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
             }
             throw Refusal.paymentRefused(code, L10n.tr(Self.aboveRefusalKey(code, answer: answer)))
@@ -1399,7 +1402,7 @@ struct BookWriter {
             // job, and said as changed: nothing was refunded.
             if done.refunded != nil, Self.onlyTheQuestion(before, after) {
                 Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book)
-                await resettle(orderId: orderId, engine: engine, now: now)
+                if settles { await resettle(orderId: orderId, engine: engine, now: now) }
             }
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
