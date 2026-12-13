@@ -54,7 +54,7 @@ function fakeArea() {
   return el;
 }
 
-function context({ settings = {}, clients = [], language = 'en' } = {}) {
+function context({ settings = {}, clients = [], language = 'en', printLog = [] } = {}) {
   const area = fakeArea();
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -71,7 +71,7 @@ function context({ settings = {}, clients = [], language = 'en' } = {}) {
     Intl,
     settings,
     clients,
-    printLog: [],
+    printLog,
     CURRENCIES,
     $: (sel) => (sel === '#invoice-print-area' ? area : null),
     document: { querySelector: () => null, createElement: () => fakeArea() },
@@ -118,7 +118,7 @@ function context({ settings = {}, clients = [], language = 'en' } = {}) {
   vm.createContext(ctx);
   // print-date before invoice-document: the document's date formatter reaches
   // it through the global, exactly as it does in a window and on the Mac.
-  for (const f of ['lib/tax.js', 'lib/order-new.js', 'lib/invoice-language.js', 'lib/content-languages.js',
+  for (const f of ['lib/tax.js', 'lib/currencies.js', 'lib/order-money.js', 'lib/order-payment.js', 'lib/order-new.js', 'lib/invoice-language.js', 'lib/content-languages.js',
                    'lib/print-date.js', 'lib/payment-terms.js', 'lib/payment-plan.js', 'lib/invoice-document.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
   }
