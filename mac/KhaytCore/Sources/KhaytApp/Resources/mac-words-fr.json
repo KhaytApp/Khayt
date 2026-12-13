@@ -212,6 +212,8 @@
  "mac.calc_rates": "Marge et frais",
  "mac.calc_rates_default": "Valeurs par défaut de Khayt",
  "mac.calc_rates_edited": "modifié",
+ "mac.calc_per_hour": "{mark} par heure",
+ "mac.calc_per_print_hour": "{mark} par heure d’impression",
  "mac.calc_rates_reset": "Réinitialiser",
  "mac.calc_split_note": "Les {g} g déjà saisis ont été répartis entre les deux couleurs, et non ajoutés. Réglez les grammes de chaque couleur.",
  "mac.calc_time": "Durée d’impression",

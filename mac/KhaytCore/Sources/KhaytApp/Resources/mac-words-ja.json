@@ -212,6 +212,8 @@
  "mac.calc_rates": "利益率と手数料",
  "mac.calc_rates_default": "Khaytの既定値",
  "mac.calc_rates_edited": "編集済み",
+ "mac.calc_per_hour": "1時間あたり {mark}",
+ "mac.calc_per_print_hour": "印刷1時間あたり {mark}",
  "mac.calc_rates_reset": "リセット",
  "mac.calc_split_note": "すでに入力されていた {g} g は、2つの色に分割されました（加算ではありません）。各色のグラム数を個別に設定してください。",
  "mac.calc_time": "印刷時間",

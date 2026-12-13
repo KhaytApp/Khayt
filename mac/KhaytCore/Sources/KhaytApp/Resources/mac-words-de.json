@@ -212,6 +212,8 @@
  "mac.calc_rates": "Marge und Gebühren",
  "mac.calc_rates_default": "Standardwerte von Khayt",
  "mac.calc_rates_edited": "bearbeitet",
+ "mac.calc_per_hour": "{mark} pro Stunde",
+ "mac.calc_per_print_hour": "{mark} pro Druckstunde",
  "mac.calc_rates_reset": "Zurücksetzen",
  "mac.calc_split_note": "Die bereits eingegebenen {g} g wurden auf die beiden Farben aufgeteilt, nicht addiert. Legen Sie die Gramm je Farbe selbst fest.",
  "mac.calc_time": "Druckzeit",
