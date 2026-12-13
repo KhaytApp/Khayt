@@ -540,7 +540,7 @@ final class Words {
         "mac.ls_delete": ["en": "Delete", "ar": "حذف"],
         "mac.ls_copy_name": ["en": "{name} {n}", "ar": "\u{2068}{name}\u{2069} \u{2068}{n}\u{2069}"],
         "mac.ls_sample": ["en": "The sample shop cannot keep a saved search.",
-                          "ar": "لا يحفظ المتجر التجريبي أي بحث."],
+                          "ar": "لا تحفظ الورشة التجريبية أي بحث."],
         "mac.ls_ranges": ["en": "Ranges", "ar": "النطاقات"],
         "mac.ls_ranges_on": ["en": "Ranges: {n}", "ar": "النطاقات: \u{2068}{n}\u{2069}"],
         "mac.ls_ranges_help": ["en": "Narrow by print time, filament, price, times printed and date added",
@@ -918,7 +918,7 @@ final class Words {
         "mac.record_gone":   ["en": "Not saved: this was deleted on another device while you were editing it.",
                               "ar": "لم يُحفظ: حُذف هذا من جهاز آخر أثناء تعديلك له."],
         "mac.move_sample":   ["en": "The sample shop cannot be changed.",
-                              "ar": "لا يمكن تغيير المحل التجريبي."],
+                              "ar": "لا يمكن تغيير الورشة التجريبية."],
         "mac.remeasured":    ["en": "{n} models were measured again — their sizes were wrong.",
                               "ar": "تم قياس {n} من النماذج من جديد — كانت أبعادها خاطئة."],
         // A supplier's receipt, read off its ZATCA QR (ReceiptQr.swift).
@@ -960,7 +960,7 @@ final class Words {
         "mac.receipt_add_supplier": ["en": "Add as supplier", "ar": "إضافة كمورّد"],
         "mac.receipt_code":  ["en": "Code: {code}", "ar": "الرمز: {code}"],
         "mac.receipt_sar":   ["en": "The receipt's amounts are in Saudi riyals; your shop keeps its books in {currency}.",
-                              "ar": "مبالغ الإيصال بالريال السعودي، ومتجرك يسجّل حساباته بعملة {currency}."],
+                              "ar": "مبالغ الإيصال بالريال السعودي، وورشتك تسجّل حساباته بعملة {currency}."],
         "mac.sup_vat":       ["en": "VAT number", "ar": "الرقم الضريبي"],
         "mac.sup_vat_invalid": ["en": "A Saudi VAT number is 15 digits, starting and ending with 3.",
                                 "ar": "الرقم الضريبي السعودي 15 رقمًا، يبدأ بالرقم 3 وينتهي به."],
@@ -1273,7 +1273,7 @@ final class Words {
         "mac.tp_busiest":    ["en": "Most work finishes {day} around {hour}.",
                               "ar": "معظم العمل ينتهي يوم {day} قرابة {hour}."],
         "mac.tp_closed":     ["en": "{pct}% of it finishes on a day the shop is closed.",
-                              "ar": "{pct}% منه ينتهي في يوم يكون المحل مغلقًا فيه."],
+                              "ar": "{pct}% منه ينتهي في يوم تكون الورشة مغلقة فيه."],
         "mac.tp_thin":       ["en": "Not enough finished work yet to read a pattern — {n} so far.",
                               "ar": "لا يوجد عمل منجز كافٍ لقراءة نمط بعد — {n} حتى الآن."],
         // Which machine is costing the shop.
@@ -1332,7 +1332,7 @@ final class Words {
         "mac.ws_pph_under":  ["en": "These may be underpriced for the printer time they take.",
                               "ar": "قد تكون هذه أقل من سعرها مقارنة بوقت الطباعة الذي تأخذه."],
         "mac.ws_pph_under_line": ["en": "{rate} against the shop's {average}; about {price} would match it.",
-                                  "ar": "{rate} مقابل متوسط المتجر {average}؛ سعر يقارب {price} يطابقه."],
+                                  "ar": "{rate} مقابل متوسط الورشة {average}؛ سعر يقارب {price} يطابقه."],
         // How many quotes turn into work.
         "mac.qf_by_value":   ["en": "of the money",   "ar": "من قيمة العروض"],
         "mac.qf_by_count":   ["en": "of the quotes",  "ar": "من عدد العروض"],
@@ -1370,7 +1370,7 @@ final class Words {
         "mac.cap_hours":      ["en": "{booked} h of {available} h", "ar": "{booked} من {available} ساعة"],
         // Who the customers are worth.
         "mac.cv_share":      ["en": "{pct}% of everything the shop has earned is this one customer.",
-                              "ar": "{pct}% من كل ما كسبه المحل يأتي من هذا العميل وحده."],
+                              "ar": "{pct}% من كل ما كسبته الورشة يأتي من هذا العميل وحده."],
         "mac.cv_in_flight":  ["en": "in flight",       "ar": "قيد التنفيذ"],
         "mac.cv_quiet_for":  ["en": "quiet {n} days",  "ar": "صامت {n} يومًا"],
         "mac.cv_never":      ["en": "no finished work","ar": "لا عمل منجز"],
@@ -1497,7 +1497,7 @@ final class Words {
         "mac.writable":      ["en": "This book is yours to change", "ar": "هذا الدفتر تحت تصرفك"],
         "mac.sample":        ["en": "Sample data",   "ar": "بيانات تجريبية"],
         "mac.not_real_shop": ["en": "sample data — not a real shop",
-                              "ar": "بيانات تجريبية — ليست محلاً حقيقياً"],
+                              "ar": "بيانات تجريبية — ليست ورشة حقيقية"],
         "mac.yours":         ["en": "yours to change", "ar": "تحت تصرفك"],
         // Library
         "mac.on_this_mac":   ["en": "On this Mac",   "ar": "على هذا الماك"],
@@ -1513,7 +1513,7 @@ final class Words {
         "mac.money":         ["en": "Money",         "ar": "المال"],
         "mac.parts":         ["en": "Parts",         "ar": "الأجزاء"],
         "mac.machine_time":  ["en": "Machine time",  "ar": "زمن التشغيل"],
-        "mac.shop_keeps":    ["en": "Shop keeps",    "ar": "يبقى للمحل"],
+        "mac.shop_keeps":    ["en": "Shop keeps",    "ar": "يبقى للورشة"],
         // ── Words that were written in English and left there ────────────────
         //
         // Every one of these reached a screen untranslated. An Arabic shop read
@@ -1903,9 +1903,9 @@ final class Words {
         "mac.plan_move_title": ["en": "Move to {plan}?", "ar": "الانتقال إلى {plan}؟"],
         "mac.plan_move_confirm": ["en": "Move", "ar": "انتقال"],
         "mac.plan_beta_free": ["en": "Free during the beta. When the beta ends you have {days} days to start paying, or the shop moves back to Free. Over Free’s limits the vault becomes read-only; if it still holds too much {lapse} days later, files are deleted until it fits (Khayt emails you the date first).",
-          "ar": "مجاناً أثناء النسخة التجريبية. وحين تنتهي يكون لديك {days} يوماً لبدء الدفع، وإلا تعود المطبعة إلى الخطة المجانية. وتصبح الخزنة للقراءة فقط فيما يتجاوز حدود الخطة المجانية؛ فإن بقيت تحوي أكثر من اللازم بعد {lapse} يوماً، حُذفت ملفات حتى تتّسع (ويراسلك خيط بالتاريخ أولاً)."],
+          "ar": "مجاناً أثناء النسخة التجريبية. وحين تنتهي يكون لديك {days} يوماً لبدء الدفع، وإلا تعود الورشة إلى الخطة المجانية. وتصبح الخزنة للقراءة فقط فيما يتجاوز حدود الخطة المجانية؛ فإن بقيت تحوي أكثر من اللازم بعد {lapse} يوماً، حُذفت ملفات حتى تتّسع (ويراسلك خيط بالتاريخ أولاً)."],
         "mac.plan_grace_until": ["en": "The beta has ended. This plan stays until {day}; start paying before then, or the shop moves back to Free. Over Free’s limits the vault then becomes read-only, and files still over the limit {lapse} days later are deleted.",
-          "ar": "انتهت النسخة التجريبية. تبقى هذه الخطة حتى {day}؛ ابدأ الدفع قبل ذلك، وإلا تعود المطبعة إلى الخطة المجانية. وتصبح الخزنة حينها للقراءة فقط فيما يتجاوز حدودها، وتُحذف الملفات التي تبقى زائدة بعد {lapse} يوماً."],
+          "ar": "انتهت النسخة التجريبية. تبقى هذه الخطة حتى {day}؛ ابدأ الدفع قبل ذلك، وإلا تعود الورشة إلى الخطة المجانية. وتصبح الخزنة حينها للقراءة فقط فيما يتجاوز حدودها، وتُحذف الملفات التي تبقى زائدة بعد {lapse} يوماً."],
         // khaytapp.com/terms §4 says the same (website lane, Oct 25 2026). `{days}`
         // is 90, passed as a number so the Mac's digit setting applies.
         "mac.plan_move_down_note": ["en": "If the vault holds more than this plan allows, it becomes read-only: downloads and existing links keep working, but uploads, new share links and product changes stop. Khayt emails you a date {days} days ahead; if the vault still holds too much then, files are deleted until it fits.",
@@ -1941,8 +1941,8 @@ final class Words {
         "mac.lapse_fix": ["en": "To get back under the limit, upgrade or delete files: emptying Trash, removing old versions and deleting files or products all still work.",
           "ar": "للعودة ضمن الحد، يمكنك ترقية الخطة أو حذف ملفات: فإفراغ سلة المهملات وإزالة النسخ القديمة وحذف الملفات أو المنتجات كلها ما زالت تعمل."],
         "mac.vault_over_err": ["en": "Your shop is over its plan's storage, so new share links and product changes are paused. Upgrade or delete files.",
-          "ar": "تجاوزت مطبعتك مساحة التخزين في خطتها، لذا توقف إنشاء روابط المشاركة الجديدة وتعديل المنتجات. يمكنك ترقية الخطة أو حذف ملفات."],
-        "mac.plan_owner_only": ["en": "Only the shop’s owner can change the plan.", "ar": "لا يغيّر الخطة إلا مالك المطبعة."],
+          "ar": "تجاوزت ورشتك مساحة التخزين في خطتها، لذا توقف إنشاء روابط المشاركة الجديدة وتعديل المنتجات. يمكنك ترقية الخطة أو حذف ملفات."],
+        "mac.plan_owner_only": ["en": "Only the shop’s owner can change the plan.", "ar": "لا يغيّر الخطة إلا مالك الورشة."],
         "mac.joblink_ask_title": ["en": "Start a job from this file?", "ar": "بدء طلب من هذا الملف؟"],
         "mac.joblink_ask": ["en": "A link asked Khayt to start a job from “{file}” in your Downloads folder. Khayt will add it to your library and open New Job; nothing is saved until you press Save.",
                             "ar": "طلب رابط من خيط بدء طلب من «{file}» في مجلد التنزيلات. سيضيفه خيط إلى مكتبتك ويفتح «طلب جديد»، ولن يُحفظ شيء حتى تضغط «حفظ»."],
@@ -1951,7 +1951,7 @@ final class Words {
         "mac.joblink_missing": ["en": "Khayt couldn't find “{file}” in your Downloads folder, or it has changed since the link was made. Download it again, or drag the file onto Khayt.",
                                 "ar": "لم يجد خيط «{file}» في مجلد التنزيلات، أو تغيّر منذ إنشاء الرابط. نزّله مجدداً، أو اسحب الملف إلى خيط."],
         "mac.portal_cross_shop": ["en": "Show my orders in customers' portal beside other Khayt shops",
-                                  "ar": "إظهار طلباتي في بوابة العملاء بجانب متاجر خيط الأخرى"],
+                                  "ar": "إظهار طلباتي في بوابة العملاء بجانب ورش خيط الأخرى"],
         "mac.portal_cross_shop_hint": ["en": "Off: a customer sees this shop's orders only when they open the portal from this shop's own pages.",
                                        "ar": "عند الإيقاف: يرى العميل طلبات هذه الورشة فقط عندما يفتح البوابة من صفحات الورشة نفسها."],
         "mac.pickup_title": ["en": "Pickup", "ar": "الاستلام"],
@@ -1962,7 +1962,7 @@ final class Words {
         "mac.paylink_title": ["en": "Pay button on customer pages", "ar": "زر الدفع في صفحات العملاء"],
         "mac.paylink_url": ["en": "Link", "ar": "الرابط"],
         "mac.paylink_label": ["en": "Label (optional)", "ar": "التسمية (اختياري)"],
-        "mac.paylink_role": ["en": "Only the shop’s owner or a manager can change the payment link.", "ar": "لا يغيّر رابط الدفع إلا مالك المطبعة أو المدير."],
+        "mac.paylink_role": ["en": "Only the shop’s owner or a manager can change the payment link.", "ar": "لا يغيّر رابط الدفع إلا مالك الورشة أو المدير."],
         "mac.paylink_note": ["en": "Paste your payment provider’s https link. {amount} in the link is filled in with the amount due. The customer’s page shows Pay deposit, Pay balance or Pay beside it.", "ar": "الصق رابط مزوّد الدفع الذي تستخدمه (https). يُستبدل {amount} في الرابط بالمبلغ المستحق، وتعرض صفحة العميل زر «ادفع العربون» أو «ادفع المتبقي» أو «ادفع»."],
         "mac.paylink_saved": ["en": "Saved.", "ar": "تم الحفظ."],
         "mac.clears_own_bed": ["en": "Clears its own plate", "ar": "يُفرغ لوحه بنفسه"],
@@ -2062,8 +2062,8 @@ final class Words {
         "mac.pay_unreachable": ["en": "Couldn’t reach Khayt Cloud. If you paid, the plan updates on its own shortly.", "ar": "تعذّر الاتصال بسحابة خيط. إذا دفعت فستتحدّث الخطة تلقائياً قريباً."],
         "mac.plan_opens_soon": ["en": "Upgrades open soon.", "ar": "تُتاح الترقية قريباً."],
         "mac.plan_beta_over": ["en": "The beta has ended, so free upgrades are closed.", "ar": "انتهت النسخة التجريبية، فلم تعد الترقية المجانية متاحة."],
-        "mac.plan_paid": ["en": "This shop pays for its plan, so it can’t move to a free beta plan.", "ar": "تدفع هذه المطبعة لخطتها، فلا يمكن نقلها إلى خطة تجريبية مجانية."],
-        "mac.plan_unavailable": ["en": "Khayt Cloud can’t change plans for this shop right now.", "ar": "لا تستطيع سحابة خيط تغيير خطة هذه المطبعة الآن."],
+        "mac.plan_paid": ["en": "This shop pays for its plan, so it can’t move to a free beta plan.", "ar": "تدفع هذه الورشة لخطتها، فلا يمكن نقلها إلى خطة تجريبية مجانية."],
+        "mac.plan_unavailable": ["en": "Khayt Cloud can’t change plans for this shop right now.", "ar": "لا تستطيع سحابة خيط تغيير خطة هذه الورشة الآن."],
         "mac.plan_sign_in": ["en": "Sign in to Khayt Cloud to see your plan.", "ar": "سجّل الدخول إلى سحابة خيط لترى خطتك."],
         // Settings › Online › Team and Devices (`TeamSettings`).
         "mac.team_title": ["en": "Team", "ar": "الفريق"],
@@ -2074,18 +2074,18 @@ final class Words {
         "mac.team_unverified": ["en": "invite not accepted yet", "ar": "لم تُقبل الدعوة بعد"],
         "mac.team_email": ["en": "Email address", "ar": "البريد الإلكتروني"],
         "mac.team_invite": ["en": "Invite", "ar": "دعوة"],
-        "mac.team_invite_hint": ["en": "They get a code by email that lasts 7 days. A viewer can read the shop but not change it — use one for a store's server.", "ar": "يصلهم رمز بالبريد صالح 7 أيام. يستطيع المشاهد قراءة بيانات المطبعة دون تغييرها — استخدمه لخادم المتجر."],
+        "mac.team_invite_hint": ["en": "They get a code by email that lasts 7 days. A viewer can read the shop but not change it — use one for a store's server.", "ar": "يصلهم رمز بالبريد صالح 7 أيام. يستطيع المشاهد قراءة بيانات الورشة دون تغييرها — استخدمه لخادم المتجر."],
         "mac.team_invited": ["en": "Invited {email}. The code is on its way by email.", "ar": "تمت دعوة {email}. الرمز في طريقه بالبريد."],
         "mac.team_invite_elsewhere": ["en": "{email} already has an invite from another shop on Khayt Cloud. Ask them to accept or decline it first; it lapses after 7 days.", "ar": "لدى {email} دعوة قائمة من ورشة أخرى على سحابة خيط. اطلب منهم قبولها أو رفضها أولًا؛ تنتهي بعد 7 أيام."],
         "mac.team_invited_no_mail": ["en": "Invited {email}, but Khayt Cloud could not send the email. Ask them to sign up with this address.", "ar": "تمت دعوة {email}، لكن سحابة خيط لم تتمكن من إرسال البريد. اطلب منهم التسجيل بهذا العنوان."],
         "mac.team_remove": ["en": "Remove", "ar": "إزالة"],
         "mac.team_remove_title": ["en": "Remove this member?", "ar": "إزالة هذا العضو؟"],
         "mac.team_remove_body": ["en": "{email} loses access now, and every device signed in with that account is signed out.", "ar": "يفقد {email} الوصول الآن، ويُسجَّل خروج كل جهاز دخل بذلك الحساب."],
-        "mac.team_not_allowed": ["en": "Only the shop’s owner or a manager can do that.", "ar": "لا يفعل ذلك إلا مالك المطبعة أو مدير."],
+        "mac.team_not_allowed": ["en": "Only the shop’s owner or a manager can do that.", "ar": "لا يفعل ذلك إلا مالك الورشة أو مدير."],
         "mac.team_sign_in": ["en": "Sign in to Khayt Cloud to see your team.", "ar": "سجّل الدخول إلى سحابة خيط لترى فريقك."],
         "mac.devices_title": ["en": "Signed-in devices", "ar": "الأجهزة المسجّل دخولها"],
-        "mac.devices_explain": ["en": "Every key that can reach this shop on Khayt Cloud, and when it was last used. Sign out any you don’t recognise.", "ar": "كل مفتاح يصل إلى هذه المطبعة في سحابة خيط، ومتى استُخدم آخر مرة. سجّل خروج أي مفتاح لا تعرفه."],
-        "mac.devices_shop_key": ["en": "The shop’s own key", "ar": "مفتاح المطبعة نفسه"],
+        "mac.devices_explain": ["en": "Every key that can reach this shop on Khayt Cloud, and when it was last used. Sign out any you don’t recognise.", "ar": "كل مفتاح يصل إلى هذه الورشة في سحابة خيط، ومتى استُخدم آخر مرة. سجّل خروج أي مفتاح لا تعرفه."],
+        "mac.devices_shop_key": ["en": "The shop’s own key", "ar": "مفتاح الورشة نفسه"],
         "mac.devices_owner": ["en": "Owner", "ar": "المالك"],
         "mac.devices_since": ["en": "since {day}", "ar": "منذ {day}"],
         "mac.devices_last_used": ["en": "last used {day}", "ar": "آخر استخدام {day}"],
@@ -2536,7 +2536,7 @@ final class Words {
         "mac.attn_nozzle_one": ["en": "A nozzle is past its life", "ar": "فوهة تجاوزت عمرها"],
         "mac.attn_unpriced": ["en": "{n} finished jobs were charged nothing", "ar": "{n} طلبات منجزة لم يُحتسب عليها شيء"],
         "mac.attn_unpriced_one": ["en": "{n} finished job was charged nothing", "ar": "طلب منجز واحد لم يُحتسب عليه شيء"],
-        "mac.charged_nothing": ["en": "Finished at a price of 0. A test, a gift or for the shop itself?", "ar": "أُنجز بسعر صفر. تجربة أو هدية أو للمحل نفسه؟"],
+        "mac.charged_nothing": ["en": "Finished at a price of 0. A test, a gift or for the shop itself?", "ar": "أُنجز بسعر صفر. تجربة أو هدية أو للورشة نفسها؟"],
         "mac.mark_all_not_business": ["en": "Mark all Not business", "ar": "اجعلها كلها «ليس عملًا تجاريًا»"],
         "mac.days_over": ["en": "{n} days over", "ar": "متأخر {n} يومًا"],
         "mac.days_over_one": ["en": "{n} day over", "ar": "متأخر يومًا واحدًا"],
@@ -2577,7 +2577,7 @@ final class Words {
         "mac.pane_who": ["en": "Who", "ar": "من"],
         "mac.pane_contact": ["en": "Contact", "ar": "التواصل"],
         "mac.pane_billing": ["en": "Billing", "ar": "الفوترة"],
-        "mac.pane_shop": ["en": "Shop", "ar": "المتجر"],
+        "mac.pane_shop": ["en": "Shop", "ar": "الورشة"],
         "mac.pane_tax": ["en": "Currency & tax", "ar": "العملة والضريبة"],
         "mac.pane_rates": ["en": "Rates", "ar": "الأسعار"],
         "mac.pane_sync": ["en": "Sync", "ar": "المزامنة"],
@@ -2739,7 +2739,7 @@ final class Words {
         "mac.setup_menu": ["en": "Set up your shop", "ar": "جهّز ورشتك"],
         "mac.setup_step": ["en": "Step {n} of {total}", "ar": "الخطوة {n} من {total}"],
         "mac.setup_not_now": ["en": "Not now", "ar": "ليس الآن"],
-        "mac.setup_try_sample": ["en": "Try the sample shop instead", "ar": "جرّب المتجر التجريبي بدلًا من ذلك"],
+        "mac.setup_try_sample": ["en": "Try the sample shop instead", "ar": "جرّب الورشة التجريبية بدلًا من ذلك"],
         "mac.setup_back": ["en": "Back", "ar": "رجوع"],
         "mac.setup_skip": ["en": "Skip", "ar": "تخطَّ"],
         "mac.setup_continue": ["en": "Continue", "ar": "متابعة"],
@@ -2751,7 +2751,7 @@ final class Words {
         "mac.setup_shop_why": ["en": "Three answers every price starts from. Leave any of them blank — nothing here is required, and nothing is saved until the last step.",
                                "ar": "ثلاث إجابات يبدأ منها كل سعر. اترك أيًّا منها فارغًا — لا شيء هنا إلزامي، ولا يُحفظ شيء قبل الخطوة الأخيرة."],
         "mac.setup_shop_why_new": ["en": "There is no book on this Mac yet, so you are looking at the sample shop. Answer what you like; the last step starts your own book with it.",
-                                   "ar": "لا يوجد دفتر على هذا الماك بعد، لذا فأنت ترى المتجر التجريبي. أجب عمّا تشاء، وستبدأ الخطوة الأخيرة دفترك الخاص بإجاباتك."],
+                                   "ar": "لا يوجد دفتر على هذا الماك بعد، لذا فأنت ترى الورشة التجريبية. أجب عمّا تشاء، وستبدأ الخطوة الأخيرة دفترك الخاص بإجاباتك."],
         "mac.setup_electricity": ["en": "Electricity", "ar": "الكهرباء"],
         "mac.setup_per_kwh": ["en": "{mark} per kWh", "ar": "{mark} لكل كيلوواط ساعة"],
         "mac.setup_electricity_hint": ["en": "From your bill. Saved as the shop’s electricity price: every job, quote and failed print is costed at it unless a calculator preset says otherwise.",
@@ -2837,7 +2837,7 @@ final class Words {
         "mac.put_a_spool_why": ["en": "Weight and price per kilo. Khayt does the rest.", "ar": "الوزن وسعر الكيلو. خيط يتكفّل بالباقي."],
         "mac.take_a_job": ["en": "Take your first job", "ar": "خذ أول طلب"],
         "mac.take_a_job_why": ["en": "Or price one in the Calculator without saving it.", "ar": "أو سعّر واحدًا في الحاسبة دون حفظه."],
-        "mac.open_the_sample": ["en": "Or open the sample shop — 42 jobs, 5 machines, real numbers.", "ar": "أو افتح المتجر التجريبي — 42 عملًا و5 آلات وأرقام حقيقية."],
+        "mac.open_the_sample": ["en": "Or open the sample shop — 42 jobs, 5 machines, real numbers.", "ar": "أو افتح الورشة التجريبية — 42 عملًا و5 آلات وأرقام حقيقية."],
         // ── THE DESIGN SYSTEM'S OWN WORDS ────────────────────────────────
         //
         // §4: every state is a GLYPH and a WORD as well as a hue. These are
@@ -2967,7 +2967,7 @@ final class Words {
         "mac.fail_scope_machine_material": ["en": "This machine and material, last 90 days", "ar": "هذه الآلة وهذه المادة، آخر 90 يومًا"],
         "mac.fail_scope_machine": ["en": "This machine, last 90 days", "ar": "هذه الآلة، آخر 90 يومًا"],
         "mac.fail_scope_material": ["en": "This material, last 90 days", "ar": "هذه المادة، آخر 90 يومًا"],
-        "mac.fail_scope_shop": ["en": "The whole shop, last 90 days", "ar": "المحل كله، آخر 90 يومًا"],
+        "mac.fail_scope_shop": ["en": "The whole shop, last 90 days", "ar": "الورشة كلها، آخر 90 يومًا"],
         "mac.fail_too_few": [
             "en": "{n} prints in the last 90 days — a suggestion needs {min}.",
             "ar": "{n} طباعة في آخر 90 يومًا — يحتاج الاقتراح إلى {min}.",
@@ -2980,8 +2980,8 @@ final class Words {
         "mac.at_most":       ["en": "at most",      "ar": "على الأكثر"],
         // §7: the sidebar's three groups — the shop's own division of its
         // work: what it sells, what makes it, what it is worth.
-        "mac.group_shop":    ["en": "Shop",         "ar": "المتجر"],
-        "mac.group_floor":   ["en": "Floor",        "ar": "الورشة"],
+        "mac.group_shop":    ["en": "Shop",         "ar": "الورشة"],
+        "mac.group_floor":   ["en": "Floor",        "ar": "الإنتاج"],
         "mac.group_money":   ["en": "Money",        "ar": "المال"],
         // The redesigned sidebar: the dashboard is "Today", the groups that
         // are rarely opened sit under "More", and the footer says "Saved".
@@ -3298,7 +3298,7 @@ final class Words {
                                       "ar": "كل طلب ينتظر آلة لديه واحدة بالفعل."],
         // Where the two numbers that used to be typed here now come from.
         "mac.lead_from_hours": ["en": "Hours a day and days a week come from Working Hours in Settings › Shop.",
-                                "ar": "ساعات اليوم وأيام الأسبوع مأخوذة من ساعات العمل في الإعدادات ← المتجر."],
+                                "ar": "ساعات اليوم وأيام الأسبوع مأخوذة من ساعات العمل في الإعدادات ← الورشة."],
         "mac.cam_find":      ["en": "Find it",           "ar": "ابحث عنها"],
         "mac.cam_no_frame":  ["en": "No picture yet",     "ar": "لا صورة بعد"],
         "mac.cam_unreachable": ["en": "Camera not answering", "ar": "الكاميرا لا تجيب"],
@@ -3493,7 +3493,7 @@ final class Words {
         "mac.unreadable_records": ["en": "{n} records could not be read",
                                    "ar": "تعذّرت قراءة {n} سجلات"],
         // Which book is open. Shown in the picker at the top of the window.
-        "mac.book_sample":   ["en": "Sample shop",     "ar": "متجر تجريبي"],
+        "mac.book_sample":   ["en": "Sample shop",     "ar": "ورشة تجريبية"],
         "mac.book_dev":      ["en": "This Mac \u{2014} development",
                               "ar": "هذا الماك \u{2014} تطوير"],
         "mac.book_khayt":    ["en": "This Mac \u{2014} Khayt", "ar": "هذا الماك \u{2014} خيط"],
@@ -3729,7 +3729,7 @@ final class Words {
             ["en": "Take a job and the money follows — what you earned, what it cost you, and what you are owed.",
              "ar": "سجّل أول طلب وتظهر الأرقام: ما كسبته، وما كلّفك، وما لك عند العملاء."],
         "mac.no_figures_hint": ["en": "They appear once the shop's book has loaded.",
-                                "ar": "تظهر بعد تحميل دفتر المحل."],
+                                "ar": "تظهر بعد تحميل دفتر الورشة."],
         "mac.search_jobs": ["en": "Job, customer or number", "ar": "طلب أو عميل أو رقم"],
         "mac.search_models": ["en": "Model, material or tag", "ar": "نموذج أو خامة أو وسم"],
         "mac.search_people": ["en": "Customer or job", "ar": "عميل أو طلب"],
@@ -3781,7 +3781,7 @@ final class Words {
         "mac.email_mailto_hint": ["en": "This opens a message in your mail app for you to send yourself. Khayt cannot send it for you, so campaigns and automatic updates stay off.",
                                   "ar": "يفتح هذا رسالة في تطبيق البريد لديك لترسلها بنفسك. لا يستطيع خيط إرسالها نيابةً عنك، لذا تبقى الحملات والتحديثات التلقائية معطّلة."],
         "mac.email_no_shop_address": ["en": "This shop has no email address in Settings, so there is nowhere to send a test.",
-                                      "ar": "لا يوجد بريد للمحل في الإعدادات، فلا مكان لإرسال رسالة تجريبية إليه."],
+                                      "ar": "لا يوجد بريد للورشة في الإعدادات، فلا مكان لإرسال رسالة تجريبية إليه."],
         "mac.email_test_subject": ["en": "Khayt — test email", "ar": "خيط — رسالة تجريبية"],
         "mac.email_test_body": ["en": "This is a test from Khayt. Email is working.",
                                 "ar": "هذه رسالة تجريبية من خيط. البريد يعمل."],
@@ -3923,7 +3923,7 @@ final class Words {
         // because three of them share one column.
         "mac.pnl_cap_monthly": ["en": "Monthly costs", "ar": "التكاليف الشهرية"],
         "mac.pnl_cap_depreciation": ["en": "Depreciation", "ar": "الإهلاك"],
-        "mac.pnl_unpriced": ["en": "{n} finished jobs were charged nothing. What they cost to make is in the margin and the net income. For a test, a gift or something for the shop itself, right-click the job and choose Not business to leave it out.", "ar": "{n} من الطلبات المنجزة لم يُحتسب عليها شيء، وتكلفتها داخلة في الهامش وصافي الدخل. إن كانت تجربة أو هدية أو شيئًا للمحل نفسه، انقر على الطلب بالزر الأيمن واختر «ليس عملًا تجاريًا» لاستبعاده."],
+        "mac.pnl_unpriced": ["en": "{n} finished jobs were charged nothing. What they cost to make is in the margin and the net income. For a test, a gift or something for the shop itself, right-click the job and choose Not business to leave it out.", "ar": "{n} من الطلبات المنجزة لم يُحتسب عليها شيء، وتكلفتها داخلة في الهامش وصافي الدخل. إن كانت تجربة أو هدية أو شيئًا للورشة نفسها، انقر على الطلب بالزر الأيمن واختر «ليس عملًا تجاريًا» لاستبعاده."],
         "mac.not_business": ["en": "Not business", "ar": "ليس عملًا تجاريًا"],
         "mac.quarter_in_progress": ["en": "This quarter is still running, so its overhead is charged for the days elapsed.",
                                     "ar": "هذا الربع لم ينتهِ، فتُحتسب تكاليفه الثابتة بحسب الأيام المنقضية."],
@@ -4765,8 +4765,8 @@ final class Words {
         "mac.ws_open_page":  ["en": "Open", "ar": "فتح"],
         "mac.ws_failed":     ["en": "Not published:", "ar": "لم يُنشر:"],
         "mac.ws_check_failed": ["en": "Could not check the web store:", "ar": "تعذّر التحقق من المتجر الإلكتروني:"],
-        "mac.ws_err_token":  ["en": "Khayt Cloud did not accept this shop's sign-in. Sign in again from the Book menu.", "ar": "لم تقبل سحابة خيط تسجيل دخول هذا المتجر. سجّل الدخول مجددًا من قائمة الدفتر."],
-        "mac.ws_err_readonly": ["en": "This sign-in can view the shop but not publish for it.", "ar": "يستطيع هذا الحساب عرض المتجر لكن لا يستطيع النشر له."],
+        "mac.ws_err_token":  ["en": "Khayt Cloud did not accept this shop's sign-in. Sign in again from the Book menu.", "ar": "لم تقبل سحابة خيط تسجيل دخول هذه الورشة. سجّل الدخول مجددًا من قائمة الدفتر."],
+        "mac.ws_err_readonly": ["en": "This sign-in can view the shop but not publish for it.", "ar": "يستطيع هذا الحساب عرض بيانات الورشة لكن لا يستطيع النشر له."],
         "mac.ws_err_too_large": ["en": "The catalogue is too large to publish. Try without photos.", "ar": "الكتالوج أكبر من أن يُنشر. جرّب دون صور."],
         "mac.ws_err_http":   ["en": "Khayt Cloud answered {code}.", "ar": "ردّت سحابة خيط بالرمز {code}."],
         // Customer records for the shop's own storefront (CustomerRecords.swift).
@@ -4852,7 +4852,7 @@ final class Words {
         "mac.qfe_no_price":   ["en": "The form cannot give a price: no quote sheet is published. Turn on “Let customers price their own model” in the instant quote settings above, with this Mac connected to Khayt Cloud.",
                                "ar": "لا يستطيع النموذج إعطاء سعر: لا يوجد جدول تسعير منشور. فعّل «دع العملاء يسعّرون نماذجهم» في إعدادات التسعير الفوري أعلاه، مع ربط هذا الماك بسحابة خيط."],
         "mac.qfe_no_files":   ["en": "Requests arrive WITHOUT the customer's file: Khayt Cloud is not keeping uploaded files for this shop.",
-                               "ar": "تصل الطلبات بلا ملف العميل: سحابة خيط لا تحتفظ بالملفات المرفوعة لهذا المتجر."],
+                               "ar": "تصل الطلبات بلا ملف العميل: سحابة خيط لا تحتفظ بالملفات المرفوعة لهذه الورشة."],
         "mac.qfe_files":      ["en": "Files kept", "ar": "الملفات المحفوظة"],
         "mac.qfe_files_count": ["en": "{n} files",
             "ar": "{n} ملفًا"],
@@ -4867,7 +4867,7 @@ final class Words {
             "ar": "واحد في كل سطر، بالشكل https://shop.example أو https://shop.example:8443 تمامًا، بلا مسار ولا شرطة في آخره ولا *. {n} على الأكثر. استخدم نطاق متجرك الخاص: العنوان المشترك لمنصة ما يتيح لمتاجر أخرى عرض نموذجك."],
         "mac.qfe_save":       ["en": "Save", "ar": "حفظ"],
         "mac.qfe_managers_only": ["en": "Only the shop's owner or a manager can change the quote form.",
-                                  "ar": "لا يغيّر نموذج التسعير إلا مالك المتجر أو مدير."],
+                                  "ar": "لا يغيّر نموذج التسعير إلا مالك الورشة أو مدير."],
         "mac.qfe_lang":       ["en": "Language", "ar": "اللغة"],
         "mac.qfe_theme":      ["en": "Look", "ar": "المظهر"],
         "mac.qfe_theme_light": ["en": "Light", "ar": "فاتح"],
@@ -4960,12 +4960,12 @@ final class Words {
         "mac.wa_hook_none_yet": ["en": "No report from Meta yet.", "ar": "لم يصل تقرير من Meta بعد."],
         "mac.wa_hook_remove": ["en": "Remove", "ar": "إزالة"],
         "mac.wa_hook_owner_only": ["en": "Only the shop's owner or a manager can set this up.",
-                                   "ar": "يمكن لمالك المحل أو المدير فقط إعداد هذا."],
+                                   "ar": "يمكن لمالك الورشة أو المدير فقط إعداد هذا."],
         "mac.cr_failed":     ["en": "Could not reach Khayt Cloud.", "ar": "تعذّر الوصول إلى سحابة خيط."],
         "mac.cr_err_unauthorised": ["en": "Khayt Cloud did not accept this shop's sign-in. Sign in to Khayt Cloud again.",
-                                    "ar": "لم تقبل سحابة خيط تسجيل دخول هذا المحل. سجّل الدخول إلى سحابة خيط مرة أخرى."],
+                                    "ar": "لم تقبل سحابة خيط تسجيل دخول هذه الورشة. سجّل الدخول إلى سحابة خيط مرة أخرى."],
         "mac.cr_err_read_only": ["en": "This sign-in can read the shop but cannot send its customers.",
-                                 "ar": "تسجيل الدخول هذا يقرأ المحل لكنه لا يستطيع إرسال عملائه."],
+                                 "ar": "تسجيل الدخول هذا يقرأ بيانات الورشة لكنه لا يستطيع إرسال عملائه."],
         "mac.cr_err_not_offered": ["en": "Khayt Cloud does not take customer records yet.",
                                    "ar": "لا تستقبل سحابة خيط سجلات العملاء بعد."],
         "mac.cr_err_too_large": ["en": "More customers than Khayt Cloud keeps (5000, or 4 MB).",
@@ -4997,7 +4997,7 @@ final class Words {
                                   "ar": "تعذّرت قراءة كلمة المرور أو المفتاح المحفوظ. اكتبه من جديد."],
         "mac.cloud_err_http": ["en": "Khayt Cloud answered with error {code}.", "ar": "ردّت سحابة خيط بالخطأ {code}."],
         "mac.wa_err_unauthorised": ["en": "Khayt Cloud did not accept this shop's sign-in. Sign in to Khayt Cloud again.",
-                                    "ar": "لم تقبل سحابة خيط تسجيل دخول هذا المحل. سجّل الدخول إلى سحابة خيط مرة أخرى."],
+                                    "ar": "لم تقبل سحابة خيط تسجيل دخول هذه الورشة. سجّل الدخول إلى سحابة خيط مرة أخرى."],
         "mac.wa_err_not_offered": ["en": "Khayt Cloud does not take WhatsApp reports yet.",
                                    "ar": "لا تستقبل سحابة خيط تقارير واتساب بعد."],
         "mac.wa_err_bad_secret": ["en": "That is not a Meta app secret (16 to 128 letters and digits).",
@@ -5038,7 +5038,7 @@ final class Words {
         "mac.ik_end_overlap_body": ["en": "Orders sent with the old key are refused from now on. Do this once your store is using the new key.", "ar": "تُرفض من الآن الطلبات المرسلة بالمفتاح القديم. افعل ذلك بعد أن يستخدم متجرك المفتاح الجديد."],
         "mac.ik_remove_title": ["en": "Remove the import key?", "ar": "إزالة مفتاح الاستيراد؟"],
         "mac.ik_remove_body": ["en": "Your import link will accept orders from anyone again, and no order will be trusted as paid.", "ar": "سيقبل رابط الاستيراد الطلبات من أي شخص مجددًا، ولن يُعتبر أي طلب مدفوعًا."],
-        "mac.ik_err_role":   ["en": "Only the shop's owner or a manager can manage the import key, and this sign-in is neither.", "ar": "لا يدير مفتاح الاستيراد إلا مالك المتجر أو مدير، وهذا الحساب ليس أيًا منهما."],
+        "mac.ik_err_role":   ["en": "Only the shop's owner or a manager can manage the import key, and this sign-in is neither.", "ar": "لا يدير مفتاح الاستيراد إلا مالك الورشة أو مدير، وهذا الحساب ليس أيًا منهما."],
         "mac.ik_err_not_offered": ["en": "Khayt Cloud does not offer an import key yet.", "ar": "لا توفر سحابة خيط مفتاح استيراد بعد."],
         "mac.ik_err_generic": ["en": "Could not reach Khayt Cloud about the import key.", "ar": "تعذّر الاتصال بسحابة خيط بشأن مفتاح الاستيراد."],
         // The calculator's own rates, which it could not show or change.
@@ -5085,7 +5085,7 @@ final class Words {
         "mac.nav_invoices": ["en": "Invoices & Payments", "ar": "الفواتير والمدفوعات"],
         "mac.nav_production": ["en": "Production", "ar": "الإنتاج"],
         "mac.nav_general": ["en": "General", "ar": "عام"],
-        "mac.nav_shop": ["en": "Shop", "ar": "المتجر"],
+        "mac.nav_shop": ["en": "Shop", "ar": "الورشة"],
         "mac.nav_pricing": ["en": "Pricing & Tax", "ar": "الأسعار والضريبة"],
         "mac.nav_team": ["en": "Team & Access", "ar": "الفريق والصلاحيات"],
         "mac.set_group_workshop": ["en": "Workshop", "ar": "الورشة"],
@@ -5693,7 +5693,7 @@ final class Words {
         "mac.no_products":   ["en": "No catalogue yet", "ar": "لا يوجد كتالوج بعد"],
         "mac.no_products_hint": ["en": "A product is something the shop has decided to sell, "
                               + "with a price it stands behind. Khayt is where one is made.",
-                                 "ar": "المنتج شيء قرر المحل بيعه بسعر يقف خلفه. يُنشأ في خيط."],
+                                 "ar": "المنتج شيء قررت الورشة بيعه بسعر يقف خلفه. يُنشأ في خيط."],
         // What the printer is doing. Khayt has words for the states and the
         // errors; these are the ones its own card does not need, because this
         // app tells a shop what it is NOT doing as well.
@@ -6029,7 +6029,7 @@ final class Words {
         "mac.cloud_sent_whole": ["en": "This shop cannot send changes one at a time, so the cloud's "
                                + "copy was merged in here first and the whole book sent. Khayt Cloud "
                                + "is now at revision {rev}.",
-                                 "ar": "لا يستطيع هذا المحل إرسال التغييرات واحدًا تلو الآخر، لذا "
+                                 "ar": "لا تستطيع هذه الورشة إرسال التغييرات واحدًا تلو الآخر، لذا "
                                + "دُمجت نسخة السحابة هنا أولًا ثم أُرسل الدفتر كاملًا. سحابة خيط "
                                + "الآن عند المراجعة {rev}."],
         // WHY it cannot, and what ends it. Without this the shop sees a
@@ -6041,9 +6041,9 @@ final class Words {
                                + "not synced yet, or is running a Khayt older than 3.6. Open Khayt "
                                + "on every machine that uses this shop, update it, and let it sync "
                                + "once; after that, changes go up one at a time again.",
-                                     "ar": "يحدث ذلك عندما يكون أحد الأجهزة المسجَّلة في هذا المحل "
+                                     "ar": "يحدث ذلك عندما يكون أحد الأجهزة المسجَّلة في هذه الورشة "
                                + "لم يزامن بعد، أو يعمل بإصدار من خيط أقدم من 3.6. افتح خيط على كل "
-                               + "جهاز يستخدم هذا المحل، وحدّثه، ودعه يزامن مرة واحدة؛ بعدها تُرسل "
+                               + "جهاز يستخدم هذه الورشة، وحدّثه، ودعه يزامن مرة واحدة؛ بعدها تُرسل "
                                + "التغييرات واحدًا تلو الآخر من جديد."],
         "mac.cloud_nothing_to_send": ["en": "Nothing left to send — the cloud already has it.",
                                       "ar": "لا شيء متبقٍّ للإرسال — السحابة تحتفظ به بالفعل."],
@@ -6072,7 +6072,7 @@ final class Words {
         "mac.revert":        ["en": "Revert",       "ar": "تراجع"],
         "mac.settings_saved": ["en": "Saved.",      "ar": "حُفظ."],
         "mac.settings_sample": ["en": "The sample shop's settings are for looking at.",
-                                "ar": "إعدادات المحل التجريبي للعرض فقط."],
+                                "ar": "إعدادات الورشة التجريبية للعرض فقط."],
         "mac.preferences":   ["en": "Preferences",  "ar": "التفضيلات"],
         "mac.tax_none":      ["en": "No tax is charged.", "ar": "لا تُحتسب ضريبة."],
         // Writing a product down. The catalogue could be read on this Mac and
@@ -6238,7 +6238,7 @@ final class Words {
         "mac.shelf_finishing":   ["en": "Finishing",   "ar": "تشطيب"],
         "mac.shelf_electronics": ["en": "Electronics", "ar": "إلكترونيات"],
         "mac.find_cant_add_sample": ["en": "This is the sample shop: printers it finds can be seen, not added.",
-                                     "ar": "هذا هو المحل التجريبي: تظهر الطابعات التي يجدها لكن لا يمكن إضافتها."],
+                                     "ar": "هذه هي الورشة التجريبية: تظهر الطابعات التي يجدها لكن لا يمكن إضافتها."],
         "mac.find_cant_add_locked": ["en": "Another app has this book open, so a printer it finds cannot be added here.",
                                      "ar": "تطبيق آخر يفتح هذا الدفتر، فلا يمكن إضافة طابعة يجدها من هنا."],
         "mac.find_looking":   ["en": "Looking on this network…", "ar": "يبحث في هذه الشبكة…"],
@@ -6832,7 +6832,7 @@ final class Words {
                                     + "updates from SMSA, Aramex and Saudi Post. It also answers the REST API (orders, "
                                     + "customers, stock, the waiting list and waste) and printer webhooks, behind the "
                                     + "PIN or an API token.",
-                              "ar": "يقدّم هذا الماك قائمة الانتظار المباشرة للهواتف على شبكة Wi‑Fi الخاصة بالمحل، "
+                              "ar": "يقدّم هذا الماك قائمة الانتظار المباشرة للهواتف على شبكة Wi‑Fi الخاصة بالورشة، "
                                     + "ونموذج طلبات العملاء واعتماد عروض الأسعار وصفحة تتبّع الطلب "
                                     + "وتقويم المواعيد، ونفس واجهة الحالة التي يقدّمها تطبيق ويندوز ولينكس، "
                                     + "ويستقبل الطلبات من سلة وزد وتحديثات الشحنات من سمسا وأرامكس والبريد السعودي. "
@@ -7032,7 +7032,7 @@ final class Words {
                                           + "this Mac, so off the shop's own network it needs a tunnel.",
                                       "ar": "الصق السر من لوحة تحكم المتجر، وأعطه العنوان "
                                           + "{url}salla أو {url}zid. يجب أن يصل المتجر إلى هذا الماك، "
-                                          + "فمن خارج شبكة المحل يلزمه نفق."],
+                                          + "فمن خارج شبكة الورشة يلزمه نفق."],
         "mac.lan_open":      ["en": "Open on a phone on the same Wi‑Fi:",
                               "ar": "افتحه على هاتف متصل بنفس شبكة Wi‑Fi:"],
         "mac.lan_pin_short": ["en": "Use at least {n} characters. The PIN is the only lock on the shop\u{2019}s book over the network.", "ar": "استخدم {n} أحرف على الأقل. الرمز هو القفل الوحيد على دفتر الورشة عبر الشبكة."],

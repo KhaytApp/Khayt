@@ -56,7 +56,7 @@ enum ReviewWords {
 
         // ── Why an action is off ──────────────────────────────────────────
         "mac.sample_read_only": ["en": "This is the sample shop, for looking around. Open your own book to add to it.",
-                                 "ar": "هذا متجر تجريبي للاطلاع فقط. افتح دفترك لتضيف إليه."],
+                                 "ar": "هذه ورشة تجريبية للاطلاع فقط. افتح دفترك لتضيف إليه."],
 
         // ── The strip, in title case ──────────────────────────────────────
         // Khayt's own `mach.add` is "+ Add Printer", plus sign and all; the
