@@ -3393,6 +3393,7 @@
       "name": "plan_keep_owed_back",
       "about": "Figma A4: a plan of 650 + 500, both recorded (paid 1150), the price cut to 1000 elsewhere: held by the plan; Keep collects instalment 2 short at 350, paid 1000, 150 owed back; both rows still paid",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -3533,6 +3534,7 @@
       "name": "plan_keep_then_refund",
       "about": "the same (rows from before `taken`), Refund first: refused (plan_recorded, nothing changed); then Keep: kept as above; the 150 is then refunded from the owed-back card like any",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -3755,6 +3757,7 @@
       "name": "plan_keep_across_two_rows",
       "about": "three recorded rows 500 + 400 + 300 (paid 1200), the price cut to 600: the newest row gives all it holds (taken 0, still paid) and the one before gives 300 of its 400 (taken 100); the oldest is untouched",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -3911,6 +3914,7 @@
       "name": "plan_keep_newest_by_date",
       "about": "the rows out of order in the list (the later-paid row first): the row paid LAST is collected short, not the last in the list",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -4046,6 +4050,7 @@
       "name": "plan_keep_with_base",
       "about": "a plan made after 300 was paid (base 300) with two recorded rows of 450 (paid 1200), cut to 1000: the newest row gives 200 (taken 250); the base is never touched",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -4286,6 +4291,7 @@
       "name": "plan_keep_kwd",
       "about": "KWD (3 places): rows 60.5 + 60 (paid 120.5) on a bill of 100.125: the newest row is collected short to the fils (taken 39.625), 20.375 owed back",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "KWD",
         "shopName": "S"
@@ -4421,6 +4427,7 @@
       "name": "plan_keep_jpy_whole_yen",
       "about": "JPY on top (bill 11005.5), rows 6000 + 6000 (paid 12000): the excess is whole yen (995) and so is the row's cut: taken 5005, paid 11005",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "JPY",
         "shopName": "S",
@@ -4568,6 +4575,7 @@
       "about": "a KWD job in a SAR shop (fxRate 12.25): the job's own places (3) govern the cut: rows 60.5 + 60 on 100.125, taken 39.625",
       "heldAbove": true,
       "foreign": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -4705,6 +4713,7 @@
       "name": "plan_keep_skips_legacy_tick",
       "about": "the newest paid row is a legacy tick (paid, never recorded): it is not part of the floor, so it is never collected short; the recorded row before it gives the 100 (taken 1000)",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -4839,6 +4848,7 @@
       "name": "plan_keep_money_outside_plan",
       "about": "rows 600 + 500 recorded (floor 1100) and 50 more paid outside the plan (paid 1150), cut to 1000: only what takes the floor to 1000 comes off the newest row (taken 400), not the whole 150",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -4974,6 +4984,7 @@
       "name": "plan_keep_cents",
       "about": "halalas: rows 650 + 500.3 (paid 1150.3), cut to 1000.2: the newest row holds 350.2, stamped at the job's places (500.3 − 150.1 is 350.20000000000005 in floating point)",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -5109,6 +5120,7 @@
       "name": "plan_keep_credit_note",
       "about": "a credit note at the plan's floor: price 1500, rows 500 + 500 recorded and a third unpaid (paid 1000); a credit note of 700 takes the bill to 800: the plan holds paid (planHeld, #3213 review 1); Keep collects instalment 2 short (taken 300), paid 800, 200 owed back",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -5259,6 +5271,7 @@
       "name": "plan_keep_twin",
       "about": "two devices answer Keep on the same plan's question the same day: the same rows cut, the same key: identical",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -5731,6 +5744,7 @@
       "name": "plan_keep_rows_finer_than_places",
       "about": "SAR rows held to the third place (10.004 + 4.931 + 16.155, paid 31.09) on a bill of 30: the plan's raw sum is brought down to 30, so the newest row gives 1.09 (15.065), stamped at the job's places (15.07); that leaves the floor at 30.01, so it is read again and one more halala comes off (taken 15.06, floor 30) and the keep goes through (each row rounded on its own first refused not_kept)",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -5882,6 +5896,7 @@
       "name": "plan_keep_fourth_place",
       "about": "rows to the fourth place (1.3712 + 4.018 + 16.1555, paid 21.54) on a bill of 20: the plan's raw sum (21.5447) is brought down to 20, so the newest row gives 1.5447 and is stamped at the job's places (14.61, never 14.6108); the floor reads 20 and the keep goes through",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -6033,6 +6048,7 @@
       "name": "plan_keep_jpy_fractional_row",
       "about": "JPY rows 187 + 12.5 (paid 199.5) on a bill of 124: 76 is kept (paid 123.5); the newest row gives all its 12.5 and what is left to cut (63.5) is carried as it is, not rounded up to 64, so the older row ends at 123 (its 123.5 stamped at whole yen is 124, a floor above paid 123.5, so one more yen comes off), never 122",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "JPY",
         "shopName": "S"
@@ -6173,6 +6189,7 @@
       "name": "plan_keep_jpy_carry_unrounded",
       "about": "JPY rows 187.3 + 12.5 (paid 199.8) on a bill of 124: 76 is kept (paid 123.8); after the newest row's 12.5, 63.5 is left to cut, carried as it is: the older row ends at 124 (123.8 at whole yen, the floor 124 within half a yen of paid); rounding the 63.5 up to 64 first would cut a yen too many (123)",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "JPY",
         "shopName": "S"
@@ -6313,6 +6330,7 @@
       "name": "plan_keep_jpy_to_nothing",
       "about": "JPY, base 0, rows 12.5 + 121 + 64 (paid 197.5) on a bill of 0: every row gives all it holds; the half yen left once every row is spent is the floor's to round (floor 0), not a refusal: kept, paid 0",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "JPY",
         "shopName": "S"
@@ -6474,6 +6492,7 @@
       "name": "plan_keep_same_day_two_ways",
       "about": "two rows paid the same day, one stamped with a time (2026-11-05T09:00…) and listed first, one with the day alone: the same day, so the later row in the list is the newest and is collected short",
       "heldAbove": true,
+      "likeNoPlan": true,
       "settings": {
         "currency": "SAR",
         "shopName": "S"
@@ -8555,6 +8574,359 @@
           "ar": -150,
           "customerCredit": -150,
           "journalCash": 1300,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "no_log_paid_at",
+      "about": "a job paid before the payment log existed (no paymentLog, paidAt 2026-10-05): the lowering first writes the 1150 held as one combined entry on paidAt, then the -150 on the day",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash"
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "no_log_no_paid_at",
+      "about": "the same with no paidAt either: the combined entry falls back to the job's date (2026-10-01), marked noDate",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paymentMethod": "cash"
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "free_job_keeps_its_status",
+      "about": "the price cut to 0 elsewhere (a free job), 1150 paid: all 1150 kept owed back, paid 0; a costless job keeps the payment status it was given (partial), never worked out again",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 0,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "paymentStatus": "partial"
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 1150
+          },
+          "paid": 0,
+          "kept": [
+            {
+              "key": "synced:0.00:1150.00",
+              "amount": 1150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 1150,
+          "ask": {
+            "key": "synced:0.00:1150.00",
+            "amount": 1150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -1150,
+              "why": "price_cut",
+              "key": "synced:0.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -1150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        }
+      ]
+    },
+    {
+      "name": "refund_by_card",
+      "about": "answered Refund with a method given (ctx.method card): the refund is written by card, not by the job's own method (cash)",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        },
+        {
+          "step": "answer",
+          "answer": "refund",
+          "method": "card"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
+          "cashFlowTotal": 1150
+        },
+        {
+          "step": "answer",
+          "said": {
+            "ok": true,
+            "refunded": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 150,
+          "owedBack": 0,
+          "ask": null,
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": 0,
+          "journalCash": 1000,
+          "cashFlowTotal": 1000
+        }
+      ]
+    },
+    {
+      "name": "overpaid_as_a_list",
+      "about": "order.overpaid stored as a list (nothing writes one; a hand edit): copied as JavaScript copies it, by its indices, then the receipt added; 150 owed back",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "date": "2026-10-01",
+          "price": 1000,
+          "paidAmount": 1150,
+          "paidGross": true,
+          "paidAt": "2026-10-05",
+          "paymentMethod": "cash",
+          "paymentLog": [
+            {
+              "at": "2026-10-05",
+              "amount": 1150,
+              "method": "cash"
+            }
+          ],
+          "overpaid": [
+            "hand edit"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "settle"
+        }
+      ],
+      "after": [
+        {
+          "step": "settle",
+          "said": {
+            "kept": 150
+          },
+          "paid": 1000,
+          "kept": [
+            {
+              "key": "synced:1000.00:1150.00",
+              "amount": 150
+            }
+          ],
+          "refunded": 0,
+          "owedBack": 150,
+          "ask": {
+            "key": "synced:1000.00:1150.00",
+            "amount": 150,
+            "at": "2026-12-09"
+          },
+          "loweringRows": [
+            {
+              "at": "2026-12-09",
+              "amount": -150,
+              "why": "price_cut",
+              "key": "synced:1000.00:1150.00"
+            }
+          ],
+          "ar": 0,
+          "customerCredit": -150,
+          "journalCash": 1150,
           "cashFlowTotal": 1150
         }
       ]

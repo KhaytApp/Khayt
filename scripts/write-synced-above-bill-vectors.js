@@ -100,14 +100,15 @@ function run(c) {
   const settings = c.settings || SAR;
   const book = clone(c.book);
   const original = clone(c.book);
-  const ctx = () => ({ settings, clients: [], orders: book, now: NOW, today: '2026-12-09' });
+  // A step's `method` is how a refund is made (ctx.method); without it the job's own payment method.
+  const ctx = (st) => Object.assign({ settings, clients: [], orders: book, now: NOW, today: '2026-12-09' }, st && st.method ? { method: st.method } : {});
   const after = [];
   for (const st of c.steps) {
     const a = book.find((o) => o.id === 'A');
     const was = JSON.stringify(book);
     let said = null;
     if (st.step === 'settle') said = { kept: r3(Pay.settleAboveBill(a, ctx())) };
-    else if (st.step === 'answer') said = Pay.answerAboveBill(a, st.answer, ctx());
+    else if (st.step === 'answer') said = Pay.answerAboveBill(a, st.answer, ctx(st));
     // A credit note issued here (lib/invoice-reversal.js creditNote) for `amount`.
     else if (st.step === 'credit') { const r = R.creditNote(a, { amount: st.amount, reason: 'returned', now: '2026-12-09T10:00:00.000Z', id: st.id, settings, orders: book, clients: [] }); said = { ok: !!(r && r.ok) }; }
     else if (st.step === 'refund') said = Pay.recordRefund(a, { amount: st.amount, at: '2026-12-09', method: 'cash' }, book, ctx());
@@ -127,6 +128,9 @@ function run(c) {
     if (said && said.refused === 'changed' && JSON.stringify(book) !== was) throw new Error(`${c.name}: refused changed, yet the book was written`);
     after.push(Object.assign({ step: st.step, said }, read(book, settings)));
   }
+  // `check`: what the story is about but `after` does not carry (the generator's own assert; the Mac
+  // test compares the whole job to lib's at every step, so it holds these too).
+  if (c.check) { const why = c.check(book.find((o) => o.id === 'A')); if (why) throw new Error(`${c.name}: ${why}`); }
   return after;
 }
 
@@ -444,7 +448,7 @@ const CASES = [
     expect: { paid: 1150, receipts: 1, refunded: 150, owedBack: 0, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-09', repeated: true } } },
   // ASKED AGAIN UNDER THE KEY A MERGE WRITES NOW, AT WHAT IS ABOVE NOW (#3285 review LOW): the stale question
   // is 50 under an older conflict's key, which its receipt holds. Refund refunds its 50 and asks 150 under
-  // synced:1000.00:1150.00; under the old key Keep could keep nothing (the key held) and was refused for ever.
+  // synced:1000.00:1150.00; the key is the one settle computes, so a later merge and the question name the same conflict.
   { name: 'stale_question_other_key_refund_then_keep', heldAbove: true, about: 'an older conflict (paid 1150 on 1100) kept 50 and is still asked about; the job is 1000 paid 1150: Refund refunds 50 and asks 150 under the key a merge writes now, and Keep keeps that 150',
     book: [Object.assign(job(), { overpaid: { receipts: [{ key: 'synced:1100.00:1150.00', at: '2026-12-01', amount: 50, method: 'cash' }], refunds: [] },
       aboveBillAsk: { key: 'synced:1100.00:1150.00', amount: 50, at: '2026-12-01' } })], steps: [{ step: 'answer', answer: 'refund' }, { step: 'answer', answer: 'keep' }],
@@ -453,6 +457,27 @@ const CASES = [
   { name: 'repeated_question_settle_leaves_it', heldAbove: true, about: 'a repeated question already standing at 150 (asked 2026-12-01): settle leaves it whole, never re-asks it as of today',
     book: [Object.assign(staleAsk(), { aboveBillAsk: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01', repeated: true } })], steps: [{ step: 'settle' }],
     expect: { paid: 1150, receipts: 1, owedBack: 150, ask: { key: 'synced:1000.00:1150.00', amount: 150, at: '2026-12-01', repeated: true } } },
+  // Coverage (#3279 review, follow-up 2): branches no story above reached.
+  { name: 'no_log_paid_at', about: 'a job paid before the payment log existed (no paymentLog, paidAt 2026-10-05): the lowering first writes the 1150 held as one combined entry on paidAt, then the -150 on the day',
+    book: [job({ paymentLog: undefined })], steps: [{ step: 'settle' }],
+    check: (a) => (a.paymentLog.length === 2 && a.paymentLog[0].combined === true && a.paymentLog[0].at === '2026-10-05' && a.paymentLog[0].amount === 1150 && !a.paymentLog[0].noDate ? null : 'the combined entry ' + JSON.stringify(a.paymentLog[0])),
+    expect: { paid: 1000, owedBack: 150, lowerings: 1 } },
+  { name: 'no_log_no_paid_at', about: 'the same with no paidAt either: the combined entry falls back to the job\'s date (2026-10-01), marked noDate',
+    book: [job({ paymentLog: undefined, paidAt: undefined })], steps: [{ step: 'settle' }],
+    check: (a) => (a.paymentLog.length === 2 && a.paymentLog[0].at === '2026-10-01' && a.paymentLog[0].noDate === true ? null : 'the combined entry ' + JSON.stringify(a.paymentLog[0])),
+    expect: { paid: 1000, owedBack: 150, lowerings: 1 } },
+  { name: 'free_job_keeps_its_status', about: 'the price cut to 0 elsewhere (a free job), 1150 paid: all 1150 kept owed back, paid 0; a costless job keeps the payment status it was given (partial), never worked out again',
+    book: [job({ price: 0, paymentStatus: 'partial' })], steps: [{ step: 'settle' }],
+    check: (a) => (a.paymentStatus === 'partial' ? null : 'paymentStatus is ' + a.paymentStatus),
+    expect: { paid: 0, owedBack: 1150 } },
+  { name: 'refund_by_card', about: 'answered Refund with a method given (ctx.method card): the refund is written by card, not by the job\'s own method (cash)',
+    book: [job()], steps: [{ step: 'settle' }, { step: 'answer', answer: 'refund', method: 'card' }],
+    check: (a) => (a.overpaid.refunds.length === 1 && a.overpaid.refunds[0].method === 'card' ? null : 'refunds ' + JSON.stringify(a.overpaid.refunds)),
+    expect: { owedBack: 0, refunded: 150, askAmount: null } },
+  { name: 'overpaid_as_a_list', about: 'order.overpaid stored as a list (nothing writes one; a hand edit): copied as JavaScript copies it, by its indices, then the receipt added; 150 owed back',
+    book: [job({ overpaid: ['hand edit'] })], steps: [{ step: 'settle' }],
+    check: (a) => (!Array.isArray(a.overpaid) && a.overpaid['0'] === 'hand edit' && a.overpaid.receipts.length === 1 ? null : 'overpaid ' + JSON.stringify(a.overpaid)),
+    expect: { paid: 1000, owedBack: 150, receipts: 1 } },
 ];
 
 function build() {
@@ -495,7 +520,7 @@ function build() {
         if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) throw new Error(`${c.name}: ${k} is ${JSON.stringify(a[k])}, the same job with no plan ${JSON.stringify(b[k])}`);
       }
     }
-    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), ...(c.notShops ? { notShops: true } : {}), ...(c.foreign ? { foreign: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
+    return { name: c.name, about: c.about, ...(c.untouched ? { untouched: true } : {}), ...(c.heldAbove ? { heldAbove: true } : {}), ...(c.notShops ? { notShops: true } : {}), ...(c.foreign ? { foreign: true } : {}), ...(c.likeNoPlan ? { likeNoPlan: true } : {}), settings: c.settings || SAR, book: c.book, steps: c.steps, after };
   });
   return {
     about: 'A PRICE CUT FROM ANOTHER DEVICE left paid above the bill (#120). Written by scripts/write-synced-above-bill-vectors.js from lib/order-payment.js '
