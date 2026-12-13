@@ -4399,7 +4399,7 @@
   "set.loyalty": "Treueprogramm",
   "set.loyalty_enabled": "Treueprogramm-Stufen aktivieren",
   "set.loyalty_add_tier": "+ Stufe hinzufügen",
-  "set.loyalty_min_orders": "Mindestbestellungen",
+  "set.loyalty_min_orders": "Mindestaufträge",
   "set.loyalty_min_spend": "Mindestausgaben",
   "set.loyalty_benefit": "Rabatt %",
   "cl.new_tier": "{name} hat die Stufe {tier} erreicht!",
