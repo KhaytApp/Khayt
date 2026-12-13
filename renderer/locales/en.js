@@ -6401,6 +6401,8 @@
   "js.refused_name_only": "Can’t save: this job is finished, so only a part’s name can change.",
   "js.refused_delivered_part": "Can’t save: a part the customer already has can’t be changed or removed.",
   "js.refused_no_parts": "Can’t save: a job needs at least one part.",
+  "js.need_part": "Add a part to take the job or save it as a quote.",
+  "js.need_part_typed": "Press Add part to put “{name}” on the job first.",
   "js.refused_other": "Can’t save this change.",
   "jp.quote_money_note": "Nothing is owed on a quote, so Paid and Owing read “—” until it is approved.",
   "jp.portal_not_updated": "The customer's page wasn't updated: the cloud refused it. Open the customer portal for this job and publish it again.",

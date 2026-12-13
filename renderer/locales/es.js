@@ -6400,6 +6400,8 @@
   "js.refused_name_only": "No se puede guardar: el trabajo está terminado, solo puede cambiar el nombre de una pieza.",
   "js.refused_delivered_part": "No se puede guardar: una pieza que el cliente ya tiene no se puede cambiar ni quitar.",
   "js.refused_no_parts": "No se puede guardar: un trabajo necesita al menos una pieza.",
+  "js.need_part": "Añade una pieza para aceptar el trabajo o guardarlo como presupuesto.",
+  "js.need_part_typed": "Pulsa Añadir pieza para poner «{name}» en el trabajo primero.",
   "js.refused_other": "No se puede guardar este cambio.",
   "jp.quote_money_note": "En una cotización no se debe nada, así que Pagado y Pendiente muestran «—» hasta que se apruebe.",
   "jp.portal_not_updated": "La página del cliente no se actualizó: la nube la rechazó. Abre el portal del cliente de este trabajo y vuelve a publicarla.",

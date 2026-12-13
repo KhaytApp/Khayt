@@ -6400,6 +6400,8 @@
   "js.refused_name_only": "Kaydedilemiyor: iş bitti, yalnızca parçanın adı değişebilir.",
   "js.refused_delivered_part": "Kaydedilemiyor: müşterinin elindeki bir parça değiştirilemez veya kaldırılamaz.",
   "js.refused_no_parts": "Kaydedilemiyor: bir işte en az bir parça olmalı.",
+  "js.need_part": "İşi almak ya da teklif olarak kaydetmek için bir parça ekleyin.",
+  "js.need_part_typed": "Önce “{name}” parçasını işe eklemek için Parça ekle’ye basın.",
   "js.refused_other": "Bu değişiklik kaydedilemiyor.",
   "jp.quote_money_note": "Teklifte borç olmaz; bu yüzden onaylanana kadar Ödenen ve Kalan “—” gösterir.",
   "jp.portal_not_updated": "Müşterinin sayfası güncellenmedi: bulut reddetti. Bu işin müşteri portalını açıp yeniden yayınlayın.",
