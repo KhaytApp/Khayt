@@ -212,6 +212,8 @@
  "mac.calc_rates": "利润率与费用",
  "mac.calc_rates_default": "Khayt 默认值",
  "mac.calc_rates_edited": "已编辑",
+ "mac.calc_per_hour": "每小时 {mark}",
+ "mac.calc_per_print_hour": "每打印小时 {mark}",
  "mac.calc_rates_reset": "重置",
  "mac.calc_split_note": "已输入的 {g} g 已在两种颜色之间拆分，而不是叠加。请分别设置每种颜色的克数。",
  "mac.calc_time": "打印时间",

@@ -5046,6 +5046,8 @@ final class Words {
         "mac.calc_cost_rates":    ["en": "Cost rates", "ar": "أسعار التكلفة"],
         "mac.calc_rates_default": ["en": "Khayt's defaults", "ar": "الإعدادات الافتراضية"],
         "mac.calc_rates_edited":  ["en": "edited", "ar": "مُعدَّل"],
+        "mac.calc_per_hour":       ["en": "{mark} per hour", "ar": "{mark} لكل ساعة"],
+        "mac.calc_per_print_hour": ["en": "{mark} per print hour", "ar": "{mark} لكل ساعة طباعة"],
         "mac.calc_rates_reset":   ["en": "Reset", "ar": "إعادة"],
         // One step along the way work goes, without naming the stage.
         "mac.move_along":    ["en": "Move Along",   "ar": "تقديم"],

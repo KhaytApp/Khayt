@@ -212,6 +212,8 @@
  "mac.calc_rates": "Kâr marjı ve ücretler",
  "mac.calc_rates_default": "Khayt varsayılanları",
  "mac.calc_rates_edited": "düzenlendi",
+ "mac.calc_per_hour": "saat başına {mark}",
+ "mac.calc_per_print_hour": "baskı saati başına {mark}",
  "mac.calc_rates_reset": "Sıfırla",
  "mac.calc_split_note": "Önceden girilen {g} g iki renk arasında bölündü, üzerine eklenmedi. Her rengin kendi gramını ayarlayın.",
  "mac.calc_time": "Baskı süresi",
