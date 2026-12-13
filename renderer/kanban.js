@@ -140,6 +140,19 @@ function setupKanbanDrag() {
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', _kanbanDraggingId);
       });
+      // CLICKING A CARD OPENS ITS JOB (UI review Dec 13), as a row in the list view does (queue-list.js):
+      // never a click on a control inside it (Start, Pay, the timeline...), nor the click a drag ends on.
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button, a, input, select, textarea, label, summary')) return;
+        if (card.classList.contains('dragging') || _kanbanDraggingId) return;
+        if (typeof openJobPage === 'function') openJobPage(card.dataset.orderId);
+      });
+      // And from the keyboard: the card takes focus (tabindex), Enter or Space opens it.
+      card.addEventListener('keydown', (e) => {
+        if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        if (typeof openJobPage === 'function') openJobPage(card.dataset.orderId);
+      });
       card.addEventListener('dragend', () => {
         card.classList.remove('dragging');
         document.querySelectorAll('.kanban-col-drop').forEach((el) => el.classList.remove('kanban-col-drop'));
@@ -354,7 +367,7 @@ function renderStudioKanbanCard(b) {
       <div class="order-meta-row">${biz ? paymentBadge(log) : ''}${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${timerBadge}${etaBadge}</div>`;
 
   return `
-    <div class="kanban-card khayt-kcard${_pl === 'urgent' ? ' kanban-priority-urgent' : _pl === 'high' ? ' kanban-priority-high' : ''}${pausedClass}${cardClientAccent ? ' has-client-accent' : ''}" draggable="true" data-order-id="${log.id}" style="${cardClientAccent}">
+    <div class="kanban-card khayt-kcard${_pl === 'urgent' ? ' kanban-priority-urgent' : _pl === 'high' ? ' kanban-priority-high' : ''}${pausedClass}${cardClientAccent ? ' has-client-accent' : ''} is-openable" draggable="true" tabindex="0" data-order-id="${log.id}" style="${cardClientAccent}">
       ${topChip || ''}
       ${headBlock}
       ${!useStudio && partColourHtml ? `<div style="margin-top:2px;">${partColourHtml}</div>` : ''}

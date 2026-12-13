@@ -1,0 +1,179 @@
+{
+  "about": "lib/invoice-reversal.js creditNote(order { price, creditNotes: earlier amounts }, { amount?, full? }): ok + the note's amount, or the refusal exactly ({ ok: false, error: \"no_amount\", room } or { ok: false, error: \"nothing_to_credit\" }). An amount is required: below 0.01 to the cent issues nothing; `full: true` credits what is left; a typed amount is held to it. A missing `amount` key means the caller left it out. Written by scripts/write-credit-note-amount-vectors.js.",
+  "vectors": [
+    {
+      "name": "empty text: nothing issued (it used to credit the whole invoice)",
+      "price": 200,
+      "earlier": [],
+      "amount": "",
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 200
+      }
+    },
+    {
+      "name": "zero: nothing issued",
+      "price": 200,
+      "earlier": [],
+      "amount": 0,
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 200
+      }
+    },
+    {
+      "name": "left out: nothing issued",
+      "price": 200,
+      "earlier": [],
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 200
+      }
+    },
+    {
+      "name": "negative: nothing issued (it used to issue a cent)",
+      "price": 200,
+      "earlier": [],
+      "amount": -5,
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 200
+      }
+    },
+    {
+      "name": "under half a cent: nothing issued",
+      "price": 200,
+      "earlier": [],
+      "amount": 0.004,
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 200
+      }
+    },
+    {
+      "name": "not a number: nothing issued",
+      "price": 200,
+      "earlier": [],
+      "amount": "abc",
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 200
+      }
+    },
+    {
+      "name": "half a cent rounds to a cent",
+      "price": 200,
+      "earlier": [],
+      "amount": 0.005,
+      "expect": {
+        "ok": true,
+        "amount": 0.01
+      }
+    },
+    {
+      "name": "a typed amount, as typed",
+      "price": 200,
+      "earlier": [],
+      "amount": 60,
+      "expect": {
+        "ok": true,
+        "amount": 60
+      }
+    },
+    {
+      "name": "a typed amount to the cent",
+      "price": 200,
+      "earlier": [],
+      "amount": 60.456,
+      "expect": {
+        "ok": true,
+        "amount": 60.46
+      }
+    },
+    {
+      "name": "text that is a number",
+      "price": 200,
+      "earlier": [],
+      "amount": "25.5",
+      "expect": {
+        "ok": true,
+        "amount": 25.5
+      }
+    },
+    {
+      "name": "above what is left: held to it",
+      "price": 200,
+      "earlier": [
+        150
+      ],
+      "amount": 500,
+      "expect": {
+        "ok": true,
+        "amount": 50
+      }
+    },
+    {
+      "name": "Credit in full, by name: what is left",
+      "price": 200,
+      "earlier": [],
+      "full": true,
+      "expect": {
+        "ok": true,
+        "amount": 200
+      }
+    },
+    {
+      "name": "Credit in full after an earlier note: the rest",
+      "price": 200,
+      "earlier": [
+        150
+      ],
+      "full": true,
+      "expect": {
+        "ok": true,
+        "amount": 50
+      }
+    },
+    {
+      "name": "Credit in full wins over a stray amount",
+      "price": 200,
+      "earlier": [],
+      "amount": 0,
+      "full": true,
+      "expect": {
+        "ok": true,
+        "amount": 200
+      }
+    },
+    {
+      "name": "`full` must be true itself, not truthy",
+      "price": 200,
+      "earlier": [],
+      "amount": "",
+      "full": "yes",
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 200
+      }
+    },
+    {
+      "name": "nothing left: refused before the amount is read",
+      "price": 200,
+      "earlier": [
+        200
+      ],
+      "amount": 10,
+      "expect": {
+        "ok": false,
+        "error": "nothing_to_credit"
+      }
+    }
+  ]
+}

@@ -69,6 +69,9 @@ struct RecordPaymentSheet: View {
     @State private var cutOnOpen: BookWriter.PaymentState?
     /// The job as read again after a `changed` refusal: what the sheet shows.
     @State private var live: BookWriter.PaymentState?
+    /// The question this refund answered changed (`changed`): Save is off,
+    /// the page behind shows the question as it is now.
+    @State private var questionGone = false
 
     private var typed: Double? { SpoolDraft.price(amount) }
     /// The money received now, not a new total: a manager's phone.
@@ -189,7 +192,7 @@ struct RecordPaymentSheet: View {
             }
             V2Note(text: L10n.tr("pay.refund_exactly"))
             if let error { V2Note(text: error, tone: KhaytDesign.late) }
-            V2PrimaryButton(title: L10n.tr("pav.refund_save"), busy: isSaving, disabled: false) {
+            V2PrimaryButton(title: L10n.tr("pav.refund_save"), busy: isSaving, disabled: questionGone) {
                 Task { await recordRefund(due) }
             }
             .padding(.top, 4)
@@ -434,6 +437,13 @@ struct RecordPaymentSheet: View {
             CompanionHaptics.success()
             await onSaved()
             dismiss()
+        } catch BookWriter.Refusal.paymentRefused("changed", let words) where answersAboveBill != nil {
+            // The question moved (nothing owed back to refund now, #3285): the
+            // job was settled again and the page reads it; this amount is gone.
+            self.error = words
+            questionGone = true
+            CompanionHaptics.warning()
+            await onSaved()
         } catch {
             self.error = error.localizedDescription
             CompanionHaptics.warning()

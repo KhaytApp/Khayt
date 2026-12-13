@@ -389,18 +389,22 @@ test('the Electron settings card shows the rate and where it comes from, from th
     fmtCount: (n) => (+n).toLocaleString('en-US'),
     escapeHtml: (s) => String(s),
     t: (k, vars) => (vars ? `${k}${JSON.stringify(vars)}` : k),
+    // settings.js builds markup with the html`` tag (#128).
+    html: require('../lib/html-tag.js').html,
+    rawHtml: require('../lib/html-tag.js').rawHtml,
   };
   vm.createContext(ctx);
   for (const name of ['overheadResolved', 'overheadExplanation', 'overheadSettingsHtml']) {
     vm.runInContext(fnSource('renderer/settings.js', name), ctx);
   }
-  const html = ctx.overheadSettingsHtml();
+  // The stand-in t() returns JSON, whose quotes the tag escapes: read them back as text.
+  const html = String(ctx.overheadSettingsHtml()).replace(/&quot;/g, '"');
   assert.match(html, /id="ohEnabled" checked/);
   assert.match(html, /value="500"/);
   assert.match(html, /set\.overhead_rate\{"rate":"4\.20 SAR","cost":"2100\.00 SAR","hours":"500"\} · set\.overhead_src_shop/);
   assert.match(html, /set\.overhead_left\{"names":"Staff wages"\}/);
   ctx.settings = SHOP({ overheadPerHour: { enabled: false, monthlyHours: 5 } });
-  const few = ctx.overheadSettingsHtml();
+  const few = String(ctx.overheadSettingsHtml()).replace(/&quot;/g, '"');
   assert.doesNotMatch(few, /id="ohEnabled" checked/);
   assert.match(few, /set\.overhead_few_hours\{"min":20,"hours":"5"\}/);
   // And the card is drawn by the fixed-costs section, which Settings renders.

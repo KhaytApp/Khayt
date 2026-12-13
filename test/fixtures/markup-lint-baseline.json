@@ -38,7 +38,7 @@
  "renderer/printfiles.js": 14,
  "renderer/queue-list.js": 1,
  "renderer/quote-form-embed.js": 3,
- "renderer/settings.js": 88,
+ "renderer/settings.js": 3,
  "renderer/shell.js": 5,
  "renderer/simple-forms.js": 1,
  "renderer/simple-screens-ui.js": 9,

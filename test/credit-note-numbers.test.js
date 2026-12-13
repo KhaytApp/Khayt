@@ -91,7 +91,7 @@ test('every place that shows or exports a credit note number asks creditNoteNumb
 
 test('the duplicate list offers "New number" for a credit note only when it never left the shop; printing stamps it', () => {
   const st = read('renderer/settings.js');
-  assert.match(st, /if \(j\.sent\) return `<span[^`]*t\('dupnum\.cn_out'\)/);
+  assert.match(st, /if \(j\.sent\) return html`<span[^`]*t\('dupnum\.cn_out'\)/);
   assert.match(st, /Rev\.renumberCreditNote\(order, btn\.dataset\.note, settings, printLog\)/);
   assert.match(read('renderer/invoicing.js'), /out\.note\.printedAt = new Date\(\)\.toISOString\(\);/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

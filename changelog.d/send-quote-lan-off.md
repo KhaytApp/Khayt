@@ -1,0 +1,1 @@
+- Send quote no longer stops dead when the LAN server is off. It explains why the link wouldn't open and offers other ways to send the quote: a cloud link if Khayt Cloud is connected, the quote as a PDF, or starting the LAN server.

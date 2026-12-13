@@ -445,6 +445,30 @@
         <div class="js-part-acts"><button type="button" class="linkish" data-js-loyal="${pct}">${escapeHtml(t('js.loyalty_apply', { pct: String(pct) }))}</button></div></div>` : '';
     }
 
+    /**
+     * Why Take job / Save as quote wait on a new job: no part yet. A part typed into the add row but not
+     * added is the usual case, so the hint names it and the button that adds it. Drawn from refresh, and on
+     * every keystroke in the add row (which does not re-cost the job, so does not refresh).
+     */
+    function drawReady() {
+      let hint = modal.querySelector('.js-ready');
+      if (!hint) {
+        hint = document.createElement('p');
+        hint.className = 'js-hint js-ready';
+        hint.id = 'jsReadyHint';
+        hint.setAttribute('role', 'status');
+        modal.insertBefore(hint, modal.querySelector('.modal-footer'));
+      }
+      const typedName = q('pName') ? q('pName').value.trim() : '';
+      const typed = !!typedName || (q('pGrams') && num(q('pGrams').value) > 0) || (q('pHours') && num(q('pHours').value) > 0);
+      hint.textContent = !st.waiting ? '' : typed ? t('js.need_part_typed', { name: typedName || t('calc.part.name_ph') }) : t('js.need_part');
+      hint.hidden = !st.waiting;
+      for (const b of [modal.querySelector('[data-act="save"]'), q('asQuote')]) {
+        if (!b) continue;
+        if (st.waiting) b.setAttribute('aria-describedby', 'jsReadyHint'); else b.removeAttribute('aria-describedby');
+      }
+    }
+
     function refresh() {
       const { verdict, trial } = dryRun();
       drawCapacity();
@@ -461,6 +485,10 @@
       const quiet = verdict.ok || (isNew && verdict.reason === 'no_parts');
       line.textContent = quiet ? '' : reasonText(verdict);
       line.hidden = quiet;
+      // ...but it says what it waits for (UI review Dec 13): Take job and Save as quote sat greyed out with no
+      // reason on a new, empty job. A calm hint, not the red refusal above.
+      st.waiting = !verdict.ok && isNew && verdict.reason === 'no_parts';
+      drawReady();
       modal.querySelector('[data-act="save"]').disabled = !verdict.ok;
       if (q('asQuote')) q('asQuote').disabled = !verdict.ok;
       modal.querySelector('[data-js="total"]').textContent = priceText(billed(verdict.ok ? trial : order));
@@ -662,7 +690,7 @@
             st.linesTouched = true;
           }
         };
-        modal.addEventListener('input', (e) => { syncLine(e.target); if (!e.target.closest('[data-js="addRow"]')) refresh(); });
+        modal.addEventListener('input', (e) => { syncLine(e.target); if (!e.target.closest('[data-js="addRow"]')) refresh(); else drawReady(); });
         modal.addEventListener('change', (e) => {
           if (e.target.dataset && e.target.dataset.js === 'printingOn') { q('printingOnLine').innerHTML = printingOnLine(e.target.value); return; }
           if (!e.target.closest('[data-js="addRow"]')) refresh();

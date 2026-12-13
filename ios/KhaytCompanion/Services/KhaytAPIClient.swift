@@ -3349,11 +3349,25 @@ final class KhaytAPIClient: ObservableObject {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         let engine = try await reader.sharedEngine()
-        try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
-                                                         shown: shown, engine: engine)
+        // A refused answer may still have written (the question asked again,
+        // the job settled): sent either way, never left for the next sync.
+        do {
+            try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
+                                                             shown: shown, engine: engine,
+                                                             settles: settlesAboveBillHere)
+        } catch {
+            await refreshPendingCount()
+            await deliverPending()
+            throw error
+        }
         await refreshPendingCount()
         await deliverPending()
     }
+
+    /// The pull's gate for a settle done on this phone (`settlesAboveBill`):
+    /// with a cloud session, its rule; a phone paired only on the LAN that
+    /// writes the book sends the settle to the Mac with its other edits.
+    var settlesAboveBillHere: Bool { cloud.map { settlesAboveBill($0) } ?? mayWriteBook }
 
     /// Record a refund the shop has made of money a job keeps owed back. The
     /// owner's phone only: it is written to the book like a payment.
