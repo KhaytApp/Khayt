@@ -2051,7 +2051,6 @@
  "mac.owed_caps": "ALACAK",
  "mac.own_print": "Kendi baskısı",
  "mac.paid": "Ödendi",
- "mac.paid_in_full": "Tamamen ödendi",
  "mac.pair_done": "“{name}” eşleştirildi.",
  "mac.pair_locked_some": "Bu ağdaki bir cihaz çok fazla yanlış PIN girdi. Telefon Eşleştir'e yeniden tıklayana kadar eşleşemez. Diğer telefonlar eşleşebilir.",
  "mac.pair_loopback": "Bir telefon bu Mac'e henüz ulaşamıyor. Yukarıdaki “Tüm ağ arayüzlerinde dinle (LAN)” seçeneğini açın ve kaydedin.",

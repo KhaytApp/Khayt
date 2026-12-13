@@ -2051,7 +2051,6 @@
  "mac.owed_caps": "DEVIDO",
  "mac.own_print": "Impressão própria",
  "mac.paid": "Pago",
- "mac.paid_in_full": "Pago integralmente",
  "mac.pair_done": "“{name}” pareado.",
  "mac.pair_locked_some": "Um dispositivo nesta rede digitou um PIN errado vezes demais. Ele não pode parear até você clicar em Parear um celular de novo. Os outros celulares ainda podem.",
  "mac.pair_loopback": "Um celular ainda não consegue acessar este Mac. Ative “Escutar em todas as interfaces de rede (LAN)” acima e salve.",

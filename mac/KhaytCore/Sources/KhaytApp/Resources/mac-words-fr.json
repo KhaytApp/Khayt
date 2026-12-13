@@ -2051,7 +2051,6 @@
  "mac.owed_caps": "DÛ",
  "mac.own_print": "Impression perso",
  "mac.paid": "Payé",
- "mac.paid_in_full": "Payé en totalité",
  "mac.pair_done": "« {name} » associé.",
  "mac.pair_locked_some": "Un appareil de ce réseau a saisi un mauvais code PIN trop de fois. Il ne peut plus s’associer tant que vous ne cliquez pas à nouveau sur Associer un téléphone. Les autres téléphones le peuvent toujours.",
  "mac.pair_loopback": "Un téléphone ne peut pas encore joindre ce Mac. Activez « Écouter sur toutes les interfaces réseau (LAN) » ci-dessus et enregistrez.",

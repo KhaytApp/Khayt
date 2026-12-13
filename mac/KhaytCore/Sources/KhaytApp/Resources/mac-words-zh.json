@@ -2051,7 +2051,6 @@
  "mac.owed_caps": "欠款",
  "mac.own_print": "自用打印",
  "mac.paid": "已付款",
- "mac.paid_in_full": "已全额付款",
  "mac.pair_done": "已配对“{name}”。",
  "mac.pair_locked_some": "此网络中的某台设备输入错误 PIN 的次数过多。在你再次点按“配对手机”之前，它无法配对。其他手机不受影响。",
  "mac.pair_loopback": "手机尚无法连接这台 Mac。请打开上方的“监听所有网络接口 (LAN)”并保存。",

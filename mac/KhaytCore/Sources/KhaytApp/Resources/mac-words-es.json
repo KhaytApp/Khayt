@@ -2051,7 +2051,6 @@
  "mac.owed_caps": "PENDIENTE",
  "mac.own_print": "Impresión propia",
  "mac.paid": "Pagado",
- "mac.paid_in_full": "Pagado por completo",
  "mac.pair_done": "«{name}» vinculado.",
  "mac.pair_locked_some": "Un dispositivo de esta red introdujo un PIN incorrecto demasiadas veces. No podrá vincularse hasta que hagas clic de nuevo en Vincular un teléfono. Los demás teléfonos sí pueden.",
  "mac.pair_loopback": "Un teléfono aún no puede acceder a este Mac. Activa «Escuchar en todas las interfaces de red (LAN)» arriba y guarda.",
