@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "Wird geprüft …";
 "connection.connected" = "Verbunden";
-"connection.unreachable" = "Desktop nicht erreichbar";
+"connection.unreachable" = "Computer nicht erreichbar";
 "connection.moved" = "Dein Mac hat unter einer neuen Adresse geantwortet";
 "connection.moved.line" = "Nur zu %@ wechseln, wenn dies der Mac deines Shops ist. Es wird nichts gesendet, bis du erneut koppelst.";
 "connection.moved.use" = "Wechseln";
 "connection.moved.not_now" = "Nicht jetzt";
-"connection.unauthorized" = "Falsche LAN-PIN";
-"connection.banner.unreachable" = "Khayt ist in deinem Netzwerk nicht erreichbar. Prüfe das WLAN und die LAN-API am Desktop.";
-"connection.banner.pin" = "LAN-PIN abgelehnt. Aktualisiere die PIN in den Einstellungen passend zum Desktop.";
+"connection.unauthorized" = "Falsche PIN";
+"connection.banner.unreachable" = "Khayt auf deinem Computer ist nicht erreichbar. Prüfe, ob das Telefon im selben WLAN ist und Khayt dort geöffnet ist.";
+"connection.banner.pin" = "Dein Computer hat die PIN dieses Telefons abgelehnt. Koppel das Telefon in den Einstellungen neu.";
 "sync.mac_refused" = "Der Mac hat %d davon nicht übernommen. Sie bleiben auf diesem iPhone und werden erneut gesendet.";
 "sync.mac_newer" = "Zuerst am Mac geändert, daher wurden die Änderungen dieses iPhones nicht übernommen (%d). Jetzt wird die Version des Mac angezeigt.";
 "sync.mac_newer.named" = "Zuerst auf dem Mac geändert, daher wurden die Änderungen dieses iPhones daran nicht übernommen: %@. Jetzt wird die Mac-Version angezeigt; wiederhole sie, falls noch nötig.";
 "sync.deleted_on_mac" = "%@ (auf dem Mac gelöscht)";
 "sync.mac_stale_cap" = "Der Mac hat diese Einträge während des Sendens weiter geändert, daher wurde es vorerst abgebrochen. Deine anderen Änderungen sind noch auf diesem iPhone und werden erneut gesendet.";
-"connection.error.reach_status" = "%@ ist nicht erreichbar. Gleiches WLAN? Desktop → Einstellungen → LAN-API: aktiviert, auf allen Schnittstellen, IP und Port notieren.";
+"connection.error.reach_status" = "%@ ist nicht erreichbar. Prüfe, ob das Telefon im selben WLAN wie der Computer ist, Khayt dort geöffnet ist und Telefone sich verbinden dürfen, und ob Adresse und Port stimmen.";
 "settings.host_required" = "Gib die IP-Adresse deines Computers ein.";
 "settings.host_invalid" = "Ungültige Adresse. Beispiel: 192.168.1.42 (keine vollständige URL mit http://).";
 "home.pipeline" = "Ablauf";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Verbindung";
-"settings.connection.footer" = "Dieselbe PIN wie in Khayt, Einstellungen → LAN-API. Desktop ab Version 2.2.1 erforderlich.";
+"settings.connection.footer" = "Dieselbe PIN wie auf dem Computer mit Khayt. Dort ist Khayt 2.2.1 oder neuer nötig.";
 "settings.shop_name" = "Name des Shops";
 "settings.host" = "Adresse des Mac oder PC";
 "settings.port" = "Port: %d";
-"settings.pin" = "LAN-PIN des Inhabers";
+"settings.pin" = "Inhaber-PIN";
 "settings.retest" = "Kopplung erneut testen";
 "settings.unpair" = "Abmelden";
 "settings.unpair.footer" = "Löscht das Shop-Buch, die PIN und die Schlüssel der Connectoren von diesem iPhone. Dieses iPhone wird auch von Khayt Cloud abgemeldet.";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "Warteschlange aktualisiert";
 "notify.queue.body" = "%d Aufträge in der Warteschlange (%d im Druck)";
 "notify.offline.title" = "Khayt getrennt";
-"notify.offline.body" = "Desktop im LAN nicht erreichbar";
+"notify.offline.body" = "Computer in diesem WLAN nicht erreichbar";
 "notify.overdue.title" = "Überfällige Aufträge";
 "notify.overdue.body" = "%d Auftrag/Aufträge nach Fälligkeitsdatum";
 "notify.low_stock.title" = "Wenig Filament";
@@ -214,10 +214,10 @@
 "pair.manual" = "Adresse selbst eingeben";
 "pair.browse.failed" = "Khayt kann in diesem Netzwerk nicht nach Shops suchen.";
 "pair.browse.permission" = "Falls du die Anfrage zum lokalen Netzwerk abgelehnt hast, erlaube den Zugriff unter Einstellungen → Khayt → Lokales Netzwerk.";
-"pair.browse.looking" = "Suche läuft … Khayt muss auf dem Mac geöffnet und die LAN-API aktiviert sein.";
+"pair.browse.looking" = "Suche… Achte darauf, dass Khayt auf dem Mac geöffnet ist und Telefone sich verbinden dürfen.";
 "pair.browse.none" = "Noch nichts gefunden.";
 "pair.shop.offline" = "Kann mit diesem Shop offline arbeiten";
-"pair.manual.host" = "Desktop-IP";
+"pair.manual.host" = "Adresse des Computers";
 "pair.verify.ok" = "Verbunden – Aufträge in der Warteschlange: %d. PIN akzeptiert.";
 
 /* Shared words */
@@ -286,11 +286,11 @@
 "intake.email" = "E-Mail";
 "clients.search" = "Name, Telefon, E-Mail";
 "clients.none" = "Keine Kunden";
-"clients.none.sub" = "Füge Kunden im Khayt-Desktop hinzu.";
+"clients.none.sub" = "Füge Kunden in Khayt auf deinem Computer hinzu.";
 "clients.no_match" = "Keine Treffer";
 "clients.no_match.sub" = "Kein Kunde passt zu „%@“.";
 "machines.none" = "Keine Maschinen";
-"machines.none.sub" = "Füge Drucker im Khayt-Desktop hinzu.";
+"machines.none.sub" = "Füge Drucker in Khayt auf deinem Computer hinzu.";
 "machines.no_live" = "Keine Live-Verbindung";
 
 "spool.detail.remove" = "Spule entfernen";
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "Bett";
 
 /* Errors */
-"error.not_configured" = "Verbinde dich in den Einstellungen mit deiner Khayt-Desktop-App.";
+"error.not_configured" = "Verbinde dich in den Einstellungen mit Khayt auf deinem Computer.";
 "error.invalid_url" = "Ungültige Serveradresse.";
-"error.unauthorized" = "Falsche LAN-PIN. Prüfe auf dem Desktop Einstellungen → LAN-API.";
+"error.unauthorized" = "Falsche PIN. Prüfe die PIN auf dem Computer mit Khayt.";
 "error.no_such_machine" = "Dieser Drucker ist nicht in der Liste des Shops.";
 "error.decline_needs_mac" = "Zum Ablehnen einer Anfrage wird der Mac benötigt.";
 "error.material_required" = "Materialname ist erforderlich.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Mac muss in Reichweite sein";
 "pair.manual.why" = "Für einen Mac, der sich nicht meldet, oder ein Netzwerk, das es blockiert.";
 "pair.manual.title" = "Adresse des Macs";
-"pair.manual.body" = "Khayt zeigt beides am Desktop unter Einstellungen → LAN-API an.";
+"pair.manual.body" = "Khayt zeigt beides auf dem Computer, in den Einstellungen für Telefone.";
 "pair.manual.port" = "Port";
 "pair.signed_out" = "Der Mac hat dieses iPhone abgemeldet. Koppele es erneut: Klicke auf dem Mac auf „Telefon koppeln“ und prüfe die Nummer.";
 "pair.pin.title" = "Die Inhaber-PIN";
@@ -2045,14 +2045,14 @@
 "pay.price_now" = "Preis jetzt";
 "pay.already_paid" = "Bereits bezahlt";
 "pay.price_below_gone" = "Der Auftrag hat sich seit der Frage geändert. Prüfe die Beträge und speichere erneut.";
-"pay.refund_exactly" = "Genau die Differenz. Sie bleibt zu erstatten, bis dies erfasst ist.";
-"pay.refund_not_now" = "Nicht jetzt: als Guthaben behalten";
+"pay.refund_exactly" = "Genau die Differenz. Sie bleibt Kundenguthaben, bis dies erfasst ist.";
+"pay.refund_not_now" = "Nicht jetzt: als Kundenguthaben behalten";
 "pay.above_price" = "Über dem Preis bezahlt";
-"pay.above_price_sub" = "Der Preis wurde nach der Zahlung gesenkt. Noch ist nichts zu erstatten.";
-"pay.owed_back" = "Zu erstatten";
+"pay.above_price_sub" = "Der Preis wurde nach der Zahlung gesenkt. Noch ist nichts davon Kundenguthaben.";
+"pay.owed_back" = "Kundenguthaben";
 "pay.owed_back_sub" = "Für den Kunden behalten, zum Erstatten oder Übertragen auf einen anderen Auftrag.";
 "pay.record_refund" = "Erstattung erfassen…";
-"pay.refund_refused" = "Diese Erstattung kann nicht erfasst werden: Sie ist höher als das, was dieser Auftrag zu erstatten hat.";
+"pay.refund_refused" = "Diese Erstattung kann nicht erfasst werden: Sie ist höher als das Kundenguthaben dieses Auftrags.";
 "pav.refund_amount" = "Erstatteter Betrag";
 "pav.refund_date" = "Erstattet am";
 "pav.refund_method" = "Erstattet per";
@@ -2124,13 +2124,13 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "{amount} wurde nach einer Preisänderung auf einem anderen Gerät über den Rechnungsbetrag hinaus bezahlt ({date}). Der Betrag wird vorerst als Guthaben des Kunden geführt.";
-"above.ask_again" = "{amount} ist nach einer Preisänderung auf einem anderen Gerät erneut über den Rechnungsbetrag hinaus bezahlt ({date}); dieselbe Änderung wurde schon einmal ausgeglichen. Erstatte den Betrag oder führe ihn als Guthaben des Kunden.";
+"above.ask" = "{amount} wurde nach einer Preisänderung auf einem anderen Gerät über den Rechnungsbetrag hinaus bezahlt ({date}). Der Betrag wird vorerst als Kundenguthaben geführt.";
+"above.ask_again" = "{amount} ist nach einer Preisänderung auf einem anderen Gerät erneut über den Rechnungsbetrag hinaus bezahlt ({date}); dieselbe Änderung wurde schon einmal ausgeglichen. Erstatte den Betrag oder führe ihn als Kundenguthaben.";
 "above.refund" = "{amount} erstatten…";
-"above.keep" = "Als Guthaben behalten";
-"above.not_kept" = "Der Betrag konnte noch nicht als Guthaben des Kunden geführt werden und bleibt am Auftrag. Versuche es erneut oder korrigiere die Zahlung im Zahlungsfenster.";
-"above.plan_held" = "Der Zahlungsplan dieses Auftrags verbucht {amount} mehr als die neue Rechnung ({date}). Die Differenz als Guthaben des Kunden behalten?";
-"above.plan_keep" = "{amount} als Guthaben behalten";
+"above.keep" = "Als Kundenguthaben behalten";
+"above.not_kept" = "Der Betrag konnte noch nicht als Kundenguthaben geführt werden und bleibt am Auftrag. Versuche es erneut oder korrigiere die Zahlung im Zahlungsfenster.";
+"above.plan_held" = "Der Zahlungsplan dieses Auftrags verbucht {amount} mehr als die neue Rechnung ({date}). Die Differenz als Kundenguthaben behalten?";
+"above.plan_keep" = "{amount} als Kundenguthaben behalten";
 "above.plan_not_now" = "Nicht jetzt";
 "above.plan_base" = "Dieser Plan begann mit mehr bereits Bezahltem als die neue Rechnung, daher können seine Raten die Differenz nicht auffangen. Die Frage bleibt am Auftrag.";
 "above.plan_recorded" = "Der Zahlungsplan dieses Auftrags verbucht mehr als das als bezahlt. Zuerst die Planzahlungen korrigieren.";
@@ -2146,3 +2146,18 @@
 "pay.total_paid_so_far" = "Bisher insgesamt bezahlt";
 "pay.back_to_this_payment" = "Stattdessen neue Zahlung erfassen";
 "pay.over_owed_now" = "Das ist mehr als offen ist (%@).";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Anderen Mac wählen";
+"pair.copy_failed.title" = "Buch des Shops nicht kopiert";
+"pair.copy_failed.body" = "Gekoppelt, aber das Buch des Shops hat dieses Telefon nicht erreicht. Ohne es zeigt das Telefon fern vom Mac nichts an.";
+"pair.copy_failed.retry" = "Erneut versuchen";
+"pair.copy_failed.continue" = "Ohne fortfahren";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ wechselt zu %2$@";
+"move.undo" = "Widerrufen";
+"move.back_ask" = "%1$@ zurück zu %2$@ verschieben?";
+"move.jump_ask" = "%1$@ zu %2$@ verschieben?";
+"move.confirm_back" = "Zurückverschieben";
+"move.confirm" = "Verschieben";

@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "Verificando…";
 "connection.connected" = "Conectado";
-"connection.unreachable" = "Computador inacessível";
+"connection.unreachable" = "Não foi possível acessar seu computador";
 "connection.moved" = "Seu Mac respondeu em um novo endereço";
 "connection.moved.line" = "Mude para %@ somente se for o Mac da sua oficina. Nada é enviado a ele até você parear novamente.";
 "connection.moved.use" = "Mudar";
 "connection.moved.not_now" = "Agora não";
-"connection.unauthorized" = "PIN da rede local incorreto";
-"connection.banner.unreachable" = "Não foi possível acessar o Khayt na sua rede. Verifique o Wi‑Fi e a API de rede local do computador.";
-"connection.banner.pin" = "PIN da rede local recusado. Atualize o PIN nos Ajustes para corresponder ao do computador.";
+"connection.unauthorized" = "PIN incorreto";
+"connection.banner.unreachable" = "Não foi possível acessar o Khayt no seu computador. Verifique se o celular está no mesmo Wi‑Fi e se o Khayt está aberto lá.";
+"connection.banner.pin" = "Seu computador recusou o PIN deste celular. Pareie o celular novamente em Ajustes.";
 "sync.mac_refused" = "O Mac não aceitou %d delas. Elas ficam neste iPhone e são enviadas de novo.";
 "sync.mac_newer" = "Alterado antes no Mac, então as mudanças deste iPhone não foram mantidas (%d). Agora aparece a versão do Mac.";
 "sync.mac_newer.named" = "Alterados primeiro no Mac, então as mudanças deste telefone não foram mantidas em: %@. A versão do Mac é mostrada agora; refaça-as se ainda forem necessárias.";
 "sync.deleted_on_mac" = "%@ (excluído no Mac)";
 "sync.mac_stale_cap" = "O Mac continuou alterando esses registros enquanto este telefone enviava, então parou de tentar por enquanto. Suas outras mudanças continuam neste telefone e serão enviadas de novo.";
-"connection.error.reach_status" = "Não foi possível acessar %@. Mesmo Wi‑Fi? Computador → Ajustes → API de rede local: ativada, escutando em todas as interfaces; anote o IP e a porta.";
+"connection.error.reach_status" = "Não foi possível acessar %@. Verifique se o celular está no mesmo Wi‑Fi do computador, se o Khayt está aberto lá e aceita celulares, e se o endereço e a porta conferem.";
 "settings.host_required" = "Digite o endereço IP do seu computador.";
 "settings.host_invalid" = "Endereço inválido. Use, por exemplo, 192.168.1.42 (não uma URL completa com http://).";
 "home.pipeline" = "Fluxo de produção";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Conexão";
-"settings.connection.footer" = "Mesmo PIN do Khayt, Ajustes → API de rede local. Requer a versão 2.2.1 ou posterior do computador.";
+"settings.connection.footer" = "O mesmo PIN do computador com o Khayt. É preciso o Khayt 2.2.1 ou posterior lá.";
 "settings.shop_name" = "Nome da oficina";
 "settings.host" = "Endereço do Mac ou PC";
 "settings.port" = "Porta: %d";
-"settings.pin" = "PIN da rede local do proprietário";
+"settings.pin" = "PIN do proprietário";
 "settings.retest" = "Testar o pareamento novamente";
 "settings.unpair" = "Desconectar";
 "settings.unpair.footer" = "Apaga deste iPhone o livro da oficina, o PIN e as chaves dos conectores. Este iPhone também sai do Khayt Cloud.";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "Fila atualizada";
 "notify.queue.body" = "%d trabalhos na fila (%d imprimindo)";
 "notify.offline.title" = "Khayt desconectado";
-"notify.offline.body" = "Computador inacessível na rede local";
+"notify.offline.body" = "Não foi possível acessar seu computador neste Wi‑Fi";
 "notify.overdue.title" = "Pedidos atrasados";
 "notify.overdue.body" = "%d pedido(s) após a data de vencimento";
 "notify.low_stock.title" = "Filamento acabando";
@@ -214,10 +214,10 @@
 "pair.manual" = "Digitar o endereço manualmente";
 "pair.browse.failed" = "O Khayt não consegue procurar oficinas nesta rede.";
 "pair.browse.permission" = "Se você recusou o pedido de acesso à rede local, permita em Ajustes → Khayt → Rede Local.";
-"pair.browse.looking" = "Procurando… verifique se o Khayt está aberto no Mac com a API de rede local ativada.";
+"pair.browse.looking" = "Procurando… verifique se o Khayt está aberto no Mac e aceita celulares.";
 "pair.browse.none" = "Nada encontrado ainda.";
 "pair.shop.offline" = "Pode funcionar offline com esta oficina";
-"pair.manual.host" = "IP do computador";
+"pair.manual.host" = "Endereço do computador";
 "pair.verify.ok" = "Conectado — trabalhos na fila: %d. PIN aceito.";
 
 /* Shared words */
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "Mesa";
 
 /* Errors */
-"error.not_configured" = "Conecte-se ao app Khayt para computador nos Ajustes.";
+"error.not_configured" = "Conecte-se ao Khayt no seu computador em Ajustes.";
 "error.invalid_url" = "Endereço de servidor inválido.";
-"error.unauthorized" = "PIN da rede local incorreto. Verifique Ajustes → API de rede local no computador.";
+"error.unauthorized" = "PIN incorreto. Confira o PIN no computador com o Khayt.";
 "error.no_such_machine" = "Essa impressora não está na lista da oficina.";
 "error.decline_needs_mac" = "Recusar uma solicitação exige o Mac.";
 "error.material_required" = "O nome do material é obrigatório.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Requer o Mac ao alcance";
 "pair.manual.why" = "Para um Mac que não se anuncia, ou uma rede que o bloqueia.";
 "pair.manual.title" = "O endereço do Mac";
-"pair.manual.body" = "O Khayt mostra os dois no computador, em Ajustes → API de rede local.";
+"pair.manual.body" = "O Khayt mostra os dois no computador, nos ajustes para celulares.";
 "pair.manual.port" = "Porta";
 "pair.signed_out" = "O Mac desconectou este iPhone. Pareie novamente: no Mac, clique em “Parear um celular” e confira o número.";
 "pair.pin.title" = "O PIN do proprietário";
@@ -2045,14 +2045,14 @@
 "pay.price_now" = "Preço agora";
 "pay.already_paid" = "Já pago";
 "pay.price_below_gone" = "Este trabalho mudou desde a pergunta. Confira os valores e salve de novo.";
-"pay.refund_exactly" = "Exatamente a diferença. Continua como valor a devolver até isto ser registrado.";
-"pay.refund_not_now" = "Agora não: manter como valor a devolver";
+"pay.refund_exactly" = "Exatamente a diferença. Continua como crédito do cliente até isto ser registrado.";
+"pay.refund_not_now" = "Agora não: manter como crédito do cliente";
 "pay.above_price" = "Pago acima do preço";
-"pay.above_price_sub" = "O preço foi reduzido depois do pagamento. Ainda não há nada a devolver.";
-"pay.owed_back" = "A devolver";
+"pay.above_price_sub" = "O preço foi reduzido depois do pagamento. Ainda nada ficou como crédito do cliente.";
+"pay.owed_back" = "Crédito do cliente";
 "pay.owed_back_sub" = "Guardado para o cliente, para reembolsar ou levar a outro trabalho.";
 "pay.record_refund" = "Registrar reembolso…";
-"pay.refund_refused" = "Não é possível registrar esse reembolso: é mais do que este trabalho tem a devolver.";
+"pay.refund_refused" = "Não é possível registrar esse reembolso: é mais do que o crédito do cliente deste trabalho.";
 "pav.refund_amount" = "Valor reembolsado";
 "pav.refund_date" = "Reembolsado em";
 "pav.refund_method" = "Reembolsado por";
@@ -2124,13 +2124,13 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "{amount} foi pago acima da fatura após uma mudança de preço em outro dispositivo ({date}). Por enquanto fica como valor a devolver ao cliente.";
-"above.ask_again" = "{amount} está pago de novo acima da fatura após uma mudança de preço em outro dispositivo ({date}); a mesma mudança já foi acertada uma vez. Reembolse ou mantenha como valor a devolver ao cliente.";
+"above.ask" = "{amount} foi pago acima da fatura após uma mudança de preço em outro dispositivo ({date}). Por enquanto fica como crédito do cliente.";
+"above.ask_again" = "{amount} está pago de novo acima da fatura após uma mudança de preço em outro dispositivo ({date}); a mesma mudança já foi acertada uma vez. Reembolse ou mantenha como crédito do cliente.";
 "above.refund" = "Devolver {amount}…";
-"above.keep" = "Manter como valor a devolver";
-"above.not_kept" = "Ainda não foi possível manter como valor a devolver, então continua no pedido. Tente de novo ou corrija o pagamento na tela de pagamento.";
-"above.plan_held" = "O plano de pagamento deste pedido registra {amount} a mais que a nova fatura ({date}). Manter a diferença como valor devido ao cliente?";
-"above.plan_keep" = "Manter {amount} como devido ao cliente";
+"above.keep" = "Manter como crédito do cliente";
+"above.not_kept" = "Ainda não foi possível manter como crédito do cliente, então continua no trabalho. Tente de novo ou corrija o pagamento na tela de pagamento.";
+"above.plan_held" = "O plano de pagamento deste trabalho registra {amount} a mais que a nova fatura ({date}). Manter a diferença como crédito do cliente?";
+"above.plan_keep" = "Manter {amount} como crédito do cliente";
 "above.plan_not_now" = "Agora não";
 "above.plan_base" = "Este plano começou com mais já pago do que a nova fatura, então as parcelas não comportam a diferença. A pergunta continua no pedido.";
 "above.plan_recorded" = "O plano de pagamento deste trabalho registra mais do que isso como pago. Corrija primeiro os pagamentos do plano.";
@@ -2146,3 +2146,18 @@
 "pay.total_paid_so_far" = "Total pago até agora";
 "pay.back_to_this_payment" = "Registrar um novo pagamento";
 "pay.over_owed_now" = "É mais do que o devido (%@).";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Escolher outro Mac";
+"pair.copy_failed.title" = "Não foi possível copiar o livro";
+"pair.copy_failed.body" = "Pareado, mas o livro da oficina não chegou a este celular. Sem ele, o celular não mostra nada longe do Mac.";
+"pair.copy_failed.retry" = "Tentar de novo";
+"pair.copy_failed.continue" = "Continuar sem ele";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ vai para %2$@";
+"move.undo" = "Desfazer";
+"move.back_ask" = "Voltar %1$@ para %2$@?";
+"move.jump_ask" = "Mover %1$@ para %2$@?";
+"move.confirm_back" = "Voltar";
+"move.confirm" = "Mover";

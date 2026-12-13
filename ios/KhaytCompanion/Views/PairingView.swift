@@ -14,7 +14,7 @@ struct PairingView: View {
     @EnvironmentObject private var settings: ConnectionSettings
     @EnvironmentObject private var api: KhaytAPIClient
 
-    enum Step { case find, manual, code, approved, notPaired, pin, pull }
+    enum Step { case find, manual, code, approved, notPaired, pin, pull, copyFailed }
     /// Why pairing by number stopped (frame "Pair 3 · Denied or ran out").
     enum NotPaired: Equatable { case denied, expired, busy, refused, unreachable, otherMac }
 
@@ -40,6 +40,8 @@ struct PairingView: View {
     @State private var pinTooShort = false
     @State private var failure: String?
     @State private var summary: PairingSummary?
+    /// Why the first copy of the book failed (UI review P2): said, with Try again.
+    @State private var copyFailure: String?
     @State private var sampleFailure: String?
     @FocusState private var pinFocused: Bool
     /// Pairing by number (C1): the offer the Mac made and this phone checked.
@@ -67,6 +69,7 @@ struct PairingView: View {
                 case .notPaired: notPairedStep
                 case .pin: pinStep
                 case .pull: pullStep
+                case .copyFailed: copyFailedStep
                 }
             }
             .padding(.horizontal, 24)
@@ -100,6 +103,7 @@ struct PairingView: View {
                 // `retired`: the Mac answered the PIN with "pairs by number only".
                 if shot == .retired { pinRetired = true; settings.markPairsByNumberOnly() }
                 if shot == .copied { summary = PairShot.copiedSummary }
+                if shot == .copyFailed { copyFailure = L10n.tr("pair.not.unreachable.title") }
             }
         }
         #endif
@@ -542,14 +546,67 @@ struct PairingView: View {
         guard settings.mayHoldBook else { return finished() }
         isConnecting = true
         defer { isConnecting = false }
+        await copyTheBook()
+    }
+
+    /// The first copy of the book, after pairing. A failure is said, with Try
+    /// again, and only "Continue without it" opens the app (UI review P2: it
+    /// used to open an empty app as if all went well). A computer that serves
+    /// no book (the Electron desktop) and a floor phone are not failures.
+    private func copyTheBook() async {
         do {
             let book = try CompanionBook.inSharedContainer()
             _ = try await api.pullBook(into: book)
             summary = await api.fetchPairingSummary()
         } catch {
             summary = nil
+            if let why = Self.copyFailureReason(error) {
+                copyFailure = why
+                step = .copyFailed
+                CompanionHaptics.warning()
+                return
+            }
         }
         if summary != nil { step = .pull } else { finished() }
+    }
+
+    /// What to say when the first copy failed, or nil when it is not a
+    /// failure: no book is served here, or this phone keeps none.
+    nonisolated static func copyFailureReason(_ error: Error) -> String? {
+        if error is KhaytAPIClient.BookNotServed { return nil }
+        if case KhaytAPIError.notConfigured = error { return nil }
+        return error.localizedDescription
+    }
+
+    private var copyFailedStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title(L10n.tr("pair.copy_failed.title"))
+                .padding(.bottom, 18)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(copyFailure ?? "")
+                    .font(.khayt(15, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(KhaytDesign.late)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(L10n.tr("pair.copy_failed.body"))
+                    .font(.khayt(13.5, relativeTo: .footnote))
+                    .foregroundStyle(KhaytDesign.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            Spacer(minLength: 18)
+            primary(L10n.tr("pair.copy_failed.retry"), busy: isConnecting) {
+                Task {
+                    isConnecting = true
+                    defer { isConnecting = false }
+                    await copyTheBook()
+                }
+            }
+            centredLink(L10n.tr("pair.copy_failed.continue")) { finished() }
+                .padding(.top, 8)
+        }
     }
 
     private var notPairedStep: some View {
@@ -572,9 +629,19 @@ struct PairingView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
             Spacer(minLength: 18)
             primary(L10n.tr("pair.not.again")) { goToCode() }
+            // A way back on every variant (UI review P1): a mistyped address or
+            // the wrong Mac on a number-only Mac used to leave no route but
+            // killing the app. Pairing again from the strip hands back instead.
+            if let onDone {
+                centredLink(L10n.tr("common.cancel")) { onDone() }
+                    .padding(.top, 8)
+            } else {
+                centredLink(L10n.tr("pair.not.choose_mac")) { ticket = nil; failure = nil; step = .find }
+                    .padding(.top, 8)
+            }
             if !settings.pairsByNumberOnly, onDone == nil {
                 centredLink(L10n.tr("pair.code.use_pin")) { olderMac = false; goToPin() }
-                    .padding(.top, 8)
+                    .padding(.top, 4)
             }
         }
     }
@@ -713,19 +780,8 @@ struct PairingView: View {
         // NOT be able to fail the pairing: the Electron desktop does not serve
         // `/api/store`, and a phone that refused to pair with the app the shop
         // actually runs would be worse than one that cannot work offline.
-        do {
-            let book = try CompanionBook.inSharedContainer()
-            _ = try await api.pullBook(into: book)
-            summary = await api.fetchPairingSummary()
-        } catch {
-            summary = nil
-        }
         CompanionHaptics.success()
-        if summary != nil {
-            step = .pull
-        } else {
-            finished()
-        }
+        await copyTheBook()
     }
 
     // MARK: - 3. Copying the shop's book
@@ -890,7 +946,7 @@ struct PairingView: View {
 /// The pairing-by-number screens with sample data (`-KhaytPairStep …`),
 /// DEBUG only, for comparing the built screens with the signed-off frames.
 enum PairShot: String {
-    case code, approved, viewer, denied, expired, busy, older, retired, copied
+    case code, approved, viewer, denied, expired, busy, older, retired, copied, copyFailed = "copy-failed"
 
     /// What a shop with a history copies: the newest finished jobs only.
     static let copiedSummary = PairingSummary(settings: true, openOrders: 12, newestFinished: 50, finishedWindowed: true,
@@ -907,6 +963,7 @@ enum PairShot: String {
         case .busy: step = .notPaired; notPaired = .busy
         case .older: step = .pin; olderMac = true
         case .copied: step = .pull
+        case .copyFailed: step = .copyFailed
         }
     }
 }

@@ -83,7 +83,7 @@ test('the job page asks once (Figma 263:151 A2): amber, Refund with the amount, 
   assert.match(src, /OP\.answerAboveBill\(j, 'keep', ctx\)/);
   assert.match(read('renderer/css/overpaid.css'), /\.jp-ask \{[^}]*--warning/);
   const en = read('renderer/locales/en.js');
-  assert.ok(en.includes(`"jp.above_ask": "{amount} was paid above the bill after a price change on another device ({date}). It's kept as owed back for now."`));
+  assert.ok(en.includes(`"jp.above_ask": "{amount} was paid above the bill after a price change on another device ({date}). It's kept as customer credit for now."`));
   // The repeated question's words, in every language.
   for (const f of fs.readdirSync(path.join(root, 'renderer', 'locales')).filter((x) => x.endsWith('.js'))) {
     const text = read('renderer/locales/' + f);

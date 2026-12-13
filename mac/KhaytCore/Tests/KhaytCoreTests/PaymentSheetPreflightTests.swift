@@ -42,6 +42,37 @@ struct PaymentSheetPreflightTests {
         }
     }
 
+    /// lib's paymentDelta, mirrored (#3304 review): on every saved payment that adds money, paid + toPaid
+    /// is what lib stored and extra is what it kept, to the grid. 211.6 yen + 50 is 261.6, never 262;
+    /// 400.4 + 718.3 in full is 1118.7, never "over by 1".
+    @Test("every saved payment: paid + toPaid is what lib stored, extra what it kept (paymentDelta)")
+    func deltaAgreesWithTheRule() throws {
+        let f = try KeptMoneyOnceVectorTests.file()
+        var checked = 0
+        for c in f.cases where c.result == "saved" && c.typed > c.opening {
+            guard case .object(let job) = c.job else { continue }
+            let paidBefore = Self.num(job["paidAmount"])
+            let d = PaymentSheetPreflight.delta(typed: c.typed, opening: c.opening, paidBefore: paidBefore,
+                                                cap: c.cap, digits: CurrencyDigits.minor(c.currency))
+            #expect(abs(paidBefore + d.toPaid - c.after.paid) < 0.00005, "\(c.name): paid \(paidBefore + d.toPaid)")
+            // What lib kept above the bill on this save is extra, to the figure (not only its sign), and
+            // only where it kept something: a case with keep on that stays inside the room keeps nothing.
+            var keptBefore = 0.0
+            if case .object(let op)? = job["overpaid"], case .array(let rs)? = op["receipts"] {
+                for case .object(let r) in rs { keptBefore += Self.num(r["amount"]) }
+            }
+            let keptNow = c.after.kept - keptBefore
+            #expect(abs(d.extra - max(0, keptNow)) < 0.5 / pow(10.0, Double(CurrencyDigits.minor(c.currency))),
+                    "\(c.name): extra \(d.extra), lib kept \(keptNow)")
+            checked += 1
+        }
+        #expect(checked >= 8)
+        let yen = PaymentSheetPreflight.delta(typed: 261.6, opening: 211.6, paidBefore: 211.6, cap: 1000, digits: 0)
+        #expect(abs(yen.toPaid - 50) < 0.00005 && abs(yen.extra) < 0.00005)
+        let inFull = PaymentSheetPreflight.delta(typed: 1118.7, opening: 400.4, paidBefore: 400.4, cap: 1118.7, digits: 0)
+        #expect(abs(inFull.toPaid - 718.3) < 0.00005 && abs(inFull.extra) < 0.00005)
+    }
+
     @Test("the frames' figures: B3 keeps 50, B4 lowers paid by 100, B5 is below the kept money")
     func frames() {
         // B3: 1,150 owed, nothing kept, 1,200 typed.

@@ -34,6 +34,8 @@ struct DashboardView: View {
     /// only hello, rather than "nothing needs you" about a book not yet read.
     @State private var loaded = false
     @State private var updatingId: String?
+    /// A swiped move waits under its Undo toast (UI review J4/H10).
+    @StateObject private var moves = DeferredMove()
     @State private var moveNotes: [String] = []
     /// Why the queue could not be read, when it could not: Home said "Queue
     /// clear" for a failed read (F3). Nil once a read succeeds.
@@ -98,6 +100,7 @@ struct DashboardView: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .moveNotes($moveNotes)
+            .defersMoves(moves)
             .refreshable { await load() }
             .task { await load() }
             .watchesPrinters(when: queue.contains { $0.status == "printing" && $0.machineId != nil })
@@ -550,9 +553,10 @@ struct DashboardView: View {
         let due = NeedsYou.dueThisWeek(queue)
         if !due.isEmpty {
             section(L10n.tr("needs.due_week"))
+            SwipeHint().padding(.bottom, 8)
             VStack(spacing: 8) {
                 ForEach(due.prefix(8)) { order in
-                    JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), isUpdating: updatingId == order.id) {
+                    JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), isUpdating: updatingId == order.id || moves.pending?.orderId == order.id) {
                         Task { await advance(order) }
                     } onOpen: {
                         openOrder = order
@@ -650,8 +654,16 @@ struct DashboardView: View {
         }
     }
 
+    /// A swipe: the move waits 5 s under Undo, then is written (`DeferredMove`).
     private func advance(_ order: QueueOrder) async {
         guard let next = OrderStatus(rawValue: order.status)?.nextInQueue else { return }
+        SwipeHint.swiped()
+        await moves.start(.init(orderId: order.id, reference: order.reference, to: next.rawValue)) {
+            await move(order, to: next)
+        }
+    }
+
+    private func move(_ order: QueueOrder, to next: OrderStatus) async {
         updatingId = order.id
         defer { updatingId = nil }
         do {

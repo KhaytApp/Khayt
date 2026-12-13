@@ -63,9 +63,11 @@ test('#3187 review 2: an opening that is not a number is refused, never read as 
 
 test('#3187 review 1 + 3: the preflight reads the same delta, and a take-back reaching paid is confirmed first (source)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
-  assert.match(src, /const libDelta = \(total\) => unitD\(total - unitD\(opening\)\);[\s\S]*const delta = libDelta\(draft\.paidAmount\);/);
-  assert.match(src, /const rest = delta > 0 \? unitR\(delta - Math\.max\(0, unitR\(m\.cap - m\.paidBefore\)\)\) : 0;/);
-  assert.match(src, /const lowers = live && !between && delta < 0 \? unitR\(-delta - mineHeld\) : 0;/);
+  // Through lib's own reading (paymentDelta, #3304 review), never a copy of its arithmetic.
+  assert.match(src, /return KhaytOrderPayment\.paymentDelta\(\{ typed: total, opening, paidBefore: m\.paidBefore, cap: m\.cap, digits: payDigits \}\);/);
+  assert.match(src, /const reading = readSave\(draft\.paidAmount\);/);
+  assert.match(src, /const rest = reading\.extra;/);
+  assert.match(src, /const lowers = live && !between && delta < 0 \? toGrid\(-delta - mineHeld\) : 0;/);
   assert.match(src, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower \|\| \(payMode === 'this' && !thisValid\(\)\);/);
   assert.match(src, /draft\.lowerConfirmed = false;   \/\/ and a lowering confirmed again/);
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

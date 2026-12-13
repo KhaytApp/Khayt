@@ -1407,13 +1407,16 @@ function openPaymentModal(orderId) {
   }
   // Where "Correct the total paid" opens: the old box's own start, the bill on a first payment (#3289 review LOW).
   const totalStart = draft.paidAmount;
-  // lib's own reading of a save (recordPayment, the delta rule), at the currency's display digits: the change is
-  // toUnit(total - toUnit(opening)), and under half a unit is no change at all. The sheet's Save, its over card
-  // and its Paid in full all read a figure THIS way, so what the sheet allows is exactly what the save writes
-  // (#3289 review HIGH: a bill of 1105.5 yen is paid in full, never asked about).
-  const unitD = (v) => Math.round(v * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+  // lib's own reading of a save (lib/order-payment.js paymentDelta, the delta rule on the owedNow grid): the
+  // change from the opening, what it pays and what is above the bill, under half a unit no change at all. The
+  // sheet's Save, its over card and its Paid in full all read a figure through it, so what the sheet allows is
+  // exactly what the save writes (#3289 review HIGH; #3304 review: 400.4 yen + 718.3 in full is never "over by 1").
   const halfD = 0.5 / Math.pow(10, payDigits);
-  const libDelta = (total) => unitD(total - unitD(opening));
+  const readSave = (total) => {
+    const m = KhaytOrderPayment.manualCap(order, { settings, clients, orders: printLog });
+    return KhaytOrderPayment.paymentDelta({ typed: total, opening, paidBefore: m.paidBefore, cap: m.cap, digits: payDigits });
+  };
+  const libDelta = (total) => readSave(total).delta;
 
   // THIS PAYMENT (Turki, UI review Dec 13; Figma 284:151; the same on Mac and iPhone): the box is the money
   // taken today, and it opens EMPTY. Save still sends ONE total, opening + this payment added in the
@@ -1527,19 +1530,19 @@ function openPaymentModal(orderId) {
     const live = !order.voidedAt && !order.creditedAt;
     // THE SAME DELTA AS THE SAVE (lib/order-payment.js recordPayment `opening`, #3187 review 1): the change
     // from what the sheet opened at, never the figure alone.
-    const unitR = (v) => Math.round(v * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
-    // Read exactly as lib reads it (libDelta): the opening rounded to the unit first, then the change.
-    const delta = libDelta(draft.paidAmount);
+    // Read exactly as lib reads it (paymentDelta): the change on the owedNow grid, what the bill takes, the rest.
+    const reading = readSave(draft.paidAmount);
+    const { delta, toGrid } = reading;
     const mineHeld = Math.min(keptMine, keptBack);   // the sheet's own kept money still held
-    // More than the bill takes: new money above it (the keep button) is the rest, by lib's own sums (toPaid is
-    // what the cap still takes, at the unit; extra the rest), so a bill of 1105.5 yen paid in full is never over.
-    const rest = delta > 0 ? unitR(delta - Math.max(0, unitR(m.cap - m.paidBefore))) : 0;
+    // More than the bill takes: new money above it (the keep button) is lib's `extra`, so a bill of 1105.5 yen,
+    // or 718.3 owed on an off-unit 400.4, paid in full is never over.
+    const rest = reading.extra;
     const over = live && rest >= half;
     // Less than can be taken back (the sheet's own kept money and paid): refused (below_kept).
-    const between = live && delta < 0 && -delta > unitR(mineHeld + m.paidBefore) + half;
+    const between = live && delta < 0 && -delta > toGrid(mineHeld + m.paidBefore) + half;
     // A take-back that reaches PAID (#3187 review 3): said, with its figure, and confirmed before Save. Typing
     // the bill when the box also holds money kept for the customer lowers what is paid, never silently.
-    const lowers = live && !between && delta < 0 ? unitR(-delta - mineHeld) : 0;
+    const lowers = live && !between && delta < 0 ? toGrid(-delta - mineHeld) : 0;
     const confirmLower = lowers >= half && draft.lowerConfirmed !== true;
     // A save that would drop money already paid (a price cut or a carry below what was paid, #3109): said
     // BEFORE Save, by the rule the save refuses with (lib/order-payment.js paidAboveBill), and Save off.
@@ -1578,7 +1581,7 @@ function openPaymentModal(orderId) {
         if (save) { save.disabled = false; save.click(); }
       });
     } else if (lowers >= half && !between) {
-      box.innerHTML = `<b>${escapeHtml(t('pay.lowers_paid', { amount: fmtPay(lowers), kept: fmtPay(unitR(keptBack - mineHeld)) }))}</b>`
+      box.innerHTML = `<b>${escapeHtml(t('pay.lowers_paid', { amount: fmtPay(lowers), kept: fmtPay(toGrid(keptBack - mineHeld)) }))}</b>`
         + (draft.lowerConfirmed === true ? ''
           : `<button type="button" class="btn small" id="_payLowerOk" style="margin-top:8px;align-self:flex-start;">${escapeHtml(t('pay.lowers_paid_confirm', { amount: fmtPay(lowers) }))}</button>`);
       box.querySelector('#_payLowerOk')?.addEventListener('click', () => { draft.lowerConfirmed = true; showOver(modal); });

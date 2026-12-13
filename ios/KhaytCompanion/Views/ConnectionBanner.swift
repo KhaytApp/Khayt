@@ -337,9 +337,21 @@ struct ConnectionBanner: View {
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
     }
 
-    private var asOf: String {
-        let when = api.bookAsOf.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)) } ?? "—"
-        return L10n.format("connection.as_of", when)
+    private var asOf: String { L10n.format("connection.as_of", Self.asOfWhen(api.bookAsOf)) }
+
+    /// When the book was copied: the time alone today, the date with it on
+    /// any other day (UI review Dec 13: "as of 11:11 AM" on a copy from last
+    /// week read as today's).
+    nonisolated static func asOfWhen(_ date: Date?, now: Date = Date(), calendar: Calendar = .current,
+                                     locale: Locale = L10n.locale) -> String {
+        guard let date else { return "—" }
+        var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(locale)
+        style.timeZone = calendar.timeZone
+        if !calendar.isDate(date, inSameDayAs: now) {
+            style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)
+            style.timeZone = calendar.timeZone
+        }
+        return date.formatted(style)
     }
 
     private func strip(tint: Color, loud: Bool, title: String, line: String?, action: Bool) -> some View {
