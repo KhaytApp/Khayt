@@ -1625,7 +1625,8 @@ function renderInvoice(order, money) {
   const docSettings = (money && money.settings) || settings;
   const docShopField = (money && typeof money.shopField === 'function') ? money.shopField : shopField;
   const out = D.invoiceHtml(order, Object.assign({}, money, {
-    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney,
+    // Ungrouped, as the Mac prints the invoice (lib/invoice-document.js is shared): screens group, papers do not.
+    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney: (typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney),
     // Neither the printed date nor the contact line under the bill-to name is
     // passed in: both are the document's own rules now, so this window and the
     // Mac app print the same invoice. `formatPrintDate` below is still the way

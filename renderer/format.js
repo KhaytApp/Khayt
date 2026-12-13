@@ -11,8 +11,28 @@
     return Math.max(0, num(v, 0));
   }
 
-  function fmtMoney(n) {
+  /**
+   * A money figure for a MACHINE: "15605.00", no grouping. For a number box's value or placeholder, a
+   * CSV cell, anything parsed back, and the printed papers (the invoice and statements print ungrouped,
+   * as the Mac prints them, until both change together).
+   */
+  function fmtMoneyPlain(n) {
     return (Math.round((+n || 0) * 100) / 100).toFixed(2);
+  }
+
+  /**
+   * Thousands separators on a figure already written: "15605.00" -> "15,605.00", "-1234567.125 KWD" ->
+   * "-1,234,567.125 KWD". Only the FIRST run of digits is grouped (the whole units; the decimals come after
+   * the dot), always with a comma and in Western digits, in every language, as the Mac's Money.text does
+   * (en_US) and as fmtCount pins: Arabic keeps Western digits (UI review Dec 13).
+   */
+  function groupDigits(text) {
+    return String(text).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+  }
+
+  /** A money figure ON SCREEN: grouped ("15,605.00"). Never into an input, a CSV or anything parsed back. */
+  function fmtMoney(n) {
+    return groupDigits(fmtMoneyPlain(n));
   }
 
   /**
@@ -80,7 +100,7 @@
     return d ? d.localeTagFor(lang) : 'en-US';
   }
 
-  const api = { num, clampPositive, fmtMoney, fmtCount, computeUnitPrice, csvFormulaNeutralize, localeTag };
+  const api = { num, clampPositive, fmtMoney, fmtMoneyPlain, groupDigits, fmtCount, computeUnitPrice, csvFormulaNeutralize, localeTag };
   Object.defineProperty(api, 'LOCALE_TAGS', {
     enumerable: true,
     get() { const d = dates(); return d ? d.LOCALE_TAGS : { en: 'en-US' }; },
@@ -90,6 +110,8 @@
   global.num = num;
   global.clampPositive = clampPositive;
   global.fmtMoney = fmtMoney;
+  global.fmtMoneyPlain = fmtMoneyPlain;
+  global.groupDigits = groupDigits;
   global.fmtCount = fmtCount;
   global.computeUnitPrice = computeUnitPrice;
   global.csvFormulaNeutralize = csvFormulaNeutralize;

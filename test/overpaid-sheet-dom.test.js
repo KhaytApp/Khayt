@@ -48,7 +48,7 @@ test('over what is owed: the refusal names the figure and Save is disabled; with
   s.type(1200);
   assert.equal(s.save().disabled, true, 'over: Save off');
   assert.equal(s.over().hidden, false);
-  assert.match(s.over().textContent, /pay\.over_owed_head \{"cap":"1000\.00 SAR"\}/);
+  assert.match(s.over().textContent, /pay\.over_owed_head \{"cap":"1,000\.00 SAR"\}/);   // grouped on screen (UI review Dec 13)
   s.type(900);
   assert.equal(s.save().disabled, false, 'within: Save on');
   assert.equal(s.over().hidden, true);
