@@ -183,7 +183,7 @@ const html = (name) => {
 test('a tax invoice names the tax, the registration and the total', () => {
   const doc = html('plain-en');
   assert.match(doc, /300000000000003/, 'the seller VAT number');
-  assert.match(doc, /1150\.00/, 'the total');
+  assert.match(doc, /1,150\.00/, 'the total, grouped as paper money is (item A)');
   assert.match(doc, /150\.00/, 'the tax');
   assert.match(doc, /INV-2026-0021/, 'the invoice number');
 });
@@ -368,14 +368,14 @@ test('a shop that adds tax on top prints it as added, not "(incl.)"', () => {
 
 test('on a discounted job the rows add up to the Subtotal, before the Discount row', () => {
   const doc = html('discount-rush-shipping');
-  const rows = [...doc.matchAll(/<td class="amount">([\d.]+) /g)].map((m) => +m[1]);
-  const shown = [...doc.matchAll(/class="v">([−\d.]+) /g)].map((m) => m[1]);
+  const rows = [...doc.matchAll(/<td class="amount">([\d.,]+) /g)].map((m) => +m[1].replace(/,/g, ''));
+  const shown = [...doc.matchAll(/class="v">([−\d.,]+) /g)].map((m) => m[1]);
   // Subtotal, Discount, Rush, Shipping, VAT.
-  assert.equal(shown[0], '1162.50');
+  assert.equal(shown[0], '1,162.50');
   assert.equal(shown[1], '−162.50');
   assert.ok(Math.abs(rows.reduce((s, n) => s + n, 0) - 1162.5) < 0.005, `rows ${rows}`);
   // The total is the price, unchanged.
-  assert.match(doc, /1150\.00<span class="unit">/);
+  assert.match(doc, /1,150\.00<span class="unit">/);
   // And the rule agrees with the Subtotal the case prints.
   const { invoiceSummary } = require('../lib/invoice-document.js');
   require('../lib/tax.js');

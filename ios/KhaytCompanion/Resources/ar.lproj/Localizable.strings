@@ -1,5 +1,5 @@
 /* Tabs */
-"tab.home" = "الرئيسية";
+"tab.home" = "اليوم";
 "tab.orders" = "الطلبات";
 "tab.inventory" = "المخزون";
 "tab.machines" = "الآلات";
@@ -274,7 +274,7 @@
 "spool.detail.remove_q" = "إزالة البكرة؟";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "طابور الإنتاج";
+"queue.title" = "الطلبات";
 "queue.empty" = "الطابور فارغ";
 "queue.empty.sub" = "لا طلبات نشطة.";
 "intake.title" = "الطلبات الواردة";
@@ -495,7 +495,7 @@
 "pair.pull.settings" = "الإعدادات";
 "pair.pull.open_orders" = "طلبات مفتوحة";
 "pair.pull.newest_finished" = "أحدث المنتهية";
-"pair.pull.foot" = "لم تُرسل المصروفات وملفات الطباعة والمنتجات وسجل التدقيق وبقية الدفتر. والهاتف يعلم أنها ليست لديه.";
+"pair.pull.foot" = "لم تُرسل المصروفات والمكتبة والمنتجات وسجل التدقيق وبقية الدفتر. والهاتف يعلم أنها ليست لديه.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "غ متبقٍ";
@@ -547,7 +547,7 @@
 "settings.from_book" = "يعمل من الدفتر";
 "settings.not_sent" = "لم تُرسل: %@.";
 "book.collection.expenses" = "المصروفات";
-"book.collection.printFiles" = "ملفات الطباعة";
+"book.collection.printFiles" = "المكتبة";
 "book.collection.products" = "المنتجات";
 "book.collection.auditLog" = "سجل التدقيق";
 "book.collection.giftCards" = "بطاقات الهدايا";
@@ -649,9 +649,9 @@
 "pay.status.partial" = "مدفوع جزئيًا";
 "pay.status.unpaid" = "غير مدفوع";
 "pay.owed" = "متبقٍّ %@";
-"pay.billed" = "المطلوب";
+"pay.billed" = "الإجمالي";
 "pay.total_hint" = "كل ما دُفع على هذا الطلب حتى الآن، لا دفعة اليوم فقط.";
-"pay.over_balance" = "المبلغ أكبر من المستحق. الرصيد المتبقي %@.";
+"pay.over_balance" = "المبلغ أكبر من المستحق. المستحق %@.";
 "pay.positive_only" = "أدخل المبلغ المستلم. الاسترداد يسجّله المالك.";
 "pay.not_payable" = "هذا الطلب ملغى أو صدر له إشعار دائن، فلا يُسجَّل عليه دفع.";
 "route.pending_differs" = "ربما حُفظت محاولتك الأخيرة على الماك. أرسلها كما هي أو تحقّق أولًا.";
@@ -1390,10 +1390,10 @@
 "job.section.parts" = "القطع";
 "job.section.money" = "المال";
 "job.section.activity" = "النشاط";
-"job.money.price" = "السعر";
+"job.money.price" = "الإجمالي";
 "job.money.paid" = "المدفوع";
-"job.money.owing" = "المتبقي";
-"job.money.owing_overdue" = "المتبقي · متأخر";
+"job.money.owing" = "مستحق";
+"job.money.owing_overdue" = "مستحق · متأخر";
 "job.parts.on_machine" = "على %@";
 "job.money.quote_sent" = "أُرسل";
 /* Settings in groups (S2) */

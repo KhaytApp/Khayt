@@ -3,8 +3,9 @@
  * A credit note needs an amount (UI review Dec 13). lib/invoice-reversal.js creditNote used to read an empty
  * or 0 amount as the WHOLE invoice (`typed || room`); now it issues nothing (`no_amount`) unless crediting in
  * full is asked for by name (`full: true`). The shared vectors (test/fixtures/credit-note-amount-vectors.json)
- * are replayed here; the Mac and the iPhone run this same lib file through the engine. The desktop's sheet
- * opens EMPTY, says "up to", and has its own Credit in full button (driven in a real DOM).
+ * are replayed here, and by the Mac's CreditNoteAmountTests through its engine (`vectors` only, today); the
+ * iPhone has no reader yet. `seenRoom` vectors: what the sheet showed as left must still be left (#3317 review).
+ * The desktop's sheet opens EMPTY, says "up to", and has its own Credit in full button (driven in a real DOM).
  */
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,14 +20,16 @@ const V = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'credit-no
 test('the vectors are what the rule writes', () => {
   execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'write-credit-note-amount-vectors.js'), '--check'], { stdio: 'pipe' });
   assert.ok(V.vectors.length >= 15);
+  assert.ok(V.seenRoom.length >= 8 && V.seenRoom.some((v) => v.expect.error === 'changed'));
 });
 
-for (const v of V.vectors) {
+for (const v of [...V.vectors, ...V.seenRoom]) {
   test(`vectors: ${v.name}`, () => {
     const order = { id: 'J', price: v.price, status: 'completed', date: '2026-12-01', creditNotes: v.earlier.map((a, i) => ({ id: 'e' + i, amount: a })) };
     const opts = { now: '2026-12-13T09:00:00.000Z', id: 'CN-x', reason: 'r' };
     if ('amount' in v) opts.amount = v.amount;
     if ('full' in v) opts.full = v.full;
+    if ('seenRoom' in v) opts.seenRoom = v.seenRoom;
     const before = order.creditNotes.length;
     const out = R.creditNote(order, opts);
     assert.deepEqual(out.ok ? { ok: true, amount: out.note.amount } : out, v.expect);
@@ -141,4 +144,113 @@ test('generateCreditNote refuses a missing amount before taking a number', () =>
   const alloc = body.indexOf('allocateCreditNoteNumber');
   assert.ok(guard > 0 && alloc > guard, 'the guard comes before any number is allocated');
   assert.match(body, /amount: creditAmount, full: full === true,/);
+});
+
+// ── What is left moved while the sheet was open (#3292 follow-up; the phone's `seenRoom`) ────────────────────
+// Main's number allocator (window.hubAPI.numbers, as the app has it): `meanwhile` runs while it is awaited.
+const mainNumbers = (s, meanwhile) => {
+  s.w.hubAPI = { numbers: async () => { await new Promise((r) => setTimeout(r, 0)); meanwhile(); return { ok: true, number: 'CN-2026-0001' }; } };
+};
+const creditElsewhere = (order, amount) => { order.creditNotes = (order.creditNotes || []).concat({ id: 'other', amount }); };
+
+test('Credit in full after the room moved: refused with what is left now, nothing issued', async () => {
+  const s = sheet(JOB());
+  s.full();
+  creditElsewhere(s.w.printLog[0], 50);          // a phone credits 50 while the sheet is open: 150 left, not 200
+  await s.commit();
+  assert.deepEqual(s.calls, [], 'no note for a figure the sheet never showed');
+  assert.equal(s.w.toasts.length, 1);
+  assert.match(s.w.toasts[0], /^cn\.room_changed /);
+  assert.match(s.w.toasts[0], /150/, 'the toast names what is left now');
+});
+
+test('a typed amount now above what is left is refused, not silently held to the room', async () => {
+  const s = sheet(JOB());
+  s.type(180);
+  creditElsewhere(s.w.printLog[0], 50);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.match(s.w.toasts[0] || '', /^cn\.room_changed .*150/);
+});
+
+test('a typed amount within the new room is refused too: any move, as the rule and the phone', async () => {
+  const s = sheet(JOB());
+  s.type(100);
+  creditElsewhere(s.w.printLog[0], 50);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.match(s.w.toasts[0] || '', /^cn\.room_changed .*150/);
+});
+
+test('a credit that lands while the number is being taken is caught after it (#3317 review MED)', async () => {
+  const s = sheet(JOB());
+  mainNumbers(s, () => creditElsewhere(s.w.printLog[0], 50));
+  s.type(180);
+  await s.commit();
+  assert.deepEqual(s.calls, [], 'nothing issued for 180 or 150');
+  assert.match(s.w.toasts[0] || '', /^cn\.room_changed .*150/);
+});
+
+test('in full, the same race: caught after the number', async () => {
+  const s = sheet(JOB());
+  mainNumbers(s, () => creditElsewhere(s.w.printLog[0], 50));
+  s.full();
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.match(s.w.toasts[0] || '', /^cn\.room_changed .*150/);
+});
+
+test('voided while the sheet was open: refused (the phone refuses it too)', async () => {
+  const s = sheet(JOB());
+  s.full();
+  s.w.printLog[0].voidedAt = '2026-12-13T10:00:00.000Z';
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(s.w.toasts, ['inv.already_voided']);
+});
+
+test('the book\'s job replaced by a sync while the number is taken: the note goes on the book\'s job', async () => {
+  const s = sheet(JOB());
+  const seenBy = [];
+  const rules = s.w.KhaytInvoiceReversal;
+  rules.creditNote = (o) => { seenBy.push(o); return { ok: false, error: 'nothing_to_credit' }; };
+  const fresh = JOB();
+  mainNumbers(s, () => { s.w.printLog[0] = fresh; });
+  s.type(60);
+  await s.commit();
+  assert.equal(seenBy.length, 1);
+  assert.equal(seenBy[0], fresh, 'written to the job in the book, not the object the sheet opened with');
+});
+
+test('the job deleted while the number is taken: nothing issued', async () => {
+  const s = sheet(JOB());
+  mainNumbers(s, () => { s.w.printLog.length = 0; });
+  s.type(60);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(s.w.toasts, ['cn.nothing_left']);
+});
+
+test('Credit in full when everything was credited meanwhile: "nothing left", nothing issued', async () => {
+  const s = sheet(JOB());
+  s.full();
+  creditElsewhere(s.w.printLog[0], 200);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(s.w.toasts, ['cn.nothing_left']);
+});
+
+test('Credit in full with nothing moved is asked for by name, as before', async () => {
+  const s = sheet(JOB());
+  s.full();
+  await s.commit();
+  assert.deepEqual(s.calls, [{ amount: null, full: true }]);
+  assert.ok(!s.w.toasts.some((m) => /room_changed/.test(m)), 'not refused as moved');
+});
+
+test('generateCreditNote with no amount says cn.no_amount and asks the rule nothing', async () => {
+  const s = sheet(JOB());
+  for (const amount of [0, null, '', -5, 'abc']) await s.w.generateCreditNote(s.w.printLog[0], amount, 'r', {});
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(s.w.toasts, ['cn.no_amount', 'cn.no_amount', 'cn.no_amount', 'cn.no_amount', 'cn.no_amount']);
 });

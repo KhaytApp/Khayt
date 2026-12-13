@@ -16,6 +16,8 @@ struct InvoiceParityTests {
         let script = """
         require('./lib/tax.js'); require('./lib/content-languages.js');
         require('./lib/invoice-language.js'); require('./lib/zatca-qr.js');
+        require('./lib/currencies.js'); require('./lib/business-scope.js');
+        require('./lib/order-payment.js'); require('./lib/order-money.js');
         require('./lib/invoice-document.js');
         process.stdout.write(String(JSON.stringify(\(expression))));
         """
@@ -115,6 +117,6 @@ struct InvoiceParityTests {
         #expect(html.count > 1000)
         #expect(html.contains("INV-2026-0021"))
         #expect(html.contains("300000000000003"))
-        #expect(html.contains("1150.00"))
+        #expect(html.contains("1,150.00"), "paper money is grouped (UI review Dec 13, item A)")
     }
 }

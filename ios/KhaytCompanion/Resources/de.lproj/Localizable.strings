@@ -1,5 +1,5 @@
 /* Tabs */
-"tab.home" = "Start";
+"tab.home" = "Heute";
 "tab.orders" = "Aufträge";
 "tab.inventory" = "Lager";
 "tab.machines" = "Drucker";
@@ -274,7 +274,7 @@
 "spool.detail.remove_q" = "Spule entfernen?";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "Produktionswarteschlange";
+"queue.title" = "Aufträge";
 "queue.empty" = "Warteschlange leer";
 "queue.empty.sub" = "Keine aktiven Aufträge.";
 "intake.title" = "Anfragen";
@@ -495,7 +495,7 @@
 "pair.pull.settings" = "Einstellungen";
 "pair.pull.open_orders" = "Offene Aufträge";
 "pair.pull.newest_finished" = "Neueste fertige";
-"pair.pull.foot" = "Ausgaben, Druckdateien, Produkte, das Prüfprotokoll und der Rest des Buchs wurden nicht gesendet. Das iPhone weiß, dass sie fehlen.";
+"pair.pull.foot" = "Ausgaben, die Bibliothek, Produkte, das Prüfprotokoll und der Rest des Buchs wurden nicht gesendet. Das iPhone weiß, dass sie fehlen.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "g übrig";
@@ -547,7 +547,7 @@
 "settings.from_book" = "Arbeit aus dem Buch";
 "settings.not_sent" = "Nicht gesendet: %@.";
 "book.collection.expenses" = "Ausgaben";
-"book.collection.printFiles" = "Druckdateien";
+"book.collection.printFiles" = "Bibliothek";
 "book.collection.products" = "Produkte";
 "book.collection.auditLog" = "das Prüfprotokoll";
 "book.collection.giftCards" = "Geschenkkarten";
@@ -649,9 +649,9 @@
 "pay.status.partial" = "Teilweise bezahlt";
 "pay.status.unpaid" = "Unbezahlt";
 "pay.owed" = "%@ offen";
-"pay.billed" = "Berechnet";
+"pay.billed" = "Gesamt";
 "pay.total_hint" = "Alles, was für diesen Auftrag bisher bezahlt wurde, nicht nur das heutige Geld.";
-"pay.over_balance" = "Das ist mehr als offen ist. Der offene Betrag ist %@.";
+"pay.over_balance" = "Das ist mehr als ausstehend. Ausstehend: %@.";
 "pay.positive_only" = "Gib das erhaltene Geld ein. Eine Erstattung erfasst der Inhaber.";
 "pay.not_payable" = "Dieser Auftrag ist storniert oder gutgeschrieben und nimmt keine Zahlung an.";
 "route.pending_differs" = "Dein letzter Versuch ist vielleicht schon auf dem Mac gespeichert. Sende dasselbe erneut oder prüfe zuerst.";
@@ -1390,10 +1390,10 @@
 "job.section.parts" = "Teile";
 "job.section.money" = "Geld";
 "job.section.activity" = "Aktivität";
-"job.money.price" = "Preis";
+"job.money.price" = "Gesamt";
 "job.money.paid" = "Bezahlt";
-"job.money.owing" = "Offen";
-"job.money.owing_overdue" = "Offen · überfällig";
+"job.money.owing" = "Ausstehend";
+"job.money.owing_overdue" = "Ausstehend · überfällig";
 "job.parts.on_machine" = "Auf %@";
 "job.money.quote_sent" = "Gesendet";
 /* Settings in groups (S2) */

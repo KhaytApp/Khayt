@@ -1,5 +1,5 @@
 /* Tabs */
-"tab.home" = "Accueil";
+"tab.home" = "Aujourd’hui";
 "tab.orders" = "Commandes";
 "tab.inventory" = "Inventaire";
 "tab.machines" = "Imprimantes";
@@ -274,7 +274,7 @@
 "spool.detail.remove_q" = "Supprimer la bobine ?";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "File de production";
+"queue.title" = "Commandes";
 "queue.empty" = "File vide";
 "queue.empty.sub" = "Aucune commande active.";
 "intake.title" = "Demandes";
@@ -495,7 +495,7 @@
 "pair.pull.settings" = "Réglages";
 "pair.pull.open_orders" = "Commandes ouvertes";
 "pair.pull.newest_finished" = "Dernières terminées";
-"pair.pull.foot" = "Les dépenses, fichiers d’impression, produits, journal d’audit et le reste du registre n’ont pas été envoyés. L’iPhone sait qu’il ne les a pas.";
+"pair.pull.foot" = "Les dépenses, la bibliothèque, les produits, le journal d’audit et le reste du registre n’ont pas été envoyés. L’iPhone sait qu’il ne les a pas.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "g restants";
@@ -547,7 +547,7 @@
 "settings.from_book" = "Données du registre";
 "settings.not_sent" = "Non envoyé : %@.";
 "book.collection.expenses" = "dépenses";
-"book.collection.printFiles" = "fichiers d’impression";
+"book.collection.printFiles" = "bibliothèque";
 "book.collection.products" = "produits";
 "book.collection.auditLog" = "le journal d’audit";
 "book.collection.giftCards" = "cartes cadeaux";
@@ -649,9 +649,9 @@
 "pay.status.partial" = "Partiellement payé";
 "pay.status.unpaid" = "Non payé";
 "pay.owed" = "%@ dû";
-"pay.billed" = "Facturé";
+"pay.billed" = "Total";
 "pay.total_hint" = "Tout ce qui a été payé sur cette tâche jusqu’ici, pas seulement l’argent d’aujourd’hui.";
-"pay.over_balance" = "C'est plus que ce qui est dû. Le solde est de %@.";
+"pay.over_balance" = "C'est plus que ce qui est dû. Dû : %@.";
 "pay.positive_only" = "Saisissez l'argent reçu. Un remboursement est enregistré par le propriétaire.";
 "pay.not_payable" = "Ce travail est annulé ou crédité, il n'accepte pas de paiement.";
 "route.pending_differs" = "Votre dernier essai est peut-être déjà enregistré sur le Mac. Renvoyez le même, ou vérifiez d'abord.";
@@ -1390,10 +1390,10 @@
 "job.section.parts" = "Pièces";
 "job.section.money" = "Argent";
 "job.section.activity" = "Activité";
-"job.money.price" = "Prix";
+"job.money.price" = "Total";
 "job.money.paid" = "Payé";
-"job.money.owing" = "Restant dû";
-"job.money.owing_overdue" = "Restant dû · en retard";
+"job.money.owing" = "Dû";
+"job.money.owing_overdue" = "Dû · en retard";
 "job.parts.on_machine" = "Sur %@";
 "job.money.quote_sent" = "Envoyé";
 /* Settings in groups (S2) */

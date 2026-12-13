@@ -63,6 +63,9 @@ const CASES = [
       parts: [Object.assign({}, PARTS[0], { agreedPrice: 50 }), PARTS[1]],
     }),
     opts: { settings: SHOP },
+    // The tax split of ITS price (132.50 at 15% inclusive), not the 1150.00 every other case is handed:
+    // with the canned figures its Total read 1,150.00 above a Balance due of 132.50 (#3301 review).
+    money: { total: '132.50', vatAmount: '17.28', subtotal: '115.22', subtotalShown: '115.22' },
   },
   {
     name: 'paid-with-bank',

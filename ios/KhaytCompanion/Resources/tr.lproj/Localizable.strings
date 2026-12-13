@@ -1,6 +1,6 @@
 /* Tabs */
-"tab.home" = "Ana Sayfa";
-"tab.orders" = "Siparişler";
+"tab.home" = "Bugün";
+"tab.orders" = "İşler";
 "tab.inventory" = "Envanter";
 "tab.machines" = "Yazıcılar";
 "tab.clients" = "Müşteriler";
@@ -61,7 +61,7 @@
 "settings.notifications" = "Bildirimler";
 "settings.notify.queue" = "Sıra değişiklikleri";
 "settings.notify.connection" = "Bağlantı kesildi";
-"settings.notify.overdue" = "Geciken siparişler";
+"settings.notify.overdue" = "Geciken işler";
 "settings.notify.low_stock" = "Filament azaldı";
 
 /* Status */
@@ -83,8 +83,8 @@
 "notify.queue.body" = "Sırada %d iş var (%d yazdırılıyor)";
 "notify.offline.title" = "Khayt bağlantısı kesildi";
 "notify.offline.body" = "Bu Wi‑Fi ağında bilgisayarınıza ulaşılamıyor";
-"notify.overdue.title" = "Geciken siparişler";
-"notify.overdue.body" = "%d siparişin teslim tarihi geçti";
+"notify.overdue.title" = "Geciken işler";
+"notify.overdue.body" = "%d işin teslim tarihi geçti";
 "notify.low_stock.title" = "Filament azaldı";
 "notify.low_stock.body" = "%d makara 200 g’ın altında";
 
@@ -195,15 +195,15 @@
 /* Redesign: order and spool rows (design/iOS UI/khayt-i18n.jsx) */
 "orders.late" = "GECİKMİŞ";
 "orders.queue_clear" = "Sıra boş";
-"orders.pick" = "Bir sipariş seçin";
+"orders.pick" = "Bir iş seçin";
 "orders.pick.sub" = "Sayfası listenin yanında açılır.";
 "clients.pick" = "Bir müşteri seçin";
 "clients.pick.sub" = "Sayfası listenin yanında açılır.";
 "inventory.pick" = "Bir makara seçin";
 "inventory.pick.sub" = "Sayfası rafın yanında açılır.";
-"orders.queue_clear.sub" = "Her şey tamam — aktif sipariş yok";
-"orders.no_completed" = "Tamamlanan sipariş yok";
-"orders.no_completed.sub" = "Tamamlanan siparişler burada görünür";
+"orders.queue_clear.sub" = "Her şey tamam — aktif iş yok";
+"orders.no_completed" = "Tamamlanan iş yok";
+"orders.no_completed.sub" = "Tamamlanan işler burada görünür";
 "inventory.none" = "Henüz makara yok";
 "inventory.none.sub" = "Başlamak için ilk makaranızı ekleyin";
 "inventory.no_results" = "Sonuç yok";
@@ -236,16 +236,16 @@
 "field.brand" = "Marka";
 
 /* New order */
-"order.new.title" = "Yeni sipariş";
+"order.new.title" = "Yeni iş";
 "order.new.title_quote" = "Yeni teklif";
 "order.new.type" = "Tür";
-"order.new.order" = "Sipariş";
+"order.new.order" = "İş";
 "order.new.quote" = "Teklif";
 "order.new.details" = "Ayrıntılar";
 "order.new.project" = "Proje";
 "order.new.client" = "Müşteri";
 "order.new.client.saved" = "Kayıtlı müşteri";
-"order.new.client.pick" = "Bu siparişi kayıtlı müşteriye bağlar.";
+"order.new.client.pick" = "Bu işi kayıtlı müşteriye bağlar.";
 "order.new.material" = "Malzeme";
 "order.new.price" = "Fiyat";
 "order.new.price_in" = "Fiyat (%@)";
@@ -258,8 +258,8 @@
 "order.new.add" = "Sıraya ekle";
 
 /* Order detail */
-"order.detail.title" = "Sipariş";
-"order.detail.id" = "Sipariş No";
+"order.detail.title" = "İş";
+"order.detail.id" = "İş No";
 "order.detail.assigned" = "Atanan";
 
 /* Spool detail */
@@ -274,9 +274,9 @@
 "spool.detail.remove_q" = "Makara kaldırılsın mı?";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "Üretim sırası";
+"queue.title" = "İşler";
 "queue.empty" = "Sıra boş";
-"queue.empty.sub" = "Aktif sipariş yok.";
+"queue.empty.sub" = "Aktif iş yok.";
 "intake.title" = "Talepler";
 "intake.empty" = "Gelen kutusu boş";
 "intake.empty.sub" = "Talep formunuzdan, WhatsApp’tan ve diğer kaynaklardan gelen yeni iş talepleri burada görünür.";
@@ -385,7 +385,7 @@
 "error.amount_required" = "Tutar gerekli.";
 "error.partial_add" = "%2$d makaradan %1$d tanesi eklendi, sonra: %3$@";
 "error.unexpected_spool" = "Makara eklenirken beklenmeyen yanıt alındı";
-"error.invalid_order_id" = "Geçersiz sipariş numarası.";
+"error.invalid_order_id" = "Geçersiz iş numarası.";
 "settings.notifications.allow" = "Bildirimlere izin ver";
 "unit.g" = "g";
 "unit.h" = "sa";
@@ -424,7 +424,7 @@
 
 /* Order detail sheet (khayt-orders.jsx) */
 "order.detail.move_to" = "%@ aşamasına taşı";
-"order.detail.complete" = "Sipariş tamamlandı";
+"order.detail.complete" = "İş tamamlandı";
 "order.detail.due_date" = "Termin";
 "order.detail.printer" = "Yazıcı";
 "order.detail.printing_on" = "Yazdırıldığı yazıcı";
@@ -461,7 +461,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Geçmiş";
-"orders.window.count" = "%1$@ / %2$@ sipariş";
+"orders.window.count" = "%1$@ / %2$@ iş";
 "orders.window.body" = "Bitmemiş olanların tümü ve bitenlerin en yeni %@ tanesi. Daha eski geçmiş Mac’te kalır.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Adet";
@@ -493,9 +493,9 @@
 "pair.pull.title" = "Dükkânın defteri kopyalanıyor";
 "pair.pull.body" = "Hepsi değil, çalışma seti — geçmiş Mac’te kalır.";
 "pair.pull.settings" = "Ayarlar";
-"pair.pull.open_orders" = "Açık siparişler";
+"pair.pull.open_orders" = "Açık işler";
 "pair.pull.newest_finished" = "En yeni biten";
-"pair.pull.foot" = "Giderler, baskı dosyaları, ürünler, denetim günlüğü ve defterin geri kalanı gönderilmedi. Telefon bunlara sahip olmadığını bilir.";
+"pair.pull.foot" = "Giderler, kitaplık, ürünler, denetim günlüğü ve defterin geri kalanı gönderilmedi. Telefon bunlara sahip olmadığını bilir.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "g kaldı";
@@ -531,9 +531,9 @@
 
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ açık";
-"clients.orders" = "sipariş";
+"clients.orders" = "iş";
 "clients.window.count" = "%@ müşteri";
-"clients.window.body" = "Tüm müşteriler telefona gelir. Sipariş toplamları gelmez — bunlar telefonda olmayan geçmişi gerektirir.";
+"clients.window.body" = "Tüm müşteriler telefona gelir. İş toplamları gelmez — bunlar telefonda olmayan geçmişi gerektirir.";
 "clients.call" = "Ara";
 "clients.whatsapp" = "WhatsApp";
 "clients.email" = "E-posta";
@@ -547,7 +547,7 @@
 "settings.from_book" = "Defterden çalışılıyor";
 "settings.not_sent" = "Gönderilmedi: %@.";
 "book.collection.expenses" = "giderler";
-"book.collection.printFiles" = "baskı dosyaları";
+"book.collection.printFiles" = "kitaplık";
 "book.collection.products" = "ürünler";
 "book.collection.auditLog" = "denetim günlüğü";
 "book.collection.giftCards" = "hediye kartları";
@@ -627,7 +627,7 @@
 
 /* Sample shop */
 "pair.sample" = "Örnek bir dükkânla keşfedin";
-"pair.sample.footer" = "Yalnızca bu telefonda duran uydurma bir dükkân — siparişler, makaralar, yazıcılar. Hiçbiri telefondan çıkmaz; istediğiniz zaman Mac’inizle eşleyebilirsiniz.";
+"pair.sample.footer" = "Yalnızca bu telefonda duran uydurma bir dükkân — işler, makaralar, yazıcılar. Hiçbiri telefondan çıkmaz; istediğiniz zaman Mac’inizle eşleyebilirsiniz.";
 "sample.banner" = "Örnek dükkân";
 "sample.banner.line" = "Buradakilerin hiçbiri gerçek değil ve hiçbiri telefondan çıkmaz.";
 "sample.pair" = "Mac’imle eşle";
@@ -649,9 +649,9 @@
 "pay.status.partial" = "Kısmen ödendi";
 "pay.status.unpaid" = "Ödenmedi";
 "pay.owed" = "%@ alacak";
-"pay.billed" = "Faturalanan";
+"pay.billed" = "Toplam";
 "pay.total_hint" = "Bu iş için şimdiye kadar ödenen her şey, yalnızca bugünün parası değil.";
-"pay.over_balance" = "Bu, borçtan fazla. Kalan bakiye %@.";
+"pay.over_balance" = "Bu, alacaktan fazla. Alacak: %@.";
 "pay.positive_only" = "Alınan parayı girin. İadeyi işletme sahibi kaydeder.";
 "pay.not_payable" = "Bu iş iptal edildi veya alacaklandırıldı, ödeme alınamaz.";
 "route.pending_differs" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Aynısını yeniden gönderin ya da önce kontrol edin.";
@@ -754,15 +754,15 @@
 /* Order photos on the customer's tracking page (khayt-cloud #111) */
 "photos.title" = "Müşteri sayfasındaki fotoğraflar";
 "photos.none" = "Henüz fotoğraf yok. Bitmiş parçayı ekleyin, müşteri takip sayfasında görsün.";
-"photos.note" = "Siparişin bağlantısına sahip herkes bu fotoğrafları görebilir. Konum verileri saklanmadan önce kaldırılır.";
-"photos.needs_cloud" = "Bu siparişin takip sayfasına fotoğraf eklemek için Ayarlar’da Khayt Cloud’da oturum açın.";
-"photos.one" = "Sipariş fotoğrafı";
+"photos.note" = "İşin bağlantısına sahip herkes bu fotoğrafları görebilir. Konum verileri saklanmadan önce kaldırılır.";
+"photos.needs_cloud" = "Bu işin takip sayfasına fotoğraf eklemek için Ayarlar’da Khayt Cloud’da oturum açın.";
+"photos.one" = "İş fotoğrafı";
 "photos.remove" = "Fotoğrafı kaldır";
 "photos.remove.title" = "Bu fotoğraf kaldırılsın mı?";
 "photos.remove.message" = "Müşterinin takip sayfasından kalkar.";
-"photos.err.full" = "Bu siparişte zaten %lld fotoğraf var. Başka eklemek için birini kaldırın.";
+"photos.err.full" = "Bu işte zaten %lld fotoğraf var. Başka eklemek için birini kaldırın.";
 "photos.err.too_large" = "Bu fotoğraf küçültülse bile göndermek için çok büyük.";
-"photos.err.not_published" = "Bu siparişin henüz takip sayfası yok. Önce Mac’ten yayımlayın.";
+"photos.err.not_published" = "Bu işin henüz takip sayfası yok. Önce Mac’ten yayımlayın.";
 "photos.err.viewer" = "Khayt Cloud oturumunuz bu dükkânı yalnızca görüntüleyebilir, değiştiremez.";
 "photos.err.not_an_image" = "Bu dosya Khayt’ın kullanabileceği bir fotoğraf değil. JPEG veya PNG seçin.";
 "photos.err.http" = "Khayt Cloud fotoğrafı kabul etmedi (hata %lld). Yeniden deneyin.";
@@ -1058,7 +1058,7 @@
 "customer.messages" = "Mesajlar";
 "customer.messages.none" = "Henüz kayıtlı mesaj yok.";
 "customer.needs_book" = "Bu müşterinin sayfası için dükkânın defterinin bu telefonda olması gerekir.";
-"customer.new_order" = "Bu müşteri için yeni sipariş";
+"customer.new_order" = "Bu müşteri için yeni iş";
 /* Rush, machine job */
 "orders.rush" = "Acele";
 "machines.job" = "İş: %@";
@@ -1390,10 +1390,10 @@
 "job.section.parts" = "Parçalar";
 "job.section.money" = "Para";
 "job.section.activity" = "Etkinlik";
-"job.money.price" = "Fiyat";
+"job.money.price" = "Toplam";
 "job.money.paid" = "Ödenen";
-"job.money.owing" = "Kalan";
-"job.money.owing_overdue" = "Kalan · gecikmiş";
+"job.money.owing" = "Alacak";
+"job.money.owing_overdue" = "Alacak · gecikmiş";
 "job.parts.on_machine" = "%@ üzerinde";
 "job.money.quote_sent" = "Gönderildi";
 /* Settings in groups (S2) */
@@ -1473,7 +1473,7 @@
 "job.next.fail_check" = "KK’den geçmedi";
 "job.blocked.production_paused" = "Üretim duraklatıldı — yeni baskılara başlamadan önce sürdürün.";
 "job.blocked.wip" = "“%2$@” için WIP limitine (%1$@) ulaşıldı — taşıma engellendi";
-"job.blocked.assembly_not_assembled" = "Tüm parçalar KK’den geçti — siparişi tamamlamak için montajı monte edildi olarak işaretleyin.";
+"job.blocked.assembly_not_assembled" = "Tüm parçalar KK’den geçti — işi tamamlamak için montajı monte edildi olarak işaretleyin.";
 "job.blocked.assembly_parts" = "Beklenen parça(lar): %@";
 "job.blocked.other" = "Buradan yapılamaz";
 "job.pill.paid" = "Ödendi";
@@ -1794,9 +1794,9 @@
 "outside.not_served" = "Mac’iniz veya bilgisayarınız henüz iPhone için bir yazıcının geçmişini okuyamıyor. Oradaki Khayt’ı güncelleyin ya da Mac’te “Khayt dışında yazdırıldı” özelliğini kullanın.";
 "outside.unreachable" = "Mac’e ulaşılamadı. Hiçbir şey değişmedi; bunun için atölyenin Wi-Fi ağı gerekir.";
 "outside.why.no_machine" = "Bu yazıcı artık atölyede değil.";
-"outside.why.no_job" = "Bu sipariş artık atölyenin defterinde değil.";
+"outside.why.no_job" = "Bu iş artık atölyenin defterinde değil.";
 "outside.why.no_history" = "Bu yazıcı Khayt'ın okuyabileceği bir geçmiş tutmuyor. Klipper yazıcılar (Moonraker) tutar.";
-"outside.why.not_for_job" = "Bir teklife ya da iptal edilmiş, kargolanmış veya teslim edilmiş bir siparişe baskı bağlanamaz.";
+"outside.why.not_for_job" = "Bir teklife ya da iptal edilmiş, kargolanmış veya teslim edilmiş bir işe baskı bağlanamaz.";
 "outside.why.not_in_history" = "Bu baskı artık yazıcının son geçmişinde değil.";
 "outside.why.other" = "Mac bunu şu anda yapamadı. Hiçbir şey değişmedi.";
 /* A stage move the Mac did not answer, after re-reading the job */
@@ -1835,12 +1835,12 @@
 "reversal.void.menu" = "Faturayı iptal et…";
 "reversal.void.menu.sub" = "%@ faturasını kalıcı olarak geri alır";
 "reversal.void.title" = "Faturayı iptal et";
-"reversal.void.confirm" = "%@ numaralı siparişin faturası iptal edilsin mi? Bu işlem geri alınamaz.";
+"reversal.void.confirm" = "%@ numaralı işin faturası iptal edilsin mi? Bu işlem geri alınamaz.";
 "reversal.void.reason" = "Neden (isteğe bağlı)";
 "reversal.void.reason.placeholder" = "ör. müşteri iptal etti, mükerrer fatura…";
-"reversal.void.waste" = "İptal edilen siparişten malzeme";
+"reversal.void.waste" = "İptal edilen işten malzeme";
 "reversal.void.waste.amount" = "%1$@ g %2$@ fire kaydına geçer";
-"reversal.void.waste_note" = "İptal edilen siparişten malzeme";
+"reversal.void.waste_note" = "İptal edilen işten malzeme";
 "reversal.void.note" = "Fatura defterde iptal olarak kalır ve atölyenin gelirinden çıkar.";
 "reversal.void.button" = "Faturayı iptal et";
 "reversal.void.already" = "Bu fatura zaten iptal edilmiş.";

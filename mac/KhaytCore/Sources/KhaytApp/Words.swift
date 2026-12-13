@@ -1079,7 +1079,6 @@ final class Words {
         "mac.figures_sliced": ["en": "From the sliced file", "ar": "من الملف المقطَّع"],
         "mac.figures_estimated": ["en": "Estimated from the model's shape", "ar": "تقدير من شكل النموذج"],
         "mac.figures_part_estimated": ["en": "Partly estimated from the model's shape", "ar": "تقدير جزئي من شكل النموذج"],
-        "mac.paid_in_full": ["en": "Paid in full", "ar": "مدفوع بالكامل"],
         "mac.plates_all": ["en": "All", "ar": "الكل"],
         "mac.plate_chip": ["en": "{n} · {time} · {grams} g", "ar": "{n} · {time} · {grams} غ"],
         "mac.take_the_job":  ["en": "Take the job",   "ar": "استلام الطلب"],
@@ -1658,7 +1657,7 @@ final class Words {
         "mac.eod_overdue":   ["en": "Past due",       "ar": "متأخرة عن موعدها"],
         "mac.eod_waste":     ["en": "Filament wasted", "ar": "الخيوط المهدرة"],
         "mac.eod_hours":     ["en": "Hours logged",   "ar": "الساعات المسجلة"],
-        "mac.eod_due_today": ["en": "Due today, not finished", "ar": "مستحقة اليوم ولم تُنجز"],
+        "mac.eod_due_today": ["en": "Due today, not finished", "ar": "للتسليم اليوم ولم تُنجز"],
         "mac.eod_finished_list": ["en": "Finished today", "ar": "أُنجز اليوم"],
         "mac.eod_nothing":   ["en": "Nothing was finished today.", "ar": "لم يُنجز أي طلب اليوم."],
         // The File menu's Mac commands — see `Shop+Conventions.swift`.
@@ -2728,7 +2727,7 @@ final class Words {
         "mac.sorted_by_urgency": ["en": "sorted by urgency", "ar": "مرتّب حسب الأولوية"],
         "mac.col_state": ["en": "State", "ar": "الحالة"],
         "mac.col_job": ["en": "Job", "ar": "الطلب"],
-        "mac.col_due": ["en": "Due", "ar": "الاستحقاق"],
+        "mac.col_due": ["en": "Due", "ar": "التسليم"],
         "mac.col_charged": ["en": "Charged", "ar": "المحسوب"],
         "mac.col_margin": ["en": "Margin", "ar": "الهامش"],
         "mac.charged_net": ["en": "Charged, net", "ar": "المحسوب، صافي"],
@@ -3465,7 +3464,7 @@ final class Words {
         "mac.widget_idle":      ["en": "Every printer is free", "ar": "كل الطابعات متاحة"],
         "mac.widget_paused":    ["en": "Paused",                "ar": "متوقفة مؤقتًا"],
         "mac.widget_today":     ["en": "Today",                 "ar": "اليوم"],
-        "mac.widget_due_today": ["en": "Due today",             "ar": "مستحقة اليوم"],
+        "mac.widget_due_today": ["en": "Due today",             "ar": "للتسليم اليوم"],
         "mac.widget_late":      ["en": "Late",                  "ar": "متأخرة"],
         "mac.widget_owed":      ["en": "Owed",                  "ar": "المستحق"],
         "mac.widget_updated":   ["en": "Updated",               "ar": "حُدّث"],
@@ -3659,6 +3658,8 @@ final class Words {
         "mac.weight":        ["en": "Weight",          "ar": "الوزن"],
         "mac.cost":          ["en": "Cost",            "ar": "التكلفة"],
         "mac.per_kilo":      ["en": "Per kilo",        "ar": "لكل كيلو"],
+        "mac.per_kilo_before_tax": ["en": "Per kilo {amount} before {tax}", "ar": "لكل كيلو {amount} قبل {tax}"],
+        "mac.costed_to_jobs_at":   ["en": "Costed to jobs at {amount}", "ar": "يُحتسب على الطلبات بـ {amount}"],
         "mac.inventory":     ["en": "Inventory",       "ar": "المخزون"],
         "mac.no_machines":   ["en": "No machines yet", "ar": "لا طابعات بعد"],
         // WAS "Printers added in Khayt appear here." Same stale pointer: this
@@ -3706,7 +3707,7 @@ final class Words {
         "mac.today_needs": ["en": "{n} things need you.", "ar": "{n} أمرًا يحتاجك."],
         "mac.today_needs_one": ["en": "{n} thing needs you.", "ar": "أمر واحد يحتاجك."],
         "mac.today_clear": ["en": "Nothing needs you right now.", "ar": "لا شيء يحتاجك الآن."],
-        "mac.today_summary": ["en": "{open} open · {printing} printing · {due} due today", "ar": "{open} مفتوحة · {printing} قيد الطباعة · {due} تستحق اليوم"],
+        "mac.today_summary": ["en": "{open} open · {printing} printing · {due} due today", "ar": "{open} مفتوحة · {printing} قيد الطباعة · {due} للتسليم اليوم"],
         "mac.owed_to_you": ["en": "Owed to you", "ar": "مستحق لك"],
         "mac.today_overdue": ["en": "{n} overdue", "ar": "{n} متأخرة"],
         "mac.today_trend": ["en": "{pct}% vs last month", "ar": "{pct}% عن الشهر الماضي"],
@@ -5763,6 +5764,8 @@ final class Words {
                               "ar": "السعر شامل {name} بنسبة {pct}%"],
         "mac.tax_exclusive": ["en": "{name} {pct}% added on top",
                               "ar": "تُضاف {name} بنسبة {pct}% على السعر"],
+        "mac.tax_short_inclusive": ["en": "Incl. tax {pct}%", "ar": "شامل الضريبة {pct}%"],
+        "mac.tax_short_exclusive": ["en": "+ tax {pct}%", "ar": "+ الضريبة {pct}%"],
         // Six months of takings on the dashboard, and the sentence over them.
         //
         // A SENTENCE, not the word "Revenue" over an axis. The HIG asks a chart
@@ -7127,7 +7130,7 @@ final class Words {
         "mac.mbh_plates_free": ["en": "All {n} plates are free", "ar": "الأسرّة الـ\u{2068}{n}\u{2069} كلها فارغة"],
         "mac.mbh_plate_free": ["en": "The plate is free", "ar": "السرير فارغ"],
         "mac.mbh_next_up": ["en": "Next up: {job}.", "ar": "التالي: \u{2068}{job}\u{2069}."],
-        "mac.mbh_next_up_today": ["en": "Next up: {job}, due today.", "ar": "التالي: \u{2068}{job}\u{2069}، مستحق اليوم."],
+        "mac.mbh_next_up_today": ["en": "Next up: {job}, due today.", "ar": "التالي: \u{2068}{job}\u{2069}، للتسليم اليوم."],
         "mac.mbh_next_up_due": ["en": "Next up: {job}, due {date}.", "ar": "التالي: \u{2068}{job}\u{2069}، مستحق \u{2068}{date}\u{2069}."],
         "mac.mbh_start_next": ["en": "Start the next job", "ar": "ابدأ الطلب التالي"],
         "mac.mbh_nothing_queued": ["en": "Nothing queued. Enjoy the quiet.", "ar": "لا شيء في الانتظار. استمتع بالهدوء."],
@@ -7529,7 +7532,6 @@ final class Words {
         // supplying it here would shadow eight other languages with two.
         "mach.api_key",
         "exp.vat_paid", "exp.vat_paid_hint", "exp.vat_reclaimed", "exp.vat_due",
-        "inv.costs_a_job",
         "queue.quote", "queue.pending", "queue.printing", "queue.completed",
         "queue.delivered", "doc.client", "doc.due", "doc.notes", "common.total",
         "an.range.month", "an.range.last_month", "an.range.quarter", "an.range.year",

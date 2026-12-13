@@ -13,7 +13,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>other</key>
-			<string>%d件の注文が遅延しています</string>
+			<string>%d件のジョブが遅延しています</string>
 		</dict>
 	</dict>
 	<key>pulse.low_stock</key>

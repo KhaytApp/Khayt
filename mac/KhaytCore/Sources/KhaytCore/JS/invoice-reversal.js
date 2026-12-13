@@ -124,7 +124,8 @@
    * Issue a credit note. `opts` is `{ amount, reason, now, id }`, or `{ full: true, … }` to credit what is
    * left; an amount is held to `creditRoom`. Returns `{ ok, order, note }`, or `{ ok: false, error:
    * 'nothing_to_credit' }` when the job is credited in full already (or was never priced), or `{ ok: false,
-   * error: 'no_amount', room }` when no amount of at least 0.01 was given and `full` was not asked for.
+   * error: 'no_amount', room }` when no amount of at least 0.01 was given and `full` was not asked for, or
+   * `{ ok: false, error: 'changed', room }` when `seenRoom` was passed and what is left is no longer it.
    */
   /** What a credit note keeps of how it was issued (see creditNote). */
   const CN_TITLES = ['doc.credit_note', 'doc.tax_credit_note', 'doc.simplified_tax_credit_note'];
@@ -234,6 +235,14 @@
     if (!order) return { ok: false, error: 'gone' };
     const room = creditRoom(order);
     if (room < 0.01) return { ok: false, error: 'nothing_to_credit' };
+    // WHAT THE SHEET SAW (#3317 review; the phone's `seenRoom`, InvoiceReversal.swift): a caller that showed
+    // "up to X" passes X as `seenRoom`. If what is left is no longer X, to the cent (a phone or the Mac credited
+    // the job, or its price moved), nothing is issued: `changed`, with the room now, so the sheet can say it.
+    // Any move refuses, a typed amount within the new room too, as the phone does. Left out, nothing changes.
+    if (o.seenRoom != null && o.seenRoom !== '') {
+      const seen = Math.round(num(o.seenRoom) * 100) / 100;
+      if (Math.abs(room - seen) > 0.005) return { ok: false, error: 'changed', room };
+    }
     // AN AMOUNT IS REQUIRED (UI review Dec 13): an empty or 0 amount used to credit the WHOLE invoice
     // (`typed || room`), and a negative one a cent. Crediting in full is asked for by name (`full: true`);
     // otherwise the amount, to the cent, must be at least 0.01, or nothing is issued (`no_amount`, with the
@@ -599,7 +608,10 @@
     const esc = c.escapeHtml || ((s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
-    const money = c.fmtMoney || ((n) => num(n).toFixed(2));
+    // Paper money is grouped (UI review Dec 13, item A), as on the invoice it reverses: the same rule as
+    // lib/invoice-document.js groupDigits, idempotent. The QR's amounts (above) do not come through here.
+    const plainMoney = c.fmtMoney || ((n) => num(n).toFixed(2));
+    const money = (n) => String(plainMoney(n)).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
     const date = c.formatPrintDate || ((d) => String(d || ''));
     const settings = c.settings || {};
     const i18n = c.i18n || { current: 'en' };

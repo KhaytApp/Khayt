@@ -1345,7 +1345,9 @@ extension Shop {
     /// registered, at what rate, and whether its prices include the tax — and
     /// the answer differs by country, which is exactly the sort of thing a
     /// second implementation gets subtly wrong.
-    func describeTax(_ settings: JSONValue?) async -> String? {
+    /// `short`: the sidebar's form, «شامل الضريبة 15%», which keeps the rate in view where the full
+    /// sentence was cut before it (UI review Dec 13, O8); the full one is its tooltip.
+    func describeTax(_ settings: JSONValue?, short: Bool = false) async -> String? {
         guard case .object(let dict)? = settings, let engine else { return nil }
         guard let profile = try? await engine.taxProfile(settings: dict), profile.isRegistered else { return nil }
         // `name` is the tax's own label from `lib/tax.js` — VAT, GST, what the
@@ -1353,7 +1355,9 @@ extension Shop {
         // around it is, and used not to be: this line sits in the sidebar
         // footer on every screen, and an Arabic shop read its tax name in
         // Arabic followed by "included in the price" in English.
-        let key = profile.mode == .inclusive ? "mac.tax_inclusive" : "mac.tax_exclusive"
+        let key = profile.mode == .inclusive
+            ? (short ? "mac.tax_short_inclusive" : "mac.tax_inclusive")
+            : (short ? "mac.tax_short_exclusive" : "mac.tax_exclusive")
         // The name in the app's language where it has one (`taxLabel`): the
         // Arabic line began with the Latin "VAT", so the whole line was laid
         // out left to right in a right-to-left sidebar (Nov 11 UI review, B22).

@@ -934,8 +934,12 @@ extension Shop {
     /// opening the save is read by its CHANGE from what the sheet opened at, and this app keeps money
     /// above the bill as owed back (`overpaidWrites`): the manual sheet only, as on the desktop. The
     /// portal's and the global flag stay off (`Shop.overpaidWrites`).
+    /// `answer`: the shop's answer to the price-cut question the sheet showed (item 80 B: Keep, with the
+    /// difference it showed), worked by lib's resolvePaidAboveBill; a moved difference is refused
+    /// (`price_below_changed`) and nothing is written.
     func recordPayment(_ id: Order.ID, amount: Double, method: String, paidAt: Date,
-                       opening: Double? = nil, key: String? = nil, keepExcess: Bool = false) async -> Bool {
+                       opening: Double? = nil, key: String? = nil, keepExcess: Bool = false,
+                       answer: KhaytEngine.PriceCutAnswer? = nil) async -> Bool {
         guard permitted("invoicing", "edit") else { return false }
         // A voided invoice takes no payment, from any door — the menu, the
         // row's menu, Go To, the sheet (#2954 read). Asked again on the live
@@ -953,7 +957,7 @@ extension Shop {
                                                             paidAt: Self.localDay(paidAt), refuseOverCap: true,
                                                             engine: engine, root: root,
                                                             overpaidWrites: opening != nil, keepExcess: keepExcess,
-                                                            paymentKey: key, opening: opening)
+                                                            paymentKey: key, opening: opening, answer: answer)
             outward = out
             return OneOrderEdit(order: done.order)
         }
@@ -982,7 +986,8 @@ extension Shop {
     func paymentInWrite(order: JSONValue, amount: Double, method: String, paidAt: String,
                         refuseOverCap: Bool, engine: KhaytEngine, root: [String: JSONValue],
                         overpaidWrites: Bool = false, keepExcess: Bool = false,
-                        paymentKey: String? = nil, opening: Double? = nil) async throws -> (PaymentRecorded, PaymentOutward) {
+                        paymentKey: String? = nil, opening: Double? = nil,
+                        answer: KhaytEngine.PriceCutAnswer? = nil) async throws -> (PaymentRecorded, PaymentOutward) {
         var out = PaymentOutward()
         if Self.invoiceVoided(order) {
             throw MoveRefused(sentence: self.words.callIt("inv.already_voided"))
@@ -1009,7 +1014,7 @@ extension Shop {
             orders: Self.rows(root, "printLog"),
             refuseOverCap: refuseOverCap, clients: Self.rows(root, "clients"),
             overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,
-            paymentKey: paymentKey, opening: opening)
+            paymentKey: paymentKey, answer: answer, opening: opening)
         // Refused by the rule: nothing is written, and the shop is told why.
         try Self.throwIfRefused(done, words: self.words, settings: settings)
 

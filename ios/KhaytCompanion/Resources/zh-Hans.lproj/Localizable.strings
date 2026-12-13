@@ -1,5 +1,5 @@
 /* Tabs */
-"tab.home" = "首页";
+"tab.home" = "今天";
 "tab.orders" = "订单";
 "tab.inventory" = "库存";
 "tab.machines" = "打印机";
@@ -274,7 +274,7 @@
 "spool.detail.remove_q" = "移除线轴？";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "生产队列";
+"queue.title" = "订单";
 "queue.empty" = "队列为空";
 "queue.empty.sub" = "没有进行中的订单。";
 "intake.title" = "受理";
@@ -495,7 +495,7 @@
 "pair.pull.settings" = "设置";
 "pair.pull.open_orders" = "未完成订单";
 "pair.pull.newest_finished" = "最新已完成";
-"pair.pull.foot" = "支出、打印文件、产品、审计日志及账本的其余部分未被发送。iPhone 知道自己没有这些数据。";
+"pair.pull.foot" = "支出、模型库、产品、审计日志及账本的其余部分未被发送。iPhone 知道自己没有这些数据。";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "克 剩余";
@@ -547,7 +547,7 @@
 "settings.from_book" = "使用账本中的数据";
 "settings.not_sent" = "未发送：%@。";
 "book.collection.expenses" = "支出";
-"book.collection.printFiles" = "打印文件";
+"book.collection.printFiles" = "模型库";
 "book.collection.products" = "产品";
 "book.collection.auditLog" = "审计日志";
 "book.collection.giftCards" = "礼品卡";
@@ -649,9 +649,9 @@
 "pay.status.partial" = "部分付款";
 "pay.status.unpaid" = "未付款";
 "pay.owed" = "待收 %@";
-"pay.billed" = "已开账";
+"pay.billed" = "合计";
 "pay.total_hint" = "此作业迄今为止已付的全部款项，而不仅是今天的。";
-"pay.over_balance" = "超出了应付金额。余额为 %@。";
+"pay.over_balance" = "超出了欠款。欠款为 %@。";
 "pay.positive_only" = "请输入收到的金额。退款由店主记录。";
 "pay.not_payable" = "这项工作已取消或已冲销，不能记录付款。";
 "route.pending_differs" = "你上次的操作可能已保存在 Mac 上。请原样重新发送，或先检查。";
@@ -1390,10 +1390,10 @@
 "job.section.parts" = "零件";
 "job.section.money" = "金额";
 "job.section.activity" = "动态";
-"job.money.price" = "价格";
+"job.money.price" = "合计";
 "job.money.paid" = "已付";
-"job.money.owing" = "待付";
-"job.money.owing_overdue" = "待付 · 已逾期";
+"job.money.owing" = "欠款";
+"job.money.owing_overdue" = "欠款 · 已逾期";
 "job.parts.on_machine" = "在 %@ 上";
 "job.money.quote_sent" = "已发送";
 /* Settings in groups (S2) */
