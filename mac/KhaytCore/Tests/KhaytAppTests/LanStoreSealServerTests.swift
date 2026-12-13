@@ -24,7 +24,7 @@ struct LanStoreSealServerTests {
                     tamper: ((inout [String: String]) -> Void)? = nil) async throws -> (LanServerTests.Bench.Reply, String) {
         var headers = peer.headers("GET", target)
         tamper?(&headers)
-        let reply = try await bench.send("GET", target, headers: headers, timeout: 30)
+        let reply = try await bench.send("GET", target, headers: headers)
         return (reply, headers["x-khayt-nonce"] ?? "")
     }
 
@@ -85,20 +85,20 @@ struct LanStoreSealServerTests {
         }
         // Signed for ?seal=1, sent without it (stripped on the path): the MAC fails first. Never the book.
         var headers = owner.headers("GET", "/api/store?seal=1")
-        var reply = try await bench.send("GET", "/api/store", headers: headers, timeout: 30)
+        var reply = try await bench.send("GET", "/api/store", headers: headers)
         #expect(reply.status == 401 && reply.json["reason"] as? String == "device-auth")
         #expect(reply.headers["x-khayt-reply-mac"] == nil)
         // Changed to seal=0, or reordered: the same.
         headers = owner.headers("GET", "/api/store?seal=1")
-        reply = try await bench.send("GET", "/api/store?seal=0", headers: headers, timeout: 30)
+        reply = try await bench.send("GET", "/api/store?seal=0", headers: headers)
         #expect(reply.status == 401)
         headers = owner.headers("GET", "/api/store?seal=1&scope=whole")
-        reply = try await bench.send("GET", "/api/store?scope=whole&seal=1", headers: headers, timeout: 30)
+        reply = try await bench.send("GET", "/api/store?scope=whole&seal=1", headers: headers)
         #expect(reply.status == 401, "the raw target, never a normalised one")
         // The PIN, no device key: asking for a seal is 400, never the book in the clear; asking nothing is as before.
-        reply = try await bench.send("GET", "/api/store?seal=1", headers: ["x-khayt-pin": PhoneRolesTests.pin], timeout: 30)
+        reply = try await bench.send("GET", "/api/store?seal=1", headers: ["x-khayt-pin": PhoneRolesTests.pin])
         #expect(reply.status == 400 && reply.json["reason"] as? String == "bad-seal" && reply.headers["x-khayt-reply-mac"] == nil)
-        reply = try await bench.send("GET", "/api/store", headers: ["x-khayt-pin": PhoneRolesTests.pin], timeout: 30)
+        reply = try await bench.send("GET", "/api/store", headers: ["x-khayt-pin": PhoneRolesTests.pin])
         #expect(reply.status == 200 && reply.headers["x-khayt-reply-mac"] == nil && reply.headers["x-khayt-sealed"] == nil)
     }
 
@@ -128,7 +128,7 @@ struct LanStoreSealServerTests {
             let delayMicros = (round % 60) * 250          // 0 … 15 ms
             DispatchQueue.global().asyncAfter(deadline: .now() + .microseconds(delayMicros)) { devices.remove(id) }
             let headers = owner.headers("GET", "/api/store?seal=1")
-            let reply = try await bench.send("GET", "/api/store?seal=1", headers: headers, timeout: 30)
+            let reply = try await bench.send("GET", "/api/store?seal=1", headers: headers)
             let text = String(decoding: reply.body, as: UTF8.self)
             if reply.status == 200, text.contains("\"settings\"") || text.contains("printLog") { leaks += 1 }
             else if reply.status == 200 {
@@ -171,7 +171,7 @@ struct LanStoreSealServerTests {
                     "x-khayt-mac": LanDevices.mac(key: key, canonical: canonical).base64EncodedString()]
         }
         let late = LanConnectorRoutesTests.now - 3600
-        var reply = try await bench.send("GET", "/api/store?seal=1", headers: headers(time: late, key: owner.key), timeout: 30)
+        var reply = try await bench.send("GET", "/api/store?seal=1", headers: headers(time: late, key: owner.key))
         #expect(reply.status == 401 && reply.json["reason"] as? String == "device-clock" && reply.json["now"] != nil)
         #expect(reply.headers["x-khayt-reply-mac"] == LanStoreSeal.replyMac(key: owner.key, nonce: String(repeating: "ab", count: 16),
                                                                           status: 401, body: reply.body))
@@ -179,7 +179,7 @@ struct LanStoreSealServerTests {
                                           nonce: String(repeating: "ab", count: 16), status: 401,
                                           replyMacHeader: reply.headers["x-khayt-reply-mac"], body: reply.body) == .refusal)
         // The same clock with a MAC under another key: device-auth, unsigned (the MAC is checked before the clock).
-        reply = try await bench.send("GET", "/api/store?seal=1", headers: headers(time: late, key: Data(repeating: 3, count: 32)), timeout: 30)
+        reply = try await bench.send("GET", "/api/store?seal=1", headers: headers(time: late, key: Data(repeating: 3, count: 32)))
         #expect(reply.status == 401 && reply.json["reason"] as? String == "device-auth" && reply.headers["x-khayt-reply-mac"] == nil)
     }
 }
