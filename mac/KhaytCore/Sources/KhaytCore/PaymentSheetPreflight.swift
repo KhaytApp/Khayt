@@ -51,29 +51,61 @@ public enum PaymentSheetPreflight {
                              planFloor: Double? = nil) -> State {
         guard live else { return .none }
         let scale = pow(10.0, Double(digits))
-        func unit(_ v: Double) -> Double { (v * scale).rounded() / scale }
         let half = 0.5 / scale
         // lib checks the typed figure against the plan's floor before anything else.
         if let planFloor, typed < planFloor - half { return .planRecorded(floor: planFloor) }
-        let delta = unit(typed - opening)
+        // lib/order-payment.js paymentDelta (#3304 review, Dec 13): the change on the owedNow grid
+        // (thousandths, or 0.0001 for a three-digit currency), never the unit. Rounded to the unit, an
+        // off-unit paid (400.4 yen) paid in full (718.3 owed) read "over by 1".
+        let d = delta(typed: typed, opening: opening, paidBefore: paidBefore, cap: cap, digits: digits)
         let mineHeld = min(keptMine, keptBack)
-        let rest = delta > 0 ? unit(paidBefore + delta - cap) : 0
-        if rest >= half { return .over(rest: rest) }
-        if delta < 0, -delta > unit(mineHeld + paidBefore) + half { return .belowKept }
-        let lowers = delta < 0 ? unit(-delta - mineHeld) : 0
+        if d.extra >= half { return .over(rest: d.extra) }
+        if d.delta < 0, -d.delta > d.grid(mineHeld + paidBefore) + half { return .belowKept }
+        let lowers = d.delta < 0 ? d.grid(-d.delta - mineHeld) : 0
         // #3206: the floor holds against the PAID the take-back leaves, not the typed box (paid + kept).
-        if let planFloor, lowers >= half, unit(paidBefore - lowers) < planFloor - half {
+        if let planFloor, lowers >= half, d.grid(paidBefore - lowers) < planFloor - half {
             return .planRecorded(floor: planFloor)
         }
-        if lowers >= half { return .lowersPaid(amount: lowers, keptStays: unit(keptBack - mineHeld)) }
+        if lowers >= half { return .lowersPaid(amount: lowers, keptStays: d.grid(keptBack - mineHeld)) }
         return .none
     }
 
-    /// What the box opens at: paid + kept still held, at the currency's digits (the desktop's
-    /// `opening`). A first payment's box starts at what is owed now (`firstFigure`), with any kept money
-    /// added to it.
+    /// What the box opens at: paid + kept still held, on the owedNow grid (the desktop's `opening`,
+    /// #3289 review MED / #3304 review): an off-unit paid of 211.6 yen opens at 211.6, never 212. A first
+    /// payment's box starts at what is owed now (`firstFigure`), with any kept money added to it.
     public static func opening(paid: Double, keptBack: Double, digits: Int) -> Double {
-        let scale = pow(10.0, Double(digits))
-        return ((paid + keptBack) * scale).rounded() / scale
+        let grid = pow(10.0, Double(max(3, digits + 1)))
+        return ((paid + keptBack) * grid).rounded() / grid
+    }
+
+    /// How a save reads a figure: lib/order-payment.js `paymentDelta`, the same sums, held to
+    /// test/fixtures/kept-money-once-vectors.json.
+    /// - delta: the change from the opening on the owedNow grid. - room: what the bill still takes.
+    /// - toPaid: the room exactly when the change is within half a unit of it or above it (Paid in full
+    ///   settles the job), else the change to the unit. - extra: above the room, to the unit; else 0.
+    public struct Delta: Equatable, Sendable {
+        public let delta: Double
+        public let room: Double
+        public let toPaid: Double
+        public let extra: Double
+        let gridScale: Double
+        /// A figure on the owedNow grid.
+        func grid(_ v: Double) -> Double { (v * gridScale).rounded() / gridScale }
+    }
+
+    public static func delta(typed: Double, opening: Double, paidBefore: Double, cap: Double, digits: Int) -> Delta {
+        let d = digits >= 0 ? digits : 2
+        let unit = pow(10.0, Double(d))
+        let half = 0.5 / unit
+        let gridScale = pow(10.0, Double(max(3, d + 1)))
+        func grid(_ v: Double) -> Double { (v * gridScale).rounded() / gridScale }
+        // To the unit FROM the grid's integer, so 1.005 is 1.01 (1.005 x 100 is 100.4999... as a Double).
+        func gridToUnit(_ v: Double) -> Double { (((v * gridScale).rounded()) / (gridScale / unit)).rounded() / unit }
+        let delta = grid(typed - grid(opening))
+        let room = max(0, grid(cap - paidBefore))
+        let settles = abs(delta - room) < half
+        let toPaid = delta < half ? 0 : (settles || delta > room ? room : gridToUnit(delta))
+        let extra = delta >= half && !settles && delta > room ? gridToUnit(delta - room) : 0
+        return Delta(delta: delta, room: room, toPaid: toPaid, extra: extra, gridScale: gridScale)
     }
 }

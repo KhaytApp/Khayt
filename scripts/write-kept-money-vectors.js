@@ -49,6 +49,40 @@ const CASES = [
   ['KWD: 100.1 more paid', job({ currency: 'KWD', price: 1200.5, paidAmount: 1000.125, ...kept(R('portal:p1', 50.005)) }), 1150.23, { cur: 'KWD' }],
   ['JPY: paid 100000, portal 5000, untouched', job({ currency: 'JPY', price: 120000, paidAmount: 100000, ...kept(R('portal:p1', 5000)) }), 105000, { cur: 'JPY' }],
   ['JPY: one yen more', job({ currency: 'JPY', price: 120000, paidAmount: 100000, ...kept(R('portal:p1', 5000)) }), 105001, { cur: 'JPY' }],
+  // ── On the owedNow grid, not the unit (#3304 review, Dec 13) ──────────────────────────────────────────
+  // An off-unit paid (the iPhone's figure rule writes one) plus this payment is stored EXACTLY. Rounded
+  // to the unit, Paid in full on the job below said "over by 1" and recorded 1118 paid, 0.7 still owed
+  // and a yen owed back that was never received.
+  ['JPY 10% on top: paid 400.4 in full at 364, price raised to 1017, Paid in full (718.3) settles it at 1118.7',
+    job({ currency: 'JPY', price: 1017, paidAmount: 400.4, paymentStatus: 'partial' }), 1118.7,
+    { cur: 'JPY', onTop: 10, expect: { result: 'saved', paid: 1118.7, kept: 0, status: 'paid' } }],
+  ['SAR: paid 308.645 of 349.31, Paid in full (40.665) settles it at 349.31',
+    job({ price: 349.31, paidAmount: 308.645, paymentStatus: 'partial' }), 349.31,
+    { expect: { result: 'saved', paid: 349.31, kept: 0, status: 'paid' } }],
+  ['JPY: 50 paid on top of an off-unit 211.6 stores 261.6 (not 262)',
+    job({ currency: 'JPY', price: 1000, paidAmount: 211.6, paymentStatus: 'partial' }), 261.6,
+    { cur: 'JPY', expect: { result: 'saved', paid: 261.6, kept: 0, status: 'partial' } }],
+  ['SAR: 50 paid on top of an off-unit 133.335 stores 183.335 (not 183.34)',
+    job({ price: 1000, paidAmount: 133.335, paymentStatus: 'partial' }), 183.335,
+    { expect: { result: 'saved', paid: 183.335, kept: 0, status: 'partial' } }],
+  // A typed payment is money handed over: to the unit (from the grid, so 1.005 is 1.01), unless it is
+  // within half a unit of what is owed, which settles the job exactly. These two end off the typed figure
+  // by design, so the writer's "ends at the typed figure" check is waived for them.
+  ['SAR: 1.005 typed on top of 10 pays 1.01 (to the unit, not 1.005, and not cut to 1.00)',
+    job({ price: 20, paidAmount: 10, paymentStatus: 'partial' }), 11.005,
+    { expect: { result: 'saved', paid: 11.01, kept: 0, status: 'partial' }, offTyped: true }],
+  ['JPY 10% on top: 718 typed against 718.3 owed is within half a yen: it settles the job at 1118.7',
+    job({ currency: 'JPY', price: 1017, paidAmount: 400.4, paymentStatus: 'partial' }), 1118.4,
+    { cur: 'JPY', onTop: 10, expect: { result: 'saved', paid: 1118.7, kept: 0, status: 'paid' }, offTyped: true }],
+  ['JPY 10% on top: one yen over in full, kept as owed back: exactly 1, not 0.7',
+    job({ currency: 'JPY', price: 1017, paidAmount: 400.4, paymentStatus: 'partial' }), 1119.7,
+    { cur: 'JPY', onTop: 10, keep: true, expect: { result: 'saved', paid: 1118.7, kept: 1, status: 'paid' } }],
+  ['JPY 10% on top: 1.4 yen over in full, kept as owed back: to the yen, 1 (not 1.4)',
+    job({ currency: 'JPY', price: 1017, paidAmount: 400.4, paymentStatus: 'partial' }), 1120.1,
+    { cur: 'JPY', onTop: 10, keep: true, expect: { result: 'saved', paid: 1118.7, kept: 1, status: 'paid' }, offTyped: true }],
+  ['JPY: an off-unit 211.6 lowered to 200 stores 200 (not 199.6)',
+    job({ currency: 'JPY', price: 1000, paidAmount: 211.6, paymentStatus: 'partial' }), 200,
+    { cur: 'JPY', expect: { result: 'saved', paid: 200, kept: 0, status: 'partial' } }],
 ];
 
 const nonManual = (o) => P.overpaidReceipts(o).filter((r) => !String(r.key || '').startsWith('manual:'))
@@ -59,6 +93,7 @@ function run([name, start, typed, x]) {
   const o = JSON.parse(JSON.stringify(start));
   const opt = x || {};
   const settings = { currency: opt.cur || 'SAR' };
+  if (opt.onTop) settings.tax = { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: opt.onTop }] };
   const book = [o];
   const opening = round((+o.paidAmount || 0) + P.overpaidIn(o) - P.overpaidRefunded(o));
   const cap = P.manualCap(o, { settings, clients: [], orders: book }).cap;
@@ -68,10 +103,18 @@ function run([name, start, typed, x]) {
   const after = { paid: round(o.paidAmount), kept: round(P.overpaidIn(o)), refunded: round(P.overpaidRefunded(o)) };
   const result = out.refused ? 'refused:' + out.refused : out.repeat ? 'nothing' : 'saved';
   if (Math.abs(typed - opening) < 1e-9 && opt.paidAt == null && result !== 'nothing') throw new Error(name + ': an untouched save changed something');
-  if (result === 'saved' && Math.abs(after.paid + after.kept - after.refunded - typed) > 0.0005) throw new Error(`${name}: ended ${after.paid}+${after.kept}-${after.refunded}, typed ${typed}`);
+  if (result === 'saved' && !opt.offTyped && Math.abs(after.paid + after.kept - after.refunded - typed) > 0.0005) throw new Error(`${name}: ended ${after.paid}+${after.kept}-${after.refunded}, typed ${typed}`);
   if (after.paid > cap + 0.0005) throw new Error(name + ': paid above the cap');
   if (Math.abs(nonManual(o) - otherBefore) > 0.0005) throw new Error(name + ': kept money not the sheet\'s own moved');
-  return { name, currency: settings.currency, job: start, opening, typed, keepExcessAsOwedBack: opt.keep === true, cap, result, after };
+  // A case that states its answer is held to it, so a wrong rule cannot write the file.
+  if (opt.expect) {
+    const e = opt.expect;
+    if (result !== e.result || after.paid !== e.paid || after.kept !== e.kept || (e.status && o.paymentStatus !== e.status)) {
+      throw new Error(`${name}: ${result}, paid ${after.paid}, kept ${after.kept}, status ${o.paymentStatus}`);
+    }
+  }
+  return Object.assign({ name, currency: settings.currency, job: start, opening, typed, keepExcessAsOwedBack: opt.keep === true, cap, result, after },
+    opt.onTop ? { taxOnTop: opt.onTop } : {}, opt.expect && opt.expect.status ? { status: o.paymentStatus } : {});
 }
 
 const vectors = {

@@ -349,13 +349,15 @@
         }
         if (typeof p.opening === 'number' && Number.isFinite(p.opening)) {
           handled = true;
-          const delta = toUnit(T - toUnit(p.opening));
+          // The change, what it pays and what is above the bill: `paymentDelta`, the one reading the
+          // desktop sheet and the Mac's preflight make of a figure before Save (#3304 review, Dec 13).
+          const reading = paymentDelta({ typed: T, opening: p.opening, paidBefore, cap, digits });
+          const { delta, toGrid } = reading;
           if (Math.abs(delta) < half) {
             if (sameRecord()) return { notices: [], effects: [], overpaid: 0, repeat: true };
             p = Object.assign({}, p, { amount: paidBefore });   // only the date or method
           } else if (delta > 0) {
-            const toPaid = Math.min(delta, Math.max(0, toUnit(cap - paidBefore)));
-            const extra = toUnit(delta - toPaid);
+            const { toPaid, extra } = reading;
             if (extra >= half) {
               if (c.keepExcessAsOwedBack !== true) {
                 return { refused: 'over_owed', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
@@ -374,27 +376,27 @@
                 return quiet([{ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: excess }], { overpaid: excess });
               }
             }
-            p = Object.assign({}, p, { amount: toUnit(paidBefore + toPaid) });
+            p = Object.assign({}, p, { amount: toGrid(paidBefore + toPaid) });
           } else {
             const take = -delta;
             // Only kept money STILL HELD can be taken back: a refunded receipt is already the customer's.
             const keptMineHeld = Math.min(keptMine, Math.max(0, milli(kept - overpaidRefunded(order))));
-            if (take > toUnit(keptMineHeld + paidBefore) + half) {
+            if (take > toGrid(keptMineHeld + paidBefore) + half) {
               return { refused: 'below_kept', cap, kept, keptMine,
                 notices: [{ type: 'refused', key: 'pay.below_kept_head', cap, kept }], effects: [] };
             }
             const fromMine = Math.min(take, keptMineHeld);
-            const fromPaid = Math.min(paidBefore, toUnit(take - fromMine));
+            const fromPaid = Math.min(paidBefore, toGrid(take - fromMine));
             // The plan's floor against the PAID this leaves, not the typed box (paid + kept): the take-back
             // lowers paid, and a row still saying "paid" for money the job no longer holds is what the floor
             // exists to stop (money fuzz p3, Dec 9; a regression from #3187). Refused before anything changes.
-            if (planFloor && toUnit(paidBefore - fromPaid) < planFloor.floor - planFloor.half) return planRefusal(planFloor.floor);
+            if (planFloor && toGrid(paidBefore - fromPaid) < planFloor.floor - planFloor.half) return planRefusal(planFloor.floor);
             if (fromMine >= half) {
               if (owedNow2() + half < fromMine) return moved();
               shrinkManual(order, milli(keptMine - fromMine), correctionDay(c), 'taken_back');
               if (fromPaid < half && sameRecord()) return quiet([{ type: 'taken_back', key: 'pay.taken_back', amount: fromMine }], { takenBack: fromMine });
             }
-            p = Object.assign({}, p, { amount: toUnit(paidBefore - fromPaid) });
+            p = Object.assign({}, p, { amount: toGrid(paidBefore - fromPaid) });
           }
         }
         if (!handled && T > cap + half) {
@@ -1514,6 +1516,39 @@
       kept: excess }, extra >= half ? { keptExtra: extra } : {}, choice === 'refund' ? { refund: excess } : {});
   }
 
+  /**
+   * HOW A SAVE READS A FIGURE (the delta rule, #3187; on the owedNow grid since #3304 review, Dec 13).
+   * `{ typed, opening, paidBefore, cap, digits }` -> `{ delta, room, toPaid, extra, half, toGrid }`:
+   *   delta   the change from what the sheet opened at, on the owedNow grid (thousandths, or 0.0001 for
+   *           a three-digit currency: manualCap's grid, the one Paid in full fills). Under half a unit is
+   *           no change at all.
+   *   room    what the bill still takes (cap - paidBefore), on that grid
+   *   toPaid  what this payment pays: the room EXACTLY when the change is within half a unit of it or
+   *           above it (Paid in full settles the job: 400.4 + 718.3 yen = 1118.7, never "over by 1"),
+   *           otherwise the change to the unit, as money is handed over (10 + 1.005 SAR pays 1.01)
+   *   extra   above the room, to the unit (one yen over in full keeps 1, not 0.7); else 0
+   * paid + toPaid is stored on the grid, so an off-unit paid (the iPhone's figure rule writes one) stays
+   * exact: 211.6 + 50 = 261.6. Rounded to the unit, as it was, Paid in full on that yen job recorded 1118
+   * paid, 0.7 still owed and a yen owed back that was never received. Pure; the desktop's sheet reads its
+   * Save, over card and Paid in full through it, and the Mac's PaymentSheetPreflight mirrors it, both held
+   * to test/fixtures/kept-money-once-vectors.json.
+   */
+  function paymentDelta({ typed, opening, paidBefore, cap, digits }) {
+    const d = Number.isInteger(digits) && digits >= 0 ? digits : 2;
+    const unit = Math.pow(10, d);
+    const half = 0.5 / unit;
+    const grid = Math.pow(10, Math.max(3, d + 1));
+    const toGrid = (v) => Math.round((+v || 0) * grid) / grid;
+    // To the unit FROM the grid's integer, so 1.005 is 1.01 (1.005 x 100 is 100.4999... as a float).
+    const gridToUnit = (v) => Math.round(Math.round((+v || 0) * grid) / (grid / unit)) / unit;
+    const delta = toGrid((+typed || 0) - toGrid(opening));
+    const room = Math.max(0, toGrid((+cap || 0) - (+paidBefore || 0)));
+    const settles = Math.abs(delta - room) < half;
+    const toPaid = delta < half ? 0 : (settles || delta > room ? room : gridToUnit(delta));
+    const extra = delta >= half && !settles && delta > room ? gridToUnit(delta - room) : 0;
+    return { delta, room, toPaid, extra, half, toGrid };
+  }
+
   function manualCap(order, ctx) {
     const paidBefore = numberOf(order && order.paidAmount);
     // Under half a minor unit is nothing owed (#3145), tested on the RAW figure by the one shared test
@@ -1756,7 +1791,7 @@
     return { removed, effects: [{ type: 'save' }, { type: 'render' }, { type: 'republish_portal' }] };   // owes more again
   }
 
-  const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
+  const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, paymentDelta, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
     logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, reverseKeptReceipt, correctionDay, resolvePaidAboveBill };

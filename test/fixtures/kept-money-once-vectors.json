@@ -841,6 +841,250 @@
         "kept": 5000,
         "refunded": 0
       }
+    },
+    {
+      "name": "JPY 10% on top: paid 400.4 in full at 364, price raised to 1017, Paid in full (718.3) settles it at 1118.7",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1017,
+        "paidAmount": 400.4,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "partial"
+      },
+      "opening": 400.4,
+      "typed": 1118.7,
+      "keepExcessAsOwedBack": false,
+      "cap": 1118.7,
+      "result": "saved",
+      "after": {
+        "paid": 1118.7,
+        "kept": 0,
+        "refunded": 0
+      },
+      "taxOnTop": 10,
+      "status": "paid"
+    },
+    {
+      "name": "SAR: paid 308.645 of 349.31, Paid in full (40.665) settles it at 349.31",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 349.31,
+        "paidAmount": 308.645,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "paymentStatus": "partial"
+      },
+      "opening": 308.645,
+      "typed": 349.31,
+      "keepExcessAsOwedBack": false,
+      "cap": 349.31,
+      "result": "saved",
+      "after": {
+        "paid": 349.31,
+        "kept": 0,
+        "refunded": 0
+      },
+      "status": "paid"
+    },
+    {
+      "name": "JPY: 50 paid on top of an off-unit 211.6 stores 261.6 (not 262)",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 211.6,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "partial"
+      },
+      "opening": 211.6,
+      "typed": 261.6,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 261.6,
+        "kept": 0,
+        "refunded": 0
+      },
+      "status": "partial"
+    },
+    {
+      "name": "SAR: 50 paid on top of an off-unit 133.335 stores 183.335 (not 183.34)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 133.335,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "paymentStatus": "partial"
+      },
+      "opening": 133.335,
+      "typed": 183.335,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 183.335,
+        "kept": 0,
+        "refunded": 0
+      },
+      "status": "partial"
+    },
+    {
+      "name": "SAR: 1.005 typed on top of 10 pays 1.01 (to the unit, not 1.005, and not cut to 1.00)",
+      "currency": "SAR",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 20,
+        "paidAmount": 10,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "paymentStatus": "partial"
+      },
+      "opening": 10,
+      "typed": 11.005,
+      "keepExcessAsOwedBack": false,
+      "cap": 20,
+      "result": "saved",
+      "after": {
+        "paid": 11.01,
+        "kept": 0,
+        "refunded": 0
+      },
+      "status": "partial"
+    },
+    {
+      "name": "JPY 10% on top: 718 typed against 718.3 owed is within half a yen: it settles the job at 1118.7",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1017,
+        "paidAmount": 400.4,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "partial"
+      },
+      "opening": 400.4,
+      "typed": 1118.4,
+      "keepExcessAsOwedBack": false,
+      "cap": 1118.7,
+      "result": "saved",
+      "after": {
+        "paid": 1118.7,
+        "kept": 0,
+        "refunded": 0
+      },
+      "taxOnTop": 10,
+      "status": "paid"
+    },
+    {
+      "name": "JPY 10% on top: one yen over in full, kept as owed back: exactly 1, not 0.7",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1017,
+        "paidAmount": 400.4,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "partial"
+      },
+      "opening": 400.4,
+      "typed": 1119.7,
+      "keepExcessAsOwedBack": true,
+      "cap": 1118.7,
+      "result": "saved",
+      "after": {
+        "paid": 1118.7,
+        "kept": 1,
+        "refunded": 0
+      },
+      "taxOnTop": 10,
+      "status": "paid"
+    },
+    {
+      "name": "JPY 10% on top: 1.4 yen over in full, kept as owed back: to the yen, 1 (not 1.4)",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1017,
+        "paidAmount": 400.4,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "partial"
+      },
+      "opening": 400.4,
+      "typed": 1120.1,
+      "keepExcessAsOwedBack": true,
+      "cap": 1118.7,
+      "result": "saved",
+      "after": {
+        "paid": 1118.7,
+        "kept": 1,
+        "refunded": 0
+      },
+      "taxOnTop": 10,
+      "status": "paid"
+    },
+    {
+      "name": "JPY: an off-unit 211.6 lowered to 200 stores 200 (not 199.6)",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1000,
+        "paidAmount": 211.6,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "partial"
+      },
+      "opening": 211.6,
+      "typed": 200,
+      "keepExcessAsOwedBack": false,
+      "cap": 1000,
+      "result": "saved",
+      "after": {
+        "paid": 200,
+        "kept": 0,
+        "refunded": 0
+      },
+      "status": "partial"
     }
   ]
 }
