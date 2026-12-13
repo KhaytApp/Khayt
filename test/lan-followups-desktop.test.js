@@ -152,7 +152,7 @@ test('main refuses the mint and guards the save; the window hides both controls 
   assert.match(main, /if \(!guardDisk \|\| !guardDisk\.settings\) guardDisk = \(lanServerStore && lanServerStore\.settings\) \? lanServerStore : guardDisk;/, 'and main\'s own copy when the disk cannot be read');
   const settingsJs = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'settings.js'), 'utf8');
   assert.match(settingsJs, /operatorCan\('security', 'edit'\)/);
-  assert.match(settingsJs, /\$\{mayManage \? `<button class="btn danger small" data-act="revoke-api-token"/);
+  assert.match(settingsJs, /\$\{mayManage \? html`<button class="btn danger small" data-act="revoke-api-token"/);
 });
 
 test('the default admin made when the lock goes on is the owner by roleKey, not by its translated title', () => {
