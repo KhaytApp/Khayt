@@ -66,7 +66,7 @@ test('#3187 review 1 + 3: the preflight reads the same delta, and a take-back re
   assert.match(src, /const delta = unitR\(draft\.paidAmount - opening\);/);
   assert.match(src, /const rest = delta > 0 \? unitR\(m\.paidBefore \+ delta - m\.cap\) : 0;/);
   assert.match(src, /const lowers = live && !between && delta < 0 \? unitR\(-delta - mineHeld\) : 0;/);
-  assert.match(src, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower;/);
+  assert.match(src, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower \|\| \(payMode === 'this' && !thisValid\(\)\);/);
   assert.match(src, /draft\.lowerConfirmed = false;   \/\/ and a lowering confirmed again/);
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const loc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', lang + '.js'), 'utf8');

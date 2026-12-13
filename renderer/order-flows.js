@@ -1400,6 +1400,41 @@ function openPaymentModal(orderId) {
     draft.paidAmount = Math.round(((+order.paidAmount > 0 ? +order.paidAmount : draft.paidAmount) + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
   }
 
+  // THIS PAYMENT (Turki, UI review Dec 13; Figma 284:151; the same on Mac and iPhone): the box is the money
+  // taken today, and it opens EMPTY. Save still sends ONE total, opening + this payment added in the
+  // currency's minor units, to the same recordPayment, so its delta IS this payment and every rule below
+  // (over what is owed, keep, price cut) reads it exactly as before. "Correct the total paid" switches to
+  // the old box (mode 'total'), where the figure is the total held and lowering it still works.
+  // Added on lib's owedNow grid (lib/order-payment.js manualCap: 10^max(3, digits+1)), never at the display
+  // digits: a yen job owing 111.6 is paid in full at 111.6, not rounded up to 112 and asked about (the Mac agrees).
+  const payScale = Math.pow(10, Math.max(3, payDigits + 1));
+  const toMinor = (v) => Math.round((+v || 0) * payScale);
+  let payMode = 'this';
+  draft.thisPayment = null;          // null = empty
+  draft.paidAmount = opening;        // an empty box saves nothing new
+  // What is owed now, by the rule the save refuses with (lib/order-payment.js manualCap).
+  const owedNowFig = () => ((typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.manualCap)
+    ? KhaytOrderPayment.manualCap(order, { settings, clients, orders: printLog }).owedNow
+    : Math.max(0, fullAmount - (+order.paidAmount || 0) - (+order.giftCardDiscount || 0)));
+  // A figure for the box: at the currency's digits when that is exact (850.00), else as it is on the grid (111.6 yen).
+  const boxFigure = (v) => { const s = v.toFixed(payDigits); return +s === v ? s : String(v); };
+  // Under half a minor unit is nothing to record (read at the currency's own digits).
+  const thisValid = () => draft.thisPayment != null && Math.round((+draft.thisPayment || 0) * Math.pow(10, payDigits)) > 0;
+  const syncThis = () => {
+    draft.paidAmount = thisValid() ? (toMinor(opening) + toMinor(draft.thisPayment)) / payScale : opening;
+  };
+  // The two live lines under the box: what was paid so far, then what is owed after it (or how far above the bill).
+  const liveLines = () => {
+    const owed = toMinor(owedNowFig());
+    const after = owed - (thisValid() ? toMinor(draft.thisPayment) : 0);
+    return {
+      soFar: t('pay.paid_so_far', { amount: fmtPay(opening) }),
+      after: after >= 0 ? t('pay.owed_after', { amount: fmtPay(after / payScale) }) : t('pay.above_bill_by', { amount: fmtPay(-after / payScale) }),
+      above: after < 0,
+      owed: owed / payScale,
+    };
+  };
+
   const methodOptions = ['cash','mada','transfer','stcpay','applepay','visa','other']
     .map(m => `<option value="${m}" ${draft.paymentMethod === m ? 'selected' : ''}>${escapeHtml(t('pay.method.' + m))}</option>`)
     .join('');
@@ -1418,16 +1453,29 @@ function openPaymentModal(orderId) {
     return `
       ${keptBack > 0 ? `<p class="pay-kept-back" style="font-size:12px;color:var(--text-muted);margin:8px 0 0;">${escapeHtml(t('pay.kept_line', { kept: fmtPay(keptBack) }))}</p>` : ''}
       ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
-      <p class="pay-outstanding" style="font-size:12px;color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
+      ${payMode === 'total' ? `<p class="pay-outstanding" style="font-size:12px;color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
         ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPay(owed)}</strong>
-      </p>`;
+      </p>` : ''}`;
   }
 
+  const live0 = liveLines();
+  const curLabel = escapeHtml(payCode || currencySymbol());
   const bodyHtml = `
     <div class="inline-pair">
-      <div>
-        <label>${escapeHtml(t('pay.amount_paid'))} (${escapeHtml(payCode || currencySymbol())})</label>
-        <input type="number" data-f="paidAmount" min="0" step="${payStep}" value="${draft.paidAmount}">
+      <div id="_payThisBox">
+        <label for="_payThis">${escapeHtml(t('pay.this_payment'))} (${curLabel})</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="number" id="_payThis" data-f="thisPayment" min="0" step="${payStep}" value="" placeholder="${(0).toFixed(payDigits)}" style="flex:1;">
+          <button type="button" class="btn small ghost" id="_payInFull"${live0.owed > 0 ? '' : ' disabled'}>${escapeHtml(t('pay.paid_in_full'))}</button>
+        </div>
+        <p class="pay-so-far" id="_paySoFar" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(live0.soFar)}</p>
+        <p class="pay-after" id="_payAfter" style="font-size:12px;font-weight:500;margin:2px 0 0;">${escapeHtml(live0.after)}</p>
+        <button type="button" class="btn-link" id="_payCorrect" style="font-size:12px;margin-top:4px;padding:0;background:none;border:0;color:var(--primary);cursor:pointer;">${escapeHtml(t('pay.correct_total'))}</button>
+      </div>
+      <div id="_payTotalBox" hidden>
+        <label>${escapeHtml(t('pay.total_paid_so_far'))} (${curLabel})</label>
+        <input type="number" data-f="paidAmount" min="0" step="${payStep}" value="${opening}">
+        <button type="button" class="btn-link" id="_payBackThis" style="font-size:12px;margin-top:4px;padding:0;background:none;border:0;color:var(--primary);cursor:pointer;">${escapeHtml(t('pay.back_to_this_payment'))}</button>
       </div>
       <div>
         <label>${escapeHtml(t('pay.payment_method'))}</label>
@@ -1524,7 +1572,18 @@ function openPaymentModal(orderId) {
           ? t('pay.below_kept_sub', { total: fmtPay(m.cap + keptBack), cap: fmtPay(m.cap) })
           : t('pay.below_kept_sub_portal', { total: fmtPay(m.cap + keptBack) }))}</span>`;
     }
-    if (save) save.disabled = over || between || !!cut || confirmLower;
+    // This payment: Save waits for a payment above 0 (empty, 0 or below is nothing to record).
+    if (save) save.disabled = over || between || !!cut || confirmLower || (payMode === 'this' && !thisValid());
+  }
+  // The live lines under the box, as text (never markup).
+  function refreshLive(modal) {
+    const l = liveLines();
+    const soFar = modal.querySelector('#_paySoFar');
+    const after = modal.querySelector('#_payAfter');
+    if (soFar) soFar.textContent = l.soFar;
+    if (after) { after.textContent = l.after; after.style.color = l.above ? 'var(--danger)' : ''; }
+    const full = modal.querySelector('#_payInFull');
+    if (full) full.disabled = !(l.owed > 0);
   }
   // ONE key for this sheet: saving it twice keeps the excess once (the lib dedupes on it).
   const sheetKey = 'manual:' + ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -1538,7 +1597,16 @@ function openPaymentModal(orderId) {
       modal.querySelectorAll('[data-f]').forEach(input => {
         input.addEventListener('input', () => {
           const rawVal = input.type === 'number' ? num(input.value, 0) : input.value;
-          if (input.dataset.f === 'paidAmount') {
+          if (input.dataset.f === 'thisPayment') {
+            // Empty reads as 0: Save is off until a payment above 0 is typed.
+            draft.thisPayment = rawVal;
+            syncThis();
+            draft.keepExcess = false;
+            draft.priceCutChoice = null;
+            draft.lowerConfirmed = false;
+            refreshLive(modal);
+            showOver(modal);
+          } else if (input.dataset.f === 'paidAmount') {
             // The field is the TOTAL paid. Above what is owed it is never cut in silence (Figma 223:175):
             // the box keeps what was typed, says the figure owed, and Save waits until it is within.
             draft.paidAmount = Math.max(0, rawVal);
@@ -1552,6 +1620,36 @@ function openPaymentModal(orderId) {
         });
       });
       showOver(modal);
+      // Paid in full: the box takes exactly what is owed now (after gift credit, credit notes and carries).
+      modal.querySelector('#_payInFull')?.addEventListener('click', () => {
+        const owed = toMinor(owedNowFig()) / payScale;
+        if (!(owed > 0)) return;
+        const box = modal.querySelector('#_payThis');
+        if (box) { box.value = boxFigure(owed); box.dispatchEvent(new Event('input')); }
+      });
+      // Correct the total paid: the old box, the total held, prefilled; lowering a mistaken total still works.
+      const setMode = (m) => {
+        payMode = m;
+        const thisBox = modal.querySelector('#_payThisBox');
+        const totalBox = modal.querySelector('#_payTotalBox');
+        if (thisBox) thisBox.hidden = m !== 'this';
+        if (totalBox) totalBox.hidden = m !== 'total';
+        draft.thisPayment = null;
+        draft.paidAmount = opening;
+        draft.keepExcess = false;
+        draft.priceCutChoice = null;
+        draft.lowerConfirmed = false;
+        const thisIn = modal.querySelector('#_payThis');
+        const totalIn = modal.querySelector('[data-f="paidAmount"]');
+        if (thisIn) thisIn.value = '';
+        if (totalIn) totalIn.value = String(opening);
+        refreshSummary();
+        refreshLive(modal);
+        showOver(modal);
+        (m === 'this' ? thisIn : totalIn)?.focus();
+      };
+      modal.querySelector('#_payCorrect')?.addEventListener('click', () => setMode('total'));
+      modal.querySelector('#_payBackThis')?.addEventListener('click', () => setMode('this'));
       const refreshSummary = () => {
         const el = modal.querySelector('#_paySummary');
         if (el) el.innerHTML = paySummaryHtml();
@@ -1564,10 +1662,22 @@ function openPaymentModal(orderId) {
         }
         if (typeof applyGiftCard === 'function' && applyGiftCard(orderId, code)) {
           refreshSummary();
-          const owed = outstandingAmount();
-          if (draft.paidAmount > owed) draft.paidAmount = owed;
-          const paidInput = modal.querySelector('[data-f="paidAmount"]');
-          if (paidInput) paidInput.value = draft.paidAmount;
+          if (payMode === 'this') {
+            // A payment above what is now owed comes down to it, as the total box always did.
+            const owedNow = toMinor(owedNowFig()) / payScale;
+            if (thisValid() && draft.thisPayment > owedNow) {
+              draft.thisPayment = owedNow;
+              const thisIn = modal.querySelector('#_payThis');
+              if (thisIn) thisIn.value = boxFigure(owedNow);
+            }
+            syncThis();
+            refreshLive(modal);
+          } else {
+            const owed = outstandingAmount();
+            if (draft.paidAmount > owed) draft.paidAmount = owed;
+            const paidInput = modal.querySelector('[data-f="paidAmount"]');
+            if (paidInput) paidInput.value = draft.paidAmount;
+          }
           // A gift card lowers what is owed: the refusal and Save are read again against it.
           showOver(modal);
           const codeInput = modal.querySelector('#_payGiftCode');
@@ -1580,6 +1690,9 @@ function openPaymentModal(orderId) {
       // This used to work it out inline from gift cards alone, so a payment on
       // an order that had been part-credited was written as partial and read
       // back as paid — by the row underneath it.
+      // This payment: nothing typed is nothing to save (Save is off; this holds if it is pressed anyway).
+      // A price-cut pick saves the figure as it stands, as it always did.
+      if (payMode === 'this' && !thisValid() && draft.priceCutChoice !== 'keep' && draft.priceCutChoice !== 'refund') return false;
       const out = PaymentRules().recordPayment(order, {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
