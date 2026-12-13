@@ -2048,14 +2048,14 @@
 "pay.price_now" = "現在の価格";
 "pay.already_paid" = "支払済み";
 "pay.price_below_gone" = "確認後にこの仕事が変更されました。金額を確認して、もう一度保存してください。";
-"pay.refund_exactly" = "差額ちょうどです。記録するまで返金予定のままです。";
-"pay.refund_not_now" = "今はしない：返金待ちとして保持";
+"pay.refund_exactly" = "差額ちょうどです。記録するまで顧客の残高のままです。";
+"pay.refund_not_now" = "今はしない：顧客の残高として保持";
 "pay.above_price" = "価格を超えて支払済み";
-"pay.above_price_sub" = "支払い後に価格が下げられました。まだ返金予定はありません。";
-"pay.owed_back" = "返金予定";
+"pay.above_price_sub" = "支払い後に価格が下げられました。まだ顧客の残高にはなっていません。";
+"pay.owed_back" = "顧客の残高";
 "pay.owed_back_sub" = "顧客のために保持中。返金するか、別の仕事に移せます。";
 "pay.record_refund" = "返金を記録…";
-"pay.refund_refused" = "この返金は記録できません：この仕事の返金予定額を超えています。";
+"pay.refund_refused" = "この返金は記録できません：このジョブの顧客の残高を超えています。";
 "pav.refund_amount" = "返金額";
 "pav.refund_date" = "返金日";
 "pav.refund_method" = "返金方法";
@@ -2127,13 +2127,13 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "別のデバイスで価格が変更された後、請求額を {amount} 上回って支払われています（{date}）。今のところ顧客への返金額として保持しています。";
-"above.ask_again" = "別のデバイスでの価格変更の後、再び請求額を {amount} 上回って支払われています（{date}）。同じ変更は以前に一度精算済みです。返金するか、顧客への返金額として保持してください。";
+"above.ask" = "別のデバイスで価格が変更された後、請求額を {amount} 上回って支払われています（{date}）。今のところ顧客の残高として保持しています。";
+"above.ask_again" = "別のデバイスでの価格変更の後、再び請求額を {amount} 上回って支払われています（{date}）。同じ変更は以前に一度精算済みです。返金するか、顧客の残高として保持してください。";
 "above.refund" = "{amount} を返金…";
-"above.keep" = "返金額として保持";
-"above.not_kept" = "まだ顧客への返金額として保持できなかったため、ジョブに残ります。もう一度お試しいただくか、支払い画面で支払いを修正してください。";
-"above.plan_held" = "このジョブの支払いプランは新しい請求額より {amount} 多く記録しています（{date}）。差額をお客様への返金額として残しますか？";
-"above.plan_keep" = "{amount} を返金額として残す";
+"above.keep" = "顧客の残高として保持";
+"above.not_kept" = "まだ顧客の残高として保持できなかったため、ジョブに残ります。もう一度お試しいただくか、支払い画面で支払いを修正してください。";
+"above.plan_held" = "このジョブの支払いプランは新しい請求額より {amount} 多く記録しています（{date}）。差額を顧客の残高として残しますか？";
+"above.plan_keep" = "{amount} を顧客の残高として残す";
 "above.plan_not_now" = "後で";
 "above.plan_base" = "このプランは新しい請求額より多い支払い済み額から始まっているため、分割払いで差額を吸収できません。質問はジョブに残ります。";
 "above.plan_recorded" = "この案件の支払い計画では、それ以上が支払済として記録されています。先に計画の支払いを訂正してください。";
