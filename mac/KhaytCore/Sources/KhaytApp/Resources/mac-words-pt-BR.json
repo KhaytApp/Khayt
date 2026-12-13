@@ -2297,6 +2297,8 @@
  "mac.pct_under": "{pct}% abaixo",
  "mac.people": "Pessoas",
  "mac.per_kilo": "Por quilo",
+ "mac.per_kilo_before_tax": "Por quilo {amount} antes de {tax}",
+ "mac.costed_to_jobs_at": "Custeado nos trabalhos a {amount}",
  "mac.phones_hint": "Um celular pareia uma vez, por número depois que você clica em Parear um celular aqui, e assina suas solicitações a partir de então. Ele continua até você desconectá-lo aqui. Um celular pareado antes com o PIN da LAN continua funcionando até o PIN mudar, e fatiadores pareados continuam até você desconectá-los em “Apps conectados”.",
  "mac.phones_none": "Nenhum ainda",
  "mac.phones_seen": "Visto por último {date}",

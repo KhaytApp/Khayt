@@ -219,10 +219,10 @@ struct SpoolSheet: View {
                         // What a kilo costs is the figure that compares two
                         // suppliers; a price per roll says nothing until you
                         // know what is on the roll.
-                        if let perKilo = Self.perKilo(cost: cost, isNew: isNew,
-                                                      weight: weight, fullWeight: fullWeight) {
-                            Text(shop.words.callIt("mac.per_kilo") + " "
-                                 + Money.text(perKilo, shop.currency))
+                        // On the basis jobs are costed at (UI review S1): a shop that reclaims the
+                        // tax sees the kilo before it, beside "Costed to jobs at", never the gross.
+                        if let perKilo = costLines.perKilo {
+                            Text(perKilo)
                                 .font(.callout).foregroundStyle(Khayt.faint).monospacedDigit()
                                 .fixedSize()
                         }
@@ -241,9 +241,8 @@ struct SpoolSheet: View {
                                       format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
                                 .textFieldStyle(.roundedBorder).monospacedDigit().frame(width: 100)
                             Text(Money.mark(shop.currency)).foregroundStyle(.secondary)
-                            if vatAmount > 0, cost > vatAmount {
-                                Text(shop.words.callIt("inv.costs_a_job") + " "
-                                     + Money.text(cost - vatAmount, shop.currency))
+                            if let costed = costLines.costed {
+                                Text(costed)
                                     .font(.callout).foregroundStyle(Khayt.faint).monospacedDigit()
                                     .fixedSize()
                             }
@@ -433,6 +432,35 @@ struct SpoolSheet: View {
     /// A new spool is a full one, so its weight is what it held. An existing
     /// spool needs its full-spool weight; without one there is no honest
     /// figure, and none is shown.
+    /// The two figures beside the price, on ONE basis (UI review S1/S2): what a job is costed at
+    /// (`CalculatorPart.netCost`, the rule every calculator costs with) and the kilo at that same figure.
+    /// With no tax taken out, the kilo is the price's and there is no "Costed to jobs at" line.
+    static func costLines(cost: Double, vatAmount: Double, reclaims: Bool, isNew: Bool, weight: Double,
+                          fullWeight: Double, currency: String, taxName: String,
+                          words: Words) -> (perKilo: String?, costed: String?) {
+        let net = CalculatorPart.netCost(paid: cost, vatAmount: vatAmount, reclaims: reclaims)
+        let taxOut = reclaims && vatAmount > 0 && cost > vatAmount
+        let basis = taxOut ? net : cost
+        let kilo = perKilo(cost: basis, isNew: isNew, weight: weight, fullWeight: fullWeight).map { k in
+            taxOut
+                ? words.callIt("mac.per_kilo_before_tax", ["amount": .string(Money.text(k, currency)),
+                                                           "tax": .string(taxName)])
+                : words.callIt("mac.per_kilo") + " " + Money.text(k, currency)
+        }
+        let costed = taxOut
+            ? words.callIt("mac.costed_to_jobs_at", ["amount": .string(Money.text(net, currency))])
+            : nil
+        return (kilo, costed)
+    }
+
+    private var costLines: (perKilo: String?, costed: String?) {
+        Self.costLines(cost: cost, vatAmount: vatAmount, reclaims: shop.reclaimsTax, isNew: isNew,
+                       weight: weight, fullWeight: fullWeight, currency: shop.currency,
+                       taxName: shop.taxProfile.map { Shop.taxLabel($0.name, words: shop.words) }
+                           ?? shop.words.callIt("an.pnl_vat"),
+                       words: shop.words)
+    }
+
     static func perKilo(cost: Double, isNew: Bool, weight: Double, fullWeight: Double) -> Double? {
         let held = isNew ? weight : fullWeight
         guard held > 0 else { return nil }

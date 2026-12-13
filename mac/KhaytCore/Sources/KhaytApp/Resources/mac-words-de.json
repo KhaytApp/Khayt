@@ -2297,6 +2297,8 @@
  "mac.pct_under": "{pct} % darunter",
  "mac.people": "Personen",
  "mac.per_kilo": "Pro Kilo",
+ "mac.per_kilo_before_tax": "Pro Kilo {amount} vor {tax}",
+ "mac.costed_to_jobs_at": "Aufträgen berechnet mit {amount}",
  "mac.phones_hint": "Ein Telefon wird einmal gekoppelt, per Zahl nachdem Sie hier auf „Telefon koppeln“ geklickt haben, und signiert danach seine Anfragen. Es bleibt, bis Sie es hier abmelden. Ein früher mit der LAN-PIN gekoppeltes Telefon funktioniert weiter, bis die PIN geändert wird, und gekoppelte Slicer bleiben, bis Sie sie unter „Verbundene Apps“ abmelden.",
  "mac.phones_none": "Noch keine",
  "mac.phones_seen": "Zuletzt gesehen {date}",
