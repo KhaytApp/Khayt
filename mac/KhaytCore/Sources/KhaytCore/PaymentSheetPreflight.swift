@@ -103,7 +103,10 @@ public enum PaymentSheetPreflight {
         func gridToUnit(_ v: Double) -> Double { (((v * gridScale).rounded()) / (gridScale / unit)).rounded() / unit }
         let delta = grid(typed - grid(opening))
         let room = max(0, grid(cap - paidBefore))
-        let settles = abs(delta - room) < half
+        // Within (-half, +half] of the room settles: ¥1106 for a bill of 1105.5 settles it, 1105 stays
+        // short by 0.5 (lib, #3305 review). The 1e-9 is float noise.
+        let gap = delta - room
+        let settles = gap > -half && gap <= half + 1e-9
         let toPaid = delta < half ? 0 : (settles || delta > room ? room : gridToUnit(delta))
         let extra = delta >= half && !settles && delta > room ? gridToUnit(delta - room) : 0
         return Delta(delta: delta, room: room, toPaid: toPaid, extra: extra, gridScale: gridScale)

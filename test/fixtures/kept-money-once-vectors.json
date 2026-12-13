@@ -1060,6 +1060,90 @@
       "status": "paid"
     },
     {
+      "name": "JPY 10% on top: price 1005 (owes 1105.5), ¥1106 handed over settles it at 1105.5",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1005,
+        "paidAmount": 0,
+        "paidGross": true,
+        "paidAt": null,
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "unpaid"
+      },
+      "opening": 0,
+      "typed": 1106,
+      "keepExcessAsOwedBack": false,
+      "cap": 1105.5,
+      "result": "saved",
+      "after": {
+        "paid": 1105.5,
+        "kept": 0,
+        "refunded": 0
+      },
+      "taxOnTop": 10,
+      "status": "paid"
+    },
+    {
+      "name": "JPY 10% on top: price 1005, ¥1105 handed over stays short by 0.5",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1005,
+        "paidAmount": 0,
+        "paidGross": true,
+        "paidAt": null,
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "unpaid"
+      },
+      "opening": 0,
+      "typed": 1105,
+      "keepExcessAsOwedBack": false,
+      "cap": 1105.5,
+      "result": "saved",
+      "after": {
+        "paid": 1105,
+        "kept": 0,
+        "refunded": 0
+      },
+      "taxOnTop": 10,
+      "status": "partial"
+    },
+    {
+      "name": "JPY 10% on top: price 1015 with 500 paid (owes 616.5), 1117 typed as the total settles it at 1116.5",
+      "currency": "JPY",
+      "job": {
+        "id": "J",
+        "status": "completed",
+        "date": "2026-11-01",
+        "price": 1015,
+        "paidAmount": 500,
+        "paidGross": true,
+        "paidAt": "2026-11-01",
+        "paymentMethod": "cash",
+        "currency": "JPY",
+        "paymentStatus": "partial"
+      },
+      "opening": 500,
+      "typed": 1117,
+      "keepExcessAsOwedBack": false,
+      "cap": 1116.5,
+      "result": "saved",
+      "after": {
+        "paid": 1116.5,
+        "kept": 0,
+        "refunded": 0
+      },
+      "taxOnTop": 10,
+      "status": "paid"
+    },
+    {
       "name": "JPY: an off-unit 211.6 lowered to 200 stores 200 (not 199.6)",
       "currency": "JPY",
       "job": {

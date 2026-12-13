@@ -27,6 +27,14 @@ test('within half a unit of what is owed settles it; a payment otherwise is to t
   assert.equal(read({ typed: 349.31, opening: 308.645, paidBefore: 308.645, cap: 349.31, digits: 2 }).toPaid, 40.665);
 });
 
+test('whole units for an off-unit bill: half a unit above settles it, half below does not (#3305 review)', () => {
+  assert.deepEqual(pick(read({ typed: 1106, opening: 0, paidBefore: 0, cap: 1105.5, digits: 0 })),
+    { delta: 1106, room: 1105.5, toPaid: 1105.5, extra: 0 });
+  assert.deepEqual(pick(read({ typed: 1105, opening: 0, paidBefore: 0, cap: 1105.5, digits: 0 })),
+    { delta: 1105, room: 1105.5, toPaid: 1105, extra: 0 });
+  assert.equal(read({ typed: 1107, opening: 0, paidBefore: 0, cap: 1105.5, digits: 0 }).extra, 2, 'beyond half above is over');
+});
+
 test('under half a unit is no change: nothing to pay, nothing above', () => {
   const r = read({ typed: 212, opening: 211.6, paidBefore: 211.6, cap: 1000, digits: 0 });
   assert.equal(r.delta, 0.4);

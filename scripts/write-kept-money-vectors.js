@@ -80,6 +80,17 @@ const CASES = [
   ['JPY 10% on top: 1.4 yen over in full, kept as owed back: to the yen, 1 (not 1.4)',
     job({ currency: 'JPY', price: 1017, paidAmount: 400.4, paymentStatus: 'partial' }), 1120.1,
     { cur: 'JPY', onTop: 10, keep: true, expect: { result: 'saved', paid: 1118.7, kept: 1, status: 'paid' }, offTyped: true }],
+  // Whole yen handed over for an off-unit bill: half a yen above it settles it, half below does not
+  // (#3305 review: the strict test refused ¥1106 for 1105.5 and offered a fake ¥1 owed back).
+  ['JPY 10% on top: price 1005 (owes 1105.5), ¥1106 handed over settles it at 1105.5',
+    job({ currency: 'JPY', price: 1005, paidAmount: 0, paidAt: null, paymentStatus: 'unpaid' }), 1106,
+    { cur: 'JPY', onTop: 10, paidAt: '2026-12-09', expect: { result: 'saved', paid: 1105.5, kept: 0, status: 'paid' }, offTyped: true }],
+  ['JPY 10% on top: price 1005, ¥1105 handed over stays short by 0.5',
+    job({ currency: 'JPY', price: 1005, paidAmount: 0, paidAt: null, paymentStatus: 'unpaid' }), 1105,
+    { cur: 'JPY', onTop: 10, paidAt: '2026-12-09', expect: { result: 'saved', paid: 1105, kept: 0, status: 'partial' } }],
+  ['JPY 10% on top: price 1015 with 500 paid (owes 616.5), 1117 typed as the total settles it at 1116.5',
+    job({ currency: 'JPY', price: 1015, paidAmount: 500, paymentStatus: 'partial' }), 1117,
+    { cur: 'JPY', onTop: 10, expect: { result: 'saved', paid: 1116.5, kept: 0, status: 'paid' }, offTyped: true }],
   ['JPY: an off-unit 211.6 lowered to 200 stores 200 (not 199.6)',
     job({ currency: 'JPY', price: 1000, paidAmount: 211.6, paymentStatus: 'partial' }), 200,
     { cur: 'JPY', expect: { result: 'saved', paid: 200, kept: 0, status: 'partial' } }],
