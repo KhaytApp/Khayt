@@ -203,9 +203,76 @@ test('credit-note renumber and its undo: the undo puts the counter back only whi
   } finally { w.done(); }
 });
 
+test('credit-note number: judged on the job as on disk in the same write, refused with no number taken (#3317 follow-up)', async () => {
+  const jobs = [
+    { id: 'J', status: 'completed', price: 1000, date: `${YEAR}-01-05`, creditNotes: [{ id: 'n1', amount: 100, number: `CN-${YEAR}-0001` }] },
+    { id: 'V', status: 'completed', price: 500, date: `${YEAR}-01-05`, voidedAt: `${YEAR}-01-06T10:00:00Z` },
+    { id: 'F', status: 'completed', price: 200, date: `${YEAR}-01-05`, creditNotes: [{ id: 'n2', amount: 200, number: `CN-${YEAR}-0002` }] },
+  ];
+  const w = world({ settings: { cnNumNext: 3, cnNumYear: YEAR }, printLog: jobs });
+  try {
+    const counter = () => w.disk().settings.cnNumNext;
+    const cases = [
+      [{ orderId: 'J', seenRoom: 950 }, 'changed', 900],
+      [{ orderId: 'J', seenRoom: '900.009' }, 'changed', 900],
+      [{ orderId: 'V', seenRoom: 500 }, 'voided'],
+      [{ orderId: 'F', seenRoom: 0 }, 'nothing_to_credit', 0],
+      [{ orderId: 'gone', seenRoom: 10 }, 'not_found'],
+      [{ orderId: 'V' }, 'voided'],
+    ];
+    for (const [ask, error, room] of cases) {
+      const r = await w.numbers(Object.assign({ op: 'creditNote', year: YEAR }, ask));
+      assert.equal(r.ok, false, JSON.stringify(ask));
+      assert.equal(r.error, error, JSON.stringify(ask));
+      if (room !== undefined) assert.equal(r.room, room, JSON.stringify(ask));
+      assert.equal(counter(), 3, `no number taken: ${JSON.stringify(ask)}`);
+    }
+    // What the sheet showed, to the cent (and in full, with no seenRoom): numbered, with the counters around it.
+    for (const ask of [{ orderId: 'J', seenRoom: 900 }, { orderId: 'J', seenRoom: '900.004' }, { orderId: 'J' }, {}]) {
+      const before = counter();
+      const r = await w.numbers(Object.assign({ op: 'creditNote', year: YEAR }, ask));
+      assert.equal(r.ok, true, JSON.stringify(ask));
+      assert.equal(r.number, `CN-${YEAR}-${String(before).padStart(4, '0')}`);
+      assert.deepEqual(r.before, { cnNumYear: YEAR, cnNumNext: before });
+      assert.deepEqual(r.after, { cnNumYear: YEAR, cnNumNext: before + 1 });
+      assert.equal(counter(), before + 1);
+    }
+  } finally { w.done(); }
+});
+
+test('credit-note number given back: only while no number was taken since and no note carries it (#3317 follow-up)', async () => {
+  const job = { id: 'J', status: 'completed', price: 1000, date: `${YEAR}-01-05`, creditNotes: [] };
+  const w = world({ settings: { cnNumNext: 1, cnNumYear: YEAR }, printLog: [job] });
+  try {
+    const a = await w.numbers({ op: 'creditNote', year: YEAR, orderId: 'J', seenRoom: 1000 });
+    const back = await w.numbers({ op: 'releaseCreditNote', number: a.number, before: a.before, after: a.after });
+    assert.equal(back.released, true);
+    assert.equal(w.disk().settings.cnNumNext, 1);
+    const again = await w.numbers({ op: 'creditNote', year: YEAR });
+    assert.equal(again.number, a.number, 'the number given back is the next one given: no gap');
+    // Another number taken since: the counter stays past it.
+    const b = await w.numbers({ op: 'creditNote', year: YEAR });
+    await w.numbers({ op: 'creditNote', year: YEAR });
+    const late = await w.numbers({ op: 'releaseCreditNote', number: b.number, before: b.before, after: b.after });
+    assert.equal(late.released, false);
+    assert.equal(w.disk().settings.cnNumNext, 4);
+    // A note carries the number (issued after all): never given back.
+    const c = await w.numbers({ op: 'creditNote', year: YEAR });
+    await w.io.updateStoreOnDisk((cur) => ({ ...cur, printLog: cur.printLog.map((o) => ({ ...o, creditNotes: [{ id: 'n', amount: 1, number: c.number }] })) }));
+    const kept = await w.numbers({ op: 'releaseCreditNote', number: c.number, before: c.before, after: c.after });
+    assert.equal(kept.released, false);
+    assert.equal(w.disk().settings.cnNumNext, 5);
+    // Nothing to go on: nothing moves.
+    const none = await w.numbers({ op: 'releaseCreditNote' });
+    assert.equal(none.released, false);
+    assert.equal(w.disk().settings.cnNumNext, 5);
+  } finally { w.done(); }
+});
+
 test('the window issues and renumbers credit notes through main (source pins)', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  assert.match(read('renderer/invoicing.js'), /cnNumber = \(await numbersFromMain\(\{ op: 'creditNote'/);
+  assert.match(read('renderer/invoicing.js'), /taken = await numbersFromMain\(Object\.assign\(\{ op: 'creditNote'/);
+  assert.match(read('renderer/invoicing.js'), /numbersFromMain\(\{ op: 'releaseCreditNote'/);
   assert.match(read('renderer/settings.js'), /numbersFromMain\(\{ op: 'renumberCreditNote'/);
   assert.match(read('lib/store-io.js'), /const NUMBER_COUNTERS = \['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear', 'cnNumNext', 'cnNumYear'\];/);
 });

@@ -148,8 +148,18 @@ test('generateCreditNote refuses a missing amount before taking a number', () =>
 
 // ── What is left moved while the sheet was open (#3292 follow-up; the phone's `seenRoom`) ────────────────────
 // Main's number allocator (window.hubAPI.numbers, as the app has it): `meanwhile` runs while it is awaited.
-const mainNumbers = (s, meanwhile) => {
-  s.w.hubAPI = { numbers: async () => { await new Promise((r) => setTimeout(r, 0)); meanwhile(); return { ok: true, number: 'CN-2026-0001' }; } };
+// Returns what was asked of it, in order. `answer(req)` stands in for main's refusals.
+const TAKEN = { ok: true, number: 'CN-2026-0007', before: { cnNumYear: 2026, cnNumNext: 7 }, after: { cnNumYear: 2026, cnNumNext: 8 } };
+const mainNumbers = (s, meanwhile, answer) => {
+  const asked = [];
+  s.w.hubAPI = { numbers: async (req) => {
+    asked.push(JSON.parse(JSON.stringify(req)));
+    if (req.op === 'releaseCreditNote') return { ok: true, released: true };
+    await new Promise((r) => setTimeout(r, 0));
+    if (meanwhile) meanwhile();
+    return answer ? answer(req) : Object.assign({}, TAKEN);
+  } };
+  return asked;
 };
 const creditElsewhere = (order, amount) => { order.creditNotes = (order.creditNotes || []).concat({ id: 'other', amount }); };
 
@@ -246,6 +256,78 @@ test('Credit in full with nothing moved is asked for by name, as before', async 
   await s.commit();
   assert.deepEqual(s.calls, [{ amount: null, full: true }]);
   assert.ok(!s.w.toasts.some((m) => /room_changed/.test(m)), 'not refused as moved');
+});
+
+// ── Gapless: main judges the job on disk in the write that numbers it, and a refused note gives its number back ──
+test('the sheet asks main to judge the job it showed, by id and what was left (#3317 follow-up)', async () => {
+  const s = sheet(JOB());
+  const asked = mainNumbers(s);
+  s.type(60);
+  await s.commit();
+  assert.deepEqual(asked[0], { op: 'creditNote', year: new Date().getFullYear(), orderId: 'J-1', seenRoom: 200 });
+});
+
+test('main refuses on the disk (a phone credited, this window not told yet): its figure said, no number spent', async () => {
+  const s = sheet(JOB());
+  const asked = mainNumbers(s, null, () => ({ ok: false, error: 'changed', room: 150 }));
+  s.type(60);
+  await s.commit();
+  assert.deepEqual(s.calls, [], 'nothing issued');
+  assert.equal(s.w.toasts.length, 1);
+  assert.match(s.w.toasts[0], /^cn\.room_changed .*150/);
+  assert.deepEqual(asked.map((r) => r.op), ['creditNote'], 'nothing to give back: none was taken');
+});
+
+test('main refuses a job voided or gone on the disk, by name', async () => {
+  for (const [error, said] of [['voided', 'inv.already_voided'], ['not_found', 'cn.nothing_left'], ['nothing_to_credit', 'cn.nothing_left']]) {
+    const s = sheet(JOB());
+    mainNumbers(s, null, () => ({ ok: false, error, room: 0 }));
+    s.full();
+    await s.commit();
+    assert.deepEqual(s.calls, [], error);
+    assert.deepEqual(s.w.toasts, [said], error);
+  }
+});
+
+test('main failing to write is still "the number could not be given", not a refusal', async () => {
+  const s = sheet(JOB());
+  mainNumbers(s, null, () => ({ ok: false, error: 'write_failed' }));
+  s.type(60);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(s.w.toasts, ['num.alloc_failed']);
+});
+
+test('a move caught after the number gives that number back (#3317 follow-up)', async () => {
+  const s = sheet(JOB());
+  const asked = mainNumbers(s, () => creditElsewhere(s.w.printLog[0], 50));
+  s.type(60);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(asked.map((r) => r.op), ['creditNote', 'releaseCreditNote']);
+  assert.deepEqual(asked[1], { op: 'releaseCreditNote', number: TAKEN.number, before: TAKEN.before, after: TAKEN.after });
+});
+
+test('a note the rule refuses after the number gives it back too', async () => {
+  const s = sheet(JOB());
+  const asked = mainNumbers(s);
+  s.type(60);
+  await s.commit();
+  assert.deepEqual(s.calls, [{ amount: 60, full: false }], 'asked the rule, which refused (the harness stub)');
+  assert.deepEqual(asked.map((r) => r.op), ['creditNote', 'releaseCreditNote']);
+});
+
+test('without main: the window\'s own counter goes back for a refused note, and stays for a later number', async () => {
+  const s = sheet(JOB());
+  s.w.settings.cnNumYear = new Date().getFullYear(); s.w.settings.cnNumNext = 4;
+  s.type(60);
+  await s.commit();
+  assert.deepEqual(s.calls, [{ amount: 60, full: false }]);
+  assert.equal(s.w.settings.cnNumNext, 4, 'the number the refused note took is given back');
+  // A number taken after (the counter moved past `after`): a late give-back leaves it alone.
+  s.w.KhaytInvoiceReversal.creditNote = () => { s.w.settings.cnNumNext += 1; return { ok: false, error: 'nothing_to_credit' }; };
+  await s.w.generateCreditNote(s.w.printLog[0], 60, 'r', { seenRoom: 200 });
+  assert.equal(s.w.settings.cnNumNext, 6, 'never back over a number given since');
 });
 
 test('generateCreditNote with no amount says cn.no_amount and asks the rule nothing', async () => {
