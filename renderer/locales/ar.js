@@ -5197,7 +5197,7 @@
   "queue.grp_done": "اكتمل اليوم",
   "queue.blocked_machine": "توقفت {name}",
   "queue.unassigned": "غير مُسندة",
-  "queue.due": "يستحق {d}",
+  "queue.due": "التسليم {d}",
   "queue.total": "إجمالي القائمة",
   "queue.next_free": "أول طابعة تتفرغ {t}",
   "queue.machine_free_now": "توجد طابعة متاحة الآن",

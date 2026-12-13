@@ -3705,7 +3705,7 @@ final class Words {
         "mac.today_needs": ["en": "{n} things need you.", "ar": "{n} أمرًا يحتاجك."],
         "mac.today_needs_one": ["en": "{n} thing needs you.", "ar": "أمر واحد يحتاجك."],
         "mac.today_clear": ["en": "Nothing needs you right now.", "ar": "لا شيء يحتاجك الآن."],
-        "mac.today_summary": ["en": "{open} open · {printing} printing · {due} due today", "ar": "{open} مفتوحة · {printing} قيد الطباعة · {due} تستحق اليوم"],
+        "mac.today_summary": ["en": "{open} open · {printing} printing · {due} due today", "ar": "{open} مفتوحة · {printing} قيد الطباعة · {due} للتسليم اليوم"],
         "mac.owed_to_you": ["en": "Owed to you", "ar": "مستحق لك"],
         "mac.today_overdue": ["en": "{n} overdue", "ar": "{n} متأخرة"],
         "mac.today_trend": ["en": "{pct}% vs last month", "ar": "{pct}% عن الشهر الماضي"],
