@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "Comprobando…";
 "connection.connected" = "Conectado";
-"connection.unreachable" = "Ordenador no disponible";
+"connection.unreachable" = "No se puede conectar con tu ordenador";
 "connection.moved" = "Tu Mac ha respondido desde una dirección nueva";
 "connection.moved.line" = "Cambia a %@ solo si es el Mac de tu taller. No se le envía nada hasta que vuelvas a emparejar.";
 "connection.moved.use" = "Cambiar";
 "connection.moved.not_now" = "Ahora no";
-"connection.unauthorized" = "PIN de red local incorrecto";
-"connection.banner.unreachable" = "No se puede acceder a Khayt en tu red. Revisa el Wi‑Fi y la API de red local del ordenador.";
-"connection.banner.pin" = "PIN de red local rechazado. Actualiza el PIN en Ajustes para que coincida con el del ordenador.";
+"connection.unauthorized" = "PIN incorrecto";
+"connection.banner.unreachable" = "No se puede conectar con Khayt en tu ordenador. Comprueba que el teléfono está en la misma Wi‑Fi y que Khayt está abierto allí.";
+"connection.banner.pin" = "Tu ordenador rechazó el PIN de este teléfono. Vuelve a vincular el teléfono en Ajustes.";
 "sync.mac_refused" = "El Mac no aceptó %d de ellos. Se quedan en este iPhone y se vuelven a enviar.";
 "sync.mac_newer" = "Se cambió antes en el Mac, así que no se conservaron los cambios de este iPhone (%d). Ahora se muestra la versión del Mac.";
 "sync.mac_newer.named" = "Se cambiaron primero en el Mac, así que no se conservaron los cambios de este teléfono en: %@. Ahora se muestra la versión del Mac; vuelve a hacerlos si aún los necesitas.";
 "sync.deleted_on_mac" = "%@ (eliminado en el Mac)";
 "sync.mac_stale_cap" = "El Mac siguió cambiando estos registros mientras este teléfono enviaba, así que dejó de intentarlo por ahora. Tus otros cambios siguen en este teléfono y se enviarán de nuevo.";
-"connection.error.reach_status" = "No se puede acceder a %@. ¿Misma red Wi‑Fi? Ordenador → Ajustes → API de red local: activada, escuchando en todas las interfaces; anota la IP y el puerto.";
+"connection.error.reach_status" = "No se puede conectar con %@. Comprueba que el teléfono está en la misma Wi‑Fi que el ordenador, que Khayt está abierto allí y permite conectar teléfonos, y que la dirección y el puerto coinciden.";
 "settings.host_required" = "Introduce la dirección IP de tu ordenador.";
 "settings.host_invalid" = "Dirección no válida. Usa, por ejemplo, 192.168.1.42 (no una URL completa con http://).";
 "home.pipeline" = "Flujo de producción";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Conexión";
-"settings.connection.footer" = "Mismo PIN que en Khayt, Ajustes → API de red local. Requiere la versión 2.2.1 o posterior del ordenador.";
+"settings.connection.footer" = "El mismo PIN que en el ordenador con Khayt. Allí se necesita Khayt 2.2.1 o posterior.";
 "settings.shop_name" = "Nombre del taller";
 "settings.host" = "Dirección del Mac o PC";
 "settings.port" = "Puerto: %d";
-"settings.pin" = "PIN de red local del propietario";
+"settings.pin" = "PIN del propietario";
 "settings.retest" = "Volver a probar el emparejamiento";
 "settings.unpair" = "Cerrar sesión";
 "settings.unpair.footer" = "Elimina de este iPhone el libro del taller, el PIN y las claves de los conectores. También cierra la sesión de este iPhone en Khayt Cloud.";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "Cola actualizada";
 "notify.queue.body" = "%d trabajos en cola (%d imprimiendo)";
 "notify.offline.title" = "Khayt desconectado";
-"notify.offline.body" = "Ordenador no disponible en la red local";
+"notify.offline.body" = "No se puede conectar con tu ordenador en esta Wi‑Fi";
 "notify.overdue.title" = "Pedidos atrasados";
 "notify.overdue.body" = "%d pedido(s) fuera de plazo";
 "notify.low_stock.title" = "Poco filamento";
@@ -214,10 +214,10 @@
 "pair.manual" = "Introducir la dirección manualmente";
 "pair.browse.failed" = "Khayt no puede buscar talleres en esta red.";
 "pair.browse.permission" = "Si rechazaste la solicitud de red local, permítela en Ajustes → Khayt → Red local.";
-"pair.browse.looking" = "Buscando… asegúrate de que Khayt esté abierto en el Mac con su API de red local activada.";
+"pair.browse.looking" = "Buscando… asegúrate de que Khayt está abierto en el Mac y permite conectar teléfonos.";
 "pair.browse.none" = "Aún no se ha encontrado nada.";
 "pair.shop.offline" = "Puede funcionar sin conexión con este taller";
-"pair.manual.host" = "IP del ordenador";
+"pair.manual.host" = "Dirección del ordenador";
 "pair.verify.ok" = "Conectado: trabajos en cola: %d. PIN aceptado.";
 
 /* Shared words */
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "Cama";
 
 /* Errors */
-"error.not_configured" = "Conéctate a tu app de Khayt para ordenador en Ajustes.";
+"error.not_configured" = "Conéctate a Khayt en tu ordenador desde Ajustes.";
 "error.invalid_url" = "Dirección de servidor no válida.";
-"error.unauthorized" = "PIN de red local incorrecto. Revisa Ajustes → API de red local en el ordenador.";
+"error.unauthorized" = "PIN incorrecto. Comprueba el PIN en el ordenador con Khayt.";
 "error.no_such_machine" = "Esa impresora no está en la lista del taller.";
 "error.decline_needs_mac" = "Rechazar una solicitud requiere el Mac.";
 "error.material_required" = "El nombre del material es obligatorio.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Requiere el Mac al alcance";
 "pair.manual.why" = "Para un Mac que no se anuncia, o una red que lo bloquea.";
 "pair.manual.title" = "La dirección del Mac";
-"pair.manual.body" = "Khayt muestra ambos datos en el ordenador, en Ajustes → API de red local.";
+"pair.manual.body" = "Khayt muestra ambos en el ordenador, en sus ajustes para teléfonos.";
 "pair.manual.port" = "Puerto";
 "pair.signed_out" = "El Mac cerró la sesión de este iPhone. Vuelve a emparejarlo: en el Mac, haz clic en «Vincular un teléfono» y comprueba el número.";
 "pair.pin.title" = "El PIN del propietario";

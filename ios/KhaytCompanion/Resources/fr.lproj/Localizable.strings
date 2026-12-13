@@ -14,15 +14,15 @@
 "connection.moved.line" = "Ne passez à %@ que s’il s’agit du Mac de votre atelier. Rien ne lui est envoyé tant que vous n’avez pas associé de nouveau cet iPhone.";
 "connection.moved.use" = "Passer";
 "connection.moved.not_now" = "Pas maintenant";
-"connection.unauthorized" = "Code PIN LAN incorrect";
-"connection.banner.unreachable" = "Impossible de joindre Khayt sur votre réseau. Vérifiez le Wi‑Fi et l’API LAN de l’ordinateur.";
-"connection.banner.pin" = "Code PIN LAN refusé. Mettez-le à jour dans les réglages pour qu’il corresponde à l’ordinateur.";
+"connection.unauthorized" = "Code PIN incorrect";
+"connection.banner.unreachable" = "Impossible de joindre Khayt sur votre ordinateur. Vérifiez que le téléphone est sur le même Wi‑Fi et que Khayt y est ouvert.";
+"connection.banner.pin" = "Votre ordinateur a refusé le code PIN de ce téléphone. Associez à nouveau le téléphone dans Réglages.";
 "sync.mac_refused" = "Le Mac n’en a pas accepté %d. Elles restent sur cet iPhone et seront renvoyées.";
 "sync.mac_newer" = "Modifié d’abord sur le Mac, donc les modifications de cet iPhone n’ont pas été conservées (%d). La version du Mac est affichée.";
 "sync.mac_newer.named" = "Modifiés d’abord sur le Mac, les changements de ce téléphone n’ont pas été conservés pour : %@. La version du Mac est affichée ; refaites-les s’ils sont encore nécessaires.";
 "sync.deleted_on_mac" = "%@ (supprimé sur le Mac)";
 "sync.mac_stale_cap" = "Le Mac a continué de modifier ces fiches pendant l’envoi, donc l’envoi s’est arrêté pour l’instant. Vos autres changements sont toujours sur ce téléphone et seront renvoyés.";
-"connection.error.reach_status" = "Impossible de joindre %@. Même Wi‑Fi ? Ordinateur → Réglages → API LAN : activée, écoute sur toutes les interfaces, notez l’IP et le port.";
+"connection.error.reach_status" = "Impossible de joindre %@. Vérifiez que le téléphone est sur le même Wi‑Fi que l'ordinateur, que Khayt y est ouvert et accepte les téléphones, et que l'adresse et le port correspondent.";
 "settings.host_required" = "Saisissez l’adresse IP de votre ordinateur.";
 "settings.host_invalid" = "Adresse non valide. Utilisez par ex. 192.168.1.42 (pas une URL complète avec http://).";
 "home.pipeline" = "Flux de production";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Connexion";
-"settings.connection.footer" = "Même code PIN que dans Khayt, Réglages → API LAN. Ordinateur v2.2.1 ou ultérieure requis.";
+"settings.connection.footer" = "Le même code PIN que sur l'ordinateur où tourne Khayt. Khayt 2.2.1 ou ultérieur y est requis.";
 "settings.shop_name" = "Nom de l’atelier";
 "settings.host" = "Adresse du Mac ou du PC";
 "settings.port" = "Port : %d";
-"settings.pin" = "Code PIN LAN du propriétaire";
+"settings.pin" = "Code PIN du propriétaire";
 "settings.retest" = "Retester l’association";
 "settings.unpair" = "Déconnecter";
 "settings.unpair.footer" = "Supprime le registre de l’atelier de cet iPhone, ainsi que le code PIN et les clés des connecteurs. Cet iPhone est aussi déconnecté de Khayt Cloud.";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "File mise à jour";
 "notify.queue.body" = "%d tâches en file (%d en impression)";
 "notify.offline.title" = "Khayt déconnecté";
-"notify.offline.body" = "Ordinateur injoignable sur le réseau local";
+"notify.offline.body" = "Ordinateur injoignable sur ce Wi‑Fi";
 "notify.overdue.title" = "Commandes en retard";
 "notify.overdue.body" = "%d commande(s) après la date d’échéance";
 "notify.low_stock.title" = "Filament bas";
@@ -214,10 +214,10 @@
 "pair.manual" = "Saisir l’adresse moi-même";
 "pair.browse.failed" = "Khayt ne peut pas rechercher d’ateliers sur ce réseau.";
 "pair.browse.permission" = "Si vous avez refusé la demande d’accès au réseau local, autorisez-le dans Réglages → Khayt → Réseau local.";
-"pair.browse.looking" = "Recherche… vérifiez que Khayt est ouvert sur le Mac avec son API LAN activée.";
+"pair.browse.looking" = "Recherche… vérifiez que Khayt est ouvert sur le Mac et accepte les téléphones.";
 "pair.browse.none" = "Rien trouvé pour l’instant.";
 "pair.shop.offline" = "Peut fonctionner hors ligne avec cet atelier";
-"pair.manual.host" = "IP de l’ordinateur";
+"pair.manual.host" = "Adresse de l'ordinateur";
 "pair.verify.ok" = "Connecté : tâches en file : %d. Code PIN accepté.";
 
 /* Shared words */
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "Plateau";
 
 /* Errors */
-"error.not_configured" = "Connectez-vous à votre application Khayt sur ordinateur dans les réglages.";
+"error.not_configured" = "Connectez-vous à Khayt sur votre ordinateur dans Réglages.";
 "error.invalid_url" = "Adresse de serveur non valide.";
-"error.unauthorized" = "Code PIN LAN incorrect. Vérifiez Réglages → API LAN sur l’ordinateur.";
+"error.unauthorized" = "Code PIN incorrect. Vérifiez le code sur l'ordinateur où tourne Khayt.";
 "error.no_such_machine" = "Cette imprimante n’est pas dans la liste de l’atelier.";
 "error.decline_needs_mac" = "Décliner une demande nécessite le Mac.";
 "error.material_required" = "Le nom de la matière est requis.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Nécessite le Mac à portée";
 "pair.manual.why" = "Pour un Mac qui ne s’annonce pas, ou un réseau qui le bloque.";
 "pair.manual.title" = "L’adresse du Mac";
-"pair.manual.body" = "Khayt affiche les deux sur l’ordinateur, dans Réglages → API LAN.";
+"pair.manual.body" = "Khayt affiche les deux sur l'ordinateur, dans ses réglages pour les téléphones.";
 "pair.manual.port" = "Port";
 "pair.signed_out" = "Le Mac a déconnecté cet iPhone. Associez-le de nouveau : sur le Mac, cliquez sur « Associer un téléphone » et vérifiez le numéro.";
 "pair.pin.title" = "Le code PIN du propriétaire";

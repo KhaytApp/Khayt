@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "正在检查…";
 "connection.connected" = "已连接";
-"connection.unreachable" = "无法连接桌面端";
+"connection.unreachable" = "无法连接到你的电脑";
 "connection.moved" = "你的 Mac 在新地址上响应";
 "connection.moved.line" = "仅当这是你店里的 Mac 时才切换到 %@。重新配对之前，不会向它发送任何内容。";
 "connection.moved.use" = "切换";
 "connection.moved.not_now" = "暂不";
-"connection.unauthorized" = "LAN PIN 错误";
-"connection.banner.unreachable" = "无法在你的网络上连接 Khayt。请检查 Wi‑Fi 和桌面端的局域网 API。";
-"connection.banner.pin" = "LAN PIN 被拒绝。请在设置中更新 PIN，使其与桌面端一致。";
+"connection.unauthorized" = "PIN 错误";
+"connection.banner.unreachable" = "无法连接到电脑上的 Khayt。请确认手机与电脑在同一 Wi‑Fi，且 Khayt 已在电脑上打开。";
+"connection.banner.pin" = "你的电脑拒绝了此手机的 PIN。请在设置中重新配对此手机。";
 "sync.mac_refused" = "Mac 未接受其中 %d 项。它们会保留在此 iPhone 上并重新发送。";
 "sync.mac_newer" = "已先在 Mac 上更改，因此此 iPhone 的更改未保留（%d）。现在显示的是 Mac 上的版本。";
 "sync.mac_newer.named" = "这些内容已先在 Mac 上更改，因此此手机对以下内容的更改未保留：%@。现在显示的是 Mac 上的版本；如仍需要，请重新操作。";
 "sync.deleted_on_mac" = "%@（已在 Mac 上删除）";
 "sync.mac_stale_cap" = "此手机发送时 Mac 一直在更改这些记录，因此暂时停止尝试。你的其他更改仍在此手机上，之后会再次发送。";
-"connection.error.reach_status" = "无法连接 %@。是否在同一 Wi‑Fi 下？请在桌面端“设置”→“LAN API”中启用，设为监听所有接口，并记下 IP 和端口。";
+"connection.error.reach_status" = "无法连接到 %@。请确认手机与电脑在同一 Wi‑Fi，Khayt 已在电脑上打开并允许手机连接，且地址和端口一致。";
 "settings.host_required" = "请输入电脑的 IP 地址。";
 "settings.host_invalid" = "地址无效。请使用如 192.168.1.42 的格式（不要输入带 http:// 的完整网址）。";
 "home.pipeline" = "生产线";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "连接";
-"settings.connection.footer" = "与 Khayt“设置”→“LAN API”中的 PIN 相同。需要桌面端 v2.2.1 或更高版本。";
+"settings.connection.footer" = "与运行 Khayt 的电脑上的 PIN 相同。电脑上需要 Khayt 2.2.1 或更高版本。";
 "settings.shop_name" = "店铺名称";
 "settings.host" = "Mac 或 PC 的地址";
 "settings.port" = "端口：%d";
-"settings.pin" = "店主 LAN PIN";
+"settings.pin" = "店主 PIN";
 "settings.retest" = "重新测试配对";
 "settings.unpair" = "退出登录";
 "settings.unpair.footer" = "将从此 iPhone 删除店铺账本、PIN 及连接器密钥。此 iPhone 也会退出 Khayt Cloud。";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "队列已更新";
 "notify.queue.body" = "队列中有 %d 个作业（%d 个正在打印）";
 "notify.offline.title" = "Khayt 已断开连接";
-"notify.offline.body" = "无法在局域网中连接桌面端";
+"notify.offline.body" = "在此 Wi‑Fi 上无法连接到你的电脑";
 "notify.overdue.title" = "逾期订单";
 "notify.overdue.body" = "有 %d 个订单已超过截止日期";
 "notify.low_stock.title" = "耗材不足";
@@ -214,10 +214,10 @@
 "pair.manual" = "手动输入地址";
 "pair.browse.failed" = "Khayt 无法在此网络上查找店铺。";
 "pair.browse.permission" = "如果你拒绝了本地网络提示，请前往“设置”→“Khayt”→“本地网络”中允许。";
-"pair.browse.looking" = "正在查找…请确保 Mac 上已打开 Khayt 并启用了 LAN API。";
+"pair.browse.looking" = "正在查找… 请确认 Mac 上的 Khayt 已打开并允许手机连接。";
 "pair.browse.none" = "暂未找到。";
 "pair.shop.offline" = "可与此店铺离线使用";
-"pair.manual.host" = "桌面端 IP";
+"pair.manual.host" = "电脑地址";
 "pair.verify.ok" = "已连接——队列中的作业：%d。PIN 已通过。";
 
 /* Shared words */
@@ -286,11 +286,11 @@
 "intake.email" = "邮件";
 "clients.search" = "姓名、电话、邮箱";
 "clients.none" = "没有客户";
-"clients.none.sub" = "请在 Khayt 桌面端添加客户。";
+"clients.none.sub" = "请在电脑上的 Khayt 中添加客户。";
 "clients.no_match" = "无匹配";
 "clients.no_match.sub" = "没有与“%@”匹配的客户。";
 "machines.none" = "没有打印机";
-"machines.none.sub" = "请在 Khayt 桌面端添加打印机。";
+"machines.none.sub" = "请在电脑上的 Khayt 中添加打印机。";
 "machines.no_live" = "无实时连接";
 
 "spool.detail.remove" = "移除线轴";
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "热床";
 
 /* Errors */
-"error.not_configured" = "请在“设置”中连接 Khayt 桌面端。";
+"error.not_configured" = "请在设置中连接到你电脑上的 Khayt。";
 "error.invalid_url" = "服务器地址无效。";
-"error.unauthorized" = "LAN PIN 错误。请检查桌面端“设置”→“LAN API”。";
+"error.unauthorized" = "PIN 错误。请检查运行 Khayt 的电脑上的 PIN。";
 "error.no_such_machine" = "该打印机不在店铺的列表中。";
 "error.decline_needs_mac" = "拒绝请求需要使用 Mac。";
 "error.material_required" = "材料名称为必填项。";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "需要 Mac 在附近";
 "pair.manual.why" = "适用于未广播的 Mac，或屏蔽广播的网络。";
 "pair.manual.title" = "Mac 的地址";
-"pair.manual.body" = "Khayt 会在桌面端“设置”→“LAN API”下显示地址和端口。";
+"pair.manual.body" = "Khayt 会在电脑上的手机设置中同时显示这两项。";
 "pair.manual.port" = "端口";
 "pair.signed_out" = "Mac 已将此 iPhone 退出登录。请重新配对：在 Mac 上点按“配对手机”，并核对数字。";
 "pair.pin.title" = "店主 PIN";
