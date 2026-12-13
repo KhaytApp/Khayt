@@ -3975,7 +3975,6 @@
  "mac.customer_papers": "Kontoauszug und Rechnungen",
  "mac.order_details": "Auftragsdetails",
  "mac.void_waste_amount": "{grams} g {material}",
- "mac.credit_room": "Es können noch bis zu {amount} gutgeschrieben werden.",
  "mac.rma_refund_hint": "Eine Erstattung wird als Gutschrift erfasst, die sich als Nächstes öffnet.",
  "mac.reprint_hint": "Ein neuer Auftrag mit denselben Teilen wird angelegt und mit diesem verknüpft. Sein Preis lässt sich danach ändern.",
  "mac.timeline_current": "jetzt",

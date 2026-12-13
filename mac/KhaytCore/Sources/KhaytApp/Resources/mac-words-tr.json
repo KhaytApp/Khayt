@@ -3975,7 +3975,6 @@
  "mac.customer_papers": "Hesap ekstresi ve faturalar",
  "mac.order_details": "Sipariş ayrıntıları",
  "mac.void_waste_amount": "{grams} g {material}",
- "mac.credit_room": "En fazla {amount} daha alacak kaydedilebilir.",
  "mac.rma_refund_hint": "İade bir alacak dekontu olarak yazılır; ardından açılır.",
  "mac.reprint_hint": "Aynı parçalarla yeni bir iş oluşturulur ve bu işe bağlanır. Fiyatı sonradan değiştirilebilir.",
  "mac.timeline_current": "şimdi",

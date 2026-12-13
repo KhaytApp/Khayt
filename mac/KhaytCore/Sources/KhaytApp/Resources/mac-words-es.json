@@ -3975,7 +3975,6 @@
  "mac.customer_papers": "Estado de cuenta y facturas",
  "mac.order_details": "Detalles del pedido",
  "mac.void_waste_amount": "{grams} g {material}",
- "mac.credit_room": "Aún se pueden abonar hasta {amount}.",
  "mac.rma_refund_hint": "Un reembolso se registra como nota de crédito, que se abre a continuación.",
  "mac.reprint_hint": "Se crea un trabajo nuevo con las mismas piezas, vinculado a este. Su precio se puede cambiar después.",
  "mac.timeline_current": "ahora",
