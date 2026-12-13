@@ -40,6 +40,12 @@ const CASES = [
     settings: { currency: 'JPY' }, expect: { total: 1000, credited: 0, paid: 1000, due: 0 } },
   { name: 'three-decimal currency (KWD): every row to the cent, as the Total is, and they add up (10.35 = 5.13 + 5.22)', order: job({ price: 10.345, currency: 'KWD', paidAmount: 5.123, paymentStatus: 'partial' }),
     settings: { currency: 'KWD' }, expect: { total: 10.35, credited: 0, paid: 5.13, due: 5.22 } },
+  // A job the owed rule does not count has nothing due by it, so a derived Paid would read the whole bill
+  // as paid: no rows, "Total due" as before (#3301 re-check).
+  { name: 'a non-business job, unpaid: no rows (not Paid 1,150.00)', order: job({ nonBusiness: true }), settings: VAT15, expect: null },
+  { name: 'a non-business job, paid in full: still no rows (the owed rule does not count it)', order: job({ nonBusiness: true, paidAmount: 1150, paymentStatus: 'paid' }), settings: VAT15, expect: null },
+  { name: 'a split parent, unpaid: no rows (its parts carry the money)', order: job({ status: 'split', splitInto: ['A-1', 'A-2'] }), settings: VAT15, expect: null },
+  { name: 'a negative paid: no rows (Paid would read above what was received)', order: job({ paidAmount: -50, paymentStatus: 'partial' }), settings: VAT15, expect: null },
   { name: 'a quote: no rows (it ends on Total due)', order: job({ status: 'quote' }), settings: VAT15, expect: null },
   { name: 'cancelled: no rows (it asks for nothing)', order: job({ status: 'cancelled', paidAmount: 400, paymentStatus: 'partial' }), settings: VAT15, expect: null },
   { name: 'voided: no rows (the stamp says it)', order: job({ voidedAt: '2026-12-03T09:00:00.000Z' }), settings: VAT15, expect: null },

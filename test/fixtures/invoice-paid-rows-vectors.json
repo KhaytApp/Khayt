@@ -399,6 +399,124 @@
       }
     },
     {
+      "name": "a non-business job, unpaid: no rows (not Paid 1,150.00)",
+      "order": {
+        "id": "A",
+        "status": "completed",
+        "price": 1150,
+        "currency": "SAR",
+        "date": "2026-12-01",
+        "nonBusiness": true
+      },
+      "book": [],
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "a non-business job, paid in full: still no rows (the owed rule does not count it)",
+      "order": {
+        "id": "A",
+        "status": "completed",
+        "price": 1150,
+        "currency": "SAR",
+        "date": "2026-12-01",
+        "nonBusiness": true,
+        "paidAmount": 1150,
+        "paymentStatus": "paid"
+      },
+      "book": [],
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "a split parent, unpaid: no rows (its parts carry the money)",
+      "order": {
+        "id": "A",
+        "status": "split",
+        "price": 1150,
+        "currency": "SAR",
+        "date": "2026-12-01",
+        "splitInto": [
+          "A-1",
+          "A-2"
+        ]
+      },
+      "book": [],
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "a negative paid: no rows (Paid would read above what was received)",
+      "order": {
+        "id": "A",
+        "status": "completed",
+        "price": 1150,
+        "currency": "SAR",
+        "date": "2026-12-01",
+        "paidAmount": -50,
+        "paymentStatus": "partial"
+      },
+      "book": [],
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "expect": null
+    },
+    {
       "name": "a quote: no rows (it ends on Total due)",
       "order": {
         "id": "A",

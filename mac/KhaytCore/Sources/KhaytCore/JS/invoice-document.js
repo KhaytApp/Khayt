@@ -628,13 +628,19 @@ function groupDigits(text) {
  *   paid      total - credited - due, so the printed rows always add up: money received (paid, gift
  *             cards, carried in) on every exact job, never more than the bill
  *
- * All to the cent, as the Total above them (lib/tax.js works in cents). A cancelled job gets no rows either. test/fixtures/invoice-paid-rows-vectors.json holds the Mac to it.
+ * All to the cent, as the Total above them (lib/tax.js works in cents). No rows either for a cancelled job, a
+ * job the owed rule does not count (non-business, a split parent), or where Paid would read more than half a
+ * unit above the money received (paid + gift card + carried in). test/fixtures/invoice-paid-rows-vectors.json holds the Mac to it.
  */
 function invoicePaidRows(order, profile, ctx) {
   const o = order;
   if (!o || typeof o !== 'object' || o.status === 'quote' || o.status === 'cancelled' || o.voidedAt || o.creditedAt) return null;
   const M = (typeof globalThis !== 'undefined') ? globalThis.KhaytOrderMoney : undefined;
   if (!M || typeof M.orderOwedRaw !== 'function') return null;
+  // A job the owed rule does not count (a non-business job, a split parent: lib/order-money.js earns)
+  // has nothing "due" by that rule, so a derived Paid would read the whole bill as paid (#3301 re-check).
+  // It keeps "Total due", as on main.
+  if (typeof M.owesAtAll === 'function' && !M.owesAtAll(o)) return null;
   const c = ctx || {};
   const book = { settings: c.settings || {}, clients: Array.isArray(c.clients) ? c.clients : [], orders: Array.isArray(c.orders) ? c.orders : [] };
   // Every row to the cent, the precision the invoice's Total already has (lib/tax.js computeTax works
@@ -647,6 +653,18 @@ function invoicePaidRows(order, profile, ctx) {
   // paid + gift card + carried in on every exact job; a payment above the bill shows the bill, and a
   // remainder under half a unit (which the app does not ask for) shows as paid.
   const paid = rd(Math.max(0, total - credited - due));
+  // Belt and braces (#3301 re-check): Paid is never printed more than half a unit above the money the job
+  // actually received (paid + gift card + carried in). Where it would be, no rows: "Total due", as on main.
+  const P = (typeof globalThis !== 'undefined') ? globalThis.KhaytOrderPayment : undefined;
+  const carried = P && typeof P.carriedInOf === 'function' ? (+P.carriedInOf(o, book) || 0) : 0;
+  const received = (+o.paidAmount || 0) + (+o.giftCardDiscount || 0) + carried;
+  const Cur = (typeof globalThis !== 'undefined') ? globalThis.KhaytCurrencies : undefined;
+  const code = o.currency || (book.settings && book.settings.currency) || '';
+  let digits = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+  if (!Number.isInteger(digits) || digits < 0) digits = 2;
+  // The slack: half a unit (what the owed rule forgives: JPY 999.6 received prints Paid 1000) plus the half
+  // cent each of Total, Credit notes and Balance due is rounded by (KWD 5.123 received prints Paid 5.13).
+  if (paid > received + 0.5 / Math.pow(10, digits) + 0.015 + 1e-9) return null;
   return { total, credited, paid, due };
 }
 
