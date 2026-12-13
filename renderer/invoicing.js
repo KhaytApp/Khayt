@@ -1479,9 +1479,11 @@ async function releaseCreditNoteNumber(taken) {
     try { await numbersFromMain({ op: 'releaseCreditNote', number: taken.number, before: taken.before, after: taken.after }); } catch (_) { /* the gap stays */ }
     return;
   }
-  if (settings.cnNumYear === taken.after.cnNumYear && settings.cnNumNext === taken.after.cnNumNext) {
-    settings.cnNumYear = taken.before.cnNumYear;
-    settings.cnNumNext = taken.before.cnNumNext;
+  const a = taken.after, b = taken.before || {};
+  if (settings.cnNumYear === a.cnNumYear && settings.cnNumNext === a.cnNumNext) {
+    // As values, as main writes them (#3322 review LOW 1): no `before`, or another year's, is the year's start.
+    settings.cnNumYear = a.cnNumYear;
+    settings.cnNumNext = b.cnNumYear === a.cnNumYear && Number.isFinite(b.cnNumNext) ? b.cnNumNext : 1;
   }
 }
 
@@ -1521,10 +1523,11 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
   const canIssue = R.creditRoom(order, digits) >= 1 / Math.pow(10, digits);
   let cnNumber, taken = null;
   if (canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers()) {
-    // ONE WRITE JUDGES AND NUMBERS (#3317 follow-up): from the sheet, main checks the job as on disk in the
-    // same write that takes the number (lib/main/invoice-numbers.js creditNote `orderId`, `seenRoom`), so a
-    // phone's credit or void already saved is refused there with no number spent. This window's own unsaved
-    // edits go to the disk first, so main judges the job the sheet showed.
+    // MAIN CHECKS THE JOB IN THE WRITE THAT NUMBERS IT (#3317 follow-up; lib/main/invoice-numbers.js creditNote
+    // `orderId`, `seenRoom`): refused there, no number is spent. The flush just before is a whole-book save,
+    // so main mostly judges this window's own copy: it catches what that copy already shows (and anything
+    // main wrote that the save kept), not a phone's credit the window has not heard of. The race is caught by
+    // the window's re-check after the await (below), which gives the number back (releaseCreditNote).
     const judge = seenRoom != null ? { orderId: order.id, seenRoom } : {};
     if (seenRoom != null && typeof flushSave === 'function') { try { await flushSave(); } catch (_) { /* main judges the disk */ } }
     try {
