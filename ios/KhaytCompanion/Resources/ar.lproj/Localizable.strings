@@ -230,7 +230,7 @@
 "field.client" = "العميل";
 "field.status" = "الحالة";
 "field.machine" = "الطابعة";
-"field.due" = "الاستحقاق";
+"field.due" = "التسليم";
 "field.priority" = "الأولوية";
 "field.material" = "المادة";
 "field.brand" = "العلامة التجارية";
@@ -250,8 +250,8 @@
 "order.new.price" = "السعر";
 "order.new.price_in" = "السعر (%@)";
 "order.new.schedule" = "الموعد والطابعة";
-"order.new.set_due" = "تحديد تاريخ الاستحقاق";
-"order.new.due" = "الاستحقاق";
+"order.new.set_due" = "تحديد تاريخ التسليم";
+"order.new.due" = "التسليم";
 "order.new.machine" = "الطابعة";
 "order.new.unassigned" = "غير مُسنَد";
 "order.new.create_quote" = "إنشاء عرض السعر";
@@ -954,7 +954,7 @@
 "licence.expired_line" = "%1$@: انتهى الترخيص المشترى في %2$@.";
 "PUSH_OVERDUE" = "هناك طلبات متأخرة";
 "PUSH_LOW_STOCK" = "الخيوط على وشك النفاد";
-"PUSH_DUE_TODAY" = "هناك طلبات مستحقة اليوم";
+"PUSH_DUE_TODAY" = "هناك طلبات للتسليم اليوم";
 "PUSH_QUOTE_DECISION" = "ردّ عميل على عرض سعر";
 "PUSH_QUOTE_APPROVED" = "وافق عميل على عرض سعر";
 "PUSH_QUOTE_DECLINED" = "رفض عميل عرض سعر";
@@ -1005,7 +1005,7 @@
 "eod.grams" = "%@ غ";
 "eod.hours" = "الساعات المسجلة";
 "eod.finished_list" = "اكتمل اليوم";
-"eod.due_list" = "مستحق اليوم ولم يكتمل";
+"eod.due_list" = "للتسليم اليوم ولم يكتمل";
 "eod.nothing" = "لم يكتمل أي طلب اليوم.";
 /* Edit order */
 "edit.title" = "تعديل";
@@ -1460,7 +1460,7 @@
 "tile.machines" = "على الآلات";
 "tile.machines.value" = "%1$d من %2$d";
 "tile.machines.sub" = "تطبع الآن";
-"needs.due_week" = "مستحق هذا الأسبوع";
+"needs.due_week" = "للتسليم هذا الأسبوع";
 "needs.this_year" = "%@ هذه السنة";
 "needs.owed" = "%@ مستحق";
 "needs.count" = "%d أمر يحتاجك.";

@@ -1,0 +1,1 @@
+- iPhone (Arabic): a job's due date is «التسليم» (the field, New job, the due-today push, the end-of-day list and "Due this week"), matching the desktop; «الاستحقاق» stays for money, payment plans, milestones and maintenance.
