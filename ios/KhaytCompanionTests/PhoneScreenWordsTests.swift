@@ -36,8 +36,7 @@ final class PhoneScreenWordsTests: XCTestCase {
         }
         let orders = en.filter { hits(job, $0.value) && !Self.orderKept.contains($0.key) }.map(\.key).sorted()
         XCTAssertEqual(orders, [], "a shop job is a job on screen")
-        // clients.none.sub is reworded by #3299 (plain connection words).
-        let clients = en.filter { hits(client, $0.value) && $0.key != "clients.none.sub" }.map(\.key).sorted()
+        let clients = en.filter { hits(client, $0.value) }.map(\.key).sorted()
         XCTAssertEqual(clients, [], "Customers, as on the Mac")
     }
 

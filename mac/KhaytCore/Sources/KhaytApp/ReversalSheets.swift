@@ -136,13 +136,20 @@ struct VoidInvoiceSheet: View {
 
 /// A credit note: how much, and why. The amount is in the job's own
 /// currency and can be no more than what is still uncredited.
+///
+/// AN AMOUNT IS REQUIRED (UI review Dec 13, the desktop's #3292): the box opens
+/// EMPTY with "Up to X"; it opened at the whole room, so a press of Generate
+/// credited the whole invoice. Crediting in full is its own button, asked of the
+/// rule by name (`full`).
 struct CreditNoteSheet: View {
     static let width: CGFloat = 420
 
     let shop: Shop
     let subject: Shop.PendingHold
 
-    @State private var amount = 0.0
+    @State private var amount: Double?
+    /// "Credit in full" pressed and the box not typed in since.
+    @State private var full = false
     @State private var room = 0.0
     @State private var reason = ""
     @State private var loaded = false
@@ -161,11 +168,23 @@ struct CreditNoteSheet: View {
                 Text(shop.words.callIt("cn.nothing_left")).foregroundStyle(.secondary)
             } else {
                 LabeledContent(shop.words.callIt("cn.credit_amount") + " (\(code))") {
-                    TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
-                        .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
+                    HStack(spacing: 6) {
+                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                            .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
+                        Button(shop.words.callIt("cn.credit_full")) {
+                            amount = room
+                            full = true
+                        }
+                        .controlSize(.small)
+                        .fixedSize()
+                    }
                 }
-                Text(shop.words.callIt("mac.credit_room", ["amount": .string(Money.text(room, code))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                // "Up to X", and red with the room named once the box is above it.
+                let over = Self.over(amount, room: room, full: full)
+                Text(shop.words.callIt(over ? "cn.over_room" : "cn.up_to", ["amount": .string(Money.text(room, code))]))
+                    .font(.caption)
+                    .foregroundStyle(over ? AnyShapeStyle(Khayt.late) : AnyShapeStyle(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("cn.reason")).foregroundStyle(.secondary)
                     TextField(shop.words.callIt("cn.reason_ph"), text: $reason, axis: .vertical)
@@ -178,24 +197,45 @@ struct CreditNoteSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("cn.generate"), action: commit)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!loaded || room < 0.01 || amount <= 0)
+                    .disabled(!loaded || !Self.canIssue(amount, room: room, full: full))
             }
         }
         .padding(18)
         .frame(width: Self.width)
+        // A typed figure is not "in full" (the desktop clears it on input).
+        .onChange(of: amount) { if amount != room { full = false } }
         .task(id: subject.id) {
             room = await shop.creditRoom(subject.id)
-            amount = room
             loaded = true
         }
     }
 
+    /// To the cent, as lib's creditNote reads an amount.
+    static func cents(_ amount: Double?) -> Double? {
+        guard let amount, amount.isFinite else { return nil }
+        return (amount * 100).rounded() / 100
+    }
+    /// Above what is left to credit (and not in full).
+    static func over(_ amount: Double?, room: Double, full: Bool) -> Bool {
+        guard !full, let typed = cents(amount) else { return false }
+        return typed > room + 0.005
+    }
+    /// What Generate takes: in full with something left, or an amount of at least a cent within the room.
+    static func canIssue(_ amount: Double?, room: Double, full: Bool) -> Bool {
+        guard room >= 0.01 else { return false }
+        if full { return true }
+        guard let typed = cents(amount) else { return false }
+        return typed >= 0.01 && !over(amount, room: room, full: false)
+    }
+
     private func commit() {
+        guard Self.canIssue(amount, room: room, full: full) else { return }
         let id = subject.id
-        let typed = min(max(0.01, amount), room)
+        let typed = Self.cents(amount) ?? 0
+        let inFull = full
         let why = reason
         shop.clearQuestion()
-        Task { await shop.issueCreditNote(id, amount: typed, reason: why) }
+        Task { await shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull) }
     }
 }
 

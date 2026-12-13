@@ -52,7 +52,7 @@ test('the sheet: one key per opening, the second button only when there is somet
   assert.match(src, /draft\.paidAmount = Math\.round\(\(\(\+order\.paidAmount > 0 \? \+order\.paidAmount : draft\.paidAmount\) \+ keptBack\)/);
   // The preflight reads the same delta as the save (#3187 review 1).
   assert.match(src, /const over = live && rest >= half;/);
-  assert.match(src, /const between = live && delta < 0 && -delta > unitR\(mineHeld \+ m\.paidBefore\) \+ half;/);
+  assert.match(src, /const between = live && delta < 0 && -delta > toGrid\(mineHeld \+ m\.paidBefore\) \+ half;/);
   assert.match(src, /t\('pay\.kept_line', \{ kept: fmtPay\(keptBack\) \}\)/);
   assert.match(src, /draft\.keepExcess = false;   \/\/ a new figure is asked about again/);
   // Through the modal's own Save (one save at a time), never a second path that could double up.
@@ -64,8 +64,8 @@ test('the sheet: one key per opening, the second button only when there is somet
 test('the words: the sub-line no longer promises a refund nothing could record, in all nine languages', () => {
   const load = (l) => { const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g); return g.KhaytLocales[l]; };
   const en = load('en');
-  assert.match(en['pay.over_owed_sub'], /keep the rest as owed back/);
-  assert.equal(en['pay.keep_excess'], 'Record {cap} and keep {rest} as owed back');
+  assert.match(en['pay.over_owed_sub'], /keep the rest as customer credit/);
+  assert.equal(en['pay.keep_excess'], 'Record {cap} and keep {rest} as customer credit');
   for (const l of ['ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = load(l);
     for (const k of ['pay.over_owed', 'pay.over_owed_sub', 'pay.keep_excess', 'pay.kept_owed_back', 'pay.clear_owed_back_moved',

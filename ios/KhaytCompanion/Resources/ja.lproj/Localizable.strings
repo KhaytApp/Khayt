@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "確認中…";
 "connection.connected" = "接続済み";
-"connection.unreachable" = "デスクトップに接続できません";
+"connection.unreachable" = "コンピュータに接続できません";
 "connection.moved" = "Macが新しいアドレスで応答しました";
 "connection.moved.line" = "%@ に移動するのは、お店のMacである場合のみにしてください。もう一度ペアリングするまで、何も送信されません。";
 "connection.moved.use" = "移動";
 "connection.moved.not_now" = "今はしない";
-"connection.unauthorized" = "LAN PINが正しくありません";
-"connection.banner.unreachable" = "ネットワーク上のKhaytに接続できません。Wi‑Fiとデスクトップ版のLAN APIを確認してください。";
-"connection.banner.pin" = "LAN PINが拒否されました。設定でデスクトップ版と同じPINに更新してください。";
+"connection.unauthorized" = "PINが違います";
+"connection.banner.unreachable" = "コンピュータのKhaytに接続できません。このiPhoneが同じWi‑Fiにあり、Khaytが開いているか確認してください。";
+"connection.banner.pin" = "コンピュータがこのiPhoneのPINを拒否しました。設定でもう一度ペアリングしてください。";
 "sync.mac_refused" = "Macは%d件を受け取りませんでした。このiPhoneに残り、再送信されます。";
 "sync.mac_newer" = "先に Mac で変更されたため、この iPhone の変更は保持されませんでした（%d）。Mac の内容を表示しています。";
 "sync.mac_newer.named" = "Mac で先に変更されたため、次の項目へのこの iPhone の変更は保持されませんでした：%@。Mac の内容を表示しています。必要ならもう一度行ってください。";
 "sync.deleted_on_mac" = "%@（Mac で削除済み）";
 "sync.mac_stale_cap" = "送信中に Mac でこれらの記録が変更され続けたため、いったん送信を止めました。ほかの変更はこの iPhone に残っており、あとで再送されます。";
-"connection.error.reach_status" = "%@ に接続できません。同じWi‑Fiですか？デスクトップ版の「設定」→「LAN API」で、有効にし、すべてのインターフェースで待ち受けるよう設定して、IPアドレスとポートを確認してください。";
+"connection.error.reach_status" = "%@に接続できません。このiPhoneがコンピュータと同じWi‑Fiにあるか、Khaytが開いていてiPhoneの接続を許可しているか、アドレスとポートが合っているか確認してください。";
 "settings.host_required" = "コンピュータのIPアドレスを入力してください。";
 "settings.host_invalid" = "アドレスが正しくありません。192.168.1.42 のように入力してください(http:// 付きのURLは不可)。";
 "home.pipeline" = "パイプライン";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "接続";
-"settings.connection.footer" = "Khaytの「設定」→「LAN API」と同じPINです。デスクトップ版v2.2.1以降が必要です。";
+"settings.connection.footer" = "Khaytを実行しているコンピュータと同じPIN。そちらにKhayt 2.2.1以降が必要です。";
 "settings.shop_name" = "店名";
 "settings.host" = "Mac または PC のアドレス";
 "settings.port" = "ポート: %d";
-"settings.pin" = "オーナー用LAN PIN";
+"settings.pin" = "オーナーPIN";
 "settings.retest" = "ペアリングを再テスト";
 "settings.unpair" = "サインアウト";
 "settings.unpair.footer" = "お店の帳簿、PIN、コネクタのキーをこのiPhoneから削除します。このiPhoneは Khayt Cloud からもサインアウトします。";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "キューを更新しました";
 "notify.queue.body" = "キューに%d件のジョブ(印刷中%d件)";
 "notify.offline.title" = "Khaytが切断されました";
-"notify.offline.body" = "LAN上でデスクトップに接続できません";
+"notify.offline.body" = "このWi‑Fiでコンピュータに接続できません";
 "notify.overdue.title" = "期限超過のジョブ";
 "notify.overdue.body" = "期限を過ぎたジョブが%d件あります";
 "notify.low_stock.title" = "フィラメント残量低下";
@@ -214,10 +214,10 @@
 "pair.manual" = "アドレスを手動で入力";
 "pair.browse.failed" = "Khaytはこのネットワーク上のお店を検索できません。";
 "pair.browse.permission" = "ローカルネットワークの許可を拒否した場合は、「設定」→「Khayt」→「ローカルネットワーク」で許可してください。";
-"pair.browse.looking" = "検索中…MacでKhaytを開き、LAN APIをオンにしてください。";
+"pair.browse.looking" = "検索中… MacでKhaytが開いていて、iPhoneの接続を許可しているか確認してください。";
 "pair.browse.none" = "まだ見つかりません。";
 "pair.shop.offline" = "このお店はオフラインで使用できます";
-"pair.manual.host" = "デスクトップのIP";
+"pair.manual.host" = "コンピュータのアドレス";
 "pair.verify.ok" = "接続しました — キュー内のジョブ: %d件。PINが承認されました。";
 
 /* Shared words */
@@ -286,11 +286,11 @@
 "intake.email" = "メール";
 "clients.search" = "名前、電話番号、メール";
 "clients.none" = "顧客がいません";
-"clients.none.sub" = "クライアントはKhaytデスクトップ版で追加してください。";
+"clients.none.sub" = "顧客はコンピュータのKhaytで追加してください。";
 "clients.no_match" = "一致なし";
 "clients.no_match.sub" = "「%@」に一致する顧客はいません。";
 "machines.none" = "プリンターがありません";
-"machines.none.sub" = "プリンターはKhaytデスクトップ版で追加してください。";
+"machines.none.sub" = "プリンターはコンピュータのKhaytで追加してください。";
 "machines.no_live" = "ライブ接続なし";
 
 "spool.detail.remove" = "スプールを削除";
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "ベッド";
 
 /* Errors */
-"error.not_configured" = "「設定」でKhaytデスクトップ版に接続してください。";
+"error.not_configured" = "設定でコンピュータのKhaytに接続してください。";
 "error.invalid_url" = "サーバのアドレスが正しくありません。";
-"error.unauthorized" = "LAN PINが正しくありません。デスクトップ版の「設定」→「LAN API」を確認してください。";
+"error.unauthorized" = "PINが違います。Khaytを実行しているコンピュータのPINを確認してください。";
 "error.no_such_machine" = "そのプリンターはお店のリストにありません。";
 "error.decline_needs_mac" = "依頼の辞退にはMacが必要です。";
 "error.material_required" = "材料名は必須です。";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Macが近くにある必要があります";
 "pair.manual.why" = "検索に表示されないMacや、検索をブロックするネットワーク向けです。";
 "pair.manual.title" = "Macのアドレス";
-"pair.manual.body" = "デスクトップ版の「設定」→「LAN API」に、アドレスとポートの両方が表示されています。";
+"pair.manual.body" = "Khaytはコンピュータの電話用設定に両方を表示します。";
 "pair.manual.port" = "ポート";
 "pair.signed_out" = "MacからこのiPhoneがサインアウトされました。もう一度ペアリングしてください：Macで「スマートフォンをペアリング」をクリックし、番号を確認します。";
 "pair.pin.title" = "オーナーPIN";
@@ -2048,14 +2048,14 @@
 "pay.price_now" = "現在の価格";
 "pay.already_paid" = "支払済み";
 "pay.price_below_gone" = "確認後にこの仕事が変更されました。金額を確認して、もう一度保存してください。";
-"pay.refund_exactly" = "差額ちょうどです。記録するまで返金予定のままです。";
-"pay.refund_not_now" = "今はしない：返金待ちとして保持";
+"pay.refund_exactly" = "差額ちょうどです。記録するまで顧客の残高のままです。";
+"pay.refund_not_now" = "今はしない：顧客の残高として保持";
 "pay.above_price" = "価格を超えて支払済み";
-"pay.above_price_sub" = "支払い後に価格が下げられました。まだ返金予定はありません。";
-"pay.owed_back" = "返金予定";
+"pay.above_price_sub" = "支払い後に価格が下げられました。まだ顧客の残高にはなっていません。";
+"pay.owed_back" = "顧客の残高";
 "pay.owed_back_sub" = "顧客のために保持中。返金するか、別の仕事に移せます。";
 "pay.record_refund" = "返金を記録…";
-"pay.refund_refused" = "この返金は記録できません：この仕事の返金予定額を超えています。";
+"pay.refund_refused" = "この返金は記録できません：このジョブの顧客の残高を超えています。";
 "pav.refund_amount" = "返金額";
 "pav.refund_date" = "返金日";
 "pav.refund_method" = "返金方法";
@@ -2127,14 +2127,29 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "別のデバイスで価格が変更された後、請求額を {amount} 上回って支払われています（{date}）。今のところ顧客への返金額として保持しています。";
-"above.ask_again" = "別のデバイスでの価格変更の後、再び請求額を {amount} 上回って支払われています（{date}）。同じ変更は以前に一度精算済みです。返金するか、顧客への返金額として保持してください。";
+"above.ask" = "別のデバイスで価格が変更された後、請求額を {amount} 上回って支払われています（{date}）。今のところ顧客の残高として保持しています。";
+"above.ask_again" = "別のデバイスでの価格変更の後、再び請求額を {amount} 上回って支払われています（{date}）。同じ変更は以前に一度精算済みです。返金するか、顧客の残高として保持してください。";
 "above.refund" = "{amount} を返金…";
-"above.keep" = "返金額として保持";
-"above.not_kept" = "まだ顧客への返金額として保持できなかったため、ジョブに残ります。もう一度お試しいただくか、支払い画面で支払いを修正してください。";
-"above.plan_held" = "このジョブの支払いプランは新しい請求額より {amount} 多く記録しています（{date}）。差額をお客様への返金額として残しますか？";
-"above.plan_keep" = "{amount} を返金額として残す";
+"above.keep" = "顧客の残高として保持";
+"above.not_kept" = "まだ顧客の残高として保持できなかったため、ジョブに残ります。もう一度お試しいただくか、支払い画面で支払いを修正してください。";
+"above.plan_held" = "このジョブの支払いプランは新しい請求額より {amount} 多く記録しています（{date}）。差額を顧客の残高として残しますか？";
+"above.plan_keep" = "{amount} を顧客の残高として残す";
 "above.plan_not_now" = "後で";
 "above.plan_base" = "このプランは新しい請求額より多い支払い済み額から始まっているため、分割払いで差額を吸収できません。質問はジョブに残ります。";
 "above.plan_recorded" = "この案件の支払い計画では、それ以上が支払済として記録されています。先に計画の支払いを訂正してください。";
 "above.changed" = "表示後に変更されました。別の端末で価格または支払いが変わりました。何も記録していません。現在の内容を表示し直しています。";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "別のMacを選ぶ";
+"pair.copy_failed.title" = "帳簿をコピーできませんでした";
+"pair.copy_failed.body" = "ペアリングはできましたが、お店の帳簿がこのiPhoneに届きませんでした。帳簿がないと、Macから離れた場所では何も表示されません。";
+"pair.copy_failed.retry" = "もう一度試す";
+"pair.copy_failed.continue" = "帳簿なしで続ける";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@を%2$@に移動します";
+"move.undo" = "取り消す";
+"move.back_ask" = "%1$@を%2$@に戻しますか？";
+"move.jump_ask" = "%1$@を%2$@に移動しますか？";
+"move.confirm_back" = "戻す";
+"move.confirm" = "移動";

@@ -171,7 +171,7 @@ final class CloudPullSettleTests: XCTestCase {
             told += 1
             try await tearDown()
         }
-        XCTAssertEqual(told, 18, "the merge stories a pull can tell (every case whose steps are a merge's)")
+        XCTAssertEqual(told, 22, "the merge stories a pull can tell (every case whose steps are a merge's)")
     }
 
     // MARK: - A plan's question, refreshed and bound
