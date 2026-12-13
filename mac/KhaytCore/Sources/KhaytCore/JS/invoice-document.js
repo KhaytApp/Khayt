@@ -624,26 +624,29 @@ function groupDigits(text) {
  *
  *   total     the invoice total, as printed (`invoiceSummary`)
  *   credited  credit notes against it, at what is due (lib/order-money.js orderCreditedDueRaw)
- *   paid      money received on it (paid, gift cards, carried in), never more than total less credited
  *   due       what is still owed (lib/order-money.js orderOwedRaw): the app's one rule for it
+ *   paid      total - credited - due, so the printed rows always add up: money received (paid, gift
+ *             cards, carried in) on every exact job, never more than the bill
  *
- * All to the cent, as the invoice prints. test/fixtures/invoice-paid-rows-vectors.json holds the Mac to it.
+ * All to the cent, as the Total above them (lib/tax.js works in cents). A cancelled job gets no rows either. test/fixtures/invoice-paid-rows-vectors.json holds the Mac to it.
  */
 function invoicePaidRows(order, profile, ctx) {
   const o = order;
-  if (!o || typeof o !== 'object' || o.status === 'quote' || o.voidedAt || o.creditedAt) return null;
+  if (!o || typeof o !== 'object' || o.status === 'quote' || o.status === 'cancelled' || o.voidedAt || o.creditedAt) return null;
   const M = (typeof globalThis !== 'undefined') ? globalThis.KhaytOrderMoney : undefined;
   if (!M || typeof M.orderOwedRaw !== 'function') return null;
-  const P = (typeof globalThis !== 'undefined') ? globalThis.KhaytOrderPayment : undefined;
   const c = ctx || {};
   const book = { settings: c.settings || {}, clients: Array.isArray(c.clients) ? c.clients : [], orders: Array.isArray(c.orders) ? c.orders : [] };
-  const r2 = (n) => Math.round(((+n || 0) + Number.EPSILON) * 100) / 100;
-  const total = r2(invoiceSummary(o, profile).total);
-  const credited = r2(typeof M.orderCreditedDueRaw === 'function' ? M.orderCreditedDueRaw(o, book) : 0);
-  const carried = P && typeof P.carriedInOf === 'function' ? (+P.carriedInOf(o, book) || 0) : 0;
-  const tendered = (+o.paidAmount || 0) + (+o.giftCardDiscount || 0) + carried;
-  const paid = r2(Math.min(Math.max(0, tendered), Math.max(0, total - credited)));
-  const due = r2(M.orderOwedRaw(o, book));
+  // Every row to the cent, the precision the invoice's Total already has (lib/tax.js computeTax works
+  // in cents for every currency, KWD included), so the rows add up against the Total they sit under.
+  const rd = (n) => Math.round(((+n || 0) + Number.EPSILON) * 100) / 100;
+  const total = rd(invoiceSummary(o, profile).total);
+  const credited = rd(typeof M.orderCreditedDueRaw === 'function' ? M.orderCreditedDueRaw(o, book) : 0);
+  const due = rd(M.orderOwedRaw(o, book));
+  // Paid is what makes the ROUNDED rows add up (#3301 review): Total - Credit notes - Balance due. It is
+  // paid + gift card + carried in on every exact job; a payment above the bill shows the bill, and a
+  // remainder under half a unit (which the app does not ask for) shows as paid.
+  const paid = rd(Math.max(0, total - credited - due));
   return { total, credited, paid, due };
 }
 

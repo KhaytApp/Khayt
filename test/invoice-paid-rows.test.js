@@ -29,9 +29,25 @@ for (const v of V.vectors) {
   test(`vectors: ${v.name}`, () => {
     const got = D.invoicePaidRows(v.order, T.profileFromSettings(v.settings), { settings: v.settings, clients: [], orders: [v.order].concat(v.book) });
     assert.deepEqual(got, v.expect);
-    if (got) assert.equal(Math.round((got.total - got.credited - got.paid) * 100) / 100 >= got.due - 0.005, true, 'the rows add up');
+    if (got) assert.equal(Math.round((got.total - got.credited - got.paid) * 100) || 0, Math.round(got.due * 100) || 0, 'the rows add up, to the cent');
   });
 }
+
+test('the rows add up to the cent across random jobs (Total - Credit notes - Paid = Balance due)', () => {
+  let seed = 7;
+  const r = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let i = 0; i < 2000; i++) {
+    const cur = ['SAR', 'KWD', 'JPY', 'USD'][i % 4];
+    const price = Math.round(r() * 100000) / 1000;
+    const o = { id: 'R' + i, status: 'completed', currency: cur, price, paidAmount: Math.round(r() * price * 1.2 * 1000) / 1000 };
+    if (r() < 0.3) o.creditNotes = [{ id: 'c', amount: Math.round(r() * price * 50) / 100 }];
+    const s = { currency: cur, tax: { name: 'VAT', mode: r() < 0.5 ? 'inclusive' : 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } };
+    const g = D.invoicePaidRows(o, T.profileFromSettings(s), { settings: s, clients: [], orders: [o] });
+    if (!g) continue;
+    assert.equal(Math.round((g.total - g.credited - g.paid) * 100) || 0, Math.round(g.due * 100) || 0, JSON.stringify({ o, g }));
+    assert.ok(g.paid >= 0 && g.paid <= g.total + 1e-9, JSON.stringify({ o, g }));
+  }
+});
 
 test('the rows are never written without the money rules: no rows, the old "Total due"', () => {
   const saved = globalThis.KhaytOrderMoney;
@@ -97,6 +113,28 @@ test('a quote and a voided invoice keep "Total due" and print no Paid rows', () 
     assert.match(html, />Total due</, JSON.stringify(o.status || o.voidedAt));
     assert.equal(row(html, 'paid'), null);
   }
+});
+
+test('a proforma and a cancelled job keep "Total due" and print no Paid rows (#3301 review)', () => {
+  const proforma = render(JOB({ paidAmount: 400, paymentStatus: 'partial' }), { settings: SHOP }, { proforma: true });
+  assert.match(proforma, /proforma-watermark/, 'it is the proforma');
+  assert.match(proforma, />Total due</);
+  assert.equal(row(proforma, 'paid'), null);
+  assert.equal(row(proforma, 'grand balance-due'), null);
+  const cancelled = render(JOB({ status: 'cancelled', paidAmount: 400, paymentStatus: 'partial' }), { settings: SHOP });
+  assert.match(cancelled, />Total due</);
+  assert.equal(row(cancelled, 'paid'), null);
+});
+
+test('on paper, money carried in from a voided invoice is Paid: the desktop hands the document the book (#3301 review)', () => {
+  const old = { id: 'B', status: 'completed', price: 300, currency: 'SAR', paidAmount: 300, paymentStatus: 'paid', voidedAt: '2026-12-02T08:00:00.000Z', date: '2026-11-30' };
+  const o = JOB({ paidAmount: 850, paymentStatus: 'paid', carriedFrom: { jobId: 'B', amount: 300, currency: 'SAR', at: '2026-12-02T09:00:00.000Z', id: 'k1' } });
+  const html = render(o, { settings: SHOP, printLog: [o, old] });
+  assert.equal(row(html, 'paid').value, '1,150.00');
+  assert.equal(row(html, 'grand balance-due').value, '0.00');
+  // Without the book the carry cannot count: what the Mac printed before its engine passed `orders`.
+  const blind = render(o, { settings: SHOP });
+  assert.equal(row(blind, 'grand balance-due').value, '300.00', 'the book is what makes the difference');
 });
 
 test('every locale has the four labels', () => {

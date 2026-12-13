@@ -54,7 +54,7 @@ function fakeArea() {
   return el;
 }
 
-function context({ settings = {}, clients = [], language = 'en' } = {}) {
+function context({ settings = {}, clients = [], language = 'en', printLog = [] } = {}) {
   const area = fakeArea();
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -71,7 +71,7 @@ function context({ settings = {}, clients = [], language = 'en' } = {}) {
     Intl,
     settings,
     clients,
-    printLog: [],
+    printLog,
     CURRENCIES,
     $: (sel) => (sel === '#invoice-print-area' ? area : null),
     document: { querySelector: () => null, createElement: () => fakeArea() },

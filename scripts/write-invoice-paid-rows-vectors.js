@@ -36,9 +36,12 @@ const CASES = [
   { name: 'money carried in from a voided invoice counts as paid', order: job({ carriedFrom: { jobId: 'B', amount: 300, currency: 'SAR', at: '2026-12-02T09:00:00.000Z', id: 'k1' } }),
     book: [{ id: 'B', status: 'completed', price: 300, currency: 'SAR', paidAmount: 300, paymentStatus: 'paid', voidedAt: '2026-12-02T08:00:00.000Z', date: '2026-11-30' }],
     settings: VAT15, expect: { total: 1150, credited: 0, paid: 300, due: 850 } },
-  { name: 'under half a unit left (JPY): Balance due is the app\'s owed rule, 0', order: job({ price: 1000, currency: 'JPY', paidAmount: 999.6, paymentStatus: 'partial' }),
-    settings: { currency: 'JPY' }, expect: { total: 1000, credited: 0, paid: 999.6, due: 0 } },
+  { name: 'under half a unit left (JPY): Balance due 0 (the app asks for nothing), so Paid shows the bill and the rows add up', order: job({ price: 1000, currency: 'JPY', paidAmount: 999.6, paymentStatus: 'partial' }),
+    settings: { currency: 'JPY' }, expect: { total: 1000, credited: 0, paid: 1000, due: 0 } },
+  { name: 'three-decimal currency (KWD): every row to the cent, as the Total is, and they add up (10.35 = 5.13 + 5.22)', order: job({ price: 10.345, currency: 'KWD', paidAmount: 5.123, paymentStatus: 'partial' }),
+    settings: { currency: 'KWD' }, expect: { total: 10.35, credited: 0, paid: 5.13, due: 5.22 } },
   { name: 'a quote: no rows (it ends on Total due)', order: job({ status: 'quote' }), settings: VAT15, expect: null },
+  { name: 'cancelled: no rows (it asks for nothing)', order: job({ status: 'cancelled', paidAmount: 400, paymentStatus: 'partial' }), settings: VAT15, expect: null },
   { name: 'voided: no rows (the stamp says it)', order: job({ voidedAt: '2026-12-03T09:00:00.000Z' }), settings: VAT15, expect: null },
   { name: 'credited in full: no rows (the stamp says it)', order: job({ creditedAt: '2026-12-03T09:00:00.000Z', creditNotes: [{ id: 'c', amount: 1150 }] }), settings: VAT15, expect: null },
 ];
@@ -61,9 +64,9 @@ function run(c) {
 
 const text = JSON.stringify({
   about: 'lib/invoice-document.js invoicePaidRows(order, KhaytTax.profileFromSettings(settings), { settings, clients: [], orders: [order, ...book] }): '
-    + '{ total, credited, paid, due } to the cent, or null where the rows do not belong (a quote; voided; credited in full). '
-    + 'total = invoiceSummary total; credited = orderCreditedDueRaw; paid = paidAmount + giftCardDiscount + carried in, held to [0, total - credited]; '
-    + 'due = orderOwedRaw. The printed invoice ends Total, Credit notes (when any), Paid, Balance due. Written by scripts/write-invoice-paid-rows-vectors.js.',
+    + '{ total, credited, paid, due } to the cent (as the Total; lib/tax.js works in cents), or null where the rows do not belong (a quote; cancelled; voided; credited in full). '
+    + 'total = invoiceSummary total; credited = orderCreditedDueRaw; due = orderOwedRaw; paid = max(0, total - credited - due) from the ROUNDED figures, so the rows add up; '
+    + 'The printed invoice ends Total, Credit notes (when any), Paid, Balance due. Written by scripts/write-invoice-paid-rows-vectors.js.',
   vectors: CASES.map(run),
   groupingAbout: 'groupDigits(text): thousands separators in the FIRST run of digits; idempotent. Every money figure on the printed '
     + 'invoice (lib/invoice-document.js) and client statement (lib/shop-documents.js, the same rule) goes through it; '

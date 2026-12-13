@@ -1,5 +1,5 @@
 {
-  "about": "lib/invoice-document.js invoicePaidRows(order, KhaytTax.profileFromSettings(settings), { settings, clients: [], orders: [order, ...book] }): { total, credited, paid, due } to the cent, or null where the rows do not belong (a quote; voided; credited in full). total = invoiceSummary total; credited = orderCreditedDueRaw; paid = paidAmount + giftCardDiscount + carried in, held to [0, total - credited]; due = orderOwedRaw. The printed invoice ends Total, Credit notes (when any), Paid, Balance due. Written by scripts/write-invoice-paid-rows-vectors.js.",
+  "about": "lib/invoice-document.js invoicePaidRows(order, KhaytTax.profileFromSettings(settings), { settings, clients: [], orders: [order, ...book] }): { total, credited, paid, due } to the cent (as the Total; lib/tax.js works in cents), or null where the rows do not belong (a quote; cancelled; voided; credited in full). total = invoiceSummary total; credited = orderCreditedDueRaw; due = orderOwedRaw; paid = max(0, total - credited - due) from the ROUNDED figures, so the rows add up; The printed invoice ends Total, Credit notes (when any), Paid, Balance due. Written by scripts/write-invoice-paid-rows-vectors.js.",
   "vectors": [
     {
       "name": "unpaid: Paid 0, all of it due",
@@ -355,7 +355,7 @@
       }
     },
     {
-      "name": "under half a unit left (JPY): Balance due is the app's owed rule, 0",
+      "name": "under half a unit left (JPY): Balance due 0 (the app asks for nothing), so Paid shows the bill and the rows add up",
       "order": {
         "id": "A",
         "status": "completed",
@@ -372,8 +372,30 @@
       "expect": {
         "total": 1000,
         "credited": 0,
-        "paid": 999.6,
+        "paid": 1000,
         "due": 0
+      }
+    },
+    {
+      "name": "three-decimal currency (KWD): every row to the cent, as the Total is, and they add up (10.35 = 5.13 + 5.22)",
+      "order": {
+        "id": "A",
+        "status": "completed",
+        "price": 10.345,
+        "currency": "KWD",
+        "date": "2026-12-01",
+        "paidAmount": 5.123,
+        "paymentStatus": "partial"
+      },
+      "book": [],
+      "settings": {
+        "currency": "KWD"
+      },
+      "expect": {
+        "total": 10.35,
+        "credited": 0,
+        "paid": 5.13,
+        "due": 5.22
       }
     },
     {
@@ -384,6 +406,35 @@
         "price": 1150,
         "currency": "SAR",
         "date": "2026-12-01"
+      },
+      "book": [],
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "cancelled: no rows (it asks for nothing)",
+      "order": {
+        "id": "A",
+        "status": "cancelled",
+        "price": 1150,
+        "currency": "SAR",
+        "date": "2026-12-01",
+        "paidAmount": 400,
+        "paymentStatus": "partial"
       },
       "book": [],
       "settings": {
