@@ -1081,7 +1081,6 @@ final class Words {
         "mac.figures_sliced": ["en": "From the sliced file", "ar": "من الملف المقطَّع"],
         "mac.figures_estimated": ["en": "Estimated from the model's shape", "ar": "تقدير من شكل النموذج"],
         "mac.figures_part_estimated": ["en": "Partly estimated from the model's shape", "ar": "تقدير جزئي من شكل النموذج"],
-        "mac.paid_in_full": ["en": "Paid in full", "ar": "مدفوع بالكامل"],
         "mac.plates_all": ["en": "All", "ar": "الكل"],
         "mac.plate_chip": ["en": "{n} · {time} · {grams} g", "ar": "{n} · {time} · {grams} غ"],
         "mac.take_the_job":  ["en": "Take the job",   "ar": "استلام الطلب"],

@@ -55,9 +55,13 @@ public enum PaymentSheetPreflight {
         let half = 0.5 / scale
         // lib checks the typed figure against the plan's floor before anything else.
         if let planFloor, typed < planFloor - half { return .planRecorded(floor: planFloor) }
-        let delta = unit(typed - opening)
+        // lib's own arithmetic (recordPayment's delta rule): the opening to the unit, then the change; the
+        // new money goes to paid up to the room left to the unit, and only what is past that is above the
+        // bill. `paidBefore + delta - cap` asked "keep ¥1" on a yen job owing 1,105.5 that lib records
+        // whole (Fable on #3289): the delta was rounded up, the cap was not.
+        let delta = unit(typed - unit(opening))
         let mineHeld = min(keptMine, keptBack)
-        let rest = delta > 0 ? unit(paidBefore + delta - cap) : 0
+        let rest = delta > 0 ? unit(delta - min(delta, max(0, unit(cap - paidBefore)))) : 0
         if rest >= half { return .over(rest: rest) }
         if delta < 0, -delta > unit(mineHeld + paidBefore) + half { return .belowKept }
         let lowers = delta < 0 ? unit(-delta - mineHeld) : 0

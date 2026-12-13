@@ -2048,7 +2048,6 @@
  "mac.owed_caps": "AUSSTEHEND",
  "mac.own_print": "Eigener Druck",
  "mac.paid": "Bezahlt",
- "mac.paid_in_full": "Vollständig bezahlt",
  "mac.pair_done": "„{name}“ gekoppelt.",
  "mac.pair_locked_some": "Ein Gerät in diesem Netzwerk hat zu oft eine falsche PIN eingegeben. Es kann sich erst koppeln, wenn Sie erneut auf „Telefon koppeln“ klicken. Andere Telefone können es weiterhin.",
  "mac.pair_loopback": "Ein Telefon kann diesen Mac noch nicht erreichen. Schalten Sie oben „Auf allen Netzwerkschnittstellen lauschen (LAN)“ ein und speichern Sie.",

@@ -4,7 +4,8 @@ import KhaytCore
 /// What was paid, how, and when.
 ///
 /// Three fields, because that is what Khayt asks for and what a shop actually
-/// knows. The amount is capped at the price — an overpayment is a credit note,
+/// knows. The amount is THIS payment (Dec 13); "Correct the total paid" opens
+/// the running total instead. The total is capped at the price — an overpayment is a credit note,
 /// not a bigger payment, and the field says so by refusing rather than by
 /// explaining afterwards.
 struct PaymentSheet: View {
@@ -17,7 +18,14 @@ struct PaymentSheet: View {
     let shop: Shop
     let subject: Shop.PendingHold
 
+    /// The TOTAL paid, typed: the box in correction mode only ("Correct the total paid").
     @State private var amount: Double = 0
+    /// THIS PAYMENT, today's money (Turki, Dec 13, all apps): the box the sheet opens on, EMPTY. The
+    /// total it saves is the opening plus this, so a customer who paid 300 and pays 200 is 500 paid.
+    @State private var entry: Double?
+    /// "Correct the total paid" pressed: the box is the old running total, so a mistaken total can still
+    /// be lowered. Its link back records a new payment again.
+    @State private var correcting = false
     /// A save is on its way to the book; a second press waits for it.
     @State private var saving = false
     @State private var method = "cash"
@@ -71,9 +79,54 @@ struct PaymentSheet: View {
     private var held: Double { max(0, (job?.overpaidIn ?? 0) - (job?.overpaidRefunded ?? 0)) }
     /// What the sheet OPENED at (paid + kept still held): lib reads the save by its change from this
     /// (recordPayment `opening`, the delta rule, money fuzz r1), so an untouched save changes nothing.
-    private var liveOpening: Double { PaymentSheetPreflight.opening(paid: job?.paidAmount ?? 0, keptBack: held, digits: digits) }
+    /// On lib's grid, NOT rounded to the currency's digits (Fable on #3289): a yen job paid 211.6 plus 50 is
+    /// 261.6 sent, never 212 + 50; lib rounds the opening itself when it reads the change.
+    private var liveOpening: Double { Self.gridOpening(paid: job?.paidAmount ?? 0, held: held, digits: digits) }
     /// The opening the sheet passes: the one it OPENED at, never re-read from the job at Save.
     private var opening: Double { openedAt ?? liveOpening }
+
+    /// What the job is still owed now, lib's `manualCap(order).owedNow`: the cap less what is paid. What
+    /// "Paid in full" fills, and the most this payment is saved without asking. Nil until the cap is known.
+    private var owedNow: Double? { Self.owedNow(cap: cap, paid: job?.paidAmount ?? 0, digits: digits) }
+    /// The TOTAL the sheet saves and asks about: the box in correction mode, else the opening plus this
+    /// payment. Every rule below (preflight, Save, the key) reads this, as it read the box before.
+    private var total: Double {
+        correcting ? amount : Self.total(opening: opening, entry: entry ?? 0, digits: digits)
+    }
+    /// Save waits for a payment: this payment counts only above 0 at the currency's digits.
+    private var noPayment: Bool { !correcting && !Self.counts(entry, digits: digits) }
+
+    /// The grid this payment is added on: thousandths, or a three-digit currency's ten-thousandths, the
+    /// grid lib holds `owedNow` on (`manualCap`), so a yen job owing 211.6 is paid in full exactly.
+    static func grid(_ digits: Int) -> Double { pow(10.0, Double(max(3, digits + 1))) }
+    /// The total a save sends: the opening plus this payment, added in whole grid units, never as two
+    /// floats (300 + 200.1 is 500.1, not 500.09999…), so the rule's delta is exactly this payment.
+    static func total(opening: Double, entry: Double, digits: Int) -> Double {
+        let g = grid(digits)
+        return ((opening * g).rounded() + (entry * g).rounded()) / g
+    }
+    /// What the sheet opens at, paid plus kept money still held, on the grid (never to the currency's unit).
+    static func gridOpening(paid: Double, held: Double, digits: Int) -> Double {
+        let g = grid(digits)
+        return ((paid + held) * g).rounded() / g
+    }
+    /// `manualCap(order).owedNow`: the cap less what is paid, on lib's grid, never below 0.
+    static func owedNow(cap: Double?, paid: Double, digits: Int) -> Double? {
+        guard let cap, cap.isFinite else { return nil }
+        let g = grid(digits)
+        return max(0, ((cap - paid) * g).rounded() / g)
+    }
+    /// This payment is money: above 0 once rounded to the currency's digits (0.004 SAR and ¥0.4 are not).
+    static func counts(_ entry: Double?, digits: Int) -> Bool {
+        guard let entry, entry.isFinite else { return false }
+        return (entry * pow(10.0, Double(digits))).rounded() > 0
+    }
+    /// What the line under the box says: owed after this payment, or above the bill by how much.
+    static func after(owedNow: Double, entry: Double, digits: Int) -> (owed: Double, above: Double) {
+        let g = grid(digits)
+        let left = ((owedNow * g).rounded() - (entry * g).rounded()) / g
+        return left >= 0 ? (left, 0) : (0, -left)
+    }
 
     /// The figure a save sends (#3200 review 2). With the cap known: the box, read by its change from the
     /// opening. Without it (no engine answer): no opening is sent and lib reads the figure alone, so the
@@ -85,7 +138,7 @@ struct PaymentSheet: View {
     /// Nothing until the cap is known.
     private var preflight: PaymentSheetPreflight.State {
         guard let cap, let job else { return .none }
-        return PaymentSheetPreflight.state(typed: amount, opening: opening, paidBefore: job.paidAmount, cap: cap,
+        return PaymentSheetPreflight.state(typed: total, opening: opening, paidBefore: job.paidAmount, cap: cap,
                                            keptBack: held, keptMine: job.overpaidMine, digits: digits,
                                            live: !job.voided && !job.credited,
                                            planFloor: PaymentSheetPreflight.planFloor(
@@ -95,6 +148,7 @@ struct PaymentSheet: View {
     }
     /// Save waits: over, below the kept money, or a take-back from paid not yet confirmed.
     private var blocked: Bool {
+        if noPayment { return true }
         switch preflight {
         case .over, .belowKept, .planRecorded: return true
         case .lowersPaid: return !lowerConfirmed
@@ -118,8 +172,34 @@ struct PaymentSheet: View {
                     Text(shop.words.callIt("common.total")).foregroundStyle(.secondary)
                     Text(Money.text(price, currency, digits: digits)).monospacedDigit()
                 }
+                if !correcting {
                 GridRow {
-                    Text(shop.words.callIt("pay.amount_paid")).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("pay.this_payment")).foregroundStyle(.secondary)
+                    // THIS PAYMENT, empty (Turki, Dec 13): the box was the running total, and a customer
+                    // who had paid 300 and paid 200 more was saved as 200 paid (UI review, PaymentSheet 120-150).
+                    HStack(spacing: 4) {
+                        TextField("", value: $entry, format: .number.locale(Money.digits)
+                            .precision(.fractionLength(0...Self.fieldPlaces(cap: owedNow, currency: currency))))
+                            .textFieldStyle(.roundedBorder)
+                            .monospacedDigit()
+                            .focused($focused)
+                            .onSubmit(commit)
+                        Text(Money.mark(currency)).foregroundStyle(.secondary)
+                        // All that is owed now (`manualCap.owedNow`), as THIS payment: the save accepts it
+                        // without asking, and the line below reads "Owed after this: 0".
+                        let rest = owedNow
+                        Button(shop.words.callIt("pay.paid_in_full")) {
+                            if let rest { entry = rest }
+                        }
+                        .controlSize(.small)
+                        .fixedSize()
+                        .disabled(job == nil || rest == nil || !Self.counts(rest, digits: digits)
+                                  || abs((entry ?? -1) - (rest ?? 0)) < 0.00005)
+                    }
+                }
+                } else {
+                GridRow {
+                    Text(shop.words.callIt("pay.total_paid_so_far")).foregroundStyle(.secondary)
                     // The currency beside the box a figure is typed into, not
                     // only beside the totals it is compared against — and the
                     // MARK, the way the two totals on this same sheet write it.
@@ -141,13 +221,14 @@ struct PaymentSheet: View {
                         // Offered only when it can RAISE what is recorded and
                         // the bill is known (`paidInFull`): see there.
                         let full = Self.paidInFull(due: due, recorded: job?.paidAmount ?? 0, currency: currency)
-                        Button(shop.words.callIt("mac.paid_in_full")) {
+                        Button(shop.words.callIt("pay.paid_in_full")) {
                             if let full { amount = full + held }
                         }
                         .controlSize(.small)
                         .fixedSize()
                         .disabled(job == nil || full == nil || abs(amount - (full ?? amount)) < 0.005)
                     }
+                }
                 }
                 GridRow {
                     Text(shop.words.callIt("pay.payment_method")).foregroundStyle(.secondary)
@@ -174,12 +255,47 @@ struct PaymentSheet: View {
             // It said `price − amount`, which is exactly what this comment
             // promised it would not: a 500 job with a 100 gift card and 400
             // typed read "Owed 100", and saved as settled.
+            // The way to the old box, so a mistaken total can still be lowered, and back. Each opens as it
+            // always does: the total at what is held, this payment empty.
+            Button(shop.words.callIt(correcting ? "pay.back_to_this_payment" : "pay.correct_total")) {
+                correcting.toggle()
+                // What is paid so far (plus kept money), never the bill: under "Total paid so far" a prefilled
+                // bill reads as paid in full (all apps, Dec 13).
+                amount = opening
+                entry = nil
+                lowerConfirmed = false
+                focused = true
+            }
+            .buttonStyle(.link)
+            .font(.caption)
             if changedElsewhere {
                 Text(shop.words.callIt("mac.pay_job_changed"))
                     .font(.caption).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let job {
+            if let job, !correcting {
+                // Paid so far is the OPENING (paid + kept still held), the figure this payment is added to.
+                Text(shop.words.callIt("pay.paid_so_far", ["amount": .string(Self.exactly(opening, currency))]))
+                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .help(job.id)
+                if let owedNow {
+                    let after = Self.after(owedNow: owedNow, entry: entry ?? 0, digits: digits)
+                    if after.above > 0.5 / pow(10.0, Double(digits)) {
+                        // Above what is owed: the over box below names the cap and the keep (above-bill ask).
+                        Text(shop.words.callIt("pay.above_bill_by", ["amount": .string(Self.exactly(after.above, currency))]))
+                            .font(.callout).foregroundStyle(Khayt.attention).monospacedDigit()
+                    } else {
+                        Text(shop.words.callIt("pay.owed_after", ["amount": .string(Self.exactly(after.owed, currency))]))
+                            .font(.callout)
+                            .foregroundStyle(after.owed > 0.5 / pow(10.0, Double(digits)) ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
+                            .monospacedDigit()
+                    }
+                }
+                if held > 0.0005 {
+                    Text(shop.words.callIt("pay.kept_line", ["kept": .string(Money.text(held, currency, digits: digits))]))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else if let job {
                 Text(shop.words.callIt("flow.owed") + " " + Money.text(max(0, cashDue - amount), currency, digits: digits))
                     .font(.callout)
                     .foregroundStyle(cashDue - amount > 0.005 ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
@@ -244,7 +360,7 @@ struct PaymentSheet: View {
                         .padding(.top, 4)
                     }
                 }
-            } else if let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount - held, bill: price) {
+            } else if correcting, let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount - held, bill: price) {
                 Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency, digits: digits))]))
                     .font(.caption).foregroundStyle(note.warns ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
@@ -276,7 +392,7 @@ struct PaymentSheet: View {
         .frame(width: Self.width)
         .task(id: subject.id) { due = await shop.cashDue(subject.id); asked = true }
         // A new figure is asked about again (the desktop resets its confirm on every input).
-        .onChange(of: amount) { lowerConfirmed = false }
+        .onChange(of: total) { lowerConfirmed = false }
         // Another device changed what this job holds (paid, or kept money) while the sheet was open: the box
         // re-opens at what is held NOW, the confirm is asked again, and the sheet says why (#3200 review 1).
         .onChange(of: [job?.paidAmount ?? 0, held]) {
@@ -301,10 +417,8 @@ struct PaymentSheet: View {
         .onAppear {
             guard !started else { return }
             started = true
-            // Opens on what is already recorded, not on zero: the common edit is
-            // "they paid the rest", and a field that starts empty makes that a
-            // retype rather than a correction.
-            // ...and on what is HELD: money kept as owed back is in the box (the desktop's opening).
+            // THIS PAYMENT opens empty (Dec 13): "they paid the rest" is a figure typed, or Paid in full.
+            // The correction box opens on what is HELD: paid plus money kept as owed back (the opening).
             openedAt = liveOpening
             amount = liveOpening
             if let m = job?.paymentMethod, Shop.paymentMethods.contains(m) { method = m }
@@ -318,8 +432,8 @@ struct PaymentSheet: View {
     /// `KhaytOrderPayment.cashDue`. So pressing it always reads "Owed 0",
     /// and a job a gift card half paid is not recorded as paid twice over.
     ///
-    /// The box is the TOTAL paid, not this payment, so this is the whole
-    /// figure and not what is left after earlier payments.
+    /// The CORRECTION box's button: that box is the TOTAL paid, so this is the
+    /// whole figure. The this-payment box fills `owedNow` instead.
     ///
     /// NIL — the button is off — in two cases (alpha.74 review):
     ///   - before the engine has answered. The fallback is the job's `price`,
@@ -391,7 +505,7 @@ struct PaymentSheet: View {
         // 100 down to 1,050 on a re-save the rule allows (overpaid story 18).
         // Without an engine (no cap) the old ceiling stays: the CASH the
         // order can take, the bill less credit notes, gift cards and carries.
-        let paid = Self.saveFigure(typed: amount, held: held, hasCap: cap != nil, cashDue: cashDue)
+        let paid = Self.saveFigure(typed: total, held: held, hasCap: cap != nil, cashDue: cashDue)
         // With the cap known the save is read by its CHANGE from the opening (the delta rule); without an
         // engine (no cap) the old ceiling stays, and the figure rule with it.
         let open: Double? = cap != nil ? opening : nil
