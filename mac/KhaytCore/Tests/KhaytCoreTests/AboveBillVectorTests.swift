@@ -59,7 +59,7 @@ extension KhaytEngine {
 
 /// `AboveBill` against `test/fixtures/synced-above-bill-vectors.json`
 /// (`scripts/write-synced-above-bill-vectors.js`, from lib/order-payment.js settleAboveBill and
-/// answerAboveBill): all 60 stories, replayed step by step as the generator runs them, every field
+/// answerAboveBill): all 70 stories, replayed step by step as the generator runs them, every field
 /// of `after` asserted.
 ///
 /// NATIVE: settle, answer (keep | refund), refund, arrive and twin, and of `after`: paid, kept,
@@ -113,6 +113,7 @@ struct AboveBillVectorTests {
         if let refused = a.refused { out["refused"] = .string(refused) }
         if let kept = a.kept { out["kept"] = .number(kept) }
         if let refunded = a.refunded { out["refunded"] = .number(refunded) }
+        if let above = a.above { out["above"] = .number(above) }
         if let short = a.short {
             out["short"] = .array(short.map { row in
                 var o: [String: JSONValue] = ["taken": .number(row.taken)]
@@ -256,16 +257,16 @@ struct AboveBillVectorTests {
         return engine
     }
 
-    @Test("the vectors are there: 60 stories, and the generator's likeNoPlan list")
+    @Test("the vectors are there: 70 stories, and the generator's likeNoPlan list")
     func theVectorsAreThere() {
-        #expect(Self.vectors.count == 60)
+        #expect(Self.vectors.count == 70)
         #expect(Self.likeNoPlan.count >= 19, "the generator lost likeNoPlan stories")
         let names = Set(Self.vectors.compactMap { Self.str($0["name"]) })
-        #expect(names.count == 60)
+        #expect(names.count == 70)
         for name in Self.likeNoPlan { #expect(names.contains(name), "\(name) is likeNoPlan in the generator and not in the vectors") }
     }
 
-    @Test("all 60 stories, step by step: every field of `after`, and the whole job against lib")
+    @Test("all 70 stories, step by step: every field of `after`, and the whole job against lib")
     func stories() async throws {
         guard Self.zoneHolds() else { return }
         let engine = try await Self.engine()
@@ -280,10 +281,10 @@ struct AboveBillVectorTests {
             #expect(after.count == steps.count, "\(name): stopped after \(after.count) of \(steps.count) steps")
             ran += 1
         }
-        #expect(ran == 60, "every story is replayed: \(ran) of 60")
+        #expect(ran == 70, "every story is replayed: \(ran) of 70")
         // Nothing skipped in silence: every step of the file ran, and all but the three that are other rules' ran natively.
         #expect(tally.steps == Self.vectors.reduce(0) { $0 + Self.arr($1["steps"]).count })
-        #expect(tally.steps == 123 && tally.byLib == 3 && tally.native == 120, "steps \(tally.steps), native \(tally.native), by lib \(tally.byLib)")
+        #expect(tally.steps == 139 && tally.byLib == 3 && tally.native == 136, "steps \(tally.steps), native \(tally.native), by lib \(tally.byLib)")
         #expect(tally.fields > 1400, "fields asserted: \(tally.fields)")
     }
 
