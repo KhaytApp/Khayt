@@ -3007,7 +3007,7 @@
   "cn.up_to": "最多 {amount}",
   "cn.over_room": "超过了可贷记的余额（{amount}）。",
   "cn.no_amount": "请输入贷记金额，或选择“全额贷记”。",
-  "cn.room_changed": "自你打开以来，这项工作已更改：现在还可以贷记 {amount}。未开具任何内容。请检查金额后重试。",
+  "cn.room_changed": "自你打开以来，此订单已更改：现在剩余可贷记金额为 {amount}。未开具任何内容。请检查金额后重试。",
   "wo.title": "工单",
   "oe.courier": "快递公司",
   "oe.tracking_number": "跟踪号",

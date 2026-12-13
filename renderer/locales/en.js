@@ -3008,7 +3008,7 @@
   "cn.up_to": "Up to {amount}",
   "cn.over_room": "That’s more than is left to credit ({amount}).",
   "cn.no_amount": "Enter an amount to credit, or choose Credit in full.",
-  "cn.room_changed": "This job changed since you opened it: {amount} can still be credited now. Nothing was issued. Check the amount and try again.",
+  "cn.room_changed": "This job changed since you opened it: what is left to credit is now {amount}. Nothing was issued. Check the amount and try again.",
   "wo.title": "Work Order",
   "oe.courier": "Courier / Carrier",
   "oe.tracking_number": "Tracking Number",

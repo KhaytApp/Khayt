@@ -302,14 +302,46 @@ test('MED: 133.335 riyals + 50 sends 183.335 on an opening of 133.335', async ()
   assert.deepEqual(got, { amount: 183.335, opening: 133.335 }, 'never 183.34 on 133.34');
 });
 
-test('"Correct the total paid" on an unpaid job opens at 0, what was paid, and an untouched save records nothing', async () => {
-  // It used to open at the bill and save it as paid (#3292 follow-up): a correction starts from the money taken.
+// What an untouched correction must never do: record money, stamp a payment, or tell the customer.
+const watch = (s) => {
+  const sent = [];
+  s.w.autoSendEmailNotification = (...a) => sent.push(a);
+  return { sent, log: () => (s.order.paymentLog || []).length };
+};
+
+test('"Correct the total paid" on an unpaid job opens at 0 and Save stays off: nothing on nothing is no payment', async () => {
+  // It used to open at the bill and save it as paid (#3292 follow-up); at 0, recordPayment(0) stamped today, cash and
+  // paid-gross and sent payment_received (#3317 review MED).
   const s = sheet({ id: 'L-1', price: 1000, currency: 'SAR', paidAmount: 0, paymentStatus: 'unpaid', status: 'pending' });
+  const w = watch(s);
   s.correct();
   assert.equal(+s.totalBox().value, 0);
+  assert.equal(s.save().disabled, true, 'nothing to save');
   await s.commit();
-  assert.equal(+s.order.paidAmount || 0, 0, 'nothing was paid, and nothing is saved as paid');
+  assert.equal(+s.order.paidAmount || 0, 0);
+  assert.equal(s.order.paidAt, undefined, 'no payment date stamped');
+  assert.equal(s.order.paymentMethod, undefined, 'no method stamped');
+  assert.equal(w.log(), 0);
+  assert.deepEqual(w.sent, [], 'the customer is told nothing');
 });
+
+for (const c of [
+  { name: 'SAR paid 133.335', currency: 'SAR', price: 1000, paid: 133.335, status: 'partial', box: '133.335' },
+  { name: 'JPY paid 211.5', currency: 'JPY', price: 1000, paid: 211.5, status: 'partial', box: '211.5' },
+  { name: 'JPY paid in full 1105.5', currency: 'JPY', price: 1105.5, paid: 1105.5, status: 'paid', box: '1105.5' },
+]) {
+  test(`an untouched correction on a half unit records nothing (${c.name}; #3317 review HIGH)`, async () => {
+    const s = sheet({ id: 'H-' + c.currency, price: c.price, currency: c.currency, paidAmount: c.paid, paymentStatus: c.status,
+      status: 'pending', paidAt: '2026-12-01', paymentMethod: 'cash' }, { settings: { currency: c.currency } });
+    const w = watch(s);
+    s.correct();
+    assert.equal(s.totalBox().value, c.box, 'the box is the opening, not rounded to the display digits');
+    await s.commit();
+    assert.equal(s.order.paidAmount, c.paid, 'paid is what it was');
+    assert.equal(w.log(), 0, 'no payment row');
+    assert.deepEqual(w.sent, [], 'no payment email');
+  });
+}
 
 test('"Correct the total paid" opens at the total paid, then a typed figure is what is saved', async () => {
   const s = sheet({ id: 'L-1b', price: 1000, currency: 'SAR', paidAmount: 0, paymentStatus: 'unpaid', status: 'pending' });

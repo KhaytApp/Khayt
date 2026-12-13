@@ -1408,7 +1408,10 @@ function openPaymentModal(orderId) {
   // Where "Correct the total paid" opens: what the customer HAS paid (paid + kept still held), at the display
   // digits; 0 on an unpaid job. A correction starts from the money taken, never from the bill, so an untouched
   // save changes nothing (#3292 follow-up; it used to open at the bill on a first payment and save it as paid).
-  const totalStart = Math.round(((+order.paidAmount || 0) + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+  // It opens on `opening` itself, on lib's grid, never rounded to the display digits (#3317 review HIGH): paid
+  // 133.335 shown as 133.34 saved as a 0.005 change, lib rounded it to a cent, and a payment nobody took was
+  // recorded and emailed. Untouched, the box is the opening and the save changes nothing.
+  const totalStart = opening;
   // lib's own reading of a save (lib/order-payment.js paymentDelta, the delta rule on the owedNow grid): the
   // change from the opening, what it pays and what is above the bill, under half a unit no change at all. The
   // sheet's Save, its over card and its Paid in full all read a figure through it, so what the sheet allows is
@@ -1434,6 +1437,10 @@ function openPaymentModal(orderId) {
     : Math.max(0, fullAmount - (+order.paidAmount || 0) - (+order.giftCardDiscount || 0)));
   // A figure for the box: at the currency's digits when that is exact (850.00), else as it is on the grid (111.6 yen).
   const boxFigure = (v) => { const s = v.toFixed(payDigits); return +s === v ? s : String(v); };
+  // NOTHING PAID, NOTHING TYPED (#3317 review MED): correcting the total on a job with nothing paid to a total
+  // that is still nothing is no payment. recordPayment(0) on a job with no paidAt or method is not "the same
+  // record", so it stamped today, cash and paid-gross and sent payment_received. Save stays off for it.
+  const zeroOnZero = () => payMode === 'total' && toMinor(opening) === 0 && toMinor(draft.paidAmount) === 0;
   // The total a payment saves: opening + it, on the grid.
   const totalWith = (v) => (toMinor(opening) + toMinor(v)) / payScale;
   // A payment is something to record only when the save would read it as a change (libDelta, above): 0.005
@@ -1597,6 +1604,7 @@ function openPaymentModal(orderId) {
     }
     // This payment: Save waits for a payment above 0 (empty, 0 or below is nothing to record).
     if (save) save.disabled = over || between || !!cut || confirmLower || (payMode === 'this' && !thisValid());
+    if (save && zeroOnZero()) save.disabled = true;   // nothing paid, nothing typed: no payment (above)
   }
   // The live lines under the box, as text (never markup).
   function refreshLive(modal) {
@@ -1664,7 +1672,7 @@ function openPaymentModal(orderId) {
         const thisIn = modal.querySelector('#_payThis');
         const totalIn = modal.querySelector('[data-f="paidAmount"]');
         if (thisIn) thisIn.value = '';
-        if (totalIn) totalIn.value = String(totalStart);
+        if (totalIn) totalIn.value = boxFigure(totalStart);
         refreshSummary();
         refreshLive(modal);
         showOver(modal);
@@ -1715,6 +1723,7 @@ function openPaymentModal(orderId) {
       // This payment: nothing typed is nothing to save (Save is off; this holds if it is pressed anyway).
       // A price-cut pick saves the figure as it stands, as it always did.
       if (payMode === 'this' && !thisValid() && draft.priceCutChoice !== 'keep' && draft.priceCutChoice !== 'refund') return false;
+      if (zeroOnZero()) return false;   // Save is off; this holds if it is pressed anyway
       const out = PaymentRules().recordPayment(order, {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
