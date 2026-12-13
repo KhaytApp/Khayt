@@ -590,7 +590,10 @@
     const esc = c.escapeHtml || ((s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
-    const money = c.fmtMoney || ((n) => num(n).toFixed(2));
+    // Paper money is grouped (UI review Dec 13, item A), as on the invoice it reverses: the same rule as
+    // lib/invoice-document.js groupDigits, idempotent. The QR's amounts (above) do not come through here.
+    const plainMoney = c.fmtMoney || ((n) => num(n).toFixed(2));
+    const money = (n) => String(plainMoney(n)).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
     const date = c.formatPrintDate || ((d) => String(d || ''));
     const settings = c.settings || {};
     const i18n = c.i18n || { current: 'en' };

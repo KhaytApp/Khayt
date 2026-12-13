@@ -1626,6 +1626,8 @@ function renderInvoice(order, money) {
   const docShopField = (money && typeof money.shopField === 'function') ? money.shopField : shopField;
   const out = D.invoiceHtml(order, Object.assign({}, money, {
     settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney,
+    // The book, so the Paid / Balance due rows count a payment carried in from a voided invoice.
+    orders: typeof printLog !== 'undefined' ? printLog : [],
     // Neither the printed date nor the contact line under the bill-to name is
     // passed in: both are the document's own rules now, so this window and the
     // Mac app print the same invoice. `formatPrintDate` below is still the way

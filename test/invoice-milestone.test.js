@@ -53,7 +53,7 @@ test('a milestone proforma is ONE line at the milestone amount, with the tax on 
   const body = html.match(/<tbody>[\s\S]*?<\/tbody>/)[0];
   assert.equal((body.match(/<tr>/g) || []).length, 1, 'one line, not one per part');
   assert.match(html, /Deposit 50%/);
-  assert.match(html, /50% of 1150\.00 SAR/);
+  assert.match(html, /50% of 1,150\.00 SAR/);
   assert.doesNotMatch(body, /Bracket|Lid|Engraving/, 'the job\'s parts are not listed');
   assert.doesNotMatch(html, /Shipping|Rush|Discount/, 'nor its shipping, rush or discount');
   assert.doesNotMatch(html, /id="zatca-qr"|qr-box/, 'not a tax invoice');
@@ -63,7 +63,7 @@ test('a milestone proforma is ONE line at the milestone amount, with the tax on 
   const grand = html.match(/class="row grand"[\s\S]*?<span class="v">([0-9.]+)/)[1];
   assert.equal(grand, f(tax.total), 'the total is the tax engine\'s on the amount');
   assert.match(html, new RegExp(`<span class="v">${f(tax.taxTotal)} `), 'and so is the VAT line');
-  assert.notEqual(grand, '1150.00');
+  assert.notEqual(grand, '1,150.00');
 });
 
 test('a milestone proforma leaves out the whole job\'s payment schedule', () => {

@@ -133,7 +133,8 @@ struct InvoiceTests {
         // document is handed the answer, not the shop's tax settings.
         #expect(doc.html.contains("575.00"), "the total due")
         #expect(doc.html.contains("75.00"), "and the tax inside it")
-        #expect(doc.html.contains("Total due"), "said in words, not only in figures")
+        #expect(doc.html.contains("Balance due"), "said in words, not only in figures")
+        #expect(doc.html.contains(">Paid<"), "with what was paid above it (UI review Dec 13, item A)")
         #expect(doc.html.contains("VAT (15%)"), "at the rate that was applied")
     }
 
