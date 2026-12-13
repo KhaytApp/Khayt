@@ -9899,7 +9899,8 @@ public actor KhaytEngine {
                            counter: [String: JSONValue] = [:], year: Int? = nil,
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
                            digits: Int? = nil, stampInvoice: Bool = false,
-                           liveTax: Bool = false, full: Bool = false) throws -> CreditIssued {
+                           liveTax: Bool = false, full: Bool = false,
+                           seenRoom: Double? = nil) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9912,6 +9913,8 @@ public actor KhaytEngine {
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
           // Credit in full BY NAME (#3292): an empty or 0 amount no longer means the whole invoice.
           + " if (ARG15) opts.full = true;"
+          // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
+          + " if (ARG16 != null) opts.seenRoom = ARG16;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
           // `liveTax` (the Mac, #3132): no stamp, settings that are the
@@ -9929,7 +9932,7 @@ public actor KhaytEngine {
           // stamped, on lost settings; a stamped job is left as it is).
           + " if (r.ok && ARG13) KhaytInvoiceDocument.stampInvoiceTax(o, s);"
           + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
-          + "   number: r.ok ? number : null,"
+          + "   number: r.ok ? number : null, room: typeof r.room === 'number' ? r.room : null,"
           + "   counter: r.ok && number ? { cnNumNext: c.cnNumNext, cnNumYear: c.cnNumYear } : null,"
           + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) };"
           + " })(ARG0, ARG5, ARG6, ARG7, ARG8, ARG9, ARG10)",
@@ -9937,7 +9940,7 @@ public actor KhaytEngine {
              .object(ruleSettings(settings)), .string(language), kept,
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
              try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
-             .bool(stampInvoice), .bool(liveTax), .bool(full)],
+             .bool(stampInvoice), .bool(liveTax), .bool(full), seenRoom.map { .number($0) } ?? .null],
             as: CreditIssued.self)
     }
 

@@ -7646,7 +7646,7 @@ final class Words {
         "tag.label", "tag.ph", "tag.hint", "calc.extra_lines", "calc.add_extra_line", "calc.extra_label_ph",
         "inv.void_btn", "inv.void_confirm", "inv.void_reason", "inv.void_reason_ph", "inv.already_voided",
         "waste.voided_order", "cn.title", "cn.ref_order", "cn.credit_amount", "cn.reason", "cn.reason_ph",
-        "cn.generate", "cn.nothing_left", "doc.credit_note", "ord.edit_history", "ord.edit_history_empty",
+        "cn.generate", "cn.nothing_left", "cn.room_changed", "doc.credit_note", "ord.edit_history", "ord.edit_history_empty",
         "ord.timeline", "ord.timeline_title", "ord.timeline_empty", "ord.timeline_total", "oe.reprint",
         "qc.rma_title", "qc.rma_reason", "qc.rma_reason_ph", "qc.rma_resolution", "qc.res_reprint",
         "qc.res_refund", "qc.res_declined", "qc.within_warranty", "qc.out_of_warranty", "qc.reprint_cost",

@@ -181,7 +181,9 @@ extension Shop {
 
     /// Issue a credit note, then show it to save or print.
     @discardableResult
-    func issueCreditNote(_ id: Order.ID, amount: Double, reason: String, full: Bool = false) async -> Bool {
+    /// `seenRoom`: the "up to" the sheet showed; if the job moved since, nothing is issued (`cn.room_changed`).
+    func issueCreditNote(_ id: Order.ID, amount: Double, reason: String, full: Bool = false,
+                         seenRoom: Double? = nil) async -> Bool {
         moveProblem = nil
         guard permitted("invoicing", "edit") else { return false }
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return false }
@@ -189,6 +191,10 @@ extension Shop {
         let nothing = words.callIt("cn.nothing_left")
         let noAmount = words.callIt("cn.no_amount")
         let gone = words.callIt("mac.move_gone")
+        let code = orders.first { $0.id == id }.map { $0.currency.isEmpty ? currency : $0.currency } ?? currency
+        let roomChanged: (Double) -> String = { [words] now in
+            words.callIt("cn.room_changed", ["amount": .string(Money.text(now, code))])
+        }
         var undo: [ChangedRecord] = []
         var issued: JSONValue?
         let owes = Flag()
@@ -210,6 +216,7 @@ extension Shop {
                 let out = try await Self.applyCredit(&root, id: id, amount: amount, reason: reason,
                                                      engine: engine, now: Date(), noteId: Self.creditNoteId(),
                                                      nothing: nothing, gone: gone, noAmount: noAmount, full: full,
+                                                     seenRoom: seenRoom, changed: roomChanged,
                                                      issued: snapshot, language: language, republish: owes,
                                                      unreturned: unreturned, today: Self.localDay())
                 undo = out.undo
@@ -239,6 +246,7 @@ extension Shop {
     static func applyCredit(_ root: inout [String: JSONValue], id: String, amount: Double, reason: String,
                             engine: KhaytEngine, now: Date, noteId: String,
                             nothing: String, gone: String, noAmount: String? = nil, full: Bool = false,
+                            seenRoom: Double? = nil, changed: ((Double) -> String)? = nil,
                             issued: [String: String]? = nil, language: String = "en",
                             republish: Flag? = nil, year: Int? = nil, unreturned: GiftUnreturned? = nil,
                             today: String? = nil)
@@ -274,7 +282,13 @@ extension Shop {
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
                                               issued: kept, settings: live, language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders,
-                                              tax: tax, stampInvoice: true, liveTax: liveTax, full: full)
+                                              tax: tax, stampInvoice: true, liveTax: liveTax, full: full,
+                                              seenRoom: seenRoom)
+        // What the sheet showed is no longer what is left (#3317, as the desktop and the phone): nothing
+        // is issued, and the sentence names the room now, so a typed figure is never quietly held to it.
+        if !out.ok, out.error == "changed" {
+            throw MoveRefused(sentence: changed?(out.room ?? 0) ?? nothing)
+        }
         // No amount (and not in full, #3292) is its own refusal: "nothing left" would say the job is credited.
         guard out.ok else { throw MoveRefused(sentence: out.error == "no_amount" ? (noAmount ?? nothing) : nothing) }
         if out.republish == true { republish?.on = true }
