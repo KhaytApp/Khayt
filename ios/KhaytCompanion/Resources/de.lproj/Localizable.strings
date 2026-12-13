@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "Wird geprüft …";
 "connection.connected" = "Verbunden";
-"connection.unreachable" = "Desktop nicht erreichbar";
+"connection.unreachable" = "Computer nicht erreichbar";
 "connection.moved" = "Dein Mac hat unter einer neuen Adresse geantwortet";
 "connection.moved.line" = "Nur zu %@ wechseln, wenn dies der Mac deines Shops ist. Es wird nichts gesendet, bis du erneut koppelst.";
 "connection.moved.use" = "Wechseln";
 "connection.moved.not_now" = "Nicht jetzt";
-"connection.unauthorized" = "Falsche LAN-PIN";
-"connection.banner.unreachable" = "Khayt ist in deinem Netzwerk nicht erreichbar. Prüfe das WLAN und die LAN-API am Desktop.";
-"connection.banner.pin" = "LAN-PIN abgelehnt. Aktualisiere die PIN in den Einstellungen passend zum Desktop.";
+"connection.unauthorized" = "Falsche PIN";
+"connection.banner.unreachable" = "Khayt auf deinem Computer ist nicht erreichbar. Prüfe, ob das Telefon im selben WLAN ist und Khayt dort geöffnet ist.";
+"connection.banner.pin" = "Dein Computer hat die PIN dieses Telefons abgelehnt. Koppel das Telefon in den Einstellungen neu.";
 "sync.mac_refused" = "Der Mac hat %d davon nicht übernommen. Sie bleiben auf diesem iPhone und werden erneut gesendet.";
 "sync.mac_newer" = "Zuerst am Mac geändert, daher wurden die Änderungen dieses iPhones nicht übernommen (%d). Jetzt wird die Version des Mac angezeigt.";
 "sync.mac_newer.named" = "Zuerst auf dem Mac geändert, daher wurden die Änderungen dieses iPhones daran nicht übernommen: %@. Jetzt wird die Mac-Version angezeigt; wiederhole sie, falls noch nötig.";
 "sync.deleted_on_mac" = "%@ (auf dem Mac gelöscht)";
 "sync.mac_stale_cap" = "Der Mac hat diese Einträge während des Sendens weiter geändert, daher wurde es vorerst abgebrochen. Deine anderen Änderungen sind noch auf diesem iPhone und werden erneut gesendet.";
-"connection.error.reach_status" = "%@ ist nicht erreichbar. Gleiches WLAN? Desktop → Einstellungen → LAN-API: aktiviert, auf allen Schnittstellen, IP und Port notieren.";
+"connection.error.reach_status" = "%@ ist nicht erreichbar. Prüfe, ob das Telefon im selben WLAN wie der Computer ist, Khayt dort geöffnet ist und Telefone sich verbinden dürfen, und ob Adresse und Port stimmen.";
 "settings.host_required" = "Gib die IP-Adresse deines Computers ein.";
 "settings.host_invalid" = "Ungültige Adresse. Beispiel: 192.168.1.42 (keine vollständige URL mit http://).";
 "home.pipeline" = "Ablauf";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Verbindung";
-"settings.connection.footer" = "Dieselbe PIN wie in Khayt, Einstellungen → LAN-API. Desktop ab Version 2.2.1 erforderlich.";
+"settings.connection.footer" = "Dieselbe PIN wie auf dem Computer mit Khayt. Dort ist Khayt 2.2.1 oder neuer nötig.";
 "settings.shop_name" = "Name des Shops";
 "settings.host" = "Adresse des Mac oder PC";
 "settings.port" = "Port: %d";
-"settings.pin" = "LAN-PIN des Inhabers";
+"settings.pin" = "Inhaber-PIN";
 "settings.retest" = "Kopplung erneut testen";
 "settings.unpair" = "Abmelden";
 "settings.unpair.footer" = "Löscht das Shop-Buch, die PIN und die Schlüssel der Connectoren von diesem iPhone. Dieses iPhone wird auch von Khayt Cloud abgemeldet.";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "Warteschlange aktualisiert";
 "notify.queue.body" = "%d Aufträge in der Warteschlange (%d im Druck)";
 "notify.offline.title" = "Khayt getrennt";
-"notify.offline.body" = "Desktop im LAN nicht erreichbar";
+"notify.offline.body" = "Computer in diesem WLAN nicht erreichbar";
 "notify.overdue.title" = "Überfällige Aufträge";
 "notify.overdue.body" = "%d Auftrag/Aufträge nach Fälligkeitsdatum";
 "notify.low_stock.title" = "Wenig Filament";
@@ -214,10 +214,10 @@
 "pair.manual" = "Adresse selbst eingeben";
 "pair.browse.failed" = "Khayt kann in diesem Netzwerk nicht nach Shops suchen.";
 "pair.browse.permission" = "Falls du die Anfrage zum lokalen Netzwerk abgelehnt hast, erlaube den Zugriff unter Einstellungen → Khayt → Lokales Netzwerk.";
-"pair.browse.looking" = "Suche läuft … Khayt muss auf dem Mac geöffnet und die LAN-API aktiviert sein.";
+"pair.browse.looking" = "Suche… Achte darauf, dass Khayt auf dem Mac geöffnet ist und Telefone sich verbinden dürfen.";
 "pair.browse.none" = "Noch nichts gefunden.";
 "pair.shop.offline" = "Kann mit diesem Shop offline arbeiten";
-"pair.manual.host" = "Desktop-IP";
+"pair.manual.host" = "Adresse des Computers";
 "pair.verify.ok" = "Verbunden – Aufträge in der Warteschlange: %d. PIN akzeptiert.";
 
 /* Shared words */
@@ -286,11 +286,11 @@
 "intake.email" = "E-Mail";
 "clients.search" = "Name, Telefon, E-Mail";
 "clients.none" = "Keine Kunden";
-"clients.none.sub" = "Füge Kunden im Khayt-Desktop hinzu.";
+"clients.none.sub" = "Füge Kunden in Khayt auf deinem Computer hinzu.";
 "clients.no_match" = "Keine Treffer";
 "clients.no_match.sub" = "Kein Kunde passt zu „%@“.";
 "machines.none" = "Keine Maschinen";
-"machines.none.sub" = "Füge Drucker im Khayt-Desktop hinzu.";
+"machines.none.sub" = "Füge Drucker in Khayt auf deinem Computer hinzu.";
 "machines.no_live" = "Keine Live-Verbindung";
 
 "spool.detail.remove" = "Spule entfernen";
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "Bett";
 
 /* Errors */
-"error.not_configured" = "Verbinde dich in den Einstellungen mit deiner Khayt-Desktop-App.";
+"error.not_configured" = "Verbinde dich in den Einstellungen mit Khayt auf deinem Computer.";
 "error.invalid_url" = "Ungültige Serveradresse.";
-"error.unauthorized" = "Falsche LAN-PIN. Prüfe auf dem Desktop Einstellungen → LAN-API.";
+"error.unauthorized" = "Falsche PIN. Prüfe die PIN auf dem Computer mit Khayt.";
 "error.no_such_machine" = "Dieser Drucker ist nicht in der Liste des Shops.";
 "error.decline_needs_mac" = "Zum Ablehnen einer Anfrage wird der Mac benötigt.";
 "error.material_required" = "Materialname ist erforderlich.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Mac muss in Reichweite sein";
 "pair.manual.why" = "Für einen Mac, der sich nicht meldet, oder ein Netzwerk, das es blockiert.";
 "pair.manual.title" = "Adresse des Macs";
-"pair.manual.body" = "Khayt zeigt beides am Desktop unter Einstellungen → LAN-API an.";
+"pair.manual.body" = "Khayt zeigt beides auf dem Computer, in den Einstellungen für Telefone.";
 "pair.manual.port" = "Port";
 "pair.signed_out" = "Der Mac hat dieses iPhone abgemeldet. Koppele es erneut: Klicke auf dem Mac auf „Telefon koppeln“ und prüfe die Nummer.";
 "pair.pin.title" = "Die Inhaber-PIN";
