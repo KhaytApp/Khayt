@@ -21,4 +21,16 @@ struct ArabicDeliveryWordTests {
         // Payment terms are money falling due, and keep the word.
         #expect(ar.callIt("mac.terms_days", ["n": .number(30)]).contains("يُستحق"))
     }
+
+    /// The rest of a job's delivery date across the Mac (the Electron lane's list, Dec 13): the end-of-day
+    /// line, the widget, the menu bar's next-up line and the Ledger's column, which shows `order.dueDate`.
+    @Test("the delivery date is «التسليم» on the end-of-day, the widget, the menu bar and the Ledger")
+    func everyDeliveryWord() {
+        #expect(Words.own["mac.eod_due_today"]?["ar"] == "للتسليم اليوم ولم تُنجز")
+        #expect(Words.own["mac.widget_due_today"]?["ar"] == "للتسليم اليوم")
+        #expect(Words.own["mac.col_due"]?["ar"] == "التسليم")
+        #expect(Words.own["mac.mbh_next_up_today"]?["ar"]?.contains("للتسليم اليوم") == true)
+        // Money falling due keeps «مستحقة»: the payment chase is about money.
+        #expect(Words.own["mac.chase_days_over_zero"]?["ar"] == "مستحقة اليوم")
+    }
 }
