@@ -18232,6 +18232,9 @@ private let INVOICE_SCRIPT = """
   var ctx = {
     clientTier: clientTier,
     settings: settings, clients: clients, CURRENCIES: currencies,
+    // The book, for the Total / Paid / Balance due rows (invoicePaidRows, #3301): money carried in from a
+    // voided invoice counts as paid only when the document can see the job it came from.
+    orders: orders,
     i18n: { current: language, tIn: function (l, k, v) { return say(l, k, v); } },
     t: function (k, v) { return say(language, k, v); },
     escapeHtml: esc,
