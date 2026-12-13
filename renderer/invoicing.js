@@ -1394,7 +1394,8 @@ function openCreditNoteModal(orderId) {
       const amt = typedAmount(modal);
       if (!full && !(amt >= cnStep && amt <= creditRoom)) return false;   // Save is off; this holds if pressed anyway
       const rsn = modal.querySelector('#cnReasonInput').value.trim();
-      generateCreditNote(order, full ? null : amt, rsn, { full });
+      // What was left when the sheet opened: the note is judged against it (`seenRoom`), as the phone does.
+      generateCreditNote(order, full ? null : amt, rsn, { full, seenRoom: creditRoom });
       return true;
     }
   });
@@ -1438,10 +1439,42 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
   };
 }
 
-async function generateCreditNote(order, creditAmount, reason, { full = false } = {}) {
+/**
+ * Why a credit note from a sheet that showed `seenRoom` as left must not be issued now, as a sentence, or null.
+ * Read on the book's own job (printLog, by id), never the object the sheet was opened with: a sync replaces it.
+ * Gone or voided meanwhile: refused (the phone refuses a void, InvoiceReversal.swift). What is left no longer
+ * `seenRoom`, to the cent: refused with what is left now, in full and typed alike, as the rule and the phone.
+ */
+function creditNoteStale(order, seenRoom) {
+  const live = typeof printLog !== 'undefined' ? printLog.find((o) => o && o.id === order.id) : null;
+  if (!live) return t('cn.nothing_left');
+  if (live.voidedAt) return t('inv.already_voided');
+  const roomNow = Reversal().creditRoom(live, creditNoteDigits(live));
+  if (roomNow < 0.01) return t('cn.nothing_left');
+  if (Math.abs(roomNow - (Math.round((Number(seenRoom) || 0) * 100) / 100)) > 0.005) {
+    return t('cn.room_changed', { amount: fmtOrderPrice(roomNow, live) });
+  }
+  return null;
+}
+
+/** The sentence for a note the rule refused (lib/invoice-reversal.js creditNote `error`). */
+function creditNoteRefusal(out, order) {
+  if (out.error === 'changed') return t('cn.room_changed', { amount: fmtOrderPrice(out.room, order) });
+  return t(out.error === 'no_amount' ? 'cn.no_amount' : 'cn.nothing_left');
+}
+
+async function generateCreditNote(order, creditAmount, reason, { full = false, seenRoom = null } = {}) {
   // An amount, or in full by name (lib/invoice-reversal.js creditNote): refused here BEFORE a number is taken,
   // so a note that will not be issued leaves no gap in the sequence.
   if (full !== true && !(Math.round((Number(creditAmount) || 0) * 100) / 100 >= 0.01)) { toast(t('cn.no_amount'), 'warning'); return; }
+  // WHAT IS LEFT MOVED WHILE THE SHEET WAS OPEN (#3292 follow-up, #3317 review; the phone's `seenRoom`,
+  // InvoiceReversal.swift): a phone or the Mac credited or voided the job, or its price changed. Judged on the
+  // book's own job, before a number is taken (so the usual case uses none), and again after (below).
+  if (seenRoom != null) {
+    const why = creditNoteStale(order, seenRoom);
+    if (why) { toast(why, 'warning', 9000); return; }
+    order = printLog.find((o) => o && o.id === order.id);
+  }
   // A credit note reduces the amount DUE (a refund / cancelled charge). It is
   // recorded only in creditNotes[]; paidAmount is left untouched so the credit
   // is applied exactly once — orderOwedBase and payStatus both subtract it from
@@ -1472,14 +1505,23 @@ async function generateCreditNote(order, creditAmount, reason, { full = false } 
   } else if (canIssue) {
     cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
   }
+  // AFTER THE NUMBER (#3317 review MED): the allocation awaits main, and a phone's credit can land meanwhile.
+  // Read the book's job again and judge it once more; from here to the write nothing awaits, so the note is
+  // judged on the job it is written to. A move caught here costs the number taken (a gap, said in the sequence),
+  // never a note for a figure nobody saw. The rule refuses it too (`seenRoom`, the shared vectors).
+  if (seenRoom != null) {
+    const why = creditNoteStale(order, seenRoom);
+    if (why) { toast(why, 'warning', 9000); return; }
+    order = printLog.find((o) => o && o.id === order.id);
+  }
   const out = R.creditNote(order, {
-    amount: creditAmount, full: full === true, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    amount: creditAmount, full: full === true, seenRoom, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits, settings,
     // The whole book (#3191 review 2): what is due after a carry-in, in the customer's currency.
     orders: typeof printLog !== 'undefined' ? printLog : [], clients: typeof clients !== 'undefined' ? clients : [],
     number: cnNumber,
   });
-  if (!out.ok) { toast(t(out.error === 'no_amount' ? 'cn.no_amount' : 'cn.nothing_left'), 'warning'); return; }
+  if (!out.ok) { toast(creditNoteRefusal(out, order), 'warning', out.error === 'changed' ? 9000 : undefined); return; }
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   // Credited in full: its gift-card money goes back to the cards (money fuzz r6).
   if (order.creditedAt) restoreGiftCardsOnReversal(order);

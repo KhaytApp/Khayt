@@ -3007,6 +3007,7 @@
   "cn.up_to": "Bis zu {amount}",
   "cn.over_room": "Das ist mehr als noch gutgeschrieben werden kann ({amount}).",
   "cn.no_amount": "Betrag für die Gutschrift eingeben oder „Vollständig gutschreiben“ wählen.",
+  "cn.room_changed": "Dieser Auftrag hat sich geändert, seit du ihn geöffnet hast: Gutzuschreiben bleiben jetzt {amount}. Es wurde nichts ausgestellt. Prüfe den Betrag und versuche es erneut.",
   "wo.title": "Arbeitsauftrag",
   "oe.courier": "Kurier / Träger",
   "oe.tracking_number": "Sendungsnummer",
