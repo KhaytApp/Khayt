@@ -1648,9 +1648,19 @@ function openPaymentModal(orderId) {
   });
 }
 
-function clearPayment(orderId) {
+async function clearPayment(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  // The Orders Log's green ✓ used to wipe a payment in one click (UI review Dec 13, bug 2). It asks first and
+  // says how much, in the job's own currency and digits; Cancel is the default, and declining changes nothing.
+  const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
+    ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
+  const paid = +order.paidAmount || 0;
+  const job = typeof jobRef === 'function' ? jobRef(order) : order.id;
+  const amount = typeof fmtMoneyMinor === 'function' ? fmtMoneyMinor(paid, code) : String(paid);
+  const ok = await confirmModal(paid > 0 ? t('pay.clear_q', { amount, job }) : t('pay.clear_q_plain', { job }),
+    { okText: t('pay.clear_ok'), danger: true, focusCancel: true, title: t('pay.mark_unpaid') });
+  if (!ok) return;
   // The book, so an excess this job kept as owed back is checked against refunds and carries (lib rule).
   runPaymentEffects(order, PaymentRules().clearPayment(order, { today: localDateStr(), settings, clients, orders: printLog }).effects);
 }
