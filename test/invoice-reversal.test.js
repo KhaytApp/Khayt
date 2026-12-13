@@ -66,8 +66,14 @@ test('credit is capped at what is left, and in full it reads as voided', () => {
   assert.equal(o.creditedAt, NOW);
   assert.equal(Pay.statusOf(o), 'voided');
   assert.deepEqual(R.creditNote(o, { amount: 1, now: NOW, id: 'c' }), { ok: false, error: 'nothing_to_credit' });
+  // An amount is required (UI review Dec 13): empty, 0 or below issues nothing; the rest is asked for by name.
   const blank = JOB();
-  assert.equal(R.creditNote(blank, { amount: '', now: NOW, id: 'd' }).note.amount, 200, 'empty means the rest');
+  for (const amount of ['', 0, undefined, -5, 0.004, 'abc']) {
+    assert.deepEqual(R.creditNote(blank, { amount, now: NOW, id: 'd' }), { ok: false, error: 'no_amount', room: 200 }, String(amount));
+  }
+  assert.equal(blank.creditNotes, undefined, 'nothing written');
+  assert.equal(R.creditNote(blank, { full: true, now: NOW, id: 'e' }).note.amount, 200, 'Credit in full credits the rest');
+  assert.equal(R.creditNote(JOB(), { amount: 0.005, now: NOW, id: 'f' }).note.amount, 0.01, 'half a cent rounds to a cent');
 });
 
 test('the credit note document names the job it reverses', () => {

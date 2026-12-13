@@ -1,0 +1,1 @@
+- A credit note left empty or at 0 no longer credits the whole invoice. The amount box starts empty and shows how much is left to credit. To credit the full amount, use the new Credit in full button.
