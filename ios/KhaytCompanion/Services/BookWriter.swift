@@ -1305,7 +1305,8 @@ struct BookWriter {
     /// held to, so nothing can land between them, #3293 Fable MED).
     func recordPayment(orderId: String, totalPaid: Double, method: String,
                        engine: KhaytEngine, now: Date = Date(), sheetKey: String?,
-                       answer: KhaytEngine.PriceCutAnswer?, store: [String: JSONValue]) async throws -> PaymentOutcome {
+                       answer: KhaytEngine.PriceCutAnswer?, store: [String: JSONValue],
+                       askOnly: Bool = false) async throws -> PaymentOutcome {
         guard case .array(let rows)? = store["printLog"],
               let order = rows.first(where: {
                   if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
@@ -1347,6 +1348,8 @@ struct BookWriter {
                                            head: say("pay.price_below_paid_head"), sub: say("pay.price_below_paid_sub"),
                                            keep: say("pay.price_below_keep"), refund: say("pay.price_below_refund")))
         }
+        // Asking only (`priceCutQuestion`): no question, nothing written, ever.
+        if askOnly { return .repeated }
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read
@@ -1419,7 +1422,7 @@ struct BookWriter {
     /// this door's.
     func recordThisPayment(orderId: String, thisPayment d: Double, shown: PaymentState, method: String,
                            engine: KhaytEngine, now: Date = Date(), sheetKey: String,
-                           answer: KhaytEngine.PriceCutAnswer?) async throws -> PaymentOutcome {
+                           answer: KhaytEngine.PriceCutAnswer?, askOnly: Bool = false) async throws -> PaymentOutcome {
         let store = try book.read()
         guard case .array(let rows)? = store["printLog"],
               case .object(let order)? = rows.first(where: {
@@ -1441,7 +1444,25 @@ struct BookWriter {
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
         return try await recordPayment(orderId: orderId, totalPaid: now0.total(thisPayment: d), method: method,
-                                       engine: engine, now: now, sheetKey: sheetKey, answer: answer, store: store)
+                                       engine: engine, now: now, sheetKey: sheetKey, answer: answer, store: store,
+                                       askOnly: askOnly)
+    }
+
+    /// The price-cut question for a job paid above its price now, asked of
+    /// the rule on the copy `shown` was read from, and NEVER written (#3293
+    /// Fable re-check: opening a sheet must not write). nil when the rule asks
+    /// nothing, or the job moved since `shown`. The answer goes through
+    /// `recordThisPayment(thisPayment: 0, shown:, answer:)`, guarded the same way.
+    func priceCutQuestion(orderId: String, shown: PaymentState, method: String, engine: KhaytEngine,
+                          now: Date = Date(), sheetKey: String) async throws -> PriceCutQuestion? {
+        do {
+            if case .asked(let q) = try await recordThisPayment(orderId: orderId, thisPayment: 0, shown: shown,
+                                                                method: method, engine: engine, now: now,
+                                                                sheetKey: sheetKey, answer: nil, askOnly: true) {
+                return q
+            }
+        } catch Refusal.paymentRefused {}
+        return nil
     }
 
     /// The figure in the sheet's key, as the desktop writes `${sheetKey}:${amount}`:

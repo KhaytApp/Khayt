@@ -65,6 +65,8 @@ struct RecordPaymentSheet: View {
     @State private var refundMethod = "cash"
     /// "Correct the total paid": the old box, the total paid (owner only).
     @State private var correcting = false
+    /// The copy the question asked on opening was read from (a cut job).
+    @State private var cutOnOpen: BookWriter.PaymentState?
     /// The job as read again after a `changed` refusal: what the sheet shows.
     @State private var live: BookWriter.PaymentState?
 
@@ -120,26 +122,13 @@ struct RecordPaymentSheet: View {
                     method = held.method ?? method
                     return
                 }
-                // Paid above the price now (a cut below what was paid, item 80 B):
-                // nothing is owed, so there is no payment to type. The question
-                // is asked at once, as Save on the total paid asked it before
-                // Dec 13: Refund now, or Keep as owed back (#3293 Fable HIGH).
-                if !receivedNow, state.aboveBill > 0 {
-                    correcting = true
-                    amount = state.typed(state.paid)
-                    Task {
-                        await save()
-                        #if DEBUG
-                        // `-KhaytPriceCut refund` (OrderDetailPage): the answer too, Figma 403:3's C.
-                        if UserDefaults.standard.string(forKey: "KhaytPriceCut") == "refund", question != nil {
-                            await answer(.refund)
-                        }
-                        #endif
-                    }
-                    return
-                }
                 // Empty (Dec 13): the shop types the money in hand, or taps Paid in full.
                 amount = ""
+                // Paid above the price now (a cut below what was paid, item 80 B):
+                // nothing is owed, so the question is asked at once (#3293 Fable
+                // HIGH), from the book as it is NOW, never the page's copy, and
+                // nothing is written until the shop taps an answer (re-check MED).
+                if !receivedNow { Task { await openOnTheCutIfAny() } }
                 #if DEBUG
                 // `-KhaytThisPayment typed|above|correct` (OrderDetailPage): Figma 431:3's B–D.
                 switch UserDefaults.standard.string(forKey: "KhaytThisPayment") {
@@ -174,7 +163,7 @@ struct RecordPaymentSheet: View {
             V2PrimaryButton(title: q.refund, busy: isSaving, disabled: false) { Task { await answer(.refund) } }
                 .padding(.top, 4)
             sheetLink(q.keep) { Task { await answer(.keep) } }
-            sheetLink(L10n.tr("common.cancel")) { question = nil; error = nil }
+            sheetLink(L10n.tr("common.cancel")) { leaveTheQuestion(); error = nil }
         }
     }
 
@@ -375,7 +364,7 @@ struct RecordPaymentSheet: View {
             // there is no question any more): back to the form, said, and the
             // shop saves again, which asks again where it must. Never saved
             // here on its own: the shop answered a question that is gone.
-            if code == "changed" || code == "no_question" { question = nil }
+            if code == "changed" || code == "no_question" { leaveTheQuestion() }
             if code == "changed" { await reread() }
         } catch {
             self.error = error.localizedDescription
@@ -385,7 +374,39 @@ struct RecordPaymentSheet: View {
 
     /// The owner's Save: this payment added to what the book holds at Save,
     /// or (correcting) the total paid, as before Dec 13.
+    /// Back to the box; one opened on a cut job goes back empty.
+    private func leaveTheQuestion() {
+        question = nil
+        if cutOnOpen != nil { cutOnOpen = nil; amount = "" }
+    }
+
+    /// Read the job again; when it is paid above its price now, ask.
+    private func openOnTheCutIfAny() async {
+        guard let fresh = await api.paymentState(orderId: orderId) else { return }
+        live = fresh
+        guard Self.opensOnTheQuestion(fresh),
+              let q = try? await api.priceCutQuestion(orderId: orderId, shown: fresh, method: method, sheetKey: sheetKey)
+        else { return }
+        cutOnOpen = fresh
+        amount = fresh.typed(fresh.paid)
+        question = q
+        #if DEBUG
+        // `-KhaytPriceCut refund` (OrderDetailPage): the answer too, Figma 403:3's C.
+        if UserDefaults.standard.string(forKey: "KhaytPriceCut") == "refund" { await answer(.refund) }
+        #endif
+    }
+
+    /// The sheet opens on the question only for a job the book holds paid
+    /// above its price now: the page's copy may be stale.
+    nonisolated static func opensOnTheQuestion(_ fresh: BookWriter.PaymentState) -> Bool { fresh.aboveBill > 0 }
+
     private func owners(_ figure: Double, answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
+        // The answer to the question asked on opening: guarded against the
+        // copy it was asked on (paid, held, due), the rule run on that copy.
+        if let cut = cutOnOpen, answer != nil {
+            return try await api.recordThisPayment(orderId: orderId, thisPayment: 0, shown: cut, method: method,
+                                                   sheetKey: sheetKey, answer: answer)
+        }
         if correcting {
             return try await api.recordPayment(orderId: orderId, totalPaid: figure, method: method,
                                                sheetKey: sheetKey, answer: answer)

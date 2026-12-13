@@ -3308,6 +3308,16 @@ final class KhaytAPIClient: ObservableObject {
         return outcome
     }
 
+    /// The price-cut question for the sheet to open on, never written
+    /// (`BookWriter.priceCutQuestion`).
+    func priceCutQuestion(orderId: String, shown: BookWriter.PaymentState, method: String,
+                          sheetKey: String) async throws -> BookWriter.PriceCutQuestion? {
+        guard let book, book.exists, let reader else { return nil }
+        return try await BookWriter(book: book).priceCutQuestion(orderId: orderId, shown: shown, method: method,
+                                                                 engine: try await reader.sharedEngine(),
+                                                                 sheetKey: sheetKey)
+    }
+
     #if DEBUG
     /// Screenshots only (`-KhaytThisPayment`, the sample shop): the job paid `paid`.
     func debugSetPaid(orderId: String, paid: Double) async throws {

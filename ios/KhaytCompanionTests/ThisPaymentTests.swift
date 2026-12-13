@@ -321,20 +321,76 @@ final class ThisPaymentTests: XCTestCase {
         for k in ["paidAmount", "paymentStatus", "instalments"] { XCTAssertEqual(viaThis[k], viaTotal[k], k) }
     }
 
-    /// Paid above the price now (a cut below what was paid): nothing is owed,
-    /// and the sheet asks at once, as Save on the total did (#3293 Fable HIGH):
-    /// the rule asks Refund or Keep for the paid total.
-    func testACutBelowPaidAsksAtOnce() async throws {
-        try open(paid: 1150)
-        let s = try await state()
-        XCTAssertGreaterThan(s.aboveBill, 0, "the sheet opens on the question")
-        XCTAssertEqual(s.owed, 0)
-        let outcome = try await BookWriter(book: book).recordPayment(orderId: "O-1", totalPaid: s.paid, method: "cash",
-                                                                     engine: try await reader.sharedEngine(),
-                                                                     sheetKey: "manual:test", answer: nil)
-        guard case .asked(let q) = outcome else { return XCTFail("not asked: \(outcome)") }
+    private func ask(_ shown: BookWriter.PaymentState) async throws -> BookWriter.PriceCutQuestion? {
+        try await BookWriter(book: book).priceCutQuestion(orderId: "O-1", shown: shown, method: "cash",
+                                                          engine: try await reader.sharedEngine(), sheetKey: "manual:test")
+    }
+
+    /// #3293 Fable re-check: the page read the job at price 1000, paid 1150;
+    /// a pull made it 1300, paid 900. Opening the sheet reads the book again:
+    /// the normal box, and nothing written, ever.
+    func testAStalePageCopyOpensTheBoxAndWritesNothing() async throws {
+        try open(price: 1000, paid: 1150)
+        let page = try await state()
+        XCTAssertTrue(RecordPaymentSheet.opensOnTheQuestion(page), "the page's copy says cut")
+        try change { $0["price"] = .number(1300); $0["paidAmount"] = .number(900) }
+        let before = try order()
+        let fresh = try await state()
+        XCTAssertFalse(RecordPaymentSheet.opensOnTheQuestion(fresh), "the book says owed 400: the box")
+        let onFresh = try await ask(fresh), onPage = try await ask(page)
+        XCTAssertNil(onFresh)
+        XCTAssertNil(onPage, "asked on the stale copy: nothing")
+        XCTAssertEqual(try order(), before, "opening never writes")
+    }
+
+    /// The milder case: price 1300, paid still 1150. No question, and paidAt
+    /// and the method are not rewritten.
+    func testAPriceRaisedAboveWhatWasPaidWritesNothing() async throws {
+        try open(price: 1000, paid: 1150, extra: ["paidAt": .string("2026-11-01"), "paymentMethod": .string("mada")])
+        try change { $0["price"] = .number(1300) }
+        let before = try order()
+        let fresh = try await state()
+        XCTAssertFalse(RecordPaymentSheet.opensOnTheQuestion(fresh))
+        let asked = try await ask(fresh)
+        XCTAssertNil(asked)
+        XCTAssertEqual(try order(), before)
+    }
+
+    /// A fresh cut: the question at once, with the book's figures, and
+    /// nothing written until the shop answers; Keep then writes, guarded.
+    func testAFreshCutAsksAndWritesOnlyOnTheAnswer() async throws {
+        try open(price: 1000, paid: 1150)
+        let before = try order()
+        let fresh = try await state()
+        XCTAssertTrue(RecordPaymentSheet.opensOnTheQuestion(fresh))
+        let asked = try await ask(fresh)
+        let q = try XCTUnwrap(asked)
         XCTAssertEqual(q.excess, 150, accuracy: 1e-9)
-        XCTAssertEqual(try paid(), .number(1150), "nothing written until the shop picks")
+        XCTAssertEqual(q.paid, 1150, accuracy: 1e-9)
+        XCTAssertEqual(try order(), before, "asking writes nothing")
+        let outcome = try await BookWriter(book: book).recordThisPayment(
+            orderId: "O-1", thisPayment: 0, shown: fresh, method: "cash", engine: try await reader.sharedEngine(),
+            sheetKey: "manual:test", answer: KhaytEngine.PriceCutAnswer(choice: .keep, excess: q.excess))
+        guard case .kept = outcome else { return XCTFail("not kept: \(outcome)") }
+        XCTAssertNotEqual(try order(), before, "the answer writes")
+    }
+
+    /// The answer to a question whose job moved after it was asked: refused
+    /// as changed, nothing written.
+    func testAnAnswerAfterThePaidMovedIsRefused() async throws {
+        try open(price: 1000, paid: 1150)
+        let fresh = try await state()
+        let asked = try await ask(fresh)
+        let q = try XCTUnwrap(asked)
+        try change { $0["paidAmount"] = .number(1200) }
+        let before = try order()
+        do {
+            _ = try await BookWriter(book: book).recordThisPayment(
+                orderId: "O-1", thisPayment: 0, shown: fresh, method: "cash", engine: try await reader.sharedEngine(),
+                sheetKey: "manual:test", answer: KhaytEngine.PriceCutAnswer(choice: .keep, excess: q.excess))
+            XCTFail("answered a moved job")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) { XCTAssertEqual(code, "changed") }
+        XCTAssertEqual(try order(), before)
     }
 
     /// The box's text round trip: Paid in full writes owed as the box takes
