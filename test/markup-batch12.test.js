@@ -431,3 +431,19 @@ test('hostile cloud and webhook replies read as written: deliveries, team, PIN p
     assert.ok(body.textContent.includes('boom' + H), 'it reads as written');
   } finally { await p.done(); }
 });
+
+test('strings that are not markup stay strings: the install id and the ntfy topic are joined text (#3284 queue E2E)', async () => {
+  const p = page({ settings: { telemetry: { crashOptIn: false, usageOptIn: false } } });
+  try {
+    assert.equal(await p.S.setTelemetryConsent(true, false), true, 'consent is taken');
+    const tm = globalThis.settings.telemetry;
+    assert.equal(typeof tm.installId, 'string', 'the install id is a string, not a list of bytes');
+    assert.match(tm.installId, /^[0-9a-f]{16}$/, 'sixteen hex digits');
+    assert.ok(tm.consentAt, 'with the consent time');
+
+    p.S.renderNtfySettings();
+    const box = document.getElementById('ntfySettingsContainer');
+    box.querySelector('#btnNtfyMakeTopic').click();
+    assert.match(box.querySelector('#ntfyTopic').value, /^khayt-[0-9a-z]{16}$/, 'a made topic is one word, no commas');
+  } finally { await p.done(); }
+});

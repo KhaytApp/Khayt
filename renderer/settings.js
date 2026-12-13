@@ -5635,7 +5635,7 @@ async function setTelemetryConsent(crash, usage) {
   if (anyOn && !installId) {
     // Rotating, non-identifying install id — created only on opt-in.
     const b = new Uint8Array(8); crypto.getRandomValues(b);
-    installId = Array.from(b, x => x.toString(16).padStart(2, '0'));
+    installId = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
   }
   settings.telemetry = {
     crashOptIn: crash, usageOptIn: usage,
@@ -7793,7 +7793,7 @@ function renderNtfySettings() {
   el.querySelector('#btnNtfyMakeTopic')?.addEventListener('click', () => {
     // A topic nobody would guess: on public ntfy.sh, knowing it is reading it.
     const b = new Uint8Array(9); crypto.getRandomValues(b);
-    el.querySelector('#ntfyTopic').value = 'khayt-' + Array.from(b, (x) => x.toString(36).padStart(2, '0')).slice(0, 16);
+    el.querySelector('#ntfyTopic').value = 'khayt-' + Array.from(b, (x) => x.toString(36).padStart(2, '0')).join('').slice(0, 16);
   });
 
   const save = () => {
