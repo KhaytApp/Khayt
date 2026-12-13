@@ -153,16 +153,15 @@ struct ThisPaymentTests {
         #expect(PaymentSheet.gridOpening(paid: 211.6, held: 0, digits: 0) == 211.6)
         #expect(PaymentSheet.total(opening: PaymentSheet.gridOpening(paid: 211.6, held: 0, digits: 0), entry: 50, digits: 0) == 261.6)
         #expect(PaymentSheet.total(opening: PaymentSheet.gridOpening(paid: 133.335, held: 0, digits: 2), entry: 50, digits: 2) == 183.335)
-        // What the BOOK keeps is lib's rule, unchanged here: recordPayment's delta path writes
-        // toUnit(paidBefore + delta), so an off-unit paid is brought to the unit by the next payment.
-        // Pinned so a change to that rule is seen, not to bless it (raised with Dev Hub, Dec 13).
+        // What the BOOK keeps is lib's rule: recordPayment stores paidBefore + toPaid on the owedNow
+        // grid (paymentDelta, #3305), so an off-unit paid stays off-unit after the next payment.
         try await withPerfBook(Self.book(price: 1000, paid: 211.6, currency: "JPY")) { shop, _ in
             #expect(await pay(shop, 50, digits: 0, tag: "g0"))
-            #expect(job(shop)?.paidAmount == 262, "yen: lib writes to the unit")
+            #expect(job(shop)?.paidAmount == 261.6, "yen: lib writes on the grid")
         }
         try await withPerfBook(Self.book(price: 1000, paid: 133.335)) { shop, _ in
             #expect(await pay(shop, 50, digits: 2, tag: "g2"))
-            #expect(job(shop)?.paidAmount == 183.34, "SAR: lib writes to the unit")
+            #expect(job(shop)?.paidAmount == 183.335, "SAR: lib writes on the grid")
         }
     }
 

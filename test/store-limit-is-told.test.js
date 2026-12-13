@@ -85,6 +85,6 @@ test('it changes colour before the wall, not after it', () => {
   assert.ok(block.includes('set.store_filling'), 'there is no sentence for a filling store');
   // …and it says what to DO about it, not just that it is happening.
   const en = read('renderer/locales/en.js');
-  assert.match(en, /"set\.store_full": "[^"]*Print Files[^"]*"/,
+  assert.match(en, /"set\.store_full": "[^"]*Library[^"]*"/,
     'the warning does not say what would actually help');
 });

@@ -1,0 +1,1 @@
+- Clicking a card on the board now opens its job. The buttons on the card still do their own thing. From the keyboard, Tab to a card and press Enter.

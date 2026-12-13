@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "Denetleniyor…";
 "connection.connected" = "Bağlı";
-"connection.unreachable" = "Masaüstüne ulaşılamıyor";
+"connection.unreachable" = "Bilgisayarınıza ulaşılamıyor";
 "connection.moved" = "Mac’iniz yeni bir adresten yanıt verdi";
 "connection.moved.line" = "Yalnızca bu dükkânınızın Mac’iyse %@ adresine geçin. Yeniden eşleyene kadar ona hiçbir şey gönderilmez.";
 "connection.moved.use" = "Geç";
 "connection.moved.not_now" = "Şimdi Değil";
-"connection.unauthorized" = "LAN PIN’i yanlış";
-"connection.banner.unreachable" = "Ağınızdaki Khayt’a ulaşılamıyor. Wi‑Fi’yi ve masaüstü LAN API’sini kontrol edin.";
-"connection.banner.pin" = "LAN PIN’i reddedildi. Ayarlar’da PIN’i masaüstündekiyle eşleşecek şekilde güncelleyin.";
+"connection.unauthorized" = "Yanlış PIN";
+"connection.banner.unreachable" = "Bilgisayarınızdaki Khayt'a ulaşılamıyor. Telefonun aynı Wi‑Fi ağında olduğunu ve Khayt'ın orada açık olduğunu kontrol edin.";
+"connection.banner.pin" = "Bilgisayarınız bu telefonun PIN'ini reddetti. Telefonu Ayarlar'dan yeniden eşleyin.";
 "sync.mac_refused" = "Mac bunlardan %d tanesini almadı. Bu iPhone’da kalır ve yeniden gönderilir.";
 "sync.mac_newer" = "Önce Mac’te değiştirildi, bu yüzden bu iPhone’daki değişiklikler korunmadı (%d). Şimdi Mac’teki sürüm gösteriliyor.";
 "sync.mac_newer.named" = "Önce Mac’te değiştirildiği için bu telefonun şu kayıtlardaki değişiklikleri korunmadı: %@. Şimdi Mac’teki sürüm gösteriliyor; hâlâ gerekiyorsa yeniden yapın.";
 "sync.deleted_on_mac" = "%@ (Mac’te silindi)";
 "sync.mac_stale_cap" = "Bu telefon gönderirken Mac bu kayıtları değiştirmeye devam etti, bu yüzden şimdilik denemeyi bıraktı. Diğer değişiklikleriniz bu telefonda duruyor ve yeniden gönderilecek.";
-"connection.error.reach_status" = "%@ adresine ulaşılamıyor. Aynı Wi‑Fi’de misiniz? Masaüstünde Ayarlar → LAN API: etkin olsun, tüm arayüzlerde dinlesin; IP’yi ve bağlantı noktasını not edin.";
+"connection.error.reach_status" = "%@ adresine ulaşılamıyor. Telefonun bilgisayarla aynı Wi‑Fi ağında olduğunu, Khayt'ın orada açık olup telefonlara izin verdiğini ve adresle bağlantı noktasının doğru olduğunu kontrol edin.";
 "settings.host_required" = "Bilgisayarınızın IP adresini girin.";
 "settings.host_invalid" = "Geçersiz adres. Örneğin 192.168.1.42 biçimini kullanın (http:// ile tam URL olmasın).";
 "home.pipeline" = "Üretim Hattı";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Bağlantı";
-"settings.connection.footer" = "Khayt Ayarlar → LAN API’deki PIN ile aynı. Masaüstü v2.2.1 veya üzeri gerekir.";
+"settings.connection.footer" = "Khayt'ın çalıştığı bilgisayardaki PIN'in aynısı. Orada Khayt 2.2.1 veya üstü gerekir.";
 "settings.shop_name" = "Dükkân adı";
 "settings.host" = "Mac veya PC adresi";
 "settings.port" = "Bağlantı noktası: %d";
-"settings.pin" = "Sahip LAN PIN’i";
+"settings.pin" = "Sahip PIN'i";
 "settings.retest" = "Eşlemeyi yeniden sına";
 "settings.unpair" = "Oturumu kapat";
 "settings.unpair.footer" = "Dükkânın defterini, PIN’i ve bağlayıcı anahtarlarını bu telefondan siler. Bu telefonun Khayt Cloud oturumu da kapatılır.";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "Sıra güncellendi";
 "notify.queue.body" = "Sırada %d iş var (%d yazdırılıyor)";
 "notify.offline.title" = "Khayt bağlantısı kesildi";
-"notify.offline.body" = "Masaüstüne LAN üzerinden ulaşılamıyor";
+"notify.offline.body" = "Bu Wi‑Fi ağında bilgisayarınıza ulaşılamıyor";
 "notify.overdue.title" = "Geciken siparişler";
 "notify.overdue.body" = "%d siparişin teslim tarihi geçti";
 "notify.low_stock.title" = "Filament azaldı";
@@ -214,10 +214,10 @@
 "pair.manual" = "Adresi kendim gireyim";
 "pair.browse.failed" = "Khayt bu ağda dükkân arayamıyor.";
 "pair.browse.permission" = "Yerel ağ istemini reddettiyseniz Ayarlar → Khayt → Yerel Ağ bölümünden izin verin.";
-"pair.browse.looking" = "Aranıyor… Mac’te Khayt’ın açık ve LAN API’sinin etkin olduğundan emin olun.";
+"pair.browse.looking" = "Aranıyor… Khayt'ın Mac'te açık olduğundan ve telefonlara izin verdiğinden emin olun.";
 "pair.browse.none" = "Henüz bir şey bulunamadı.";
 "pair.shop.offline" = "Bu dükkânla çevrimdışı çalışabilir";
-"pair.manual.host" = "Masaüstü IP’si";
+"pair.manual.host" = "Bilgisayarın adresi";
 "pair.verify.ok" = "Bağlandı — sıradaki iş: %d. PIN kabul edildi.";
 
 /* Shared words */
@@ -286,11 +286,11 @@
 "intake.email" = "E-posta";
 "clients.search" = "Ad, telefon, e-posta";
 "clients.none" = "Müşteri yok";
-"clients.none.sub" = "Müşterileri Khayt masaüstünde ekleyin.";
+"clients.none.sub" = "Müşterileri bilgisayarınızdaki Khayt'ta ekleyin.";
 "clients.no_match" = "Eşleşme yok";
 "clients.no_match.sub" = "“%@” ile eşleşen müşteri yok.";
 "machines.none" = "Makine yok";
-"machines.none.sub" = "Yazıcıları Khayt masaüstünde ekleyin.";
+"machines.none.sub" = "Yazıcıları bilgisayarınızdaki Khayt'ta ekleyin.";
 "machines.no_live" = "Canlı bağlantı yok";
 
 "spool.detail.remove" = "Makarayı kaldır";
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "Tabla";
 
 /* Errors */
-"error.not_configured" = "Ayarlar’da Khayt masaüstü uygulamanıza bağlanın.";
+"error.not_configured" = "Ayarlar'dan bilgisayarınızdaki Khayt'a bağlanın.";
 "error.invalid_url" = "Geçersiz sunucu adresi.";
-"error.unauthorized" = "LAN PIN’i yanlış. Masaüstünde Ayarlar → LAN API’yi kontrol edin.";
+"error.unauthorized" = "Yanlış PIN. Khayt'ın çalıştığı bilgisayardaki PIN'i kontrol edin.";
 "error.no_such_machine" = "Bu yazıcı dükkânın listesinde yok.";
 "error.decline_needs_mac" = "Talebi reddetmek için Mac gerekir.";
 "error.material_required" = "Malzeme adı gerekli.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Mac’in erişilebilir olması gerekir";
 "pair.manual.why" = "Kendini duyurmayan bir Mac veya bunu engelleyen bir ağ için.";
 "pair.manual.title" = "Mac’in adresi";
-"pair.manual.body" = "Khayt her ikisini de masaüstünde Ayarlar → LAN API altında gösterir.";
+"pair.manual.body" = "Khayt ikisini de bilgisayarda, telefon ayarlarında gösterir.";
 "pair.manual.port" = "Bağlantı noktası";
 "pair.signed_out" = "Mac bu telefonun oturumunu kapattı. Yeniden eşleyin: Mac’te “Telefon Eşleştir”e tıklayın ve numarayı kontrol edin.";
 "pair.pin.title" = "Sahip PIN’i";
@@ -2048,14 +2048,14 @@
 "pay.price_now" = "Şimdiki fiyat";
 "pay.already_paid" = "Ödenen";
 "pay.price_below_gone" = "Bu iş sorulduğundan beri değişti. Tutarları kontrol edip yeniden kaydedin.";
-"pay.refund_exactly" = "Tam olarak fark. Bu kaydedilene kadar iade borcu olarak kalır.";
-"pay.refund_not_now" = "Şimdi değil: iade borcu olarak tut";
+"pay.refund_exactly" = "Tam olarak fark. Bu kaydedilene kadar müşteri bakiyesi olarak kalır.";
+"pay.refund_not_now" = "Şimdi değil: müşteri bakiyesi olarak tut";
 "pay.above_price" = "Fiyatın üzerinde ödendi";
-"pay.above_price_sub" = "Fiyat ödemeden sonra düşürüldü. Henüz iade borcu yok.";
-"pay.owed_back" = "İade edilecek";
+"pay.above_price_sub" = "Fiyat ödemeden sonra düşürüldü. Henüz müşteri bakiyesi yok.";
+"pay.owed_back" = "Müşteri bakiyesi";
 "pay.owed_back_sub" = "Müşteri için tutuluyor; iade edilebilir ya da başka bir işe aktarılabilir.";
 "pay.record_refund" = "İadeyi kaydet…";
-"pay.refund_refused" = "Bu iade kaydedilemez: bu işin iade borcundan fazla.";
+"pay.refund_refused" = "Bu iade kaydedilemez: bu işin müşteri bakiyesinden fazla.";
 "pav.refund_amount" = "İade edilen tutar";
 "pav.refund_date" = "İade tarihi";
 "pav.refund_method" = "İade yöntemi";
@@ -2127,14 +2127,29 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde ödeme yapıldı ({date}). Şimdilik müşteriye iade edilecek tutar olarak tutuluyor.";
-"above.ask_again" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde yine ödeme var ({date}); aynı değişiklik daha önce bir kez kapatıldı. İade edin ya da müşteriye iade edilecek tutar olarak tutun.";
+"above.ask" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde ödeme yapıldı ({date}). Şimdilik müşteri bakiyesi olarak tutuluyor.";
+"above.ask_again" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde yine ödeme var ({date}); aynı değişiklik daha önce bir kez kapatıldı. İade edin ya da müşteri bakiyesi olarak tutun.";
 "above.refund" = "{amount} iade et…";
-"above.keep" = "İade edilecek olarak tut";
-"above.not_kept" = "Henüz müşteriye iade edilecek tutar olarak tutulamadı, bu yüzden işte kalıyor. Yeniden deneyin ya da ödemeyi ödeme ekranında düzeltin.";
-"above.plan_held" = "Bu işin ödeme planı yeni faturasından {amount} fazla kaydediyor ({date}). Farkı müşteriye borç olarak tutalım mı?";
-"above.plan_keep" = "{amount} müşteriye borç olarak tut";
+"above.keep" = "Müşteri bakiyesi olarak tut";
+"above.not_kept" = "Henüz müşteri bakiyesi olarak tutulamadı, bu yüzden işte kalıyor. Yeniden deneyin ya da ödemeyi ödeme ekranında düzeltin.";
+"above.plan_held" = "Bu işin ödeme planı yeni faturasından {amount} fazla kaydediyor ({date}). Farkı müşteri bakiyesi olarak tutalım mı?";
+"above.plan_keep" = "{amount} müşteri bakiyesi olarak tut";
 "above.plan_not_now" = "Şimdi değil";
 "above.plan_base" = "Bu plan, yeni faturadan fazla ödenmiş tutarla başladı; bu yüzden taksitleri farkı karşılayamaz. Soru işte kalır.";
 "above.plan_recorded" = "Bu işin ödeme planı bundan fazlasını ödendi olarak kaydediyor. Önce planın ödemelerini düzeltin.";
 "above.changed" = "Bu, gösterildiğinden beri değişti: başka bir cihaz fiyatı veya ödemeyi değiştirdi. Hiçbir şey kaydedilmedi; şimdi güncel hâliyle gösteriliyor.";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Başka bir Mac seç";
+"pair.copy_failed.title" = "Defter kopyalanamadı";
+"pair.copy_failed.body" = "Eşlendi, ancak atölyenin defteri bu telefona ulaşmadı. Defter olmadan telefon Mac'ten uzaktayken hiçbir şey göstermez.";
+"pair.copy_failed.retry" = "Tekrar dene";
+"pair.copy_failed.continue" = "Defter olmadan devam et";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@, %2$@ aşamasına geçiyor";
+"move.undo" = "Geri al";
+"move.back_ask" = "%1$@ geri %2$@ aşamasına alınsın mı?";
+"move.jump_ask" = "%1$@, %2$@ aşamasına taşınsın mı?";
+"move.confirm_back" = "Geri al";
+"move.confirm" = "Taşı";

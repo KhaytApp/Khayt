@@ -1,0 +1,1 @@
+- Mac: New Job's part row now says which figure is charged: "45.00 · Agreed price · Calculated 127.18", tinted when the agreed price is below the calculated one. The total shows its currency and its tax ("Includes VAT 5.87" or "+ VAT 6.75"), and "Price agreement applied" is no longer said twice.

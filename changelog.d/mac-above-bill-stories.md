@@ -1,0 +1,1 @@
+- Mac (Arabic): the team invite's read-only role now says it reads the workshop's data («الورشة»), not the print shop's.

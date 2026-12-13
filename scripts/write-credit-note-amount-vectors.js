@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * Shared vectors for the credit note's AMOUNT (lib/invoice-reversal.js creditNote, UI review Dec 13): an
+ * amount is required. An empty, 0, negative or non-numeric amount issues nothing (`no_amount`, with the room
+ * left to credit); crediting what is left is asked for by name (`full: true`); a typed amount is taken to the
+ * cent and held to the room. It used to read an empty or 0 amount as the WHOLE invoice (`typed || room`).
+ * The Mac and the iPhone run this same file through the engine; their sheets never send below 0.01.
+ *
+ *   node scripts/write-credit-note-amount-vectors.js          write test/fixtures/credit-note-amount-vectors.json
+ *   node scripts/write-credit-note-amount-vectors.js --check  exit 1 if the file is not what the rule says
+ */
+const fs = require('fs');
+const path = require('path');
+const R = require('../lib/invoice-reversal.js');
+
+const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'credit-note-amount-vectors.json');
+
+// Each case: the job (price, earlier notes), what the caller passes, and what the rule must answer.
+// `amount` null means the field is left out of the call.
+const CASES = [
+  { name: 'empty text: nothing issued (it used to credit the whole invoice)', price: 200, amount: '', expect: { ok: false, error: 'no_amount', room: 200 } },
+  { name: 'zero: nothing issued', price: 200, amount: 0, expect: { ok: false, error: 'no_amount', room: 200 } },
+  { name: 'left out: nothing issued', price: 200, amount: null, expect: { ok: false, error: 'no_amount', room: 200 } },
+  { name: 'negative: nothing issued (it used to issue a cent)', price: 200, amount: -5, expect: { ok: false, error: 'no_amount', room: 200 } },
+  { name: 'under half a cent: nothing issued', price: 200, amount: 0.004, expect: { ok: false, error: 'no_amount', room: 200 } },
+  { name: 'not a number: nothing issued', price: 200, amount: 'abc', expect: { ok: false, error: 'no_amount', room: 200 } },
+  { name: 'half a cent rounds to a cent', price: 200, amount: 0.005, expect: { ok: true, amount: 0.01 } },
+  { name: 'a typed amount, as typed', price: 200, amount: 60, expect: { ok: true, amount: 60 } },
+  { name: 'a typed amount to the cent', price: 200, amount: 60.456, expect: { ok: true, amount: 60.46 } },
+  { name: 'text that is a number', price: 200, amount: '25.5', expect: { ok: true, amount: 25.5 } },
+  { name: 'above what is left: held to it', price: 200, earlier: [150], amount: 500, expect: { ok: true, amount: 50 } },
+  { name: 'Credit in full, by name: what is left', price: 200, full: true, expect: { ok: true, amount: 200 } },
+  { name: 'Credit in full after an earlier note: the rest', price: 200, earlier: [150], full: true, expect: { ok: true, amount: 50 } },
+  { name: 'Credit in full wins over a stray amount', price: 200, amount: 0, full: true, expect: { ok: true, amount: 200 } },
+  { name: '`full` must be true itself, not truthy', price: 200, amount: '', full: 'yes', expect: { ok: false, error: 'no_amount', room: 200 } },
+  { name: 'nothing left: refused before the amount is read', price: 200, earlier: [200], amount: 10, expect: { ok: false, error: 'nothing_to_credit' } },
+];
+
+function run(c) {
+  const order = { id: 'J', price: c.price, status: 'completed', date: '2026-12-01',
+    creditNotes: (c.earlier || []).map((a, i) => ({ id: 'e' + i, amount: a })) };
+  const opts = { now: '2026-12-13T09:00:00.000Z', id: 'CN-x', reason: 'r' };
+  if (c.amount !== null && c.amount !== undefined) opts.amount = c.amount;
+  if (c.full !== undefined) opts.full = c.full;
+  const out = R.creditNote(order, opts);
+  const got = out.ok ? { ok: true, amount: out.note.amount } : out;
+  if (JSON.stringify(got) !== JSON.stringify(c.expect)) throw new Error(c.name + ': ' + JSON.stringify(got));
+  const v = { name: c.name, price: c.price, earlier: c.earlier || [] };
+  if (c.amount !== null && c.amount !== undefined) v.amount = c.amount;
+  if (c.full !== undefined) v.full = c.full;
+  v.expect = c.expect;
+  return v;
+}
+
+const text = JSON.stringify({
+  about: 'lib/invoice-reversal.js creditNote(order { price, creditNotes: earlier amounts }, { amount?, full? }): '
+    + 'ok + the note\'s amount, or the refusal exactly ({ ok: false, error: "no_amount", room } or { ok: false, error: '
+    + '"nothing_to_credit" }). An amount is required: below 0.01 to the cent issues nothing; `full: true` credits what '
+    + 'is left; a typed amount is held to it. A missing `amount` key means the caller left it out. '
+    + 'Written by scripts/write-credit-note-amount-vectors.js.',
+  vectors: CASES.map(run),
+}, null, 2) + '\n';
+if (process.argv.includes('--check')) {
+  const now = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  if (now !== text) { console.error('test/fixtures/credit-note-amount-vectors.json is not what the rule says: run node scripts/write-credit-note-amount-vectors.js'); process.exit(1); }
+} else {
+  fs.writeFileSync(OUT, text);
+  console.log('wrote test/fixtures/credit-note-amount-vectors.json');
+}

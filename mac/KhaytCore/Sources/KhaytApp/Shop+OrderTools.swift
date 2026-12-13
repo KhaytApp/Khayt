@@ -181,12 +181,13 @@ extension Shop {
 
     /// Issue a credit note, then show it to save or print.
     @discardableResult
-    func issueCreditNote(_ id: Order.ID, amount: Double, reason: String) async -> Bool {
+    func issueCreditNote(_ id: Order.ID, amount: Double, reason: String, full: Bool = false) async -> Bool {
         moveProblem = nil
         guard permitted("invoicing", "edit") else { return false }
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return false }
         guard let engine else { moveProblem = words.callIt("mac.move_no_engine"); return false }
         let nothing = words.callIt("cn.nothing_left")
+        let noAmount = words.callIt("cn.no_amount")
         let gone = words.callIt("mac.move_gone")
         var undo: [ChangedRecord] = []
         var issued: JSONValue?
@@ -208,7 +209,7 @@ extension Shop {
                 unreturned.amount = 0
                 let out = try await Self.applyCredit(&root, id: id, amount: amount, reason: reason,
                                                      engine: engine, now: Date(), noteId: Self.creditNoteId(),
-                                                     nothing: nothing, gone: gone,
+                                                     nothing: nothing, gone: gone, noAmount: noAmount, full: full,
                                                      issued: snapshot, language: language, republish: owes,
                                                      unreturned: unreturned, today: Self.localDay())
                 undo = out.undo
@@ -237,7 +238,7 @@ extension Shop {
     /// The credit note's write, on a book in memory.
     static func applyCredit(_ root: inout [String: JSONValue], id: String, amount: Double, reason: String,
                             engine: KhaytEngine, now: Date, noteId: String,
-                            nothing: String, gone: String,
+                            nothing: String, gone: String, noAmount: String? = nil, full: Bool = false,
                             issued: [String: String]? = nil, language: String = "en",
                             republish: Flag? = nil, year: Int? = nil, unreturned: GiftUnreturned? = nil,
                             today: String? = nil)
@@ -273,8 +274,9 @@ extension Shop {
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
                                               issued: kept, settings: live, language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders,
-                                              tax: tax, stampInvoice: true, liveTax: liveTax)
-        guard out.ok else { throw MoveRefused(sentence: nothing) }
+                                              tax: tax, stampInvoice: true, liveTax: liveTax, full: full)
+        // No amount (and not in full, #3292) is its own refusal: "nothing left" would say the job is credited.
+        guard out.ok else { throw MoveRefused(sentence: out.error == "no_amount" ? (noAmount ?? nothing) : nothing) }
         if out.republish == true { republish?.on = true }
         // Whether the paper was issued with its ZATCA QR (`issued.zatcaQr`,
         // "1" or "0") is written by the shared rule now (#3172,

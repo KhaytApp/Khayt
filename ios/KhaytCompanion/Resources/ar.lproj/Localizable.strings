@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "جاري الاتصال…";
 "connection.connected" = "متصل";
-"connection.unreachable" = "تعذر الوصول للكمبيوتر";
+"connection.unreachable" = "تعذر الوصول إلى الكمبيوتر";
 "connection.moved" = "أجاب الماك من عنوان جديد";
 "connection.moved.line" = "انتقل إلى %@ فقط إن كان هذا ماك ورشتك. لا يُرسل إليه شيء حتى تقرن الهاتف من جديد.";
 "connection.moved.use" = "انتقل";
 "connection.moved.not_now" = "ليس الآن";
 "connection.unauthorized" = "رمز PIN خاطئ";
-"connection.banner.unreachable" = "لا يمكن الوصول إلى تطبيق خيط على الشبكة. تحقق من الواي فاي وتفعيل LAN API.";
-"connection.banner.pin" = "رمز LAN مرفوض. حدّث PIN في الإعدادات ليطابق سطح المكتب.";
+"connection.banner.unreachable" = "تعذر الوصول إلى خيط على الكمبيوتر. تأكد أن الهاتف على شبكة الواي فاي نفسها وأن خيط مفتوح هناك.";
+"connection.banner.pin" = "رفض الكمبيوتر رمز PIN لهذا الهاتف. اقرن الهاتف من جديد في الإعدادات.";
 "sync.mac_refused" = "لم يقبل الماك %d منها. تبقى على هذا الهاتف وتُرسل مرة أخرى.";
 "sync.mac_newer" = "تغيّر على الماك أولًا، فلم تُحفظ تغييرات هذا الهاتف عليه (%d). تظهر الآن نسخة الماك.";
 "sync.mac_newer.named" = "تغيّرت على الماك أولاً، فلم تُحفظ تغييرات هذا الهاتف على: %@. تظهر نسخة الماك الآن؛ أعد إجراءها إن كنت ما زلت تحتاجها.";
 "sync.deleted_on_mac" = "%@ (محذوف على الماك)";
 "sync.mac_stale_cap" = "ظل الماك يغيّر هذه السجلات أثناء الإرسال من هذا الهاتف، فتوقّف عن المحاولة الآن. تغييراتك الأخرى ما زالت على هذا الهاتف وستُرسل مرة أخرى.";
-"connection.error.reach_status" = "تعذر الوصول إلى %@. نفس شبكة الواي فاي؟ سطح المكتب ← الإعدادات ← LAN API: مفعّل، الاستماع على كل الواجهات، وتأكد من IP والمنفذ.";
+"connection.error.reach_status" = "تعذر الوصول إلى %@. تأكد أن الهاتف على شبكة الواي فاي نفسها التي عليها الكمبيوتر، وأن خيط مفتوح هناك ويسمح للهواتف بالاتصال، وأن العنوان والمنفذ صحيحان.";
 "settings.host_required" = "أدخل عنوان IP للكمبيوتر.";
 "settings.host_invalid" = "عنوان غير صالح. استخدم مثلاً 192.168.1.42 (بدون ⁦http://⁩).";
 "home.pipeline" = "سير العمل";
@@ -48,7 +48,7 @@
 
 /* Settings */
 "settings.connection" = "الاتصال";
-"settings.connection.footer" = "نفس PIN من إعدادات تطبيق خيط ← LAN API. يتطلب سطح المكتب 2.2.1+";
+"settings.connection.footer" = "رمز PIN نفسه الموجود على الكمبيوتر الذي يعمل عليه خيط. يتطلب خيط 2.2.1 أو أحدث هناك.";
 "settings.shop_name" = "اسم الورشة";
 "settings.host" = "عنوان الماك أو الكمبيوتر";
 "settings.port" = "المنفذ: %d";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "تحديث الطابور";
 "notify.queue.body" = "%d في الطابور (%d طباعة)";
 "notify.offline.title" = "انقطع الاتصال";
-"notify.offline.body" = "تعذر الوصول لسطح المكتب";
+"notify.offline.body" = "تعذر الوصول إلى الكمبيوتر على هذه الشبكة";
 "notify.overdue.title" = "طلبات متأخرة";
 "notify.overdue.body" = "%d طلب متأخر";
 "notify.low_stock.title" = "نقص الخيط";
@@ -214,10 +214,10 @@
 "pair.manual" = "سأُدخل العنوان بنفسي";
 "pair.browse.failed" = "لا يستطيع تطبيق خيط البحث عن الورش على هذه الشبكة.";
 "pair.browse.permission" = "إن رفضت طلب الشبكة المحلية، فاسمح به من الإعدادات ← خيط ← الشبكة المحلية.";
-"pair.browse.looking" = "جاري البحث… تأكد أن تطبيق خيط مفتوح على الماك وأن LAN API مفعّل.";
+"pair.browse.looking" = "جارٍ البحث… تأكد أن خيط مفتوح على الماك ويسمح للهواتف بالاتصال.";
 "pair.browse.none" = "لم يُعثر على شيء بعد.";
 "pair.shop.offline" = "يعمل دون اتصال مع هذه الورشة";
-"pair.manual.host" = "عنوان IP لسطح المكتب";
+"pair.manual.host" = "عنوان الكمبيوتر";
 "pair.verify.ok" = "متصل — الطلبات في الطابور: %d. تم قبول رمز PIN.";
 
 /* Shared words */
@@ -230,7 +230,7 @@
 "field.client" = "العميل";
 "field.status" = "الحالة";
 "field.machine" = "الطابعة";
-"field.due" = "الاستحقاق";
+"field.due" = "التسليم";
 "field.priority" = "الأولوية";
 "field.material" = "المادة";
 "field.brand" = "العلامة التجارية";
@@ -250,8 +250,8 @@
 "order.new.price" = "السعر";
 "order.new.price_in" = "السعر (%@)";
 "order.new.schedule" = "الموعد والطابعة";
-"order.new.set_due" = "تحديد تاريخ الاستحقاق";
-"order.new.due" = "الاستحقاق";
+"order.new.set_due" = "تحديد تاريخ التسليم";
+"order.new.due" = "التسليم";
 "order.new.machine" = "الطابعة";
 "order.new.unassigned" = "غير مُسنَد";
 "order.new.create_quote" = "إنشاء عرض السعر";
@@ -286,11 +286,11 @@
 "intake.email" = "بريد";
 "clients.search" = "الاسم، الهاتف، البريد";
 "clients.none" = "لا عملاء";
-"clients.none.sub" = "أضف العملاء من تطبيق خيط على سطح المكتب.";
+"clients.none.sub" = "أضف العملاء من خيط على الكمبيوتر.";
 "clients.no_match" = "لا نتائج";
 "clients.no_match.sub" = "لا عميل يطابق “%@”.";
 "machines.none" = "لا طابعات";
-"machines.none.sub" = "أضف الطابعات من تطبيق خيط على سطح المكتب.";
+"machines.none.sub" = "أضف الطابعات من خيط على الكمبيوتر.";
 "machines.no_live" = "لا اتصال مباشر";
 
 "spool.detail.remove" = "إزالة البكرة";
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "المنصّة";
 
 /* Errors */
-"error.not_configured" = "اقرن هذا الهاتف بتطبيق خيط على سطح المكتب من الإعدادات.";
+"error.not_configured" = "اتصل بخيط على الكمبيوتر من الإعدادات.";
 "error.invalid_url" = "عنوان الخادم غير صالح.";
-"error.unauthorized" = "رمز PIN خاطئ. راجع الإعدادات ← LAN API على سطح المكتب.";
+"error.unauthorized" = "رمز PIN خاطئ. راجع الرمز على الكمبيوتر الذي يعمل عليه خيط.";
 "error.no_such_machine" = "هذه الطابعة ليست في قائمة الورشة.";
 "error.decline_needs_mac" = "رفض الطلب يحتاج الماك.";
 "error.material_required" = "اسم المادة مطلوب.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "يحتاج الماك قريباً";
 "pair.manual.why" = "لماك لا يعلن عن نفسه، أو شبكة تحجب ذلك.";
 "pair.manual.title" = "عنوان الماك";
-"pair.manual.body" = "يعرضهما تطبيق خيط على سطح المكتب، في الإعدادات ← LAN API.";
+"pair.manual.body" = "يعرضهما خيط على الكمبيوتر، في إعدادات الهواتف.";
 "pair.manual.port" = "المنفذ";
 "pair.signed_out" = "سجّل الماك خروج هذا الهاتف. أقرنه من جديد: اضغط «إقران جوال» على الماك وتحقّق من الرقم.";
 "pair.pin.title" = "رمز المالك";
@@ -581,7 +581,7 @@
 /* Print alerts */
 "settings.notify.print_done" = "انتهاء الطباعة";
 "settings.live_activities" = "الطباعة على شاشة القفل";
-"settings.count_install.hint" = "مرة في اليوم، يُرسل منصّة التطبيق (iOS) وإصداره وقناة إصداره فقط، وهل هذا أول يوم له في هذا الأسبوع أو الشهر أو على الإطلاق. لا معرّف، ولا شيء عن مطبعتك.";
+"settings.count_install.hint" = "مرة في اليوم، يُرسل منصّة التطبيق (iOS) وإصداره وقناة إصداره فقط، وهل هذا أول يوم له في هذا الأسبوع أو الشهر أو على الإطلاق. لا معرّف، ولا شيء عن ورشتك.";
 "settings.count_install" = "احتساب هذا التثبيت (دون هوية)";
 "settings.count_install.owner_only" = "يمكن للمالك وحده تشغيل هذا.";
 "settings.privacy" = "الخصوصية";
@@ -954,7 +954,7 @@
 "licence.expired_line" = "%1$@: انتهى الترخيص المشترى في %2$@.";
 "PUSH_OVERDUE" = "هناك طلبات متأخرة";
 "PUSH_LOW_STOCK" = "الخيوط على وشك النفاد";
-"PUSH_DUE_TODAY" = "هناك طلبات مستحقة اليوم";
+"PUSH_DUE_TODAY" = "هناك طلبات للتسليم اليوم";
 "PUSH_QUOTE_DECISION" = "ردّ عميل على عرض سعر";
 "PUSH_QUOTE_APPROVED" = "وافق عميل على عرض سعر";
 "PUSH_QUOTE_DECLINED" = "رفض عميل عرض سعر";
@@ -1005,7 +1005,7 @@
 "eod.grams" = "%@ غ";
 "eod.hours" = "الساعات المسجلة";
 "eod.finished_list" = "اكتمل اليوم";
-"eod.due_list" = "مستحق اليوم ولم يكتمل";
+"eod.due_list" = "للتسليم اليوم ولم يكتمل";
 "eod.nothing" = "لم يكتمل أي طلب اليوم.";
 /* Edit order */
 "edit.title" = "تعديل";
@@ -1460,7 +1460,7 @@
 "tile.machines" = "على الآلات";
 "tile.machines.value" = "%1$d من %2$d";
 "tile.machines.sub" = "تطبع الآن";
-"needs.due_week" = "مستحق هذا الأسبوع";
+"needs.due_week" = "للتسليم هذا الأسبوع";
 "needs.this_year" = "%@ هذه السنة";
 "needs.owed" = "%@ مستحق";
 "needs.count" = "%d أمر يحتاجك.";
@@ -2048,14 +2048,14 @@
 "pay.price_now" = "السعر الآن";
 "pay.already_paid" = "المدفوع";
 "pay.price_below_gone" = "تغيّر الطلب منذ أن سُئلت. راجع الأرقام واحفظ مرة أخرى.";
-"pay.refund_exactly" = "الفرق بالضبط. يبقى مستحقًا للعميل حتى يُسجَّل هذا.";
-"pay.refund_not_now" = "ليس الآن: أبقِه مستحقًا للعميل";
+"pay.refund_exactly" = "الفرق بالضبط. يبقى في رصيد العميل حتى يُسجَّل هذا.";
+"pay.refund_not_now" = "ليس الآن: أبقِه كرصيد للعميل";
 "pay.above_price" = "مدفوع فوق السعر";
-"pay.above_price_sub" = "خُفّض السعر بعد الدفع. لا شيء مستحق للعميل بعد.";
-"pay.owed_back" = "مستحق للعميل";
+"pay.above_price_sub" = "خُفّض السعر بعد الدفع. لم يُحفظ شيء منه في رصيد العميل بعد.";
+"pay.owed_back" = "رصيد العميل";
 "pay.owed_back_sub" = "محفوظ للعميل، لإرجاعه أو نقله إلى طلب آخر.";
 "pay.record_refund" = "تسجيل الاسترداد…";
-"pay.refund_refused" = "لا يمكن تسجيل هذا الاسترداد: إنه أكثر مما يحفظه هذا الطلب للعميل.";
+"pay.refund_refused" = "لا يمكن تسجيل هذا الاسترداد: إنه أكثر مما يحفظه هذا الطلب في رصيد العميل.";
 "pav.refund_amount" = "المبلغ المُسترد";
 "pav.refund_date" = "تاريخ الاسترداد";
 "pav.refund_method" = "طريقة الاسترداد";
@@ -2127,14 +2127,29 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "دُفع {amount} زيادةً على الفاتورة بعد تغيير السعر على جهاز آخر ({date}). وهو محفوظ مستحقاً للعميل حالياً.";
-"above.ask_again" = "دُفع {amount} زيادةً على الفاتورة مرة أخرى بعد تغيير السعر على جهاز آخر ({date})، وقد سُوّي التغيير نفسه من قبل. ردّه للعميل، أو احفظه مستحقاً له.";
+"above.ask" = "دُفع {amount} زيادةً على الفاتورة بعد تغيير السعر على جهاز آخر ({date}). وهو محفوظ في رصيد العميل حالياً.";
+"above.ask_again" = "دُفع {amount} زيادةً على الفاتورة مرة أخرى بعد تغيير السعر على جهاز آخر ({date})، وقد سُوّي التغيير نفسه من قبل. ردّه للعميل، أو احفظه كرصيد للعميل.";
 "above.refund" = "أرجِع {amount}…";
-"above.keep" = "أبقِه مستحقاً للعميل";
-"above.not_kept" = "تعذّر حفظ المبلغ مستحقاً للعميل الآن، فيبقى على الطلب. حاول مرة أخرى، أو صحّح الدفعة من نافذة الدفع.";
-"above.plan_held" = "تسجّل خطة الدفع لهذا الطلب {amount} أكثر من فاتورته الجديدة ({date}). هل تُبقي الفرق مستحقاً للعميل؟";
-"above.plan_keep" = "أبقِ {amount} مستحقاً للعميل";
+"above.keep" = "أبقِه كرصيد للعميل";
+"above.not_kept" = "تعذّر حفظ المبلغ في رصيد العميل الآن، فيبقى على الطلب. حاول مرة أخرى، أو صحّح الدفعة من نافذة الدفع.";
+"above.plan_held" = "تسجّل خطة الدفع لهذا الطلب {amount} أكثر من فاتورته الجديدة ({date}). هل تُبقي الفرق في رصيد العميل؟";
+"above.plan_keep" = "أبقِ {amount} كرصيد للعميل";
 "above.plan_not_now" = "ليس الآن";
 "above.plan_base" = "بدأت هذه الخطة بمبلغ مدفوع أكبر من الفاتورة الجديدة، فلا تستطيع أقساطها استيعاب الفرق. يبقى السؤال على الطلب.";
 "above.plan_recorded" = "خطة الدفع لهذا الطلب تسجّل مدفوعًا أكثر من ذلك. صحّح دفعات الخطة أولًا.";
 "above.changed" = "تغيّر هذا منذ عرضه: غيّر جهاز آخر السعر أو الدفعة. لم يُسجَّل شيء، ويظهر الآن كما هو.";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "اختر ماك آخر";
+"pair.copy_failed.title" = "تعذر نسخ دفتر الورشة";
+"pair.copy_failed.body" = "تم الاقتران، لكن دفتر الورشة لم يصل إلى هذا الهاتف. من دونه لا يعرض الهاتف شيئًا بعيدًا عن الماك.";
+"pair.copy_failed.retry" = "حاول مرة أخرى";
+"pair.copy_failed.continue" = "المتابعة من دونه";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "سينتقل %1$@ إلى %2$@";
+"move.undo" = "تراجع";
+"move.back_ask" = "إرجاع %1$@ إلى %2$@؟";
+"move.jump_ask" = "نقل %1$@ إلى %2$@؟";
+"move.confirm_back" = "إرجاع";
+"move.confirm" = "نقل";

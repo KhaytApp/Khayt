@@ -1006,6 +1006,12 @@ final class KhaytAPIClient: ObservableObject {
         return try await get("/api/waiting-list", requiresPin: true, as: [WaitingListItem].self)
     }
 
+    /// The computer serves no book (`/api/store` answers 404): the Electron
+    /// desktop. Not a failed copy; the words are the old ones.
+    struct BookNotServed: LocalizedError {
+        var errorDescription: String? { L10n.format("api.request_failed", 404) }
+    }
+
     /// Fetch the working set of the shop's book and keep it, so this phone can
     /// work without asking again.
     ///
@@ -1070,6 +1076,9 @@ final class KhaytAPIClient: ObservableObject {
             if settings.pairedByCode { Task { await self.refreshDeviceRole() } }
             throw KhaytAPIError.notConfigured
         }
+        // No book served here (404: the Electron desktop has no /api/store).
+        // Said as before, but typed, so pairing can tell it from a failure.
+        if http.statusCode == 404 { throw BookNotServed() }
         guard (200...299).contains(http.statusCode) else {
             throw try decodeAPIError(data, status: http.statusCode)
         }
@@ -3312,11 +3321,25 @@ final class KhaytAPIClient: ObservableObject {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         let engine = try await reader.sharedEngine()
-        try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
-                                                         shown: shown, engine: engine)
+        // A refused answer may still have written (the question asked again,
+        // the job settled): sent either way, never left for the next sync.
+        do {
+            try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
+                                                             shown: shown, engine: engine,
+                                                             settles: settlesAboveBillHere)
+        } catch {
+            await refreshPendingCount()
+            await deliverPending()
+            throw error
+        }
         await refreshPendingCount()
         await deliverPending()
     }
+
+    /// The pull's gate for a settle done on this phone (`settlesAboveBill`):
+    /// with a cloud session, its rule; a phone paired only on the LAN that
+    /// writes the book sends the settle to the Mac with its other edits.
+    var settlesAboveBillHere: Bool { cloud.map { settlesAboveBill($0) } ?? mayWriteBook }
 
     /// Record a refund the shop has made of money a job keeps owed back. The
     /// owner's phone only: it is written to the book like a payment.

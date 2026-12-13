@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "Checking…";
 "connection.connected" = "Connected";
-"connection.unreachable" = "Desktop unreachable";
+"connection.unreachable" = "Can't reach your computer";
 "connection.moved" = "Your Mac answered at a new address";
 "connection.moved.line" = "Move to %@ only if this is your shop’s Mac. Nothing is sent to it until you pair again.";
 "connection.moved.use" = "Move";
 "connection.moved.not_now" = "Not now";
-"connection.unauthorized" = "Wrong LAN PIN";
-"connection.banner.unreachable" = "Cannot reach Khayt on your network. Check Wi‑Fi and desktop LAN API.";
-"connection.banner.pin" = "LAN PIN rejected. Update PIN in Settings to match desktop.";
+"connection.unauthorized" = "Wrong PIN";
+"connection.banner.unreachable" = "Can't reach Khayt on your computer. Check this phone is on the same Wi‑Fi and Khayt is open there.";
+"connection.banner.pin" = "Your computer refused this phone's PIN. Pair this phone again in Settings.";
 "sync.mac_refused" = "The Mac did not take %d of them. They stay on this phone and are sent again.";
 "sync.mac_newer" = "Changed on the Mac first, so this phone's changes there were not kept (%d). The Mac's version is shown now.";
 "sync.mac_newer.named" = "Changed on the Mac first, so this phone’s changes to these were not kept: %@. The Mac’s version is shown now; redo them if they’re still needed.";
 "sync.deleted_on_mac" = "%@ (deleted on the Mac)";
 "sync.mac_stale_cap" = "The Mac kept changing these records while this phone was sending, so it stopped trying for now. Your other changes are still on this phone and will be sent again.";
-"connection.error.reach_status" = "Cannot reach %@. Same Wi‑Fi? Desktop → Settings → LAN API: enabled, listen on all interfaces, note the IP and port.";
+"connection.error.reach_status" = "Can't reach %@. Check this phone is on the same Wi‑Fi as the computer, Khayt is open there and phones may connect to it, and the address and port match.";
 "settings.host_required" = "Enter your computer's IP address.";
 "settings.host_invalid" = "Invalid address. Use e.g. 192.168.1.42 (not a full URL with http://).";
 "home.pipeline" = "Pipeline";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Connection";
-"settings.connection.footer" = "Same PIN as Khayt Settings → LAN API. Desktop v2.2.1+ required.";
+"settings.connection.footer" = "The same PIN as on the computer running Khayt. Needs Khayt 2.2.1 or later there.";
 "settings.shop_name" = "Shop name";
 "settings.host" = "Mac or PC address";
 "settings.port" = "Port: %d";
-"settings.pin" = "Owner LAN PIN";
+"settings.pin" = "Owner PIN";
 "settings.retest" = "Re-test pairing";
 "settings.unpair" = "Sign out";
 "settings.unpair.footer" = "Deletes the shop's book from this phone, along with the PIN and the connectors' keys. It also signs this phone out of Khayt Cloud.";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "Queue updated";
 "notify.queue.body" = "%d jobs in queue (%d printing)";
 "notify.offline.title" = "Khayt disconnected";
-"notify.offline.body" = "Desktop unreachable on LAN";
+"notify.offline.body" = "Can't reach your computer on this Wi‑Fi";
 "notify.overdue.title" = "Overdue orders";
 "notify.overdue.body" = "%d order(s) past due date";
 "notify.low_stock.title" = "Low filament";
@@ -214,10 +214,10 @@
 "pair.manual" = "Enter the address myself";
 "pair.browse.failed" = "Khayt cannot look for shops on this network.";
 "pair.browse.permission" = "If you declined the local network prompt, allow it in Settings → Khayt → Local Network.";
-"pair.browse.looking" = "Looking… make sure Khayt is open on the Mac with its LAN API switched on.";
+"pair.browse.looking" = "Looking… make sure Khayt is open on the Mac and phones may connect to it.";
 "pair.browse.none" = "Nothing found yet.";
 "pair.shop.offline" = "Can work offline with this shop";
-"pair.manual.host" = "Desktop IP";
+"pair.manual.host" = "Computer's address";
 "pair.verify.ok" = "Connected — jobs in queue: %d. PIN accepted.";
 
 /* Shared words */
@@ -286,11 +286,11 @@
 "intake.email" = "Email";
 "clients.search" = "Name, phone, email";
 "clients.none" = "No clients";
-"clients.none.sub" = "Add clients in Khayt desktop.";
+"clients.none.sub" = "Add clients in Khayt on your computer.";
 "clients.no_match" = "No match";
 "clients.no_match.sub" = "No client matches “%@”.";
 "machines.none" = "No machines";
-"machines.none.sub" = "Add printers in Khayt desktop.";
+"machines.none.sub" = "Add printers in Khayt on your computer.";
 "machines.no_live" = "No live connection";
 
 "spool.detail.remove" = "Remove spool";
@@ -372,9 +372,9 @@
 "spool.tag.bed" = "Bed";
 
 /* Errors */
-"error.not_configured" = "Connect to your Khayt desktop app in Settings.";
+"error.not_configured" = "Connect to Khayt on your computer in Settings.";
 "error.invalid_url" = "Invalid server address.";
-"error.unauthorized" = "Wrong LAN PIN. Check Settings → LAN API on desktop.";
+"error.unauthorized" = "Wrong PIN. Check the PIN on the computer running Khayt.";
 "error.no_such_machine" = "That printer is not in the shop's list.";
 "error.decline_needs_mac" = "Declining a request needs the Mac.";
 "error.material_required" = "Material name is required.";
@@ -474,7 +474,7 @@
 "pair.shop.needs_mac" = "Needs the Mac in reach";
 "pair.manual.why" = "For a Mac that does not advertise, or a network that blocks it.";
 "pair.manual.title" = "The Mac’s address";
-"pair.manual.body" = "Khayt prints both on the desktop, under Settings → LAN API.";
+"pair.manual.body" = "Khayt shows both on the computer, in its settings for phones.";
 "pair.manual.port" = "Port";
 "pair.signed_out" = "The Mac signed this phone out. Pair it again: on the Mac, click Pair a phone and check the number.";
 "pair.pin.title" = "The owner PIN";
@@ -2048,14 +2048,14 @@
 "pay.price_now" = "Price now";
 "pay.already_paid" = "Already paid";
 "pay.price_below_gone" = "This job changed since you were asked. Check the figures and save again.";
-"pay.refund_exactly" = "Exactly the difference. It stays owed back until this is recorded.";
-"pay.refund_not_now" = "Not now: keep it owed back";
+"pay.refund_exactly" = "Exactly the difference. It stays customer credit until this is recorded.";
+"pay.refund_not_now" = "Not now: keep it as customer credit";
 "pay.above_price" = "Paid above the price";
-"pay.above_price_sub" = "The price was cut after it was paid. Nothing is owed back yet.";
-"pay.owed_back" = "Owed back";
+"pay.above_price_sub" = "The price was cut after it was paid. None of it is customer credit yet.";
+"pay.owed_back" = "Customer credit";
 "pay.owed_back_sub" = "Kept for the customer, to refund or carry to another job.";
 "pay.record_refund" = "Record refund…";
-"pay.refund_refused" = "That refund can’t be recorded: it’s more than this job keeps owed back.";
+"pay.refund_refused" = "That refund can’t be recorded: it’s more than this job keeps as customer credit.";
 "pav.refund_amount" = "Amount refunded";
 "pav.refund_date" = "Refunded on";
 "pav.refund_method" = "Refunded by";
@@ -2127,14 +2127,29 @@
 
 /* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
    The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
-"above.ask" = "{amount} was paid above the bill after a price change on another device ({date}). It's kept as owed back for now.";
-"above.ask_again" = "{amount} is paid above the bill again after a price change on another device ({date}); the same change was settled once before. Refund it, or keep it as owed back.";
+"above.ask" = "{amount} was paid above the bill after a price change on another device ({date}). It's kept as customer credit for now.";
+"above.ask_again" = "{amount} is paid above the bill again after a price change on another device ({date}); the same change was settled once before. Refund it, or keep it as customer credit.";
 "above.refund" = "Refund {amount}…";
-"above.keep" = "Keep as owed back";
-"above.not_kept" = "This couldn't be kept as owed back yet, so it stays on the job. Try again, or correct the payment on the payment sheet.";
-"above.plan_held" = "This job's payment plan records {amount} more than its new bill ({date}). Keep the difference as owed back to the customer?";
-"above.plan_keep" = "Keep {amount} as owed back";
+"above.keep" = "Keep as customer credit";
+"above.not_kept" = "This couldn't be kept as customer credit yet, so it stays on the job. Try again, or correct the payment on the payment sheet.";
+"above.plan_held" = "This job's payment plan records {amount} more than its new bill ({date}). Keep the difference as customer credit?";
+"above.plan_keep" = "Keep {amount} as customer credit";
 "above.plan_not_now" = "Not now";
 "above.plan_base" = "This plan started from more than the new bill was already paid, so its instalments can't make room for the difference. The question stays on the job.";
 "above.plan_recorded" = "This job’s payment plan records more than that as paid. Correct the plan’s payments first.";
 "above.changed" = "This changed since it was shown: another device moved the price or the payment. Nothing was recorded; it's shown again as it is now.";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Choose another Mac";
+"pair.copy_failed.title" = "Couldn’t copy the book";
+"pair.copy_failed.body" = "Paired, but the shop’s book did not reach this phone. Without it, the phone shows nothing away from the Mac.";
+"pair.copy_failed.retry" = "Try again";
+"pair.copy_failed.continue" = "Continue without it";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ moves to %2$@";
+"move.undo" = "Undo";
+"move.back_ask" = "Move %1$@ back to %2$@?";
+"move.jump_ask" = "Move %1$@ to %2$@?";
+"move.confirm_back" = "Move back";
+"move.confirm" = "Move";

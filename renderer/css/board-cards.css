@@ -1,0 +1,8 @@
+/* A board card opens its job (renderer/kanban.js setupKanbanDrag; UI review Dec 13). The buttons inside
+   keep their own cursor. Dragging still works: the pointer is a hand, not a grab, because a click is what
+   most people do with a card. */
+.kanban-card.is-openable { cursor: pointer; }
+.kanban-card.is-openable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

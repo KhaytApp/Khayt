@@ -19,6 +19,17 @@ import Testing
         let cap: Double
         let result: String
         let after: After
+        /// A shop that adds tax on top, at this percent (the #3304 review cases); nil for none.
+        let taxOnTop: Double?
+        /// The shop's settings the writer used: its currency, and tax on top when the case has it.
+        var settings: [String: JSONValue] {
+            var s: [String: JSONValue] = ["currency": .string(currency)]
+            if let taxOnTop {
+                s["tax"] = .object(["name": .string("VAT"), "mode": .string("exclusive"), "registration": .string("VAT No."),
+                                    "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(taxOnTop)])])])
+            }
+            return s
+        }
     }
     struct After: Decodable { let paid: Double; let kept: Double; let refunded: Double }
 
@@ -39,7 +50,7 @@ import Testing
         #expect(f.cases.count >= 22, "the file lost cases")
         let engine = try KhaytEngine()
         for c in f.cases {
-            let settings: [String: JSONValue] = ["currency": .string(c.currency)]
+            let settings = c.settings
             let due = try await engine.cashDue(order: c.job, settings: settings, orders: [c.job])
             #expect(due.cap.map { Self.close($0, c.cap) } == true, "\(c.name): the sheet's cap \(due.cap ?? -1), want \(c.cap)")
 
@@ -70,7 +81,7 @@ import Testing
         let engine = try KhaytEngine()
         var differs = 0
         for c in f.cases where c.result == "nothing" {
-            let settings: [String: JSONValue] = ["currency": .string(c.currency)]
+            let settings = c.settings
             let r = try await engine.recordPayment(order: c.job, amount: c.typed, method: "cash", paidAt: f.today,
                                                    today: f.today, settings: settings, orders: [c.job],
                                                    refuseOverCap: true, overpaidWrites: true,

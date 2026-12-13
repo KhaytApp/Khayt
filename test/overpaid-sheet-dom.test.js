@@ -311,19 +311,24 @@ test('LOW: "Correct the total paid" on an unpaid job opens at the bill, as the o
   assert.equal(s.order.paidAmount, 1000, 'what the box shows is what is saved');
 });
 
-test('a fractional opening is read as lib reads it: 211.6 yen + 0.6 is no change (212.2 against 212), so Save stays off', () => {
+test('a fractional opening is read as lib reads it (paymentDelta, on the grid): 0.4 yen on 211.6 is no change, a yen is', async () => {
   const s = sheet({ id: 'L-6', price: 1000, currency: 'JPY', paidAmount: 211.6, paymentStatus: 'partial', status: 'pending' });
-  s.pay(0.6);
-  assert.equal(s.save().disabled, true);
+  s.pay(0.4);
+  assert.equal(s.save().disabled, true, 'under half a yen is no change');
   s.pay(1);
   assert.equal(s.save().disabled, false, 'a whole yen more is a change');
+  await s.commit();
+  assert.equal(s.order.paidAmount, 212.6, 'added to the off-unit paid exactly (#3304 review), never rounded to 213 or 212');
 });
 
-test('LOW: 0.005 riyals owed is nothing to record: Paid in full and Save stay off, so nothing says "saved"', () => {
+test('0.005 riyals still owed (the app says partial): Paid in full settles it exactly (#3304 review; it used to stay partial for good)', async () => {
   const s = sheet({ id: 'L-2', price: 100.005, currency: 'SAR', paidAmount: 100, paymentStatus: 'partial', status: 'pending' });
-  assert.equal(s.doc.getElementById('_payInFull').disabled, true);
-  s.pay(0.005);
-  assert.equal(s.save().disabled, true, 'the save would read it as no change');
+  assert.equal(s.doc.getElementById('_payInFull').disabled, false);
+  s.inFull();
+  assert.equal(s.save().disabled, false);
+  await s.commit();
+  assert.equal(s.order.paidAmount, 100.005);
+  assert.equal(s.order.paymentStatus, 'paid');
 });
 
 test('LOW: what was typed in this payment never reaches a correction-mode save', async () => {
