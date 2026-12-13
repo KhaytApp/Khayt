@@ -13,9 +13,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d pedido está atrasado</string>
+			<string>%d trabalho está atrasado</string>
 			<key>other</key>
-			<string>%d pedidos estão atrasados</string>
+			<string>%d trabalhos estão atrasados</string>
 		</dict>
 	</dict>
 	<key>pulse.low_stock</key>
@@ -109,9 +109,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d pedido está atrasado</string>
+			<string>%d trabalho está atrasado</string>
 			<key>other</key>
-			<string>%d pedidos estão atrasados</string>
+			<string>%d trabalhos estão atrasados</string>
 		</dict>
 	</dict>
 	<key>needs.low.count</key>

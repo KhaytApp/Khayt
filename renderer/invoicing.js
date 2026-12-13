@@ -1340,27 +1340,61 @@ function openCreditNoteModal(orderId) {
   const cnStep = 1 / Math.pow(10, cnDigits);
   const creditRoom = Reversal().creditRoom(order, cnDigits);
   if (creditRoom < cnStep) { toast(t('cn.nothing_left'), 'warning'); return; }
-  let creditAmt = creditRoom;
   let reason = '';
+  // AN AMOUNT IS REQUIRED (UI review Dec 13): the box opens EMPTY and says how much is left ("up to"); an
+  // empty box used to credit the whole invoice. Crediting in full is its own button, which fills the box with
+  // what is left and asks the rule for the rest by name (lib/invoice-reversal.js creditNote `full`).
+  const roomText = fmtOrderPrice(creditRoom, order);
+  let full = false;
+  const unit = Math.pow(10, cnDigits);
+  const typedAmount = (modal) => Math.round(num(modal.querySelector('#cnAmtInput').value, 0) * unit) / unit;
 
   const bodyHtml = `
     <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 14px;">
       ${escapeHtml(t('cn.ref_order'))}: <strong>${escapeHtml(jobRef(order))}</strong> · ${fmtOrderPrice(order.price, order)}
     </p>
-    <label>${escapeHtml(t('cn.credit_amount'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
-    <input type="number" id="cnAmtInput" value="${creditAmt.toFixed(cnDigits)}" min="${cnStep}" step="${cnStep}" max="${creditRoom}">
+    <label for="cnAmtInput">${escapeHtml(t('cn.credit_amount'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input type="number" id="cnAmtInput" value="" placeholder="${(0).toFixed(cnDigits)}" min="${cnStep}" step="${cnStep}" max="${creditRoom}" style="flex:1;">
+      <button type="button" class="btn small ghost" id="cnFullBtn">${escapeHtml(t('cn.credit_full'))}</button>
+    </div>
+    <p id="cnUpTo" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('cn.up_to', { amount: roomText }))}</p>
     <label style="margin-top:14px;">${escapeHtml(t('cn.reason'))}</label>
     <textarea id="cnReasonInput" rows="3" style="resize:vertical;" placeholder="${escapeHtml(t('cn.reason_ph'))}">${escapeHtml(reason)}</textarea>`;
+
+  // Save only for an amount the rule will issue as typed: at least one unit, and no more than is left.
+  const refresh = (modal) => {
+    const amt = typedAmount(modal);
+    const over = !full && amt > creditRoom;
+    const save = modal.querySelector('[data-act="save"]');
+    if (save) save.disabled = !(full || (amt >= cnStep && !over));
+    const upTo = modal.querySelector('#cnUpTo');
+    if (upTo) {
+      upTo.textContent = over ? t('cn.over_room', { amount: roomText }) : t('cn.up_to', { amount: roomText });
+      upTo.style.color = over ? 'var(--danger)' : '';
+    }
+  };
 
   openFormModal({
     title: t('cn.title'),
     saveLabel: t('cn.generate'),
     sizeLg: false,
     bodyHtml,
-    onSave() {
-      const amt = num(document.getElementById('cnAmtInput').value, creditAmt);
-      const rsn = document.getElementById('cnReasonInput').value.trim();
-      generateCreditNote(order, amt, rsn);
+    onMount(modal) {
+      const box = modal.querySelector('#cnAmtInput');
+      box.addEventListener('input', () => { full = false; refresh(modal); });   // a typed figure is not "in full"
+      modal.querySelector('#cnFullBtn').addEventListener('click', () => {
+        box.value = creditRoom.toFixed(cnDigits);
+        full = true;
+        refresh(modal);
+      });
+      refresh(modal);
+    },
+    onSave(modal) {
+      const amt = typedAmount(modal);
+      if (!full && !(amt >= cnStep && amt <= creditRoom)) return false;   // Save is off; this holds if pressed anyway
+      const rsn = modal.querySelector('#cnReasonInput').value.trim();
+      generateCreditNote(order, full ? null : amt, rsn, { full });
       return true;
     }
   });
@@ -1404,7 +1438,10 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
   };
 }
 
-async function generateCreditNote(order, creditAmount, reason) {
+async function generateCreditNote(order, creditAmount, reason, { full = false } = {}) {
+  // An amount, or in full by name (lib/invoice-reversal.js creditNote): refused here BEFORE a number is taken,
+  // so a note that will not be issued leaves no gap in the sequence.
+  if (full !== true && !(Math.round((Number(creditAmount) || 0) * 100) / 100 >= 0.01)) { toast(t('cn.no_amount'), 'warning'); return; }
   // A credit note reduces the amount DUE (a refund / cancelled charge). It is
   // recorded only in creditNotes[]; paidAmount is left untouched so the credit
   // is applied exactly once — orderOwedBase and payStatus both subtract it from
@@ -1436,13 +1473,13 @@ async function generateCreditNote(order, creditAmount, reason) {
     cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
   }
   const out = R.creditNote(order, {
-    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    amount: creditAmount, full: full === true, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits, settings,
     // The whole book (#3191 review 2): what is due after a carry-in, in the customer's currency.
     orders: typeof printLog !== 'undefined' ? printLog : [], clients: typeof clients !== 'undefined' ? clients : [],
     number: cnNumber,
   });
-  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  if (!out.ok) { toast(t(out.error === 'no_amount' ? 'cn.no_amount' : 'cn.nothing_left'), 'warning'); return; }
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   // Credited in full: its gift-card money goes back to the cards (money fuzz r6).
   if (order.creditedAt) restoreGiftCardsOnReversal(order);
@@ -1625,8 +1662,11 @@ function renderInvoice(order, money) {
   const docSettings = (money && money.settings) || settings;
   const docShopField = (money && typeof money.shopField === 'function') ? money.shopField : shopField;
   const out = D.invoiceHtml(order, Object.assign({}, money, {
-    // Ungrouped, as the Mac prints the invoice (lib/invoice-document.js is shared): screens group, papers do not.
+    // The plain figure, as the Mac hands it (lib/invoice-document.js is shared): the paper groups its own digits
+    // (groupDigits, #3301), so a screen's grouping never reaches it twice.
     settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney: (typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney),
+    // The book, so the Paid / Balance due rows count a payment carried in from a voided invoice.
+    orders: typeof printLog !== 'undefined' ? printLog : [],
     // Neither the printed date nor the contact line under the bill-to name is
     // passed in: both are the document's own rules now, so this window and the
     // Mac app print the same invoice. `formatPrintDate` below is still the way

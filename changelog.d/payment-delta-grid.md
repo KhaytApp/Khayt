@@ -1,0 +1,2 @@
+- Paid in full now settles a job whose paid amount has a fraction below the currency's unit (for example 400.4 yen, which the iPhone can record). It used to say "over by 1", and keeping that yen as owed back recorded money that was never received. A payment added to such an amount is stored exactly: 211.6 + 50 is 261.6, not 262.
+- A job left owing under a riyal's fraction (for example 349.31 with 308.645 paid) can now be paid in full; it used to stay partly paid.

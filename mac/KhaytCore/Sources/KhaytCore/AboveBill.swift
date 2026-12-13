@@ -432,7 +432,6 @@ public enum AboveBill {
     /// credited one; only on the shop's own settings. A plan's stale mark is dropped; a plan's held
     /// question is brought up to what is above the bill now; a key already kept still asks (repeated).
     /// Run it after every merge. MUTATES; returns the amount kept (0: nothing).
-    @discardableResult
     /// lib `syncedKeyOf(order, unit)`: the key a merge writes for the conflict the job is in now, its
     /// price and paid at its places.
     static func syncedKey(_ order: Record, _ c: Context) -> String {
@@ -442,6 +441,7 @@ public enum AboveBill {
         return "synced:" + at(order["price"]) + ":" + at(order["paidAmount"])
     }
 
+    @discardableResult
     public static func settle(_ order: inout Record, _ c: Context) throws -> Double {
         if F.isString(order["status"], "quote") || F.isString(order["status"], "cancelled")
             || truthy(order["voidedAt"]) || truthy(order["creditedAt"]) { return 0 }

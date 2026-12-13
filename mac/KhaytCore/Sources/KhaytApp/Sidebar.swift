@@ -433,7 +433,7 @@ private struct Provenance: View {
                 // Capped like every other line here. "VAT 15.00% included in
                 // the price" is thirty-one characters and this column is
                 // resizable, so without this its height depends on the width.
-                Label(tax, systemImage: "percent").lineLimit(1).help(tax)
+                Label(shop.taxShort ?? tax, systemImage: "percent").lineLimit(1).help(tax)
             }
             if shop.productionPaused {
                 // THE ONE NOTICE THAT IS ALSO A DEAD END. The shared rule

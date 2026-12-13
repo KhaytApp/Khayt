@@ -26,7 +26,7 @@ enum ShopPagesWords {
         // ── Closure dates (`HolidaysSection`) ──────────────────────────────
         "mac.holidays_none": ["en": "No closure dates.", "ar": "لا أيام إغلاق."],
         "mac.holidays_hint": ["en": "Days the shop is closed. Khayt skips them when it counts the printing hours left before a due date.",
-                              "ar": "الأيام التي يُغلق فيها المحل. يتخطاها خيط عند حساب ساعات الطباعة المتبقية قبل موعد التسليم."],
+                              "ar": "الأيام التي تُغلق فيها الورشة. يتخطاها خيط عند حساب ساعات الطباعة المتبقية قبل موعد التسليم."],
 
         // ── The satisfaction card (`SurveySummaryCard`) ────────────────────
         "mac.sv_avg": ["en": "Average rating", "ar": "متوسط التقييم"],
@@ -37,6 +37,6 @@ enum ShopPagesWords {
 
         // ── Customer reviews (`CustomerReviewsSection`) ────────────────────
         "mac.rv_owner_only": ["en": "Only the shop’s owner can read the reviews one by one and remove them.",
-                              "ar": "مالك المحل وحده يستطيع قراءة المراجعات واحدة واحدة وحذفها."],
+                              "ar": "مالك الورشة وحده يستطيع قراءة المراجعات واحدة واحدة وحذفها."],
     ]
 }

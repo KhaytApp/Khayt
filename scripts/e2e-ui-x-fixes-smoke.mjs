@@ -3,7 +3,7 @@
  * X13, X14 and X15, on the app's own sample book.
  *
  *  X1  a real change of view opens at the top; re-showing the same view keeps the place
- *  X5  board column footers say "0 orders", "1 order", "2 orders", with a space before the total
+ *  X5  board column footers say "0 jobs", "1 job", "2 jobs", with a space before the total (one vocabulary, #3307)
  *  X6  an Orders Log row shows its date and its completion in one format
  *  X13 list searches have their own names; Orders Log tag chips are buttons Tab reaches;
  *      Help / Notifications / Language are named in the app's language
@@ -140,9 +140,9 @@ try {
       renderKanban();
       return out;
     });
-    ok(/^0 orders \S/.test(feet.none), `an empty column says "0 orders" and a space before its total (${feet.none})`);
-    ok(/^1 order \S/.test(feet.one), `a column with one says "1 order" (${feet.one})`);
-    ok(/^2 orders \S/.test(feet.two), `a column with two says "2 orders" (${feet.two})`);
+    ok(/^0 jobs \S/.test(feet.none), `an empty column says "0 jobs" and a space before its total (${feet.none})`);
+    ok(/^1 job \S/.test(feet.one), `a column with one says "1 job" (${feet.one})`);
+    ok(/^2 jobs \S/.test(feet.two), `a column with two says "2 jobs" (${feet.two})`);
     const counts = await window.evaluate(() => [
       t('mach.active_jobs_one', { n: 1 }), t('mach.active_jobs_many', { n: 3 }),
       t('inv.low_stock_count_one', { n: 1 }), t('inv.low_stock_count_many', { n: 2 }),

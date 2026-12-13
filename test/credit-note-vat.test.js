@@ -208,7 +208,7 @@ test('#3132 re-check B: an unstamped note is booked, owed and remaindered by one
   const D = require('../lib/invoice-document.js');
   const o = { id: 'J', price: 160.2, currency: 'SAR', status: 'completed', date: '2026-11-28', creditNotes: [{ id: 'u', number: 'CN-U', amount: 0.9 }] };
   D.stampInvoiceTax(o, { bizEn: 'X', tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } });
-  R.creditNote(o, { now: 'x', id: 's', number: 'CN-S', tax: ON_TOP });
+  R.creditNote(o, { full: true, now: 'x', id: 's', number: 'CN-S', tax: ON_TOP });   // the rest, asked for by name
   const rows = J.journalRowsFor(o, { orders: [o], currency: 'SAR', net: (p) => { const t = T.computeTax(p, ON_TOP); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; } });
   for (const acct of ['Revenue', 'VAT Payable', 'Accounts Receivable']) {
     const bal = R.roundAt(rows.filter((x) => x[4] === acct).reduce((s, x) => s + (+x[5] || 0) - (+x[6] || 0), 0), 2);
