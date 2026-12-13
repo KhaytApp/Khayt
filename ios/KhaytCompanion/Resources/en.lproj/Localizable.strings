@@ -2138,3 +2138,18 @@
 "above.plan_base" = "This plan started from more than the new bill was already paid, so its instalments can't make room for the difference. The question stays on the job.";
 "above.plan_recorded" = "This job’s payment plan records more than that as paid. Correct the plan’s payments first.";
 "above.changed" = "This changed since it was shown: another device moved the price or the payment. Nothing was recorded; it's shown again as it is now.";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Choose another Mac";
+"pair.copy_failed.title" = "Couldn’t copy the book";
+"pair.copy_failed.body" = "Paired, but the shop’s book did not reach this phone. Without it, the phone shows nothing away from the Mac.";
+"pair.copy_failed.retry" = "Try again";
+"pair.copy_failed.continue" = "Continue without it";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ moves to %2$@";
+"move.undo" = "Undo";
+"move.back_ask" = "Move %1$@ back to %2$@?";
+"move.jump_ask" = "Move %1$@ to %2$@?";
+"move.confirm_back" = "Move back";
+"move.confirm" = "Move";

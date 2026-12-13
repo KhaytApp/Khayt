@@ -2138,3 +2138,18 @@
 "above.plan_base" = "Dieser Plan begann mit mehr bereits Bezahltem als die neue Rechnung, daher können seine Raten die Differenz nicht auffangen. Die Frage bleibt am Auftrag.";
 "above.plan_recorded" = "Der Zahlungsplan dieses Auftrags verbucht mehr als das als bezahlt. Zuerst die Planzahlungen korrigieren.";
 "above.changed" = "Das hat sich seit der Anzeige geändert: Ein anderes Gerät hat den Preis oder die Zahlung geändert. Es wurde nichts verbucht; es wird jetzt neu angezeigt.";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Anderen Mac wählen";
+"pair.copy_failed.title" = "Buch des Shops nicht kopiert";
+"pair.copy_failed.body" = "Gekoppelt, aber das Buch des Shops hat dieses Telefon nicht erreicht. Ohne es zeigt das Telefon fern vom Mac nichts an.";
+"pair.copy_failed.retry" = "Erneut versuchen";
+"pair.copy_failed.continue" = "Ohne fortfahren";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ wechselt zu %2$@";
+"move.undo" = "Widerrufen";
+"move.back_ask" = "%1$@ zurück zu %2$@ verschieben?";
+"move.jump_ask" = "%1$@ zu %2$@ verschieben?";
+"move.confirm_back" = "Zurückverschieben";
+"move.confirm" = "Verschieben";

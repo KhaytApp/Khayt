@@ -2138,3 +2138,18 @@
 "above.plan_base" = "Bu plan, yeni faturadan fazla ödenmiş tutarla başladı; bu yüzden taksitleri farkı karşılayamaz. Soru işte kalır.";
 "above.plan_recorded" = "Bu işin ödeme planı bundan fazlasını ödendi olarak kaydediyor. Önce planın ödemelerini düzeltin.";
 "above.changed" = "Bu, gösterildiğinden beri değişti: başka bir cihaz fiyatı veya ödemeyi değiştirdi. Hiçbir şey kaydedilmedi; şimdi güncel hâliyle gösteriliyor.";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Başka bir Mac seç";
+"pair.copy_failed.title" = "Defter kopyalanamadı";
+"pair.copy_failed.body" = "Eşlendi, ancak atölyenin defteri bu telefona ulaşmadı. Defter olmadan telefon Mac'ten uzaktayken hiçbir şey göstermez.";
+"pair.copy_failed.retry" = "Tekrar dene";
+"pair.copy_failed.continue" = "Defter olmadan devam et";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@, %2$@ aşamasına geçiyor";
+"move.undo" = "Geri al";
+"move.back_ask" = "%1$@ geri %2$@ aşamasına alınsın mı?";
+"move.jump_ask" = "%1$@, %2$@ aşamasına taşınsın mı?";
+"move.confirm_back" = "Geri al";
+"move.confirm" = "Taşı";

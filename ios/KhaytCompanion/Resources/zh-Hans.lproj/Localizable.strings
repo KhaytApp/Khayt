@@ -2138,3 +2138,18 @@
 "above.plan_base" = "此计划开始时已付金额就高于新账单，分期无法容纳这笔差额。问题会保留在订单上。";
 "above.plan_recorded" = "此工作的付款计划记录的已付金额多于这个数。请先更正计划中的付款。";
 "above.changed" = "显示后已有变化：另一台设备更改了价格或付款。未记录任何内容，现已按当前情况重新显示。";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "选择其他 Mac";
+"pair.copy_failed.title" = "无法复制账本";
+"pair.copy_failed.body" = "已配对，但店铺的账本没有传到这部手机。没有账本，离开 Mac 时手机将无法显示任何内容。";
+"pair.copy_failed.retry" = "重试";
+"pair.copy_failed.continue" = "不复制，继续";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ 将移至%2$@";
+"move.undo" = "撤销";
+"move.back_ask" = "将 %1$@ 退回%2$@？";
+"move.jump_ask" = "将 %1$@ 移至%2$@？";
+"move.confirm_back" = "退回";
+"move.confirm" = "移动";
