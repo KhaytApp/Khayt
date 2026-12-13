@@ -20,11 +20,11 @@ const FILES = ['lib/currencies.js', 'lib/tax.js', 'lib/order-money.js', 'lib/ord
 const opened = [];
 after(() => { for (const w of opened) w.close(); });
 
-function sheet(order, { gift } = {}) {
+function sheet(order, { gift, settings } = {}) {
   const dom = new JSDOM('<!doctype html><div id="modalMount"></div>', { runScripts: 'outside-only', url: 'https://khayt.local/' });
   const w = dom.window;
   opened.push(w);
-  w.settings = { currency: 'SAR' };
+  w.settings = settings || { currency: 'SAR' };
   w.printLog = [order]; w.clients = []; w.products = []; w.inventory = []; w.operators = [];
   w.localeTag = () => 'en-US';
   w.t = (k, v) => (v ? `${k} ${JSON.stringify(v)}` : k);
@@ -252,4 +252,132 @@ test('correction mode keeps the gift card rule of the total box', () => {
   s.doc.getElementById('_payApplyGift').click();
   assert.equal(+s.totalBox().value, 800);
   assert.equal(s.save().disabled, false);
+});
+
+// ── #3289 review (Fable) ──────────────────────────────────────────────────────────────────────────────
+const YEN_TAX_ON_TOP = { currency: 'JPY', tax: { name: 'Tax', mode: 'exclusive', rates: [{ id: 't', label: 'Tax', percent: 10 }] } };
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); };
+const keptOf = (o) => ((o.overpaid && o.overpaid.receipts) || []).reduce((a, r) => a + r.amount, 0);
+
+test('HIGH: a half-yen bill is paid in full, never asked about: 1005 + 10% owes 1105.5', async () => {
+  const s = sheet({ id: 'H-1', price: 1005, currency: 'JPY', paidAmount: 0, paymentStatus: 'unpaid', status: 'pending' }, { settings: YEN_TAX_ON_TOP });
+  s.inFull();
+  assert.equal(s.thisBox().value, '1105.5');
+  assert.equal(s.over().hidden, true, 'no keep-¥1 question');
+  assert.equal(s.save().disabled, false);
+  await s.commit();
+  assert.equal(s.order.paymentStatus, 'paid');
+  assert.equal(keptOf(s.order), 0, 'nothing kept as owed back');
+});
+
+test('HIGH: the same with 500 already paid: 1015 + 10% owes 616.5, and Paid in full saves it', async () => {
+  const s = sheet({ id: 'H-2', price: 1015, currency: 'JPY', paidAmount: 500, paymentStatus: 'partial', status: 'pending' }, { settings: YEN_TAX_ON_TOP });
+  s.inFull();
+  assert.equal(s.thisBox().value, '616.5');
+  assert.equal(s.over().hidden, true);
+  assert.equal(s.save().disabled, false);
+  await s.commit();
+  assert.equal(s.order.paymentStatus, 'paid');
+});
+
+// What the SHEET sends: paid + typed, exactly, with the opening unrounded. (lib/order-payment.js then writes
+// toUnit(paidBefore + toPaid), at the currency's display digits: that rounding is lib's own, outside this change.)
+async function sent(order, typed) {
+  const s = sheet(order);
+  const rules = s.w.PaymentRules();
+  const recordPayment = rules.recordPayment;
+  let got = null;
+  rules.recordPayment = (o, p, c) => { got = { amount: p.amount, opening: p.opening }; return recordPayment(o, p, c); };
+  try { s.pay(typed); await s.commit(); } finally { rules.recordPayment = recordPayment; }
+  return got;
+}
+
+test('MED: a paid figure with a fraction is sent as it is: 211.6 yen + 50 sends 261.6 on an opening of 211.6', async () => {
+  const got = await sent({ id: 'M-1', price: 1000, currency: 'JPY', paidAmount: 211.6, paymentStatus: 'partial', status: 'pending' }, 50);
+  assert.deepEqual(got, { amount: 261.6, opening: 211.6 }, 'never 262 on 212');
+});
+
+test('MED: 133.335 riyals + 50 sends 183.335 on an opening of 133.335', async () => {
+  const got = await sent({ id: 'M-2', price: 1000, currency: 'SAR', paidAmount: 133.335, paymentStatus: 'partial', status: 'pending' }, 50);
+  assert.deepEqual(got, { amount: 183.335, opening: 133.335 }, 'never 183.34 on 133.34');
+});
+
+test('LOW: "Correct the total paid" on an unpaid job opens at the bill, as the old box did, and saves it', async () => {
+  const s = sheet({ id: 'L-1', price: 1000, currency: 'SAR', paidAmount: 0, paymentStatus: 'unpaid', status: 'pending' });
+  s.correct();
+  assert.equal(+s.totalBox().value, 1000);
+  assert.equal(s.save().disabled, false);
+  await s.commit();
+  assert.equal(s.order.paidAmount, 1000, 'what the box shows is what is saved');
+});
+
+test('a fractional opening is read as lib reads it: 211.6 yen + 0.6 is no change (212.2 against 212), so Save stays off', () => {
+  const s = sheet({ id: 'L-6', price: 1000, currency: 'JPY', paidAmount: 211.6, paymentStatus: 'partial', status: 'pending' });
+  s.pay(0.6);
+  assert.equal(s.save().disabled, true);
+  s.pay(1);
+  assert.equal(s.save().disabled, false, 'a whole yen more is a change');
+});
+
+test('LOW: 0.005 riyals owed is nothing to record: Paid in full and Save stay off, so nothing says "saved"', () => {
+  const s = sheet({ id: 'L-2', price: 100.005, currency: 'SAR', paidAmount: 100, paymentStatus: 'partial', status: 'pending' });
+  assert.equal(s.doc.getElementById('_payInFull').disabled, true);
+  s.pay(0.005);
+  assert.equal(s.save().disabled, true, 'the save would read it as no change');
+});
+
+test('LOW: what was typed in this payment never reaches a correction-mode save', async () => {
+  const s = sheet({ id: 'L-3', price: 1150, currency: 'SAR', paidAmount: 300, paymentStatus: 'partial', status: 'pending', paidAt: '2026-12-01' });
+  s.pay(100);
+  s.correct();
+  await s.commit();
+  assert.equal(s.order.paidAmount, 300, 'an untouched total saves no new money');
+});
+
+test('LOW: a new figure asks again: Keep is not carried to the next save', async () => {
+  const s = sheet({ id: 'L-4', price: 1150, currency: 'SAR', paidAmount: 300, paymentStatus: 'partial', status: 'pending' });
+  const rules = s.w.PaymentRules();   // the cached rules object the sheet saves through
+  const recordPayment = rules.recordPayment;
+  const seen = [];
+  // The first save (Keep) is refused, so the sheet stays open with the Keep still set.
+  rules.recordPayment = (o, p, c) => { seen.push(c.keepExcessAsOwedBack); return seen.length === 1 ? { refused: 'below_kept', kept: 0 } : recordPayment(o, p, c); };
+  try {
+    s.pay(900);
+    s.doc.getElementById('_payKeepExcess').click();
+    await settle();
+    s.pay(850);
+    await s.commit();
+  } finally { rules.recordPayment = recordPayment; }
+  assert.deepEqual(seen, [true, false], 'the second figure is saved without the first one\'s Keep');
+});
+
+test('LOW: a price-cut pick saves with the box empty: Keep keeps the difference as owed back', async () => {
+  const s = sheet({ id: 'L-5', price: 1000, currency: 'SAR', paidAmount: 1150, paymentStatus: 'paid', status: 'pending', paidAt: '2026-12-01' });
+  assert.equal(s.thisBox().value, '');
+  const keep = s.doc.getElementById('_payKeepOwed');
+  assert.ok(keep, 'the price-cut question is asked on opening');
+  keep.click();
+  await settle();
+  assert.equal(keptOf(s.order), 150, 'the 150 is kept as owed back');
+});
+
+test('a credit note lowers what is owed: Paid in full fills the bill less the note', async () => {
+  const s = sheet({ id: 'C-1', price: 1000, currency: 'SAR', paidAmount: 300, paymentStatus: 'partial', status: 'pending',
+    creditNotes: [{ id: 'CN-1', number: 'CN-1', amount: 200, date: '2026-12-01', reason: 'x' }] });
+  s.inFull();
+  assert.equal(s.thisBox().value, '500.00');
+  await s.commit();
+  assert.equal(s.order.paidAmount, 800);
+  assert.equal(s.order.paymentStatus, 'paid');
+});
+
+test('BNPL money above the bill counts as paid so far; nothing is owed, and more is above the bill', () => {
+  const s = sheet({ id: 'B-1', price: 1000, currency: 'SAR', paidAmount: 1000, paymentStatus: 'paid', status: 'pending',
+    overpaid: { receipts: [{ key: 'bnpl:tabby:1', amount: 50, at: '2026-12-01', method: 'tabby' }] } });
+  assert.match(s.soFar(), /"amount":"1050\.00 SAR"/);
+  assert.equal(s.doc.getElementById('_payInFull').disabled, true);
+  assert.equal(s.save().disabled, true);
+  s.pay(10);
+  assert.match(s.afterLine(), /pay\.above_bill_by \{"amount":"10\.00 SAR"\}/);
+  assert.equal(s.save().disabled, true, 'over: asked as before');
 });
