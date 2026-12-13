@@ -1381,17 +1381,79 @@ struct BookWriter {
                 if answer == "refund" { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
                 return
             }
+            // A stale question (#3285): Keep is refused 'changed' and nothing
+            // is written. Settled now for this one job, as the next pull would,
+            // so the page shows the question as it is (a repeated one at what
+            // is above the bill now), never "not kept" until a pull.
+            if code == "changed" {
+                await resettle(orderId: orderId, engine: engine, now: now)
+                throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+            }
             throw Refusal.paymentRefused(code, L10n.tr(Self.aboveRefusalKey(code, answer: answer)))
+        }
+        guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
+        if answer == "refund", done.refunded == nil || (done.refunded ?? 0) <= 0 {
+            // Nothing owed back to refund any more (#3285): lib cleared the
+            // question and asked again at what is above the bill now. That is
+            // written (the question only; no money moved), settled for this
+            // job, and said as changed: nothing was refunded.
+            if done.refunded != nil, Self.onlyTheQuestion(before, after) {
+                Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book)
+                await resettle(orderId: orderId, engine: engine, now: now)
+            }
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
         // What the rule acted on is what was shown, to the thousandth.
         if let moved = done.refunded ?? done.kept, abs(moved - shown.amount) >= 0.0005 {
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
-        if answer == "refund", done.refunded == nil || (done.refunded ?? 0) <= 0 {
-            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
-        }
-        guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
         try Self.writeChanges(from: before, to: after, orderId: orderId, book: book)
+    }
+
+    /// The rule changed nothing but the job's question (`aboveBillAsk`).
+    nonisolated static func onlyTheQuestion(_ before: [String: JSONValue], _ after: [String: JSONValue]) -> Bool {
+        let keys = Set(before.keys).union(after.keys).subtracting(["aboveBillAsk", "rev", "updatedAt"])
+        return keys.allSatisfy { before[$0] == after[$0] }
+    }
+
+    /// Written only over the record the rule read (rev and updatedAt aside):
+    /// a pull or another write in between wins, and this is left for the
+    /// next settle. False when nothing was written.
+    @discardableResult
+    nonisolated static func writeIfUnchanged(from before: [String: JSONValue], to after: [String: JSONValue],
+                                             orderId: String, book: CompanionBook) -> Bool {
+        let content = { (r: [String: JSONValue]) in r.filter { $0.key != "rev" && $0.key != "updatedAt" } }
+        var wrote = false
+        try? book.updateRecord(collection: "printLog", id: orderId) { record in
+            guard content(record) == content(before) else { return }
+            for (key, value) in after where before[key] != value { record[key] = value }
+            for key in before.keys where after[key] == nil { record[key] = nil }
+            wrote = true
+        }
+        return wrote
+    }
+
+    /// lib `settleAboveBill` for ONE job, through the engine, written if it
+    /// changed the job: what a merge or pull would settle, done now, so a
+    /// refused answer shows the question as it is (#3285 follow-up). Best
+    /// effort: the next pull settles it anyway.
+    func resettle(orderId: String, engine: KhaytEngine, now: Date) async {
+        guard let store = try? book.read(), case .array(let rows)? = store["printLog"],
+              case .object(let before)? = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }) else { return }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        guard let settled = try? await engine.settleAboveBill(orders: rows, ids: [orderId], settings: settings,
+                                                              clients: clients, today: Self.localDay(now)),
+              case .object(let after)? = settled.changed.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }) else { return }
+        Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book)
     }
 
     /// The desktop's toast for a refused answer (renderer/job-page.js).
