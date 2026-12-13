@@ -356,6 +356,8 @@ struct WhatsAppReportsSection: View {
     let shop: Shop
     @State private var secret = ""
     @State private var busy = false
+    /// Asked before the hook goes (UI review DX1); the value is only a marker.
+    @State private var removingHook: String?
 
     var body: some View {
         Section(shop.words.callIt("mac.wa_hook_title")) {
@@ -390,10 +392,17 @@ struct WhatsAppReportsSection: View {
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button(shop.words.callIt("mac.wa_hook_remove"), role: .destructive) {
-                            busy = true
-                            Task { await shop.setWhatsAppHook(appSecret: nil); busy = false }
+                            removingHook = "whatsapp"
                         }
                         .disabled(busy)
+                    }
+                    .askFirst($removingHook,
+                              title: { _ in shop.words.callIt("mac.wa_hook_remove_q") },
+                              message: { _ in shop.words.callIt("mac.wa_hook_remove_msg") },
+                              confirm: shop.words.callIt("mac.wa_hook_remove"),
+                              cancel: shop.words.callIt("common.cancel")) { _ in
+                        busy = true
+                        Task { await shop.setWhatsAppHook(appSecret: nil); busy = false }
                     }
                 }
                 if let problem = shop.whatsAppHookProblem {

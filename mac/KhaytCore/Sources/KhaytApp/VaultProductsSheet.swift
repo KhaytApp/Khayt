@@ -770,6 +770,8 @@ struct VaultSalesHooksBlock: View {
     @State private var shownURL: String?
     @State private var working = false
     @State private var problem: String?
+    /// The provider whose webhook the shop asked to remove, held until it answers (UI review DX1).
+    @State private var removing: String?
 
     private var words: Words { shop.words }
 
@@ -783,9 +785,18 @@ struct VaultSalesHooksBlock: View {
                     Text(shop.providerName(h.provider))
                     if let u = h.url { copyable(u) } else { Text(words.callIt("mac.vp_hook_set")).font(.caption).foregroundStyle(.secondary) }
                     Spacer()
-                    Button(words.callIt("mac.wa_hook_remove"), role: .destructive) { Task { await remove(h.provider) } }
+                    Button(words.callIt("mac.wa_hook_remove"), role: .destructive) { removing = h.provider }
                         .controlSize(.small).disabled(working || !shop.canWrite)
                 }
+            }
+            // UI review DX1: every other destructive button here asks first; this one cut a
+            // provider's sales off in one click.
+            .askFirst($removing,
+                      title: { words.callIt("mac.vp_hook_remove_q", ["provider": .string(shop.providerName($0))]) },
+                      message: { words.callIt("mac.vp_hook_remove_msg", ["provider": .string(shop.providerName($0))]) },
+                      confirm: words.callIt("mac.wa_hook_remove"),
+                      cancel: words.callIt("common.cancel")) { p in
+                Task { await remove(p) }
             }
             HStack {
                 Picker("", selection: $provider) {
