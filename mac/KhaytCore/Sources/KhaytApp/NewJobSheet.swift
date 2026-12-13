@@ -58,9 +58,6 @@ struct NewJobSheet: View {
                 sectionTitle("mac.job")
                 who
             }
-            if let agreementNote {
-                Text(agreementNote).font(.caption).foregroundStyle(.secondary)
-            }
             // ── MAY THIS BE SOLD? — asked before the quote or job exists ──
             //
             // The job's inspector and the product sheet already said so; a
@@ -154,9 +151,9 @@ struct NewJobSheet: View {
     /// cannot ask it a question in the middle of a body.
     @State private var platforms: [KhaytEngine.Platform] = []
     @State private var platformId = ""
-    /// "Price agreement applied" — said once, under the customer, when
-    /// choosing them changed a figure in the cart.
-    @State private var agreementNote: String?
+    /// What the total carries in tax (`Shop.taxSplit`, lib/tax.js), worked out with the total; nil for
+    /// a shop that is not registered.
+    @State private var quotedTax: TaxSplit?
     @FocusState private var focused: Bool
 
     /// One part, as this screen collects it.
@@ -531,12 +528,16 @@ struct NewJobSheet: View {
                     Text("×\(part.qty)").foregroundStyle(.secondary).monospacedDigit()
                     Spacer()
                     if let agreed = part.agreedPrice {
-                        // The agreed figure IS the price of this line; the
-                        // cost it replaced is said small beside it.
-                        Text(Money.figure(agreed * Double(part.qty)))
+                        // The agreed figure IS the price of this line, and says so; the calculated
+                        // figure it replaced is named beside it, and tinted when the agreement sells
+                        // the part below it (UI review Dec 13, J1: "45.00 · 127.18" said neither).
+                        let line = Self.agreedLine(agreed: agreed, calculated: part.cost, qty: part.qty)
+                        Text(Money.figure(line.agreed))
                             .monospacedDigit()
-                        Text(shop.words.callIt("ce.pl_autofill") + " · " + Money.figure(part.cost * Double(part.qty)))
-                            .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                        Text(shop.words.callIt("mac.agreed_price") + " · "
+                             + shop.words.callIt("pe.price_is_base") + " " + Money.figure(line.calculated))
+                            .font(.caption).monospacedDigit()
+                            .foregroundStyle(line.below ? Khayt.attention : Khayt.faint)
                     } else {
                         Text(Money.figure(part.cost * Double(part.qty)))
                             .monospacedDigit().foregroundStyle(.secondary)
@@ -1094,12 +1095,16 @@ struct NewJobSheet: View {
     private var total: some View {
         HStack(spacing: 8) {
             Text(shop.words.callIt("common.total")).foregroundStyle(.secondary)
-            Text(quoted.map { Money.figure($0.total) } ?? "—")
+            // In its currency, always (UI review Dec 13, J2): a customer kept in another currency is
+            // quoted in theirs, and the mark says which, so the figure is never read as the shop's money.
+            let currency = quotedCurrency ?? shop.currency
+            Text(quoted.map { Money.text($0.total, currency, digits: CurrencyDigits.minor(currency)) } ?? "—")
                 .font(.title2.weight(.semibold)).monospacedDigit()
-            // A customer kept in another currency is quoted in theirs: said,
-            // so the figure is never read as the shop's money.
-            if quoted != nil, let quotedCurrency, quotedCurrency != shop.currency {
-                Text(verbatim: quotedCurrency).font(.callout).foregroundStyle(.secondary)
+            // What the total carries in tax, as the job page says it: inside the price, or on top.
+            if let line = Self.taxLine(split: quotedTax, mode: shop.taxProfile?.mode,
+                                       name: shop.taxProfile.map { Shop.taxLabel($0.name, words: shop.words) },
+                                       currency: currency, words: shop.words) {
+                Text(line).font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
             if let quoted, quoted.differsFromComputed, let computed = quoted.computedTotal {
                 // A rounded or typed total never passes for a calculated one.
@@ -1241,7 +1246,6 @@ struct NewJobSheet: View {
         // customer is picked; here the customer is usually picked first.
         if let agreed = await shop.agreedPrices(for: [next.name], clientId: clientId).first ?? nil {
             next.agreedPrice = agreed
-            agreementNote = shop.words.callIt("ce.pl_autofill")
         }
         parts.append(next)
     }
@@ -1254,19 +1258,15 @@ struct NewJobSheet: View {
     /// margin (`lib/price-agreements.js`). A part with no agreement for this
     /// customer loses one a previous customer left on it.
     private func customerChosen(_ chosen: String?) async {
-        agreementNote = nil
         guard let chosen, let client = shop.clients.first(where: { $0.id == chosen }) else {
             for i in parts.indices { parts[i].agreedPrice = nil }
             return
         }
         if client.defaultDiscount > 0 { discountPct = client.defaultDiscount }
         let prices = await shop.agreedPrices(for: parts.map(\.name), clientId: chosen)
-        var applied = 0
         for (i, price) in prices.enumerated() where i < parts.count {
             parts[i].agreedPrice = price
-            if price != nil { applied += 1 }
         }
-        if applied > 0 { agreementNote = shop.words.callIt("ce.pl_autofill") }
     }
 
     /// Ask what this shop has made on jobs in this material.
@@ -1338,10 +1338,27 @@ struct NewJobSheet: View {
     private func reprice() async {
         let input = jobInput(asQuote: preferQuote)
         takeable = await shop.canTakeNewJob(input)
-        guard !parts.isEmpty else { quoted = nil; quotedCurrency = nil; return }
+        guard !parts.isEmpty else { quoted = nil; quotedCurrency = nil; quotedTax = nil; return }
         let preview = await shop.previewNewJob(input)
         quoted = preview?.quote
         quotedCurrency = preview?.currency
+        if let total = preview?.quote.total { quotedTax = await shop.taxSplit(total) } else { quotedTax = nil }
+    }
+
+    /// A part row's figures at its quantity: the agreed price, the calculated one it replaced, and
+    /// whether the agreement sells it below that (more than half a cent).
+    static func agreedLine(agreed: Double, calculated: Double, qty: Int) -> (agreed: Double, calculated: Double, below: Bool) {
+        let a = agreed * Double(qty), c = calculated * Double(qty)
+        return (a, c, a < c - 0.005)
+    }
+
+    /// The total's tax line: "Includes VAT 5.87 SAR" when the tax is inside the price, "+ VAT 6.75 SAR"
+    /// when it goes on top; nil for a shop with no registered tax, or no tax in this total.
+    static func taxLine(split: TaxSplit?, mode: TaxProfile.Mode?, name: String?, currency: String, words: Words) -> String? {
+        guard let split, let mode, let name, split.taxTotal >= 0.005 else { return nil }
+        let amount = Money.text(split.taxTotal, currency, digits: CurrencyDigits.minor(currency))
+        let key = mode == .inclusive ? "mac.total_includes_tax" : "mac.total_plus_tax"
+        return words.callIt(key, ["name": .string(name), "amount": .string(amount)])
     }
 
     /// The shop's minimum order amount when `total` is under it, else nil.

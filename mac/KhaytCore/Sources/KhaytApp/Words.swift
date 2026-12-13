@@ -1465,6 +1465,9 @@ final class Words {
                               "ar": "لا يوجد طلب مطابق في الدفتر. اختر مراحل أكثر، أو وسّع المدة."],
         // Columns
         "mac.job":           ["en": "Job",           "ar": "الطلب"],
+        "mac.agreed_price": ["en": "Agreed price", "ar": "السعر المتفق عليه"],
+        "mac.total_includes_tax": ["en": "Includes {name} {amount}", "ar": "يشمل {name} {amount}"],
+        "mac.total_plus_tax": ["en": "+ {name} {amount}", "ar": "+ {name} {amount}"],
         "mac.stage":         ["en": "Stage",         "ar": "المرحلة"],
         "mac.settled":       ["en": "settled",       "ar": "مسدّد"],
         "mac.jobs_count":    ["en": "Jobs",          "ar": "الطلبات"],
