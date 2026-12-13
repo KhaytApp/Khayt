@@ -13,9 +13,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d order is late</string>
+			<string>%d job is late</string>
 			<key>other</key>
-			<string>%d orders are late</string>
+			<string>%d jobs are late</string>
 		</dict>
 	</dict>
 	<key>pulse.low_stock</key>
