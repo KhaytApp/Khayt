@@ -49,6 +49,10 @@ struct PaymentSheet: View {
     @State private var openedAt: Double?
     /// The job's money changed on another device while the sheet was open: the box was re-opened.
     @State private var changedElsewhere = false
+    /// PAID ABOVE THE BILL after a price cut (item 80 B, the desktop's card): the difference the engine read
+    /// when the sheet opened (`due.aboveBill`), what the card shows and what Keep answers. Opening writes
+    /// nothing; only Keep writes, with this figure, and a moved one is refused and read again.
+    @State private var shownCut: Double?
     @FocusState private var focused: Bool
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
@@ -148,12 +152,25 @@ struct PaymentSheet: View {
     }
     /// Save waits: over, below the kept money, or a take-back from paid not yet confirmed.
     private var blocked: Bool {
+        if cutAsked { return true }
         if noPayment { return true }
         switch preflight {
         case .over, .belowKept, .planRecorded: return true
         case .lowersPaid: return !lowerConfirmed
         case .none: return false
         }
+    }
+
+    /// The price-cut card shows: a difference was read and nothing new is being paid or taken back
+    /// (an empty this-payment box, or the correction box at what is held or above).
+    private var cutAsked: Bool {
+        guard shownCut != nil, job.map({ !$0.voided && !$0.credited }) == true else { return false }
+        return correcting ? total >= opening - 0.5 / pow(10.0, Double(digits)) : !Self.counts(entry, digits: digits)
+    }
+    /// The difference worth asking about: above half a unit at the currency's digits.
+    static func cutToAsk(_ aboveBill: Double?, digits: Int) -> Double? {
+        guard let aboveBill, aboveBill.isFinite, aboveBill >= 0.5 / pow(10.0, Double(digits)) else { return nil }
+        return aboveBill
     }
 
     /// The desktop's `showOver` test: above the cap by more than half a fil.
@@ -314,7 +331,22 @@ struct PaymentSheet: View {
             // OVER WHAT IS OWED NOW (#3055, Figma p38 B): the box keeps what
             // was typed, the sheet names the figure owed and how to handle the
             // rest, and Save is off until it is within.
-            if case .over(let rest) = preflight, let cap {
+            if cutAsked, let excess = shownCut {
+                // THE PRICE IS NOW BELOW WHAT WAS PAID (item 80 B; the desktop's card): asked, nothing
+                // changes until the shop picks. Keep here; Refund comes with the Mac's refund writer.
+                let said = Self.exactly(excess, currency)
+                preflightBox {
+                    Text(shop.words.callIt("pay.price_below_paid_head", ["excess": .string(said)]))
+                        .font(.callout.weight(.medium))
+                    Text(shop.words.callIt("pay.price_below_paid_sub", ["excess": .string(said)]))
+                        .font(.caption)
+                    Button(shop.words.callIt("pay.price_below_keep", ["excess": .string(said)])) {
+                        keepCut(excess)
+                    }
+                    .disabled(saving)
+                    .padding(.top, 4)
+                }
+            } else if case .over(let rest) = preflight, let cap {
                 preflightBox {
                     Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Self.exactly(cap, currency))]))
                         .font(.callout.weight(.medium))
@@ -390,7 +422,11 @@ struct PaymentSheet: View {
         }
         .padding(18)
         .frame(width: Self.width)
-        .task(id: subject.id) { due = await shop.cashDue(subject.id); asked = true }
+        .task(id: subject.id) {
+            due = await shop.cashDue(subject.id)
+            shownCut = Self.cutToAsk(due?.aboveBill, digits: digits)
+            asked = true
+        }
         // A new figure is asked about again (the desktop resets its confirm on every input).
         .onChange(of: total) { lowerConfirmed = false }
         // Another device changed what this job holds (paid, or kept money) while the sheet was open: the box
@@ -496,6 +532,30 @@ struct PaymentSheet: View {
 
     /// `keep`: "Record {cap} and keep {rest} as owed back" (B3). Otherwise Save, which waits while the
     /// preflight says over, below the kept money, or a take-back not yet confirmed (Return included).
+    /// Keep the difference the card SHOWED as owed back (the only write the card makes). The payment is
+    /// answered at what is paid, the figure the difference was read from; if the difference moved since,
+    /// the rule refuses (`price_below_changed`), nothing is written, and the card reads it again.
+    private func keepCut(_ excess: Double) {
+        guard let job, !saving else { return }
+        let id = subject.id
+        let paid = job.paidAmount
+        let key = sheetKey + ":" + Self.jsNumber(paid)
+        let when = paidAt
+        let how = method
+        let open = opening
+        saving = true
+        shop.moveProblem = nil
+        Task {
+            let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when, opening: open, key: key,
+                                                 answer: .init(choice: .keep, excess: excess))
+            saving = false
+            if wrote { shop.clearQuestion(); return }
+            // Refused (the figures moved, or the book is held): read the difference again.
+            due = await shop.cashDue(id)
+            shownCut = Self.cutToAsk(due?.aboveBill, digits: digits)
+        }
+    }
+
     private func commit(keep: Bool) {
         let id = subject.id
         if keep { guard over else { return } } else { guard !blocked else { return } }

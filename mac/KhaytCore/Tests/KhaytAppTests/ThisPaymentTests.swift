@@ -166,6 +166,42 @@ struct ThisPaymentTests {
         }
     }
 
+    /// A price cut below what was paid (1,150 paid, cut to 1,000): nothing is owed, so this payment has
+    /// nothing to take, and Save on the empty box is off. The sheet ASKS instead (item 80 B, the desktop's
+    /// card): the difference read when it opened, kept as owed back only when Keep is pressed.
+    @Test("a price cut below what was paid: the sheet opens with no write, and Keep keeps exactly what it showed")
+    func priceCutBelowPaid() async throws {
+        try await withPerfBook(Self.book(price: 1000, paid: 1150)) { shop, _ in
+            let store = try #require(shop.source.build?.storeURL)
+            let before = try Data(contentsOf: store)
+            // What the sheet reads as it opens: the engine's figures, and nothing else.
+            let due = try #require(await shop.cashDue("J"))
+            #expect(try Data(contentsOf: store) == before, "opening the sheet writes nothing")
+            #expect(PaymentSheet.owedNow(cap: due.cap, paid: 1150, digits: 2) == 0, "nothing owed")
+            let shown = try #require(PaymentSheet.cutToAsk(due.aboveBill, digits: 2))
+            #expect(shown == 150, "the difference the card shows")
+            // Keep with a figure that is not the one shown: refused, nothing written.
+            #expect(!(await shop.recordPayment("J", amount: 1150, method: "cash", paidAt: Date(), opening: 1150,
+                                               key: "manual:pc-" + run + ":1150",
+                                               answer: .init(choice: .keep, excess: 140))))
+            #expect(try Data(contentsOf: store) == before, "a moved figure writes nothing")
+            // Keep with the figure shown: paid at the bill, exactly 150 kept as owed back.
+            #expect(await shop.recordPayment("J", amount: 1150, method: "cash", paidAt: Date(), opening: 1150,
+                                             key: "manual:pc-" + run + ":1150",
+                                             answer: .init(choice: .keep, excess: shown)))
+            #expect(job(shop)?.paidAmount == 1000)
+            #expect(job(shop)?.overpaidIn == 150, "exactly the difference shown")
+            let after = try #require(await shop.cashDue("J"))
+            #expect(PaymentSheet.cutToAsk(after.aboveBill, digits: 2) == nil, "asked once")
+        }
+        #expect(PaymentSheet.cutToAsk(0.004, digits: 2) == nil, "under half a unit is nothing to ask")
+        #expect(PaymentSheet.cutToAsk(nil, digits: 2) == nil)
+        let sheet = MenuCoverageTests.source("PaymentSheet.swift")
+        #expect(sheet.contains("answer: .init(choice: .keep, excess: excess))"), "Keep answers with the figure shown")
+        #expect(sheet.contains("shownCut = Self.cutToAsk(due?.aboveBill, digits: digits)"))
+        #expect(sheet.contains("if cutAsked { return true }"), "Save is off while the card asks")
+    }
+
     @Test("the sheet saves the total of this payment, opens empty, and keeps the correction box")
     func sheetWiring() {
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")

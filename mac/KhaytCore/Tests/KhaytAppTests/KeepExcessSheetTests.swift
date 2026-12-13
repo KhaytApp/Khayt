@@ -129,8 +129,8 @@ struct KeepExcessSheetTests {
         // Record payment hands the sheet's opening, key and keep to the shared write (paymentInWrite,
         // plans S1), which passes them to the rule.
         #expect(money.contains("overpaidWrites: opening != nil, keepExcess: keepExcess,"))
-        #expect(money.contains("paymentKey: key, opening: opening)"))
+        #expect(money.contains("paymentKey: key, opening: opening, answer: answer)"))
         #expect(money.contains("overpaidWrites: overpaidWrites, keepExcessAsOwedBack: keepExcess,"))
-        #expect(money.contains("paymentKey: paymentKey, opening: opening)"))
+        #expect(money.contains("paymentKey: paymentKey, answer: answer, opening: opening)"))
     }
 }
