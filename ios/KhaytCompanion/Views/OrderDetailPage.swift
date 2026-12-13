@@ -464,6 +464,41 @@ struct OrderDetailPage: View {
         }
     }
 
+    /// Item 6 (Figma 448:3 · M1): Refund… / Keep for a cut made on this phone.
+    /// The book is read again and the question asked on that copy; the answer
+    /// is the only write (`answerPriceCut`). Refund: then Record refund with
+    /// what is now kept as customer credit; leaving it keeps the credit.
+    private func answerCut(_ choice: KhaytEngine.PriceCutAnswer.Choice) {
+        guard !answeringAbove else { return }
+        answeringAbove = true
+        Task {
+            defer { answeringAbove = false }
+            do {
+                guard let fresh = await api.paymentState(orderId: order.id),
+                      let outcome = try await api.answerPriceCut(orderId: order.id, fresh: fresh, choice: choice,
+                                                                 sheetKey: "manual:" + UUID().uuidString)
+                else {
+                    // Answered or undone elsewhere: nothing written, said.
+                    errorMessage = L10n.tr("pay.price_below_gone")
+                    CompanionHaptics.warning()
+                    await loadPayment()
+                    return
+                }
+                errorMessage = nil
+                CompanionHaptics.success()
+                await loadPayment()
+                await onChanged()
+                if choice == .refund, case .kept(_, let refund?) = outcome, refund > 0, owedBack > 0 {
+                    recordingRefund = true
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+                CompanionHaptics.warning()
+                await loadPayment()
+            }
+        }
+    }
+
     struct AboveRefund: Identifiable { let key: String; let amount: Double; var id: String { key } }
 
     @ViewBuilder
@@ -475,6 +510,7 @@ struct OrderDetailPage: View {
                          owedBack: owedBack,
                          onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
                          onAnswer: api.mayWriteBook && api.canWrite ? { answerAbove($0) } : nil,
+                         onCut: api.mayWriteBook && api.canWrite ? { answerCut($0) } : nil,
                          questionFolded: payment?.question.map { aboveLater.contains($0.key) } ?? false,
                          answering: answeringAbove,
                          plan: plan,
@@ -810,7 +846,7 @@ struct OrderDetailPage: View {
             await loadPayment()
             try? await Task.sleep(for: .milliseconds(1200))
             switch ask {
-            case "question", "refund": recordingPayment = true
+            case "question", "refund", "cancel": recordingPayment = true
             case "kept":
                 if let p = self.payment {
                     _ = try? await api.recordPayment(orderId: order.id, totalPaid: p.paid, method: "cash", sheetKey: "manual:debug",
@@ -1412,6 +1448,9 @@ struct JobMoneyCard: View {
     /// plan's, item 105; Figma 422:3), answered "keep", "refund" or, on a
     /// plan's, "later". Nil on a phone that may not write: the line alone.
     var onAnswer: ((String) -> Void)? = nil
+    /// A cut made on this phone, not answered (UI review item 6, Figma 448:3):
+    /// Refund… and Keep on the card itself, as for a synced cut. Owner's phone.
+    var onCut: ((KhaytEngine.PriceCutAnswer.Choice) -> Void)? = nil
     /// A plan's question folded by Not now, until the job is opened again.
     var questionFolded = false
     /// An answer is being written: the buttons wait (a second tap is not a second answer).
@@ -1467,6 +1506,9 @@ struct JobMoneyCard: View {
                 if payment.aboveBill > 0 {
                     line(L10n.tr("pay.above_price"), sub: L10n.tr("pay.above_price_sub")) {
                         Text(payment.shown(payment.aboveBill, currency)).foregroundStyle(KhaytDesign.attention)
+                    }
+                    if let onCut, payment.question == nil {
+                        cutAnswers(payment.shown(payment.aboveBill, currency), onCut)
                     }
                 }
                 if owedBack > 0 {
@@ -1603,6 +1645,20 @@ struct JobMoneyCard: View {
                     aboveLink(L10n.tr("above.keep")) { onAnswer("keep") }.disabled(answering)
                 }
             }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+
+    /// M1 of Figma 448:3: the synced question's two buttons, for a cut made here.
+    private func cutAnswers(_ amount: String, _ onCut: @escaping (KhaytEngine.PriceCutAnswer.Choice) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            V2PrimaryButton(title: L10n.tr("above.refund").replacingOccurrences(of: "{amount}", with: amount),
+                            busy: answering, disabled: answering) { onCut(.refund) }
+                .accessibilityIdentifier("money.cut.refund")
+            aboveLink(L10n.tr("above.keep")) { onCut(.keep) }
+                .disabled(answering)
+                .accessibilityIdentifier("money.cut.keep")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

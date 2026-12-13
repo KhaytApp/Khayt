@@ -1465,6 +1465,26 @@ struct BookWriter {
         return nil
     }
 
+    /// The money card's Refund… / Keep for a cut made on this phone (UI review
+    /// item 6, Figma 448:3): the question asked again on `fresh` (the book as
+    /// read NOW, never the page's copy), then answered through the same guarded
+    /// write as the sheet's answer (`recordThisPayment` this payment 0, held to
+    /// `fresh`). Nil, nothing written, when there is no question any more (the
+    /// cut was answered or undone elsewhere). A refusal (`changed`, a payment
+    /// that would reach the customer) throws, with the rule's words.
+    func answerPriceCut(orderId: String, fresh: PaymentState, choice: KhaytEngine.PriceCutAnswer.Choice,
+                        method: String, engine: KhaytEngine, now: Date = Date(),
+                        sheetKey: String) async throws -> PaymentOutcome? {
+        guard fresh.aboveBill > 0,
+              case .asked(let q) = try await recordThisPayment(orderId: orderId, thisPayment: 0, shown: fresh,
+                                                              method: method, engine: engine, now: now,
+                                                              sheetKey: sheetKey, answer: nil, askOnly: true)
+        else { return nil }
+        return try await recordThisPayment(orderId: orderId, thisPayment: 0, shown: fresh, method: method,
+                                           engine: engine, now: now, sheetKey: sheetKey,
+                                           answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: q.excess))
+    }
+
     /// The figure in the sheet's key, as the desktop writes `${sheetKey}:${amount}`:
     /// no trailing ".0" on a whole figure.
     nonisolated static func keyFigure(_ n: Double) -> String {

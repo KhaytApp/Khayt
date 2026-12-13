@@ -1,0 +1,1 @@
+- iPhone: a price cut below what was paid, made on this phone, is answered on the job's money card with Refund… and Keep, as a cut from another device already was. Record payment now says why it cannot ask about a cut, and after Cancel offers the question again.
