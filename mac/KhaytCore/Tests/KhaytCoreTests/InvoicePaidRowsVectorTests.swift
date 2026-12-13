@@ -66,6 +66,45 @@ struct InvoicePaidRowsVectorTests {
         #expect(checked >= 5, "the vectors with rows were read: \(checked)")
     }
 
+    /// Every vector whose answer is null (a quote, cancelled, voided, credited in full, a non-business job,
+    /// a split parent, Paid above what was received) prints NO rows through the Mac's crossing: it keeps
+    /// "Total due", with no Paid and no Balance due. The non-business and split-parent guards are reached in
+    /// lib only through `KhaytOrderMoney.owesAtAll`, so this is what proves the engine's script sees it
+    /// (Dev Hub, #3301): were it missing, those jobs would print Paid / Balance due rows on the Mac alone.
+    @Test("every null paid-rows vector: Total due, and no Paid or Balance due row, through the Mac's crossing")
+    func nullVectorsPrintNoRows() async throws {
+        let engine = try KhaytEngine()
+        guard case .array(let vectors)? = try Self.file()["vectors"] else { Issue.record("no vectors"); return }
+        var checked = 0
+        var names: [String] = []
+        for case .object(let v) in vectors {
+            guard case .null? = v["expect"] else { continue }
+            let name: String = { if case .string(let s)? = v["name"] { return s }; return "?" }()
+            guard let order = v["order"], case .object(let settings)? = v["settings"] else { continue }
+            var book: [JSONValue] = [order]
+            if case .array(let more)? = v["book"] { book += more }
+            let html = try await engine.invoiceHtml(
+                order: order, settings: settings, clients: [],
+                currencies: ["SAR": .object(["code": .string("SAR"), "symbol": .string("SAR"), "decimals": .number(2)])],
+                language: "en",
+                money: ["total": .string("0"), "subtotal": .string("0"), "subtotalShown": .string("0"),
+                        "vatAmount": .string("0"), "vatRate": .number(15), "shipping": .number(0)],
+                sellerFields: [:], orders: book).html
+            #expect(!html.contains(">Paid<"), "\(name): no Paid row")
+            #expect(!html.contains(">Balance due<"), "\(name): no Balance due row")
+            // A voided or fully credited invoice is stamped and may say no total at all; every other null
+            // case still ends on Total due.
+            if !name.hasPrefix("voided") && !name.hasPrefix("credited in full") {
+                #expect(html.contains(">Total due<"), "\(name): keeps Total due")
+            }
+            names.append(name)
+            checked += 1
+        }
+        #expect(checked >= 8, "the null vectors were read: \(checked)")
+        #expect(names.contains { $0.hasPrefix("a non-business job, paid in full") }, "the owesAtAll case is among them")
+        #expect(names.contains { $0.hasPrefix("a split parent") }, "the split-parent case is among them")
+    }
+
     /// The carry vector twice: with the book the 300 carried in from the voided invoice is Paid; with no
     /// book it cannot be seen, so all 1,150 is due. Kills "the crossing drops `orders`" (Electron lane).
     @Test("money carried in from a voided invoice is Paid only when the crossing hands the document the book")
