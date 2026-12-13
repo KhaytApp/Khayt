@@ -1006,6 +1006,12 @@ final class KhaytAPIClient: ObservableObject {
         return try await get("/api/waiting-list", requiresPin: true, as: [WaitingListItem].self)
     }
 
+    /// The computer serves no book (`/api/store` answers 404): the Electron
+    /// desktop. Not a failed copy; the words are the old ones.
+    struct BookNotServed: LocalizedError {
+        var errorDescription: String? { L10n.format("api.request_failed", 404) }
+    }
+
     /// Fetch the working set of the shop's book and keep it, so this phone can
     /// work without asking again.
     ///
@@ -1070,6 +1076,9 @@ final class KhaytAPIClient: ObservableObject {
             if settings.pairedByCode { Task { await self.refreshDeviceRole() } }
             throw KhaytAPIError.notConfigured
         }
+        // No book served here (404: the Electron desktop has no /api/store).
+        // Said as before, but typed, so pairing can tell it from a failure.
+        if http.statusCode == 404 { throw BookNotServed() }
         guard (200...299).contains(http.statusCode) else {
             throw try decodeAPIError(data, status: http.statusCode)
         }

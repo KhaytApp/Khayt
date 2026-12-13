@@ -2138,3 +2138,18 @@
 "above.plan_base" = "بدأت هذه الخطة بمبلغ مدفوع أكبر من الفاتورة الجديدة، فلا تستطيع أقساطها استيعاب الفرق. يبقى السؤال على الطلب.";
 "above.plan_recorded" = "خطة الدفع لهذا الطلب تسجّل مدفوعًا أكثر من ذلك. صحّح دفعات الخطة أولًا.";
 "above.changed" = "تغيّر هذا منذ عرضه: غيّر جهاز آخر السعر أو الدفعة. لم يُسجَّل شيء، ويظهر الآن كما هو.";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "اختر ماك آخر";
+"pair.copy_failed.title" = "تعذر نسخ دفتر الورشة";
+"pair.copy_failed.body" = "تم الاقتران، لكن دفتر الورشة لم يصل إلى هذا الهاتف. من دونه لا يعرض الهاتف شيئًا بعيدًا عن الماك.";
+"pair.copy_failed.retry" = "حاول مرة أخرى";
+"pair.copy_failed.continue" = "المتابعة من دونه";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "سينتقل %1$@ إلى %2$@";
+"move.undo" = "تراجع";
+"move.back_ask" = "إرجاع %1$@ إلى %2$@؟";
+"move.jump_ask" = "نقل %1$@ إلى %2$@؟";
+"move.confirm_back" = "إرجاع";
+"move.confirm" = "نقل";

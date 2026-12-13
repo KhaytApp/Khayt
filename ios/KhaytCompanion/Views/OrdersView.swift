@@ -59,6 +59,8 @@ struct OrdersView: View {
     @State private var loaded = false
     @State private var errorMessage: String?
     @State private var updatingId: String?
+    /// A swiped move waits under its Undo toast (UI review J4/H10).
+    @StateObject private var moves = DeferredMove()
     @State private var moveNotes: [String] = []
     @State private var openOrder: QueueOrder?
     @State private var showIntake = false
@@ -214,6 +216,7 @@ struct OrdersView: View {
             NewOrderSheet(machines: machines) { Task { await load() } }
         }
         .moveNotes($moveNotes)
+        .defersMoves(moves)
         .refreshable { await load() }
         .task(id: "\(segment.rawValue)|\(simpleBoard)") { await load() }
         // The mode is the Mac's: when it changes, Active's chips change with
@@ -410,11 +413,12 @@ struct OrdersView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 44).padding(.horizontal, 16)
         } else if simpleBoard && segment == .active {
+            SwipeHint().padding(.bottom, 8)
             LazyVStack(spacing: 8) {
                 ForEach(boardRows) { row in
                     let order = row.order
                     JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), layout: .full,
-                            filing: row.filing, isUpdating: updatingId == order.id) {
+                            filing: row.filing, isUpdating: updatingId == order.id || moves.pending?.orderId == order.id) {
                         Task { await advance(order) }
                     } onOpen: {
                         openOrder = order
@@ -426,10 +430,11 @@ struct OrdersView: View {
             }
             .padding(.horizontal, 16)
         } else {
+            if segment == .active { SwipeHint().padding(.bottom, 8) }
             LazyVStack(spacing: 8) {
                 ForEach(rows) { order in
                     JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), layout: .full,
-                            isUpdating: updatingId == order.id) {
+                            isUpdating: updatingId == order.id || moves.pending?.orderId == order.id) {
                         Task { await advance(order) }
                     } onOpen: {
                         openOrder = order
@@ -578,8 +583,16 @@ struct OrdersView: View {
         loaded = true
     }
 
+    /// A swipe: the move waits 5 s under Undo, then is written (`DeferredMove`).
     private func advance(_ order: QueueOrder) async {
         guard let next = OrderStatus(rawValue: order.status)?.nextInQueue else { return }
+        SwipeHint.swiped()
+        await moves.start(.init(orderId: order.id, reference: order.reference, to: next.rawValue)) {
+            await move(order, to: next)
+        }
+    }
+
+    private func move(_ order: QueueOrder, to next: OrderStatus) async {
         updatingId = order.id
         defer { updatingId = nil }
         do {

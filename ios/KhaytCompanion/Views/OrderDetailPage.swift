@@ -42,6 +42,10 @@ struct OrderDetailPage: View {
     /// printing and the queue no longer holds it to say what it is now.
     @State private var stoppedPrinting = false
     @State private var isUpdating = false
+    /// A stage dot one step forward waits under Undo; backwards or a jump is
+    /// asked first (UI review J4).
+    @StateObject private var moves = DeferredMove()
+    @State private var askingMove: String?
     @State private var errorMessage: String?
     @State private var payment: BookWriter.PaymentState?
     @State private var margin: BookWriter.JobMargin?
@@ -192,9 +196,9 @@ struct OrderDetailPage: View {
                                    live: order.status == "printing" ? printers.reading(for: order.machineId) : nil,
                                    liveIsEstimate: !printers.isLive,
                                    trackCurrent: rule.flatMap(JobSteps.trackCurrent),
-                                   isUpdating: isUpdating, machines: machines,
+                                   isUpdating: isUpdating || moves.pending != nil, machines: machines,
                                    printingOnOffered: !stoppedPrinting,
-                                   onSetStatus: { st in Task { await setStatus(st) } },
+                                   onSetStatus: { st in Task { await tapStage(st) } },
                                    onAssignMachine: { id in Task { await assignMachine(id) } })
                     // A viewer's cloud sign-in moves nothing (`ReadOnlyGate`).
                     .disabled(!api.canWrite)
@@ -336,6 +340,16 @@ struct OrderDetailPage: View {
             }
         }
         .moveNotes($moveNotes)
+        .defersMoves(moves)
+        .confirmationDialog(askingMove.map { L10n.format(Self.isBack(from: order.status, to: $0) ? "move.back_ask" : "move.jump_ask",
+                                                         order.reference, DeferredMove.stageName($0)) } ?? "",
+                            isPresented: Binding(get: { askingMove != nil }, set: { if !$0 { askingMove = nil } }),
+                            titleVisibility: .visible, presenting: askingMove) { to in
+            Button(L10n.tr(Self.isBack(from: order.status, to: to) ? "move.confirm_back" : "move.confirm")) {
+                Task { await setStatus(to) }
+            }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        }
         .navigationBarTitleDisplayMode(.inline)
         .task {
             machines = (try? await api.fetchMachines()) ?? []
@@ -354,6 +368,18 @@ struct OrderDetailPage: View {
             if whatsApp != nil, UserDefaults.standard.bool(forKey: "KhaytWASheet") { writingWhatsApp = true }
             // `-KhaytInvoice YES` with `-KhaytOpen order:<id>`: the invoice, for screenshots.
             if UserDefaults.standard.bool(forKey: "KhaytInvoice") { showingInvoice = true }
+            // `-KhaytMoveShot undo|back` with `-KhaytOpen order:<id>`: Figma 436:3 · D (and the
+            // toast), for screenshots. Held 60 s; nothing is written while it waits.
+            switch UserDefaults.standard.string(forKey: "KhaytMoveShot") {
+            case "undo"?:
+                if let next = OrderStatus(rawValue: order.status)?.nextInQueue {
+                    moves.delay = .seconds(60)
+                    await moves.start(.init(orderId: order.id, reference: order.reference, to: next.rawValue)) {}
+                }
+            case "back"?:
+                if let i = DeferredMove.track.firstIndex(of: order.status), i > 0 { askingMove = DeferredMove.track[i - 1] }
+            default: break
+            }
             // `-KhaytMilestones list|add|detail` with the sample shop and
             // `-KhaytOpen order:<id>`: frame 397:2's screens, for screenshots.
             if settings.isSampleShop, UserDefaults.standard.string(forKey: "KhaytMilestones") != nil, !Self.milestonesShown {
@@ -827,6 +853,24 @@ struct OrderDetailPage: View {
             errorMessage = error.localizedDescription
             CompanionHaptics.warning()
         }
+    }
+
+    /// A stage dot: one step forward waits under Undo, anything else is asked.
+    private func tapStage(_ to: String) async {
+        guard to != order.status, !isUpdating else { return }
+        switch DeferredMove.gate(from: order.status, to: to) {
+        case .undo:
+            await moves.start(.init(orderId: order.id, reference: order.reference, to: to)) { await setStatus(to) }
+        case .ask:
+            await moves.send()
+            askingMove = to
+        }
+    }
+
+    /// Whether `to` is behind `from` on the stage track.
+    nonisolated static func isBack(from: String, to: String) -> Bool {
+        guard let a = DeferredMove.track.firstIndex(of: from), let b = DeferredMove.track.firstIndex(of: to) else { return false }
+        return b < a
     }
 
     private func advance() async {

@@ -2138,3 +2138,18 @@
 "above.plan_base" = "このプランは新しい請求額より多い支払い済み額から始まっているため、分割払いで差額を吸収できません。質問はジョブに残ります。";
 "above.plan_recorded" = "この案件の支払い計画では、それ以上が支払済として記録されています。先に計画の支払いを訂正してください。";
 "above.changed" = "表示後に変更されました。別の端末で価格または支払いが変わりました。何も記録していません。現在の内容を表示し直しています。";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "別のMacを選ぶ";
+"pair.copy_failed.title" = "帳簿をコピーできませんでした";
+"pair.copy_failed.body" = "ペアリングはできましたが、お店の帳簿がこのiPhoneに届きませんでした。帳簿がないと、Macから離れた場所では何も表示されません。";
+"pair.copy_failed.retry" = "もう一度試す";
+"pair.copy_failed.continue" = "帳簿なしで続ける";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@を%2$@に移動します";
+"move.undo" = "取り消す";
+"move.back_ask" = "%1$@を%2$@に戻しますか？";
+"move.jump_ask" = "%1$@を%2$@に移動しますか？";
+"move.confirm_back" = "戻す";
+"move.confirm" = "移動";
