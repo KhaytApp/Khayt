@@ -1,0 +1,1 @@
+- iPhone (Arabic): the shop is «الورشة» everywhere; the Face ID prompt and the usage-count note no longer call it «متجر» / «مطبعة». A test keeps متجر for the online store only.
