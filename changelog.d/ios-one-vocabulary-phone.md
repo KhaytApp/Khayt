@@ -1,0 +1,1 @@
+- iPhone: screens use the Mac's words in all nine languages: Today, Jobs, Customers, Library, and Total / Paid / Owed on the job's money card. Text a customer reads keeps "order".

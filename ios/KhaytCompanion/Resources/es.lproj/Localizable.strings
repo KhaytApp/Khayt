@@ -1,6 +1,6 @@
 /* Tabs */
-"tab.home" = "Inicio";
-"tab.orders" = "Pedidos";
+"tab.home" = "Hoy";
+"tab.orders" = "Trabajos";
 "tab.inventory" = "Inventario";
 "tab.machines" = "Impresoras";
 "tab.clients" = "Clientes";
@@ -61,7 +61,7 @@
 "settings.notifications" = "Notificaciones";
 "settings.notify.queue" = "Cambios en la cola";
 "settings.notify.connection" = "Conexión perdida";
-"settings.notify.overdue" = "Pedidos atrasados";
+"settings.notify.overdue" = "Trabajos atrasados";
 "settings.notify.low_stock" = "Poco filamento";
 
 /* Status */
@@ -83,8 +83,8 @@
 "notify.queue.body" = "%d trabajos en cola (%d imprimiendo)";
 "notify.offline.title" = "Khayt desconectado";
 "notify.offline.body" = "No se puede conectar con tu ordenador en esta Wi‑Fi";
-"notify.overdue.title" = "Pedidos atrasados";
-"notify.overdue.body" = "%d pedido(s) fuera de plazo";
+"notify.overdue.title" = "Trabajos atrasados";
+"notify.overdue.body" = "%d trabajo(s) fuera de plazo";
 "notify.low_stock.title" = "Poco filamento";
 "notify.low_stock.body" = "%d bobina(s) con menos de 200 g";
 
@@ -195,15 +195,15 @@
 /* Redesign: order and spool rows (design/iOS UI/khayt-i18n.jsx) */
 "orders.late" = "ATRASADO";
 "orders.queue_clear" = "La cola está vacía";
-"orders.pick" = "Elige un pedido";
+"orders.pick" = "Elige un trabajo";
 "orders.pick.sub" = "Su ficha se abre aquí, junto a la lista.";
 "clients.pick" = "Elige un cliente";
 "clients.pick.sub" = "Su ficha se abre aquí, junto a la lista.";
 "inventory.pick" = "Elige una bobina";
 "inventory.pick.sub" = "Su ficha se abre aquí, junto a la estantería.";
-"orders.queue_clear.sub" = "Todo al día: no hay pedidos activos";
-"orders.no_completed" = "No hay pedidos completados";
-"orders.no_completed.sub" = "Los pedidos completados aparecerán aquí";
+"orders.queue_clear.sub" = "Todo al día: no hay trabajos activos";
+"orders.no_completed" = "No hay trabajos completados";
+"orders.no_completed.sub" = "Los trabajos completados aparecerán aquí";
 "inventory.none" = "Aún no hay bobinas";
 "inventory.none.sub" = "Añade tu primera bobina para empezar";
 "inventory.no_results" = "Sin resultados";
@@ -236,16 +236,16 @@
 "field.brand" = "Marca";
 
 /* New order */
-"order.new.title" = "Nuevo pedido";
+"order.new.title" = "Nuevo trabajo";
 "order.new.title_quote" = "Nuevo presupuesto";
 "order.new.type" = "Tipo";
-"order.new.order" = "Pedido";
+"order.new.order" = "Trabajo";
 "order.new.quote" = "Presupuesto";
 "order.new.details" = "Detalles";
 "order.new.project" = "Proyecto";
 "order.new.client" = "Cliente";
 "order.new.client.saved" = "Cliente guardado";
-"order.new.client.pick" = "Vincula este pedido con el cliente guardado.";
+"order.new.client.pick" = "Vincula este trabajo con el cliente guardado.";
 "order.new.material" = "Material";
 "order.new.price" = "Precio";
 "order.new.price_in" = "Precio (%@)";
@@ -258,8 +258,8 @@
 "order.new.add" = "Añadir a la cola";
 
 /* Order detail */
-"order.detail.title" = "Pedido";
-"order.detail.id" = "ID del pedido";
+"order.detail.title" = "Trabajo";
+"order.detail.id" = "ID del trabajo";
 "order.detail.assigned" = "Asignado a";
 
 /* Spool detail */
@@ -274,9 +274,9 @@
 "spool.detail.remove_q" = "¿Eliminar la bobina?";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "Cola de producción";
+"queue.title" = "Trabajos";
 "queue.empty" = "Cola vacía";
-"queue.empty.sub" = "No hay pedidos activos.";
+"queue.empty.sub" = "No hay trabajos activos.";
 "intake.title" = "Solicitudes";
 "intake.empty" = "Bandeja vacía";
 "intake.empty.sub" = "Aquí aparecen las nuevas solicitudes de trabajo de tu formulario, WhatsApp y más.";
@@ -385,7 +385,7 @@
 "error.amount_required" = "El importe es obligatorio.";
 "error.partial_add" = "Se añadieron %1$d de %2$d bobinas y luego: %3$@";
 "error.unexpected_spool" = "Respuesta inesperada al añadir la bobina";
-"error.invalid_order_id" = "ID de pedido no válido.";
+"error.invalid_order_id" = "ID de trabajo no válido.";
 "settings.notifications.allow" = "Permitir notificaciones";
 "unit.g" = "g";
 "unit.h" = "h";
@@ -424,7 +424,7 @@
 
 /* Order detail sheet (khayt-orders.jsx) */
 "order.detail.move_to" = "Mover a %@";
-"order.detail.complete" = "Pedido completado";
+"order.detail.complete" = "Trabajo completado";
 "order.detail.due_date" = "Fecha de vencimiento";
 "order.detail.printer" = "Impresora";
 "order.detail.printing_on" = "Imprimiendo en";
@@ -461,7 +461,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Historial";
-"orders.window.count" = "%1$@ / %2$@ pedidos";
+"orders.window.count" = "%1$@ / %2$@ trabajos";
 "orders.window.body" = "Todos los pendientes y los %@ terminados más recientes. El historial anterior se queda en el Mac.";
 "order.field.filament" = "Filamento";
 "order.field.quantity" = "Cantidad";
@@ -493,9 +493,9 @@
 "pair.pull.title" = "Copiando el libro del taller";
 "pair.pull.body" = "Un conjunto de trabajo, no todo: el historial se queda en el Mac.";
 "pair.pull.settings" = "Ajustes";
-"pair.pull.open_orders" = "Pedidos abiertos";
+"pair.pull.open_orders" = "Trabajos abiertos";
 "pair.pull.newest_finished" = "Últimos terminados";
-"pair.pull.foot" = "No se enviaron los gastos, archivos de impresión, productos, registro de auditoría ni el resto del libro. El iPhone sabe que no los tiene.";
+"pair.pull.foot" = "No se enviaron los gastos, la biblioteca, los productos, el registro de auditoría ni el resto del libro. El iPhone sabe que no los tiene.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "g restantes";
@@ -531,9 +531,9 @@
 
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ abiertos";
-"clients.orders" = "pedidos";
+"clients.orders" = "trabajos";
 "clients.window.count" = "%@ clientes";
-"clients.window.body" = "Todos los clientes se transfieren. Sus totales de pedidos no: requieren un historial que el iPhone no guarda.";
+"clients.window.body" = "Todos los clientes se transfieren. Sus totales de trabajos no: requieren un historial que el iPhone no guarda.";
 "clients.call" = "Llamar";
 "clients.whatsapp" = "WhatsApp";
 "clients.email" = "Correo";
@@ -547,7 +547,7 @@
 "settings.from_book" = "Trabajando desde el libro";
 "settings.not_sent" = "No enviado: %@.";
 "book.collection.expenses" = "gastos";
-"book.collection.printFiles" = "archivos de impresión";
+"book.collection.printFiles" = "biblioteca";
 "book.collection.products" = "productos";
 "book.collection.auditLog" = "el registro de auditoría";
 "book.collection.giftCards" = "tarjetas regalo";
@@ -627,7 +627,7 @@
 
 /* Sample shop */
 "pair.sample" = "Explorar con un taller de ejemplo";
-"pair.sample.footer" = "Un taller inventado solo en este iPhone: pedidos, bobinas, impresoras. Nada sale del iPhone; empareja tu Mac cuando quieras.";
+"pair.sample.footer" = "Un taller inventado solo en este iPhone: trabajos, bobinas, impresoras. Nada sale del iPhone; empareja tu Mac cuando quieras.";
 "sample.banner" = "Taller de ejemplo";
 "sample.banner.line" = "Nada de esto es real y nada sale de este iPhone.";
 "sample.pair" = "Emparejar con mi Mac";
@@ -650,11 +650,11 @@
 "pay.status.partial" = "Pago parcial";
 "pay.status.unpaid" = "Sin pagar";
 "pay.owed" = "%@ pendientes";
-"pay.billed" = "Facturado";
+"pay.billed" = "Total";
 "pay.total_hint" = "Todo lo pagado en este trabajo hasta ahora, no solo el dinero de hoy.";
 "pay.received_now" = "Recibido ahora";
 "pay.received_hint" = "El dinero que cobras ahora. Se suma a lo ya pagado en este trabajo.";
-"pay.over_balance" = "Es más de lo que se debe. El saldo es %@.";
+"pay.over_balance" = "Es más de lo pendiente. Pendiente: %@.";
 "pay.positive_only" = "Introduce el dinero recibido. Un reembolso lo registra el propietario.";
 "pay.not_payable" = "Este trabajo está cancelado o abonado, así que no admite pagos.";
 "route.pending_differs" = "Puede que tu último intento ya esté guardado en el Mac. Envía lo mismo otra vez o comprueba primero.";
@@ -757,15 +757,15 @@
 /* Order photos on the customer's tracking page (khayt-cloud #111) */
 "photos.title" = "Fotos en la página del cliente";
 "photos.none" = "Aún no hay fotos. Añade la pieza terminada y el cliente la verá en su página de seguimiento.";
-"photos.note" = "Cualquiera con el enlace del pedido puede ver estas fotos. Los datos de ubicación se eliminan antes de guardarlas.";
-"photos.needs_cloud" = "Inicia sesión en Khayt Cloud en Ajustes para añadir fotos a la página de seguimiento de este pedido.";
-"photos.one" = "Foto del pedido";
+"photos.note" = "Cualquiera con el enlace del trabajo puede ver estas fotos. Los datos de ubicación se eliminan antes de guardarlas.";
+"photos.needs_cloud" = "Inicia sesión en Khayt Cloud en Ajustes para añadir fotos a la página de seguimiento de este trabajo.";
+"photos.one" = "Foto del trabajo";
 "photos.remove" = "Eliminar foto";
 "photos.remove.title" = "¿Eliminar esta foto?";
 "photos.remove.message" = "Desaparece de la página de seguimiento del cliente.";
-"photos.err.full" = "Este pedido ya tiene %lld fotos. Elimina una para añadir otra.";
+"photos.err.full" = "Este trabajo ya tiene %lld fotos. Elimina una para añadir otra.";
 "photos.err.too_large" = "Esa foto es demasiado grande para enviarla, incluso reducida.";
-"photos.err.not_published" = "Este pedido aún no tiene página de seguimiento. Publícalo primero desde el Mac.";
+"photos.err.not_published" = "Este trabajo aún no tiene página de seguimiento. Publícalo primero desde el Mac.";
 "photos.err.viewer" = "Tu inicio de sesión de Khayt Cloud puede ver este taller pero no cambiarlo.";
 "photos.err.not_an_image" = "Ese archivo no es una foto que Khayt pueda usar. Elige un JPEG o PNG.";
 "photos.err.http" = "Khayt Cloud no aceptó la foto (error %lld). Inténtalo de nuevo.";
@@ -1061,7 +1061,7 @@
 "customer.messages" = "Mensajes";
 "customer.messages.none" = "Aún no hay mensajes registrados.";
 "customer.needs_book" = "La página de este cliente requiere el libro del taller en este iPhone.";
-"customer.new_order" = "Nuevo pedido para este cliente";
+"customer.new_order" = "Nuevo trabajo para este cliente";
 /* Rush, machine job */
 "orders.rush" = "Urgente";
 "machines.job" = "Trabajo: %@";
@@ -1393,7 +1393,7 @@
 "job.section.parts" = "Piezas";
 "job.section.money" = "Dinero";
 "job.section.activity" = "Actividad";
-"job.money.price" = "Precio";
+"job.money.price" = "Total";
 "job.money.paid" = "Pagado";
 "job.money.owing" = "Pendiente";
 "job.money.owing_overdue" = "Pendiente · vencido";
@@ -1476,7 +1476,7 @@
 "job.next.fail_check" = "No pasó el CC";
 "job.blocked.production_paused" = "La producción está pausada — reanude antes de iniciar nuevas impresiones.";
 "job.blocked.wip" = "Límite de WIP (%1$@) alcanzado en «%2$@» — movimiento bloqueado";
-"job.blocked.assembly_not_assembled" = "Todas las piezas pasaron el CC — marca el ensamblaje como ensamblado para completar el pedido.";
+"job.blocked.assembly_not_assembled" = "Todas las piezas pasaron el CC — marca el ensamblaje como ensamblado para completar el trabajo.";
 "job.blocked.assembly_parts" = "A la espera de pieza(s): %@";
 "job.blocked.other" = "No se puede desde aquí";
 "job.pill.paid" = "Pagado";
@@ -1797,9 +1797,9 @@
 "outside.not_served" = "Su Mac u ordenador aún no puede leer el historial de una impresora para el iPhone. Actualice Khayt allí o use «Impreso fuera de Khayt» en el Mac.";
 "outside.unreachable" = "No se pudo conectar con el Mac. No se cambió nada; hace falta la Wi-Fi del taller.";
 "outside.why.no_machine" = "Esa impresora ya no está en el taller.";
-"outside.why.no_job" = "Ese pedido ya no está en el libro del taller.";
+"outside.why.no_job" = "Ese trabajo ya no está en el libro del taller.";
 "outside.why.no_history" = "Esta impresora no guarda un historial que Khayt pueda leer. Las impresoras Klipper (Moonraker) sí.";
-"outside.why.not_for_job" = "No se puede asignar una impresión a un presupuesto ni a un pedido cancelado, enviado o entregado.";
+"outside.why.not_for_job" = "No se puede asignar una impresión a un presupuesto ni a un trabajo cancelado, enviado o entregado.";
 "outside.why.not_in_history" = "Esa impresión ya no está en el historial reciente de la impresora.";
 "outside.why.other" = "El Mac no pudo hacerlo ahora. No se cambió nada.";
 /* A stage move the Mac did not answer, after re-reading the job */
@@ -1838,12 +1838,12 @@
 "reversal.void.menu" = "Anular factura…";
 "reversal.void.menu.sub" = "Retira la factura de %@ para siempre";
 "reversal.void.title" = "Anular factura";
-"reversal.void.confirm" = "¿Anular la factura del pedido %@? Esta acción no se puede deshacer.";
+"reversal.void.confirm" = "¿Anular la factura del trabajo %@? Esta acción no se puede deshacer.";
 "reversal.void.reason" = "Motivo (opcional)";
 "reversal.void.reason.placeholder" = "p.ej. cliente canceló, factura duplicada…";
-"reversal.void.waste" = "Material de pedido anulado";
+"reversal.void.waste" = "Material de trabajo anulado";
 "reversal.void.waste.amount" = "%1$@ g de %2$@ van al registro de desperdicio";
-"reversal.void.waste_note" = "Material de pedido anulado";
+"reversal.void.waste_note" = "Material de trabajo anulado";
 "reversal.void.note" = "La factura queda en el libro, marcada como anulada, y sale de los ingresos del taller.";
 "reversal.void.button" = "Anular factura";
 "reversal.void.already" = "Esta factura ya está anulada.";
