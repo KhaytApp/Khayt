@@ -3007,6 +3007,7 @@
   "cn.up_to": "Hasta {amount}",
   "cn.over_room": "Es más de lo que queda por abonar ({amount}).",
   "cn.no_amount": "Escribe un importe a abonar, o elige Abonar el total.",
+  "cn.room_changed": "Este trabajo cambió desde que lo abriste: ahora aún se pueden abonar {amount}. No se emitió nada. Revisa el importe e inténtalo de nuevo.",
   "wo.title": "Orden de trabajo",
   "oe.courier": "Mensajería",
   "oe.tracking_number": "Número de seguimiento",

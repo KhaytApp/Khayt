@@ -3008,6 +3008,7 @@
   "cn.up_to": "Até {amount}",
   "cn.over_room": "É mais do que resta a creditar ({amount}).",
   "cn.no_amount": "Digite um valor a creditar, ou escolha Creditar o total.",
+  "cn.room_changed": "Este trabalho mudou desde que você o abriu: agora ainda podem ser creditados {amount}. Nada foi emitido. Confira o valor e tente de novo.",
   "wo.title": "Ordem de serviço",
   "oe.courier": "Transportadora",
   "oe.tracking_number": "Código de rastreamento",

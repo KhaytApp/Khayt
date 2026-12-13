@@ -302,10 +302,19 @@ test('MED: 133.335 riyals + 50 sends 183.335 on an opening of 133.335', async ()
   assert.deepEqual(got, { amount: 183.335, opening: 133.335 }, 'never 183.34 on 133.34');
 });
 
-test('LOW: "Correct the total paid" on an unpaid job opens at the bill, as the old box did, and saves it', async () => {
+test('"Correct the total paid" on an unpaid job opens at 0, what was paid, and an untouched save records nothing', async () => {
+  // It used to open at the bill and save it as paid (#3292 follow-up): a correction starts from the money taken.
   const s = sheet({ id: 'L-1', price: 1000, currency: 'SAR', paidAmount: 0, paymentStatus: 'unpaid', status: 'pending' });
   s.correct();
-  assert.equal(+s.totalBox().value, 1000);
+  assert.equal(+s.totalBox().value, 0);
+  await s.commit();
+  assert.equal(+s.order.paidAmount || 0, 0, 'nothing was paid, and nothing is saved as paid');
+});
+
+test('"Correct the total paid" opens at the total paid, then a typed figure is what is saved', async () => {
+  const s = sheet({ id: 'L-1b', price: 1000, currency: 'SAR', paidAmount: 0, paymentStatus: 'unpaid', status: 'pending' });
+  s.correct();
+  s.total(1000);
   assert.equal(s.save().disabled, false);
   await s.commit();
   assert.equal(s.order.paidAmount, 1000, 'what the box shows is what is saved');

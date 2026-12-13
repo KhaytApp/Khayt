@@ -3007,6 +3007,7 @@
   "cn.up_to": "Jusqu’à {amount}",
   "cn.over_room": "C’est plus que le reste à créditer ({amount}).",
   "cn.no_amount": "Saisissez un montant à créditer, ou choisissez Avoir total.",
+  "cn.room_changed": "Ce travail a changé depuis que vous l’avez ouvert : {amount} peuvent encore être crédités. Rien n’a été émis. Vérifiez le montant et réessayez.",
   "wo.title": "Bon de travail",
   "oe.courier": "Transporteur",
   "oe.tracking_number": "Numéro de suivi",

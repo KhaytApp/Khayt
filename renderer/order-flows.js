@@ -1405,8 +1405,10 @@ function openPaymentModal(orderId) {
     // A first payment's box starts at what is owed now; kept money is added to whatever the box starts at.
     draft.paidAmount = Math.round(((+order.paidAmount > 0 ? +order.paidAmount : draft.paidAmount) + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
   }
-  // Where "Correct the total paid" opens: the old box's own start, the bill on a first payment (#3289 review LOW).
-  const totalStart = draft.paidAmount;
+  // Where "Correct the total paid" opens: what the customer HAS paid (paid + kept still held), at the display
+  // digits; 0 on an unpaid job. A correction starts from the money taken, never from the bill, so an untouched
+  // save changes nothing (#3292 follow-up; it used to open at the bill on a first payment and save it as paid).
+  const totalStart = Math.round(((+order.paidAmount || 0) + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
   // lib's own reading of a save (lib/order-payment.js paymentDelta, the delta rule on the owedNow grid): the
   // change from the opening, what it pays and what is above the bill, under half a unit no change at all. The
   // sheet's Save, its over card and its Paid in full all read a figure through it, so what the sheet allows is

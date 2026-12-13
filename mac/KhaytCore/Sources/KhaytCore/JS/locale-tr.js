@@ -3007,6 +3007,7 @@
   "cn.up_to": "En fazla {amount}",
   "cn.over_room": "Alacak kaydedilebilecek tutardan ({amount}) fazla.",
   "cn.no_amount": "Alacak tutarını girin ya da Tamamını alacak kaydet’i seçin.",
+  "cn.room_changed": "Bu iş, siz açtığınızdan beri değişti: şimdi en fazla {amount} alacak dekontu kesilebilir. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.",
   "wo.title": "İş Emri",
   "oe.courier": "Kurye / Taşıyıcı",
   "oe.tracking_number": "Takip Numarası",

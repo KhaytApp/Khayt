@@ -1,0 +1,2 @@
+- Record payment: "Correct the total paid" opens on what the customer has paid (0 on an unpaid job), not the bill, so an untouched save records nothing.
+- Credit note: if what is left to credit changed while the sheet was open (a phone or the Mac credited the job), Credit in full, or a typed amount now above what is left, is refused with a message naming what is left now; nothing is issued and no number is used.

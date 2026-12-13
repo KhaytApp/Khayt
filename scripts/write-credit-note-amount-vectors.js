@@ -5,7 +5,9 @@
  * amount is required. An empty, 0, negative or non-numeric amount issues nothing (`no_amount`, with the room
  * left to credit); crediting what is left is asked for by name (`full: true`); a typed amount is taken to the
  * cent and held to the room. It used to read an empty or 0 amount as the WHOLE invoice (`typed || room`).
- * The Mac and the iPhone run this same file through the engine; their sheets never send below 0.01.
+ * This is the shared fixture. The Mac replays it through its engine crossing
+ * (mac/KhaytCore/Tests/KhaytAppTests/CreditNoteAmountTests.swift); the iPhone has no reader yet. Their
+ * sheets never send below 0.01.
  *
  *   node scripts/write-credit-note-amount-vectors.js          write test/fixtures/credit-note-amount-vectors.json
  *   node scripts/write-credit-note-amount-vectors.js --check  exit 1 if the file is not what the rule says

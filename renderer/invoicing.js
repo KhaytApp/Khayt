@@ -1394,7 +1394,8 @@ function openCreditNoteModal(orderId) {
       const amt = typedAmount(modal);
       if (!full && !(amt >= cnStep && amt <= creditRoom)) return false;   // Save is off; this holds if pressed anyway
       const rsn = modal.querySelector('#cnReasonInput').value.trim();
-      generateCreditNote(order, full ? null : amt, rsn, { full });
+      // What was left when the sheet opened: the note is judged against it (`seenRoom`), as the phone does.
+      generateCreditNote(order, full ? null : amt, rsn, { full, seenRoom: creditRoom });
       return true;
     }
   });
@@ -1438,10 +1439,26 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
   };
 }
 
-async function generateCreditNote(order, creditAmount, reason, { full = false } = {}) {
+async function generateCreditNote(order, creditAmount, reason, { full = false, seenRoom = null } = {}) {
   // An amount, or in full by name (lib/invoice-reversal.js creditNote): refused here BEFORE a number is taken,
   // so a note that will not be issued leaves no gap in the sequence.
   if (full !== true && !(Math.round((Number(creditAmount) || 0) * 100) / 100 >= 0.01)) { toast(t('cn.no_amount'), 'warning'); return; }
+  // WHAT IS LEFT MOVED WHILE THE SHEET WAS OPEN (#3292 follow-up; the phone's `seenRoom`, InvoiceReversal.swift):
+  // a phone or the Mac credited the job, or its price changed. "In full" was what the sheet showed, so a full
+  // note for a different figure is refused, and so is a typed amount now above what is left (the rule would
+  // silently hold it to the room). Nothing is issued and no number is taken; the toast says what is left now.
+  if (seenRoom != null) {
+    const live = (typeof printLog !== 'undefined' && printLog.find((o) => o && o.id === order.id)) || order;
+    const d = creditNoteDigits(live);
+    const roomNow = Reversal().creditRoom(live, d);
+    const half = 0.5 / Math.pow(10, d);
+    const moved = full === true ? Math.abs(roomNow - seenRoom) >= half : (Number(creditAmount) || 0) > roomNow + half;
+    if (moved) {
+      toast(roomNow < 1 / Math.pow(10, d) ? t('cn.nothing_left') : t('cn.room_changed', { amount: fmtOrderPrice(roomNow, live) }), 'warning', 9000);
+      return;
+    }
+    order = live;
+  }
   // A credit note reduces the amount DUE (a refund / cancelled charge). It is
   // recorded only in creditNotes[]; paidAmount is left untouched so the credit
   // is applied exactly once — orderOwedBase and payStatus both subtract it from

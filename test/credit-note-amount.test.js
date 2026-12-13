@@ -142,3 +142,60 @@ test('generateCreditNote refuses a missing amount before taking a number', () =>
   assert.ok(guard > 0 && alloc > guard, 'the guard comes before any number is allocated');
   assert.match(body, /amount: creditAmount, full: full === true,/);
 });
+
+// ── What is left moved while the sheet was open (#3292 follow-up; the phone's `seenRoom`) ────────────────────
+const creditElsewhere = (order, amount) => { order.creditNotes = (order.creditNotes || []).concat({ id: 'other', amount }); };
+
+test('Credit in full after the room moved: refused with what is left now, nothing issued', async () => {
+  const s = sheet(JOB());
+  s.full();
+  creditElsewhere(s.w.printLog[0], 50);          // a phone credits 50 while the sheet is open: 150 left, not 200
+  await s.commit();
+  assert.deepEqual(s.calls, [], 'no note for a figure the sheet never showed');
+  assert.equal(s.w.toasts.length, 1);
+  assert.match(s.w.toasts[0], /^cn\.room_changed /);
+  assert.match(s.w.toasts[0], /150/, 'the toast names what is left now');
+});
+
+test('a typed amount now above what is left is refused, not silently held to the room', async () => {
+  const s = sheet(JOB());
+  s.type(180);
+  creditElsewhere(s.w.printLog[0], 50);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.match(s.w.toasts[0] || '', /^cn\.room_changed .*150/);
+});
+
+test('a typed amount still within what is left is issued as typed, even though the room moved', async () => {
+  const s = sheet(JOB());
+  s.type(100);
+  creditElsewhere(s.w.printLog[0], 50);
+  await s.commit();
+  assert.deepEqual(s.calls, [{ amount: 100, full: false }]);
+  // (The harness's rule refuses every note after recording it, so its own "nothing left" follows.)
+  assert.ok(!s.w.toasts.some((m) => /room_changed/.test(m)), 'not refused as moved');
+});
+
+test('Credit in full when everything was credited meanwhile: "nothing left", nothing issued', async () => {
+  const s = sheet(JOB());
+  s.full();
+  creditElsewhere(s.w.printLog[0], 200);
+  await s.commit();
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(s.w.toasts, ['cn.nothing_left']);
+});
+
+test('Credit in full with nothing moved is asked for by name, as before', async () => {
+  const s = sheet(JOB());
+  s.full();
+  await s.commit();
+  assert.deepEqual(s.calls, [{ amount: null, full: true }]);
+  assert.ok(!s.w.toasts.some((m) => /room_changed/.test(m)), 'not refused as moved');
+});
+
+test('generateCreditNote with no amount says cn.no_amount and asks the rule nothing', async () => {
+  const s = sheet(JOB());
+  for (const amount of [0, null, '', -5, 'abc']) await s.w.generateCreditNote(s.w.printLog[0], amount, 'r', {});
+  assert.deepEqual(s.calls, []);
+  assert.deepEqual(s.w.toasts, ['cn.no_amount', 'cn.no_amount', 'cn.no_amount', 'cn.no_amount', 'cn.no_amount']);
+});
