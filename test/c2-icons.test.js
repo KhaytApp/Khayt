@@ -23,7 +23,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 // Ceilings after PR 2 (top bar, Jobs board, Inventory, Reports). Only ever lower these.
 const CEILING = {
   'renderer/analytics.js': 1,
-  'renderer/app-boot.js': 15,
+  'renderer/app-boot.js': 11,
   'renderer/app-exports.js': 3,
   'renderer/app-helpers.js': 2,
   'renderer/app-state.js': 2,
@@ -38,7 +38,7 @@ const CEILING = {
   'renderer/expenses.js': 10,
   'renderer/icons.js': 5,
   'renderer/index.html': 38,
-  'renderer/integrations.js': 48,
+  'renderer/integrations.js': 36,
   'renderer/internet-use.js': 6,
   'renderer/inventory.js': 4,
   'renderer/invoicing.js': 3,
@@ -59,7 +59,7 @@ const CEILING = {
   'renderer/quote-form-auto-import.js': 4,
   'renderer/quote-form-embed.js': 4,
   'renderer/send-checks-dialog.js': 2,
-  'renderer/settings.js': 125,
+  'renderer/settings.js': 98,
   'renderer/shell.js': 8,
   'renderer/slice-choice-sheet.js': 4,
   'renderer/themes/command/screens.js': 3,

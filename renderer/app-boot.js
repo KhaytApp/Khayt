@@ -865,14 +865,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     renderKanban();
     renderLogs();
-    toast(`🖨️ ${project || id}: ${from} → ${to}`, 'success');
+    toast(`${project || id}: ${from} → ${to}`, 'success');
   });
   window.hubAPI?.onTunnelStatusChanged?.(({ active, url, error }) => {
     const tRow = document.getElementById('tunnelStatusRow');
     if (!active) {
-      if (tRow) tRow.textContent = error ? `❌ ${error}` : '⚫ Tunnel inactive';
+      if (tRow) { tRow.textContent = error || 'Tunnel inactive'; tRow.dataset.state = error ? 'err' : 'off'; }
     } else if (url && tRow) {
-      tRow.innerHTML = `🟢 Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(url)}" style="color:var(--primary)">${escapeHtml(url)}</a>`;
+      tRow.dataset.state = 'on';
+      tRow.innerHTML = `Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(url)}" style="color:var(--primary)">${escapeHtml(url)}</a>`;
       tRow.querySelectorAll('.lan-url-link').forEach(a => { a.addEventListener('click', e => { e.preventDefault(); window.hubAPI?.openExternal?.(a.dataset.url); }); });
       updateWebhookUrlDisplay(url);
     }

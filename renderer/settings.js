@@ -633,7 +633,7 @@ function renderAiSettings() {
     <input type="text" id="aiModelSetting" value="${ai.model || chosen.defaultModel}" placeholder="${chosen.defaultModel || 'llama3'}">
     <div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
       <button id="btnSaveAiSettings" class="btn primary small">${t('common.save') || 'Save'}</button>
-      <button id="btnTestAiSettings" class="btn small">🔌 ${t('calc.ai_test') || 'Test connection'}</button>
+      <button id="btnTestAiSettings" class="btn small">${t('calc.ai_test') || 'Test connection'}</button>
       <span id="aiSettingsTestResult" style="font-size:12px;"></span>
     </div>`;
 
@@ -908,7 +908,7 @@ async function openTeamModal() {
       ${m.role === 'owner' ? html`<span style="font-size:11px;color:var(--text-muted);">${t('team.owner') || 'owner'}</span>` : html`<button class="btn danger small" data-rm="${m.email}">${t('common.remove') || 'Remove'}</button>`}
     </div>`);
   openFormModal({
-    title: `👥 ${t('team.title') || 'Team'}`,
+    title: t('team.title') || 'Team',
     noSave: true,
     bodyHtml: html`<div id="teamList">${rows}</div>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:12px 0;">
@@ -984,7 +984,7 @@ async function openOrgModal() {
 
   const inOrg = !!org;
   openFormModal({
-    title: `🏢 ${t('org.title') || 'Organisation'}`,
+    title: t('org.title') || 'Organisation',
     noSave: true,
     bodyHtml: inOrg ? html`
       <p style="font-size:13px;margin:0 0 8px;">${t('org.in_org') || 'This branch is part of an organisation. One organisation passphrase opens every branch in it.'}</p>
@@ -1164,7 +1164,7 @@ function orgTotalMoneyLine(m) {
 
 async function renderOrgOverview(c) {
   openFormModal({
-    title: `🏢 ${t('org.overview') || 'Across the branches'}`,
+    title: t('org.overview') || 'Across the branches',
     noSave: true,
     bodyHtml: html`<p id="orgOvLoading" style="font-size:13px;color:var(--text-muted);">${t('org.loading') || 'Reading your branches…'}</p>
       <div id="orgOvBody"></div>`,
@@ -1480,7 +1480,7 @@ async function openStorefrontModal() {
       .concat(typeof organiseKnown === 'function' ? organiseKnown('category') : []),
   )];
   openFormModal({
-    title: `🏬 ${t('store.title') || 'Storefront'}`,
+    title: t('store.title') || 'Storefront',
     noSave: true,
     bodyHtml: html`
       <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 12px;">${t('store.intro') || 'Publish your product catalog as a public page customers can browse. Their selections arrive in Order requests as draft quotes.'}</p>
@@ -3608,12 +3608,12 @@ function renderCloudSettings() {
         ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button type="button" id="btnCloudRecover" class="btn ghost small">${t('cloud.recover_link')}</button>` : ''}
         <button id="btnCloudSync" class="btn small">${t('cloud.sync_now') || 'Sync now'}</button>
         <button id="btnCloudRestore" class="btn small">${t('cloud.restore') || 'Restore from cloud'}</button>
-        <button id="btnCloudSnapshots" class="btn small">🕑 ${t('cloud.snapshots') || 'Snapshot history'}</button>
-        <button id="btnCloudRequests" class="btn small">🛎 ${t('intake.requests') || 'Order requests'}</button>
+        <button id="btnCloudSnapshots" class="btn small">${t('cloud.snapshots') || 'Snapshot history'}</button>
+        <button id="btnCloudRequests" class="btn small">${t('intake.requests') || 'Order requests'}</button>
         <button id="btnCloudIntakeLink" class="btn ghost small">${t('intake.copy_link') || 'Copy request link'}</button>
-        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudTeam" class="btn small">👥 ${t('team.title') || 'Team'}</button>` : ''}
-        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudOrg" class="btn small">🏢 ${t('org.title') || 'Organisation'}</button>` : ''}
-        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudStorefront" class="btn small">🏬 ${t('store.title') || 'Storefront'}</button>` : ''}
+        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudTeam" class="btn small">${t('team.title') || 'Team'}</button>` : ''}
+        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudOrg" class="btn small">${t('org.title') || 'Organisation'}</button>` : ''}
+        ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudStorefront" class="btn small">${t('store.title') || 'Storefront'}</button>` : ''}
         <button id="btnCloudDisconnect" class="btn danger small">${t('cloud.disconnect') || 'Sign out'}</button>
         <span id="cloudResult" style="font-size:12px;"></span>
       </div>
@@ -4509,7 +4509,7 @@ function renderWebhookSettings() {
     if (!url) { toast(t('webhook.enter_url'), 'warning'); return; }
     const res = await window.hubAPI?.fireWebhook?.(url, 'ping', { message: 'Khayt webhook test' }, settings.webhooks?.secret || '');
     if (res?.ok) toast(t('hook.delivered'), 'success');
-    else toast(`⚠ Webhook failed: ${res?.error || res?.status || '?'}`, 'error');
+    else toast(`Webhook failed: ${res?.error || res?.status || '?'}`, 'error');
   });
 }
 
@@ -4571,7 +4571,7 @@ function renderEventWebhookSettings() {
       : { id: 'SAMPLE-1', event: 'order.created' };
     const res = await window.hubAPI?.webhookPost?.({ url, secret, payload: sample });
     if (res?.ok) toast(t('hook.delivered'), 'success');
-    else toast(`⚠ ${res?.error || 'HTTP ' + (res?.status || '?')}`, 'error');
+    else toast(`${res?.error || 'HTTP ' + (res?.status || '?')}`, 'error');
   });
 }
 
@@ -4988,7 +4988,7 @@ function renderLanApiSettings() {
         <input type="password" id="lan_zid_secret" value="${secretInputValue(lan.zidWebhookSecret)}" placeholder="${secretFieldPlaceholder(lan.zidWebhookSecret) || 'From Zid dashboard'}" autocomplete="off">
       </div>
     </div>
-    <div id="lanStatusRow" style="margin:12px 0;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);font-size:13px;">${lan.enabled ? '🟢 Server active' : '⚫ Server stopped'}</div>
+    <div id="lanStatusRow" class="st-row" data-state="${lan.enabled ? 'on' : 'off'}" style="margin:12px 0;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);font-size:13px;">${lan.enabled ? 'Server active' : 'Server stopped'}</div>
     <div id="lanQrWrap" style="margin-bottom:12px;display:${lan.enabled ? 'block' : 'none'};"></div>
     <div style="margin:12px 0;">
       <label>${t('lan.phones_title')}</label>
@@ -5013,8 +5013,8 @@ function renderLanApiSettings() {
         <input type="checkbox" id="lan_tunnel_enabled" style="width:auto;margin:0;" ${lan.tunnelEnabled ? 'checked' : ''}>
         <span data-i18n="lan.tunnel_enable">Enable remote tunnel (via localtunnel.me)</span>
       </label>
-      <div id="tunnelStatusRow" style="font-size:13px;padding:8px 12px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:8px;">
-        ⚫ Tunnel inactive
+      <div id="tunnelStatusRow" class="st-row" data-state="off" style="font-size:13px;padding:8px 12px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:8px;">
+        Tunnel inactive
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn ghost small" id="btnStartTunnel" data-i18n="lan.tunnel_start">Start Tunnel</button>
@@ -5073,7 +5073,7 @@ function renderLanApiSettings() {
   });
   el.querySelector('#btnStopLan')?.addEventListener('click', async () => {
     await window.hubAPI?.stopLanServer?.();
-    el.querySelector('#lanStatusRow').textContent = '⚫ Server stopped';
+    Object.assign(el.querySelector('#lanStatusRow'), { textContent: 'Server stopped' }).dataset.state = 'off';
     el.querySelector('#lanQrWrap').style.display = 'none';
   });
 
@@ -5104,7 +5104,7 @@ function renderLanApiSettings() {
   el.querySelector('#btnStopTunnel')?.addEventListener('click', async () => {
     await window.hubAPI?.stopTunnel?.();
     const tRow = el.querySelector('#tunnelStatusRow');
-    if (tRow) tRow.textContent = '⚫ Tunnel inactive';
+    if (tRow) { tRow.textContent = 'Tunnel inactive'; tRow.dataset.state = 'off'; }
   });
 
   el.querySelector('#webhookUrlDisplay')?.addEventListener('click', async () => {
@@ -5210,7 +5210,7 @@ function renderZatcaPhase2Settings() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn ghost small" id="btnZ2GetPcsid" data-i18n="zatca2.get_pcsid">Get live certificate</button>
         </div>
-        <div id="z2PcsidStatus" style="font-size:11px;margin-top:6px;color:var(--text-muted);">${hasPcsid ? '✅ Production CSID stored' : hasCsid ? '🔵 Compliance CSID ready' : '—'}</div>
+        <div id="z2PcsidStatus" style="font-size:11px;margin-top:6px;color:var(--text-muted);">${hasPcsid ? '✓ Production CSID stored' : hasCsid ? 'Compliance CSID ready' : '—'}</div>
       </div>
 
       <!-- Step 4: Submit invoices -->
@@ -5226,7 +5226,7 @@ function renderZatcaPhase2Settings() {
           <span data-i18n="zatca2.email_after_submit">Email invoice to client after successful submission</span>
         </label>
         <div id="z2SubmitStatus" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
-          ${(z2.invoiceCounter||0) > 0 ? `✅ ${z2.invoiceCounter} ${t('zatca2.invoices_submitted') || 'invoice(s) submitted'}` : t('zatca2.no_submissions')}
+          ${(z2.invoiceCounter||0) > 0 ? `✓ ${z2.invoiceCounter} ${t('zatca2.invoices_submitted') || 'invoice(s) submitted'}` : t('zatca2.no_submissions')}
         </div>
         <div id="z2SubmissionLog" style="max-height:180px;overflow:auto;font-size:11px;"></div>
       </div>
@@ -5250,10 +5250,10 @@ function renderZatcaPhase2Settings() {
     const res = await window.hubAPI?.zatcaGenKeypair?.();
     const ks = el.querySelector('#z2KeyStatus');
     if (res?.ok) {
-      if (ks) ks.textContent = '✅ Key pair generated and encrypted on disk';
+      if (ks) ks.textContent = '✓ Key pair generated and encrypted on disk';
       toast(t('zatca2.key_generated'), 'success');
     } else {
-      if (ks) ks.textContent = `❌ ${res?.error || 'Failed'}`;
+      if (ks) ks.textContent = `✗ ${res?.error || 'Failed'}`;
     }
   });
 
@@ -5305,15 +5305,15 @@ function renderZatcaPhase2Settings() {
     if (!otp) { toast(t('zatca2.otp_required'), 'warning'); return; }
     const csrB64 = csrTxt.replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
     const st = el.querySelector('#z2CsidStatus');
-    if (st) st.textContent = '⏳ Contacting ZATCA…';
+    if (st) st.textContent = 'Contacting ZATCA…';
     const res = await window.hubAPI?.zatcaCompliance?.({ csrBase64: csrB64, otp, environment: env });
     if (res?.ok) {
       settings.zatcaPhase2 = { ...settings.zatcaPhase2, csid: res.csid };
       saveAll();
-      if (st) st.textContent = `✅ Compliance CSID stored (request ID: ${res.requestId || 'N/A'})`;
+      if (st) st.textContent = `✓ Compliance CSID stored (request ID: ${res.requestId || 'N/A'})`;
       toast(t('zatca2.csid_received'), 'success');
     } else {
-      if (st) st.textContent = `❌ ${res?.error || JSON.stringify(res?.body || '')}`;
+      if (st) st.textContent = `✗ ${res?.error || JSON.stringify(res?.body || '')}`;
     }
   });
 
@@ -5323,15 +5323,15 @@ function renderZatcaPhase2Settings() {
     const env = el.querySelector('#z2_env').value;
     if (!csid) { toast(t('zatca2.need_csid_first'), 'warning'); return; }
     const ps = el.querySelector('#z2PcsidStatus');
-    if (ps) ps.textContent = '⏳ Upgrading…';
+    if (ps) ps.textContent = 'Upgrading…';
     const res = await window.hubAPI?.zatcaProductionCsid?.({ csid, environment: env });
     if (res?.ok) {
       settings.zatcaPhase2 = { ...settings.zatcaPhase2, pcsid: res.pcsid };
       saveAll();
-      if (ps) ps.textContent = '✅ Production CSID stored';
+      if (ps) ps.textContent = '✓ Production CSID stored';
       toast(t('zatca2.pcsid_received'), 'success');
     } else {
-      if (ps) ps.textContent = `❌ ${res?.error || JSON.stringify(res?.body || '')}`;
+      if (ps) ps.textContent = `✗ ${res?.error || JSON.stringify(res?.body || '')}`;
     }
   });
 
@@ -5625,7 +5625,7 @@ async function setTelemetryConsent(crash, usage) {
   // so it is never refused.
   if ((prev.crashOptIn === true) !== !!crash || (prev.usageOptIn === true) !== !!usage) {
     if (_privacyOwnerOnly()) {
-      toast('⚠ ' + t('err.refused', { what: t('err.refused_telemetry') }), 'error', 9000);
+      toast(t('err.refused', { what: t('err.refused_telemetry') }), 'error', 9000);
       renderTelemetrySettings();
       return false;
     }
@@ -5751,7 +5751,7 @@ async function renderActiveCountRow(el) {
     const box = e.target;
     const refuse = () => {
       box.checked = !box.checked;   // what is really set
-      toast('⚠ ' + t('err.refused', { what: t('err.refused_active_count') }), 'error', 9000);
+      toast(t('err.refused', { what: t('err.refused_active_count') }), 'error', 9000);
     };
     if (_privacyOwnerOnly()) return refuse();
     const r = await window.hubAPI?.activeCountSet?.(box.checked).catch(() => null);
@@ -6006,7 +6006,7 @@ function renderSavedFilterPresets() {
 
 function saveCurrentFilterPreset() {
   openFormModal({
-    title: '💾 Save Filter Preset',
+    title: 'Save Filter Preset',
     saveLabel: 'Save',
     bodyHtml: html`<label>Preset name</label><input type="text" id="filterPresetName" placeholder="e.g. Unpaid this month">`,
     onSave: () => {
@@ -6601,7 +6601,7 @@ function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
     startLanServer?.();
   } else {
     window.hubAPI?.stopLanServer?.();
-    section.querySelector('#lanStatusRow').textContent = '⚫ Server stopped';
+    Object.assign(section.querySelector('#lanStatusRow'), { textContent: 'Server stopped' }).dataset.state = 'off';
     section.querySelector('#lanQrWrap').style.display = 'none';
   }
 }
@@ -6933,7 +6933,7 @@ async function openRestoreBackupModal() {
     listFailed = true;
   }
   if (listFailed) {
-    toast('⚠ ' + (t('set.backups_unreadable') ||
+    toast((t('set.backups_unreadable') ||
       'Could not read the backups folder — your backups may still be there. Try opening the folder directly.'), 'error', 9000);
     return;
   }
@@ -7056,7 +7056,7 @@ async function openRestorePointsModal() {
     }));
   };
   openFormModal({
-    title: '🛟 ' + (t('rp.title') || 'Restore points'),
+    title: t('rp.title') || 'Restore points',
     noSave: true,
     bodyHtml: html`<div id="rpBody"></div>`,
     onMount(modal) { render(modal); },
@@ -7124,7 +7124,7 @@ async function openCloudSnapshotsModal() {
     }));
   };
   openFormModal({
-    title: '🕑 ' + (t('cloud.snapshots') || 'Cloud snapshot history'),
+    title: t('cloud.snapshots') || 'Cloud snapshot history',
     noSave: true,
     bodyHtml: html`<div id="csBody"></div>`,
     onMount(modal) { render(modal); },
