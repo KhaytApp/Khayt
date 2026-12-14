@@ -4653,7 +4653,7 @@
  "portalq.line": "{day} tarihinde portaldan {amount} geldi. {recorded} tarihinde {amount} zaten kaydedilmişti.",
  "portalq.not_paid": "Portal bu ödemeyi artık ödendi olarak göstermiyor. Hiçbir şey kaydedilmedi.",
  "portalq.not_recorded": "Hiçbir şey kaydedilmedi; soru hâlâ bekliyor.",
- "portalq.overpaid_recorded": "Müşteriye borç olarak kaydedildi: {amount}",
+ "portalq.overpaid_recorded": "Müşteri bakiyesi olarak kaydedildi: {amount}",
  "portalq.provider_generic": "ödeme sağlayıcı",
  "portalq.review_intro": "Her biri, 3 gün içinde elle girilen bir ödemeyle aynı tutarda müşteri portalından geldi. Siz yanıtlayana kadar hiçbir şey kaydedilmez.",
  "portalq.review_title": "Yanıt bekleyen portal ödemeleri",

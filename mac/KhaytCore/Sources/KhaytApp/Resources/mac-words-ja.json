@@ -4653,7 +4653,7 @@
  "portalq.line": "{day} にポータルから {amount} が届きました。{recorded} に {amount} がすでに記録されています。",
  "portalq.not_paid": "ポータルではこの支払いが支払済みと表示されなくなりました。何も記録していません。",
  "portalq.not_recorded": "何も記録していません。質問はまだ待機中です。",
- "portalq.overpaid_recorded": "顧客への返金予定として記録しました：{amount}",
+ "portalq.overpaid_recorded": "顧客の残高として記録しました：{amount}",
  "portalq.provider_generic": "決済サービス",
  "portalq.review_intro": "いずれも、3日以内に手入力された支払いと同じ金額で顧客ポータルから届きました。回答するまで何も記録しません。",
  "portalq.review_title": "回答が必要なポータルの支払い",

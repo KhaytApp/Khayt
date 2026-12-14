@@ -4653,7 +4653,7 @@
  "portalq.line": "Llegaron {amount} por el portal el {day}. Ya se registraron {amount} el {recorded}.",
  "portalq.not_paid": "El portal ya no muestra este pago como pagado. No se registró nada.",
  "portalq.not_recorded": "No se registró nada; la pregunta sigue pendiente.",
- "portalq.overpaid_recorded": "Registrado como importe a devolver al cliente: {amount}",
+ "portalq.overpaid_recorded": "Registrado como saldo a favor del cliente: {amount}",
  "portalq.provider_generic": "proveedor de pagos",
  "portalq.review_intro": "Cada uno llegó por el portal del cliente por el mismo importe que un pago introducido a mano en los últimos 3 días. No se registra nada hasta que responda.",
  "portalq.review_title": "Pagos del portal por responder",

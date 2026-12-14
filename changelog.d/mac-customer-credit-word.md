@@ -1,0 +1,1 @@
+- Mac: a portal payment kept for the customer is now noted as "Recorded as customer credit", the word the desktop and iPhone use, in all nine languages.

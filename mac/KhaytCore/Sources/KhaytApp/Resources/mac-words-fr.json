@@ -4653,7 +4653,7 @@
  "portalq.line": "{amount} sont arrivés par le portail le {day}. {amount} avaient déjà été enregistrés le {recorded}.",
  "portalq.not_paid": "Le portail n’affiche plus ce paiement comme payé. Rien n’a été enregistré.",
  "portalq.not_recorded": "Rien n’a été enregistré ; la question attend toujours.",
- "portalq.overpaid_recorded": "Enregistré comme dû au client : {amount}",
+ "portalq.overpaid_recorded": "Enregistré comme avoir client : {amount}",
  "portalq.provider_generic": "prestataire de paiement",
  "portalq.review_intro": "Chacun est arrivé par le portail client pour le même montant qu’un paiement saisi à la main dans les 3 jours. Rien n’est enregistré avant votre réponse.",
  "portalq.review_title": "Paiements du portail à traiter",

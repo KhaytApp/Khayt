@@ -4653,7 +4653,7 @@
  "portalq.line": "{amount} kam am {day} über das Portal. {amount} wurde bereits am {recorded} erfasst.",
  "portalq.not_paid": "Das Portal zeigt diese Zahlung nicht mehr als bezahlt. Es wurde nichts erfasst.",
  "portalq.not_recorded": "Es wurde nichts erfasst; die Frage wartet weiter.",
- "portalq.overpaid_recorded": "Als dem Kunden geschuldet erfasst: {amount}",
+ "portalq.overpaid_recorded": "Als Kundenguthaben erfasst: {amount}",
  "portalq.provider_generic": "Zahlungsanbieter-",
  "portalq.review_intro": "Jede kam über das Kundenportal mit demselben Betrag wie eine innerhalb von 3 Tagen von Hand erfasste Zahlung. Nichts wird erfasst, bevor Sie antworten.",
  "portalq.review_title": "Zu beantwortende Portalzahlungen",
