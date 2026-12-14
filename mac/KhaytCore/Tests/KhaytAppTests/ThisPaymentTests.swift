@@ -197,7 +197,7 @@ struct ThisPaymentTests {
         #expect(PaymentSheet.cutToAsk(nil, digits: 2) == nil)
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
         #expect(sheet.contains("answer: .init(choice: .keep, excess: excess))"), "Keep answers with the figure shown")
-        #expect(sheet.contains("shownCut = Self.cutToAsk(due?.aboveBill, digits: digits)"))
+        #expect(sheet.contains("return (due, cutToAsk(due?.aboveBill, digits: digits))"), "the card shows what readDue read")
         #expect(sheet.contains("if cutAsked { return true }"), "Save is off while the card asks")
     }
 

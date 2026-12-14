@@ -167,6 +167,14 @@ struct PaymentSheet: View {
         guard shownCut != nil, job.map({ !$0.voided && !$0.credited }) == true else { return false }
         return correcting ? total >= opening - 0.5 / pow(10.0, Double(digits)) : !Self.counts(entry, digits: digits)
     }
+    /// What the sheet shows about the job's money, read from the book: what is due, and the price cut to
+    /// ask about. Read when the sheet opens, when a save is refused, and when another device changes what
+    /// the job holds, so the card and the figures never describe the job as it was when the sheet opened.
+    static func readDue(_ shop: Shop, _ id: Order.ID, digits: Int) async -> (due: KhaytEngine.CashDue?, cut: Double?) {
+        let due = await shop.cashDue(id)
+        return (due, cutToAsk(due?.aboveBill, digits: digits))
+    }
+
     /// The difference worth asking about: above half a unit at the currency's digits.
     static func cutToAsk(_ aboveBill: Double?, digits: Int) -> Double? {
         guard let aboveBill, aboveBill.isFinite, aboveBill >= 0.5 / pow(10.0, Double(digits)) else { return nil }
@@ -423,8 +431,7 @@ struct PaymentSheet: View {
         .padding(18)
         .frame(width: Self.width)
         .task(id: subject.id) {
-            due = await shop.cashDue(subject.id)
-            shownCut = Self.cutToAsk(due?.aboveBill, digits: digits)
+            (due, shownCut) = await Self.readDue(shop, subject.id, digits: digits)
             asked = true
         }
         // A new figure is asked about again (the desktop resets its confirm on every input).
@@ -438,6 +445,9 @@ struct PaymentSheet: View {
             amount = liveOpening
             lowerConfirmed = false
             changedElsewhere = true
+            // What is due and the price cut, read again: they were the job's as the sheet OPENED.
+            let id = subject.id
+            Task { (due, shownCut) = await Self.readDue(shop, id, digits: digits) }
         }
         .askFirst($clearing,
                   title: { shop.words.callIt("mac.clear_payment_q",
@@ -551,8 +561,7 @@ struct PaymentSheet: View {
             saving = false
             if wrote { shop.clearQuestion(); return }
             // Refused (the figures moved, or the book is held): read the difference again.
-            due = await shop.cashDue(id)
-            shownCut = Self.cutToAsk(due?.aboveBill, digits: digits)
+            (due, shownCut) = await Self.readDue(shop, id, digits: digits)
         }
     }
 
