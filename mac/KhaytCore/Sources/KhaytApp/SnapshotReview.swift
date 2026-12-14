@@ -79,6 +79,36 @@ extension Snapshot {
         }
         shop.printers.clearReadingsForTesting()
 
+        // C4 (Figma 410:327): the job page's bar, and its three menus drawn
+        // open from the same items (a real menu cannot be photographed
+        // offscreen). A job being worked on with an invoice, then one whose
+        // invoice is voided, so the greyed items and their reasons show.
+        let c4: [(name: String, job: Order?)] = [
+            ("c4-job-actions", shop.orders.first {
+                !$0.voided && Shop.hasInvoice($0) && $0.status == "pending" && Shop.offersProforma($0)
+            } ?? shop.orders.first { !$0.voided && Shop.hasInvoice($0) }),
+            ("c4-job-actions-voided", shop.orders.first { $0.voided && Shop.hasInvoice($0) }),
+        ]
+        for (name, job) in c4 {
+            guard let job else { notes.append("[\(lang)] \(name): the sample has no such job"); continue }
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let scene = VStack(alignment: .leading, spacing: 18) {
+                NextStepBar(job: job, steps: shop.pageSteps(for: job), shop: shop)
+                    .padding(16)
+                    .background(Khayt.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                JobActionMenusPreview(job: job, shop: shop)
+            }
+            .padding(20)
+            .frame(width: 900, alignment: .leading)
+            .background(Khayt.ground)
+            let ok = await helpHosted(scene, shop: shop, rtl: rtl, size: nil, to: url)
+            say("\(name) \(job.reference) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): \(job.reference), \(job.status)\(job.voided ? ", voided" : "")")
+        }
+
         let url = dir.appending(path: "manifest.json")
         var manifest = (try? Data(contentsOf: url))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]

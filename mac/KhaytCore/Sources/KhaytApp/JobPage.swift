@@ -281,6 +281,11 @@ struct NextStepBar: View {
                     }
                 }
                 Spacer(minLength: 0)
+                // Invoice, Documents, More (UI review C4, Figma 410:327): what
+                // the money section listed as links, a click away from the step.
+                ForEach(JobActionMenu.allCases, id: \.self) { menu in
+                    JobActionMenuButton(menu: menu, job: job, shop: shop)
+                }
             }
             // Why the first step cannot be done, said at the control.
             if let first = offered.first, let why = shop.stepRefusal(first) {
@@ -386,15 +391,18 @@ struct StepButtonStyle: ButtonStyle {
         configuration.label
             .font(.body.weight(primary ? .semibold : .regular))
             .foregroundStyle(primary ? Khayt.onBrand : Color.primary)
-            .padding(.horizontal, 14).padding(.vertical, 7)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 28)
             .background {
+                // 28 pt, radius 8: the bar's controls and its menus alike (C4).
                 if primary {
-                    Capsule().fill(Khayt.brand)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Khayt.brand)
                 } else {
-                    Capsule().stroke(Color.secondary.opacity(0.45), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
     }
 }
