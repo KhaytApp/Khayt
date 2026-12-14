@@ -30,9 +30,8 @@ struct Dashboard: View {
         // First, and above the figures: a late job under a revenue tile is a
         // late job nobody sees.
         if !items.isEmpty { NeedsAttention(items: items, shop: shop) }
-        // What the queue is about to make late: under "this is already wrong".
-        RunningOut(shop: shop)
-        // And what went wrong while nobody was looking.
+        // What the queue is about to make late is the last group of Due this
+        // week (UI review C3). What went wrong while nobody was looking:
         WentWrong(shop: shop)
     }
 
@@ -71,8 +70,8 @@ struct Dashboard: View {
         }
     }
 
-    /// The width from which the right column (372 pt) sits beside the work.
-    private static let twoColumnFrom: CGFloat = 1120
+    /// The width from which Needs you and Due this week sit side by side.
+    private static let twoColumnFrom: CGFloat = 900
     /// Below this the Money and Machines cards stack.
     private static let cardsAcrossFrom: CGFloat = 900
     /// The money card's width beside the machines card.
@@ -96,15 +95,15 @@ struct Dashboard: View {
                         topCards(showsMoney: showsMoney, width: geo.size.width)
                     }
                     if wide {
-                        HStack(alignment: .top, spacing: 24) {
-                            VStack(alignment: .leading, spacing: 22) {
-                                theWork(items: items)
-                                if showsMoney { theMoney }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // Needs you and Due this week, two equal cards (frame
+                        // 410:223); the shop's figures under both.
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 22) { theWork(items: items) }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             VStack(alignment: .leading, spacing: 22) { sideColumn(due) }
-                                .frame(width: 372, alignment: .leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        if showsMoney { theMoney }
                     } else {
                         VStack(alignment: .leading, spacing: 22) {
                             theWork(items: items)
@@ -276,14 +275,7 @@ private struct HeaderLine<Content: View>: View {
     }
 }
 
-/// The invoices and quotes the shop said it wanted chasing.
-///
-/// `lib/payment-reminder.js` and `lib/quote-followup.js` choose the rows —
-/// each with its own grace period, cooldown and cap — and both return nothing
-/// until the shop turns them on. So this draws nothing on a book that has not
-/// asked for it, which is the point: a permanently empty section is a section
-/// people stop reading.
-private /// Jobs the queue is going to make late, before they are.
+/// Jobs the queue is going to make late, before they are.
 ///
 /// ── A DIFFERENT KIND OF NEWS ───────────────────────────────────────────────
 ///
@@ -310,25 +302,30 @@ struct RunningOut: View {
     private var shown: [Order] { Array(late.prefix(6)) }
     private var hidden: Int { max(0, late.count - shown.count) }
 
+    /// Whether there is anything to show: the group is absent when empty.
+    var hasRows: Bool { !late.isEmpty }
+
+    /// The last group of the Due this week card (UI review C3): a label, then
+    /// the rows. The card around it is Due this week's.
     var body: some View {
         if !late.isEmpty {
-            TodaySection(shop.words.callIt("mac.will_be_late") + " · " + shop.words.numeral(late.count)) {
-                VStack(spacing: 0) {
-                    ForEach(shown) { job in
-                        row(job)
-                        if job.id != shown.last?.id || hidden > 0 { LayerRule() }
-                    }
-                    if hidden > 0 {
-                        HStack {
-                            Text(shop.words.callIt("mac.attn_more",
-                                                   ["n": .number(Double(hidden))]))
-                                .font(.callout).foregroundStyle(.secondary)
-                            Spacer()
-                        }
-                        .padding(.vertical, 5)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                CapsLabel(shop.words.callIt("mac.will_be_late") + " · " + shop.words.numeral(late.count),
+                          tint: Khayt.attention)
+                    .padding(.bottom, 4)
+                ForEach(shown) { job in
+                    row(job)
+                    if job.id != shown.last?.id || hidden > 0 { LayerRule() }
                 }
-                .card()
+                if hidden > 0 {
+                    HStack {
+                        Text(shop.words.callIt("mac.attn_more",
+                                               ["n": .number(Double(hidden))]))
+                            .font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.vertical, 5)
+                }
             }
         }
     }
@@ -375,6 +372,13 @@ struct RunningOut: View {
     }
 }
 
+/// The invoices and quotes the shop said it wanted chasing.
+///
+/// `lib/payment-reminder.js` and `lib/quote-followup.js` choose the rows —
+/// each with its own grace period, cooldown and cap — and both return nothing
+/// until the shop turns them on. So this draws nothing on a book that has not
+/// asked for it, which is the point: a permanently empty section is a section
+/// people stop reading.
 struct ToChase: View {
     let shop: Shop
 

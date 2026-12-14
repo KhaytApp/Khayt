@@ -204,14 +204,15 @@ struct DueThisWeek: View {
 
     var body: some View {
         let shown = due.week.prefix(Self.most)
+        let late = RunningOut(shop: shop)
         TodaySection(shop.words.callIt("mac.due_this_week")) {
-            if due.week.isEmpty {
-                Text(shop.words.callIt("mac.due_none"))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .todayCard()
-            } else {
-                VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                if due.week.isEmpty {
+                    Text(shop.words.callIt("mac.due_none"))
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 4)
+                } else {
                     ForEach(shown) { order in
                         Row(order: order, shop: shop)
                         if order.id != shown.last?.id || due.week.count > Self.most { LayerRule() }
@@ -224,8 +225,14 @@ struct DueThisWeek: View {
                             .padding(.vertical, 8)
                     }
                 }
-                .todayCard(padding: 12)
+                // Expected to miss their due date: the card's last group, not
+                // a third full-width block (UI review C3).
+                if late.hasRows {
+                    LayerRule().padding(.bottom, 10)
+                    late
+                }
             }
+            .todayCard(padding: 12)
         }
     }
 
