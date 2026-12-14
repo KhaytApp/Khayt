@@ -1,0 +1,1 @@
+- Mac: when another device records a payment on a job while its Record payment sheet is open, the sheet now reads what is due and the price-cut question again, not only the amount box.
