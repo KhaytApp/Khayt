@@ -29,7 +29,7 @@ const CEILING = {
   'renderer/app-state.js': 2,
   'renderer/build.js': 15,
   'renderer/calibration.js': 3,
-  'renderer/clients.js': 27,
+  'renderer/clients.js': 16,
   'renderer/color-planner.js': 2,
   'renderer/colorstudio.js': 3,
   'renderer/converter-spools.js': 2,
