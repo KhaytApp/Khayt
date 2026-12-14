@@ -2172,3 +2172,9 @@
 "job.money.remind" = "إرسال تذكير";
 "job.money.paid_so_far" = "المدفوع حتى الآن";
 "job.money.owed_after" = "المتبقي بعد هذه الدفعة";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d تجاوزت تاريخ الاستحقاق";
+"today.next_up" = "التالي";
+"today.all_jobs" = "كل الطلبات";
+"today.on_the_floor" = "في الورشة";

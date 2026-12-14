@@ -2172,3 +2172,9 @@
 "job.money.remind" = "リマインダーを送る";
 "job.money.paid_so_far" = "これまでの支払い";
 "job.money.owed_after" = "この支払い後の残額";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d 件が支払期日を超過";
+"today.next_up" = "次の予定";
+"today.all_jobs" = "すべてのジョブ";
+"today.on_the_floor" = "作業場";

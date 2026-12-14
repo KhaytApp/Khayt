@@ -2172,3 +2172,9 @@
 "job.money.remind" = "Enviar lembrete";
 "job.money.paid_so_far" = "Pago até agora";
 "job.money.owed_after" = "Restante depois";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d com a data de pagamento vencida";
+"today.next_up" = "A seguir";
+"today.all_jobs" = "Todos os trabalhos";
+"today.on_the_floor" = "Na oficina";
