@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import SwiftUI
+import KhaytCore
 
 /// Capture pass for the UI review frames, on the sample book, in memory.
 /// Nothing is written and no button is pressed.
@@ -83,12 +84,17 @@ extension Snapshot {
         // open from the same items (a real menu cannot be photographed
         // offscreen). A job being worked on with an invoice, then one whose
         // invoice is voided, so the greyed items and their reasons show.
-        let c4: [(name: String, job: Order?)] = [
-            ("c4-job-actions", shop.orders.first {
-                !$0.voided && Shop.hasInvoice($0) && $0.status == "pending" && Shop.offersProforma($0)
-            } ?? shop.orders.first { !$0.voided && Shop.hasInvoice($0) }),
-            ("c4-job-actions-voided", shop.orders.first { $0.voided && Shop.hasInvoice($0) }),
-        ]
+        let open = shop.orders.first {
+            !$0.voided && Shop.hasInvoice($0) && $0.status == "pending" && Shop.offersProforma($0)
+        } ?? shop.orders.first { !$0.voided && Shop.hasInvoice($0) }
+        // The sample voids nothing, so the voided scene is that same job with
+        // `voidedAt` set, decoded in memory only — the book is not touched.
+        var voided = shop.orders.first { $0.voided && Shop.hasInvoice($0) }
+        if voided == nil, let open, case .object(var row)? = shop.orderRow(open.id) {
+            row["voidedAt"] = .string(Calendar.book.dayString(Date()))
+            voided = try? JSONDecoder().decode(Order.self, from: JSONEncoder().encode(JSONValue.object(row)))
+        }
+        let c4: [(name: String, job: Order?)] = [("c4-job-actions", open), ("c4-job-actions-voided", voided)]
         for (name, job) in c4 {
             guard let job else { notes.append("[\(lang)] \(name): the sample has no such job"); continue }
             let url = langDir.appending(path: "review-\(name).png")

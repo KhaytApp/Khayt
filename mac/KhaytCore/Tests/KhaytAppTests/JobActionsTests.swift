@@ -47,8 +47,11 @@ struct JobActionsTests {
             let groups = shop.jobActions(.invoice, for: a)
             #expect(titles(groups) == [
                 [w.callIt("common.print"), w.callIt("mac.save_pdf"), w.callIt("mac.send_reminder")],
-                [w.callIt("cn.title") + "\u{2026}", w.callIt("inv.void_btn") + "\u{2026}"],
+                [w.callIt("mac.ja_credit_note") + "\u{2026}", w.callIt("mac.ja_void_invoice") + "\u{2026}"],
             ])
+            // Sentence case, as the frame writes them; the menu bar keeps its Title Case.
+            #expect(w.callIt("mac.ja_credit_note") == "Credit note")
+            #expect(w.callIt("mac.ja_void_invoice") == "Void invoice")
             let allOpen = groups.joined().allSatisfy { $0.enabled }
             #expect(allOpen)
             #expect(groups[1].map(\.destructive) == [false, true], "only Void is drawn as taking something back")

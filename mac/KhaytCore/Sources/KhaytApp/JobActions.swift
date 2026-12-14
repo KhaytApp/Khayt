@@ -58,9 +58,9 @@ extension Shop {
                                         : job.isSettled ? w.callIt("mac.ja_nothing_owed") : nil))
             let reverseWhy: String? = !canReverseInvoices ? readOnly : job.voided ? voided : nil
             let reversals = [
-                JobAction(kind: .creditNote, title: w.callIt("cn.title") + "\u{2026}",
+                JobAction(kind: .creditNote, title: w.callIt("mac.ja_credit_note") + "\u{2026}",
                           why: reverseWhy ?? (job.credited ? w.callIt("mac.ja_already_credited") : nil)),
-                JobAction(kind: .voidInvoice, title: w.callIt("inv.void_btn") + "\u{2026}",
+                JobAction(kind: .voidInvoice, title: w.callIt("mac.ja_void_invoice") + "\u{2026}",
                           why: reverseWhy, destructive: true),
             ]
             return [papers, reversals]
@@ -68,11 +68,11 @@ extension Shop {
             var papers: [JobAction] = []
             let proforma = Shop.offersProforma(job) && !professionalOnly("proforma")
             if proforma {
-                papers.append(JobAction(kind: .proforma, title: w.callIt("ord.gen_proforma")))
+                papers.append(JobAction(kind: .proforma, title: w.callIt("mac.ja_proforma")))
             }
             if job.status != "quote" {
                 papers += KhaytEngine.ShopPaper.allCases.map {
-                    JobAction(kind: .paper($0), title: w.callIt(Shop.paperTitleKey($0)))
+                    JobAction(kind: .paper($0), title: w.callIt(Self.jobActionPaperKey($0)))
                 }
             }
             var groups = papers.isEmpty ? [] : [papers]
@@ -83,11 +83,11 @@ extension Shop {
             return groups
         case .more:
             return [[
-                JobAction(kind: .duplicate, title: w.callIt("mac.duplicate"),
+                JobAction(kind: .duplicate, title: w.callIt("mac.ja_duplicate_job"),
                           why: canMoveJobs && lockAllows("orders", "create") ? nil : readOnly),
-                JobAction(kind: .editJob, title: w.callIt("mac.edit_job") + "\u{2026}",
+                JobAction(kind: .editJob, title: w.callIt("mac.ja_edit_job") + "\u{2026}",
                           why: canMoveJobs ? nil : readOnly),
-                JobAction(kind: .orderDetails, title: w.callIt("mac.order_details") + "\u{2026}",
+                JobAction(kind: .orderDetails, title: w.callIt("mac.ja_order_details") + "\u{2026}",
                           why: canMoveJobs ? nil : readOnly),
                 JobAction(kind: .timeline, title: w.callIt("ord.timeline") + "\u{2026}"),
             ]]
@@ -112,6 +112,16 @@ extension Shop {
         case .editJob: pendingEdit = hold
         case .orderDetails: pendingDetails = hold
         case .timeline: pendingHistory = HistoryRequest(id: job.id, project: job.project)
+        }
+    }
+
+    /// A paper's name in the page's menus: sentence case, as the frame writes
+    /// it. The menu bar keeps its Title Case names (`paperTitleKey`).
+    static func jobActionPaperKey(_ kind: KhaytEngine.ShopPaper) -> String {
+        switch kind {
+        case .packingSlip: "mac.ja_packing_slip"
+        case .deliveryNote: "mac.ja_delivery_note"
+        case .workOrder: "mac.ja_work_order"
         }
     }
 
