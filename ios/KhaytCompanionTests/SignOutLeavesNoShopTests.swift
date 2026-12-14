@@ -42,6 +42,41 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         return names.contains { (try? Data(contentsOf: dir.appending(path: $0)))?.range(of: Data(needle.utf8)) != nil }
     }
 
+    /// The shared HTTP cache's own files (`Library/Caches/<bundle id>/Cache.db`, its `-wal` and `-shm`,
+    /// and `fsCachedData/`): the cache answers from memory for a moment, so its disk is read here.
+    static func httpCacheFilesHolding(_ needle: String) -> [String] {
+        guard let dir = ShopTraces.httpCacheDirectory,
+              let walk = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil) else { return [] }
+        var found: [String] = []
+        for case let url as URL in walk where (try? Data(contentsOf: url))?.range(of: Data(needle.utf8)) != nil {
+            found.append(url.lastPathComponent)
+        }
+        return found.sorted()
+    }
+
+    /// What an older build's shared cache left on disk, written as plain files (nothing opens them
+    /// as SQLite): the store, its write-ahead log, and a body kept in `fsCachedData/`.
+    static func plantOldHTTPCacheFiles(holding needle: String) throws {
+        let dir = try XCTUnwrap(ShopTraces.httpCacheDirectory)
+        let bodies = dir.appending(path: "fsCachedData", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: bodies, withIntermediateDirectories: true)
+        let bytes = Data(#"{"store":{"clients":[{"name":"\#(needle) Client"}]}}"#.utf8)
+        try Data("SQLite format 3\0".utf8).write(to: dir.appending(path: "Cache.db"))
+        try bytes.write(to: dir.appending(path: "Cache.db-wal"))
+        try bytes.write(to: bodies.appending(path: UUID().uuidString))
+    }
+
+    /// Every file under `Library/Caches` holding the bytes: where any URL cache would write.
+    static func cachesHolding(_ needle: String) -> [String] {
+        guard let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              let walk = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil) else { return [] }
+        var found: [String] = []
+        for case let url as URL in walk where (try? Data(contentsOf: url))?.range(of: Data(needle.utf8)) != nil {
+            found.append(url.path(percentEncoded: false).replacingOccurrences(of: dir.path(percentEncoded: false), with: ""))
+        }
+        return found.sorted()
+    }
+
     /// What a failing run needs to tell a late write (the app's case: written AFTER Sign out) from a
     /// file never removed: each cookie file's times against the last `forget`, and what memory holds.
     static func cookieFileDiagnosis() -> String {
@@ -225,7 +260,12 @@ final class SignOutLeavesNoShopTests: XCTestCase {
                                                      "rev": .number(1)])])]
         let pull = Task { try? await api.pullBook(into: book) }
         await HeldMac.hold.reached()
+        let signedOut = Date()
         api.unpair()
+        // The cancel lands promptly (Dec 15): deleting the HTTP cache's files under its open SQLite
+        // handle once held CFNetwork for 10 s, and the cancel came after the answer.
+        while !HeldMac.stopped, Date().timeIntervalSince(signedOut) < 1 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(HeldMac.stopped, "Sign out's cancel took more than 1 s to reach the Mac's request")
         HeldMac.hold.release()
         _ = await pull.value
         // Sign out cancels the request still out (Dec 10 review), so the held
@@ -390,6 +430,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
                                       headerFields: ["Content-Type": "application/json"])!,
             data: Data(#"{"store":{"clients":[{"name":"\#(marker) Client"}]}}"#.utf8))
         URLCache.shared.storeCachedResponse(cached, for: URLRequest(url: cachedURL))
+        // And the disk store an older build's cache left: this build never opens it.
+        try Self.plantOldHTTPCacheFiles(holding: marker)
         if let cookie = HTTPCookie(properties: [.domain: Self.host, .path: "/", .name: "khayt",
                                                 .value: marker, .expires: Date().addingTimeInterval(3600)]) {
             HTTPCookieStorage.shared.setCookie(cookie)
@@ -414,6 +456,9 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // a slow full run did, and failed. Waiting for it tests the real case,
         // a shop's cookie set long before Sign out, on every run.
         expected.append("cookie file")
+        // The HTTP cache ON DISK too: the store an older build left (Dec 15: this build keeps the
+        // shared cache in memory only, `keepHTTPCacheInMemory`).
+        expected.append("HTTP cache file")
         // Bounded, and long enough for a loaded simulator: the App Group's
         // defaults read back through a fresh `UserDefaults(suiteName:)` lag
         // under load (cfprefsd), which also failed this check in full runs.
@@ -427,6 +472,78 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             XCTAssertTrue(planted.contains(place), "\(place) was not planted: \(planted)")
         }
         return api
+    }
+
+    /// The CI flake (Dec 14, run 49333690831): an answer stored a moment before Sign out reached the
+    /// cache's SQLite store only after it, so `Cache.db-wal` held the shop's answer once Sign out had
+    /// returned. This build's shared cache keeps nothing on disk, so no write can land after.
+    func testAnHTTPCacheWriteLandingAfterSignOutLeavesNothingOnDisk() async throws {
+        let url = URL(string: "http://\(Self.host):3300/api/store?late=\(marker)")!
+        let answer = CachedURLResponse(
+            response: HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!,
+            data: Data("\(marker) late answer".utf8))
+        URLCache.shared.storeCachedResponse(answer, for: URLRequest(url: url))
+        ShopTraces.forget()
+        let until = Date().addingTimeInterval(5)
+        var left: [String] = []
+        while Date() < until {
+            left = Self.cachesHolding(marker)
+            if !left.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(left, [], "the cache wrote the shop's answer to disk after Sign out")
+    }
+
+    /// The launch sets the shared cache to memory only (Dec 15): an answer stored in it is kept,
+    /// and never reaches any file, before Sign out or after it.
+    func testTheSharedHTTPCacheKeepsAnswersInMemoryOnly() async throws {
+        XCTAssertEqual(URLCache.shared.diskCapacity, 0)
+        let api = try await plantShop(pairedWithMac: true)
+        api.unpair()
+        try await expectNoShopLeft()
+        let again = "\(marker)-again"
+        let url = URL(string: "http://\(Self.host):3300/api/again")!
+        URLCache.shared.storeCachedResponse(
+            CachedURLResponse(response: HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!,
+                              data: Data(again.utf8)),
+            for: URLRequest(url: url))
+        XCTAssertEqual(URLCache.shared.cachedResponse(for: URLRequest(url: url)).map { String(decoding: $0.data, as: UTF8.self) },
+                       again, "the cache answers from memory after Sign out")
+        try await Task.sleep(for: .seconds(3))          // longer than the disk store took to write (about 1 s)
+        XCTAssertEqual(Self.cachesHolding(again), [], "the shared cache wrote to disk")
+        XCTAssertEqual(ShopTraces.lastForget.failed, [])
+        ShopTraces.forget()
+    }
+
+    /// The launch keeps the shared cache off the disk before anything touches it (Dev Hub, Dec 15):
+    /// this process holds no file of the disk store open, and the call comes right after the cookie guard.
+    func testNothingHoldsTheHTTPCacheDiskStoreOpen() throws {
+        let dir = try XCTUnwrap(ShopTraces.httpCacheDirectory).resolvingSymlinksInPath().path(percentEncoded: false)
+        var open: [String] = []
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        for fd in 0..<Int32(getdtablesize()) where fcntl(fd, F_GETPATH, &path) == 0 {
+            let name = String(cString: path)
+            if name.contains("/Cache.db") || name.contains("/fsCachedData") { open.append(name) }
+        }
+        XCTAssertEqual(open.filter { $0.hasPrefix(dir) || $0.contains("/Caches/\(Bundle.main.bundleIdentifier ?? "-")/") }, [],
+                       "a file of the shared cache's disk store is open")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let app = try String(contentsOf: root.appending(path: "KhaytCompanion/KhaytCompanionApp.swift"), encoding: .utf8)
+        let body = try XCTUnwrap(app.range(of: "init() {")).upperBound
+        // Second, after the cookie guard alone (`CookieLaunchGuardTests`), which reads cookie files only.
+        let calls = app[body...].split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("//") }.prefix(2)
+        XCTAssertEqual(Array(calls), ["ShopTraces.forgetLeftCookies(signedOut: ShopTraces.signedOutOfEverything)",
+                                      "ShopTraces.keepHTTPCacheInMemory()"])
+    }
+
+    /// The launch deletes the store an older build's cache left, without opening it.
+    func testTheLaunchDeletesAnOldHTTPCacheStore() throws {
+        try Self.plantOldHTTPCacheFiles(holding: marker)
+        XCTAssertFalse(Self.httpCacheFilesHolding(marker).isEmpty)
+        ShopTraces.keepHTTPCacheInMemory()
+        XCTAssertEqual(Self.httpCacheFilesHolding(marker), [])
+        XCTAssertEqual(URLCache.shared.diskCapacity, 0)
     }
 
     /// The client keeps no HTTP cache of the Mac's answers at all, nor the
@@ -457,8 +574,14 @@ final class SignOutLeavesNoShopTests: XCTestCase {
                                                            .expires: Date().addingTimeInterval(3600)]))
         HTTPCookieStorage.shared.setCookie(cookie)
         let deadline = Date().addingTimeInterval(15)
-        while !Self.cookieFileHolds(marker), Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertTrue(Self.cookieFileHolds(marker), "the store wrote its file (the case under test)")
+        // The loop's own reading is the one judged: read again, the file can be caught mid-rewrite by
+        // the store (failed once in 5 runs, Dec 15, at 10 s with 5 s of the deadline left).
+        var written = Self.cookieFileHolds(marker)
+        while !written, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+            written = Self.cookieFileHolds(marker)
+        }
+        XCTAssertTrue(written, "the store wrote its file (the case under test)")
         let removal = ShopTraces.forget()
         XCTAssertFalse(Self.cookieFileHolds(marker), "the shop's cookie is still in the store's file after Sign out")
         XCTAssertFalse(HTTPCookieStorage.shared.cookies?.contains { $0.value == marker } ?? false)
@@ -580,6 +703,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             found.append("HTTP cache")
         }
         if HTTPCookieStorage.shared.cookies?.contains(where: { $0.value.contains(needle) }) == true { found.append("cookies") }
+        if memoryCache, !Self.httpCacheFilesHolding(needle).isEmpty { found.append("HTTP cache file") }
         return found.sorted()
     }
 

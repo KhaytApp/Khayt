@@ -62,10 +62,42 @@ enum ShopTraces {
         URLCache.shared.removeAllCachedResponses()
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
+        // And the files an older build's cache left (Dec 14). This build never opens them
+        // (`keepHTTPCacheInMemory`), so they are deleted with no SQLite handle on them.
+        let cache = removeHTTPCacheFiles()
+        removal.removed += cache.removed
+        removal.failed += cache.failed
         lastForget = removal
         owesRetry = !removal.failed.isEmpty
         lastForgetAt = Date()
         return removal
+    }
+
+    /// At launch, first, before anything touches the shared HTTP cache: it keeps answers in memory
+    /// only, and the store an older build kept on disk is deleted unopened (Dec 15). No session of
+    /// this build reads the shared cache (each sets `urlCache = nil`), so nothing it might cache
+    /// reaches the disk. The disk store had to go: an answer stored a moment before Sign out reached
+    /// its `Cache.db-wal` after it (Dec 14), and deleting the store's files under the live cache
+    /// broke its SQLite handle; its retries held CFNetwork for 10 s, which delayed Sign out's
+    /// cancel of a request still out to the Mac (merge-group run 49391528549).
+    nonisolated static func keepHTTPCacheInMemory() {
+        let left = removeHTTPCacheFiles(during: "launch")
+        if !left.failed.isEmpty { owesRetry = true }
+        URLCache.shared = URLCache(memoryCapacity: 4 * 1024 * 1024, diskCapacity: 0, directory: memoryOnlyHTTPCacheDirectory)
+    }
+
+    /// Where the memory-only cache is pointed: a folder of its own, so it never opens the old store.
+    nonisolated static var memoryOnlyHTTPCacheDirectory: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appending(path: "khayt-http-memory-only", directoryHint: .isDirectory)
+    }
+
+    /// The shared HTTP cache's folder: `Library/Caches/<bundle id>`, which holds its SQLite store
+    /// (`Cache.db`, `-wal`, `-shm`) and `fsCachedData/`.
+    nonisolated static var httpCacheDirectory: URL? {
+        guard let id = Bundle.main.bundleIdentifier,
+              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        return caches.appending(path: id, directoryHint: .isDirectory)
     }
 
     /// When the last `forget` ran: a test failure says whether a file it finds was written after.
@@ -123,6 +155,9 @@ enum ShopTraces {
         let more = removeCookieFiles(in: cookies)
         removal.removed += more.removed
         removal.failed += more.failed
+        let cache = removeHTTPCacheFiles(during: "launch")
+        removal.removed += cache.removed
+        removal.failed += cache.failed
         if removal.failed.isEmpty { owesRetry = false }
         else { log.error("Sign out's deletes still failed at launch: \(removal.failed.count, privacy: .public)") }
         return removal
@@ -144,6 +179,14 @@ enum ShopTraces {
         during: String = "Sign out"
     ) -> Removal {
         remove(in: dir, label: "cookies", during: during) { $0.hasSuffix(".binarycookies") }
+    }
+
+    /// The shared HTTP cache's files: its SQLite store (`Cache.db`, `-wal`, `-shm`) and the bodies it
+    /// keeps beside it (`fsCachedData`). Nothing else in that folder is touched.
+    nonisolated static func removeHTTPCacheFiles(in dir: URL? = httpCacheDirectory,
+                                                 during: String = "Sign out") -> Removal {
+        guard let dir else { return Removal() }
+        return remove(in: dir, label: "HTTP cache", during: during) { $0.hasPrefix("Cache.db") || $0 == "fsCachedData" }
     }
 
     /// Delete the shop's papers and quoted files from `dir`. Anything else in
