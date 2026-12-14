@@ -150,7 +150,9 @@ try {
 
   // ── Professional: the baseline ──
   const proBoard = await board();
-  ok(proBoard.heads.length === 8 && !proBoard.quotesOnBoard && !proBoard.anyNote, `Professional: eight columns, quotes above the board (${proBoard.heads.join(' · ')})`);
+  // C4 (Figma 302:151): every shop's board takes its quotes in as the first column, not only Simple's.
+  ok(proBoard.heads.length === 9 && proBoard.heads[0] === 'Quote' && proBoard.quotesOnBoard && proBoard.quoteCard && !proBoard.anyNote,
+    `Professional: Quote first, then the eight columns (${proBoard.heads.join(' · ')})`);
   ok(proBoard.readyCards === 126 && proBoard.readyMore === null && proBoard.heldChip === null, `Professional: Completed is not capped and no card has the Simple chip (${proBoard.readyCards})`);
   const proCust = await fullEditor();
   ok(!proCust.simple && proCust.terms, 'Professional: the customer editor is the full one');

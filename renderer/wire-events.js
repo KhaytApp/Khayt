@@ -1395,6 +1395,12 @@ function wireEvents() {
     window.KhaytQueueList?.setQueueView?.('list');
   });
   document.querySelector('.kanban')?.addEventListener('click', (e) => {
+    // The card's ⋯ menu (C4): Open job, and Mark paid — the board's Mark paid had no handler here, so
+    // it did nothing; it opens the same payment sheet the orders log's does.
+    const openJob = e.target.closest('[data-act="edit-log"]');
+    if (openJob) { if (typeof openJobPage === 'function') openJobPage(openJob.dataset.id); return; }
+    const payCard = e.target.closest('[data-act="pay"]');
+    if (payCard) { openPaymentModal(payCard.dataset.id); return; }
     const kanbanTimeline = e.target.closest('[data-act="order-timeline"]');
     if (kanbanTimeline) { openOrderTimeline(kanbanTimeline.dataset.id); return; }
     const orderLabel = e.target.closest('[data-act="order-label"]');
@@ -1560,6 +1566,18 @@ function wireEvents() {
     if (reject)  rejectQuote(reject.dataset.id);
     if (share)   exportInvoicePDF(share.dataset.id, { askWhere: true, openAfter: true });
     if (quoteLink) openQuoteApprovalLinkModal(quoteLink.dataset.id);
+    // A quote card on the board opens its job, as every other card does (C4); never a click on a control.
+    // Open job in its menu is answered by the board's own handler, which this section sits inside.
+    if (approve || reject || share || quoteLink) return;
+    if (e.target.closest('button, a, input, select, textarea, label, summary, .ovf-menu')) return;
+    const card = e.target.closest('.kanban-card.is-quote.is-openable');
+    if (card && typeof openJobPage === 'function') openJobPage(card.dataset.orderId);
+  });
+  $('#quotesSection')?.addEventListener('keydown', (e) => {
+    const card = e.target.closest && e.target.closest('.kanban-card.is-quote.is-openable');
+    if (!card || e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    if (typeof openJobPage === 'function') openJobPage(card.dataset.orderId);
   });
 
   // Save-as-Quote button
