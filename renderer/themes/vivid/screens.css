@@ -12,7 +12,7 @@ body.khayt-vivid .vv-dash > .dash-attn {
 
 body.khayt-vivid .vv-dash {
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--fs-body, 14px);
   line-height: 1.45;
 }
 
@@ -53,9 +53,9 @@ body.khayt-vivid .vv-tile-ic {
   position: relative;
   z-index: 1;
 }
-body.khayt-vivid .vv-tile-l { font-size: 12.5px; opacity: 0.92; font-weight: 600; position: relative; z-index: 1; }
+body.khayt-vivid .vv-tile-l { font-size: var(--fs-meta, 12.5px); opacity: 0.92; font-weight: 600; position: relative; z-index: 1; }
 body.khayt-vivid .vv-tile-v {
-  font-size: 28px;
+  font-size: var(--fs-title, 28px);
   font-weight: 800;
   letter-spacing: -0.5px;
   margin-block-start: 2px;
@@ -63,9 +63,9 @@ body.khayt-vivid .vv-tile-v {
   z-index: 1;
   font-variant-numeric: tabular-nums;
 }
-body.khayt-vivid .vv-tile-u { font-size: 14px; font-weight: 700; }
+body.khayt-vivid .vv-tile-u { font-size: var(--fs-body, 14px); font-weight: 700; }
 body.khayt-vivid .vv-tile-d {
-  font-size: 11.5px;
+  font-size: var(--fs-meta, 11.5px);
   font-weight: 700;
   margin-block-start: 6px;
   display: inline-flex;
@@ -107,7 +107,7 @@ body.khayt-vivid .vv-card {
 }
 body.khayt-vivid .vv-card h3 {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: var(--fs-body, 13px);
   color: var(--ink-2);
   font-weight: 700;
   display: flex;
@@ -118,7 +118,7 @@ body.khayt-vivid .vv-attn { margin-block-end: 4px; }
 body.khayt-vivid .vv-empty {
   text-align: center;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--fs-body, 13px);
   padding: 20px 0;
 }
 
@@ -147,8 +147,8 @@ body.khayt-vivid .vv-bar-col {
   background: linear-gradient(180deg, var(--hue, var(--accent)), var(--hue-2, var(--accent-2)));
   transition: height 0.4s;
 }
-body.khayt-vivid .vv-bar-cap { font-size: 11px; color: var(--ink-4); font-weight: 600; }
-body.khayt-vivid .vv-bar-amt { font-size: 10px; color: var(--ink-4); }
+body.khayt-vivid .vv-bar-cap { font-size: var(--fs-eyebrow, 11px); color: var(--ink-4); font-weight: 600; }
+body.khayt-vivid .vv-bar-amt { font-size: var(--fs-eyebrow, 10px); color: var(--ink-4); }
 
 /* ---------- SVG donut ---------- */
 body.khayt-vivid .vv-donut-wrap {
@@ -161,7 +161,7 @@ body.khayt-vivid .vv-legend {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  font-size: 13px;
+  font-size: var(--fs-body, 13px);
 }
 body.khayt-vivid .vv-leg-row { display: flex; align-items: center; gap: 9px; }
 body.khayt-vivid .vv-leg-sw { width: 11px; height: 11px; border-radius: 4px; flex: none; }
@@ -183,27 +183,27 @@ body.khayt-vivid .vv-workrow:last-child { border-block-end: none; }
 body.khayt-vivid .vv-grow { flex: 1; min-width: 0; }
 body.khayt-vivid .vv-nm {
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: var(--fs-body, 13.5px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 body.khayt-vivid .vv-meta {
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
   color: var(--ink-4);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 body.khayt-vivid .vv-badge-stat {
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   font-weight: 800;
   padding: 3px 9px;
   border-radius: 99px;
   flex: none;
   white-space: nowrap;
 }
-body.khayt-vivid .vv-due { font-size: 12px; color: var(--ink-2); font-weight: 600; flex: none; }
+body.khayt-vivid .vv-due { font-size: var(--fs-meta, 12px); color: var(--ink-2); font-weight: 600; flex: none; }
 body.khayt-vivid .vv-attn-ico {
   width: 30px;
   height: 30px;
@@ -235,10 +235,10 @@ body.khayt-vivid .vv-ring-pct {
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
 }
 body.khayt-vivid .vv-fleet-tail { text-align: end; flex: none; }
-body.khayt-vivid .vv-fleet-state { font-size: 12px; font-weight: 700; }
+body.khayt-vivid .vv-fleet-state { font-size: var(--fs-meta, 12px); font-weight: 700; }
 body.khayt-vivid .vv-statusdot {
   width: 9px;
   height: 9px;
@@ -280,7 +280,7 @@ body.khayt-vivid .khayt-scroll.content label {
 
 /* Section card headers → prototype panel-header weight/size. */
 body.khayt-vivid .khayt-scroll.content .card-head {
-  font-size: 13px;
+  font-size: var(--fs-head, 13px);
   font-weight: 800;
   letter-spacing: -0.1px;
   color: var(--ink);

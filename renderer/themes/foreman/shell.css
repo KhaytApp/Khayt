@@ -72,7 +72,7 @@ body.khayt-foreman .fm-bar {
   border: 0; border-bottom: 1px solid var(--line);
   background: var(--fm-crit-bg);
   color: var(--fm-crit);
-  font: inherit; font-size: 12.5px; text-align: start;
+  font: inherit; font-size: var(--fs-meta, 12.5px); text-align: start;
   cursor: pointer;
 }
 body.khayt-foreman .fm-bar:hover { filter: brightness(0.98); }
@@ -86,7 +86,7 @@ body.khayt-foreman .fm-bar-dot {
   background: currentColor; flex: 0 0 auto;
 }
 body.khayt-foreman .fm-bar-n {
-  font-family: var(--font-num); font-weight: 700; font-size: 14px;
+  font-family: var(--font-num); font-weight: 700; font-size: var(--fs-body, 14px);
   font-variant-numeric: tabular-nums;
 }
 body.khayt-foreman .fm-bar-go { margin-inline-start: auto; opacity: 0.75; }
@@ -114,7 +114,7 @@ body.khayt-foreman .fm-docket-head h2 {
   letter-spacing: -0.01em;
 }
 body.khayt-foreman .fm-count {
-  font-family: var(--font-num); font-size: 12px; font-variant-numeric: tabular-nums;
+  font-family: var(--font-num); font-size: var(--fs-meta, 12px); font-variant-numeric: tabular-nums;
   padding: 1px 7px; border-radius: 999px;
   background: var(--fm-crit-bg); color: var(--fm-crit);
 }
@@ -144,14 +144,14 @@ body.khayt-foreman .fm-row.focused {
 }
 body.khayt-foreman .fm-row-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 body.khayt-foreman .fm-row-title {
-  font-weight: 600; font-size: 13px;
+  font-weight: 600; font-size: var(--fs-body, 13px);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-body.khayt-foreman .fm-row-detail { font-size: 11.5px; color: var(--ink-3); }
+body.khayt-foreman .fm-row-detail { font-size: var(--fs-meta, 11.5px); color: var(--ink-3); }
 
 body.khayt-foreman .fm-sev {
   flex: 0 0 auto;
-  font-family: var(--font-num); font-size: 9.5px; letter-spacing: 0.06em;
+  font-family: var(--font-num); font-size: var(--fs-eyebrow, 9.5px); letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 2px 6px; border-radius: 4px;
   margin-top: 1px;
@@ -164,7 +164,7 @@ body.khayt-foreman .fm-idle  .fm-sev, body.khayt-foreman .fm-sev.fm-idle  { back
 
 body.khayt-foreman .fm-hint {
   flex: 0 0 auto; padding: 8px 16px;
-  font-size: 11px; color: var(--ink-4);
+  font-size: var(--fs-eyebrow, 11px); color: var(--ink-4);
   border-top: 1px solid var(--line-2);
 }
 
@@ -176,7 +176,7 @@ body.khayt-foreman .fm-clear {
 body.khayt-foreman .fm-clear strong {
   font-family: var(--font-ui); font-size: 18px; font-weight: 600; color: var(--fm-clear);
 }
-body.khayt-foreman .fm-clear span { font-size: 12px; color: var(--ink-3); }
+body.khayt-foreman .fm-clear span { font-size: var(--fs-meta, 12px); color: var(--ink-3); }
 
 /* ---- 3. Detail pane ---- */
 body.khayt-foreman .fm-detail {
@@ -195,10 +195,10 @@ body.khayt-foreman .fm-detail-card h2 {
   font-family: var(--font-ui);
   margin: 10px 0 6px; font-size: 22px; font-weight: 600; letter-spacing: -0.015em;
 }
-body.khayt-foreman .fm-detail-card p { margin: 0 0 16px; color: var(--ink-2); font-size: 13.5px; }
+body.khayt-foreman .fm-detail-card p { margin: 0 0 16px; color: var(--ink-2); font-size: var(--fs-body, 13.5px); }
 body.khayt-foreman .fm-actions { display: flex; gap: 8px; }
 body.khayt-foreman .fm-detail-empty {
-  color: var(--ink-4); font-size: 13px; padding: 30px 4px;
+  color: var(--ink-4); font-size: var(--fs-body, 13px); padding: 30px 4px;
 }
 
 @media (max-width: 1000px) {
@@ -224,7 +224,7 @@ body.khayt-foreman .fm-row.fm-group .fm-row-title { font-weight: 600; }
 body.khayt-foreman .fm-row.fm-group .fm-row-detail { color: var(--ink-4); }
 body.khayt-foreman .fm-chev {
   margin-inline-start: auto;
-  font-family: var(--font-num); font-size: 13px; color: var(--ink-3);
+  font-family: var(--font-num); font-size: var(--fs-body, 13px); color: var(--ink-3);
   flex: 0 0 auto; align-self: center;
 }
 /* Items under an open group are stepped in, so the run reads as belonging to
@@ -234,6 +234,6 @@ body.khayt-foreman .fm-row.fm-group[aria-expanded="true"] ~ .fm-row {
   margin-inline-start: 14px;
 }
 body.khayt-foreman .fm-note {
-  font-size: 12px; color: var(--ink-3);
+  font-size: var(--fs-meta, 12px); color: var(--ink-3);
   border-top: 1px solid var(--line-2); padding-top: 10px; margin-top: -4px;
 }

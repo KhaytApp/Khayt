@@ -80,7 +80,7 @@ body.khayt-vivid .khayt-nav {
 }
 body.khayt-vivid .khayt-navsec { margin: 4px 0 2px; }
 body.khayt-vivid .khayt-navhead {
-  font-size: 10px;
+  font-size: var(--fs-eyebrow, 10px);
   font-weight: 700;
   letter-spacing: 1.4px;
   text-transform: uppercase;
@@ -112,7 +112,7 @@ body.khayt-vivid .khayt-navitem {
   border-radius: 12px;
   background: transparent;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--fs-body, 13.5px);
   font-weight: 600;
   text-align: start;
   position: relative;
@@ -171,7 +171,7 @@ body.khayt-vivid .khayt-navitem .khayt-live {
 }
 body.khayt-vivid .khayt-navitem .khayt-pro {
   margin-inline-start: auto;
-  font-size: 9px;
+  font-size: var(--fs-eyebrow, 9px);
   font-weight: 800;
   color: #fff;
   background: linear-gradient(120deg, var(--accent), var(--accent-2));
@@ -271,7 +271,7 @@ body.khayt-vivid #topbarPageTitle {
   color: #fff;
 }
 body.khayt-vivid #topbarPageSubtitle {
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
   color: rgba(255, 255, 255, 0.85);
   font-weight: 600;
 }
@@ -366,7 +366,7 @@ body.khayt-vivid .vv-seg button {
   background: transparent;
   border-radius: 8px;
   padding: 5px 14px;
-  font-size: 12.5px;
+  font-size: var(--fs-meta, 12.5px);
   color: rgba(255, 255, 255, 0.85);
   cursor: pointer;
   font-weight: 700;
@@ -388,7 +388,7 @@ body.khayt-vivid #vividStatusBar {
   padding: 0 22px;
   background: var(--surface);
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
   color: var(--ink-2);
 }
 body.khayt-vivid #vividStatusBar .vv-sb-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
@@ -429,7 +429,7 @@ body.khayt-vivid .panel {
 
 body.khayt-vivid table thead th {
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   letter-spacing: 0.6px;
   color: var(--ink-4);
   font-weight: 800;
