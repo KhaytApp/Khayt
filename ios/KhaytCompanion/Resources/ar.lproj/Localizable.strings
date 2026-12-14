@@ -2137,8 +2137,6 @@
 
 /* This payment: the Record payment box takes today's money (Dec 13, every app) */
 "pay.this_payment" = "هذه الدفعة";
-"pay.paid_so_far" = "المدفوع حتى الآن: %@";
-"pay.owed_after" = "المتبقي بعد هذه الدفعة: %@";
 "pay.above_bill_by" = "زيادةً على الفاتورة بمبلغ %@";
 "pay.paid_in_full" = "دفع المبلغ كاملًا";
 "pay.correct_total" = "تصحيح إجمالي المدفوع";
@@ -2167,3 +2165,16 @@
 "cn.over_room" = "هذا أكثر من المتبقي للإشعار (%@).";
 "cn.room_changed" = "تغيّر هذا الطلب منذ فتحته: المتبقي لإشعار دائن الآن %@. لم يُصدر شيء. راجع المبلغ وحاول مرة أخرى.";
 "cn.no_amount" = "أدخل مبلغ الإشعار، أو اختر إشعارًا بالمبلغ كاملًا.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "الإجمالي (شامل)";
+"job.money.days_overdue" = "متأخر %@ يومًا";
+"job.money.remind" = "إرسال تذكير";
+"job.money.paid_so_far" = "المدفوع حتى الآن";
+"job.money.owed_after" = "المتبقي بعد هذه الدفعة";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d تجاوزت تاريخ الاستحقاق";
+"today.next_up" = "التالي";
+"today.all_jobs" = "كل الطلبات";
+"today.on_the_floor" = "في الورشة";

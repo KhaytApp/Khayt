@@ -2704,6 +2704,8 @@
   "jp.pav_new_invoice": "新しい請求書",
   "jp.owed_back": "顧客の残高",
   "log.paid_after_void": "取消後に入金",
+  "log.owes": "未収あり",
+  "log.past_payment_date": "支払期日超過",
   "an.owed_back": "顧客の残高（取消後に入金）",
   "pav.refund_title": "返金を記録",
   "pav.refund_save": "返金を記録",
