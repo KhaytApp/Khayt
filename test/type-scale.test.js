@@ -63,7 +63,6 @@ const INLINE_CEILING = {
   'renderer/order-flows.js': 86,
   'renderer/plugins.js': 30,
   'renderer/printfiles.js': 22,
-  'renderer/settings.js': 333,
   'renderer/shell.js': 5,
   'renderer/tour.js': 3,
   'renderer/views.js': 14,
