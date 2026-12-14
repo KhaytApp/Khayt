@@ -265,7 +265,7 @@
         <p class="sm-sub">${esc(monthName(m.month, true))}</p>
         <div class="sm-tiles">
           ${tile('moneyEarned', t('sm.money_earned'), money0(m.earned.total), plural(m.earned.jobs, 'sm.money_from_jobs_one', 'sm.money_from_jobs'), { act: 'money-earned' })}
-          ${tile('moneyOwed', t('sm.money_owed'), money0(m.owed.total), m.owed.overdue ? plural(m.owed.overdue, 'sm.money_overdue_one', 'sm.money_overdue') : t('sm.money_none_overdue'), { act: 'money-owed', warn: m.owed.overdue > 0 })}
+          ${tile('moneyOwed', t('sm.money_owed'), money0(m.owed.total), m.owed.overdue ? t('sm.money_past_payment', { n: m.owed.overdue }) : '', { act: 'money-owed', warn: m.owed.overdue > 0 })}
           ${tile('moneySpent', t('sm.money_spent'), money0(m.spent.total), plural(m.spent.count, 'sm.money_expenses_one', 'sm.money_expenses'), { act: 'money-spent' })}
           ${vatTile}
         </div>
