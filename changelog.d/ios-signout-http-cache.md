@@ -1,0 +1,1 @@
+- iPhone: Sign out now deletes the shared HTTP cache's files on disk, not only its entries. An answer stored just before Sign out could reach the cache's store a moment after it and stay in `Cache.db-wal`; the sign-out test now waits for that file before Sign out, so it checks the real case on every run.

@@ -62,10 +62,29 @@ enum ShopTraces {
         URLCache.shared.removeAllCachedResponses()
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
+        // And its files (Dec 14): an answer stored a moment before reaches the cache's SQLite store
+        // only after the calls above, and it stayed in `Cache.db-wal` (seen 1 run in 5). Deleted, a
+        // write still pending lands in a file nothing can open again; the next launch starts empty.
+        let cache = removeHTTPCacheFiles()
+        removal.removed += cache.removed
+        removal.failed += cache.failed
+        // The old cache keeps its SQLite handle on the deleted files: a fresh one opens new files, so
+        // anything that later uses the shared cache (`URLSession.shared`) after signing in again caches
+        // as before. No session of the app's captured the old one (each sets `urlCache = nil`).
+        let old = URLCache.shared
+        URLCache.shared = URLCache(memoryCapacity: old.memoryCapacity, diskCapacity: old.diskCapacity, directory: nil)
         lastForget = removal
         owesRetry = !removal.failed.isEmpty
         lastForgetAt = Date()
         return removal
+    }
+
+    /// The shared HTTP cache's folder: `Library/Caches/<bundle id>`, which holds its SQLite store
+    /// (`Cache.db`, `-wal`, `-shm`) and `fsCachedData/`.
+    nonisolated static var httpCacheDirectory: URL? {
+        guard let id = Bundle.main.bundleIdentifier,
+              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        return caches.appending(path: id, directoryHint: .isDirectory)
     }
 
     /// When the last `forget` ran: a test failure says whether a file it finds was written after.
@@ -123,6 +142,9 @@ enum ShopTraces {
         let more = removeCookieFiles(in: cookies)
         removal.removed += more.removed
         removal.failed += more.failed
+        let cache = removeHTTPCacheFiles(during: "launch")
+        removal.removed += cache.removed
+        removal.failed += cache.failed
         if removal.failed.isEmpty { owesRetry = false }
         else { log.error("Sign out's deletes still failed at launch: \(removal.failed.count, privacy: .public)") }
         return removal
@@ -144,6 +166,14 @@ enum ShopTraces {
         during: String = "Sign out"
     ) -> Removal {
         remove(in: dir, label: "cookies", during: during) { $0.hasSuffix(".binarycookies") }
+    }
+
+    /// The shared HTTP cache's files: its SQLite store (`Cache.db`, `-wal`, `-shm`) and the bodies it
+    /// keeps beside it (`fsCachedData`). Nothing else in that folder is touched.
+    nonisolated static func removeHTTPCacheFiles(in dir: URL? = httpCacheDirectory,
+                                                 during: String = "Sign out") -> Removal {
+        guard let dir else { return Removal() }
+        return remove(in: dir, label: "HTTP cache", during: during) { $0.hasPrefix("Cache.db") || $0 == "fsCachedData" }
     }
 
     /// Delete the shop's papers and quoted files from `dir`. Anything else in

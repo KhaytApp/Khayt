@@ -42,6 +42,18 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         return names.contains { (try? Data(contentsOf: dir.appending(path: $0)))?.range(of: Data(needle.utf8)) != nil }
     }
 
+    /// The shared HTTP cache's own files (`Library/Caches/<bundle id>/Cache.db`, its `-wal` and `-shm`,
+    /// and `fsCachedData/`): the cache answers from memory for a moment, so its disk is read here.
+    static func httpCacheFilesHolding(_ needle: String) -> [String] {
+        guard let dir = ShopTraces.httpCacheDirectory,
+              let walk = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil) else { return [] }
+        var found: [String] = []
+        for case let url as URL in walk where (try? Data(contentsOf: url))?.range(of: Data(needle.utf8)) != nil {
+            found.append(url.lastPathComponent)
+        }
+        return found.sorted()
+    }
+
     /// What a failing run needs to tell a late write (the app's case: written AFTER Sign out) from a
     /// file never removed: each cookie file's times against the last `forget`, and what memory holds.
     static func cookieFileDiagnosis() -> String {
@@ -414,6 +426,11 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // a slow full run did, and failed. Waiting for it tests the real case,
         // a shop's cookie set long before Sign out, on every run.
         expected.append("cookie file")
+        // The HTTP cache ON DISK too (Dec 14): the cache writes its answer to its SQLite store a moment
+        // after it is stored. Signed out first, the write never happened and the test passed; on a slow
+        // runner it landed first, and deleting the row left the answer's bytes in `Cache.db-wal`. Waited
+        // for, every run tests the real case: an older build's answers written long before Sign out.
+        expected.append("HTTP cache file")
         // Bounded, and long enough for a loaded simulator: the App Group's
         // defaults read back through a fresh `UserDefaults(suiteName:)` lag
         // under load (cfprefsd), which also failed this check in full runs.
@@ -427,6 +444,51 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             XCTAssertTrue(planted.contains(place), "\(place) was not planted: \(planted)")
         }
         return api
+    }
+
+    /// The CI flake (Dec 14, run 49333690831): an answer stored a moment before Sign out reaches the
+    /// cache's SQLite store only after it, so the store's `Cache.db-wal` held the shop's answer once
+    /// Sign out had returned. Sign out deletes the store's files; whatever the cache writes after
+    /// that goes to a file already deleted, never one a later launch reads.
+    func testAnHTTPCacheWriteLandingAfterSignOutLeavesNothingOnDisk() async throws {
+        let url = URL(string: "http://\(Self.host):3300/api/store?late=\(marker)")!
+        let answer = CachedURLResponse(
+            response: HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!,
+            data: Data("\(marker) late answer".utf8))
+        URLCache.shared.storeCachedResponse(answer, for: URLRequest(url: url))
+        ShopTraces.forget()
+        let until = Date().addingTimeInterval(8)
+        var left: [String] = []
+        while Date() < until {
+            left = Self.httpCacheFilesHolding(marker)
+            if !left.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(left, [], "the cache wrote the shop's answer to disk after Sign out")
+    }
+
+    /// Sign out deletes the cache's files under the live cache (Dev Hub, Dec 14): after it, signed in
+    /// again, the shared cache must still keep an answer, in memory and in a new store on disk.
+    func testTheHTTPCacheWorksAgainAfterSignOut() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        api.unpair()
+        try await expectNoShopLeft()
+        let first = saved                                // what tearDown puts back: the simulator's own
+        _ = try await plantShop(pairedWithMac: true)    // signed in again; the plant waits for its cache file
+        saved = first
+        let again = "\(marker)-again"
+        let url = URL(string: "http://\(Self.host):3300/api/again")!
+        URLCache.shared.storeCachedResponse(
+            CachedURLResponse(response: HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!,
+                              data: Data(again.utf8)),
+            for: URLRequest(url: url))
+        XCTAssertEqual(URLCache.shared.cachedResponse(for: URLRequest(url: url)).map { String(decoding: $0.data, as: UTF8.self) },
+                       again, "the cache answers from memory after Sign out")
+        let until = Date().addingTimeInterval(15)
+        while Self.httpCacheFilesHolding(again).isEmpty, Date() < until { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertFalse(Self.httpCacheFilesHolding(again).isEmpty, "the cache wrote nothing to disk after Sign out")
+        XCTAssertEqual(ShopTraces.lastForget.failed, [])
+        ShopTraces.forget()
     }
 
     /// The client keeps no HTTP cache of the Mac's answers at all, nor the
@@ -580,6 +642,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             found.append("HTTP cache")
         }
         if HTTPCookieStorage.shared.cookies?.contains(where: { $0.value.contains(needle) }) == true { found.append("cookies") }
+        if memoryCache, !Self.httpCacheFilesHolding(needle).isEmpty { found.append("HTTP cache file") }
         return found.sorted()
     }
 
