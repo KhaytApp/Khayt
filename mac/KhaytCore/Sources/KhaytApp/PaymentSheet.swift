@@ -95,10 +95,13 @@ struct PaymentSheet: View {
     /// The TOTAL the sheet saves and asks about: the box in correction mode, else the opening plus this
     /// payment. Every rule below (preflight, Save, the key) reads this, as it read the box before.
     private var total: Double {
-        correcting ? amount : Self.total(opening: opening, entry: entry ?? 0, digits: digits)
+        Self.typedTotal(correcting: correcting, amount: amount, opening: opening, entry: entry, digits: digits)
     }
-    /// Save waits for a payment: this payment counts only above 0 at the currency's digits.
-    private var noPayment: Bool { !correcting && !Self.counts(entry, digits: digits) }
+    /// What Save sends: the correction box as typed, or what the sheet opened at plus this payment (an
+    /// empty box adds nothing).
+    static func typedTotal(correcting: Bool, amount: Double, opening: Double, entry: Double?, digits: Int) -> Double {
+        correcting ? amount : total(opening: opening, entry: entry ?? 0, digits: digits)
+    }
 
     /// The grid this payment is added on: thousandths, or a three-digit currency's ten-thousandths, the
     /// grid lib holds `owedNow` on (`manualCap`), so a yen job owing 211.6 is paid in full exactly.
@@ -150,10 +153,17 @@ struct PaymentSheet: View {
                                                recordedRows: job.instalments.filter { $0.paid && $0.recorded && !$0.covered }.map(\.held),
                                                digits: digits))
     }
-    /// Save waits: over, below the kept money, or a take-back from paid not yet confirmed.
     private var blocked: Bool {
+        Self.saveWaits(cutAsked: cutAsked, correcting: correcting, entry: entry, digits: digits,
+                       preflight: preflight, lowerConfirmed: lowerConfirmed)
+    }
+    /// Save waits: the price-cut card is asking, no payment (this payment counts only above 0 at the
+    /// currency's digits; the correction box always counts), over, below the kept money, a plan's recorded
+    /// rows, or a take-back from paid not yet confirmed.
+    static func saveWaits(cutAsked: Bool, correcting: Bool, entry: Double?, digits: Int,
+                          preflight: PaymentSheetPreflight.State, lowerConfirmed: Bool) -> Bool {
         if cutAsked { return true }
-        if noPayment { return true }
+        if !correcting && !counts(entry, digits: digits) { return true }
         switch preflight {
         case .over, .belowKept, .planRecorded: return true
         case .lowersPaid: return !lowerConfirmed
