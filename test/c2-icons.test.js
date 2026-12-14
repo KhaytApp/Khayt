@@ -53,7 +53,7 @@ const CEILING = {
   'renderer/online.js': 6,
   'renderer/operations-extras.js': 1,
   'renderer/ops-locations.js': 1,
-  'renderer/order-flows.js': 39,
+  'renderer/order-flows.js': 14,
   'renderer/plugins.js': 1,
   'renderer/printfiles.js': 15,
   'renderer/quote-form-auto-import.js': 4,

@@ -3,6 +3,15 @@
  */
 (function (global) {
 
+/* C2 PR 2b: the shared line icons (renderer/icons.js) in place of emoji. This file is not
+ * loaded by Bed Ready, so there is no BedReadyIcons branch. `emoji` is the fallback when the
+ * icon set is missing (a test window without icons.js). _ofIcoL adds the gap a label needs. */
+function _ofIco(name, emoji, size) {
+  const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.icon(name, size || 15) : '';
+  return svg ? `<span class="pf-ico" aria-hidden="true">${svg}</span>` : (emoji || '');
+}
+function _ofIcoL(name, emoji, size) { const g = _ofIco(name, emoji, size); return g && !/^<span/.test(g) ? g + ' ' : g; }
+
 /* ============================================================
    QC / reprint / RMA — pure helpers (DOM-free, unit-tested)
    See docs/KHAYT-3.0-QC-SPEC.md. These are the correctness core;
@@ -451,7 +460,7 @@ function reportStatusGate(decision) {
   const w = decision.warn;
   if (w) {
     toast(t('wip.limit_reached', { col: w.params.col, n: w.params.n })
-      || `⚠ WIP limit (${w.params.n}) reached for "${w.params.col}" column`, 'warning', 4000);
+      || `WIP limit (${w.params.n}) reached for "${w.params.col}" column`, 'warning', 4000);
   }
   const b = decision.block;
   if (!b) return;
@@ -497,7 +506,7 @@ function runStatusEffects(order, effects, { prevTier, undo, toastText, before } 
         if (newTier && (!prevTier || prevTier.name !== newTier.name)) {
           const client = clients.find(c => c.id === order.clientId);
           const cName = client ? localName(client) : '';
-          toast(`${cName ? cName + ' ' : ''}${t('cl.new_tier') || 'reached'} ${newTier.name} tier! 🎉`, 'success', 5000);
+          toast(`${cName ? cName + ' ' : ''}${t('cl.new_tier') || 'reached'} ${newTier.name} tier!`, 'success', 5000);
         }
         break;
       }
@@ -1154,7 +1163,7 @@ function openAssemblyModal(orderId) {
         <select class="asm-status" style="width:150px;margin:0;">
           ${A.PART_STATUSES.map(s => `<option value="${s}"${st === s ? ' selected' : ''}>${escapeHtml(statusLabel(s))}</option>`).join('')}
         </select>
-        ${st === 'qc_fail' ? `<button class="btn ghost small asm-reprint" data-pi="${i}" style="margin:0;" title="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}" aria-label="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}"><span aria-hidden="true">🖨</span></button>` : '<span style="width:34px;"></span>'}
+        ${st === 'qc_fail' ? `<button class="btn ghost small asm-reprint" data-pi="${i}" style="margin:0;" title="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}" aria-label="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}">${_ofIco('printer', '🖨')}</button>` : '<span style="width:34px;"></span>'}
       </div>`;
   }).join('');
 
@@ -1468,7 +1477,7 @@ function openPaymentModal(orderId) {
     .join('');
 
   const depositNote = (order.depositAmount || 0) > 0
-    ? `<p style="font-size:12px; color:var(--primary); margin:6px 0 0;">💰 ${escapeHtml(t('pay.deposit_on_file', { amt: fmtPrice(order.depositAmount) }))}</p>`
+    ? `<p style="font-size:12px; color:var(--primary); margin:6px 0 0;">${escapeHtml(t('pay.deposit_on_file', { amt: fmtPrice(order.depositAmount) }))}</p>`
     : '';
 
   function outstandingAmount() {
@@ -1480,7 +1489,7 @@ function openPaymentModal(orderId) {
     const owed = outstandingAmount();
     return `
       ${keptBack > 0 ? `<p class="pay-kept-back" style="font-size:12px;color:var(--text-muted);margin:8px 0 0;">${escapeHtml(t('pay.kept_line', { kept: fmtPay(keptBack) }))}</p>` : ''}
-      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
+      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
       ${payMode === 'total' ? `<p class="pay-outstanding" style="font-size:12px;color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
         ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPay(owed)}</strong>
       </p>` : ''}`;
@@ -1973,7 +1982,7 @@ function openOrderEditor(orderId) {
       <div class="order-photo-cell" data-pi="${i}">
         <img src="${safeImageSrc(ph.thumb)}" alt="">
         <button class="rm" data-act="rm-photo" data-pi="${i}" aria-label="Remove" title="Remove">×</button>
-        ${photoProduct && ph.thumb ? `<button type="button" class="to-product" data-act="photo-to-product" data-pi="${i}" title="${escapeHtml(t('oe.use_as_product_photo'))}" aria-label="${escapeHtml(t('oe.use_as_product_photo'))}">★</button>` : ''}
+        ${photoProduct && ph.thumb ? `<button type="button" class="to-product" data-act="photo-to-product" data-pi="${i}" title="${escapeHtml(t('oe.use_as_product_photo'))}" aria-label="${escapeHtml(t('oe.use_as_product_photo'))}">${_ofIco('star', '★', 14)}</button>` : ''}
       </div>`).join('');
     const adder = `<button type="button" class="order-photo-cell add" data-act="add-photo">${escapeHtml(t('oe.add_photo'))}</button>`;
     return cells + adder;
@@ -2027,7 +2036,7 @@ function openOrderEditor(orderId) {
       licenceAtSaleHtml((order.parts || []).map((p) => p && p.printFileId))}
     <label style="margin-top:14px;">${escapeHtml(t('oe.due_date'))}</label>
     <input type="date" data-f="dueDate" value="${escapeHtml(draft.dueDate)}" style="max-width:180px;">
-    <small id="oe_due_hint" style="color:var(--text-muted);display:none;margin-top:3px;">📅 ${escapeHtml(t('ord.due_suggestion'))}</small>
+    <small id="oe_due_hint" style="color:var(--text-muted);display:none;margin-top:3px;">${escapeHtml(t('ord.due_suggestion'))}</small>
 
     <!-- A workshop prints things that are not jobs. Marking one keeps it out of
          the money without pretending it never ran: it still wears the nozzle and
@@ -2094,7 +2103,7 @@ function openOrderEditor(orderId) {
     <textarea data-f="notes" rows="3" style="resize:vertical; min-height:60px;" placeholder="${escapeHtml(t('oe.notes_ph'))}">${escapeHtml(draft.notes)}</textarea>
 
     <label style="margin-top:14px;">${escapeHtml(t('oe.internal_notes'))}</label>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 5px;">🔒 ${escapeHtml(t('oe.internal_notes_ph'))}</p>
+    <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 5px;">${escapeHtml(t('oe.internal_notes_ph'))}</p>
     <textarea data-f="internalNotes" rows="2" style="resize:vertical; min-height:48px; border-color:var(--border-soft); background:rgba(0,0,0,0.03);" placeholder="${escapeHtml(t('oe.internal_notes_ph'))}">${escapeHtml(draft.internalNotes)}</textarea>
 
     <label style="margin-top:14px;">${escapeHtml(t('oe.invoice_notes'))}</label>
@@ -2120,7 +2129,7 @@ function openOrderEditor(orderId) {
     <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <label style="margin-top:0; display:flex; align-items:center; justify-content:space-between;">
         <span>${escapeHtml(t('ord.vault_files'))}</span>
-        ${window.hubAPI?.pickFile ? `<button id="btnAddVaultFile" class="btn small" type="button">📁 ${escapeHtml(t('ord.vault_add'))}</button>` : ''}
+        ${window.hubAPI?.pickFile ? `<button id="btnAddVaultFile" class="btn small" type="button">${_ofIcoL('folder', '📁')}${escapeHtml(t('ord.vault_add'))}</button>` : ''}
       </label>
       <div id="vaultFilesList"></div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('ord.status_page_path'))}: userData/status-pages/${escapeHtml(order.id)}.html</div>
@@ -2215,7 +2224,7 @@ function openOrderEditor(orderId) {
 
     <details style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <summary style="font-size:12.5px; font-weight:600; cursor:pointer; color:var(--primary);">
-        💬 Internal Notes${(order.comments || []).length > 0 ? ` <span style="background:var(--primary);color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;">${(order.comments || []).length}</span>` : ''}
+        Internal Notes${(order.comments || []).length > 0 ? ` <span style="background:var(--primary);color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;">${(order.comments || []).length}</span>` : ''}
       </summary>
       <div id="orderCommentsSection" style="margin-top:12px;"></div>
     </details>
@@ -2342,7 +2351,7 @@ function openOrderEditor(orderId) {
           }
           vaultListEl.innerHTML = files.map(f => `
             <div class="vault-file-row">
-              <span class="vf-name" title="${escapeHtml(f.filename)}">📄 ${escapeHtml(f.filename)}</span>
+              <span class="vf-name" title="${escapeHtml(f.filename)}">${escapeHtml(f.filename)}</span>
               <span class="vf-size">${(f.size / 1024).toFixed(1)} KB</span>
               <button class="btn small" data-act-vault="open" data-path="${escapeHtml(f.fullPath)}">${escapeHtml(t('ord.vault_open'))}</button>
               <button class="btn danger small" data-act-vault="del" data-path="${escapeHtml(f.fullPath)}">${escapeHtml(t('ord.vault_delete'))}</button>
@@ -2359,7 +2368,7 @@ function openOrderEditor(orderId) {
                 // Returns false when the unlink actually failed (locked file, permissions).
                 const gone = await window.hubAPI.deleteVaultFile(btn.dataset.path);
                 if (gone === false) {
-                  toast('⚠ ' + (t('ord.vault_delete_failed') || 'Could not delete that file — it may be open in another program'), 'error', 6000);
+                  toast((t('ord.vault_delete_failed') || 'Could not delete that file — it may be open in another program'), 'error', 6000);
                   return;
                 }
                 refreshVaultFiles();
@@ -2383,14 +2392,14 @@ function openOrderEditor(orderId) {
             // on a NAS, an external drive, or a customer's USB stick.
             const res = await window.hubAPI.copyFileToVault(srcPath, order.id);
             if (!res || res.ok === false) {
-              toast('⚠ ' + (res && res.error ? res.error : (t('ord.vault_add_failed') || 'Could not attach that file')), 'error', 6000);
+              toast((res && res.error ? res.error : (t('ord.vault_add_failed') || 'Could not attach that file')), 'error', 6000);
               return;
             }
             refreshVaultFiles();
-            toast(`📁 ${t('ord.vault_files')}`, 'success');
+            toast(t('ord.vault_files'), 'success');
           } catch (e) {
             console.error('vault add error', e);
-            toast('⚠ ' + (t('ord.vault_add_failed') || 'Could not attach that file'), 'error', 6000);
+            toast((t('ord.vault_add_failed') || 'Could not attach that file'), 'error', 6000);
           }
         });
       }
@@ -2597,7 +2606,7 @@ function openOrderEditor(orderId) {
       carrierTrackBtn.className = 'btn ghost small';
       carrierTrackBtn.type = 'button';
       carrierTrackBtn.title = 'Open tracking page';
-      carrierTrackBtn.textContent = '🔗 Track';
+      carrierTrackBtn.textContent = 'Track';
       carrierTrackBtn.style.cssText = 'margin-top:6px;';
       const trackRow = modal.querySelector('[data-f="trackingNumber"]')?.parentNode;
       if (trackRow) trackRow.appendChild(carrierTrackBtn);
@@ -2665,7 +2674,7 @@ function openOrderEditor(orderId) {
         const msgs = ocWarnings.map(w =>
           t('inv.overcommit_confirm', { name: w.spoolName, needed: Math.round(w.needed), available: Math.round(w.available) })
         ).join('\n');
-        const ok = await confirmModal('⚠️ ' + msgs, { danger: false });
+        const ok = await confirmModal(msgs, { danger: false });
         if (!ok) return false;
       }
 
@@ -2849,7 +2858,7 @@ function openBatchPlannerModal() {
       <span style="color:var(--text-muted);">${escapeHtml(t('batch.select_hint') || 'Select orders to see totals')}</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
-      <button type="button" id="batchSuggest" class="btn small primary">🧩 ${escapeHtml(t('batch.suggest') || 'Suggest plates')}</button>
+      <button type="button" id="batchSuggest" class="btn small primary">${escapeHtml(t('batch.suggest') || 'Suggest plates')}</button>
       <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:4px;">${escapeHtml(t('batch.max_hours') || 'Max h/plate')} <input type="number" id="batchMaxHours" min="1" step="1" value="24" style="width:60px;"></label>
       <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:4px;">${escapeHtml(t('batch.max_grams') || 'Max g/plate')} <input type="number" id="batchMaxGrams" min="1" step="50" value="1000" style="width:74px;"></label>
     </div>
@@ -2997,7 +3006,7 @@ function openOrderTimeline(orderId) {
       <div class="timeline-content">
         <span class="timeline-status" style="color:${s.color};">${escapeHtml(s.statusLabel)}</span>
         <span class="timeline-time">${escapeHtml(s.localAt)}</span>
-        ${!s.isLast ? `<span class="timeline-dur">⏱ ${escapeHtml(s.durStr)}</span>` : '<span class="timeline-dur" style="color:var(--text-muted);font-style:italic;">(current)</span>'}
+        ${!s.isLast ? `<span class="timeline-dur">${_ofIcoL('clock', '⏱', 12)}${escapeHtml(s.durStr)}</span>` : '<span class="timeline-dur" style="color:var(--text-muted);font-style:italic;">(current)</span>'}
       </div>
     </div>`).join('');
 
@@ -3007,12 +3016,12 @@ function openOrderTimeline(orderId) {
   const overlay = appendStackedModal(`
     <div class="modal modal-form" style="max-width:480px;width:100%;">
       <div class="modal-header">
-        <h3 id="modalTitle" style="margin:0;font-size:15px;">🕐 ${escapeHtml(t('ord.timeline_title'))} — ${escapeHtml(order.project || jobRef(order))}</h3>
+        <h3 id="modalTitle" style="margin:0;font-size:15px;">${escapeHtml(t('ord.timeline_title'))} — ${escapeHtml(order.project || jobRef(order))}</h3>
         <button class="btn ghost small" data-act="cancel" aria-label="Close" title="Close">×</button>
       </div>
       <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
         <div style="margin-bottom:12px;font-size:12.5px;color:var(--text-muted);">
-          ${clientName ? `👤 ${escapeHtml(clientName)} · ` : ''}
+          ${clientName ? `${_ofIcoL('user', '👤', 12)}${escapeHtml(clientName)} · ` : ''}
           ${escapeHtml(jobRef(order))} · ${escapeHtml(t('ord.timeline_total'))}: <strong>${escapeHtml(totalStr)}</strong>
         </div>
         <div class="timeline-wrap">${stepsHtml}</div>
@@ -3297,7 +3306,7 @@ async function generateOrderLabel(orderId) {
       const saved = await window.hubAPI.saveHtml(html, `label-${order.id}.html`);
       if (saved?.path) window.hubAPI?.openPath?.(saved.path);
     }
-    toast('🏷 ' + (t('ord.label_generated') || 'Label generated'), 'success');
+    toast((t('ord.label_generated') || 'Label generated'), 'success');
   }
 }
 
@@ -3353,7 +3362,7 @@ function openPartialDeliveryModal(orderId) {
     </div>`;
 
   openFormModal({
-    title: `📦 ${t('ord.partial_delivery')} — ${escapeHtml(order.project || jobRef(order))}`,
+    title: `${t('ord.partial_delivery')} — ${escapeHtml(order.project || jobRef(order))}`,
     saveLabel: t('ord.mark_delivered_parts'),
     sizeLg: false,
     bodyHtml,
@@ -3407,7 +3416,7 @@ function openSpoolSwitchModal(orderId) {
     : `<p style="color:var(--text-muted);">${escapeHtml(t('queue.parts_count', { n: 0 }))}</p>`;
 
   openFormModal({
-    title: `🔄 ${t('ord.spool_switch')} — ${escapeHtml(order.project || jobRef(order))}`,
+    title: `${t('ord.spool_switch')} — ${escapeHtml(order.project || jobRef(order))}`,
     noSave: true,
     bodyHtml: `<div id="spoolSwitchBody">${partsHtml}</div>`,
     onMount(modal) {
@@ -3827,7 +3836,7 @@ async function captureFailurePhoto(orderId) {
           // The catch used to set the SAME field as success, so a failed save left the
           // order permanently pointing at a photo that does not exist.
           console.error('saveOrderPhoto failed:', e);
-          toast('⚠ ' + (t('ord.photo_save_failed') || 'Could not save that photo'), 'error', 6000);
+          toast((t('ord.photo_save_failed') || 'Could not save that photo'), 'error', 6000);
           return;
         }
       } else {
