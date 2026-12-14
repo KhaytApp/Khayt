@@ -62,6 +62,23 @@ extension Snapshot {
             notes.append("[\(lang)] \(name): \(job.reference), state \(MoneyBlock.state(of: job))")
         }
 
+        // C3 (Figma 410:223): Today, with three machines printing (the menu
+        // bar pass's `.several` readings, in memory), wide and then narrow
+        // enough that Money and Machines stack.
+        plant(.several, on: shop)
+        await settle()
+        for (name, width) in [("c3-today", 1280.0), ("c3-today-narrow", 860.0)] {
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let ok = await helpHosted(Dashboard(shop: shop), shop: shop, rtl: rtl,
+                                      size: CGSize(width: width, height: 700), to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): Today at \(Int(width)) pt, \(TodayMoneyCard.pastPayment(shop)) past payment date")
+        }
+        shop.printers.clearReadingsForTesting()
+
         let url = dir.appending(path: "manifest.json")
         var manifest = (try? Data(contentsOf: url))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]

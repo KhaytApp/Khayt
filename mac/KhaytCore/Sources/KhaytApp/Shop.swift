@@ -2907,6 +2907,9 @@ final class Shop {
     /// The jobs list shows only jobs with money paid after a void still owed
     /// back (the desktop's log filter "Paid after void").
     var paidAfterVoidOnly = false
+    /// The jobs list shows only jobs past their payment date
+    /// (`pastPaymentDateIds`): Today's Chase (UI review C3).
+    var pastPaymentOnly = false
     /// A job being handed to a carrier, or a parcel being updated by hand.
     var pendingShipment: PendingHold?
 
