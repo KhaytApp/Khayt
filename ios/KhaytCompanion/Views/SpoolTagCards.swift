@@ -293,9 +293,9 @@ struct HeadNozzle: View {
         let fill: Color = offline ? KhaytDesign.hairline : (hex.flatMap { Color(hex: $0) } ?? .clear)
         let dashed = empty || (hex == nil && !offline)
         VStack(spacing: -1) {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous)
                 .fill(fill)
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous)
                     .strokeBorder(KhaytDesign.swatchRing, style: StrokeStyle(lineWidth: 1.5, dash: dashed ? [3, 3] : [])))
                 .frame(width: 34, height: 32)
             NozzleTipShape().fill(KhaytDesign.note.opacity(0.55))
@@ -364,8 +364,7 @@ struct HeadsCardContent: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
     }
 
     private func head(_ tray: PrinterTray) -> some View {

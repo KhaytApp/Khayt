@@ -193,15 +193,15 @@ struct ExpenseSheet: View {
                     .foregroundStyle(KhaytDesign.brand)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
             }
             .buttonStyle(.plain)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(missing ? KhaytDesign.late.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: 14))
+        .background(missing ? KhaytDesign.late.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         .card()
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(missing ? KhaytDesign.late : .clear, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(missing ? KhaytDesign.late : .clear, lineWidth: 1.5))
         .accessibilityElement(children: .combine)
     }
 
@@ -243,8 +243,8 @@ struct ExpenseSheet: View {
                         .font(.khayt(15.5, .semibold, relativeTo: .body))
                         .foregroundStyle(KhaytDesign.brand)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 V2Note(text: receiptSays ?? L10n.tr("exp.qr.why"),
@@ -362,8 +362,8 @@ struct ExpenseSheet: View {
                     .font(.khayt(15.5, .semibold, relativeTo: .body))
                     .foregroundStyle(KhaytDesign.brand)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
             }
             .buttonStyle(.plain)
         } else {

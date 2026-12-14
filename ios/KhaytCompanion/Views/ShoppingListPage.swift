@@ -71,8 +71,8 @@ struct ShoppingListPage: View {
                 }
             }
             .padding(.horizontal, 16)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
                 .strokeBorder(KhaytDesign.hairline, lineWidth: 1))
         }
     }

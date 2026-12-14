@@ -26,7 +26,7 @@ struct FloorBanner: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.vertical, 11)
-            .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
             .accessibilityAddTraits(.isStaticText)
     }
 }
@@ -46,8 +46,8 @@ struct FloorCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14)
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard)
             .strokeBorder(outline ?? KhaytDesign.hairline, lineWidth: outline == nil ? 1 : 1.5))
     }
 }

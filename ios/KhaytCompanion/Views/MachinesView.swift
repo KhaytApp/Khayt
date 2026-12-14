@@ -90,8 +90,7 @@ struct MachinesView: View {
                 .font(.khayt(14, .medium, relativeTo: .subheadline))
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                .khaytCardChrome()
             }
             .buttonStyle(.plain)
         }
@@ -394,7 +393,7 @@ struct MachineCard: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(mode == .idle || mode == .offline ? KhaytDesign.ink : tone)
                     .frame(width: 42, height: 42)
-                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
@@ -478,8 +477,8 @@ struct MachineCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(mode == .error || mode == .needsYou ? KhaytDesign.late.opacity(0.12) : .clear)
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
             .strokeBorder([.printing, .paused, .error, .needsYou, .refused].contains(mode) ? tone.opacity(0.6) : KhaytDesign.hairline,
                           lineWidth: 1))
         .accessibilityElement(children: .combine)

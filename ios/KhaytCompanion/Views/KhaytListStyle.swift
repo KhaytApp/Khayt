@@ -55,7 +55,7 @@ struct KhaytSearchField: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(KhaytDesign.surface2, in: RoundedRectangle(cornerRadius: 11))
+        .background(KhaytDesign.surface2, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
     }
 }
 

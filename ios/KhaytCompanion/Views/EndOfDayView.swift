@@ -74,8 +74,7 @@ struct EndOfDayView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                    .khaytCardChrome()
                     .accessibilityElement(children: .combine)
                 }
             }

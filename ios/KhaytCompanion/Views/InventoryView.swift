@@ -66,7 +66,7 @@ struct InventoryView: View {
                     if let spool = openSpool {
                         detailPage(spool)
                     } else {
-                        ContentUnavailableView(L10n.tr("inventory.pick"), systemImage: "cylinder",
+                        ContentUnavailableView(L10n.tr("inventory.pick"), systemImage: "shippingbox",
                                                description: Text(L10n.tr("inventory.pick.sub")))
                             .background(KhaytDesign.ground.ignoresSafeArea())
                     }
@@ -151,7 +151,7 @@ struct InventoryView: View {
         }
         .padding(.horizontal, 13)
         .frame(minHeight: 46)
-        .card(radius: 12)
+        .card(radius: KhaytDesign.radiusControl)
         .padding(.horizontal, 16)
         .padding(.top, 14)
     }
@@ -221,7 +221,7 @@ struct InventoryView: View {
                 ForEach(displayed) { spool in
                     Button { openSpool = spool } label: { SpoolRow(spool: spool) }
                         .buttonStyle(.plain)
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
                             .strokeBorder(KhaytDesign.brand, lineWidth: 2)
                             .opacity(isSplit && openSpool?.id == spool.id ? 1 : 0))
                 }
@@ -349,10 +349,10 @@ private struct SpoolRow: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
             .strokeBorder(spool.isLowStock ? KhaytDesign.attention.opacity(0.55) : KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

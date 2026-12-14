@@ -98,8 +98,7 @@ struct OwedView: View {
             .accessibilityLabel(L10n.format("owed.remind.a11y", line.client.isEmpty ? line.project : line.client))
         }
         .padding(14)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome()
     }
 
     /// The reminder, in the shop's words, through the shared WhatsApp rule —

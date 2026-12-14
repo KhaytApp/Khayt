@@ -121,7 +121,7 @@ struct PairingView: View {
             Image("KhaytMark")
                 .resizable().scaledToFit()
                 .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                 .padding(.bottom, 20)
                 .accessibilityHidden(true)
             title(L10n.tr("pair.find.title"))
@@ -222,9 +222,7 @@ struct PairingView: View {
         .overlay(alignment: .leading) {
             if shop.servesBook { Rectangle().fill(KhaytDesign.done).frame(width: 3) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 13))
+        .khaytCardChrome(clips: true)
     }
 
     private func choose(_ shop: ShopBrowser.Shop) async {
@@ -481,8 +479,7 @@ struct PairingView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             HStack(spacing: 8) {
                 Circle().fill(KhaytDesign.brand).frame(width: 7, height: 7)
                 Text(L10n.tr(ticket == nil && sampleCheck == nil ? "pair.code.starting" : "pair.code.waiting"))
@@ -530,8 +527,7 @@ struct PairingView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             foot(L10n.tr("pair.approved.foot")).padding(.top, 12)
             Spacer(minLength: 18)
             primary(L10n.tr("pair.approved.continue"), busy: isConnecting) {
@@ -594,8 +590,7 @@ struct PairingView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             Spacer(minLength: 18)
             primary(L10n.tr("pair.copy_failed.retry"), busy: isConnecting) {
                 Task {
@@ -625,8 +620,7 @@ struct PairingView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             Spacer(minLength: 18)
             primary(L10n.tr("pair.not.again")) { goToCode() }
             // A way back on every variant (UI review P1): a mistyped address or
@@ -681,8 +675,8 @@ struct PairingView: View {
                 .khaytTracking(8)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 64)
-                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12)
+                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
                     .strokeBorder(pinRefused ? KhaytDesign.late : KhaytDesign.hairline, lineWidth: 1))
                 .onChange(of: settings.pin) { _, _ in pinRefused = false; pinTooShort = false; failure = nil }
                 .onAppear { pinFocused = true }
@@ -793,7 +787,7 @@ struct PairingView: View {
                 .padding(.bottom, 22)
             if let summary {
                 VStack(spacing: 0) {
-                    pullRow(L10n.tr("pair.pull.settings"), value: summary.settings ? "✓" : "—",
+                    pullRow(L10n.tr("pair.pull.settings"), value: "—", valueSymbol: summary.settings ? "checkmark" : nil,
                             tone: summary.settings ? KhaytDesign.done : KhaytDesign.note)
                     pullRow(L10n.tr("pair.pull.open_orders"), value: summary.openOrders.formatted(.number.locale(L10n.locale)))
                     pullRow(L10n.tr("pair.pull.newest_finished"), value: summary.newestFinished.formatted(.number.locale(L10n.locale)),
@@ -803,8 +797,7 @@ struct PairingView: View {
                     pullRow(L10n.tr("tab.machines"), value: summary.machines.formatted(.number.locale(L10n.locale)), last: true)
                 }
                 .background(KhaytDesign.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                .khaytCardChrome(clips: true)
                 if summary.omittedAnything {
                     foot(L10n.tr("pair.pull.foot")).padding(.top, 12)
                 }
@@ -814,7 +807,10 @@ struct PairingView: View {
         }
     }
 
-    private func pullRow(_ label: String, value: String, tone: Color = KhaytDesign.ink, last: Bool = false) -> some View {
+    /// `valueSymbol` draws the value as an SF Symbol (C2: no characters
+    /// standing in for icons), read as `value`'s place by VoiceOver.
+    private func pullRow(_ label: String, value: String, valueSymbol: String? = nil, tone: Color = KhaytDesign.ink,
+                         last: Bool = false) -> some View {
         HStack(spacing: 11) {
             Image(systemName: "checkmark")
                 .font(.system(size: 11, weight: .bold))
@@ -825,9 +821,16 @@ struct PairingView: View {
                 .font(.khayt(14.5, .medium, relativeTo: .subheadline))
                 .foregroundStyle(KhaytDesign.ink)
             Spacer(minLength: 8)
-            Text(value)
-                .font(.khayt(14.5, .semibold, relativeTo: .subheadline).monospacedDigit())
-                .foregroundStyle(tone)
+            if let valueSymbol {
+                Image(systemName: valueSymbol)
+                    .font(.khayt(14.5, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(tone)
+                    .accessibilityLabel(L10n.tr("common.done"))
+            } else {
+                Text(value)
+                    .font(.khayt(14.5, .semibold, relativeTo: .subheadline).monospacedDigit())
+                    .foregroundStyle(tone)
+            }
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 13)
@@ -899,7 +902,7 @@ struct PairingView: View {
             .font(.khayt(17, .semibold, relativeTo: .headline))
             .foregroundStyle(KhaytDesign.onBrand)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(KhaytDesign.brand.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: 14))
+            .background(KhaytDesign.brand.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -924,7 +927,7 @@ struct PairingView: View {
                 .font(.khayt(17, .semibold, relativeTo: .headline))
                 .foregroundStyle(KhaytDesign.brand)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
         .padding(.top, 6)
@@ -976,7 +979,6 @@ private struct BigField: ViewModifier {
             .foregroundStyle(KhaytDesign.ink)
             .padding(.horizontal, 16)
             .frame(minHeight: 56)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
     }
 }
