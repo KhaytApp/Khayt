@@ -46,7 +46,7 @@ const CEILING = {
   'renderer/job-page.js': 1,
   'renderer/job-sheet.js': 1,
   'renderer/kanban.js': 10,
-  'renderer/logs.js': 62,
+  'renderer/logs.js': 6,
   'renderer/machines.js': 9,
   'renderer/model-viewer.js': 1,
   'renderer/notifications.js': 14,

@@ -2,6 +2,13 @@
  * Orders log tab: filtering, table render, batch actions, CSV export.
  */
 (function (global) {
+  /* C2 PR 2b: the shared line icons (renderer/icons.js); `emoji` only when the icon set is
+   * missing (a test window without icons.js). Bed Ready does not load this file. */
+  function _lgIco(name, emoji, size) {
+    const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.icon(name, size || 15) : '';
+    return svg ? `<span class="pf-ico" aria-hidden="true">${svg}</span>` : (emoji || '');
+  }
+
 // Net revenue base for margin display/sort: strip shipping and VAT so margin is
 // not overstated. Kept in the order's own currency to stay consistent with the
 // parts cost (baseCost). VAT is extracted with the same rate/(100+rate) formula
@@ -260,13 +267,13 @@ function renderLogs() {
     const isOverdue = log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' && new Date(log.dueDate + 'T00:00:00') < new Date(new Date().setHours(0,0,0,0));
     const isSel = selectedOrders.has(log.id);
     const logOperator = log.operatorId ? operators.find(o => o.id === log.operatorId) : null;
-    const logSplitBadge = log.splitInto && log.splitInto.length > 0 ? `<span class="split-badge">🔀 ${escapeHtml(t('ord.split_badge', { n: log.splitInto.length }))}</span>` : '';
+    const logSplitBadge = log.splitInto && log.splitInto.length > 0 ? `<span class="split-badge">${escapeHtml(t('ord.split_badge', { n: log.splitInto.length }))}</span>` : '';
     const logSubBadge = log.parentOrderId ? `<span class="sub-order-badge">↳ ${escapeHtml(t('ord.sub_order'))} #${escapeHtml(log.parentOrderId)}</span>` : '';
     const kitOf = log.kitId ? (settings.kits || []).find((k) => k.id === log.kitId) : null;
     // Shown even when the definition is gone, so a job never looks unfiled when
     // it is not — matching groupByKit()'s own orphan handling.
     const logKitBadge = log.kitId
-      ? `<span class="split-badge" title="${escapeHtml(t('kit.badge_title') || 'Part of a kit')}">🧩 ${escapeHtml(kitOf ? kitOf.name : (t('kit.orphaned') || 'kit deleted'))}</span>`
+      ? `<span class="split-badge" title="${escapeHtml(t('kit.badge_title') || 'Part of a kit')}">${escapeHtml(kitOf ? kitOf.name : (t('kit.orphaned') || 'kit deleted'))}</span>`
       : '';
     // A typed request filed on a customer of its own, which looks like one
     // already in the book: the shop's Link or Keep separate is still owed
@@ -274,7 +281,7 @@ function renderLogs() {
     const suggested = log.contactSuggestion && log.contactSuggestion.clientId && log.contactSuggestion.clientId !== log.clientId
       ? clients.find((c) => c && c.id === log.contactSuggestion.clientId) : null;
     const logSuggestBadge = suggested
-      ? ` <button type="button" class="split-badge" data-act="contact-suggest" data-id="${escapeHtml(log.id)}">🔗 ${escapeHtml(t('intake.looks_like_badge', { name: localName(suggested) }))}</button>`
+      ? ` <button type="button" class="split-badge" data-act="contact-suggest" data-id="${escapeHtml(log.id)}">${escapeHtml(t('intake.looks_like_badge', { name: localName(suggested) }))}</button>`
       : '';
     // Profit margin estimation
     const partsCost = jobCostForMargin(log);
@@ -290,15 +297,15 @@ function renderLogs() {
       <td style="font-family: var(--font-num); font-size: 12px; color: var(--text-dim); white-space:nowrap;">${escapeHtml(formatPrintDate(log.date))}</td>
       <td>
         ${getPriorityLevel(log) !== 'normal' ? priorityBadgeHtml(log) + ' ' : ''}<strong>${escapeHtml(log.project)}</strong>${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${logSplitBadge}${logSubBadge}${logKitBadge}${logSuggestBadge}
-        ${logOperator ? `<span class="operator-badge">👤 ${escapeHtml(logOperator.name)}</span>` : ''}
+        ${logOperator ? `<span class="operator-badge">${escapeHtml(logOperator.name)}</span>` : ''}
         ${(log.tags && log.tags.length > 0) ? `<div style="margin-top:3px;">${renderTagChips(log.tags, true)}</div>` : ''}
-        <div style="font-family: var(--font-num); font-size: 11.5px; color: var(--text-muted);">${escapeHtml(jobRef(log))}${photoCount ? ` · ${photoCount}📷` : ''}${fileCount ? ` · ${fileCount}📎` : ''}${log.notes ? ' · 📝' : ''}</div>
+        <div style="font-family: var(--font-num); font-size: 11.5px; color: var(--text-muted);">${escapeHtml(jobRef(log))}${photoCount ? ` · ${photoCount}${_lgIco('camera', '📷', 12)}` : ''}${fileCount ? ` · ${fileCount}${_lgIco('clip', '📎', 12)}` : ''}${log.notes ? ` · ${_lgIco('doc', '📝', 12)}` : ''}</div>
       </td>
       <td>
         <span class="badge ${escapeHtml(log.status)}">${escapeHtml(t('queue.' + log.status))}</span>${globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog, { settings, clients }) > 0 ? ` <span class="pav-pill">${escapeHtml(t('log.paid_after_void'))}</span>` : ''}${log.deliveredAt ? ` <span style="font-size:10px; color:var(--st-done-ink);">✓ ${escapeHtml(t('queue.delivered'))}</span>` : ''}
         ${KhaytOrderStatus.isFinished(log) && log.completedAt ? `<div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">✓ ${escapeHtml(t('ord.completed_at'))}: ${escapeHtml(formatPrintDate(log.completedAt))}</div>` : ''}
-        ${log.qcPassedAt ? `<div style="margin-top:2px;"><span class="qc-badge">✅ ${escapeHtml(t('ord.qc_passed'))}</span>${log.qcNotes ? `<span style="font-size:11px;color:var(--text-muted);margin-inline-start:5px;">${escapeHtml(log.qcNotes)}</span>` : ''}</div>` : ''}
-        ${(log.milestoneInvoices && log.milestoneInvoices.length > 0) ? `<div style="margin-top:2px;font-size:10.5px;color:var(--primary);">📄 ${log.milestoneInvoices.length} ${escapeHtml(t('ord.milestone_invoices'))}</div>` : ''}
+        ${log.qcPassedAt ? `<div style="margin-top:2px;"><span class="qc-badge">✓ ${escapeHtml(t('ord.qc_passed'))}</span>${log.qcNotes ? `<span style="font-size:11px;color:var(--text-muted);margin-inline-start:5px;">${escapeHtml(log.qcNotes)}</span>` : ''}</div>` : ''}
+        ${(log.milestoneInvoices && log.milestoneInvoices.length > 0) ? `<div style="margin-top:2px;font-size:10.5px;color:var(--primary);">${log.milestoneInvoices.length} ${escapeHtml(t('ord.milestone_invoices'))}</div>` : ''}
         ${(() => {
           // Feature 2: Actual duration badge
           if (log.printingStartedAt && log.completedAt) {
@@ -306,7 +313,7 @@ function renderLogs() {
             if (ms > 0) {
               const totalMins = Math.round(ms / 60000);
               const h = Math.floor(totalMins / 60), m = totalMins % 60;
-              return `<div style="font-size:10.5px; color:var(--primary); margin-top:1px;">⏱ ${escapeHtml(t('ord.actual_duration', { h, m }))}</div>`;
+              return `<div style="font-size:10.5px; color:var(--primary); margin-top:1px;">${escapeHtml(t('ord.actual_duration', { h, m }))}</div>`;
             }
           }
           return '';
@@ -316,7 +323,7 @@ function renderLogs() {
           if (!log.instalments) return '';
           const sevenDaysFromNow = todayPlusDays(7);
           const hasDue = log.instalments.some(ins => !ins.paidAt && ins.dueDate && ins.dueDate <= sevenDaysFromNow);
-          return hasDue ? `<span style="font-size:10px; background:var(--primary); color:#fff; padding:1px 5px; border-radius:3px; margin-top:2px; display:inline-block;">💳 ${escapeHtml(t('ord.inst_badge'))}</span>` : '';
+          return hasDue ? `<span style="font-size:10px; background:var(--primary); color:#fff; padding:1px 5px; border-radius:3px; margin-top:2px; display:inline-block;">${escapeHtml(t('ord.inst_badge'))}</span>` : '';
         })()}
       </td>
       <td>${paymentBadge(log)}</td>
@@ -327,7 +334,7 @@ function renderLogs() {
         <div class="row-actions-wrap">
           <!-- ── Primary actions (always visible) ── -->
           <button class="btn small primary" data-act="edit-log" data-id="${log.id}" title="${escapeHtml(t('common.edit'))}">${escapeHtml(t('common.edit'))}</button>
-          <button class="btn small ${isPaid ? 'success' : 'primary'}" data-act="${isPaid ? 'unpay' : 'pay'}" data-id="${log.id}" title="${escapeHtml(isPaid ? t('pay.mark_unpaid') : t('pay.mark_paid'))}">${isPaid ? '✓' : '💳'}</button>
+          <button class="btn small ${isPaid ? 'success' : 'primary'}" data-act="${isPaid ? 'unpay' : 'pay'}" data-id="${log.id}" title="${escapeHtml(isPaid ? t('pay.mark_unpaid') : t('pay.mark_paid'))}">${isPaid ? '✓' : _lgIco('receipt', '💳')}</button>
           <button class="btn small" data-act="invoice" data-id="${log.id}" title="${escapeHtml(t('inv.print'))}">${escapeHtml(t('inv.print'))}</button>
           <button class="btn small ghost" data-act="inv-pdf" data-id="${log.id}" title="${escapeHtml(t('inv.save_pdf'))}">PDF</button>
           <!-- ⋯ dropdown trigger -->
@@ -335,17 +342,17 @@ function renderLogs() {
           <!-- ── Dropdown menu ── -->
           <div class="row-actions-menu" data-for="${log.id}">
             <!-- Documents -->
-            <button class="menu-item" data-act="job-page" data-id="${escapeHtml(log.id)}">📄 ${escapeHtml(t('jp.open_page'))}</button>
+            <button class="menu-item" data-act="job-page" data-id="${escapeHtml(log.id)}">${escapeHtml(t('jp.open_page'))}</button>
             <div class="menu-label">${escapeHtml(t('menu.documents') || 'Documents')}</div>
-            ${typeof payLinkCanSend === 'function' && payLinkCanSend(log) ? `<button class="menu-item" data-act="qpl-send" data-id="${escapeHtml(log.id)}">💳 ${escapeHtml(t('qpl.send'))}</button>` : ''}
-            <button class="menu-item" data-act="inv-wa"  data-id="${log.id}">📱 ${escapeHtml(t('inv.share_whatsapp'))}</button>
-            <button class="menu-item" data-act="dn-log"  data-id="${log.id}">📋 ${escapeHtml(t('dn.print'))}</button>
+            ${typeof payLinkCanSend === 'function' && payLinkCanSend(log) ? `<button class="menu-item" data-act="qpl-send" data-id="${escapeHtml(log.id)}">${escapeHtml(t('qpl.send'))}</button>` : ''}
+            <button class="menu-item" data-act="inv-wa"  data-id="${log.id}">${escapeHtml(t('inv.share_whatsapp'))}</button>
+            <button class="menu-item" data-act="dn-log"  data-id="${log.id}">${escapeHtml(t('dn.print'))}</button>
             <button class="menu-item pro-only" data-act="cn-log" data-id="${log.id}">↩️ ${escapeHtml(t('cn.title'))}</button>
-            <button class="menu-item" data-act="wo-log"  data-id="${log.id}">🔧 ${escapeHtml(t('wo.title'))}</button>
-            ${(log.status === 'pending' || log.status === 'printing') && log.clientId && (+log.price || 0) > 0 ? `<button class="menu-item pro-only" data-act="gen-proforma" data-id="${log.id}">📄 ${escapeHtml(t('ord.gen_proforma'))}</button>` : ''}
-            <button class="menu-item pro-only" data-act="milestone-invoices" data-id="${log.id}">📋 ${escapeHtml(t('ord.milestone_invoices'))}</button>
-            ${!log.voidedAt ? `<button class="menu-item pro-only" data-act="void-invoice" data-id="${log.id}">🚫 ${escapeHtml(t('inv.void_btn'))}</button>` : `<span class="menu-item" style="color:var(--danger);cursor:default;">🚫 ${escapeHtml(t('inv.already_voided'))}</span>`}
-            ${(() => { const cl = log.clientId ? clientById(log.clientId) : null; return cl?.email ? `<button class="menu-item" data-act="${log.status === 'quote' ? 'email-quote' : 'email-invoice'}" data-id="${log.id}">✉️ ${escapeHtml(t(log.status === 'quote' ? 'ord.email_quote' : 'ord.email_invoice'))}</button>` : ''; })()}
+            <button class="menu-item" data-act="wo-log"  data-id="${log.id}">${escapeHtml(t('wo.title'))}</button>
+            ${(log.status === 'pending' || log.status === 'printing') && log.clientId && (+log.price || 0) > 0 ? `<button class="menu-item pro-only" data-act="gen-proforma" data-id="${log.id}">${escapeHtml(t('ord.gen_proforma'))}</button>` : ''}
+            <button class="menu-item pro-only" data-act="milestone-invoices" data-id="${log.id}">${escapeHtml(t('ord.milestone_invoices'))}</button>
+            ${!log.voidedAt ? `<button class="menu-item pro-only" data-act="void-invoice" data-id="${log.id}">${escapeHtml(t('inv.void_btn'))}</button>` : `<span class="menu-item" style="color:var(--danger);cursor:default;">${escapeHtml(t('inv.already_voided'))}</span>`}
+            ${(() => { const cl = log.clientId ? clientById(log.clientId) : null; return cl?.email ? `<button class="menu-item" data-act="${log.status === 'quote' ? 'email-quote' : 'email-invoice'}" data-id="${log.id}">${escapeHtml(t(log.status === 'quote' ? 'ord.email_quote' : 'ord.email_invoice'))}</button>` : ''; })()}
             ${(() => {
               if (typeof zatcaPhase2Ready !== 'function' || !zatcaPhase2Ready()) return '';
               if (log.status !== 'completed' && log.status !== 'delivered') return '';
@@ -356,50 +363,50 @@ function renderLogs() {
             <div class="menu-sep"></div>
             <!-- Tracking & sharing -->
             <div class="menu-label">${escapeHtml(t('menu.tracking') || 'Tracking')}</div>
-            <button class="menu-item" data-act="export-status-page"  data-id="${log.id}">📄 ${escapeHtml(t('ord.status_page'))}</button>
-            <button class="menu-item" data-act="portal-qr"           data-id="${log.id}">📱 ${escapeHtml(t('ord.portal_qr_title') || 'Portal QR')}</button>
-            <button class="menu-item" data-act="copy-tracking-url"   data-id="${log.id}">🔗 ${escapeHtml(t('ord.copy_tracking_url') || 'Copy tracking URL')}</button>
-            <button class="menu-item" data-act="portal-messages"     data-id="${log.id}">💬 ${escapeHtml(t('pm.menu') || 'Portal messages')}</button>
-            <button class="menu-item" data-act="ai-reply"            data-id="${log.id}">✨ ${escapeHtml(t('ai.reply_menu') || 'Draft message (AI)')}</button>
-            ${log.clientId ? `<button class="menu-item" data-act="open-status-page" data-id="${log.id}">🔗 ${escapeHtml(t('ord.status_page_open'))}</button>` : ''}
-            ${log.trackingNumber ? `<button class="menu-item" data-act="share-tracking" data-id="${log.id}">📦 ${escapeHtml(t('ship.tracking_share'))}</button>` : ''}
+            <button class="menu-item" data-act="export-status-page"  data-id="${log.id}">${escapeHtml(t('ord.status_page'))}</button>
+            <button class="menu-item" data-act="portal-qr"           data-id="${log.id}">${escapeHtml(t('ord.portal_qr_title') || 'Portal QR')}</button>
+            <button class="menu-item" data-act="copy-tracking-url"   data-id="${log.id}">${escapeHtml(t('ord.copy_tracking_url') || 'Copy tracking URL')}</button>
+            <button class="menu-item" data-act="portal-messages"     data-id="${log.id}">${escapeHtml(t('pm.menu') || 'Portal messages')}</button>
+            <button class="menu-item" data-act="ai-reply"            data-id="${log.id}">${escapeHtml(t('ai.reply_menu') || 'Draft message (AI)')}</button>
+            ${log.clientId ? `<button class="menu-item" data-act="open-status-page" data-id="${log.id}">${escapeHtml(t('ord.status_page_open'))}</button>` : ''}
+            ${log.trackingNumber ? `<button class="menu-item" data-act="share-tracking" data-id="${log.id}">${escapeHtml(t('ship.tracking_share'))}</button>` : ''}
             <div class="menu-sep"></div>
             <!-- Operations -->
             <div class="menu-label">${escapeHtml(t('menu.operations') || 'Operations')}</div>
             <button class="menu-item" data-act="dup-log"       data-id="${log.id}">⊕ ${escapeHtml(t('oe.duplicate'))}</button>
-            <button class="menu-item" data-act="log-time"      data-id="${log.id}">⏱ ${escapeHtml(t('time.log_title') || 'Log time')}</button>
-            <button class="menu-item" data-act="order-timeline" data-id="${log.id}">🕐 ${escapeHtml(t('ord.timeline'))}</button>
-            ${(log.parts || []).length > 1 && log.status !== 'split' ? `<button class="menu-item pro-only" data-act="split-order" data-id="${log.id}">⚡ ${escapeHtml(t('ord.split'))}</button>` : ''}
-            ${!KhaytOrderStatus.isFinished(log) && (log.parts || []).length > 1 ? `<button class="menu-item" data-act="partial-delivery" data-id="${log.id}">📦 ${escapeHtml(t('ord.partial_delivery'))}</button>` : ''}
-            ${!KhaytOrderStatus.isFinished(log) && (log.parts || []).some(p => p.spoolId) ? `<button class="menu-item" data-act="log-spool-switch" data-id="${log.id}">🔄 ${escapeHtml(t('ord.spool_switch'))}</button>` : ''}
-            <button class="menu-item" data-act="change-order" data-simple-pro="jobPage" data-id="${log.id}">🔀 ${escapeHtml(t('ord.change_order') || 'Change Order')}</button>
-            ${!isPaid ? `<button class="menu-item" data-act="pay-remind" data-id="${log.id}">💰 ${escapeHtml(t('pay.remind_btn'))}</button>` : ''}
+            <button class="menu-item" data-act="log-time"      data-id="${log.id}">${escapeHtml(t('time.log_title') || 'Log time')}</button>
+            <button class="menu-item" data-act="order-timeline" data-id="${log.id}">${escapeHtml(t('ord.timeline'))}</button>
+            ${(log.parts || []).length > 1 && log.status !== 'split' ? `<button class="menu-item pro-only" data-act="split-order" data-id="${log.id}">${escapeHtml(t('ord.split'))}</button>` : ''}
+            ${!KhaytOrderStatus.isFinished(log) && (log.parts || []).length > 1 ? `<button class="menu-item" data-act="partial-delivery" data-id="${log.id}">${escapeHtml(t('ord.partial_delivery'))}</button>` : ''}
+            ${!KhaytOrderStatus.isFinished(log) && (log.parts || []).some(p => p.spoolId) ? `<button class="menu-item" data-act="log-spool-switch" data-id="${log.id}">${escapeHtml(t('ord.spool_switch'))}</button>` : ''}
+            <button class="menu-item" data-act="change-order" data-simple-pro="jobPage" data-id="${log.id}">${escapeHtml(t('ord.change_order') || 'Change Order')}</button>
+            ${!isPaid ? `<button class="menu-item" data-act="pay-remind" data-id="${log.id}">${escapeHtml(t('pay.remind_btn'))}</button>` : ''}
             <div class="menu-sep"></div>
             <!-- Print & labels -->
             <div class="menu-label">${escapeHtml(t('menu.print_label') || 'Print & labels')}</div>
-            <button class="menu-item" data-act="reprint-log"   data-id="${log.id}">🖨 ${escapeHtml(t('oe.reprint'))}</button>
-            ${(log.status === 'completed' || log.status === 'delivered') ? `<button class="menu-item" data-act="ship-order" data-id="${log.id}">📦 ${escapeHtml(log.shippingStatus ? (t('ship.st.' + log.shippingStatus) || t('ship.manage_title') || 'Shipment') : (t('ship.ship') || 'Ship'))}</button>` : ''}
-            ${log.status === 'delivered' ? `<button class="menu-item" data-act="rma-log" data-id="${log.id}">🛡 ${escapeHtml(t('qc.rma_title') || 'Open RMA')}${log.rma ? ' ✓' : ''}</button>` : ''}
-            <button class="menu-item" data-act="print-label"   data-id="${log.id}">🏷 ${escapeHtml(t('ord.label_btn') || 'Print Label')}</button>
-            <button class="menu-item" data-act="packing-slip"  data-id="${log.id}">🗒 ${escapeHtml(t('ps.title') || 'Packing Slip')}</button>
-            ${expenses.some(e => e.orderId === log.id) ? `<button class="menu-item" data-act="linked-expenses" data-id="${log.id}">💰 ${escapeHtml(t('exp.linked_expenses'))}</button>` : ''}
+            <button class="menu-item" data-act="reprint-log"   data-id="${log.id}">${escapeHtml(t('oe.reprint'))}</button>
+            ${(log.status === 'completed' || log.status === 'delivered') ? `<button class="menu-item" data-act="ship-order" data-id="${log.id}">${escapeHtml(log.shippingStatus ? (t('ship.st.' + log.shippingStatus) || t('ship.manage_title') || 'Shipment') : (t('ship.ship') || 'Ship'))}</button>` : ''}
+            ${log.status === 'delivered' ? `<button class="menu-item" data-act="rma-log" data-id="${log.id}">${escapeHtml(t('qc.rma_title') || 'Open RMA')}${log.rma ? ' ✓' : ''}</button>` : ''}
+            <button class="menu-item" data-act="print-label"   data-id="${log.id}">${escapeHtml(t('ord.label_btn') || 'Print Label')}</button>
+            <button class="menu-item" data-act="packing-slip"  data-id="${log.id}">${escapeHtml(t('ps.title') || 'Packing Slip')}</button>
+            ${expenses.some(e => e.orderId === log.id) ? `<button class="menu-item" data-act="linked-expenses" data-id="${log.id}">${escapeHtml(t('exp.linked_expenses'))}</button>` : ''}
             <!-- Quotes (shown only for quote status) -->
             ${log.status === 'quote' ? `<div class="menu-sep"></div><div class="menu-label">${escapeHtml(t('menu.quote') || 'Quote')}</div>` : ''}
-            ${log.status === 'quote' ? `<button class="menu-item" data-act="quote-approval-link" data-id="${log.id}">🔗 ${escapeHtml(t('ord.quote_approval_link'))}</button>` : ''}
-            ${log.status === 'quote' && log.clientId ? `<button class="menu-item" data-act="export-quote-approval" data-id="${log.id}">📋 ${escapeHtml(t('ord.quote_approval_page'))}</button>` : ''}
-            ${log.status === 'quote' ? `<button class="menu-item" data-act="revise-quote" data-id="${log.id}">📝 ${escapeHtml(t('ord.revise_quote'))}</button>` : ''}
-            ${log.status === 'quote' && (log.quoteRevisions || []).length > 0 ? `<button class="menu-item" data-act="quote-revisions" data-id="${log.id}">🕐 ${escapeHtml(t('ord.quote_revisions'))} v${log.quoteVersion || 1}</button>` : ''}
+            ${log.status === 'quote' ? `<button class="menu-item" data-act="quote-approval-link" data-id="${log.id}">${escapeHtml(t('ord.quote_approval_link'))}</button>` : ''}
+            ${log.status === 'quote' && log.clientId ? `<button class="menu-item" data-act="export-quote-approval" data-id="${log.id}">${escapeHtml(t('ord.quote_approval_page'))}</button>` : ''}
+            ${log.status === 'quote' ? `<button class="menu-item" data-act="revise-quote" data-id="${log.id}">${escapeHtml(t('ord.revise_quote'))}</button>` : ''}
+            ${log.status === 'quote' && (log.quoteRevisions || []).length > 0 ? `<button class="menu-item" data-act="quote-revisions" data-id="${log.id}">${escapeHtml(t('ord.quote_revisions'))} v${log.quoteVersion || 1}</button>` : ''}
             <!-- Engagement -->
             ${KhaytOrderStatus.isFinished(log) ? `<div class="menu-sep"></div><div class="menu-label">${escapeHtml(t('menu.engagement') || 'Engagement')}</div>` : ''}
-            ${KhaytOrderStatus.isFinished(log) ? `<button class="menu-item" data-act="gen-survey" data-id="${log.id}">📊 ${escapeHtml(t('ord.gen_survey') || 'Generate survey')}</button>` : ''}
-            ${KhaytOrderStatus.isFinished(log) && !log.survey?.rating ? `<button class="menu-item" data-act="record-survey" data-id="${log.id}">⭐ ${escapeHtml(t('ord.record_survey') || 'Record rating')}</button>` : ''}
-            ${log.survey?.rating ? `<span class="menu-item" style="cursor:default;">⭐ ${escapeHtml(t('ord.survey_rating') || 'Rating')}: ${log.survey.rating}/5</span>` : ''}
+            ${KhaytOrderStatus.isFinished(log) ? `<button class="menu-item" data-act="gen-survey" data-id="${log.id}">${escapeHtml(t('ord.gen_survey') || 'Generate survey')}</button>` : ''}
+            ${KhaytOrderStatus.isFinished(log) && !log.survey?.rating ? `<button class="menu-item" data-act="record-survey" data-id="${log.id}">${escapeHtml(t('ord.record_survey') || 'Record rating')}</button>` : ''}
+            ${log.survey?.rating ? `<span class="menu-item" style="cursor:default;">${escapeHtml(t('ord.survey_rating') || 'Rating')}: ${log.survey.rating}/5</span>` : ''}
             <!-- History & admin -->
             <div class="menu-sep"></div>
             <div class="menu-label">${escapeHtml(t('menu.admin') || 'Admin')}</div>
-            ${(log.editHistory && log.editHistory.length > 0) ? `<button class="menu-item" data-act="view-edit-history" data-id="${log.id}">📝 ${escapeHtml(t('ord.edit_history'))}</button>` : ''}
-            <button class="menu-item" data-act="${log.archived ? 'unarchive-log' : 'archive-log'}" data-id="${log.id}">📦 ${escapeHtml(log.archived ? (t('ord.unarchive') || 'Unarchive') : (t('ord.archive') || 'Archive'))}</button>
-            <button class="menu-item danger" data-act="del-log" data-id="${log.id}">🗑 ${escapeHtml(t('common.delete'))}</button>
+            ${(log.editHistory && log.editHistory.length > 0) ? `<button class="menu-item" data-act="view-edit-history" data-id="${log.id}">${escapeHtml(t('ord.edit_history'))}</button>` : ''}
+            <button class="menu-item" data-act="${log.archived ? 'unarchive-log' : 'archive-log'}" data-id="${log.id}">${escapeHtml(log.archived ? (t('ord.unarchive') || 'Unarchive') : (t('ord.archive') || 'Archive'))}</button>
+            <button class="menu-item danger" data-act="del-log" data-id="${log.id}">${escapeHtml(t('common.delete'))}</button>
           </div><!-- /.row-actions-menu -->
         </div><!-- /.row-actions-wrap -->
       </td>
@@ -607,7 +614,7 @@ async function batchAssignMachine() {
   }
   saveAll();
   renderKanban(); renderLogs(); renderDashboard();
-  toast(`🖨 ${ids.length} ${t('batch.orders') || 'order(s)'} ${t('batch.assigned_to') || 'assigned to'} ${machine?.name || machineId}`, 'success', 6000, {
+  toast(`${ids.length} ${t('batch.orders') || 'order(s)'} ${t('batch.assigned_to') || 'assigned to'} ${machine?.name || machineId}`, 'success', 6000, {
     // Each job back on the machine it had, or on none.
     undo: () => {
       for (const [o, mid, mname] of before) {
@@ -657,7 +664,7 @@ async function batchAddToKit() {
     saveAll();
     renderBatchBar();
     renderLogs();
-    toast(`🧩 ${moved} ${t('batch.orders') || 'order(s)'} — ${t('kit.opt_remove') || 'removed from kit'}`, 'success');
+    toast(`${moved} ${t('batch.orders') || 'order(s)'} — ${t('kit.opt_remove') || 'removed from kit'}`, 'success');
     return;
   }
 
@@ -700,7 +707,7 @@ async function batchAddToKit() {
   saveAll();
   renderBatchBar();
   renderLogs();
-  toast(`🧩 ${ids.length} ${t('batch.orders') || 'order(s)'} → ${kit.name}`, 'success');
+  toast(`${ids.length} ${t('batch.orders') || 'order(s)'} → ${kit.name}`, 'success');
 }
 
 /**
@@ -730,7 +737,7 @@ function renderKitStrip() {
       ? `<span style="color:var(--text-muted);">· ${acc.time > 0 ? '+' : ''}${acc.time}% ${escapeHtml(t('kit.vs_estimate') || 'vs estimate')}</span>`
       : '';
     return `<div class="card" style="padding:8px 11px;margin-bottom:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <strong>🧩 ${escapeHtml(k.name)}</strong>
+      <strong>${escapeHtml(k.name)}</strong>
       ${k.orphaned ? `<span style="font-size:11px;color:var(--warning);">${escapeHtml(t('kit.orphaned') || 'kit deleted')}</span>` : ''}
       <span style="font-size:12px;color:var(--text-dim);">${r.jobs} ${escapeHtml(t('kit.jobs') || 'jobs')}${partial}</span>
       <span style="font-size:12px;font-family:var(--font-num);">${r.actualHours} ${escapeHtml(t('common.hours'))} · ${r.actualGrams} g · ${money}</span>
@@ -860,7 +867,7 @@ async function batchArchiveOrders() {
   saveAll();
   renderBatchBar();
   renderLogs();
-  toast(`📦 ${ids.length} order(s) archived`, 'success');
+  toast(`${ids.length} order(s) archived`, 'success');
 }
 
 function exportOrdersCsv() {
