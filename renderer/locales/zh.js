@@ -2704,6 +2704,7 @@
   "jp.pav_new_invoice": "新发票",
   "jp.owed_back": "客户余额",
   "log.paid_after_void": "作废后付款",
+  "log.owes": "有欠款",
   "log.past_payment_date": "已过付款日期",
   "an.owed_back": "客户余额（作废后付款）",
   "pav.refund_title": "记录退款",

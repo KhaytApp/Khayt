@@ -2704,6 +2704,7 @@
   "jp.pav_new_invoice": "Yeni fatura",
   "jp.owed_back": "Müşteri bakiyesi",
   "log.paid_after_void": "İptalden sonra ödendi",
+  "log.owes": "Borcu var",
   "log.past_payment_date": "Ödeme tarihi geçmiş",
   "an.owed_back": "Müşteri bakiyesi (iptalden sonra ödendi)",
   "pav.refund_title": "İadeyi kaydet",

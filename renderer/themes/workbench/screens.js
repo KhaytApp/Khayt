@@ -446,8 +446,9 @@
         const act = btn.dataset.td;
         if (act === 'chase' || act === 'who-owes') {
           // Chase: exactly the jobs past their payment date, the n on the button. Who owes me: every
-          // unpaid job. Each row carries its reminder; opening the list sends nothing.
-          const pay = act === 'chase' ? 'past_payment' : 'unpaid';
+          // job with money still owed, part paid included. Each row carries its reminder; opening the
+          // list sends nothing.
+          const pay = act === 'chase' ? 'past_payment' : 'owes';
           if (typeof showJobsByPayment === 'function') showJobsByPayment(pay);
           else if (typeof switchTab === 'function') switchTab('logs-tab');
         } else if (act === 'new-job' && typeof openNewJobSheet === 'function') openNewJobSheet();

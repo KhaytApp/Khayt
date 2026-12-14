@@ -1,3 +1,3 @@
 - Today: "Chase" now opens the jobs list on exactly the jobs past their payment date, the number on the button, as on the Mac. It used to show the Unpaid menu without applying it, and Unpaid also includes jobs that are not late yet.
-- Jobs list: a new "Past payment date" choice in the payment filter. It includes an archived job that still owes, as Today counts it.
-- Today: "Who owes me" now applies the Unpaid filter it shows, with any leftover search or date range cleared.
+- Today: "Who owes me" now opens every job with money still owed, part-paid jobs included. It used to show the Unpaid menu without applying it.
+- Jobs list: two new choices in the payment filter, "Owes" and "Past payment date". Both include an archived job that still owes, so the list matches what Today counts.

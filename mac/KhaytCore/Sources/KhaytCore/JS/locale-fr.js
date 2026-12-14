@@ -2704,6 +2704,7 @@
   "jp.pav_new_invoice": "Nouvelle facture",
   "jp.owed_back": "Avoir client",
   "log.paid_after_void": "Payé après annulation",
+  "log.owes": "Montant dû",
   "log.past_payment_date": "Date de paiement dépassée",
   "an.owed_back": "Avoir client (payé après annulation)",
   "pav.refund_title": "Enregistrer un remboursement",

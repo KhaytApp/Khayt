@@ -4,7 +4,7 @@
  * It used to set the Unpaid menu on the jobs list without the filter behind it, and Unpaid is wider
  * than past-due anyway: a job invoiced today owes but is not late. Draws the real Today
  * (renderer/themes/workbench/screens.js) and runs the real jobs-list filter (renderer/logs.js
- * pastPaymentIds + getFilteredLogs) over the same shop and the real lib/receivables.js rule.
+ * agedFilterIds + getFilteredLogs) over the same shop and the real lib/receivables.js rule.
  * Display only: opening the list sends nothing.
  */
 const { test, after } = require('node:test');
@@ -73,7 +73,7 @@ function shop() {
     showJobsByPayment: (pay) => { calls.pay.push(pay); w.eval(`logPayFilter = ${JSON.stringify(pay)}`); },
   });
   const logs = read('renderer/logs.js');
-  w.eval(`${fnSource(logs, 'pastPaymentIds')}\n${fnSource(logs, 'getFilteredLogs')}`);
+  w.eval(`${fnSource(logs, 'agedFilterIds')}\n${fnSource(logs, 'getFilteredLogs')}`);
   w.eval(read('renderer/themes/workbench/screens.js'));
   const host = w.document.getElementById('dashboardContent');
   assert.equal(w.KhaytWorkbench.renderDashboard(host), true);
@@ -90,18 +90,28 @@ test('Chase {n} opens the jobs list on exactly the n jobs past their payment dat
   assert.deepEqual(s.listed(), ['A-late', 'B-part', 'C-arch'], 'the same three, archived one included; not the unpaid ones still inside their terms');
 });
 
-test('Who owes me still opens Unpaid, and the list stays as it was for it', () => {
+test('Who owes me opens Owes: every job with money still owed, part paid and archived included', () => {
   const s = shop();
   s.host.querySelector('[data-td="who-owes"]').click();
-  assert.deepEqual(s.calls.pay, ['unpaid']);
-  assert.deepEqual(s.listed(), ['A-late', 'D-today', 'E-terms', 'G-quote'], 'Unpaid is the job\'s pay status; archived stays hidden');
+  assert.deepEqual(s.calls.pay, ['owes']);
+  assert.deepEqual(s.listed(), ['A-late', 'B-part', 'C-arch', 'D-today', 'E-terms'],
+    'late or not; never the paid job or the quote, and never dropping the part-paid one');
 });
 
-test('the filter is in the jobs-list menu, in every language, and Chase clears the other filters first', () => {
+test('Unpaid stays the job\'s pay status, and hides archived jobs as before', () => {
+  const s = shop();
+  s.w.eval("logPayFilter = 'unpaid'");
+  assert.deepEqual(s.listed(), ['A-late', 'D-today', 'E-terms', 'G-quote']);
+});
+
+test('both filters are in the jobs-list menu, in every language, and Chase clears the other filters first', () => {
   const html = read('renderer/index.html');
+  assert.match(html, /<option value="owes" data-i18n="log\.owes">Owes<\/option>/);
   assert.match(html, /<option value="past_payment" data-i18n="log\.past_payment_date">Past payment date<\/option>/);
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
-    assert.match(read(`renderer/locales/${lang}.js`), /"log\.past_payment_date": "[^"]+"/, lang);
+    const src = read(`renderer/locales/${lang}.js`);
+    assert.match(src, /"log\.past_payment_date": "[^"]+"/, lang);
+    assert.match(src, /"log\.owes": "[^"]+"/, lang);
   }
   const fn = fnSource(read('renderer/logs.js'), 'showJobsByPayment');
   assert.ok(fn.indexOf('clearLogFilters()') < fn.indexOf('logPayFilter = pay'), 'a search or range left over cannot hide a late job');

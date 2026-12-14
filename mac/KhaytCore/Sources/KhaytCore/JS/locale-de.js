@@ -2704,6 +2704,7 @@
   "jp.pav_new_invoice": "Neue Rechnung",
   "jp.owed_back": "Kundenguthaben",
   "log.paid_after_void": "Nach Storno bezahlt",
+  "log.owes": "Offener Betrag",
   "log.past_payment_date": "Zahlungsziel überschritten",
   "an.owed_back": "Kundenguthaben (nach Storno bezahlt)",
   "pav.refund_title": "Erstattung erfassen",
