@@ -147,7 +147,7 @@ html[data-design="foreman"][data-theme="dark"] {
 html[data-design="foreman"],
 html[data-design="foreman"] body {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-body, 14px);
   line-height: 1.45;
   background: var(--bg);
   color: var(--ink);

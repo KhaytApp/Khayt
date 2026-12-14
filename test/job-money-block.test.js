@@ -161,8 +161,8 @@ test('a viewer who may not edit invoicing sees the figures but no money buttons'
 
 test('the block is styled in its own file, linked in the desktop entry point, at the C2 sizes', () => {
   const css = read('renderer/css/job-money.css');
-  assert.match(css, /\.jp-money-amount \{[^}]*font-size: 20px/);
-  assert.match(css, /\.jp-money-rows \{[^}]*font-size: 14px/);
-  assert.match(css, /\.jp-money-caption \{[^}]*font-size: 12px/);
+  assert.match(css, /\.jp-money-amount \{[^}]*font-size: var\(--fs-figure, 20px\)/);
+  assert.match(css, /\.jp-money-rows \{[^}]*font-size: var\(--fs-body, 14px\)/);
+  assert.match(css, /\.jp-money-caption \{[^}]*font-size: var\(--fs-meta, 12px\)/);
   assert.ok(read('renderer/index.html').includes('href="css/job-money.css"'));
 });

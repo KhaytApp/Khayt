@@ -16,6 +16,20 @@
   --r-pill: 999px;     /* status chips only */
 }
 
+/* Arabic has no capitals to carry an eyebrow, and IBM Plex Arabic at 11 px is too small to read
+   (headless shot, Dec 15): the role stays, its size is 12 there. */
+:root:lang(ar) { --fs-eyebrow: 12px; }
+
+/* C2 type scale, step 1: styles.css and the themes read the roles above, each with its old size as
+   the var() fallback, so Bed Ready (which does not load this file) draws exactly as before. A section
+   heading is the 16 px SemiBold role in the case it is written in, not small caps (Figma 298:151 A). */
+.card-head,
+html body[class] .khayt-scroll.content .card-head {
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
 /* C2 panel C: the sidebar collapse is one line chevron (renderer/icons.js) that points to the
    start edge, turned by the button's own state, so it is right after a restart too and mirrors in
    Arabic. It used to swap ‹/› only on click, so a sidebar restored collapsed showed the wrong one. */

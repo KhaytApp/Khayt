@@ -15,7 +15,7 @@
   position: absolute;
   inset: auto 0 50% 0;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
   color: #d4d4d8;
 }
 .cam-live-light {
@@ -25,7 +25,7 @@
   padding: 3px 9px;
   border-radius: 10px;
   border: 0;
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   font-weight: 600;
   background: rgba(238, 238, 240, 0.85);
   color: #1c1d22;

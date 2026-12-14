@@ -220,7 +220,7 @@ test('the wiring: New job in the top bar, today.css linked, the C2 sizes', () =>
   assert.match(html, /href="css\/today\.css"/);
   assert.match(read('renderer/job-sheet.js'), /closest\('#btnNewJobSheet, #btnTopNewJob'\)\) openNewJobSheet\(\)/);
   const css = read('renderer/css/today.css');
-  const size = (sel) => { const m = css.match(new RegExp(`${sel.replace(/\./g, '\\.')} \\{[^}]*font-size: (\\d+)px`)); return m && +m[1]; };
+  const size = (sel) => { const m = css.match(new RegExp(`${sel.replace(/\./g, '\\.')} \\{[^}]*font-size: (?:var\\(--fs-[a-z]+, )?(\\d+)px`)); return m && +m[1]; };
   assert.equal(size('.td-greeting'), 28);
   assert.equal(size('.td-figure'), 28);
   assert.equal(size('.td-title'), 16);

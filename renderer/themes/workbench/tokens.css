@@ -122,7 +122,7 @@ html[data-design="workbench"][data-theme="dark"] {
 html[data-design="workbench"],
 html[data-design="workbench"] body {
   font-family: var(--font-ui);
-  font-size: 13.5px;
+  font-size: var(--fs-body, 13.5px);
   line-height: 1.45;
   background: var(--bg);
   color: var(--ink);

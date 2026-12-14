@@ -35,7 +35,7 @@ body.khayt-2026 .sidebar-title {
 }
 /* The subtitle is the shop's own name: body type, one line. */
 body.khayt-2026 .sidebar-subtitle {
-  font-size: 11px !important;
+  font-size: var(--fs-eyebrow, 11px) !important;
   color: var(--kh-on-dark-soft) !important;
   white-space: nowrap;
   overflow: hidden;
@@ -46,7 +46,7 @@ body.khayt-2026 .sidebar-subtitle {
 /* Group heads are mono eyebrows, quiet on the navy. */
 body.khayt-2026 .khayt-navhead {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-eyebrow, 10px);
   font-weight: 500;
   letter-spacing: 1.5px;
   color: var(--kh-on-dark-soft);

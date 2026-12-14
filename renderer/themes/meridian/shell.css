@@ -120,7 +120,7 @@ body.khayt-meridian .mrd-mark {
 body.khayt-meridian .mrd-wordmark { font-weight: 650; letter-spacing: -0.01em; }
 body.khayt-meridian .mrd-shellname {
   font-family: var(--font-num);
-  font-size: 9.5px; letter-spacing: 0.13em;
+  font-size: var(--fs-eyebrow, 9.5px); letter-spacing: 0.13em;
   color: var(--ink-4);
 }
 /* The nav strip scrolls, with arrows that appear only when there is more to
@@ -176,7 +176,7 @@ body.khayt-meridian .mrd-navbtn {
   padding: 6px 10px;
   border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--ink-2);
-  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+  font: inherit; font-size: var(--fs-body, 13px); white-space: nowrap; cursor: pointer;
 }
 body.khayt-meridian .mrd-navbtn:hover { background: var(--surface-2); color: var(--ink); }
 body.khayt-meridian .mrd-navbtn.active {
@@ -185,7 +185,7 @@ body.khayt-meridian .mrd-navbtn.active {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 body.khayt-meridian .mrd-navbadge {
-  font-family: var(--font-num); font-size: 10px;
+  font-family: var(--font-num); font-size: var(--fs-eyebrow, 10px);
   padding: 1px 5px; border-radius: 999px;
   background: var(--surface-3); color: var(--ink-2);
 }
@@ -196,9 +196,9 @@ body.khayt-meridian .mrd-when {
   border-inline-start: 1px solid var(--line);
   height: 100%;
 }
-body.khayt-meridian .mrd-date { font-size: 11.5px; color: var(--ink-3); }
+body.khayt-meridian .mrd-date { font-size: var(--fs-meta, 11.5px); color: var(--ink-3); }
 body.khayt-meridian .mrd-clock {
-  font-size: 14px; font-weight: 600; color: var(--accent);
+  font-size: var(--fs-body, 14px); font-weight: 600; color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 
@@ -229,7 +229,7 @@ body.khayt-meridian .mrd-axis {
 body.khayt-meridian .mrd-axis-gutter {
   display: flex; align-items: center;
   padding: 0 12px; height: 30px;
-  font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase;
+  font-size: var(--fs-eyebrow, 10.5px); letter-spacing: 0.09em; text-transform: uppercase;
   color: var(--ink-3);
   border-inline-end: 1px solid var(--line);
 }
@@ -242,7 +242,7 @@ body.khayt-meridian .mrd-axis-track {
 body.khayt-meridian .mrd-hour {
   display: flex; align-items: center; justify-content: flex-start;
   padding-inline-start: 5px;
-  font-family: var(--font-num); font-size: 10.5px; color: var(--ink-4);
+  font-family: var(--font-num); font-size: var(--fs-eyebrow, 10.5px); color: var(--ink-4);
   border-inline-start: 1px solid var(--mrd-grid);
 }
 body.khayt-meridian .mrd-hour.strong {
@@ -259,7 +259,7 @@ body.khayt-meridian .mrd-nowline {
 }
 body.khayt-meridian .mrd-nowflag {
   position: absolute; top: 2px; inset-inline-start: 3px;
-  font-family: var(--font-num); font-size: 9px; letter-spacing: 0.08em;
+  font-family: var(--font-num); font-size: var(--fs-eyebrow, 9px); letter-spacing: 0.08em;
   color: var(--accent-ink); background: var(--accent);
   padding: 1px 4px; border-radius: 3px; text-transform: uppercase;
 }
@@ -275,7 +275,7 @@ body.khayt-meridian .mrd-lane-gutter {
   overflow: hidden;
 }
 body.khayt-meridian .mrd-lane-name {
-  font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+  font-size: var(--fs-meta, 12.5px); white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
 }
 body.khayt-meridian .mrd-dot {
   width: 7px; height: 7px; border-radius: 50%;
@@ -296,7 +296,7 @@ body.khayt-meridian[dir="rtl"] .mrd-lane-track {
 }
 body.khayt-meridian .mrd-lane-empty {
   position: absolute; inset-inline-start: 8px; top: 50%; transform: translateY(-50%);
-  font-size: 11px; color: var(--ink-4);
+  font-size: var(--fs-eyebrow, 11px); color: var(--ink-4);
 }
 
 /* ---- 4. Job blocks — positioned from --from / --span, in hours ---- */
@@ -308,7 +308,7 @@ body.khayt-meridian .mrd-block {
   padding: 0 7px;
   border: 1px solid currentColor;
   border-radius: var(--radius-sm);
-  font: inherit; font-size: 11.5px; text-align: start;
+  font: inherit; font-size: var(--fs-meta, 11.5px); text-align: start;
   cursor: pointer; overflow: hidden; min-width: 0;
 }
 body.khayt-meridian .mrd-block:hover { box-shadow: var(--shadow-2); z-index: 2; }
@@ -316,7 +316,7 @@ body.khayt-meridian .mrd-block-label {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550;
 }
 body.khayt-meridian .mrd-block-meta {
-  font-family: var(--font-num); font-size: 10px; opacity: 0.75; flex: 0 0 auto;
+  font-family: var(--font-num); font-size: var(--fs-eyebrow, 10px); opacity: 0.75; flex: 0 0 auto;
 }
 
 body.khayt-meridian .mrd-run   { color: var(--mrd-run);   background: var(--mrd-run-bg); }
@@ -335,7 +335,7 @@ body.khayt-meridian .mrd-proj {
 /* ---- 5. Legend + staging strip ---- */
 body.khayt-meridian .mrd-legend {
   display: flex; align-items: center; flex-wrap: wrap; gap: 14px;
-  font-size: 11.5px; color: var(--ink-3);
+  font-size: var(--fs-meta, 11.5px); color: var(--ink-3);
 }
 body.khayt-meridian .mrd-key { display: inline-flex; align-items: center; gap: 5px; }
 body.khayt-meridian .mrd-sw {
@@ -349,20 +349,20 @@ body.khayt-meridian .mrd-staging {
   border-radius: var(--radius); padding: 12px 14px;
 }
 body.khayt-meridian .mrd-staging h3 {
-  margin: 0 0 9px; font-size: 12.5px; display: flex; align-items: baseline; gap: 8px;
+  margin: 0 0 9px; font-size: var(--fs-meta, 12.5px); display: flex; align-items: baseline; gap: 8px;
 }
-body.khayt-meridian .mrd-staging-sub { font-size: 11px; color: var(--ink-4); font-weight: 400; }
+body.khayt-meridian .mrd-staging-sub { font-size: var(--fs-eyebrow, 11px); color: var(--ink-4); font-weight: 400; }
 body.khayt-meridian .mrd-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 body.khayt-meridian .mrd-chip {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 5px 9px; border-radius: 999px;
   border: 1px solid currentColor; background: var(--surface-2);
-  font: inherit; font-size: 11.5px; cursor: pointer;
+  font: inherit; font-size: var(--fs-meta, 11.5px); cursor: pointer;
 }
 body.khayt-meridian .mrd-chip:hover { box-shadow: var(--shadow-1); }
-body.khayt-meridian .mrd-chip-h { font-family: var(--font-num); font-size: 10px; opacity: 0.8; }
+body.khayt-meridian .mrd-chip-h { font-family: var(--font-num); font-size: var(--fs-eyebrow, 10px); opacity: 0.8; }
 body.khayt-meridian .mrd-empty,
-body.khayt-meridian .mrd-empty-inline { color: var(--ink-4); font-size: 12px; padding: 14px; }
+body.khayt-meridian .mrd-empty-inline { color: var(--ink-4); font-size: var(--fs-meta, 12px); padding: 14px; }
 body.khayt-meridian .mrd-empty-inline { padding: 0; }
 
 @media (prefers-reduced-motion: reduce) {

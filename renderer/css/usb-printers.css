@@ -6,14 +6,14 @@
   padding: 10px 12px;
   border: 1px solid var(--border-soft);
   border-radius: 10px;
-  font-size: 12.5px;
+  font-size: var(--fs-meta, 12.5px);
 }
 .usb-card.usb-ok { border-color: var(--success, var(--border-soft)); }
 .usb-card.usb-warn { border-color: var(--warning, var(--border-soft)); }
 .usb-card.usb-bad { border-color: var(--danger, var(--border-soft)); }
 .usb-meta {
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: var(--fs-meta, 11.5px);
   unicode-bidi: isolate;
   overflow-wrap: anywhere;
 }
@@ -31,13 +31,13 @@
   overflow-wrap: anywhere;
   text-align: end;
 }
-.usb-note { color: var(--text-muted); font-size: 11.5px; margin: 6px 0 0; line-height: 1.45; }
+.usb-note { color: var(--text-muted); font-size: var(--fs-meta, 11.5px); margin: 6px 0 0; line-height: 1.45; }
 .usb-note.usb-speed { color: var(--text); }
 .usb-actions { display: flex; gap: 8px; margin-top: 8px; }
 .usb-actions:empty { display: none; }
 
 .usb-sheet .usb-ports { border: 0; padding: 0; margin: 8px 0 12px; }
-.usb-sheet .usb-ports legend { color: var(--text-muted); font-size: 12px; padding: 0; margin-bottom: 4px; }
+.usb-sheet .usb-ports legend { color: var(--text-muted); font-size: var(--fs-meta, 12px); padding: 0; margin-bottom: 4px; }
 .usb-sheet .usb-port { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; }
 .usb-sheet .usb-port span { unicode-bidi: isolate; overflow-wrap: anywhere; }
 .usb-sheet .usb-none { color: var(--text-muted); }
