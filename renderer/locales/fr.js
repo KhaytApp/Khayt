@@ -833,6 +833,7 @@
   "common.confirm": "Confirmer",
   "queue.board_view": "Tableau",
   "queue.list_view": "Liste",
+  "queue.table_view": "Table",
   "queue.view_group": "Vue de la file",
   "flt.save_preset": "Enregistrer le filtre",
   "flt.save_preset_hint": "Enregistrer le filtre actuel comme préréglage",

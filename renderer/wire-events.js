@@ -1394,6 +1394,17 @@ function wireEvents() {
   $('#btnQueueViewList')?.addEventListener('click', () => {
     window.KhaytQueueList?.setQueueView?.('list');
   });
+  // Table is the jobs table (#logs-tab), the third view of Jobs (C4 PR 3, Figma 302:151). Its head
+  // carries the same control, so Board and List there come back to this tab in that view.
+  $('#btnQueueViewTable')?.addEventListener('click', () => switchTab('logs-tab'));
+  $('#btnLogsViewBoard')?.addEventListener('click', () => {
+    switchTab('queue-tab');
+    window.KhaytQueueList?.setQueueView?.('kanban');
+  });
+  $('#btnLogsViewList')?.addEventListener('click', () => {
+    switchTab('queue-tab');
+    window.KhaytQueueList?.setQueueView?.('list');
+  });
   document.querySelector('.kanban')?.addEventListener('click', (e) => {
     // The card's ⋯ menu (C4): Open job, and Mark paid — the board's Mark paid had no handler here, so
     // it did nothing; it opens the same payment sheet the orders log's does.
