@@ -41,7 +41,7 @@ struct LockScreen: View {
         let name = shop.operators.first { $0.id == forWhom }?.name ?? ""
         return VStack(spacing: 14) {
             Image(systemName: "key.fill")
-                .font(.system(size: 30, weight: .regular))
+                .font(TypeScale.glyph(30, weight: .regular))
                 .foregroundStyle(.secondary)
             Text(words.callIt("pin.new_title", ["name": .string(name)]))
                 .font(.title2.weight(.semibold))
@@ -92,7 +92,7 @@ struct LockScreen: View {
         let words = shop.words
         return VStack(spacing: 14) {
             Image(systemName: "lock.fill")
-                .font(.system(size: 30, weight: .regular))
+                .font(TypeScale.glyph(30, weight: .regular))
                 .foregroundStyle(.secondary)
             Text(words.callIt("mac.lock_title"))
                 .font(.title2.weight(.semibold))
@@ -217,7 +217,7 @@ struct NotAllowed: View {
     @ViewBuilder private var lockMessage: some View {
         VStack(spacing: 12) {
             Image(systemName: "hand.raised")
-                .font(.system(size: 28)).foregroundStyle(.secondary)
+                .font(TypeScale.glyph(28)).foregroundStyle(.secondary)
             Text(shop.words.callIt("mac.lock_screen_not_allowed"))
                 .font(.headline)
                 .multilineTextAlignment(.center)
@@ -481,7 +481,7 @@ struct PartOfProfessional: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "rectangle.stack")
-                .font(.system(size: 28)).foregroundStyle(.secondary)
+                .font(TypeScale.glyph(28)).foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text(shop.words.callIt("sm.gated_title", ["feature": .string(feature)]))
                 .font(.headline)

@@ -489,7 +489,7 @@ struct GroupMoveSheet: View {
         if !plan.moves.isEmpty || !plan.riding.isEmpty || !plan.alreadyThere.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text(shop.words.callIt("mac.move_groups_plan"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase)
                     .tracking(Words.spaced(0.6))
                     .foregroundStyle(Khayt.faint)

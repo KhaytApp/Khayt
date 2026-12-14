@@ -152,7 +152,7 @@ struct NameAGroup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("mac.name_this_group"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase)
                 .tracking(Words.spaced(0.6))
                 .foregroundStyle(Khayt.faint)
@@ -425,7 +425,7 @@ struct ManyModels: View {
     private func group<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase)
                 .tracking(Words.spaced(0.6))
                 .foregroundStyle(Khayt.faint)

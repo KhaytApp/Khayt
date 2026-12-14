@@ -163,7 +163,7 @@ struct CloudLibrarySettings: View {
     private var vaultCard: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Image(systemName: "lock.shield.fill")
-                .font(.system(size: 22))
+                .font(TypeScale.glyph(22))
                 .foregroundStyle(Khayt.done)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: Space.sm) {
@@ -207,7 +207,7 @@ struct CloudLibrarySettings: View {
     private var vaultOffer: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Image(systemName: "lock.shield")
-                .font(.system(size: 22, weight: .regular))
+                .font(TypeScale.glyph(22, weight: .regular))
                 .foregroundStyle(Khayt.brand)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: Space.sm) {
@@ -271,7 +271,7 @@ struct CloudLibrarySettings: View {
 
     private var driveMark: some View {
         Image(systemName: "externaldrive.badge.icloud")
-            .font(.system(size: 22, weight: .regular))
+            .font(TypeScale.glyph(22, weight: .regular))
             .foregroundStyle(Khayt.brand)
             .frame(width: 30)
     }
@@ -280,7 +280,7 @@ struct CloudLibrarySettings: View {
     private var statusCard: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 22))
+                .font(TypeScale.glyph(22))
                 .foregroundStyle(Khayt.done)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: Space.sm) {
@@ -348,7 +348,7 @@ struct CloudLibrarySettings: View {
             // A mark, not a spinner: the wait is on the shop, in another app,
             // and may be minutes — a spinner says Khayt is the one working.
             Image(systemName: "hourglass")
-                .font(.system(size: 20))
+                .font(TypeScale.glyph(20))
                 .foregroundStyle(Khayt.brand)
                 .symbolEffect(.pulse, options: .repeating)
                 .frame(width: 30)

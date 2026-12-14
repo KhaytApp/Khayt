@@ -339,7 +339,7 @@ struct FlowChips: View {
                     if let remove {
                         Button { remove(key) } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 8, weight: .bold))
+                                .font(TypeScale.glyph(8, weight: .bold))
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)

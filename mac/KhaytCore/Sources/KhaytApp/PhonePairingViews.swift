@@ -331,7 +331,7 @@ struct PhonePairingPanel: View {
         }
         VStack(spacing: 2) {
             Text(verbatim: PhonePairingUI.number(asked.check))
-                .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                .font(TypeScale.figure(.hero, weight: .semibold))
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityIdentifier("phone-check")
             Text(words.callIt("mac.ppair_check"))

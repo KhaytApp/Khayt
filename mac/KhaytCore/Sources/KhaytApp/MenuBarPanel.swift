@@ -290,7 +290,7 @@ private struct HeroCard: View {
                         ProgressRing(value: Double(line.progress) / 100, tint: tint, size: 92, line: 9,
                                      pulses: line.printing && !stopped)
                         Text(verbatim: shop.words.callIt("mac.mbp_pct", ["pct": .string(shop.words.numeral(line.progress))]))
-                            .font(.system(size: 26, weight: .bold)).monospacedDigit()
+                            .font(TypeScale.hero()).monospacedDigit()
                             .foregroundStyle(.primary)
                             .minimumScaleFactor(0.7).lineLimit(1)
                             .frame(width: 70)
