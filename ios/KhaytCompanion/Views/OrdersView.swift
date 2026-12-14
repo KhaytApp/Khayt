@@ -313,7 +313,7 @@ struct OrdersView: View {
                         .font(.khayt(13.5, .semibold, relativeTo: .subheadline))
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
-                        .background(on ? KhaytDesign.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
+                        .background(on ? KhaytDesign.surface : .clear, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -321,7 +321,7 @@ struct OrdersView: View {
             }
         }
         .padding(3)
-        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 10))
+        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
     }
@@ -423,7 +423,7 @@ struct OrdersView: View {
                     } onOpen: {
                         openOrder = order
                     }
-                    .overlay(RoundedRectangle(cornerRadius: 11)
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
                         .strokeBorder(KhaytDesign.brand, lineWidth: 2)
                         .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
                 }
@@ -440,7 +440,7 @@ struct OrdersView: View {
                         openOrder = order
                     }
                     // In the split view the open order is beside the list; say which.
-                    .overlay(RoundedRectangle(cornerRadius: 11)
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
                         .strokeBorder(KhaytDesign.brand, lineWidth: 2)
                         .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
                 }
@@ -474,7 +474,7 @@ struct OrdersView: View {
                     QuoteCard(quote: quote, currency: currency) {
                         openOrder = QueueOrder(entry: quote)
                     }
-                    .overlay(RoundedRectangle(cornerRadius: 11)
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
                         .strokeBorder(KhaytDesign.brand, lineWidth: 2)
                         .opacity(isSplit && openOrder?.id == quote.id ? 1 : 0))
                 }

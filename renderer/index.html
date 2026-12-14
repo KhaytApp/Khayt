@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/inventory-list.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
+  <link rel="stylesheet" href="css/today.css" />
   <link rel="stylesheet" href="css/usb-printers.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
@@ -73,7 +74,7 @@
           <div class="eyebrow khayt-navhead nav-group-label" data-i18n="nav.group.overview">Overview</div>
           <button type="button" class="tab-btn khayt-navitem active" data-tab="dashboard-tab" role="tab" id="tabbtn-dashboard-tab" aria-selected="true" aria-controls="dashboard-tab" tabindex="0">
             <span class="nav-icon" aria-hidden="true">◉</span>
-            <span class="nav-label grow" data-i18n="tab.dashboard">Dashboard</span>
+            <span class="nav-label grow" data-i18n="tab.dashboard">Today</span>
           </button>
         </div>
         <div class="khayt-navsec nav-group">
@@ -185,7 +186,7 @@
           <b id="consolePathCode">DSH</b>
         </div>
         <div class="khayt-toptitle topbar-heading">
-          <h2 class="topbar-title" id="topbarPageTitle" data-i18n="tab.dashboard">Dashboard</h2>
+          <h2 class="topbar-title" id="topbarPageTitle" data-i18n="tab.dashboard">Today</h2>
           <span class="dim mono" id="topbarPageSubtitle" style="font-size:12px"></span>
         </div>
         <div class="khayt-search" role="search">
@@ -195,6 +196,7 @@
         </div>
         <span class="grow topbar-spacer"></span>
         <div class="row gap8 topbar-actions wrap">
+          <button type="button" class="btn primary sm" id="btnTopNewJob" data-i18n="js.new_job">New job</button>
           <button type="button" class="btn ghost icon sm" id="themeToggle" title="Toggle theme" aria-label="Toggle theme" data-i18n-title="ui.toggle_theme" data-i18n-aria="ui.toggle_theme">◐</button>
           <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
           <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search">🔍 <span class="muted kh-shortcut" data-mac="⌘K" dir="ltr" style="font-size:10px">Ctrl K</span></button>
@@ -223,14 +225,14 @@
       </header>
 
       <div class="ledger-pagehead" id="ledgerPageHead" aria-hidden="true">
-        <h1 class="ledger-page-title" id="ledgerPageTitle" data-i18n="tab.dashboard">Dashboard</h1>
+        <h1 class="ledger-page-title" id="ledgerPageTitle" data-i18n="tab.dashboard">Today</h1>
         <span class="ledger-pagesub" id="ledgerPageSubtitle"></span>
         <span class="grow"></span>
         <span class="ledger-stamp" id="ledgerLocationStamp"></span>
       </div>
 
       <div class="console-pagehead" id="consolePageHead" aria-hidden="true">
-        <h1 class="console-page-title" id="consolePageTitle" data-i18n="tab.dashboard">Dashboard</h1>
+        <h1 class="console-page-title" id="consolePageTitle" data-i18n="tab.dashboard">Today</h1>
         <span class="console-pagesub" id="consolePageSubtitle"></span>
         <span class="grow"></span>
         <span class="console-stamp" id="consoleLocationStamp"></span>

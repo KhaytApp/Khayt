@@ -442,8 +442,8 @@ struct CalculatorView: View {
                         .font(.khayt(15.5, .semibold, relativeTo: .body))
                         .foregroundStyle(KhaytDesign.brand)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
                 }
             }
             V2PrimaryButton(title: L10n.tr("calc.make_order")) {

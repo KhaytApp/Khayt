@@ -72,9 +72,7 @@ struct QuoteCard: View {
             }
             .padding(.vertical, 12).padding(.leading, 16).padding(.trailing, 13)
             .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 11))
-            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 11))
+            .khaytCardChrome()
         }
         .buttonStyle(.plain)
     }

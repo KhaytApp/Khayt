@@ -184,7 +184,7 @@ struct VaultFilePage: View {
                         Label(L10n.tr("vault.share_file"), systemImage: "square.and.arrow.up")
                             .font(.khayt(17, .semibold, relativeTo: .headline)).foregroundStyle(KhaytDesign.onBrand)
                             .frame(maxWidth: .infinity, minHeight: 58)
-                            .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 14))
+                            .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     }
                 } else {
                     V2PrimaryButton(title: L10n.tr("vault.save"), busy: saving, disabled: file.row == nil) { Task { await save() } }

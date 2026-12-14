@@ -145,7 +145,7 @@ struct NewOrderSheet: View {
                         .foregroundStyle(KhaytDesign.onBrand)
                         .frame(maxWidth: .infinity, minHeight: 58)
                         .background(KhaytDesign.brand.opacity(canSave && !blocked ? 1 : 0.45),
-                                    in: RoundedRectangle(cornerRadius: 14))
+                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSave || blocked)
@@ -187,7 +187,7 @@ struct NewOrderSheet: View {
                         .font(.khayt(13.5, .semibold, relativeTo: .subheadline))
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
-                        .background(on ? KhaytDesign.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
+                        .background(on ? KhaytDesign.surface : .clear, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -195,7 +195,7 @@ struct NewOrderSheet: View {
             }
         }
         .padding(3)
-        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 10))
+        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         .padding(.bottom, 14)
     }
 

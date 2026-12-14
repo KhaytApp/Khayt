@@ -51,7 +51,7 @@ struct ConnectionBanner: View {
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
-                        .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                        .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -166,7 +166,7 @@ struct ConnectionBanner: View {
                     .foregroundStyle(KhaytDesign.onBrand)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
-                    .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 8))
+                    .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     .tapTarget()
                 if !required {
                     Button(L10n.tr("pair.by_number.later")) { settings.dismissPairByNumberOffer() }
@@ -213,7 +213,7 @@ struct ConnectionBanner: View {
                 .foregroundStyle(KhaytDesign.onBrand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: 8))
+                .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
         }
         .padding(.horizontal, KhaytDesign.pad)
@@ -241,7 +241,7 @@ struct ConnectionBanner: View {
                 .foregroundStyle(KhaytDesign.brand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
         }
         .padding(.horizontal, KhaytDesign.pad)
@@ -290,7 +290,7 @@ struct ConnectionBanner: View {
                 .foregroundStyle(KhaytDesign.brand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
         }
         .padding(.horizontal, KhaytDesign.pad)
@@ -327,7 +327,7 @@ struct ConnectionBanner: View {
                     .foregroundStyle(KhaytDesign.onBrand)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
-                    .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: 8))
+                    .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     .tapTarget()
             }
         }
@@ -376,7 +376,7 @@ struct ConnectionBanner: View {
                 .foregroundStyle(loud ? KhaytDesign.onBrand : KhaytDesign.brand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(loud ? tint : KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .background(loud ? tint : KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
             }
         }

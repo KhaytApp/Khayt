@@ -202,7 +202,9 @@ extension UIReviewWorthDoingTests {
 // MARK: P7 — the views nothing drew are gone
 extension UIReviewWorthDoingTests {
     func testTheUncalledViewsStayRemoved() throws {
-        let gone = ["KhaytSectionHeader", "KhaytCard", "KhaytStatBlock", "KhaytPill", "KhaytMetric",
+        // KhaytCard came back on purpose (C2, Figma 455:2, approved Dec 14):
+        // the one card, drawn by the screens (`testTheOneCardIsDrawn`).
+        let gone = ["KhaytSectionHeader", "KhaytStatBlock", "KhaytPill", "KhaytMetric",
                     "KhaytPrimaryButton", "KhaytGhostButton", "KhaytLogoMark", "KhaytListRow",
                     "CompanionStatusBadge", "QueueView", "KanbanStripView"]
         let files = FileManager.default.enumerator(at: Self.appDir, includingPropertiesForKeys: nil)?
@@ -216,6 +218,13 @@ extension UIReviewWorthDoingTests {
             }
         }
         XCTAssertEqual(found, [], "a view with no caller came back; draw with the screens' own pieces")
+        var cardCallers = 0
+        for url in files where url.lastPathComponent != "KhaytCard.swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            cardCallers += text.components(separatedBy: "KhaytCard(").count - 1
+            cardCallers += text.components(separatedBy: ".khaytCardChrome(").count - 1
+        }
+        XCTAssertGreaterThan(cardCallers, 20, "C2's one card is drawn by the screens, not a copy per file")
         for file in ["Views/QueueView.swift", "Views/KanbanStripView.swift"] {
             XCTAssertFalse(FileManager.default.fileExists(atPath: Self.appDir.appending(path: file).path()), file)
         }

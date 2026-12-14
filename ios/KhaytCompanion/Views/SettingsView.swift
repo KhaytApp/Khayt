@@ -614,8 +614,7 @@ struct SettingsShopPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KhaytDesign.surface)
         .overlay(alignment: .leading) { Rectangle().fill(tone).frame(width: 3) }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
         .accessibilityElement(children: .combine)
     }
 }
@@ -789,8 +788,8 @@ struct SettingsMacPage: View {
                 .font(.khayt(15.5, .semibold, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.late)
                 .frame(maxWidth: .infinity, minHeight: 54)
-                .background(KhaytDesign.late.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
-                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(KhaytDesign.late.opacity(0.4), lineWidth: 1))
+                .background(KhaytDesign.late.opacity(0.1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.late.opacity(0.4), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .disabled(api.cloudRoundRunning)

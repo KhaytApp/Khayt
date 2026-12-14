@@ -134,7 +134,7 @@ struct PortfolioView: View {
                         KhaytDesign.surface
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
             Text(item.project)
                 .font(.khayt(12, .medium, relativeTo: .caption))
                 .foregroundStyle(KhaytDesign.ink)
@@ -187,7 +187,7 @@ struct PortfolioViewer: View {
                     if let image = images[item.id] {
                         Image(uiImage: image).resizable().scaledToFit()
                             .frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                             .accessibilityLabel(item.project)
                     }
                     VStack(alignment: .leading, spacing: 4) {

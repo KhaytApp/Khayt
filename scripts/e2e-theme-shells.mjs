@@ -13,16 +13,17 @@ import {
 import { buildScreenshotDemoStore } from './screenshot-demo-store.mjs';
 
 const THEME_CASES = [
-  { id: 'workbench', bodyClass: 'khayt-workbench', appearance: 'light', dashSel: '.wb-dash', dashMin: 80 },
+  // Workbench's home is Today now (C3, renderer/themes/workbench/screens.js): its root is .td-today.
+  { id: 'workbench', bodyClass: 'khayt-workbench', appearance: 'light', dashSel: '.td-today', dashMin: 80 },
   { id: 'vivid', bodyClass: 'khayt-vivid', appearance: 'light', dashSel: '.vv-dash', dashMin: 80 },
   { id: 'command', bodyClass: 'khayt-command', appearance: 'light', dashSel: '.cmd-dash', dashMin: 80 },
   // Blueprint and Nocturne borrow a shell rather than shipping their own, so
-  // the dashboard selector is the HOST shell's (.wb-dash / .cmd-dash) while the
+  // the dashboard selector is the HOST shell's (.td-today / .cmd-dash) while the
   // body class asserted is the theme's own hook — that pairing is the thing
   // worth pinning, because it is what proves the identity layer actually
   // attached on top of an inherited layout.
-  { id: 'khayt', bodyClass: 'khayt-2026', appearance: 'light', dashSel: '.wb-dash', dashMin: 80 },
-  { id: 'blueprint', bodyClass: 'khayt-blueprint', appearance: 'light', dashSel: '.wb-dash', dashMin: 80 },
+  { id: 'khayt', bodyClass: 'khayt-2026', appearance: 'light', dashSel: '.td-today', dashMin: 80 },
+  { id: 'blueprint', bodyClass: 'khayt-blueprint', appearance: 'light', dashSel: '.td-today', dashMin: 80 },
   { id: 'nocturne', bodyClass: 'khayt-nocturne', appearance: 'dark', dashSel: '.cmd-dash', dashMin: 80 },
   // Meridian is the one theme with a shell of its OWN — no borrowed layout, and
   // its dashboard is the schedule rather than a card grid.
@@ -385,10 +386,10 @@ async function assertNoEmptyNavGroups(window) {
 async function assertEnthusiastThemesNoMoney(window) {
   const THEMES = [
     { id: 'command', sel: '.cmd-dash', extra: '#commandStatusBar' },
-    { id: 'workbench', sel: '.wb-dash', extra: null },
+    { id: 'workbench', sel: '.td-today', extra: null },
     { id: 'vivid', sel: '.vv-dash', extra: null },
-    { id: 'khayt', sel: '.wb-dash', extra: null },
-    { id: 'blueprint', sel: '.wb-dash', extra: null },
+    { id: 'khayt', sel: '.td-today', extra: null },
+    { id: 'blueprint', sel: '.td-today', extra: null },
     { id: 'nocturne', sel: '.cmd-dash', extra: '#commandStatusBar' },
     { id: 'meridian', sel: '.mrd-dash', extra: '#meridianTopbar' },
     { id: 'foreman', sel: '.fm-shell', extra: '#foremanDocketBar' },
@@ -439,20 +440,21 @@ async function testRtlWorkbench(window) {
   await window.waitForFunction(
     () => document.documentElement.dir === 'rtl'
       && document.body.classList.contains('khayt-workbench')
-      && !!document.querySelector('.wb-dash'),
+      && !!document.querySelector('.td-today'),
     { timeout: 15_000 },
   );
-  // The attention bar must mirror with the layout, not stay pinned left.
-  const bar = await window.evaluate(() => {
-    const el = document.querySelector('.wb-dash .dash-attn');
-    if (!el) return { present: false };
-    const cs = getComputedStyle(el);
-    return { present: true, left: cs.borderLeftWidth, right: cs.borderRightWidth };
+  // Today must mirror with the layout, not stay pinned left: Needs attention is there, it reads right to
+  // left, and Money (the first card) sits to the RIGHT of Machines.
+  const rtl = await window.evaluate(() => {
+    const attn = document.querySelector('.td-today .td-attn');
+    const cards = [...document.querySelectorAll('.td-today .td-cards > section')].map((c) => c.getBoundingClientRect());
+    return { present: !!attn, dir: attn ? getComputedStyle(attn).direction : null, cards: cards.map((r) => Math.round(r.left)) };
   });
-  // Assert presence separately — an absent bar must fail, not pass quietly.
-  if (!bar.present) throw new Error('RTL: attention bar missing from the workbench dashboard');
-  if (bar.right === '0px') {
-    throw new Error(`RTL: attention bar accent edge did not mirror (${JSON.stringify(bar)})`);
+  // Assert presence separately — an absent section must fail, not pass quietly.
+  if (!rtl.present) throw new Error('RTL: Needs attention missing from the workbench Today');
+  if (rtl.dir !== 'rtl') throw new Error(`RTL: Needs attention does not read right to left (${JSON.stringify(rtl)})`);
+  if (rtl.cards.length === 2 && !(rtl.cards[0] > rtl.cards[1])) {
+    throw new Error(`RTL: Money and Machines did not mirror (${JSON.stringify(rtl)})`);
   }
 }
 
@@ -488,10 +490,10 @@ async function assertReconnectingNotOffline(window) {
         if (typeof applyDesignSettings === 'function') applyDesignSettings();
         window.KhaytShell?.switchTab?.('dashboard-tab');
         if (typeof renderDashboard === 'function') renderDashboard();
-        const root = document.querySelector('.wb-dash, .cmd-dash, .vv-dash');
+        const root = document.querySelector('.td-today, .cmd-dash, .vv-dash');
         const out = {
           rendered: !!root,
-          barPresent: !!document.querySelector('.dash-attn'),
+          barPresent: !!document.querySelector('.dash-attn, .td-attn'),
           text: ((root && root.innerText) || '').replace(/\s+/g, ' '),
         };
         machines = saved;

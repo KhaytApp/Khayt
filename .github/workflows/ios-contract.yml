@@ -274,12 +274,14 @@ jobs:
             xcrun simctl bootstatus "$UDID" -b
           }
           run() {
+            rm -rf "$RUNNER_TEMP/companion.xcresult"   # xcodebuild refuses an existing bundle
             xcodebuild test \
               -scheme KhaytCompanion \
               -project ios/KhaytCompanion.xcodeproj \
               -destination "id=$UDID" \
               -derivedDataPath "$RUNNER_TEMP/dd-app" \
               -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+              -resultBundlePath "$RUNNER_TEMP/companion.xcresult" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
               2>&1 | tee "$LOG" | tail -60
           }
@@ -335,3 +337,22 @@ jobs:
           # runner timed out, or a restarted test host (#2546 failed with no
           # `error:` line at all).
           grep -E 'error: |Failing tests:|^\s+[A-Za-z]+Tests\.test|Testing failed|[Cc]rash|[Tt]imed out|timeout|Restarting after|unexpected exit|lost connection|lockdown|Invalid device state|bootstrapping|Test Case .* failed' "$RUNNER_TEMP/companion-tests.log" | head -200 || true
+          # The test running when the host died or hung: the last one that
+          # started before each restart (#3339: one hang, then ~60 red tests
+          # in the relaunched host, and nothing named the hung one).
+          awk '/Test Case .* started/ { last = $0 } /Restarting after/ { print "Running when the test host stopped: " last }' \
+            "$RUNNER_TEMP/companion-tests.log" || true
+
+      # The whole log and the result bundle, for a failure the grep above
+      # cannot explain. Kept a week.
+      - name: Keep the test log and results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: companion-tests-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/companion-tests.log
+            ${{ runner.temp }}/companion-tests-attempt1.log
+            ${{ runner.temp }}/companion.xcresult
+          retention-days: 7
+          if-no-files-found: ignore

@@ -276,7 +276,7 @@ struct DashboardView: View {
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(KhaytDesign.onBrand)
                 .frame(width: 44, height: 44)
-                .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 12))
+                .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .accessibilityLabel(L10n.tr("new.title"))
     }
@@ -322,8 +322,7 @@ struct DashboardView: View {
                     .padding(.horizontal, 16).padding(.vertical, 12)
             }
         }
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome()
         .padding(.horizontal, 16)
     }
 
@@ -385,7 +384,7 @@ struct DashboardView: View {
                     .foregroundStyle(KhaytDesign.ink)
                     .padding(.horizontal, 18)
                     .frame(minHeight: 44)
-                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -426,7 +425,7 @@ struct DashboardView: View {
     }
 
     private func tile(_ label: String, value: String, sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        KhaytCard(spacing: 4) {
             Text(label)
                 .font(.khayt(13, relativeTo: .footnote))
                 .foregroundStyle(KhaytDesign.note)
@@ -440,11 +439,6 @@ struct DashboardView: View {
                 .foregroundStyle(KhaytDesign.note)
                 .lineLimit(2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -492,8 +486,8 @@ struct DashboardView: View {
                 .foregroundStyle(KhaytDesign.onBrand)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
@@ -526,9 +520,7 @@ struct DashboardView: View {
                         .foregroundStyle(KhaytDesign.note).accessibilityHidden(true)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .khaytCardChrome()
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)

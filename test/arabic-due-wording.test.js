@@ -35,9 +35,11 @@ function misused(ar, en) {
   const bad = [];
   for (const [k, v] of Object.entries(ar)) {
     if (typeof v !== 'string') continue;
-    if (/استحقاق/.test(v) && !MONEY.test(en[k] || '') && !ALSO_MONEY[k]) bad.push(k);
+    // An Arabic-only plural form (`_two`, `_few`…) has no English of its own: it means what its base key means.
+    const said = en[k] !== undefined ? en[k] : (en[k.replace(/_(zero|two|few|many)$/, '')] || '');
+    if (/استحقاق/.test(v) && !MONEY.test(said) && !ALSO_MONEY[k]) bad.push(k);
     // "{n} due today" counts jobs to hand over; «مستحقة اليوم» reads as money owed today.
-    if (/\bdue (today|tomorrow)\b/i.test(en[k] || '') && !MONEY.test(en[k] || '') && /[مت]ستحق|يستحق/.test(v)) bad.push(k);
+    if (/\bdue (today|tomorrow)\b/i.test(said) && !MONEY.test(said) && /[مت]ستحق|يستحق/.test(v)) bad.push(k);
   }
   return bad;
 }

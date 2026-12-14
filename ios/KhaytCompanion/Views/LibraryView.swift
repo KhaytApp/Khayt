@@ -154,7 +154,7 @@ struct LibraryFolderPage: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(KhaytDesign.brand)
                 .frame(width: 36, height: 36)
-                .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
             Text(f.name).font(.khayt(15, .medium, relativeTo: .body)).foregroundStyle(KhaytDesign.ink).lineLimit(2)
             Spacer(minLength: 4)
             Text(f.count.formatted(.number.locale(L10n.locale)))
@@ -335,8 +335,8 @@ struct LibraryItemPage: View {
                                 .font(.khayt(15.5, .semibold, relativeTo: .body))
                                 .foregroundStyle(KhaytDesign.brand)
                                 .frame(maxWidth: .infinity, minHeight: 52)
-                                .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                                .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
                         }
                     }
                     V2PrimaryButton(title: L10n.tr("quote.file.make_quote")) { makingQuote = true }
