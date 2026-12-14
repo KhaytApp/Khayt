@@ -1513,7 +1513,16 @@ final class Words {
         "mac.money":         ["en": "Money",         "ar": "المال"],
         "mac.parts":         ["en": "Parts",         "ar": "الأجزاء"],
         "mac.machine_time":  ["en": "Machine time",  "ar": "زمن التشغيل"],
-        "mac.shop_keeps":    ["en": "Shop keeps",    "ar": "يبقى للورشة"],
+        "mac.money_paid_full": ["en": "Paid in full", "ar": "مدفوع بالكامل"],
+        "mac.money_quote_total": ["en": "Quote total", "ar": "إجمالي عرض السعر"],
+        "mac.money_paid_after_void": ["en": "Paid after void", "ar": "دُفع بعد الإلغاء"],
+        "mac.money_make_job": ["en": "Make it a job", "ar": "حوّله إلى طلب"],
+        "mac.money_paid_of": ["en": "{paid} paid of {total}", "ar": "دُفع {paid} من {total}"],
+        "mac.money_paid_on": ["en": "Paid {date} · {method}", "ar": "دُفع {date} · {method}"],
+        "mac.money_paid_day": ["en": "Paid {date}", "ar": "دُفع {date}"],
+        "mac.money_no_job": ["en": "Not a job yet: nothing is owed", "ar": "ليس طلبًا بعد: لا شيء مستحق"],
+        "mac.money_received_for": ["en": "{received} received for a {total} bill · refund or carry it from the job", "ar": "استُلم {received} لفاتورة بقيمة {total} · ردّه أو انقله من الطلب"],
+        "mac.money_split": ["en": "Before {tax} {net} · {tax} {vat}", "ar": "قبل {tax} {net} · {tax} {vat}"],
         // ── Words that were written in English and left there ────────────────
         //
         // Every one of these reached a screen untranslated. An Arabic shop read
