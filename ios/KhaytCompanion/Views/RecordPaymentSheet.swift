@@ -258,6 +258,17 @@ struct RecordPaymentSheet: View {
                     Task { await onSaved() }
                 }
             } else {
+                if Self.offersTheCutAgain(st, receivedNow: receivedNow, correcting: correcting) {
+                    let cut = st.shown(st.aboveBill, currency)
+                    V2Note(text: L10n.tr("pay.above_price") + " · " + cut + "\n" + L10n.tr("pay.above_price_sub"),
+                           tone: KhaytDesign.attention)
+                    V2PrimaryButton(title: L10n.tr("above.refund").replacingOccurrences(of: "{amount}", with: cut),
+                                    busy: isSaving, disabled: isSaving) { Task { await askAgain(.refund) } }
+                        .accessibilityIdentifier("pay.cut.refund")
+                    sheetLink(L10n.tr("above.keep")) { Task { await askAgain(.keep) } }
+                        .disabled(isSaving)
+                        .accessibilityIdentifier("pay.cut.keep")
+                }
                 if thisPayment, st.owed > 0 {
                     // What is owed now (lib manualCap owedNow), always saveable.
                     V2SecondaryButton(title: L10n.tr("pay.paid_in_full")) { amount = st.typed(st.owed) }
@@ -344,13 +355,16 @@ struct RecordPaymentSheet: View {
     /// The shop's answer. Keep: saved, the difference owed back. Refund now:
     /// saved the same way, then Record refund with exactly the difference.
     /// The figures moved since the question: said; Save asks again.
-    private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice) async {
+    private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice, shown: Double? = nil) async {
         guard let figure = typed, let q = question else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
         do {
-            let outcome = try await owners(figure, answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: q.excess))
+            // Bound to the figure the shop tapped on (#3328 LOW 1): the box's
+            // after Cancel, else the question's own.
+            let excess = shown.map { BookWriter.shownExcess($0, places: st.places, asked: q) } ?? q.excess
+            let outcome = try await owners(figure, answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: excess))
             CompanionHaptics.success()
             await onSaved()
             if choice == .refund, case .kept(_, let refund?) = outcome, refund > 0 {
@@ -383,20 +397,60 @@ struct RecordPaymentSheet: View {
         if cutOnOpen != nil { cutOnOpen = nil; amount = "" }
     }
 
-    /// Read the job again; when it is paid above its price now, ask.
-    private func openOnTheCutIfAny() async {
-        guard let fresh = await api.paymentState(orderId: orderId) else { return }
+    /// Read the job again; when it is paid above its price now, ask. When
+    /// the rule cannot ask (a payment that would reach the customer, #3293
+    /// LOW 1), its reason is shown, never a silent empty box. True: asked.
+    @discardableResult
+    private func openOnTheCutIfAny(debugAnswer: Bool = true) async -> Bool {
+        guard let fresh = await api.paymentState(orderId: orderId) else { return false }
         live = fresh
-        guard Self.opensOnTheQuestion(fresh),
-              let q = try? await api.priceCutQuestion(orderId: orderId, shown: fresh, method: method, sheetKey: sheetKey)
-        else { return }
+        guard Self.opensOnTheQuestion(fresh) else { return false }
+        let asked = await Self.ask { [api, orderId, method, sheetKey] in
+            try await api.priceCutQuestion(orderId: orderId, shown: fresh, method: method, sheetKey: sheetKey)
+        }
+        if let reason = asked.reason { self.error = reason }
+        guard let q = asked.question else { return false }
         cutOnOpen = fresh
         amount = fresh.typed(fresh.paid)
         question = q
         #if DEBUG
         // `-KhaytPriceCut refund` (OrderDetailPage): the answer too, Figma 403:3's C.
-        if UserDefaults.standard.string(forKey: "KhaytPriceCut") == "refund" { await answer(.refund) }
+        if debugAnswer, UserDefaults.standard.string(forKey: "KhaytPriceCut") == "refund" { await answer(.refund) }
+        // `-KhaytPriceCut cancel`: Cancel on the question, Figma 448:3's M2.
+        if debugAnswer, UserDefaults.standard.string(forKey: "KhaytPriceCut") == "cancel" { leaveTheQuestion() }
         #endif
+        return true
+    }
+
+    /// After Cancel on the question (#3293 LOW 2, Figma 448:3 · M2): the
+    /// question offered again from the box. Asked again on a fresh read, then
+    /// answered; nothing is written if there is no question any more.
+    private func askAgain(_ choice: KhaytEngine.PriceCutAnswer.Choice) async {
+        guard !isSaving else { return }
+        // Busy for the whole of it (#3328 LOW 3): no second tap mid-read.
+        isSaving = true
+        defer { isSaving = false }
+        error = nil
+        let shown = st.aboveBill
+        if await openOnTheCutIfAny(debugAnswer: false) {
+            await answer(choice, shown: shown)
+        } else if error == nil {
+            error = L10n.tr("pay.price_below_gone")
+        }
+    }
+
+    /// Asking the rule, with its reason kept when it cannot ask (#3293 LOW 1):
+    /// a refusal is words to show, never a silent empty box.
+    nonisolated static func ask(_ body: () async throws -> BookWriter.PriceCutQuestion?) async
+        -> (question: BookWriter.PriceCutQuestion?, reason: String?) {
+        do { return (try await body(), nil) } catch { return (nil, error.localizedDescription) }
+    }
+
+    /// The box offers the cut's question again: the owner's phone, this
+    /// payment (not correcting the total), the job held paid above its price.
+    nonisolated static func offersTheCutAgain(_ state: BookWriter.PaymentState, receivedNow: Bool,
+                                              correcting: Bool) -> Bool {
+        !receivedNow && !correcting && state.aboveBill > 0
     }
 
     /// The sheet opens on the question only for a job the book holds paid

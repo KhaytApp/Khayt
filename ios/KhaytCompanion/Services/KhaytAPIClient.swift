@@ -3327,6 +3327,23 @@ final class KhaytAPIClient: ObservableObject {
                                                                  sheetKey: sheetKey)
     }
 
+    /// The money card's answer to a cut made on this phone
+    /// (`BookWriter.answerPriceCut`): asked on `fresh`, written only as the answer.
+    func answerPriceCut(orderId: String, fresh: BookWriter.PaymentState, shown: Double,
+                        choice: KhaytEngine.PriceCutAnswer.Choice,
+                        sheetKey: String) async throws -> BookWriter.PaymentOutcome? {
+        try requireBookWrite()
+        guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
+        let outcome = try await BookWriter(book: book).answerPriceCut(orderId: orderId, fresh: fresh, shown: shown, choice: choice,
+                                                                      // The job's own method is kept (MED 2); cash only without one.
+                                                                      method: "cash", engine: try await reader.sharedEngine(),
+                                                                      sheetKey: sheetKey)
+        guard outcome != nil else { return nil }   // no question: nothing written
+        await refreshPendingCount()
+        await deliverPending()
+        return outcome
+    }
+
     #if DEBUG
     /// Screenshots only (`-KhaytThisPayment`, the sample shop): the job paid `paid`.
     func debugSetPaid(orderId: String, paid: Double) async throws {
