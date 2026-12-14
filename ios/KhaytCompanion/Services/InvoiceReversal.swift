@@ -138,11 +138,16 @@ extension BookWriter {
     /// Issue a credit note (`lib/invoice-reversal.js creditNote`): no more
     /// than what is left uncredited. Returns the note, for its paper.
     ///
+    /// `full`: credit what is left, asked for by name (#3292). Otherwise the
+    /// amount is required: below a cent the rule refuses (`no_amount`) and
+    /// nothing is written, said as `noAmount`.
+    ///
     /// `seenRoom`: what was left to credit when the amount was typed. Judged
     /// against the job as it is now (after the Mac's copy came down), so a
     /// typed 40 is never silently issued as 30, nor issued twice.
     func issueCreditNote(orderId: String, amount: Double, reason: String, engine: KhaytEngine,
-                         nothingLeft: String, seenRoom: Double? = nil, language: String = "en",
+                         nothingLeft: String, noAmount: String = L10n.tr("cn.no_amount"),
+                         full: Bool = false, seenRoom: Double? = nil, language: String = "en",
                          now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
         var issued: JSONValue?
         let written = try await reverse(orderId) { order, store in
@@ -198,8 +203,8 @@ extension BookWriter {
                                                   id: Self.creditNoteId(now), issued: snapshot,
                                                   settings: live, language: language, counter: counter,
                                                   year: Self.bookYear(now), book: orders, tax: tax,
-                                                  stampInvoice: true)
-            guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
+                                                  stampInvoice: true, full: full)
+            guard out.ok else { throw ReversalRefused(sentence: out.error == "no_amount" ? noAmount : nothingLeft) }
             // Whether the paper was issued with its ZATCA QR, kept on the
             // snapshot, so a reprint follows the paper given and not today's
             // switch (`zatcaQr`, "1" or "0"). Only from the shop's own
@@ -553,13 +558,13 @@ extension KhaytAPIClient {
 
     /// Issue a credit note, with the Mac, and return its id.
     func issueCreditNote(orderId: String, amount: Double, reason: String, seenRoom: Double,
-                         currency: String? = nil) async throws -> String? {
+                         full: Bool = false, currency: String? = nil) async throws -> String? {
         var note: JSONValue?
         do {
             try await withTheMac { book, engine in
                 let out = try await BookWriter(book: book).issueCreditNote(orderId: orderId, amount: amount, reason: reason,
                                                                            engine: engine, nothingLeft: L10n.tr("reversal.credit.nothing_left"),
-                                                                           seenRoom: seenRoom, language: L10n.contentLanguage)
+                                                                           full: full, seenRoom: seenRoom, language: L10n.contentLanguage)
                 note = out.note
                 return out.written
             }

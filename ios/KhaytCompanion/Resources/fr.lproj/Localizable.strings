@@ -2161,3 +2161,9 @@
 "move.jump_ask" = "Passer %1$@ à %2$@ ?";
 "move.confirm_back" = "Remettre";
 "move.confirm" = "Passer";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Avoir total";
+"cn.up_to" = "Jusqu’à %@";
+"cn.over_room" = "C’est plus que le reste à créditer (%@).";
+"cn.no_amount" = "Saisissez un montant à créditer, ou choisissez Avoir total.";

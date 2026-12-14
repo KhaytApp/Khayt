@@ -2161,3 +2161,9 @@
 "move.jump_ask" = "نقل %1$@ إلى %2$@؟";
 "move.confirm_back" = "إرجاع";
 "move.confirm" = "نقل";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "إشعار بالمبلغ كاملًا";
+"cn.up_to" = "بحد أقصى %@";
+"cn.over_room" = "هذا أكثر من المتبقي للإشعار (%@).";
+"cn.no_amount" = "أدخل مبلغ الإشعار، أو اختر إشعارًا بالمبلغ كاملًا.";

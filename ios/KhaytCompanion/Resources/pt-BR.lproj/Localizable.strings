@@ -2161,3 +2161,9 @@
 "move.jump_ask" = "Mover %1$@ para %2$@?";
 "move.confirm_back" = "Voltar";
 "move.confirm" = "Mover";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Creditar o total";
+"cn.up_to" = "Até %@";
+"cn.over_room" = "É mais do que resta a creditar (%@).";
+"cn.no_amount" = "Digite um valor a creditar, ou escolha Creditar o total.";

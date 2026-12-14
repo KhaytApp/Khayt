@@ -1,0 +1,1 @@
+- iPhone: a credit note opens with an empty amount, "Up to" what is left, and Generate waits for one; above what is left the note turns red. Crediting everything is its own Credit in full button, as on the desktop.
