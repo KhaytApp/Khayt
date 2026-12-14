@@ -1829,7 +1829,6 @@
 "reversal.credit.room" = "最多还可贷记 %@。";
 "reversal.credit.generate" = "生成贷项通知单";
 "reversal.credit.nothing_left" = "此订单已没有可贷记的金额。";
-"reversal.credit.changed" = "自你打开以来，这项工作已在 Mac 上更改：现在还可以贷记 %@。未开具任何内容。请检查金额后重试。";
 "reversal.credit.voided_meanwhile" = "这张发票已在 Mac 上作废，因此无法贷记。未开具任何内容。";
 "reversal.credit.no_invoice_meanwhile" = "这项工作在 Mac 上已没有发票（已取消或改回报价），因此无法贷记。未开具任何内容。";
 "reversal.void.menu" = "作废发票…";
@@ -2166,4 +2165,5 @@
 "cn.credit_full" = "全额贷记";
 "cn.up_to" = "最多 %@";
 "cn.over_room" = "超过了可贷记的余额（%@）。";
+"cn.room_changed" = "自你打开以来，此订单已更改：现在剩余可贷记金额为 %@。未开具任何内容。请检查金额后重试。";
 "cn.no_amount" = "请输入贷记金额，或选择“全额贷记”。";

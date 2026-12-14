@@ -373,7 +373,7 @@ final class InvoiceReversalTests: XCTestCase {
                 if let r = Range(m.range(at: 1), in: text) { used.insert(String(text[r])) }
             }
         }
-        XCTAssertTrue(used.contains("reversal.credit.changed"), "the scan finds the code's keys")
+        XCTAssertTrue(used.contains("reversal.credit.voided_meanwhile"), "the scan finds the code's keys")
         for key in used { XCTAssertNotNil(en[key], "en \(key)") }
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")

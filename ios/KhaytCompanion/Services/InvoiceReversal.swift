@@ -204,7 +204,12 @@ extension BookWriter {
                                                   settings: live, language: language, counter: counter,
                                                   year: Self.bookYear(now), book: orders, tax: tax,
                                                   stampInvoice: true, full: full)
-            guard out.ok else { throw ReversalRefused(sentence: out.error == "no_amount" ? noAmount : nothingLeft) }
+            guard out.ok else {
+                // What is left moved under the note (the rule's `changed`): said with
+                // what is left now, as the desktop's cn.room_changed (#3330 follow-up).
+                if out.error == "changed" { throw CreditChanged.room(try await engine.creditRoom(order)) }
+                throw ReversalRefused(sentence: out.error == "no_amount" ? noAmount : nothingLeft)
+            }
             // Whether the paper was issued with its ZATCA QR, kept on the
             // snapshot, so a reprint follows the paper given and not today's
             // switch (`zatcaQr`, "1" or "0"). Only from the shop's own
@@ -574,7 +579,7 @@ extension KhaytAPIClient {
             throw KhaytAPIError.server(L10n.tr("reversal.credit.no_invoice_meanwhile"))
         } catch BookWriter.CreditChanged.room(let room) {
             throw KhaytAPIError.server(room < 0.01 ? L10n.tr("reversal.credit.nothing_left")
-                                                   : L10n.format("reversal.credit.changed", Money.text(room, currency)))
+                                                   : L10n.format("cn.room_changed", Money.text(room, currency)))
         }
         if case .object(let n)? = note, case .string(let id)? = n["id"] { return id }
         return nil
