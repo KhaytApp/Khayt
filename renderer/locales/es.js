@@ -2704,6 +2704,7 @@
   "jp.pav_new_invoice": "Factura nueva",
   "jp.owed_back": "Saldo a favor del cliente",
   "log.paid_after_void": "Pagado tras anular",
+  "log.past_payment_date": "Fecha de pago vencida",
   "an.owed_back": "Saldo a favor del cliente (pagado tras anular)",
   "pav.refund_title": "Registrar un reembolso",
   "pav.refund_save": "Registrar reembolso",

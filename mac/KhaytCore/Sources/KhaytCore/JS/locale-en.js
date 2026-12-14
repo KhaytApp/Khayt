@@ -2705,6 +2705,7 @@
   "jp.pav_new_invoice": "New invoice",
   "jp.owed_back": "Customer credit",
   "log.paid_after_void": "Paid after void",
+  "log.past_payment_date": "Past payment date",
   "an.owed_back": "Customer credit (paid after void)",
   "pav.refund_title": "Record a refund you made",
   "pav.refund_save": "Record refund",

@@ -158,7 +158,7 @@ test('Remind is one press for one customer, and never also opens the job; a row 
   d.host.querySelector('[aria-labelledby="tdWorkH"] .td-row').dispatchEvent(new d.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   assert.deepEqual(d.calls.open, ['J2', 'J2']);
   d.host.querySelector('[data-td="chase"]').click();
-  assert.deepEqual(d.calls.tab, ['logs-tab'], 'Chase opens the jobs list on Unpaid');
+  assert.deepEqual(d.calls.tab, ['logs-tab'], 'Chase opens the jobs list (on past payment date: test/today-chase-past.test.js)');
 });
 
 test('a profile that may not edit invoicing sees what is owed but has no Chase and no Remind', () => {

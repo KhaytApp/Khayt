@@ -39,12 +39,39 @@ function orderNetRevenue(o) {
   return KhaytTax.computeTax(gross, profile).subtotal;
 }
 
+/**
+ * The jobs past their payment date: exactly the jobs Today's "Chase {n}" counts, by the same rule
+ * (lib/receivables.js aged, its `overdue` rows; a plan past its date on any instalment is one job).
+ */
+function pastPaymentIds() {
+  const R = globalThis.KhaytReceivables;
+  if (!R || typeof R.aged !== 'function') return new Set();
+  const { rows } = R.aged(printLog, {
+    settings, clients, orders: printLog, now: new Date(),
+    currencies: (typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.CURRENCIES) || undefined,
+    language: (typeof i18n !== 'undefined' && i18n.current) || 'en',
+  });
+  return new Set(rows.filter((r) => r.overdue).map((r) => r.id));
+}
+
+/** Open the jobs list on one payment filter alone (Today's Chase and Who owes me). */
+function showJobsByPayment(pay) {
+  clearLogFilters();
+  logPayFilter = pay;
+  const pf = $('#logPayFilter'); if (pf) pf.value = pay;
+  if (typeof switchTab === 'function') switchTab('logs-tab');
+  renderLogs();
+}
+
 function getFilteredLogs() {
+  const past = logPayFilter === 'past_payment' ? pastPaymentIds() : null;
   const filtered = printLog.filter(log => {
-    if (!showArchivedOrders && log.archived) return false;
+    // Past its payment date counts an archived job that still owes, as Today does.
+    if (!showArchivedOrders && log.archived && !past) return false;
     if (logStatusFilter && log.status !== logStatusFilter) return false;
+    if (past) { if (!past.has(log.id)) return false; }
     // "Paid after void": money in after a void, not yet refunded (lib/order-payment.js owedBackOf).
-    if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog, { settings, clients }) > 0)) return false; }
+    else if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog, { settings, clients }) > 0)) return false; }
     else if (logPayFilter && payStatus(log) !== logPayFilter) return false;
     if (!inRange(log.date, logRangeFilter, 'log')) return false;
     if (logTagFilter && !(log.tags || []).includes(logTagFilter)) return false;

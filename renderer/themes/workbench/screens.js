@@ -445,11 +445,11 @@
       if (btn) {
         const act = btn.dataset.td;
         if (act === 'chase' || act === 'who-owes') {
-          // The jobs list on Unpaid, where each row carries its reminder.
-          const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-          set('logPayFilter', 'unpaid');
-          if (typeof switchTab === 'function') switchTab('logs-tab');
-          if (typeof renderLogs === 'function') renderLogs();
+          // Chase: exactly the jobs past their payment date, the n on the button. Who owes me: every
+          // unpaid job. Each row carries its reminder; opening the list sends nothing.
+          const pay = act === 'chase' ? 'past_payment' : 'unpaid';
+          if (typeof showJobsByPayment === 'function') showJobsByPayment(pay);
+          else if (typeof switchTab === 'function') switchTab('logs-tab');
         } else if (act === 'new-job' && typeof openNewJobSheet === 'function') openNewJobSheet();
         else if (act === 'add-printer' && typeof openMachineEditor === 'function') openMachineEditor(null);
         return;
