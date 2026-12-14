@@ -104,7 +104,7 @@ test('D · a busy day, top to bottom: greeting, Needs attention, Money beside Ma
   assert.equal(d.text('.td-chase'), 'dash.chase(n=1)');
 
   // Machines: the running job with its progress; the summary counts.
-  assert.equal(d.text('.td-machines .td-meta'), 'dash.machines_summary(idle=1,offline=0,printing=1)');
+  assert.equal(d.text('.td-machines .td-meta'), 'dash.machines_printing(n=1) · dash.machines_idle(n=1)', 'only the counts there are');
   assert.deepEqual(d.all('.td-run-job'), ['Lamp shade']);
   assert.match(d.text('.td-run-tail'), /^62%/);
   assert.equal(d.host.querySelector('.td-bar').getAttribute('aria-valuenow'), '62');
@@ -200,7 +200,18 @@ test('a printer that stopped answering is in Needs attention and counted offline
     cache: { m1: { error: 'ETIMEDOUT', consecutiveFailures: 9, lastUpdated: Date.now() } },
   });
   assert.equal(d.all('.td-attn-title')[0], 'dash.attn_offline(name=U1)');
-  assert.equal(d.text('.td-machines .td-meta'), 'dash.machines_summary(idle=0,offline=1,printing=0)');
+  assert.equal(d.text('.td-machines .td-meta'), 'dash.machines_offline(n=1)');
+});
+
+test('one missed poll is not a fault: the printer keeps its last reading and says Reconnecting, never offline', () => {
+  const d = today({
+    machines: [{ id: 'm1', name: 'CORE One' }],
+    cache: { m1: { error: 'ETIMEDOUT', consecutiveFailures: 1, state: 'Printing', progress: 61, lastUpdated: Date.now() } },
+  });
+  assert.deepEqual(d.all('.td-attn-title'), [], 'not an attention item');
+  assert.equal(d.text('.td-machines .td-meta'), 'dash.machines_printing(n=1)');
+  assert.match(d.text('.td-run-tail'), /^61% · «mach\.reconnecting»$/);
+  assert.doesNotMatch(d.host.textContent, /offline/i);
 });
 
 test('the wiring: New job in the top bar, today.css linked, the C2 sizes', () => {

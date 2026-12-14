@@ -171,6 +171,14 @@
     let state = A && typeof A.machineState === 'function' ? A.machineState(m, cache) : 'unknown';
     let pct = null;
     if (state === 'printing' && cache) pct = Math.min(100, Math.max(0, Math.round(+cache.progress || 0)));
+    // One missed poll is not a fault (lib/attention.js rule 1): a machine that was printing keeps its last
+    // reading and says it is reconnecting, rather than turning idle or offline.
+    if (state === 'reconnecting') {
+      const wasPrinting = (cache && /print/i.test(String(cache.state || ''))) || !!order;
+      const last = cache && Number.isFinite(+cache.progress) && /print/i.test(String(cache.state || ''))
+        ? Math.min(100, Math.max(0, Math.round(+cache.progress))) : jobProgress(order);
+      return { state: wasPrinting ? 'reconnecting' : 'idle', pct: wasPrinting ? last : null, ends: '' };
+    }
     // No telemetry, but a job marked printing on it: the time-based estimate.
     if (state !== 'printing' && state !== 'offline' && state !== 'error' && order) {
       state = 'printing';
@@ -274,7 +282,8 @@
         tiers: (typeof KhaytTiers !== 'undefined') ? KhaytTiers : undefined,
       }).attn
       : { count: 0, items: [] };
-    const extra = [
+    // A hobbyist takes no payments: these three are money, so they are a business's only.
+    const extra = !biz ? [] : [
       ...(typeof portalMismatchesOf === 'function' ? portalMismatchesOf(log) : [])
         .map((m) => ({ severity: 'warn', kind: 'portal_mismatch', id: m.order.id, name: m.order.project || '', paidIn: m.paidIn || '', currency: m.currency || '' })),
       ...(typeof bnplUnappliedOf === 'function' ? bnplUnappliedOf(log) : [])
@@ -343,7 +352,7 @@
     for (const m of mach) {
       const order = printingOrders.find((o) => o.machineId === m.id || (o.parts || []).some((p) => p.machineId === m.id));
       const r = machineRead(m, order);
-      if (r.state === 'printing') {
+      if (r.state === 'printing' || r.state === 'reconnecting') {
         counts.printing += 1;
         running.push({ m, order, r });
       } else if (r.state === 'offline' || r.state === 'error') counts.offline += 1;
@@ -352,7 +361,7 @@
     const runningRows = running.map(({ m, order, r }) => {
       const what = order ? (order.project || ((typeof jobRef === 'function') ? jobRef(order) : order.id)) : tr('dash.printing', 'Printing');
       const pct = r.pct == null ? null : r.pct;
-      const tail = [pct == null ? '' : `${pct}%`, r.ends].filter(Boolean).join(' · ');
+      const tail = [pct == null ? '' : `${pct}%`, r.state === 'reconnecting' ? tr('mach.reconnecting', 'Reconnecting') : r.ends].filter(Boolean).join(' · ');
       return `<li class="td-run"${order ? ` data-order-id="${escapeHtml(order.id)}"` : ''}>
         <div class="td-run-line">
           <span class="td-run-what"><span class="td-run-job">${escapeHtml(what)}</span><span class="td-run-mach"> · ${escapeHtml(m.name || '')}</span></span>
@@ -366,8 +375,9 @@
          <div class="td-actions"><button type="button" class="td-link" data-td="add-printer">${escapeHtml(tr('dash.connect_printer', 'Connect a printer'))}</button></div>`
       : (runningRows ? `<ul class="td-runs">${runningRows}</ul>`
         : `<p class="td-empty">${escapeHtml(tr('dash.machines_none_running', 'Nothing is printing right now.'))}</p>`);
+    // Only the counts there are: "3 printing · 1 idle", never "0 offline" beside a printer that is fine.
     const machHead = mach.length
-      ? t('dash.machines_summary', { printing: counts.printing, idle: counts.idle, offline: counts.offline })
+      ? ['printing', 'idle', 'offline'].filter((k) => counts[k] > 0).map((k) => t('dash.machines_' + k, { n: counts[k] })).join(' · ')
       : tr('dash.no_machines', 'No printers yet');
     const machCard = `<section class="td-card td-machines" aria-labelledby="tdMachH">
       <div class="td-card-head"><h3 class="td-eyebrow" id="tdMachH">${escapeHtml(tr('dash.machines', 'Machines'))}</h3><span class="td-meta">${escapeHtml(machHead)}</span></div>
