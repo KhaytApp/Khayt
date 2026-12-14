@@ -20,10 +20,12 @@ final class MoneyCardCutTests: XCTestCase {
     }
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
 
-    private func open(price: Double = 1000, paid: Double = 1150, settings: [String: JSONValue] = [:]) throws {
-        let order: [String: JSONValue] = ["id": .string("O-1"), "status": .string("completed"), "price": .number(price),
+    private func open(price: Double = 1000, paid: Double = 1150, settings: [String: JSONValue] = [:],
+                      extra: [String: JSONValue] = [:]) throws {
+        var order: [String: JSONValue] = ["id": .string("O-1"), "status": .string("completed"), "price": .number(price),
                                           "paidAmount": .number(paid), "paymentStatus": .string("paid"),
                                           "clientId": .string("C-1"), "rev": .number(2)]
+        order.merge(extra) { _, new in new }
         try book.replace(with: ["settings": .object(settings), "printLog": .array([.object(order)]),
                                 "clients": .array([.object(["id": .string("C-1"), "name": .string("Maya")])])],
                          scope: nil)
@@ -57,9 +59,9 @@ final class MoneyCardCutTests: XCTestCase {
         return max(0, facts["O-1"]?.owedBack ?? 0)
     }
 
-    private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice,
-                        on fresh: BookWriter.PaymentState) async throws -> BookWriter.PaymentOutcome? {
-        try await BookWriter(book: book).answerPriceCut(orderId: "O-1", fresh: fresh, choice: choice, method: "cash",
+    private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice, on fresh: BookWriter.PaymentState,
+                        shown: Double? = nil) async throws -> BookWriter.PaymentOutcome? {
+        try await BookWriter(book: book).answerPriceCut(orderId: "O-1", fresh: fresh, shown: shown, choice: choice, method: "cash",
                                                         engine: try await reader.sharedEngine(),
                                                         sheetKey: "manual:" + UUID().uuidString)
     }
@@ -142,5 +144,83 @@ final class MoneyCardCutTests: XCTestCase {
         try change { $0["price"] = .number(1300) }
         let raised = try await state()
         XCTAssertFalse(RecordPaymentSheet.offersTheCutAgain(raised, receivedNow: false, correcting: false))
+    }
+
+    // MARK: #3328 Fable review
+
+    /// MED 1: a job that already keeps 150 as credit, cut by 100 more. The
+    /// card's Refund says 100, and Record refund opens on 100, not on 250.
+    func testRefundAfterPriorCreditOpensOnTheDifference() async throws {
+        try open()
+        _ = try await answer(.keep, on: try await state())
+        try change { $0["price"] = .number(900) }
+        let fresh = try await state()
+        XCTAssertEqual(fresh.aboveBill, 100, accuracy: 1e-9)
+        guard case .kept(_, let refund?)? = try await answer(.refund, on: fresh) else { return XCTFail("no refund") }
+        XCTAssertEqual(refund, 100, accuracy: 1e-9)
+        let held = try await credit()
+        XCTAssertEqual(held, 250, accuracy: 1e-9, "all the credit the job holds")
+        XCTAssertEqual(OrderDetailPage.refundOpensOn(cut: refund, owedBack: held), 100, accuracy: 1e-9)
+        XCTAssertEqual(OrderDetailPage.refundOpensOn(cut: nil, owedBack: held), 250, accuracy: 1e-9, "opened from the card's own line")
+        XCTAssertEqual(OrderDetailPage.refundOpensOn(cut: 300, owedBack: held), 250, accuracy: 1e-9, "never more than held")
+    }
+
+    /// MED 2: an answer brings no money, so the job keeps its own method and day.
+    func testAnAnswerKeepsTheJobsMethodAndDay() async throws {
+        for choice in [KhaytEngine.PriceCutAnswer.Choice.keep, .refund] {
+            try open(extra: ["paymentMethod": .string("bank_transfer"), "paidAt": .string("2026-11-20")])
+            _ = try await answer(choice, on: try await state())
+            XCTAssertEqual(try order()["paymentMethod"], .string("bank_transfer"), "\(choice)")
+            XCTAssertEqual(try order()["paidAt"], .string("2026-11-20"), "\(choice)")
+        }
+        // A job with none: cash, today, as before.
+        try open()
+        _ = try await answer(.keep, on: try await state())
+        XCTAssertEqual(try order()["paymentMethod"], .string("cash"))
+        XCTAssertEqual(try order()["paidAt"], .string(BookWriter.localDay(Date())))
+    }
+
+    /// LOW 1: the answer is bound to the figure on screen. One the book no
+    /// longer holds (a second cut synced in) is refused, nothing written.
+    func testAShownFigureThatMovedIsRefused() async throws {
+        try open()
+        let fresh = try await state()
+        let before = try order()
+        do {
+            _ = try await answer(.keep, on: fresh, shown: 120)
+            XCTFail("answered a figure the book does not hold")
+        } catch BookWriter.Refusal.paymentRefused(let code, _) { XCTAssertEqual(code, "changed") }
+        XCTAssertEqual(try order(), before)
+        // The same money, written as the rule writes it: answered.
+        guard case .kept(let kept, _)? = try await answer(.keep, on: fresh, shown: 150.004) else { return XCTFail("not kept") }
+        XCTAssertEqual(kept, 150, accuracy: 1e-9)
+    }
+
+    /// LOW 4: the card path in a currency with no minor unit and one with three.
+    func testTheCardInYenAndDinars() async throws {
+        try open(price: 1000, paid: 1150, extra: ["currency": .string("JPY")])
+        var fresh = try await state()
+        XCTAssertEqual(fresh.places, 0)
+        guard case .kept(let yen, _)? = try await answer(.keep, on: fresh, shown: fresh.aboveBill) else { return XCTFail("JPY") }
+        XCTAssertEqual(yen, 150, accuracy: 1e-9)
+
+        try open(price: 10.5, paid: 10.875, extra: ["currency": .string("KWD")])
+        fresh = try await state()
+        XCTAssertEqual(fresh.places, 3)
+        XCTAssertEqual(fresh.aboveBill, 0.375, accuracy: 1e-9)
+        guard case .kept(_, let refund?)? = try await answer(.refund, on: fresh, shown: fresh.aboveBill) else { return XCTFail("KWD") }
+        XCTAssertEqual(refund, 0.375, accuracy: 1e-9)
+    }
+
+    /// LOW 4 (#3293 LOW 1): what the sheet does with a refusal to ask: the
+    /// reason is kept to show, the question is none.
+    func testTheSheetKeepsTheReasonItCannotAsk() async {
+        let refused = await RecordPaymentSheet.ask { throw BookWriter.Refusal.paymentWouldReach(["webhooks"]) }
+        XCTAssertNil(refused.question)
+        XCTAssertEqual(refused.reason, BookWriter.Refusal.paymentWouldReach(["webhooks"]).localizedDescription)
+        XCTAssertFalse(refused.reason?.isEmpty ?? true)
+        let none = await RecordPaymentSheet.ask { nil }
+        XCTAssertNil(none.question)
+        XCTAssertNil(none.reason, "no question is no reason: the box opens as usual")
     }
 }

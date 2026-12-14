@@ -1306,7 +1306,7 @@ struct BookWriter {
     func recordPayment(orderId: String, totalPaid: Double, method: String,
                        engine: KhaytEngine, now: Date = Date(), sheetKey: String?,
                        answer: KhaytEngine.PriceCutAnswer?, store: [String: JSONValue],
-                       askOnly: Bool = false) async throws -> PaymentOutcome {
+                       askOnly: Bool = false, paidAt: String? = nil) async throws -> PaymentOutcome {
         guard case .array(let rows)? = store["printLog"],
               let order = rows.first(where: {
                   if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
@@ -1323,7 +1323,7 @@ struct BookWriter {
         let day = Self.localDay(now)
         let total = max(0, totalPaid)
         let done = try await engine.recordPayment(order: order, amount: total, method: method,
-                                                  paidAt: day, today: day, settings: settings,
+                                                  paidAt: paidAt ?? day, today: day, settings: settings,
                                                   orders: rows,
                                                   // Typed by hand on the sheet, as on the Mac's: above
                                                   // what is owed is refused (#3055), and a price cut
@@ -1443,9 +1443,27 @@ struct BookWriter {
         guard same(now0.paid, shown.paid), same(now0.held, shown.held), same(now0.due, shown.due) else {
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
-        return try await recordPayment(orderId: orderId, totalPaid: now0.total(thisPayment: d), method: method,
+        // An answer with no new money (#3328 Fable MED 2): the job keeps its
+        // own method and payment day, as the desktop's sheet opens on them
+        // (order-flows.js openPaymentModal) and the Mac's; cash and today
+        // only when it has none.
+        let answersOnly = d == 0 && answer != nil
+        return try await recordPayment(orderId: orderId, totalPaid: now0.total(thisPayment: d),
+                                       method: answersOnly ? Self.keptMethod(order, else: method) : method,
                                        engine: engine, now: now, sheetKey: sheetKey, answer: answer, store: store,
-                                       askOnly: askOnly)
+                                       askOnly: askOnly, paidAt: answersOnly ? Self.keptDay(order) : nil)
+    }
+
+    /// The job's own payment method, or `fallback` when it has none.
+    nonisolated static func keptMethod(_ order: [String: JSONValue], else fallback: String) -> String {
+        if case .string(let m)? = order["paymentMethod"], !m.isEmpty { return m }
+        return fallback
+    }
+
+    /// The job's own payment day, or nil (today) when it has none.
+    nonisolated static func keptDay(_ order: [String: JSONValue]) -> String? {
+        if case .string(let d)? = order["paidAt"], !d.isEmpty { return d }
+        return nil
     }
 
     /// The price-cut question for a job paid above its price now, asked of
@@ -1472,7 +1490,8 @@ struct BookWriter {
     /// `fresh`). Nil, nothing written, when there is no question any more (the
     /// cut was answered or undone elsewhere). A refusal (`changed`, a payment
     /// that would reach the customer) throws, with the rule's words.
-    func answerPriceCut(orderId: String, fresh: PaymentState, choice: KhaytEngine.PriceCutAnswer.Choice,
+    func answerPriceCut(orderId: String, fresh: PaymentState, shown: Double? = nil,
+                        choice: KhaytEngine.PriceCutAnswer.Choice,
                         method: String, engine: KhaytEngine, now: Date = Date(),
                         sheetKey: String) async throws -> PaymentOutcome? {
         guard fresh.aboveBill > 0,
@@ -1482,7 +1501,17 @@ struct BookWriter {
         else { return nil }
         return try await recordThisPayment(orderId: orderId, thisPayment: 0, shown: fresh, method: method,
                                            engine: engine, now: now, sheetKey: sheetKey,
-                                           answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: q.excess))
+                                           // Bound to the figure the card SHOWED (#3328 LOW 1, #3275):
+                                           // a different excess now is refused `changed` by the rule.
+                                           answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: Self.shownExcess(shown ?? fresh.aboveBill, places: fresh.places, asked: q)))
+    }
+
+    /// The excess the answer is bound to: the figure on screen (`shown`),
+    /// unless it is the rule's within half a minor unit (the same money,
+    /// written as the rule writes it). A different figure is sent as shown,
+    /// and the rule refuses it as `changed`.
+    nonisolated static func shownExcess(_ shown: Double, places: Int, asked q: PriceCutQuestion) -> Double {
+        abs(shown - q.excess) < 0.5 / pow(10.0, Double(max(0, places))) ? q.excess : shown
     }
 
     /// The figure in the sheet's key, as the desktop writes `${sheetKey}:${amount}`:

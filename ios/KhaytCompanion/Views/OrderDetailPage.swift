@@ -55,6 +55,9 @@ struct OrderDetailPage: View {
     /// Record refund… (Figma 403:3 · D).
     @State private var owedBack: Double = 0
     @State private var recordingRefund = false
+    /// The card's Refund answer's own figure (#3328 Fable MED 1): Record
+    /// refund opens on it, not on all the credit the job holds.
+    @State private var refundAfterCut: Double?
     /// #120 / item 105: Record refund opened from the question, which it answers.
     @State private var refundingAbove: AboveRefund?
     /// Plan questions folded by Not now (their keys), for as long as this page is open.
@@ -281,9 +284,10 @@ struct OrderDetailPage: View {
                 }
             }
         }
-        .sheet(isPresented: $recordingRefund) {
+        .sheet(isPresented: $recordingRefund, onDismiss: { refundAfterCut = nil }) {
             if let payment, owedBack > 0 {
-                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency, refundOnly: owedBack) {
+                RecordPaymentSheet(orderId: order.id, state: payment, currency: currency,
+                                   refundOnly: Self.refundOpensOn(cut: refundAfterCut, owedBack: owedBack)) {
                     await loadPayment()
                     await onChanged()
                 }
@@ -474,9 +478,22 @@ struct OrderDetailPage: View {
         Task {
             defer { answeringAbove = false }
             do {
-                guard let fresh = await api.paymentState(orderId: order.id),
-                      let outcome = try await api.answerPriceCut(orderId: order.id, fresh: fresh, choice: choice,
-                                                                 sheetKey: "manual:" + UUID().uuidString)
+                guard let shown = payment?.aboveBill, let fresh = await api.paymentState(orderId: order.id) else {
+                    errorMessage = L10n.tr("pay.price_below_gone")
+                    CompanionHaptics.warning()
+                    await loadPayment()
+                    return
+                }
+                // A question synced in meanwhile (#3328 LOW 2): that one is
+                // answered on its own line; this tap writes nothing.
+                guard fresh.question == nil else {
+                    errorMessage = L10n.tr("above.changed")
+                    CompanionHaptics.warning()
+                    await loadPayment()
+                    return
+                }
+                guard let outcome = try await api.answerPriceCut(orderId: order.id, fresh: fresh, shown: shown,
+                                                                 choice: choice, sheetKey: "manual:" + UUID().uuidString)
                 else {
                     // Answered or undone elsewhere: nothing written, said.
                     errorMessage = L10n.tr("pay.price_below_gone")
@@ -489,6 +506,7 @@ struct OrderDetailPage: View {
                 await loadPayment()
                 await onChanged()
                 if choice == .refund, case .kept(_, let refund?) = outcome, refund > 0, owedBack > 0 {
+                    refundAfterCut = refund
                     recordingRefund = true
                 }
             } catch {
@@ -500,6 +518,13 @@ struct OrderDetailPage: View {
     }
 
     struct AboveRefund: Identifiable { let key: String; let amount: Double; var id: String { key } }
+
+    /// Record refund after the card's Refund: the answer's own figure, never
+    /// more than the job holds; the whole credit only when opened otherwise.
+    nonisolated static func refundOpensOn(cut: Double?, owedBack: Double) -> Double {
+        guard let cut, cut > 0 else { return owedBack }
+        return min(cut, owedBack)
+    }
 
     @ViewBuilder
     private var moneyRegion: some View {

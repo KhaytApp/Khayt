@@ -355,13 +355,16 @@ struct RecordPaymentSheet: View {
     /// The shop's answer. Keep: saved, the difference owed back. Refund now:
     /// saved the same way, then Record refund with exactly the difference.
     /// The figures moved since the question: said; Save asks again.
-    private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice) async {
+    private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice, shown: Double? = nil) async {
         guard let figure = typed, let q = question else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
         do {
-            let outcome = try await owners(figure, answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: q.excess))
+            // Bound to the figure the shop tapped on (#3328 LOW 1): the box's
+            // after Cancel, else the question's own.
+            let excess = shown.map { BookWriter.shownExcess($0, places: st.places, asked: q) } ?? q.excess
+            let outcome = try await owners(figure, answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: excess))
             CompanionHaptics.success()
             await onSaved()
             if choice == .refund, case .kept(_, let refund?) = outcome, refund > 0 {
@@ -402,15 +405,11 @@ struct RecordPaymentSheet: View {
         guard let fresh = await api.paymentState(orderId: orderId) else { return false }
         live = fresh
         guard Self.opensOnTheQuestion(fresh) else { return false }
-        let q: BookWriter.PriceCutQuestion
-        do {
-            guard let asked = try await api.priceCutQuestion(orderId: orderId, shown: fresh, method: method,
-                                                             sheetKey: sheetKey) else { return false }
-            q = asked
-        } catch {
-            self.error = error.localizedDescription
-            return false
+        let asked = await Self.ask { [api, orderId, method, sheetKey] in
+            try await api.priceCutQuestion(orderId: orderId, shown: fresh, method: method, sheetKey: sheetKey)
         }
+        if let reason = asked.reason { self.error = reason }
+        guard let q = asked.question else { return false }
         cutOnOpen = fresh
         amount = fresh.typed(fresh.paid)
         question = q
@@ -427,12 +426,24 @@ struct RecordPaymentSheet: View {
     /// question offered again from the box. Asked again on a fresh read, then
     /// answered; nothing is written if there is no question any more.
     private func askAgain(_ choice: KhaytEngine.PriceCutAnswer.Choice) async {
+        guard !isSaving else { return }
+        // Busy for the whole of it (#3328 LOW 3): no second tap mid-read.
+        isSaving = true
+        defer { isSaving = false }
         error = nil
+        let shown = st.aboveBill
         if await openOnTheCutIfAny(debugAnswer: false) {
-            await answer(choice)
+            await answer(choice, shown: shown)
         } else if error == nil {
             error = L10n.tr("pay.price_below_gone")
         }
+    }
+
+    /// Asking the rule, with its reason kept when it cannot ask (#3293 LOW 1):
+    /// a refusal is words to show, never a silent empty box.
+    nonisolated static func ask(_ body: () async throws -> BookWriter.PriceCutQuestion?) async
+        -> (question: BookWriter.PriceCutQuestion?, reason: String?) {
+        do { return (try await body(), nil) } catch { return (nil, error.localizedDescription) }
     }
 
     /// The box offers the cut's question again: the owner's phone, this
