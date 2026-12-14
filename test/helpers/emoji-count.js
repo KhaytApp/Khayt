@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{23F0}-\u{23FA}\u{231A}\u{231B}]\u{FE0F}?/gu;
-const HELPER_FALLBACK = /_\w*Ico\w*\(\s*'[\w-]+'\s*,\s*'[^']*'/g;
+const HELPER_FALLBACK = /(?:_\w*Ico\w*|_bi|_emoI)\(\s*'[\w-]+'\s*,\s*'[^']*'/g;
 const COMMENT = /^\s*(\/\/|\*|\/\*|<!--)/;
 
 function khaytRendererFiles(root) {
