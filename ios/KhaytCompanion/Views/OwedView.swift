@@ -71,6 +71,7 @@ struct OwedView: View {
     private func row(_ line: OwedLine) -> some View {
         HStack(spacing: 12) {
             Button { Task { openOrder = await order(line.id) } } label: {
+                HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(line.project.isEmpty ? (line.reference.isEmpty ? line.id : line.reference) : line.project)
                         .font(.khayt(15, .semibold, relativeTo: .body))
@@ -79,11 +80,15 @@ struct OwedView: View {
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.khayt(12.5, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.note)
-                    Text(Money.text(line.owed, currency))
-                        .font(.khayt(16, .semibold, relativeTo: .body).monospacedDigit())
-                        .foregroundStyle(KhaytDesign.attention)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // C1 · D: the figure on the trailing edge, large; amber only
+                // past its payment date (it was amber on every row).
+                Text(Money.text(line.owed, currency))
+                    .font(Font.khayt(.headline).monospacedDigit())
+                    .foregroundStyle(MoneyBlock.owedTone(owed: line.owed, overdue: line.overdue))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -479,6 +479,9 @@ extension ManagerWritesTests {
         let api = client(role: "manager")
         let path = "POST /api/orders/J-1/payment"
         RoleMac.answers[path] = (200, #"{"ok":true}"#)
+        // The first send's answer waits for the second send: the two overlap
+        // every time, so the test cannot pass or fail on load (Dev Hub, Dec 14).
+        RoleMac.holdUntil[path] = 2
         async let first: Void = api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
         async let second: Void = api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
         _ = try await (first, second)
@@ -539,9 +542,33 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var clockFirst: Set<String> = []
     /// The nonce each request was signed with, in order.
     nonisolated(unsafe) static var nonces: [(name: String, nonce: String)] = []
+    /// Routes whose answers are held until this many requests to them have
+    /// arrived: two sends that must overlap DO overlap, whatever the load.
+    /// After 5 s the held ones are answered anyway, so a send that never
+    /// comes fails the test instead of hanging it.
+    nonisolated(unsafe) static var holdUntil: [String: Int] = [:]
+    private static let heldLock = NSLock()
+    nonisolated(unsafe) private static var held: [String: [() -> Void]] = [:]
     static func reset() {
         asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false; signKey = nil; unsigned = []
-        wrongMac = []; clockFirst = []; nonces = []
+        wrongMac = []; clockFirst = []; nonces = []; holdUntil = [:]
+        heldLock.withLock { held = [:] }
+    }
+
+    /// Answers now, or holds the answer until `holdUntil[name]` requests have come.
+    private static func answer(_ name: String, _ send: @escaping () -> Void) {
+        guard let need = holdUntil[name] else { return send() }
+        let ready: [() -> Void]? = heldLock.withLock {
+            held[name, default: []].append(send)
+            guard held[name]!.count >= need else { return nil }
+            defer { held[name] = nil }
+            return held[name]
+        }
+        if let ready { ready.forEach { $0() }; return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
+            let late = heldLock.withLock { defer { held[name] = nil }; return held[name] ?? [] }
+            late.forEach { $0() }
+        }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
@@ -593,8 +620,11 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: headerFields)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        let client = client, payloadOut = Data(body.utf8)
+        Self.answer("\(method) \(path)") { [self] in
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: payloadOut)
+            client?.urlProtocolDidFinishLoading(self)
+        }
     }
 }

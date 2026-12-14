@@ -2137,8 +2137,6 @@
 
 /* This payment: the Record payment box takes today's money (Dec 13, every app) */
 "pay.this_payment" = "Este pagamento";
-"pay.paid_so_far" = "Pago até agora: %@";
-"pay.owed_after" = "Em aberto depois: %@";
 "pay.above_bill_by" = "Acima da fatura em %@";
 "pay.paid_in_full" = "Pago integralmente";
 "pay.correct_total" = "Corrigir o total pago";
@@ -2167,3 +2165,10 @@
 "cn.over_room" = "É mais do que resta a creditar (%@).";
 "cn.room_changed" = "Este trabalho mudou desde que você o abriu: agora restam %@ a creditar. Nada foi emitido. Confira o valor e tente de novo.";
 "cn.no_amount" = "Digite um valor a creditar, ou escolha Creditar o total.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "Total (incl.)";
+"job.money.days_overdue" = "Atrasado em %@d";
+"job.money.remind" = "Enviar lembrete";
+"job.money.paid_so_far" = "Pago até agora";
+"job.money.owed_after" = "Restante depois";

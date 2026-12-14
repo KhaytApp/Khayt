@@ -2137,8 +2137,6 @@
 
 /* This payment: the Record payment box takes today's money (Dec 13, every app) */
 "pay.this_payment" = "This payment";
-"pay.paid_so_far" = "Paid so far: %@";
-"pay.owed_after" = "Owed after this: %@";
 "pay.above_bill_by" = "Above the bill by %@";
 "pay.paid_in_full" = "Paid in full";
 "pay.correct_total" = "Correct the total paid";
@@ -2167,3 +2165,10 @@
 "cn.over_room" = "That’s more than is left to credit (%@).";
 "cn.room_changed" = "This job changed since you opened it: what is left to credit is now %@. Nothing was issued. Check the amount and try again.";
 "cn.no_amount" = "Enter an amount to credit, or choose Credit in full.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "Total (incl.)";
+"job.money.days_overdue" = "Overdue by %@d";
+"job.money.remind" = "Send reminder";
+"job.money.paid_so_far" = "Paid so far";
+"job.money.owed_after" = "Owed after this";

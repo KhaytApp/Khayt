@@ -2137,8 +2137,6 @@
 
 /* This payment: the Record payment box takes today's money (Dec 13, every app) */
 "pay.this_payment" = "Bu ödeme";
-"pay.paid_so_far" = "Şimdiye kadar ödenen: %@";
-"pay.owed_after" = "Bundan sonra kalan: %@";
 "pay.above_bill_by" = "Faturayı %@ aşıyor";
 "pay.paid_in_full" = "Tamamı ödendi";
 "pay.correct_total" = "Ödenen toplamı düzelt";
@@ -2167,3 +2165,10 @@
 "cn.over_room" = "Alacak kaydedilebilecek tutardan (%@) fazla.";
 "cn.room_changed" = "Bu iş, siz açtığınızdan beri değişti: alacak kaydedilecek kalan tutar artık %@. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.";
 "cn.no_amount" = "Alacak tutarını girin ya da Tamamını alacak kaydet’i seçin.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "Toplam (dahil)";
+"job.money.days_overdue" = "%@g gecikti";
+"job.money.remind" = "Hatırlatma gönder";
+"job.money.paid_so_far" = "Şimdiye kadar ödenen";
+"job.money.owed_after" = "Bundan sonra kalan";
