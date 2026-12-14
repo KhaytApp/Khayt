@@ -2178,3 +2178,5 @@
 "today.next_up" = "À suivre";
 "today.all_jobs" = "Toutes les commandes";
 "today.on_the_floor" = "À l’atelier";
+/* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
+"sync.title" = "Synchroniser";
