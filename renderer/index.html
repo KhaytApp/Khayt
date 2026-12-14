@@ -320,8 +320,8 @@
             <span data-i18n="intake.drop_hint">Drop an STL, OBJ, 3MF or G-code here — or click to choose</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-            <button type="button" class="btn ghost small" id="btnEstimateStl" data-i18n="stl.estimate_btn">📐 Estimate from 3D model</button>
-            <button type="button" class="btn ghost small" id="btnSliceQuote" data-i18n="slicer.slice_btn">🧩 Slice for exact quote</button>
+            <button type="button" class="btn ghost small" id="btnEstimateStl" data-i18n="stl.estimate_btn">Estimate from 3D model</button>
+            <button type="button" class="btn ghost small" id="btnSliceQuote" data-i18n="slicer.slice_btn">Slice for exact quote</button>
           </div>
           <input type="file" id="stlFileInput" accept=".stl,.obj,.3mf,.gcode,.gco,model/stl,application/sla" style="display:none;">
           <div id="stlEstimateNote" style="display:none;font-size:12px;color:var(--text-muted);margin-top:6px;padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);"></div>
@@ -362,7 +362,7 @@
 
 
           <details style="margin-top:12px;">
-            <summary style="cursor:pointer; font-size:12px; color:var(--text-muted); user-select:none;" data-i18n="calc.print_settings">⚙️ Print settings (optional)</summary>
+            <summary style="cursor:pointer; font-size:12px; color:var(--text-muted); user-select:none;" data-i18n="calc.print_settings">Print settings (optional)</summary>
             <div class="inline-pair" style="margin-top:8px;">
               <div>
                 <label for="layerHeight"><span data-i18n="calc.layer_height">Layer height</span> (mm)</label>
@@ -379,7 +379,7 @@
             <div style="display:flex;gap:6px;align-items:center;">
               <input type="text" id="partFileRef" data-i18n-placeholder="calc.file_ref_ph" placeholder="e.g. bracket_v3.stl" style="flex:1;">
               <button type="button" id="btnParseFile" class="btn small ghost" data-i18n="calc.parse_file" data-i18n-title="calc.parse_file_title" title="Parse print time and filament weight from G-code / 3MF">Parse from file</button>
-              <button type="button" id="btnAiQuote" class="btn small ghost" data-i18n="calc.ai_quote" title="Estimate from a plain-language description (AI fills the form; you review)">🤖 AI quote</button>
+              <button type="button" id="btnAiQuote" class="btn small ghost" data-i18n="calc.ai_quote" title="Estimate from a plain-language description (AI fills the form; you review)">AI quote</button>
             </div>
           </details>
 
@@ -462,7 +462,7 @@
                     <input type="number" id="resinBaseExposure" min="0.1" step="0.1" placeholder="40">
                   </div>
                   <div style="display:flex;align-items:flex-end;">
-                    <button class="btn ghost small" id="btnComputeResinTime" style="margin-bottom:0;" data-i18n="calc.resin.compute">⚡ Compute time &amp; volume</button>
+                    <button class="btn ghost small" id="btnComputeResinTime" style="margin-bottom:0;" data-i18n="calc.resin.compute">Compute time &amp; volume</button>
                   </div>
                 </div>
               </div>
@@ -475,7 +475,7 @@
             <div>
               <label style="display:flex;align-items:center;gap:6px;justify-content:space-between;" for="elecRate">
                 <span><span data-i18n="calc.machine.elec">Electricity</span> (<span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_kwh">/ kWh</span>)</span>
-                <button type="button" id="btnElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;" data-i18n-title="calc.elec_auto_hint" title="Fill from your location's typical electricity rate">📍 <span data-i18n="calc.elec_auto">Auto</span></button>
+                <button type="button" id="btnElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;" data-i18n-title="calc.elec_auto_hint" title="Fill from your location's typical electricity rate"><span data-i18n="calc.elec_auto">Auto</span></button>
               </label>
               <input type="number" id="elecRate" value="0.18" step="0.01" min="0">
             </div>
@@ -538,7 +538,7 @@
             <div>
               <label style="display:flex;align-items:center;gap:8px;" for="margin">
                 <span><span data-i18n="calc.quote.margin">Target markup</span> (<span data-i18n="common.percent">%</span>)</span>
-                <button type="button" class="btn ghost small" id="btnAiPrice" title="Suggest a margin from your pricing history" style="margin:0;padding:2px 8px;">✨ <span data-i18n="ai.price_btn">Suggest</span></button>
+                <button type="button" class="btn ghost small" id="btnAiPrice" title="Suggest a margin from your pricing history" style="margin:0;padding:2px 8px;"><span data-i18n="ai.price_btn">Suggest</span></button>
               </label>
               <input type="number" id="margin" value="30" min="0" data-tip="tip.margin">
             </div>
@@ -604,7 +604,7 @@
           <div class="biz-only" style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px;">
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0; font-weight:normal;">
               <input type="checkbox" id="calcRushFee" style="width:auto; margin:0;">
-              <span data-i18n="calc.rush_fee_label">⚡ Rush / priority order</span>
+              <span data-i18n="calc.rush_fee_label">Rush / priority order</span>
             </label>
             <span id="rushFeeChip" style="display:none; font-size:11.5px; padding:2px 8px; border-radius:10px; background:rgba(249,115,22,0.15); color:var(--accent); font-weight:600;"></span>
           </div>
@@ -646,7 +646,7 @@
           </div>
           <div class="save-btn-row">
             <button class="btn success" id="btnSaveQuote" data-i18n="calc.quote.save" data-i18n-title="calc.save_quote_title" title="Creates a numbered order and sends it to the production queue" style="flex:1;">Create order &amp; send to queue</button>
-            <button class="btn ghost biz-only" id="btnSaveAsQuote" data-i18n="calc.quote.save_as_quote" title="Save as a quotation for client approval first">📄 Save as Quote</button>
+            <button class="btn ghost biz-only" id="btnSaveAsQuote" data-i18n="calc.quote.save_as_quote" title="Save as a quotation for client approval first">Save as Quote</button>
           </div>
         </div>
       </div>
@@ -658,11 +658,11 @@
         <h3 class="card-head" style="margin: 0; flex: 1;"><span class="swatch"></span><span data-i18n="cat.title">Product Catalog</span></h3>
         <input type="search" id="catalogSearch" aria-label="Search products" data-i18n-aria="a11y.search_products" class="toolbar-search" data-i18n-placeholder="cat.search_ph">
         <button id="btnImportProductsCsv" class="btn small ghost" data-i18n="csv.import_products_btn">Import CSV</button>
-        <button class="btn small ghost" id="btnBundles" data-i18n="bundle.btn">🎁 Bundles</button>
+        <button class="btn small ghost" id="btnBundles" data-i18n="bundle.btn">Bundles</button>
         <!-- Publishing belongs where the catalogue is, not four levels into
              Settings → Advanced → Automation → Khayt Cloud. Hidden until cloud
              is connected, so it is never a button that does nothing. -->
-        <button class="btn small ghost hidden" id="btnCatalogPublish" data-i18n="cat.publish" title="Publish this catalogue to your online storefront and product feeds">☁ Publish</button>
+        <button class="btn small ghost hidden" id="btnCatalogPublish" data-i18n="cat.publish" title="Publish this catalogue to your online storefront and product feeds">Publish</button>
         <button class="btn primary" id="btnAddProduct" data-i18n="cat.add">+ Add Product</button>
       </div>
       <!-- One row of chips per axis, drawn by renderCatalog() and absent
@@ -769,7 +769,7 @@
 
       <div class="kanban">
         <div class="kanban-col" data-status="pending">
-          <h3><span class="dot"></span><span data-i18n="queue.pending">Pending</span><span class="count" id="count-pending">0</span><button type="button" id="btnAutoAssign" class="btn small ghost" style="margin-inline-start:auto;font-size:11px;" data-i18n-title="sched.auto_assign" title="Auto-assign to machines">🪄 <span data-i18n="sched.assign">Assign</span></button></h3>
+          <h3><span class="dot"></span><span data-i18n="queue.pending">Pending</span><span class="count" id="count-pending">0</span><button type="button" id="btnAutoAssign" class="btn small ghost" style="margin-inline-start:auto;font-size:11px;" data-i18n-title="sched.auto_assign" title="Auto-assign to machines"><span class="pf-ico" aria-hidden="true" data-khayt-icon="wand" data-icon-size="13"></span><span data-i18n="sched.assign">Assign</span></button></h3>
           <div class="kanban-col-meta" id="meta-pending"></div>
           <div id="list-pending"></div>
         </div>
@@ -834,9 +834,9 @@
           </select>
           <button class="btn small" id="btnBatchAssignMachine" data-i18n="batch.assign_machine">Assign</button>
           <select id="batchKitSelect" class="toolbar-select" style="max-width:160px;"></select>
-          <button class="btn small" id="btnBatchKit" data-i18n="kit.add_to">🧩 Add to kit…</button>
+          <button class="btn small" id="btnBatchKit" data-i18n="kit.add_to">Add to kit…</button>
           <button class="btn small ghost" id="btnBatchNonBusiness" data-i18n="unpriced.mark">Not business</button>
-          <button class="btn small ghost" id="btnBatchArchive" data-i18n="batch.archive">📦 Archive</button>
+          <button class="btn small ghost" id="btnBatchArchive" data-i18n="batch.archive">Archive</button>
           <button class="btn ghost small" id="btnBatchClear" data-i18n="batch.clear_sel">Clear</button>
         </div>
         <div id="kitStrip" style="display:none;margin-bottom:12px;"></div>
@@ -888,9 +888,9 @@
             <input type="checkbox" id="showArchivedToggle" style="width:auto;margin:0;cursor:pointer;">
             <span data-i18n="log.show_archived">Show archived</span>
           </label>
-          <button class="btn small ghost" id="btnSaveFilterPreset" title="Save current filter as a preset" data-i18n-title="flt.save_preset_hint" data-i18n="flt.save_preset">💾 Save filter</button>
+          <button class="btn small ghost" id="btnSaveFilterPreset" title="Save current filter as a preset" data-i18n-title="flt.save_preset_hint" data-i18n="flt.save_preset">Save filter</button>
           <button class="btn small" id="btnExportCsv" data-i18n="log.export_csv">Export CSV</button>
-          <button class="btn small ghost pro-only" id="btnExportAccounting" title="Export accounting journal (CSV)" data-i18n-title="an.accounting_title">📒 <span data-i18n="an.accounting_btn">Accounting</span></button>
+          <button class="btn small ghost pro-only" id="btnExportAccounting" title="Export accounting journal (CSV)" data-i18n-title="an.accounting_title"><span data-i18n="an.accounting_btn">Accounting</span></button>
           <button class="btn danger small" id="btnClearLogs" data-i18n="log.clear">Clear all records</button>
         </div>
         <!-- Round 12: Saved filter presets bar -->
@@ -925,7 +925,7 @@
         <h3 class="card-head" style="margin: 0; flex: 1;"><span class="swatch"></span><span data-i18n="an.title">Business Overview</span></h3>
         <button class="btn small" id="btnTaxExport" data-i18n="an.tax_export">Monthly Tax Summary</button>
         <button class="btn small" id="btnAccountingExport" data-i18n="an.accounting_export">Accounting CSV</button>
-        <button id="btnExportAnalytics" class="btn small ghost" title="Export report as PDF" data-i18n-title="an.export_report_title" data-i18n="an.export_report">📊 Export Report</button>
+        <button id="btnExportAnalytics" class="btn small ghost" title="Export report as PDF" data-i18n-title="an.export_report_title" data-i18n="an.export_report">Export Report</button>
         <select id="analyticsRange" class="toolbar-select">
           <option value="all" data-i18n="an.range.all">All time</option>
           <option value="month" data-i18n="an.range.month">This month</option>
@@ -1446,7 +1446,7 @@
           <input type="text" id="expOrderRef" list="expOrderList" placeholder="Order ID (optional)" data-i18n-placeholder="exp.order_ref_ph">
           <datalist id="expOrderList"></datalist>
           <div style="margin-top:12px; display:flex; align-items:center; gap:8px;">
-            <button class="btn small ghost" id="btnExpReceipt" type="button">📎 <span data-i18n="exp.attach_receipt">Attach receipt</span></button>
+            <button class="btn small ghost" id="btnExpReceipt" type="button"><span class="pf-ico" aria-hidden="true" data-khayt-icon="clip" data-icon-size="14"></span><span data-i18n="exp.attach_receipt">Attach receipt</span></button>
             <span id="expReceiptName" style="font-size:12px; color:var(--text-muted);"></span>
           </div>
           <button class="btn small ghost" id="btnExpFromReceipt" type="button" style="margin-top:8px;" data-i18n="exp.receipt_add">Add from receipt</button>
@@ -1886,7 +1886,7 @@
           <div class="settings-section-head" data-i18n="set.running_costs">Running costs</div>
           <label for="set_elecRate" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
             <span><span data-i18n="set.elec_rate">Electricity price</span> (<span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_kwh">/ kWh</span>)</span>
-            <button type="button" id="btnSetElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;">📍 <span data-i18n="calc.elec_auto">Auto</span></button>
+            <button type="button" id="btnSetElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;"><span data-i18n="calc.elec_auto">Auto</span></button>
           </label>
           <input type="number" id="set_elecRate" min="0" step="0.001" placeholder="0.18">
           <p style="font-size:11.5px; color:var(--text-muted); margin:4px 0 0;" data-i18n="set.elec_rate_hint">What a kWh costs your shop. Quotes, failed prints and power reports use it unless a printer preset sets its own. Leave it empty for Khayt's default.</p>
@@ -2665,7 +2665,7 @@
         <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;" data-i18n="lan.settings_intro">Advanced: REST API, printer webhooks, kiosk queue, and optional internet tunnel.</p>
         <div id="lanApiSection"></div>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button id="btnExportIcal" class="btn btn-sm btn-secondary" data-i18n="exportIcal">📅 Export iCal Feed</button>
+          <button id="btnExportIcal" class="btn btn-sm btn-secondary" data-i18n="exportIcal">Export iCal Feed</button>
           <span style="font-size:11px;color:var(--text-muted);" data-i18n="icalDescription">Subscribe to upcoming order due dates in your calendar app</span>
         </div>
         </div>
@@ -2727,12 +2727,12 @@
         </div>
 
         <div style="margin-top:18px; padding:14px 16px; background:rgba(43,182,115,0.06); border:1px solid rgba(43,182,115,0.2); border-radius:var(--radius);">
-          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">💾 Data Storage</div>
+          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">Data Storage</div>
           <div id="storageUsageDisplay" style="font-size:13px;"></div>
         </div>
 
         <div style="margin-top:18px; padding:14px 16px; background:rgba(100,200,100,0.06); border:1px solid rgba(100,200,100,0.2); border-radius:var(--radius);">
-          <div style="font-size:13px; font-weight:600; margin-bottom:6px;">💬 <span data-i18n="feedback.settings_title">Feedback &amp; Bug Reports</span></div>
+          <div style="font-size:13px; font-weight:600; margin-bottom:6px;"><span data-i18n="feedback.settings_title">Feedback &amp; Bug Reports</span></div>
           <p style="font-size:12px; color:var(--text-muted); margin:0 0 10px;" data-i18n="feedback.settings_desc">Help us improve Khayt by reporting bugs, suggesting features, or sharing your experience.</p>
           <button id="btnFeedbackSettings" class="btn small primary" data-i18n="feedback.title">Send Feedback</button>
         </div>
@@ -2928,7 +2928,7 @@
 <div id="globalSearchOverlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px); align-items:flex-start; justify-content:center; padding-top:15vh;">
   <div style="background:var(--bg-elev,#1e293b); border:1px solid var(--border,rgba(255,255,255,0.12)); border-radius:14px; width:min(640px,92vw); max-height:60vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,0.5); overflow:hidden;">
     <div style="display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">
-      <span style="font-size:16px; color:var(--text-muted);">🔍</span>
+      <span aria-hidden="true" style="color:var(--text-muted);" data-khayt-icon="search" data-icon-size="16"></span>
       <input id="globalSearchInput" type="text" data-i18n-placeholder="search.placeholder" placeholder="Search…" autocomplete="off" spellcheck="false"
         style="flex:1; background:transparent; border:none; outline:none; font-size:15px; color:var(--text); caret-color:var(--primary);">
       <kbd style="font-size:11px; color:var(--text-muted); border:1px solid var(--border); border-radius:4px; padding:1px 5px;">Esc</kbd>
