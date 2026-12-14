@@ -155,7 +155,7 @@ import KhaytCore
                     StateChip(state: state, words: shop.words)
                         .frame(width: StateChip.column, alignment: .leading)
                     Text(state.rawValue)
-                        .font(TypeScale.body(10)).foregroundStyle(Role.text3)
+                        .font(TypeScale.caption()).foregroundStyle(Role.text3)
                 }
             }
         }

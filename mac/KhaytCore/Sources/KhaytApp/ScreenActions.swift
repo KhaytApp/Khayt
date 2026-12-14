@@ -95,7 +95,7 @@ struct ScreenActions: View {
                 // (`EditSelectionMenu`): side by side with the sort they read
                 // as three more filters.
                 EditSelectionMenu(shop: shop)
-                    .font(TypeScale.body(11.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.onNavy2)
                     .menuStyle(.borderlessButton)
                     .fixedSize()
@@ -215,7 +215,7 @@ struct ScreenActions: View {
             } else if shop.showingReports, shop.reportPage == .profit {
                 // Which period the P&L covers, and the file it is exported as.
                 PnlPeriodMenu(shop: shop)
-                    .font(TypeScale.body(11.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.onNavy2)
                     .fixedSize()
                     .navyMenu()
@@ -280,7 +280,7 @@ struct ScreenActions: View {
 
     private var period: some View {
         PeriodMenu(shop: shop)
-            .font(TypeScale.body(11.5))
+            .font(TypeScale.caption())
             .foregroundStyle(Role.onNavy2)
             .fixedSize()
             .navyMenu()
@@ -300,7 +300,7 @@ struct ScreenActions: View {
         let on = catalogueLayout == which
         return Button { catalogueLayout = which } label: {
             Image(systemName: symbol)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(TypeScale.glyph(10.5, weight: .semibold))
                 .frame(width: 22, height: 18)
                 .background(on ? Color.white.opacity(0.16) : .clear, in:
                                 RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -339,7 +339,7 @@ struct WellButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(TypeScale.body(11.5))
+            .font(TypeScale.caption())
             .lineLimit(1)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -405,7 +405,7 @@ struct NavyAction: View {
 
     private var bare: some View {
         Image(systemName: symbol)
-            .font(.system(size: 11.5, weight: .semibold))
+            .font(TypeScale.glyph(11.5, weight: .semibold))
             .frame(width: 26, height: 22)
             .background(Color.white.opacity(0.1), in:
                             RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
@@ -415,9 +415,9 @@ struct NavyAction: View {
     private var worded: some View {
         HStack(spacing: 5) {
             Image(systemName: symbol)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(TypeScale.glyph(10.5, weight: .semibold))
             Text(word)
-                .font(TypeScale.body(11.5, weight: .medium))
+                .font(TypeScale.caption(weight: .medium))
                 .lineLimit(1)
         }
         .fixedSize()

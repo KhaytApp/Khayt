@@ -213,8 +213,8 @@ struct TimelapseProofCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(said.title).font(.system(size: 13, weight: .medium))
-                    Text(said.sub).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(said.title).font(TypeScale.body(weight: .medium))
+                    Text(said.sub).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
@@ -222,7 +222,7 @@ struct TimelapseProofCard: View {
             }
             // Said once, where the choice is: on the found state, before anything is copied.
             if case .found = proof, copying == nil, problem == nil {
-                Text(words.callIt("mac.proof_note")).font(.system(size: 12)).foregroundStyle(Khayt.faint)
+                Text(words.callIt("mac.proof_note")).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -309,9 +309,9 @@ private struct Column: View {
                 Circle().fill(jobs.isEmpty ? Color.secondary.opacity(0.5) : stage.dot)
                     .frame(width: 7, height: 7)
                 Text(shop.words.callIt(Kanban.titleKey(stage, simple: shop.reducedInSimple("queue"))))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(TypeScale.body(weight: .semibold))
                 Text(verbatim: shop.words.numeral(jobs.count))
-                    .font(.system(size: 12))
+                    .font(TypeScale.body())
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 6)
@@ -486,7 +486,7 @@ private struct JobCard: View {
                     if let thumb = shop.modelThumbnail(for: job) {
                         Thumbnail(source: thumb).padding(3)
                     } else {
-                        Image(systemName: "cube").font(.system(size: 15)).foregroundStyle(Khayt.faint)
+                        Image(systemName: "cube").font(TypeScale.glyph(15)).foregroundStyle(Khayt.faint)
                     }
                 }
                 .frame(width: 40, height: 40)
@@ -499,11 +499,11 @@ private struct JobCard: View {
                             Image(systemName: "flag.fill").font(.caption2)
                                 .foregroundStyle(Khayt.attention)
                         }
-                        Text(shop.shownTitle(of: job)).font(.system(size: 13, weight: .semibold)).lineLimit(2)
+                        Text(shop.shownTitle(of: job)).font(TypeScale.body(weight: .semibold)).lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if !job.client.isEmpty {
-                        Text(job.client).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(job.client).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                     }
                     if let matchedLot {
                         Label(shop.words.callIt("mac.lot_label", ["lot": .string(matchedLot)]),
@@ -531,7 +531,7 @@ private struct JobCard: View {
                                   + EndsAtText.suffix(live, words: shop.words) : ""))
                             .lineLimit(1).truncationMode(.middle)
                     }
-                    .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 6) {
@@ -544,13 +544,13 @@ private struct JobCard: View {
                             .help(shop.words.callIt("mac.late_tile"))
                     } else {
                         Label(date, systemImage: "clock")
-                            .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 4)
                 if !job.isSettled {
                     Text(Money.figure(job.owedInOwnCurrency, currency: job.currency, shop: shop.currency))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(TypeScale.body(weight: .medium))
                         .monospacedDigit()
                 }
             }

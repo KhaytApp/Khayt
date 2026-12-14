@@ -77,14 +77,14 @@ struct WearGauge: View {
             // same reason.
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text("\(Int(saturating: shown.rounded()))")
-                    .font(.system(size: size * 0.30, weight: .semibold, design: .rounded))
+                    .font(TypeScale.glyph(size * 0.30, weight: .semibold))
                     .monospacedDigit()
                     // The figure counts up with the ring rather than sitting at
                     // its final value while the arc travels — two halves of one
                     // reading that disagreed for two thirds of a second.
                     .contentTransition(.numericText())
                 if size >= 40 {
-                    Text("%").font(.system(size: size * 0.17, weight: .medium, design: .rounded))
+                    Text("%").font(TypeScale.glyph(size * 0.17, weight: .medium))
                 }
             }
             .foregroundStyle(tint)
@@ -310,7 +310,7 @@ struct Waterfall: View {
                 // value is written on the bar.
                 context.draw(
                     Text(Money.figure(bar.step.amount))
-                        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                        .font(TypeScale.caption(weight: .semibold).monospacedDigit())
                         .foregroundStyle(closing ? tint : Color.secondary),
                     at: CGPoint(x: centre, y: bar.step.amount >= 0 ? top - 8 : top + tall + 8),
                     anchor: .center)
@@ -321,7 +321,7 @@ struct Waterfall: View {
                 // it. A rect wraps it; the slot is the bar's share of the row.
                 let name = context.resolve(
                     Text(bar.step.label)
-                        .font(.system(size: 10.5, weight: bar.step.anchored ? .semibold : .regular))
+                        .font(TypeScale.caption(weight: bar.step.anchored ? .semibold : .regular))
                         .foregroundStyle(bar.step.anchored ? Color.primary : Color.secondary))
                 let room = CGSize(width: max(step - 6, 20), height: 29)
                 let fits = name.measure(in: room)

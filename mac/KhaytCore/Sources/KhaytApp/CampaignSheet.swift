@@ -174,7 +174,7 @@ struct CampaignSheet: View {
                 } else {
                     if !preview.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            CapsLabel(shop.words.callIt("camp.preview"), tint: Role.text3, size: 9)
+                            CapsLabel(shop.words.callIt("camp.preview"), tint: Role.text3)
                             Text(preview)
                                 .font(.callout)
                                 .fixedSize(horizontal: false, vertical: true)

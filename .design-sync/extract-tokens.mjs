@@ -6,7 +6,7 @@
  *
  * The Mac app IS the design system: `Palette.swift` holds every colour as a
  * light/dark pair with its contrast measured against the surface it sits on,
- * `TypeScale.swift` holds the four steps and their tracking, and `Surface.swift`
+ * `TypeScale.swift` holds the five type roles and their tracking, and `Surface.swift`
  * holds the one card geometry the whole app is built from. Those files are
  * reviewed, tested (`DesignSpecTests.swift`) and argued over in their own
  * comments.
@@ -97,24 +97,31 @@ if (!radius || !railWidth || !cardPad || !railPad) {
   process.exit(1);
 }
 
-/** The type steps, with their default size, weight and tracking in ems. */
+/** The five type roles (UI review C2): size, weight and tracking in ems. */
 const type = read('TypeScale.swift');
-const step = (name) => {
-  const m = type.match(new RegExp(`static func ${name}\\(_ size: CGFloat = ([\\d.]+),\\s*weight: Font\\.Weight\\??\\s*=\\s*\\.(\\w+)`));
-  return m ? { size: m[1], weight: m[2] || null } : null;
+const ROLES = ['hero', 'title', 'body', 'caption', 'label'];
+const block = (name) => {
+  const at = type.indexOf(`var ${name}:`);
+  return at < 0 ? '' : type.slice(at, type.indexOf('\n    }', at));
 };
-const steps = { display: step('display'), title: step('title'), row: step('row'), body: step('body') };
-const label = type.match(/static func label\(_ size: CGFloat = ([\d.]+)/)?.[1];
-if (!steps.display || !steps.title || !steps.row || !steps.body || !label) {
-  console.error('✗ the type scale moved in TypeScale.swift:', JSON.stringify({ ...steps, label }));
+const sizeBlock = block('size');
+const weightBlock = block('weight');
+const roles = {};
+for (const r of ROLES) {
+  const size = sizeBlock.match(new RegExp(`case \\.${r}: ([\\d.]+)\\s*\\n`))?.[1];
+  const weight = [...weightBlock.matchAll(/case ([^:]+): \.(\w+)/g)]
+    .find((m) => m[1].split(',').map((s) => s.trim()).includes(`.${r}`))?.[2];
+  roles[r] = size && weight ? { size, weight } : null;
+}
+if (ROLES.some((r) => !roles[r])) {
+  console.error('✗ the type roles moved in TypeScale.swift:', JSON.stringify(roles));
   process.exit(1);
 }
-// Tracking is written in ems in the Swift, as the spec writes it.
-const trackDisplay = type.match(/case \(\.display, true\):\s*em = (-?[\d.]+)/)?.[1];
-const trackLabel = type.match(/case \(\.label, true\):\s*em = (-?[\d.]+)/)?.[1];
-const family = type.match(/static let brandFamily = "([^"]+)"/)?.[1];
-if (!trackDisplay || !trackLabel || !family) {
-  console.error('✗ tracking or the brand family moved in TypeScale.swift');
+// Tracking is written in ems times the role's size in the Swift.
+const trackHero = type.match(/case \.hero: return (-?[\d.]+) \* role\.size/)?.[1];
+const trackLabel = type.match(/case \.label: return Words\.spaced\((-?[\d.]+) \* role\.size\)/)?.[1];
+if (!trackHero || !trackLabel) {
+  console.error('✗ tracking moved in TypeScale.swift');
   process.exit(1);
 }
 
@@ -182,7 +189,7 @@ lines.push(' *');
 lines.push(' * Every value below is read out of the Mac app\'s own source:');
 lines.push(' *   colours  — Palette.swift, Surface.swift (adaptive light/dark pairs)');
 lines.push(' *   card     — Surface.swift (the one KhaytCard modifier)');
-lines.push(' *   type     — TypeScale.swift (four steps, tracking in ems)');
+lines.push(' *   type     — TypeScale.swift (five roles, tracking in ems)');
 lines.push(' *');
 lines.push(' * Re-run the extractor after any change to those files.');
 lines.push(' */');
@@ -202,21 +209,12 @@ lines.push(`  --khayt-rail-width: ${px(railWidth)};`);
 lines.push(`  --khayt-rail-inset: ${px(railPad)};`);
 lines.push(`  --khayt-hairline-width: 1px;`);
 lines.push('');
-lines.push('  /* Type. The brand family is bundled with the app; the fallback is what');
-lines.push('     TypeScale falls back to when it is not installed. */');
-lines.push(`  --khayt-font-brand: "${family}", ui-sans-serif, system-ui, sans-serif;`);
+lines.push('  /* Type. The system font (SF Pro, SF Arabic for Arabic) and five roles,');
+lines.push('     the same in every app; these are the Mac\'s sizes. */');
 lines.push('  --khayt-font-system: ui-sans-serif, system-ui, -apple-system, sans-serif;');
-lines.push(`  --khayt-size-display: ${px(steps.display.size)};`);
-lines.push(`  --khayt-size-title: ${px(steps.title.size)};`);
-lines.push(`  --khayt-size-row: ${px(steps.row.size)};`);
-lines.push(`  --khayt-size-body: ${px(steps.body.size)};`);
-lines.push(`  --khayt-size-label: ${px(label)};`);
-lines.push(`  --khayt-weight-display: ${w(steps.display.weight)};`);
-lines.push(`  --khayt-weight-title: ${w(steps.title.weight)};`);
-lines.push(`  --khayt-weight-row: ${w(steps.row.weight)};`);
-lines.push(`  --khayt-weight-body: ${w(steps.body.weight)};`);
-lines.push('  --khayt-weight-label: 700;');
-lines.push(`  --khayt-track-display: ${trackDisplay}em;`);
+for (const r of ROLES) lines.push(`  --khayt-size-${r}: ${px(roles[r].size)};`);
+for (const r of ROLES) lines.push(`  --khayt-weight-${r}: ${w(roles[r].weight)};`);
+lines.push(`  --khayt-track-hero: ${trackHero}em;`);
 lines.push(`  --khayt-track-label: ${trackLabel}em;`);
 lines.push('');
 lines.push('  /* Motion, from Motion.swift. Each duration is argued for in that file —');
@@ -276,6 +274,6 @@ function kebab(s) { return s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase(); 
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, lines.join('\n'));
-console.log(`✓ ${NEEDED.length} colours, ${Object.keys(steps).length + 1} type steps, 5 card values, `
+console.log(`✓ ${NEEDED.length} colours, ${ROLES.length} type roles, 5 card values, `
             + `${MOTION_NEEDED.length} durations + alive/lift`);
 console.log(`  → ${path.relative(ROOT, OUT)}`);

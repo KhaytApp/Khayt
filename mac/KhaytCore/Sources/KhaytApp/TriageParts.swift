@@ -20,7 +20,7 @@ struct OnTheMachines: View {
                 }
                 if shop.machinesInUse.isEmpty {
                     Text(shop.words.callIt("mac.no_machines_yet"))
-                        .font(TypeScale.body(11))
+                        .font(TypeScale.caption())
                         .foregroundStyle(Role.text3)
                 }
             }
@@ -61,20 +61,20 @@ struct MachineTile: View {
                     // The one movement reserved for work in progress, on the
                     // one tile that is work in progress.
                     Circle().fill(Khayt.thread).frame(width: 5, height: 5).alive()
-                    Figure(value: percent, style: .percent, size: 15, weight: .bold,
+                    Figure(value: percent, style: .percent, role: .title, weight: .bold,
                            tint: Role.text)
                 }
             } else {
                 Text(now.state.glyph)
-                    .font(TypeScale.label(12))
+                    .font(TypeScale.label())
                     .foregroundStyle(now.state.tint)
             }
             Text(machine.name)
-                .font(TypeScale.row(10.5, weight: .semibold))
+                .font(TypeScale.body(weight: .semibold))
                 .foregroundStyle(Role.text)
                 .lineLimit(1)
             Text(now.line)
-                .font(TypeScale.body(9.5))
+                .font(TypeScale.caption())
                 .foregroundStyle(Role.text2)
                 .lineLimit(1)
             // ── AND NO BAR HERE, WHICH WAS TRIED AND PHOTOGRAPHED ──────
@@ -136,14 +136,14 @@ struct TheShelf: View {
                         // the one place a name is composed, and it is composed
                         // from the record rather than from a figure.
                         Text(shop.spoolName(spool))
-                            .font(TypeScale.body(11))
+                            .font(TypeScale.caption())
                             .foregroundStyle(Role.text)
                             .lineLimit(1)
                         Spacer(minLength: Space.sm)
                         if (spool.weight ?? 0) <= 0 {
-                            CapsLabel(shop.words.callIt("mac.out"), tint: Role.late, size: 9.5)
+                            CapsLabel(shop.words.callIt("mac.out"), tint: Role.late)
                         } else {
-                            Figure(value: spool.weight, style: .unit(shop.words.callIt("common.grams")), size: 10.5,
+                            Figure(value: spool.weight, style: .unit(shop.words.callIt("common.grams")), role: .caption,
                                    tint: shop.lowSpools.contains(spool.id) ? Role.warn : Role.text2)
                         }
                     }
@@ -154,7 +154,7 @@ struct TheShelf: View {
             // known, and what that means for the margin.
             if let note = shop.materialCostGapNote {
                 Text(note)
-                    .font(TypeScale.body(10.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.text3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -173,7 +173,7 @@ struct SectionHead: View {
                 // The tick is `acc`: a graphic mark, carrying no text.
                 Rectangle().fill(Role.acc).frame(width: 18, height: 2.5)
                 Text(title)
-                    .font(TypeScale.title(13, weight: .semibold))
+                    .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Role.text)
             }
             Rectangle().fill(Role.line).frame(height: 1)
@@ -192,18 +192,18 @@ struct FirstRun: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
             Text("K")
-                .font(TypeScale.display(22, weight: .bold))
+                .font(TypeScale.hero())
                 .foregroundStyle(Role.onNavy)
                 .frame(width: 54, height: 54)
                 .background(Role.navy, in: RoundedRectangle(cornerRadius: Radius.card,
                                                             style: .continuous))
             Text(shop.words.callIt("mac.first_run_title"))
-                .font(TypeScale.title(21, weight: .bold))
+                .font(TypeScale.hero())
                 .foregroundStyle(Role.text)
                 .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.first_run_why"))
-                .font(TypeScale.body(13))
-                .lineSpacing(TypeScale.bodyLeading(13))
+                .font(TypeScale.body())
+                .lineSpacing(TypeScale.bodyLeading())
                 .foregroundStyle(Role.text2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 560, alignment: .leading)
@@ -228,7 +228,7 @@ struct FirstRun: View {
                 Task { await shop.load(.sample) }
             } label: {
                 Text(shop.words.callIt("mac.open_the_sample"))
-                    .font(TypeScale.body(11.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.accInk)
             }
             .buttonStyle(.plain)
@@ -240,12 +240,12 @@ struct FirstRun: View {
 
     private func step(_ whenKey: String, _ titleKey: String, _ whyKey: String) -> some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            CapsLabel(shop.words.callIt(whenKey), tint: Role.acc, size: 9)
+            CapsLabel(shop.words.callIt(whenKey), tint: Role.acc)
             Text(shop.words.callIt(titleKey))
-                .font(TypeScale.title(12, weight: .semibold))
+                .font(TypeScale.body(weight: .semibold))
                 .foregroundStyle(Role.text)
             Text(shop.words.callIt(whyKey))
-                .font(TypeScale.body(11))
+                .font(TypeScale.caption())
                 .foregroundStyle(Role.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -276,11 +276,11 @@ struct PrinterTrouble: View {
                                 .foregroundStyle(Khayt.attention)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(notice.title)
-                                    .font(TypeScale.body(13, weight: .semibold))
+                                    .font(TypeScale.body(weight: .semibold))
                                     .foregroundStyle(Role.text)
                                 if !notice.body.isEmpty {
                                     Text(verbatim: notice.body)
-                                        .font(TypeScale.body(11))
+                                        .font(TypeScale.caption())
                                         .foregroundStyle(Role.text2)
                                         .lineLimit(1).truncationMode(.middle)
                                 }
@@ -294,7 +294,7 @@ struct PrinterTrouble: View {
                                 .controlSize(.small)
                             }
                             Text(shop.words.say(notice.at, Date.FormatStyle(date: .omitted, time: .shortened)))
-                                .font(TypeScale.body(11)).monospacedDigit()
+                                .font(TypeScale.caption()).monospacedDigit()
                                 .foregroundStyle(Role.text3)
                         }
                     }

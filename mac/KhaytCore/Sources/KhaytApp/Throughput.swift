@@ -35,7 +35,7 @@ struct ThroughputCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("mac.tp_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -113,7 +113,7 @@ struct ThroughputCard: View {
                     Color.clear.frame(width: 30, height: 1)
                     ForEach(0..<24, id: \.self) { hour in
                         Text(hour % 6 == 0 ? "\(hour)" : "")
-                            .font(.system(size: 8)).monospacedDigit()
+                            .font(TypeScale.label(weight: .regular)).monospacedDigit()
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                     }

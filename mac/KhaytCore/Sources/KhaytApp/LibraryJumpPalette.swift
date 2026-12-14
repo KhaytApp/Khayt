@@ -146,7 +146,7 @@ struct LibraryJumpPalette: View {
         if answer.rows.isEmpty {
             Text(answer.loading ? shop.words.callIt("mac.goto_loading")
                  : answer.recent ? "" : shop.words.callIt("mac.jump_none"))
-                .font(TypeScale.body(12))
+                .font(TypeScale.body())
                 .foregroundStyle(Role.text3)
                 .frame(maxWidth: .infinity, minHeight: 44)
         } else {
@@ -155,7 +155,7 @@ struct LibraryJumpPalette: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if answer.recent {
                             Text(shop.words.callIt("mac.jump_recent"))
-                                .font(TypeScale.label(9.5))
+                                .font(TypeScale.label())
                                 .foregroundStyle(Role.text3)
                                 .padding(.horizontal, Space.lg)
                                 .padding(.top, Space.md)

@@ -34,7 +34,7 @@ struct QuoteFunnelCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 12) {
             Text(words.callIt("an.funnel_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -76,7 +76,7 @@ struct QuoteFunnelCard: View {
     private func Rate(_ label: String, _ value: Double, shop: Shop) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             BigFigure(value: Money.quantity(value * 100, decimals: 0), unit: "%",
-                      tint: nil, size: 22)
+                      tint: nil)
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
     }

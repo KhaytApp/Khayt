@@ -46,7 +46,7 @@ struct KitBand: View {
                     // Named, so a chip reading "Figure" is plainly a KIT called
                     // Figure and not a heading (beta.19 review).
                     Text(shop.words.callIt("mac.kits"))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(TypeScale.caption(weight: .semibold))
                         .textCase(.uppercase).tracking(Words.spaced(0.6))
                         .foregroundStyle(.secondary)
                     ForEach(shop.kits) { kit in

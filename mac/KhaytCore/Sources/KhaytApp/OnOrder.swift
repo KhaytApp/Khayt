@@ -20,7 +20,7 @@ struct OnOrderCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CapsLabel(shop.words.callIt("po.title"), tint: Role.text3, size: 9)
+                CapsLabel(shop.words.callIt("po.title"), tint: Role.text3)
                 Spacer()
                 Text(shop.words.counting(orders.count, "mac.orders_word"))
                     .font(.caption).foregroundStyle(.secondary)
@@ -165,7 +165,7 @@ struct SuspectOrdersCard: View {
             // prose dropped into a column of labelled sections — a shop
             // scanning the screen could not see what it was without reading
             // it.
-            CapsLabel(shop.words.callIt("mac.overpriced_orders"), tint: Role.text3, size: 9)
+            CapsLabel(shop.words.callIt("mac.overpriced_orders"), tint: Role.text3)
             Text(shop.words.callIt("po.suspect_head"))
                 .font(.callout).fontWeight(.medium)
                 .fixedSize(horizontal: false, vertical: true)

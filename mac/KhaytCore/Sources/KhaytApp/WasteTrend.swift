@@ -39,7 +39,7 @@ struct WasteTrendCard: View {
             let month = pointingAt.flatMap { key in trend?.months.first { $0.key == key } }
             HStack(alignment: .firstTextBaseline) {
                 Text(words.callIt("an.waste_trend"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(.secondary)
                 Spacer()

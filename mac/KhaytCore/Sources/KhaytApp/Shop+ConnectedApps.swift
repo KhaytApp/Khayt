@@ -141,7 +141,7 @@ struct PairASlicer: View {
                 // comparing it with the slicer saw two different numbers and
                 // denied (the website's screenshots, Dec 1).
                 Text(verbatim: PhonePairingUI.number(check))
-                    .font(.system(size: 28, weight: .medium, design: .monospaced))
+                    .font(TypeScale.figure(.hero))
                     .frame(maxWidth: .infinity)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityIdentifier("connector-check")

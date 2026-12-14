@@ -64,13 +64,13 @@ struct SheetPanes<Content: View>: View {
                     VStack(spacing: 5) {
                         HStack(spacing: Space.xs) {
                             Text(words.callIt(pane.titleKey))
-                                .font(TypeScale.row(11.5, weight: on ? .semibold : .medium))
+                                .font(TypeScale.body(weight: on ? .semibold : .medium))
                                 .foregroundStyle(on ? Role.text : Role.text2)
                             // Never a bare dot: a count says how much is
                             // waiting, and §4's rule about colour not standing
                             // alone applies to a badge as much as to a chip.
                             if pane.problems > 0 {
-                                Figure(value: Double(pane.problems), size: 9.5,
+                                Figure(value: Double(pane.problems), role: .label,
                                        weight: .bold, tint: Role.late)
                             }
                         }

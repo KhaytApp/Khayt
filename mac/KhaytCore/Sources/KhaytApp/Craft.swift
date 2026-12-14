@@ -211,7 +211,7 @@ struct EmptyHere<Actions: View>: View {
         VStack(spacing: 14) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 40, weight: .light))
+                    .font(TypeScale.glyph(40, weight: .light))
                     .foregroundStyle(Khayt.brand.opacity(0.55))
             } else if let mark {
                 Drawn(mark: mark, size: 44)

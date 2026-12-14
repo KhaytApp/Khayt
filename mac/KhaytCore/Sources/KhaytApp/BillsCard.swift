@@ -28,7 +28,7 @@ struct BillsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CapsLabel(shop.words.callIt("po.ap_record"), tint: Role.text3, size: 9)
+                CapsLabel(shop.words.callIt("po.ap_record"), tint: Role.text3)
                 Spacer()
                 Text(shop.words.counting(bills.count, "mac.orders_word"))
                     .font(.caption).foregroundStyle(.secondary)

@@ -1438,7 +1438,7 @@ struct Reports: View {
                     Text(shop.words.callIt("mac.quarter_drawn", ["q": .string(
                         row.isPartial ? MonthLabel.period(row.period, words: shop.words) + " · " + Reports.days(row)
                                       : MonthLabel.period(row.period, words: shop.words))]))
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(TypeScale.caption(weight: .semibold))
                         .textCase(.uppercase).tracking(Words.spaced(0.5))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -1512,11 +1512,11 @@ struct Reports: View {
                         // card said "Net income" beside a table of quarters and
                         // a waterfall of one, and nothing said which.
                         Text(Self.netHeading(shop.words, period: period))
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(TypeScale.label(weight: .semibold))
                             .textCase(.uppercase).tracking(Words.spaced(0.6))
                             .foregroundStyle(.secondary)
                         BigFigure(value: Money.figure(net), unit: Money.mark(shop.currency),
-                                  tint: net < 0 ? Khayt.late : nil, size: 28)
+                                  tint: net < 0 ? Khayt.late : nil)
                         // ── AND THE SUM THAT MADE IT ─────────────────────
                         //
                         // The panel below lists Revenue, Expenses AND VAT, so a
