@@ -95,12 +95,12 @@ struct Calculator: View {
     @ViewBuilder private var ratesSection: some View {
         DisclosureGroup(isExpanded: $showRates) {
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-                rateRow("calc.labor.rate", "laborRate", unit: shop.currency)
-                rateRow("calc.labor.prep", "prepTime", unit: shop.words.callIt("common.hours"))
-                rateRow("calc.labor.post", "postTime", unit: shop.words.callIt("common.hours"))
-                rateRow("calc.machine.wear", "wearRate", unit: shop.currency)
-                rateRow("calc.machine.power", "powerDraw", unit: "W")
-                rateRow("calc.machine.elec", "elecRate", unit: shop.currency)
+                // Each rate says what it is per, in the mark every other screen draws (UI review C1):
+                // "40 SAR" read as a price, not a wage per hour. Electricity is the setup sheet's own
+                // words (F4), and prep/post say "hours" as New Job does (C4).
+                ForEach(Self.rateUnits(currency: shop.currency, words: shop.words), id: \.field) { r in
+                    rateRow(r.label, r.field, unit: r.unit)
+                }
                 rateRow("calc.labor.failure", "failureRate", unit: "%")
                 // What this machine and material have actually failed at —
                 // offered, never applied on its own.
@@ -146,6 +146,20 @@ struct Calculator: View {
                 }
             }
         }
+    }
+
+    /// The rate rows, in order, with the unit each is written in: what it costs per (hour, print hour,
+    /// kWh) with the currency's mark, or the measure (hours, watts).
+    static func rateUnits(currency: String, words: Words) -> [(label: String, field: String, unit: String)] {
+        let mark: [String: JSONValue] = ["mark": .string(Money.mark(currency))]
+        return [
+            ("calc.labor.rate", "laborRate", words.callIt("mac.calc_per_hour", mark)),
+            ("calc.labor.prep", "prepTime", words.callIt("mac.hours")),
+            ("calc.labor.post", "postTime", words.callIt("mac.hours")),
+            ("calc.machine.wear", "wearRate", words.callIt("mac.calc_per_print_hour", mark)),
+            ("calc.machine.power", "powerDraw", words.callIt("mac.unit_watts")),
+            ("calc.machine.elec", "elecRate", words.callIt("mac.setup_per_kwh", mark)),
+        ]
     }
 
     private func rateRow(_ key: String, _ field: String, unit: String) -> some View {
@@ -218,7 +232,7 @@ struct Calculator: View {
                         HStack(alignment: .bottom, spacing: 10) {
                             firstLineField
                             field(shop.words.callIt("mac.calc_time"), $model.hours,
-                                  unit: shop.words.callIt("common.hours"))
+                                  unit: shop.words.callIt("mac.hours"))
                             Stepper(value: $model.qty, in: 1...9999) {
                                 HStack(spacing: 6) {
                                     Text(shop.words.callIt("calc.part.qty"))

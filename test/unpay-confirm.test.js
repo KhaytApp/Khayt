@@ -45,7 +45,8 @@ test('the ✓ asks first, names the amount, and Cancel is the default: nothing c
   const a = app(order);
   const done = a.w.clearPayment('J-1');
   assert.ok(a.dialog(), 'a question is asked');
-  assert.match(a.dialog().textContent, /pay\.clear_q \{"amount":"1150\.00 SAR","job":"J-1"\}/);
+  // On screen, so grouped (#3302): 1,150.00.
+  assert.match(a.dialog().textContent, /pay\.clear_q \{"amount":"1,150\.00 SAR","job":"J-1"\}/);
   assert.equal(a.doc.activeElement && a.doc.activeElement.dataset.act, 'cancel', 'Cancel is focused: Enter keeps the payment');
   assert.equal(order.paidAmount, 1150, 'nothing changes while it asks');
   a.dialog().querySelector('[data-act="cancel"]').click();

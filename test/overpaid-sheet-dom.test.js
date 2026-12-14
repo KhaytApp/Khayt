@@ -126,7 +126,7 @@ test('above the bill: the line says by how much, the over card asks as before, a
   assert.match(s.afterLine(), /pay\.above_bill_by \{"amount":"50\.00 SAR"\}/);
   assert.equal(s.save().disabled, true, 'over: Save off');
   assert.equal(s.over().hidden, false);
-  assert.match(s.over().textContent, /pay\.over_owed_head \{"cap":"1150\.00 SAR"\}/);
+  assert.match(s.over().textContent, /pay\.over_owed_head \{"cap":"1,150\.00 SAR"\}/);   // grouped on screen (UI review Dec 13)
   assert.ok(s.doc.getElementById('_payKeepExcess'), 'the keep button is offered as today');
   s.pay(850);
   assert.equal(s.save().disabled, false, 'within: Save on');
@@ -420,7 +420,7 @@ test('a credit note lowers what is owed: Paid in full fills the bill less the no
 test('BNPL money above the bill counts as paid so far; nothing is owed, and more is above the bill', () => {
   const s = sheet({ id: 'B-1', price: 1000, currency: 'SAR', paidAmount: 1000, paymentStatus: 'paid', status: 'pending',
     overpaid: { receipts: [{ key: 'bnpl:tabby:1', amount: 50, at: '2026-12-01', method: 'tabby' }] } });
-  assert.match(s.soFar(), /"amount":"1050\.00 SAR"/);
+  assert.match(s.soFar(), /"amount":"1,050\.00 SAR"/);
   assert.equal(s.doc.getElementById('_payInFull').disabled, true);
   assert.equal(s.save().disabled, true);
   s.pay(10);

@@ -13,6 +13,7 @@ struct OffsiteBackupSettings: View {
     let shop: Shop
     @State private var summary: (ready: Bool, text: String)?
     @State private var restoring = false
+    @State private var signingIn = false
 
     private var driveConnected: Bool { CloudLibrary.driveConnected(shop.settingsDict) }
 
@@ -28,6 +29,10 @@ struct OffsiteBackupSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(shop.words.callIt("mac.offsite_on"), isOn: $state.settings.enabled)
+                // UI review B1: a switch that cannot work is not offered on. One already on stays
+                // switchable, so it can always be turned off.
+                .disabled(Self.switchLocked(keyMissing: shop.offsiteKeyProblem != nil,
+                                            enabled: state.settings.enabled))
             // Drive first, as on the library's pane above: the easy path.
             Picker(shop.words.callIt("mac.offsite_where"), selection: $state.settings.destination) {
                 Text(verbatim: "Google Drive").tag(OffsiteBackupState.Destination.drive)
@@ -51,7 +56,9 @@ struct OffsiteBackupSettings: View {
                     }
                 }
             }
-            if let summary {
+            // UI review B2: one blocker at a time, the key first. Where the book would go is said
+            // once there is a key to send it with.
+            if let summary, Self.showsSummary(ready: summary.ready, keyMissing: shop.offsiteKeyProblem != nil) {
                 Label(summary.text, systemImage: summary.ready ? "externaldrive" : "exclamationmark.triangle")
                     .font(.callout)
                     .foregroundStyle(summary.ready ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
@@ -65,6 +72,10 @@ struct OffsiteBackupSettings: View {
                 Label(why, systemImage: "lock.slash")
                     .font(.callout).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
+                // UI review B1: the pane said "sign in" and offered nowhere to do it.
+                if Self.offersSignIn(keyMissing: true, cloudConnected: Shop.cloudConnected(shop.settingsDict)) {
+                    Button(shop.words.callIt("mac.offsite_sign_in") + "\u{2026}") { signingIn = true }
+                }
             } else {
                 Label(shop.words.callIt("mac.offsite_encrypted"), systemImage: "lock")
                     .font(.caption).foregroundStyle(.secondary)
@@ -100,7 +111,18 @@ struct OffsiteBackupSettings: View {
             summary = await shop.offsiteDestinationSummary()
         }
         .shopSheet(isPresented: $restoring) { OffsiteRestoreSheet(shop: shop) }
+        .shopSheet(isPresented: $signingIn) { CloudSignInSheet(shop: shop) }
     }
+
+    /// The switch is held off while nothing could be sent; one already on is never locked on.
+    static func switchLocked(keyMissing: Bool, enabled: Bool) -> Bool { keyMissing && !enabled }
+
+    /// Sign in is offered where the missing key is because this Mac is not signed in at all; a
+    /// signed-in Mac whose key is locked is told to unlock it instead (`mac.offsite_needs_unlock`).
+    static func offersSignIn(keyMissing: Bool, cloudConnected: Bool) -> Bool { keyMissing && !cloudConnected }
+
+    /// The destination's line: always when it is ready; a destination problem only once the key is there.
+    static func showsSummary(ready: Bool, keyMissing: Bool) -> Bool { ready || !keyMissing }
 
     @ViewBuilder
     private func lastLine(_ status: OffsiteBackup.Status) -> some View {

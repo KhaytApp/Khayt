@@ -1,0 +1,1 @@
+- Mac: the off-site backup pane has a "Sign in to Khayt Cloud…" button where it says the Mac must be signed in, its switch stays off until a backup could work (one already on can still be turned off), and it shows one blocker at a time: the cloud key first, then where the backup goes.

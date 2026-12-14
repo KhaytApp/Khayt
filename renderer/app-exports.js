@@ -349,7 +349,7 @@ function openMilestoneInvoices(orderId) {
       modal.querySelector('#msPct')?.addEventListener('input', (e) => {
         const pct = parseFloat(e.target.value) || 0;
         const amtEl = modal.querySelector('#msAmount');
-        if (amtEl && order.price) amtEl.value = fmtMoney(+order.price * pct / 100);
+        if (amtEl && order.price) amtEl.value = (typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney)(+order.price * pct / 100);   // a number box: never grouped
       });
       modal.querySelector('#btnAddMilestone').addEventListener('click', () => {
         const label = modal.querySelector('#msLabel').value.trim() || 'Milestone';
@@ -391,7 +391,8 @@ function shopDocumentContext(order) {
     safeCssColor, jobRef, localName, formatPrintDate,
     today: localDateStr(),
     localeTag: localeTag(),
-    fmtPrice: has('fmtPrice') ? fmtPrice : (n) => String(n),
+    // Ungrouped, as the Mac prints these statements (it copies this very fmtPrice): screens group, papers do not.
+    fmtPrice: has('fmtPricePlain') ? fmtPricePlain : has('fmtPrice') ? fmtPrice : (n) => String(n),
     orderRevenueBase: has('orderRevenueBase') ? orderRevenueBase : (o) => +o.price || 0,
     orderOwedBase: has('orderOwedBase') ? orderOwedBase : () => 0,
     orderToBase: has('orderToBase') ? orderToBase : (n) => n,

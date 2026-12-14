@@ -2077,7 +2077,7 @@ function openOrderEditor(orderId) {
       </div>
       <div>
         <label style="margin-top:0;">${escapeHtml(t('pe.price_override'))} (${currencySymbol()})</label>
-        <input type="number" data-f="priceOverride" min="0" step="0.01" placeholder="${escapeHtml(fmtMoney(+order.price || 0))}"
+        <input type="number" data-f="priceOverride" min="0" step="0.01" placeholder="${escapeHtml((typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney)(+order.price || 0))}"
                title="${escapeHtml(t('pe.price_override_hint') || '')}">
       </div>
     </div>
@@ -3741,7 +3741,7 @@ function openChangeOrderModal(orderId) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
         <div>
           <label>New Price (optional)</label>
-          <input type="number" id="coNewPrice" min="0" step="0.01" placeholder="${fmtMoney(order.price)}">
+          <input type="number" id="coNewPrice" min="0" step="0.01" placeholder="${(typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney)(order.price)}">
         </div>
         <div>
           <label>New Due Date (optional)</label>
