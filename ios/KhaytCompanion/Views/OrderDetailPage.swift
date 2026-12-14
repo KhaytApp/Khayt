@@ -532,6 +532,7 @@ struct OrderDetailPage: View {
             JobMoneyCard(order: order, payment: payment, quote: isQuote ? quote : nil, currency: currency,
                          margin: margin,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
+                         onRemind: api.canWrite && !(order.client ?? "").isEmpty ? { Task { await remind() } } : nil,
                          owedBack: owedBack,
                          onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
                          onAnswer: api.mayWriteBook && api.canWrite ? { answerAbove($0) } : nil,
@@ -904,6 +905,23 @@ struct OrderDetailPage: View {
         if let fresh = (try? await api.fetchRecentOrders(limit: 200, status: OrderStatus.quote.rawValue))?
             .first(where: { $0.id == order.id }) { quote = fresh }
         await onChanged()
+    }
+
+    /// Send reminder (C1): WhatsApp opens on the customer with the Owed
+    /// screen's words and what this job owes, and the message goes in their
+    /// log, as Owed's Remind does.
+    private func remind() async {
+        guard let payment else { return }
+        let name = order.displayTitle.isEmpty ? order.reference : order.displayTitle
+        let text = L10n.format("owed.remind.text", name, payment.shown(payment.owed, currency))
+        let (url, reason) = await api.whatsAppLink(orderId: order.id, text: text)
+        guard let url else {
+            errorMessage = L10n.tr(reason == "no_customer" ? "owed.remind.no_customer" : "owed.remind.no_phone")
+            return
+        }
+        errorMessage = nil
+        openURL(url)
+        await api.logWhatsApp(orderId: order.id, text: text, milestone: nil, lang: nil)
     }
 
     /// Follow up on the quote: recorded in the book first, then WhatsApp
@@ -1465,6 +1483,8 @@ struct JobMoneyCard: View {
     var margin: BookWriter.JobMargin? = nil
     /// Record payment, when the job owes and the phone may write.
     var onRecord: (() -> Void)? = nil
+    /// Send reminder (C1): the customer's WhatsApp, with what is owed.
+    var onRemind: (() -> Void)? = nil
     /// Money the job keeps owed back to its customer (item 80 B), and the
     /// way to record its refund on the owner's phone.
     var owedBack: Double = 0
@@ -1515,17 +1535,36 @@ struct JobMoneyCard: View {
                 markupLine
             } else if let payment {
                 let overdue = payment.owed > 0.005 && payment.pastPaymentDate
-                line(L10n.tr("job.money.price")) { Text(payment.shown(payment.billed, currency)).foregroundStyle(KhaytDesign.ink) }
+                // C1 (Figma 454:3): Total (incl. VAT), VAT, Paid, then Owed large.
+                VStack(alignment: .leading, spacing: 4) {
+                    MoneyBlockRow(label: MoneyBlock.totalLabel(hasVat: payment.vatLabel != nil),
+                                  value: payment.shown(payment.billed, currency))
+                    if let vatLabel = payment.vatLabel {
+                        MoneyBlockRow(label: vatLabel, value: payment.shown(payment.vat, currency), indent: true)
+                    }
+                    MoneyBlockRow(label: L10n.tr("job.money.paid"), value: payment.shown(payment.paid, currency),
+                                  tone: payment.paid > 0 ? KhaytDesign.done : KhaytDesign.ink)
+                    MoneyBlockHero(label: L10n.tr("job.money.owing"),
+                                   note: MoneyBlock.owedNote(owed: payment.owed, overdue: overdue, days: payment.daysPastPayment),
+                                   value: payment.shown(payment.owed, currency),
+                                   tone: MoneyBlock.owedTone(owed: payment.owed, overdue: overdue))
+                        .padding(.top, 6)
+                    if payment.owed > 0.005, onRecord != nil || onRemind != nil {
+                        HStack(spacing: 10) {
+                            if let onRecord {
+                                V2PrimaryButton(title: L10n.tr("pay.modal_title"), busy: false, disabled: false, action: onRecord)
+                                    .accessibilityIdentifier("money.record")
+                            }
+                            if let onRemind {
+                                V2SecondaryButton(title: L10n.tr("job.money.remind"), action: onRemind)
+                                    .accessibilityIdentifier("money.remind")
+                            }
+                        }
+                        .padding(.top, 8)
+                    }
+                }
+                .padding(.horizontal, 14).padding(.bottom, 14)
                 creditLines
-                line(L10n.tr("job.money.paid")) {
-                    Text(payment.paid > 0 ? "− " + payment.shown(payment.paid, currency) : payment.shown(0, currency))
-                        .foregroundStyle(payment.paid > 0 ? KhaytDesign.done : KhaytDesign.ink)
-                }
-                line(overdue ? L10n.tr("job.money.owing_overdue") : L10n.tr("job.money.owing")) {
-                    Text(payment.shown(payment.owed, currency))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(overdue ? KhaytDesign.late : KhaytDesign.ink)
-                }
                 // Item 80 B (Figma 403:3 · D0, D): paid above a price cut since,
                 // not answered yet; then what is kept owed back for the customer.
                 if payment.aboveBill > 0 {
@@ -1556,7 +1595,8 @@ struct JobMoneyCard: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if let onRecord {
+                if let onRecord, payment.owed <= 0.005 {
+                    // Nothing owed: Record payment stays reachable (a correction).
                     Divider().overlay(KhaytDesign.hairline)
                     Button(action: onRecord) {
                         Text(L10n.tr("pay.modal_title"))

@@ -177,7 +177,7 @@ struct ColourStudio: View {
                     HStack(spacing: 8) {
                         ForEach(Array(ramp.enumerated()), id: \.offset) { _, hex in
                             Text(hex.uppercased())
-                                .font(.system(size: 10)).monospaced()
+                                .font(TypeScale.label(weight: .regular)).monospaced()
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity)
                         }

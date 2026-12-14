@@ -180,7 +180,7 @@ struct UIPolishDTests {
         #expect(shell.contains("Text(shop.lastSavedLabel)"))
         if let status = shell.range(of: "Text(shop.lastSavedLabel)") {
             let after = shell[status.upperBound...].prefix(1200)
-            #expect(after.contains("TypeScale.body(10.5).monospacedDigit()"))
+            #expect(after.contains("TypeScale.caption().monospacedDigit()"))
             #expect(!after.contains("TypeScale.figure("), "Arabic words in a monospaced face again")
         }
     }

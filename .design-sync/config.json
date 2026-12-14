@@ -7,9 +7,6 @@
   "buildCmd": "npm run build",
   "cssEntry": "dist/khayt.css",
   "readmeHeader": ".design-sync/conventions.md",
-  "extraFonts": [
-    "src/fonts.css"
-  ],
   "overrides": {
     "BoardColumn": {
       "cardMode": "column"

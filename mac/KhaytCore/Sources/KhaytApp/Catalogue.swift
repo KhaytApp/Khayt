@@ -490,7 +490,7 @@ private struct ProductCell: View {
                         // to it, and drawing it as a fault makes the whole
                         // grid look wrong.
                         Image(systemName: "shippingbox")
-                            .font(.system(size: 28)).foregroundStyle(Khayt.faint)
+                            .font(TypeScale.glyph(28)).foregroundStyle(Khayt.faint)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

@@ -23,7 +23,7 @@ struct SuppliersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CapsLabel(shop.words.callIt("sup.title"), tint: Role.text3, size: 9)
+                CapsLabel(shop.words.callIt("sup.title"), tint: Role.text3)
                 Spacer()
                 Button(shop.words.callIt("mac.add_supplier")) {
                     shop.editingSupplier = Supplier.blank()

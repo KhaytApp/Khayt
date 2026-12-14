@@ -162,17 +162,17 @@ struct LaunchGateSheet: View {
     var body: some View {
         let count = releases.reduce(0) { $0 + $1.items.count }
         VStack(alignment: .leading, spacing: 12) {
-            Text(words.callIt("mac.gate_title")).font(.system(size: 15, weight: .semibold))
+            Text(words.callIt("mac.gate_title")).font(TypeScale.title())
             Text(Self.summary(current: current, from: from, count: count, words: words))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             GateItemsPanel(head: words.callIt("mac.gate_head"), releases: releases)
             Toggle(words.callIt("mac.gate_read"), isOn: $read)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 12, weight: .medium))
+                .font(TypeScale.body(weight: .medium))
             HStack {
                 Link(words.callIt("mac.gate_notes"), destination: LaunchGate.releaseNotes)
-                    .font(.system(size: 12))
+                    .font(TypeScale.body())
                 Spacer()
                 // No Later: the update is already installed. Off until read.
                 Button(words.callIt("mac.gate_continue")) { shop.acceptLaunchGate() }

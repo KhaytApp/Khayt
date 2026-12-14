@@ -26,6 +26,9 @@ struct JobCard: View {
     /// it is really at as a note. Nil draws the job's own stage (Professional).
     var filing: SimpleBoard.Filing? = nil
     let isUpdating: Bool
+    /// False in a system List, whose `swipeActions` move the job on instead
+    /// (C4, Figma 455:249): the card's own drag would fight the list's.
+    var swipes: Bool = true
     let onAdvance: () -> Void
     let onOpen: () -> Void
 
@@ -86,7 +89,8 @@ struct JobCard: View {
                             let go = past
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) { drag = 0 }
                             if go { onAdvance() }
-                        }
+                        },
+                    including: swipes ? .all : .subviews
                 )
                 .onTapGesture(perform: onOpen)
         }

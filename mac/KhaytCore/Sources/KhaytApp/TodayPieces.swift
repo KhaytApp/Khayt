@@ -43,7 +43,7 @@ struct StatusPill: View {
             Circle().fill(color).frame(width: 6, height: 6)
                 .alive(alive)
             Text(verbatim: label)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(TypeScale.caption(weight: .medium))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
         }
@@ -81,7 +81,7 @@ struct TodayEyebrow: View {
         HStack(spacing: 8) {
             Rectangle().fill(Khayt.thread).frame(width: 24, height: 2)
             Text(verbatim: text)
-                .font(TypeScale.eyebrow(11))
+                .font(TypeScale.eyebrow(.caption))
                 .textCase(.uppercase).tracking(Words.spaced(1.0))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -131,15 +131,15 @@ struct TodayStatCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: label)
-                .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                .font(TypeScale.caption(weight: .medium)).foregroundStyle(.secondary)
                 .lineLimit(1)
             Text(verbatim: value)
-                .font(.system(size: 26, weight: .semibold, design: .rounded))
+                .font(TypeScale.hero(weight: .semibold))
                 .monospacedDigit().foregroundStyle(.primary)
                 .lineLimit(1).minimumScaleFactor(0.6)
             // Reserved even when empty so the four cards stay one height.
             Text(verbatim: detail ?? " ")
-                .font(.system(size: 12)).foregroundStyle(detailColor)
+                .font(TypeScale.body()).foregroundStyle(detailColor)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,7 +155,7 @@ struct TodayTile: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 16, weight: .medium))
+            .font(TypeScale.glyph(16, weight: .medium))
             .foregroundStyle(tint)
             .frame(width: 36, height: 36)
             .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -281,13 +281,13 @@ struct DueThisWeek: View {
                 chip
                 VStack(alignment: .leading, spacing: 2) {
                     Text(order.project.isEmpty ? order.reference : order.project)
-                        .font(.system(size: 13, weight: .medium)).lineLimit(1)
-                    Text(order.client).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                        .font(TypeScale.body(weight: .medium)).lineLimit(1)
+                    Text(order.client).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(verbatim: Money.short(order.price, order.currency))
-                        .font(.system(size: 13, weight: .medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                     StatusPill(label: stage.1, stage: stage.0, alive: stage.0 == .printing)
                 }
             }
@@ -306,7 +306,7 @@ struct DueThisWeek: View {
                     Text(words.say(date, .dateTime.day()))
                 }
             }
-            .font(TypeScale.eyebrow(10))
+            .font(TypeScale.eyebrow(.label))
             .textCase(.uppercase).foregroundStyle(.primary)
             .frame(width: 46, height: 36)
             .background(isToday ? Khayt.threadWash : Khayt.recessed,
@@ -358,27 +358,27 @@ struct MachineCards: View {
             let quiet = shop.quiet(machine)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Text(machine.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Text(machine.name).font(TypeScale.title()).lineLimit(1)
                     pill(quiet)
                     Spacer(minLength: 8)
                     dots
                 }
                 if printing, let status {
                     Text(detailLine(status))
-                        .font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1)
+                        .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
                         .truncationMode(.middle)
                     HStack(spacing: 10) {
                         ThreadBar(progress: Double(status.progress) / 100)
                         Text(verbatim: words.numeral(status.progress) + "%")
-                            .font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
+                            .font(TypeScale.body(weight: .semibold)).monospacedDigit()
                             .contentTransition(.numericText())
                         if let left = status.timeRemaining, left > 0 {
                             Text(words.callIt("mac.eta") + " " + PrinterWatch.spell(left, words))
-                                .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
                     if let ends = EndsAtText.reading(status, words: words) {
-                        Text(verbatim: ends).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                        Text(verbatim: ends).font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                     }
                 } else if let line = quietLine(quiet) {
                     // Why it is quiet, in the one rule's words (`Shop.quiet`) —
@@ -386,7 +386,7 @@ struct MachineCards: View {
                     // pill and on the line below it (beta.19). Under service
                     // says the shop's own reason instead, when it gave one.
                     Text(line)
-                        .font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(2)
+                        .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

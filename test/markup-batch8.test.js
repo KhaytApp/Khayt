@@ -96,10 +96,13 @@ test('job page: hostile names, words and amounts show as text everywhere on the 
 test('job page: the money card writes each figure as text, in its own row', () => {
   const el = page('J1');
   const money = $$(el, '.jp-card').find((c) => c.querySelector('.jp-card-head').textContent.startsWith('jp.money'));
-  const rows = $$(money, ':scope > .jp-row');
-  assert.equal(rows.length, 7, 'price, paid, owing, owed back, cost, labour, margin');
+  // The money block (C1, Figma 294:151): the headline figure, then rows in two groups, the
+  // customer's (total, paid, owed back) and, under a rule, the shop's (cost, labour, margin).
+  const rows = $$(money, '.jp-money-rows > .jp-row');
+  assert.equal(rows.length, 6, 'total, paid, owed back, cost, labour, margin');
   assert.ok(rows.every((r) => r.querySelectorAll('span').length >= 2), 'each a label and a figure');
-  assert.ok(rows.some((r) => r.textContent.includes('SAR 100.00' + H)), 'the price, as text');
+  assert.ok(rows.some((r) => r.textContent.includes('SAR 100.00' + H)), 'the total, as text');
+  assert.equal(money.querySelector('.jp-money-amount').textContent, 'SAR 100.00' + H, 'the headline, as text');
   assert.ok(rows.some((r) => r.textContent.includes('42 %')), 'the margin');
   assert.equal(el.querySelector('.jp-pav b').textContent, 'jp.mismatch_line' + H + JSON.stringify({ amount: '9', paid: 'USD' + H, job: 'SAR' }));
   assert.equal($$(el, '.jp-pav').length, 3, 'mismatch, Tamara, owed back: one card each');

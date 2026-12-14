@@ -124,7 +124,7 @@ struct FilterChip: View {
                 Text(label)
                 Text("\(count)").monospacedDigit().opacity(0.7)
             }
-            .font(.system(size: 10, weight: .semibold))
+            .font(TypeScale.label(weight: .semibold))
             .foregroundStyle(on ? Khayt.onBrand : Khayt.brand)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)

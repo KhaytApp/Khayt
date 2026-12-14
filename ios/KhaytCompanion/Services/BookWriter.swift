@@ -1064,6 +1064,15 @@ struct BookWriter {
         /// date plus the customer's terms (a plan's open row past its own
         /// date). What turns the job page's Owing red. Not the delivery date.
         var pastPaymentDate: Bool = false
+        /// Whole days past the payment date (the invoice date plus the
+        /// customer's terms), for "Overdue by 9d". Nil when not past, or on a
+        /// plan (its rows have their own dates).
+        var daysPastPayment: Int? = nil
+        /// The job's tax (lib `invoiceSummary`'s `taxTotal`), when the shop
+        /// is registered: the money block's indented "VAT 15%" line (C1).
+        var vat: Double = 0
+        /// "VAT 15%": the shop's tax name and rate. Nil when it charges none.
+        var vatLabel: String? = nil
 
         /// "Paid so far" on the This payment sheet: paid, and the money kept
         /// owed back that the job still holds (what lib's sheet opens at).
@@ -1245,6 +1254,27 @@ struct BookWriter {
         }
         let places = PaymentPlanRules.digitsFor(order, settings: settings, clients: clients)
         return PastPaymentDate.isPast(order, owed: owed, client: client, today: today, places: places)
+    }
+
+    /// "VAT 15%": the tax profile's name and its total rate, in the app's
+    /// numbers ("ضريبة 15٪" reads in Arabic digits where the app does).
+    nonisolated static func vatLabel(name: String, percent: Double) -> String {
+        let rate = (percent / 100).formatted(.percent.precision(.fractionLength(0...2)).locale(L10n.locale))
+        let tax = name.trimmingCharacters(in: .whitespaces)
+        return tax.isEmpty ? rate : tax + " " + rate
+    }
+
+    /// How many days past its payment date a job is (`PaymentTerms.dueDate`
+    /// to `today`), when it is past and not on a plan; else nil.
+    nonisolated static func daysPastPayment(order: [String: JSONValue], clients: [JSONValue], today: String) -> Int? {
+        if case .array(let rows)? = order["instalments"], !rows.isEmpty { return nil }
+        var client: [String: JSONValue]?
+        if let who = order["clientId"], who != .null {
+            for case .object(let c) in clients where c["id"] == who { client = c; break }
+        }
+        guard let days = PaymentTerms.daysBetween(PaymentTerms.dueDate(order: order, customer: client), today),
+              days > 0 else { return nil }
+        return days
     }
 
     /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.

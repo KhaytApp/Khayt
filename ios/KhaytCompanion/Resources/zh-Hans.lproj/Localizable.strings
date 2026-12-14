@@ -2137,8 +2137,6 @@
 
 /* This payment: the Record payment box takes today's money (Dec 13, every app) */
 "pay.this_payment" = "本次付款";
-"pay.paid_so_far" = "已付：%@";
-"pay.owed_after" = "付款后尚欠：%@";
 "pay.above_bill_by" = "超出账单 %@";
 "pay.paid_in_full" = "全额付清";
 "pay.correct_total" = "更正已付总额";
@@ -2167,3 +2165,18 @@
 "cn.over_room" = "超过了可贷记的余额（%@）。";
 "cn.room_changed" = "自你打开以来，此订单已更改：现在剩余可贷记金额为 %@。未开具任何内容。请检查金额后重试。";
 "cn.no_amount" = "请输入贷记金额，或选择“全额贷记”。";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "合计（含）";
+"job.money.days_overdue" = "已逾期 %@ 天";
+"job.money.remind" = "发送提醒";
+"job.money.paid_so_far" = "已付金额";
+"job.money.owed_after" = "本次后待付";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d 笔已过付款日期";
+"today.next_up" = "下一个";
+"today.all_jobs" = "全部订单";
+"today.on_the_floor" = "车间里";
+/* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
+"sync.title" = "同步";

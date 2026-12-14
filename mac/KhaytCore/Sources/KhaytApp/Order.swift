@@ -129,6 +129,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// How the last payment arrived. Optional because an unpaid job has no
     /// answer, and "cash" is a claim rather than a default.
     let paymentMethod: String?
+    /// The day the job was last paid, as the shared payment rules stamp it
+    /// (`order.paidAt`). Read for the money block's "Paid Dec 12 · Cash";
+    /// nil on a job paid before the stamp existed, which then says nothing.
+    var paidAt: String? = nil
     let printTime: Double
     let priority: Bool
     /// 'normal' | 'high' | 'urgent'. Optional because an older record carries
@@ -265,7 +269,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, jobNumber, date, timestamp, quoteAcceptedAt, clientApprovedAt, status, project, client, currency, price, paidAmount, costBasis, componentsCost, labourCost, packagingCost
-        case paymentStatus, paymentMethod, printTime, priority, priorityLevel, notes
+        case paymentStatus, paymentMethod, paidAt, printTime, priority, priorityLevel, notes
         case machineId, operatorId, clientId, clientErasedAt, productId, completedAt, deliveredAt, shippedAt, dueDate, parts
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
@@ -447,6 +451,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         packagingCost = packaging.map { $0.isFinite ? max(0, $0) : 0 } ?? 0
         paymentStatus = try c.decodeIfPresent(String.self, forKey: .paymentStatus) ?? ""
         paymentMethod = try c.decodeIfPresent(String.self, forKey: .paymentMethod)
+        paidAt = (try? c.decodeIfPresent(String.self, forKey: .paidAt)) ?? nil
         printTime = try c.decodeIfPresent(Double.self, forKey: .printTime) ?? 0
         priority = Self.truthy(c, .priority)
         priorityLevel = try c.decodeIfPresent(String.self, forKey: .priorityLevel)

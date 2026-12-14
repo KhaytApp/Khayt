@@ -124,7 +124,7 @@ struct ShopSetupSheet: View {
                 CapsLabel(words.callIt("mac.setup_step", [
                     "n": .number(Double(step.rawValue + 1)),
                     "total": .number(Double(Step.allCases.count)),
-                ]), tint: Role.acc, size: 9.5)
+                ]), tint: Role.acc)
                 Spacer(minLength: 8)
                 // Closing writes nothing, and is remembered — see
                 // `Shop.setupKey`. The Book menu brings it back.

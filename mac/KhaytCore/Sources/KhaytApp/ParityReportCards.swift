@@ -41,7 +41,7 @@ private struct CardHeading: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
+            .font(TypeScale.label(weight: .semibold))
             .textCase(.uppercase).tracking(Words.spaced(0.6))
             .foregroundStyle(.secondary)
     }

@@ -311,7 +311,7 @@ struct StateChip: View {
         // row it is in, which is how this was invisible for as long as it was.
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
-        .font(TypeScale.label(10))
+        .font(TypeScale.label())
         .foregroundStyle(onNavy ? Role.onNavy : state.ink)
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
