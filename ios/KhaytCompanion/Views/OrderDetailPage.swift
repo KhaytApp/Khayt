@@ -1453,7 +1453,8 @@ struct OrderDetailContent: View {
     }
 }
 
-/// 5 · Money: Price, Paid, Owing. Owing is red only when it is overdue. A
+/// 5 · Money: Price, Paid, Owing. Owing is red only when it is past its
+/// payment date (`PastPaymentDate`, not the delivery date). A
 /// quote shows its price, when it was made and how long it stands.
 struct JobMoneyCard: View {
     let order: QueueOrder
@@ -1514,7 +1515,7 @@ struct JobMoneyCard: View {
                 }
                 markupLine
             } else if let payment {
-                let overdue = JobDue.owingIsOverdue(owed: payment.owed, due: order.dueDate)
+                let overdue = payment.owed > 0.005 && payment.pastPaymentDate
                 line(L10n.tr("job.money.price")) { Text(payment.shown(payment.billed, currency)).foregroundStyle(KhaytDesign.ink) }
                 creditLines
                 line(L10n.tr("job.money.paid")) {
