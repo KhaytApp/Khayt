@@ -70,3 +70,23 @@ final class MoneyBlockTests: XCTestCase {
         }
     }
 }
+
+/// Dev Hub, Dec 14: the double-tap test failed once in a full run. Alone it
+/// passes 50 of 50: the route's key makes two OVERLAPPING sends one payment,
+/// and under load the test's first send could be answered before the second
+/// began. The sheet's own guard is what stops a second tap: every money write
+/// on it returns while one is saving.
+final class PaymentSheetSecondTapTests: XCTestCase {
+    func testEveryMoneyWriteOnTheSheetReturnsWhileSaving() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Views/RecordPaymentSheet.swift")
+        let code = try String(contentsOf: url, encoding: .utf8)
+        for name in ["save()", "answer(_ choice", "askAgain(_ choice", "recordRefund(_ amount"] {
+            let start = try XCTUnwrap(code.range(of: "private func \(name)"), name)
+            let head = code[start.upperBound...].prefix(400)
+            let guardAt = try XCTUnwrap(head.range(of: "!isSaving"), "\(name) sends again while saving")
+            let setAt = try XCTUnwrap(head.range(of: "isSaving = true"), name)
+            XCTAssertLessThan(guardAt.lowerBound, setAt.lowerBound, "\(name): the guard comes first")
+        }
+    }
+}

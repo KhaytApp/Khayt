@@ -322,7 +322,11 @@ struct RecordPaymentSheet: View {
     }
 
     private func save() async {
-        guard let figure = typed else { return }
+        // A second tap before the button redraws as busy starts a second
+        // Task: it must not send. The route's key makes two OVERLAPPING sends
+        // one payment, but one that starts after the first has been answered
+        // is a new payment by design (`managerRoute`).
+        guard let figure = typed, !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
@@ -361,7 +365,7 @@ struct RecordPaymentSheet: View {
     /// saved the same way, then Record refund with exactly the difference.
     /// The figures moved since the question: said; Save asks again.
     private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice, shown: Double? = nil) async {
-        guard let figure = typed, let q = question else { return }
+        guard let figure = typed, let q = question, !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
@@ -484,6 +488,7 @@ struct RecordPaymentSheet: View {
     }
 
     private func recordRefund(_ amount: Double) async {
+        guard !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
