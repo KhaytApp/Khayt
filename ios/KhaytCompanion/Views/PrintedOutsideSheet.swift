@@ -127,7 +127,7 @@ struct PrintedOutsideContent: View {
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(.white)
                         .background(chosenPrint == nil || saving ? KhaytDesign.note.opacity(0.5) : KhaytDesign.brand,
-                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .disabled(chosenPrint == nil || saving)
@@ -224,8 +224,7 @@ struct PrintedOutsideContent: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
     }
 
     private func choice<L: View>(selected: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {

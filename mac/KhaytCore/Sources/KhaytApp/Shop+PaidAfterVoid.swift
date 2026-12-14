@@ -27,6 +27,27 @@ import KhaytCore
 // puts the answers on the rows at each load.
 extension Shop {
 
+    /// "Record a refund you made", opened for `amount` once the sheet before it has closed: the
+    /// price-cut card's Refund (item 80 B), as the desktop opens openRecordRefund on the next tick. A
+    /// window shows one sheet at a time, so it waits a moment for the payment sheet to go.
+    /// Asked again after the wait (#3333 review LOW 3): nothing opens if the job is gone, someone else
+    /// signed in or the lock came on, this person may no longer record money, or another question is
+    /// on screen by then. The money stays owed back, as on Cancel.
+    func askRefund(_ id: Order.ID, project: String, amount: Double, settle: Duration = .milliseconds(350)) async {
+        let session = lockSessionId
+        if settle > .zero { try? await Task.sleep(for: settle) }
+        guard Self.mayAskRefund(jobThere: orders.contains(where: { $0.id == id }),
+                                sameSession: lockSessionId == session, needsSignIn: needsSignIn,
+                                allowed: lockAllows("invoicing", "edit"), questionOpen: jobQuestionOpen)
+        else { return }
+        pendingRefundAfterVoid = PendingHold(id: id, project: project, refundAmount: amount)
+    }
+
+    nonisolated static func mayAskRefund(jobThere: Bool, sameSession: Bool, needsSignIn: Bool,
+                                         allowed: Bool, questionOpen: Bool) -> Bool {
+        jobThere && sameSession && !needsSignIn && allowed && !questionOpen
+    }
+
     /// The ways a refund is made, in the desktop's order (its refund sheet's).
     static let refundMethods = ["transfer", "cash", "mada", "stcpay", "visa", "other"]
 

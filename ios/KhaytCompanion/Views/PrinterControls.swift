@@ -50,7 +50,7 @@ struct PrinterControls: View {
             .font(.khayt(14, .semibold, relativeTo: .subheadline))
             .frame(maxWidth: .infinity, minHeight: 40)
             .foregroundStyle(tint)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
         .disabled(working != nil)

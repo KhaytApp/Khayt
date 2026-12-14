@@ -96,7 +96,7 @@ struct UndoMoveToast: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(KhaytDesign.ink, in: RoundedRectangle(cornerRadius: 14))
+                .background(KhaytDesign.ink, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

@@ -1,0 +1,1 @@
+- iPhone (UI review C2): one type scale of six Dynamic Type styles in place of thirteen sizes, two corner radii (12 for controls, 18 for cards), one card style (`KhaytCard`), and SF Symbols where characters stood in for icons. The Inventory tab is a box, and the job card drops the tile that repeated its stage.

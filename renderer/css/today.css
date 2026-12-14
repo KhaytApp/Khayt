@@ -1,0 +1,127 @@
+/* Today: the standing layout (C3, Figma 299:151 frames D–F, approved Dec 14).
+   The greeting and Needs attention, then Money beside Machines (5 : 7), then
+   Today's work beside Due this week. Drawn by themes/workbench/screens.js.
+   Type on the C2 scale: 11 eyebrow, 12 meta, 14 body, 16 card title, 28 page
+   title and the owed figure. Status colours are the shared --st-* palette. */
+
+.td-today {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.td-head { display: flex; flex-direction: column; gap: 2px; }
+.td-greeting {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.td-date { margin: 0; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+
+.td-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  background: var(--surface, var(--bg-card));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-inline-size: 0;
+}
+.td-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.td-title { margin: 0; font-size: 16px; font-weight: 600; }
+.td-count { margin-inline-start: 6px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.td-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+/* Arabic letters join: spacing them out breaks the word, and there is no upper case. */
+[dir="rtl"] .td-eyebrow, :lang(ar) .td-eyebrow { font-family: inherit; letter-spacing: 0; text-transform: none; }
+.td-meta { font-size: 12px; color: var(--ink-3); }
+.td-empty { margin: 0; font-size: 13px; color: var(--ink-3); }
+
+/* Needs attention */
+.td-attn-list, .td-rows, .td-runs { list-style: none; margin: 0; padding: 0; }
+.td-attn-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.td-dot { flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--st-wait-dot); }
+.td-attn-row.is-late .td-dot { background: var(--st-late-dot); }
+.td-attn-row.is-move .td-dot { background: var(--st-move-dot); }
+.td-attn-text { flex: 1; min-inline-size: 0; }
+.td-attn-title { font-size: 14px; }
+.td-attn-sub, .td-row-sub { font-size: 12px; color: var(--ink-3); }
+.td-attn-act, .td-link {
+  flex: none;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.td-attn-act:hover, .td-link:hover { text-decoration: underline; }
+.td-more { padding-top: 4px; font-size: 12px; color: var(--ink-3); }
+.td-link::after { content: " ›"; }
+[dir="rtl"] .td-link::after { content: " ‹"; }
+
+/* Money beside Machines, weighted 5 : 7 */
+.td-cards { display: grid; grid-template-columns: 5fr 7fr; gap: 16px; }
+.td-cards.is-single { grid-template-columns: 1fr; }
+.td-figure {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.td-sub { font-size: 12px; color: var(--ink-3); }
+.td-late { font-weight: 500; color: var(--st-move-ink); }
+.td-actions { display: flex; align-items: center; gap: 14px; padding-top: 4px; }
+
+.td-run { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.td-run[data-order-id] { cursor: pointer; }
+.td-run-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.td-run-what { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-run-mach { font-size: 12px; color: var(--ink-3); }
+.td-run-tail {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.td-bar { block-size: 6px; border-radius: 999px; background: var(--line-soft, var(--line)); overflow: hidden; }
+.td-bar > i { display: block; block-size: 100%; border-radius: inherit; background: var(--st-done-dot); }
+
+/* Today's work beside Due this week */
+.td-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.td-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-block-start: 1px solid var(--line-soft, var(--line));
+  cursor: pointer;
+}
+.td-row:first-child { border-block-start: 0; }
+.td-row:focus-visible, .td-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.td-row-text { flex: 1; min-inline-size: 0; }
+.td-row-title { font-size: 14px; }
+.td-row-tail { flex: none; }
+
+@media (max-width: 860px) {
+  .td-cards, .td-cols { grid-template-columns: 1fr; }
+}

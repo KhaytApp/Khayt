@@ -104,9 +104,7 @@ private struct FeedRow: View {
         .overlay(alignment: .leading) {
             if item.tone == .late || item.tone == .attention { Rectangle().fill(tone).frame(width: 3) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .khaytCardChrome(clips: true)
         .accessibilityElement(children: .combine)
     }
 }

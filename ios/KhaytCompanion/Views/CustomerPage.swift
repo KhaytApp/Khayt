@@ -155,8 +155,8 @@ struct CustomerPage: View {
         .padding(16)
         // Outlined in red when the customer is over their limit, as the
         // redesign draws a debt that needs chasing.
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
             .strokeBorder(overLimit ? KhaytDesign.late.opacity(0.7) : KhaytDesign.hairline, lineWidth: 1))
     }
 

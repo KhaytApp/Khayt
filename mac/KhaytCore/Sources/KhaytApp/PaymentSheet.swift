@@ -354,15 +354,21 @@ struct PaymentSheet: View {
             // rest, and Save is off until it is within.
             if cutAsked, let excess = shownCut {
                 // THE PRICE IS NOW BELOW WHAT WAS PAID (item 80 B; the desktop's card): asked, nothing
-                // changes until the shop picks. Keep here; Refund comes with the Mac's refund writer.
+                // changes until the shop picks Keep or Refund.
                 let said = Self.exactly(excess, currency)
                 preflightBox {
                     Text(shop.words.callIt("pay.price_below_paid_head", ["excess": .string(said)]))
                         .font(.callout.weight(.medium))
                     Text(shop.words.callIt("pay.price_below_paid_sub", ["excess": .string(said)]))
                         .font(.caption)
-                    Button(shop.words.callIt("pay.price_below_keep", ["excess": .string(said)])) {
-                        keepCut(excess)
+                    HStack {
+                        Button(shop.words.callIt("pay.price_below_keep", ["excess": .string(said)])) {
+                            answerCut(excess, .keep)
+                        }
+                        // Refund (its "…"): kept as owed back, then "Record a refund you made" opens with it.
+                        Button(shop.words.callIt("pay.price_below_refund", ["excess": .string(said)])) {
+                            answerCut(excess, .refund)
+                        }
                     }
                     .disabled(saving)
                     .padding(.top, 4)
@@ -555,10 +561,13 @@ struct PaymentSheet: View {
 
     /// `keep`: "Record {cap} and keep {rest} as owed back" (B3). Otherwise Save, which waits while the
     /// preflight says over, below the kept money, or a take-back not yet confirmed (Return included).
-    /// Keep the difference the card SHOWED as owed back (the only write the card makes). The payment is
-    /// answered at what is paid, the figure the difference was read from; if the difference moved since,
-    /// the rule refuses (`price_below_changed`), nothing is written, and the card reads it again.
-    private func keepCut(_ excess: Double) {
+    /// Answer the card with the difference it SHOWED. Both keep it as owed back (lib's
+    /// resolvePaidAboveBill); Refund then opens "Record a refund you made" with exactly it, as the
+    /// desktop's openRecordRefund, where the shop says when and how it paid. Cancelling that sheet leaves
+    /// the money owed back, never lost. The payment is answered at what is paid, the figure the
+    /// difference was read from; if the difference moved since, the rule refuses (`price_below_changed`),
+    /// nothing is written, and the card reads it again.
+    private func answerCut(_ excess: Double, _ choice: KhaytEngine.PriceCutAnswer.Choice) {
         guard let job, !saving else { return }
         let id = subject.id
         let paid = job.paidAmount
@@ -566,13 +575,16 @@ struct PaymentSheet: View {
         let when = paidAt
         let how = method
         let open = opening
+        let project = job.project
         saving = true
         shop.moveProblem = nil
         Task {
-            let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when, opening: open, key: key,
-                                                 answer: .init(choice: .keep, excess: excess))
+            // The job's own method and payment day are kept inside the write (no new money); `how` and
+            // `when` only when it has none. Refund opens the refund sheet with lib's refund.
+            let wrote = await shop.answerPriceCut(id, paid: paid, excess: excess, choice: choice, method: how,
+                                                  paidAt: when, opening: open, key: key, project: project)
             saving = false
-            if wrote { shop.clearQuestion(); return }
+            if wrote { return }
             // Refused (the figures moved, or the book is held): read the difference again.
             (due, shownCut) = await Self.readDue(shop, id, digits: digits)
         }

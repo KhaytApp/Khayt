@@ -97,20 +97,123 @@ enum KhaytType {
     }
 }
 
+/// C2 (Figma 455:2, approved by Turki Dec 14): ONE type scale of six styles,
+/// each on a Dynamic Type text style, in place of the thirteen sizes the
+/// screens had drifted to (10.5 to 17). The faces stay: Archivo for display
+/// and figures, Hanken Grotesk for text, JetBrains Mono for eyebrows, IBM
+/// Plex Sans Arabic for everything in Arabic.
+///
+/// New code names a role (`.khayt(.headline)`). The older `.khayt(size, …)`
+/// calls are snapped onto the same scale by `KhaytScale.snap`, so every
+/// screen moves to the six sizes without each call site being touched.
+enum KhaytTextRole: CaseIterable {
+    /// Archivo Bold 28 · .largeTitle: a screen's own title.
+    case display
+    /// Archivo Bold 22 · .title2: money heroes and big figures.
+    case figure
+    /// Hanken SemiBold 17 · .headline: a row's or card's title.
+    case headline
+    /// Hanken Regular 15 · .body: running text and values.
+    case body
+    /// Hanken Medium 13 · .footnote: the line under a title, notes.
+    case footnote
+    /// JetBrains Mono Medium 11.5 · .caption2: eyebrows and references.
+    case eyebrow
+
+    var size: CGFloat {
+        switch self {
+        case .display: return 28
+        case .figure: return 22
+        case .headline: return 17
+        case .body: return 15
+        case .footnote: return 13
+        case .eyebrow: return 11.5
+        }
+    }
+
+    var weight: Font.Weight {
+        switch self {
+        case .display, .figure: return .bold
+        case .headline: return .semibold
+        case .body: return .regular
+        case .footnote, .eyebrow: return .medium
+        }
+    }
+
+    var textStyle: Font.TextStyle {
+        switch self {
+        case .display: return .largeTitle
+        case .figure: return .title2
+        case .headline: return .headline
+        case .body: return .body
+        case .footnote: return .footnote
+        case .eyebrow: return .caption2
+        }
+    }
+}
+
+/// The six sizes, and where an older size lands on them.
+enum KhaytScale {
+    /// The text sizes the scale allows (eyebrow, footnote, body, headline,
+    /// figure, display).
+    static let sizes: [CGFloat] = [11.5, 13, 15, 17, 22, 28]
+    /// Hero figures above the display style keep their size: a timer or a
+    /// pairing code read across the room (34 and up) is not a title.
+    static let heroFrom: CGFloat = 34
+
+    /// `size` on the scale: under 12 an eyebrow's 11.5; 12 to 13.5 the
+    /// footnote's 13; 14 to 15.5 the body's 15; 16 to 19 the headline's 17
+    /// (a job's title was 16); 20 to 25 a figure's 22; 26 to 33 the display's
+    /// 28. A hero (34 and up) is left as it is.
+    static func snap(_ size: CGFloat) -> CGFloat {
+        switch size {
+        case ..<12: return 11.5
+        case ..<14: return 13
+        case ..<16: return 15
+        case ..<20: return 17
+        case ..<26: return 22
+        case ..<heroFrom: return 28
+        default: return size
+        }
+    }
+
+    /// JetBrains Mono (eyebrows, references, grams): the eyebrow's 11.5
+    /// below 12.5, else the footnote's 13 below 14, else the body's 15.
+    static func snapMono(_ size: CGFloat) -> CGFloat {
+        switch size {
+        case ..<12.5: return 11.5
+        case ..<14: return 13
+        default: return 15
+        }
+    }
+}
+
 extension Font {
-    /// The design's face at `size`, scaling with Dynamic Type like `style`:
+    /// One of the six C2 styles, in the design's faces, scaling with
+    /// Dynamic Type on the role's text style.
+    static func khayt(_ role: KhaytTextRole) -> Font {
+        switch role {
+        case .eyebrow: return .khaytMono(role.size, role.weight, relativeTo: role.textStyle)
+        case .display, .figure: return .khaytDisplay(role.size, role.weight, relativeTo: role.textStyle)
+        default: return .khayt(role.size, role.weight, relativeTo: role.textStyle)
+        }
+    }
+
+    /// The design's face at `size` snapped onto the C2 scale
+    /// (`KhaytScale.snap`), scaling with Dynamic Type like `style`:
     /// Hanken Grotesk for text, Archivo from `KhaytType.displayFrom` up.
     static func khayt(_ size: CGFloat, _ weight: Font.Weight = .regular,
                       relativeTo style: Font.TextStyle = .body) -> Font {
-        size >= KhaytType.displayFrom
+        let size = KhaytScale.snap(size)
+        return size >= KhaytType.displayFrom
             ? .custom(KhaytType.titleName(weight), size: size, relativeTo: style)
             : .custom(KhaytType.textName(weight), size: size, relativeTo: style)
     }
 
-    /// Archivo at any size — a hero number or title below the display cut.
+    /// Archivo — a hero number or title, on the C2 scale.
     static func khaytDisplay(_ size: CGFloat, _ weight: Font.Weight = .bold,
                              relativeTo style: Font.TextStyle = .title) -> Font {
-        .custom(KhaytType.titleName(weight), size: size, relativeTo: style)
+        .custom(KhaytType.titleName(weight), size: KhaytScale.snap(size), relativeTo: style)
     }
 
     /// JetBrains Mono — order numbers, grams, times, eyebrows.
@@ -121,7 +224,8 @@ extension Font {
     /// its figures are tabular already, so numbers still line up.
     static func khaytMono(_ size: CGFloat, _ weight: Font.Weight = .medium,
                           relativeTo style: Font.TextStyle = .caption) -> Font {
-        L10n.usesArabicLayout
+        let size = KhaytScale.snapMono(size)
+        return L10n.usesArabicLayout
             ? .custom(KhaytType.arabicName(weight), size: size, relativeTo: style)
             : .custom(KhaytType.monoName(weight), size: size, relativeTo: style)
     }

@@ -52,7 +52,7 @@
  "renderer/themes/meridian/shell.js": 3,
  "renderer/themes/theme-picker.js": 2,
  "renderer/themes/vivid/screens.js": 7,
- "renderer/themes/workbench/screens.js": 9,
+ "renderer/themes/workbench/screens.js": 5,
  "renderer/themes/workbench/shell.js": 2,
  "renderer/update-ui.js": 1,
  "renderer/views.js": 8,
