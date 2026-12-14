@@ -14255,8 +14255,9 @@ public actor KhaytEngine {
         /// lib `aboveBillNow`: what is paid above the bill now, at the job's
         /// digits (a plan's question is said only while it is above 0).
         public var aboveNow: Double? = nil
-        /// lib `owedBackOf` for the job: what it keeps owed back now. The
-        /// question's Refund is at most this (`answerAboveBill`).
+        /// lib `owedBackOf` for the job: what it keeps owed back now, with a
+        /// question or without (Dec 13). The question's Refund is at most this
+        /// (`answerAboveBill`).
         public var owedBack: Double? = nil
     }
 
@@ -14339,8 +14340,10 @@ public actor KhaytEngine {
                         + " var q = o.aboveBillAsk; if (q && typeof q === 'object' && q.key != null) {"
                         + " r.ask = {key: String(q.key), amount: +q.amount || 0, at: q.at || null,"
                         + " planHeld: q.planHeld === true, repeated: q.repeated === true};"
-                        + " if (P.aboveBillNow) r.aboveNow = P.aboveBillNow(o, ctx);"
-                        + " if (P.owedBackOf) r.owedBack = P.owedBackOf(o, ctx.orders && ctx.orders.length ? ctx.orders : [o], ctx); }"
+                        + " if (P.aboveBillNow) r.aboveNow = P.aboveBillNow(o, ctx); }"
+                        // Every job, not only one with a question: the This payment sheet's
+                        // "Paid so far" is paid and the money kept owed back (Dec 13).
+                        + " if (P.owedBackOf) r.owedBack = P.owedBackOf(o, ctx.orders && ctx.orders.length ? ctx.orders : [o], ctx);"
                         + " return r; })"
                         + "(ARG0, {settings: ARG1, orders: ARG2, clients: ARG3})",
                           [order, .object(settings), .array(orders), .array(clients)], as: CashDue.self)

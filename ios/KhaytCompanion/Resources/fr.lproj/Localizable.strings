@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Enregistrer un paiement";
-"pay.amount_paid" = "Montant payé";
 "pay.method" = "Mode";
 "pay.method.cash" = "Espèces";
 "pay.method.mada" = "Mada";
@@ -652,8 +651,6 @@
 "pay.owed" = "%@ dû";
 "pay.billed" = "Total";
 "pay.total_hint" = "Tout ce qui a été payé sur cette tâche jusqu’ici, pas seulement l’argent d’aujourd’hui.";
-"pay.received_now" = "Reçu maintenant";
-"pay.received_hint" = "L'argent que vous encaissez maintenant. Il s'ajoute à ce qui a déjà été payé sur ce travail.";
 "pay.over_balance" = "C'est plus que ce qui est dû. Dû : %@.";
 "pay.positive_only" = "Saisissez l'argent reçu. Un remboursement est enregistré par le propriétaire.";
 "pay.not_payable" = "Ce travail est annulé ou crédité, il n'accepte pas de paiement.";
@@ -2138,6 +2135,17 @@
 "above.plan_base" = "Ce plan a commencé avec plus de déjà payé que la nouvelle facture, donc ses échéances ne peuvent pas absorber la différence. La question reste sur la commande.";
 "above.plan_recorded" = "L’échéancier de ce travail enregistre plus que cela comme payé. Corrigez d’abord ses paiements.";
 "above.changed" = "Cela a changé depuis l’affichage : un autre appareil a modifié le prix ou le paiement. Rien n’a été enregistré ; c’est affiché à nouveau tel quel.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "Ce paiement";
+"pay.paid_so_far" = "Déjà payé : %@";
+"pay.owed_after" = "Reste dû après : %@";
+"pay.above_bill_by" = "Au-dessus de la facture de %@";
+"pay.paid_in_full" = "Payé en totalité";
+"pay.correct_total" = "Corriger le total payé";
+"pay.total_paid_so_far" = "Total payé à ce jour";
+"pay.back_to_this_payment" = "Enregistrer plutôt un nouveau paiement";
+"pay.over_owed_now" = "C'est plus que ce qui est dû (%@).";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choisir un autre Mac";

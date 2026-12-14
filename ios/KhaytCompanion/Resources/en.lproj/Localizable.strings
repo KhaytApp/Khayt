@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Record payment";
-"pay.amount_paid" = "Amount paid";
 "pay.method" = "Method";
 "pay.method.cash" = "Cash";
 "pay.method.mada" = "Mada";
@@ -652,8 +651,6 @@
 "pay.owed" = "%@ owed";
 "pay.billed" = "Total";
 "pay.total_hint" = "Everything paid on this job so far, not only today's money.";
-"pay.received_now" = "Received now";
-"pay.received_hint" = "The money you're taking now. It's added to what's already been paid on this job.";
 "pay.over_balance" = "That's more than is owed. %@ is owed.";
 "pay.positive_only" = "Enter the money received. A refund is recorded by the owner.";
 "pay.not_payable" = "This job is cancelled or credited, so it takes no payment.";
@@ -2138,6 +2135,17 @@
 "above.plan_base" = "This plan started from more than the new bill was already paid, so its instalments can't make room for the difference. The question stays on the job.";
 "above.plan_recorded" = "This job’s payment plan records more than that as paid. Correct the plan’s payments first.";
 "above.changed" = "This changed since it was shown: another device moved the price or the payment. Nothing was recorded; it's shown again as it is now.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "This payment";
+"pay.paid_so_far" = "Paid so far: %@";
+"pay.owed_after" = "Owed after this: %@";
+"pay.above_bill_by" = "Above the bill by %@";
+"pay.paid_in_full" = "Paid in full";
+"pay.correct_total" = "Correct the total paid";
+"pay.total_paid_so_far" = "Total paid so far";
+"pay.back_to_this_payment" = "Record a new payment instead";
+"pay.over_owed_now" = "That's more than is owed (%@).";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choose another Mac";
