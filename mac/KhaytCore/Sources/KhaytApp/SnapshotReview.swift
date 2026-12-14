@@ -1,0 +1,81 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+
+/// Capture pass for the UI review frames, on the sample book, in memory.
+/// Nothing is written and no button is pressed.
+///
+///   KHAYT_SNAPSHOT_REVIEW=1   each approved frame's states as the app draws
+///                             them, photographed by `screencapture` the way
+///                             the help pass is (`SnapshotHelp.swift`), into
+///                             `$KHAYT_SNAPSHOT_DIR/<lang>/review-*.png` with a
+///                             `manifest.json`.
+///
+/// Run on GitHub's runner by `mac-help-screenshots.yml` with `pass: review`,
+/// so a PR can set its frame beside a capture without opening anything on a
+/// desk Mac.
+extension Snapshot {
+
+    static func captureReview(_ shop: Shop, into dir: URL) async {
+        let lang = Direction.shopLanguage()
+        let rtl = Direction.rtlLanguages.contains(lang)
+        let langDir = dir.appending(path: lang)
+        try? FileManager.default.createDirectory(at: langDir, withIntermediateDirectories: true)
+        await shop.load(.sample)
+        shop.pretendsControl = true
+        await settle()
+        defer { shop.pretendsControl = false }
+        var files: [String: String] = [:]
+        var notes: [String] = []
+        func say(_ line: String) { FileHandle.standardError.write(Data("review: \(line)\n".utf8)) }
+
+        // C1 (Figma 409:224): the money block's four states. The sample's own
+        // jobs where it has one; "paid above the bill" is a fully paid job with
+        // 50 more received, in memory only, as the frame's sample is.
+        let live = shop.orders.filter { $0.owesAtAll }
+        var scenes: [(name: String, job: Order?)] = [
+            ("c1-part-paid", live.first { $0.paidAmount > 0.005 && !$0.isSettled }),
+            ("c1-paid-in-full", live.first { $0.paidAmount > 0.005 && $0.isSettled }),
+            ("c1-quote", shop.orders.first { $0.status == "quote" }),
+        ]
+        if var above = live.first(where: { $0.paidAmount > 0.005 && $0.isSettled }) {
+            above.paidAfterVoid = 50
+            above.overpaidIn = 50
+            scenes.append(("c1-above-bill", above))
+        } else {
+            scenes.append(("c1-above-bill", nil))
+        }
+        for (name, job) in scenes {
+            guard let job else { notes.append("[\(lang)] \(name): the sample has no such job"); continue }
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner replacing its own picture in
+            // KHAYT_SNAPSHOT_DIR before retaking it; never the book or the shop's files.
+            try? FileManager.default.removeItem(at: url)
+            let split = await Invoice.cardSplit(for: job, shop: shop)
+            let block = MoneyBlock(shop: shop, job: job, split: split)
+                .padding(19)
+                .frame(width: 380)
+                .background(Khayt.surface)
+            let ok = await helpHosted(block, shop: shop, rtl: rtl, size: nil, to: url)
+            say("\(name) \(job.reference) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): \(job.reference), state \(MoneyBlock.state(of: job))")
+        }
+
+        let url = dir.appending(path: "manifest.json")
+        var manifest = (try? Data(contentsOf: url))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        var all = manifest["files"] as? [String: [String: String]] ?? [:]
+        all[lang] = files
+        manifest["app"] = "mac"
+        manifest["pass"] = "review"
+        manifest["generatedAt"] = ISO8601DateFormatter().string(from: Date())
+        manifest["files"] = all
+        manifest["notes"] = (manifest["notes"] as? [String] ?? []).filter { !$0.hasPrefix("[\(lang)] ") } + notes
+        if let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]) {
+            // lock: system — the DEBUG-only review runner's own manifest in KHAYT_SNAPSHOT_DIR.
+            try? data.write(to: url)
+        }
+    }
+}
+#endif
