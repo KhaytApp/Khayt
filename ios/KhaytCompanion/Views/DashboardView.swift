@@ -21,11 +21,15 @@ struct DashboardView: View {
     @EnvironmentObject private var ordersNav: OrdersNavigationState
 
     @State private var pulse: ShopPulse?
+    /// Owed jobs past their payment date (C3: Owed's red line; 0 hides it).
+    @State private var pastPayment = 0
     @State private var queue: [QueueOrder] = []
     @State private var facts: [String: OrderFacts] = [:]
     @State private var openOrder: QueueOrder?
     /// Reports, pushed (signed frame 281:3 · A; `-KhaytOpen reports` in DEBUG).
     @State private var showReports = false
+    /// Owed, pushed for screenshots (`-KhaytOpen owed`, C1 · D; DEBUG only).
+    @State private var showOwed = false
     @ObservedObject private var feed = ShopFeed.shared
     @State private var spools: [InventorySpool] = []
     @State private var waiting: [WaitingListItem] = []
@@ -129,6 +133,7 @@ struct DashboardView: View {
             }
             .navigationDestination(item: $scannedSpool) { SpoolDetailPage(spool: $0) { await load() } }
             .navigationDestination(isPresented: $showReports) { ReportsView() }
+            .navigationDestination(isPresented: $showOwed) { OwedView() }
             .alert(labelProblem ?? "", isPresented: Binding(get: { labelProblem != nil }, set: { if !$0 { labelProblem = nil } })) {
                 Button(L10n.tr("common.close"), role: .cancel) {}
             }
@@ -178,17 +183,18 @@ struct DashboardView: View {
                     .padding(.top, 4)
             }
         } else {
-            section(L10n.tr("needs.title"))
             needsList
+                .padding(.top, 12)
         }
     }
 
     /// The shop's figures, then the work due this week.
+    /// C3: Money and Machines, then the week, then the month and Reports.
     @ViewBuilder private var figures: some View {
         tiles
+        dueWeek
         money
         reportsLink
-        dueWeek
     }
 
     // MARK: - Header
@@ -208,13 +214,17 @@ struct DashboardView: View {
                     headerButtons
                 }
             }
-            // The greeting carries the count: "Good morning. 3 things need you."
-            Text(greeting)
-                .font(.khaytDisplay(30, .bold, relativeTo: .largeTitle))
-                .tracking(-0.6)
+            // C3: "Today" is the title; the greeting is one line under it
+            // and carries the count ("Good morning. 4 things need you.").
+            Text(L10n.tr("tab.home"))
+                .font(.khayt(.display))
                 .foregroundStyle(KhaytDesign.ink)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
                 .accessibilityAddTraits(.isHeader)
+            Text(greeting)
+                .font(.khayt(.body))
+                .foregroundStyle(KhaytDesign.note)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -232,7 +242,7 @@ struct DashboardView: View {
     private var greeting: String {
         let hello = L10n.tr(NeedsYou.greetingKey(hour: Calendar(identifier: .gregorian).component(.hour, from: Date())))
         guard loaded, !(queue.isEmpty && queueError != nil) else { return hello }
-        return hello + "\n" + (needs.isCalm ? L10n.tr("needs.none") : L10n.count("needs.count", needs.total))
+        return hello + " " + (needs.isCalm ? L10n.tr("needs.none") : L10n.count("needs.count", needs.total))
     }
 
     @ViewBuilder private var headerButtons: some View {
@@ -306,23 +316,18 @@ struct DashboardView: View {
         }
     }
 
-    /// One row per kind, each with the action that deals with it.
+    /// C3: one 44pt row per kind, its detail and a chevron; the row opens
+    /// the list it names (the action's words are its hint).
     private var needsList: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(needs.shown.enumerated()), id: \.element.id) { index, row in
-                if index > 0 { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
-                needsRow(row)
-            }
-            if needs.more > 0 {
-                Rectangle().fill(KhaytDesign.hairline).frame(height: 1)
-                Text(L10n.count("needs.more", needs.more))
-                    .font(.khayt(13, .medium, relativeTo: .footnote))
-                    .foregroundStyle(KhaytDesign.note)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-            }
-        }
-        .khaytCardChrome()
+        TodayListCard(
+            title: L10n.tr("needs.title") + " · \(needs.total)",
+            rows: needs.shown.map { row in
+                TodayRow(id: row.kind.rawValue, dot: color(row.tone), title: title(row), detail: row.detail,
+                         hint: actionTitle(row.kind)) { open(row.kind) }
+            },
+            footer: needs.more > 0
+                ? TodayRow(id: "more", title: L10n.count("needs.more", needs.more)) { ordersNav.openOrders() }
+                : nil)
         .padding(.horizontal, 16)
     }
 
@@ -354,69 +359,28 @@ struct DashboardView: View {
         }
     }
 
-    private func needsRow(_ row: NeedsYou.Row) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // The row itself opens the list; the button says what it does.
-            Button { open(row.kind) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Circle().fill(color(row.tone)).frame(width: 8, height: 8)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(title(row))
-                            .font(.khayt(16, .semibold, relativeTo: .body))
-                            .foregroundStyle(KhaytDesign.ink)
-                        Text(row.detail)
-                            .font(.khayt(13, relativeTo: .footnote))
-                            .foregroundStyle(KhaytDesign.note)
-                            .lineLimit(2)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(actionTitle(row.kind))
-            Button { open(row.kind) } label: {
-                Text(actionTitle(row.kind))
-                    .font(.khayt(14.5, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(KhaytDesign.ink)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 44)
-                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.leading, 16)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     // MARK: - Figures
 
-    /// Owed and On the machines. A figure this phone cannot work out is not
-    /// drawn — no dashes.
+    /// C3: Owed to you and Machines, side by side and the same height. A
+    /// figure this phone cannot work out is not drawn (no dashes).
     @ViewBuilder private var tiles: some View {
         let machinesFigure = NeedsYou.onTheMachines(machines, queue: queue)
-        if pulse != nil || machinesFigure != nil {
-            HStack(alignment: .top, spacing: 10) {
+        let running = runningJobs
+        if pulse != nil || machinesFigure != nil || !running.isEmpty {
+            TodayCardPair {
                 if let pulse {
                     NavigationLink { OwedView() } label: {
-                        tile(L10n.tr("tile.owed"), value: amount(pulse.owed),
-                             sub: L10n.format("pulse.unpaid", pulse.unpaid))
+                        TodayFigureCard(
+                            title: L10n.tr("tile.owed"),
+                            figure: [amount(pulse.owed), pulse.currency ?? ""].filter { !$0.isEmpty }.joined(separator: " "),
+                            sub: L10n.format("pulse.unpaid", pulse.unpaid),
+                            alert: pastPayment > 0 ? L10n.format("today.past_payment", pastPayment) : nil)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(L10n.tr("owed.open.hint"))
                 }
-                if let m = machinesFigure {
-                    Button { ordersNav.openMachines() } label: {
-                        tile(L10n.tr("tile.machines"),
-                             value: L10n.format("tile.machines.value", m.busy, m.of),
-                             sub: L10n.tr("tile.machines.sub"))
-                    }
-                    .buttonStyle(.plain)
+                if machinesFigure != nil || !running.isEmpty {
+                    TodayMachinesCard(count: machinesFigure, jobs: running) { ordersNav.openMachines() }
                 }
             }
             .padding(.horizontal, 16)
@@ -424,22 +388,21 @@ struct DashboardView: View {
         }
     }
 
-    private func tile(_ label: String, value: String, sub: String) -> some View {
-        KhaytCard(spacing: 4) {
-            Text(label)
-                .font(.khayt(13, relativeTo: .footnote))
-                .foregroundStyle(KhaytDesign.note)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Text(value)
-                .font(.khaytDisplay(26, .bold, relativeTo: .title).monospacedDigit())
-                .foregroundStyle(KhaytDesign.ink)
-                .lineLimit(1).minimumScaleFactor(0.6)
-            Text(sub)
-                .font(.khayt(12, relativeTo: .caption))
-                .foregroundStyle(KhaytDesign.note)
-                .lineLimit(2)
-        }
-        .accessibilityElement(children: .combine)
+    /// The jobs printing now, on the machines this phone knows: up to three.
+    private var runningJobs: [TodayRunningJob] {
+        queue.filter { $0.status == OrderStatus.printing.rawValue && $0.machineId != nil }
+            .prefix(TodayRunningJob.limit)
+            .map(runningJob)
+    }
+
+    private func runningJob(_ order: QueueOrder) -> TodayRunningJob {
+        let reading: MachineLiveStatus? = printers.reading(for: order.machineId)
+        let known: MachineInfo? = machines.first { $0.id == order.machineId }
+        let name: String = known?.name ?? order.machine ?? ""
+        let project: String? = order.project?.isEmpty == false ? order.project : nil
+        let progress: Double? = reading?.progress.map { Double($0) / 100 }
+        return TodayRunningJob(id: order.id, machine: name, job: project ?? order.reference,
+                               progress: progress, ends: TodayRunningJob.ends(secondsLeft: reading?.timeRemaining))
     }
 
     private func amount(_ value: Double) -> String {
@@ -541,21 +504,22 @@ struct DashboardView: View {
 
     // MARK: - Due this week
 
+    /// C3: three rows, each opening its job, then "All jobs ›".
     @ViewBuilder private var dueWeek: some View {
         let due = NeedsYou.dueThisWeek(queue)
         if !due.isEmpty {
-            section(L10n.tr("needs.due_week"))
-            SwipeHint().padding(.bottom, 8)
-            VStack(spacing: 8) {
-                ForEach(due.prefix(8)) { order in
-                    JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), isUpdating: updatingId == order.id || moves.pending?.orderId == order.id) {
-                        Task { await advance(order) }
-                    } onOpen: {
-                        openOrder = order
-                    }
-                }
-            }
+            TodayListCard(
+                title: L10n.tr("needs.due_week"),
+                rows: due.prefix(3).map { order in
+                    TodayRow(id: order.id, dot: order.isOverdue ? KhaytDesign.late : KhaytDesign.note,
+                             title: (order.project?.isEmpty == false ? order.project : nil) ?? order.reference,
+                             detail: DueDateParser.parse(order.dueDate ?? "").map {
+                                 $0.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale))
+                             } ?? "") { openOrder = order }
+                },
+                footer: TodayRow(id: "all", title: L10n.tr("today.all_jobs")) { ordersNav.openOrders() })
             .padding(.horizontal, 16)
+            .padding(.top, 12)
         }
     }
 
@@ -596,6 +560,8 @@ struct DashboardView: View {
         spools = await inventoryTask ?? []
         waiting = await waitingTask ?? []
         pulse = await pulseTask
+        // Owed's red line counts what the Owed list marks (C1 · D).
+        pastPayment = pulse == nil ? 0 : ((await api.fetchOwing())?.filter(\.overdue).count ?? 0)
         facts = await factsTask
         machines = await machinesTask ?? []
         quotes = await quotesTask
@@ -618,7 +584,7 @@ struct DashboardView: View {
                              ("expense", { showExpense = true }), ("addspool", { showAddSpool = true }),
                              ("intake", { showIntake = true }), ("settings", { showSettings = true }), ("new", { showNew = true }),
                              ("library", { showLibrary = true }), ("catalogue", { showCatalogue = true }),
-                             ("reports", { showReports = true })] as [(String, () -> Void)] {
+                             ("reports", { showReports = true }), ("owed", { showOwed = true })] as [(String, () -> Void)] {
             if KhaytCompanionApp.ScreenshotOpen.take(name) != nil { show() }
         }
         if let id = KhaytCompanionApp.ScreenshotOpen.take("order:") {

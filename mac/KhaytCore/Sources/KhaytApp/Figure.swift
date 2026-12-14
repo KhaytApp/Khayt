@@ -36,7 +36,7 @@ struct Figure: View {
     let value: Double?
     var style: Style = .plain
     var certainty: Certainty = .exact
-    var size: CGFloat = 11
+    var role: TypeRole = .caption
     var weight: Font.Weight = .medium
     var tint: Color = Role.text
 
@@ -109,18 +109,18 @@ struct Figure: View {
                 // drew the mark first, so the masthead said "⃁50.00" above a
                 // Reports screen and a jobs table saying "50.00 ⃁".
                 Text(renderedText)
-                    .font(TypeScale.figure(size, weight: weight))
+                    .font(TypeScale.figure(role, weight: weight))
                     .monospacedDigit()
                 if Self.drawnMark(code) {
                     // The binding space is the glyph's own padding rather than
                     // a leaf of its own: a non-breaking space set in the FIGURE
                     // face is wider than the gap this mark wants, and a third
                     // leaf is a third thing the layout can squeeze.
-                    RiyalGlyph(size: size)
-                        .padding(.leading, size * 0.15)
+                    RiyalGlyph(size: role.size)
+                        .padding(.leading, role.size * 0.15)
                 } else {
                     Text(Self.markLeaf)
-                        .font(Self.markFont(size))
+                        .font(Self.markFont(role))
                 }
             }
             .foregroundStyle(tint)
@@ -139,7 +139,7 @@ struct Figure: View {
 
     private var plain: some View {
         Text(renderedText)
-            .font(TypeScale.figure(size, weight: weight))
+            .font(TypeScale.figure(role, weight: weight))
             .monospacedDigit()
             .foregroundStyle(value == nil ? Role.text3 : tint)
             // The whole value is one run with its own direction. This is the
@@ -283,9 +283,9 @@ struct Figure: View {
 
     /// The face the mark is set in — `KhaytRiyal` where it is installed, and
     /// the label face otherwise, which is where the system's glyph comes from.
-    static func markFont(_ size: CGFloat) -> Font {
-        hasOwnFace ? .custom("KhaytRiyal", fixedSize: size)
-                   : TypeScale.label(size)
+    static func markFont(_ role: TypeRole) -> Font {
+        hasOwnFace ? .custom("KhaytRiyal", fixedSize: role.size)
+                   : TypeScale.font(role)
     }
 
     // MARK: - Formatters
@@ -369,25 +369,25 @@ struct LabelledFigure: View {
     var note: String?
     var words: Words
     var onNavy = false
-    var size: CGFloat = 20
+    var role: TypeRole = .hero
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            CapsLabel(label, tint: onNavy ? Role.onNavy3 : Role.text3, size: 9)
+            CapsLabel(label, tint: onNavy ? Role.onNavy3 : Role.text3)
             HStack(spacing: Space.xs) {
                 if let prefix = certainty.prefixKey {
                     Text(words.callIt(prefix))
-                        .font(TypeScale.body(10))
+                        .font(TypeScale.caption())
                         .foregroundStyle(onNavy ? Role.onNavy3 : Role.text3)
                 }
-                Figure(value: value, style: style, size: size, weight: .bold,
+                Figure(value: value, style: style, role: role, weight: .bold,
                        tint: onNavy ? Role.onNavy : Role.text)
             }
             // WHY it is unknown, in one line. A dash with no explanation tells
             // a shop something is missing and nothing about what to do.
             if let note {
                 Text(note)
-                    .font(TypeScale.body(9.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(onNavy ? Role.onNavy3 : Role.text3)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -63,28 +63,33 @@ final class FloorModeTests: XCTestCase {
                           lastUpdated: nil, apiType: "moonraker")
     }
 
+    /// C3 · B: Machines rows carry the job, the progress and the finish
+    /// clock's time; Next up's line carries no client.
     func testTodaysLinesCarryTheJobAndNoMoney() throws {
         let job = QueueOrder(id: "J1", project: "Coffee dallah", client: "Acme Trading", status: "printing",
                              machine: "Snapmaker U1", machineId: "U1", dueDate: nil, priority: nil)
         let now = Date(timeIntervalSince1970: 1_795_000_000)
-        let line = FloorTodayView.printingLine(live("Snapmaker U1", progress: 64, left: 3600), job: job, now: now)
-        XCTAssertTrue(line.hasPrefix("Snapmaker U1 · Coffee dallah · 64%"), line)
-        // The Mac's finish clock (#3260), not a bare "done 16:40".
+        let row = FloorTodayView.running(live("Snapmaker U1", progress: 64, left: 3600), job: job, now: now)
+        XCTAssertEqual(row.machine, "Snapmaker U1")
+        XCTAssertEqual(row.job, "Coffee dallah")
+        XCTAssertEqual(row.progress, 0.64)
+        // The Mac's finish clock (#3260), the time alone: the column says what it is.
         let ends = try XCTUnwrap(EndsAtWords.line(live("Snapmaker U1", progress: 64, left: 3600), estimate: false, now: now))
-        XCTAssertTrue(line.hasSuffix(" · " + ends), line)
-        XCTAssertTrue(FloorTodayView.printingLine(live("Snapmaker U1", progress: 64, left: 3600), job: job, now: now,
-                                                  estimate: true).contains("~"), "a reading that is not live: ~")
-        XCTAssertFalse(line.contains("Acme"), "no client on a floor phone's Today")
-        let noJob = FloorTodayView.printingLine(live("MK4", progress: 21, left: nil, file: "stand.gcode"), job: nil, now: now)
-        XCTAssertEqual(noJob, "MK4 · stand.gcode · 21%")
+        let time = try XCTUnwrap(row.ends)
+        XCTAssertTrue(ends.contains(time) && !time.isEmpty && time.count < ends.count, "\(time) in \(ends)")
+        XCTAssertTrue(FloorTodayView.running(live("Snapmaker U1", progress: 64, left: 3600), job: job, now: now,
+                                             estimate: true).ends?.contains("~") == true, "a reading that is not live: ~")
+        let noJob = FloorTodayView.running(live("MK4", progress: 21, left: nil, file: "stand.gcode"), job: nil, now: now)
+        XCTAssertEqual(noJob.job, "stand.gcode")
+        XCTAssertNil(noJob.ends)
 
         var next = QueueOrder(id: "ORD-01042", project: "Bracket set", client: "Acme Trading", status: "pending",
                               machine: nil, machineId: nil, dueDate: nil, priority: nil)
-        XCTAssertEqual(FloorTodayView.queueLine(next), "ORD-01042 Bracket set")
+        XCTAssertEqual(FloorTodayView.nextDetail(next), "ORD-01042")
         next = QueueOrder(id: "ORD-01042", project: "Bracket set", client: "Acme Trading", status: "pending",
                           machine: nil, machineId: nil, dueDate: "2026-11-26", priority: nil)
-        XCTAssertFalse(FloorTodayView.queueLine(next).contains("Acme"))
-        XCTAssertTrue(FloorTodayView.queueLine(next).contains(" · "), "the due day follows")
+        XCTAssertFalse(FloorTodayView.nextDetail(next).contains("Acme"))
+        XCTAssertTrue(FloorTodayView.nextDetail(next).contains(" · "), "the due day follows")
     }
 
     /// A floor phone is offered no money step on the job page.

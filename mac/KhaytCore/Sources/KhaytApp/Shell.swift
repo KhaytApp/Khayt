@@ -111,7 +111,7 @@ struct ShellTitleBar: View {
             Spacer().frame(width: 72)
 
             Text(shop.shelfTitle)
-                .font(TypeScale.title(12, weight: .semibold))
+                .font(TypeScale.body(weight: .semibold))
                 .foregroundStyle(Role.onNavy)
                 .lineLimit(1)
                 // Before the field and the spacers give way, not after.
@@ -151,7 +151,7 @@ struct ShellTitleBar: View {
                     .accessibilityLabel(shop.words.callIt("app.title"))
             } else {
                 Text(shop.words.callIt("app.title"))
-                    .font(TypeScale.label(10))
+                    .font(TypeScale.label())
                     .tracking(shop.words.language == "ar" ? 0 : 2.4)
                     .foregroundStyle(Role.onNavy3)
                     .lineLimit(1)
@@ -184,7 +184,7 @@ struct ShellTitleBar: View {
             // apart and breaks the joins, so "متزامن · حُفظ أمس" drew as loose
             // letters. The status is words with at most a date in it, so it
             // takes the body face, with tabular digits for that date.
-            .font(TypeScale.body(10.5).monospacedDigit())
+            .font(TypeScale.caption().monospacedDigit())
             .foregroundStyle(Role.onNavy3)
         }
         .padding(.horizontal, Space.lg)
@@ -251,13 +251,13 @@ struct CommandField: View {
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 11, weight: .medium))
+                .font(TypeScale.glyph(11, weight: .medium))
             field
             Spacer(minLength: Space.xs)
             // Not a shortcut this field owns — the menu bar's Find item is what
             // ⌘F reaches, and it asks for the caret through `wanted`.
             Text("⌘F")
-                .font(TypeScale.figure(10.5))
+                .font(TypeScale.figure(.caption))
         }
         .foregroundStyle(Role.onNavy2)
         .padding(.horizontal, 11)
@@ -284,7 +284,7 @@ struct CommandField: View {
         ZStack(alignment: .leading) {
             if shop.search.isEmpty {
                 Text(shop.searchPrompt)
-                    .font(TypeScale.body(11.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.onNavy3)
                     .lineLimit(1)
                     .allowsHitTesting(false)
@@ -292,7 +292,7 @@ struct CommandField: View {
             }
             TextField("", text: $shop.search)
                 .textFieldStyle(.plain)
-                .font(TypeScale.body(11.5))
+                .font(TypeScale.caption())
                 .foregroundStyle(Role.onNavy)
                 .focused($focused)
                 .lineLimit(1)
@@ -384,7 +384,7 @@ struct ShellSidebar: View {
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(shop.shopName)
-                    .font(TypeScale.row(11.5, weight: .bold))
+                    .font(TypeScale.body(weight: .bold))
                     .foregroundStyle(Role.onNavy)
                     .lineLimit(1)
                 // ON ITS OWN LINE, and that was measured too: inline after
@@ -393,7 +393,7 @@ struct ShellSidebar: View {
                 // was the first one cut.
                 if !shop.source.isReal {
                     Text(shop.source.title(shop.words))
-                        .font(TypeScale.label(9))
+                        .font(TypeScale.label())
                         .foregroundStyle(Role.lateOnNavy)
                         .lineLimit(1)
                 }
@@ -402,13 +402,13 @@ struct ShellSidebar: View {
                     Text("·")
                     Text(shop.words.counting(shop.customers.count, "mac.n_people"))
                 }
-                .font(TypeScale.body(9.5))
+                .font(TypeScale.caption())
                 .foregroundStyle(Role.onNavy3)
                 .lineLimit(1)
                 // Who is at this Mac, while the lock is in force.
                 if shop.lockInForce, let op = shop.signedIn {
                     Label(op.name, systemImage: "person.badge.key")
-                        .font(TypeScale.body(9.5))
+                        .font(TypeScale.caption())
                         .foregroundStyle(Role.onNavy)
                         .lineLimit(1)
                 }
@@ -436,7 +436,7 @@ struct ShellSidebar: View {
 
     private func group(_ titleKey: String, _ items: [NavItem]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CapsLabel(shop.words.callIt(titleKey), tint: Role.onNavy3, size: 8.5)
+            CapsLabel(shop.words.callIt(titleKey), tint: Role.onNavy3)
                 .tracking(Words.spaced(1.2))
                 .padding(.horizontal, 14)
                 .frame(height: 20, alignment: .leading)
@@ -554,7 +554,7 @@ struct ShellSidebar: View {
     private func noticeLine(_ text: String, _ symbol: String, _ tint: Color,
                             help: String) -> some View {
         Label(text, systemImage: symbol)
-            .font(TypeScale.body(9.5))
+            .font(TypeScale.caption())
             .foregroundStyle(tint)
             // Two lines, not one: "Syncing automatically" did not fit the
             // sidebar and read "Syncing auto…", and a status cut off mid-word
@@ -570,10 +570,10 @@ struct ShellSidebar: View {
         VStack(alignment: .leading, spacing: 2) {
             notices
             Text(shop.words.callIt("mac.book"))
-                .font(TypeScale.body(9))
+                .font(TypeScale.caption())
                 .foregroundStyle(Role.onNavy3)
             Text(shop.bookFileName)
-                .font(TypeScale.figure(10))
+                .font(TypeScale.figure(.label))
                 .foregroundStyle(Role.onNavy2)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -617,7 +617,7 @@ private struct NavRow: View {
     var body: some View {
         HStack(spacing: Space.sm) {
             Text(shop.words.callIt(item.titleKey))
-                .font(TypeScale.row(11.5, weight: selected ? .semibold : .medium))
+                .font(TypeScale.body(weight: selected ? .semibold : .medium))
                 .foregroundStyle(Role.onNavy)
                 .lineLimit(1)
             Spacer(minLength: Space.xs)
@@ -628,17 +628,17 @@ private struct NavRow: View {
             } else if item.alarm > 0 {
                 HStack(spacing: 2) {
                     Text(ShopState.stockOut.glyph)
-                    Figure(value: Double(item.alarm), size: 9.5, weight: .bold,
+                    Figure(value: Double(item.alarm), role: .label, weight: .bold,
                            tint: Role.lateOnNavy)
                 }
-                .font(TypeScale.label(9.5))
+                .font(TypeScale.label())
                 // NOT `Role.late`: this mark is mounted on navy, where the
                 // content-surface value measures 3.33:1.
                 .foregroundStyle(Role.lateOnNavy)
             } else if let dot = item.dot {
                 Circle().fill(dot).frame(width: 5, height: 5)
             } else if let count = item.count {
-                Figure(value: Double(count), size: 10, tint: Role.onNavy3)
+                Figure(value: Double(count), role: .label, tint: Role.onNavy3)
             }
         }
         .padding(.horizontal, 14)

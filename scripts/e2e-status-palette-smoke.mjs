@@ -4,7 +4,8 @@
  * Printing is AMBER (thread dot on an amber wash, warn-ink text); done, paid
  * and delivered are GREEN; unpaid and partial are a STEEL chip with amber ink
  * (money still owed is waiting, not late); pending, queued, quote and on-hold
- * are STEEL; RED is for overdue only. Before this, PAID was grey, UNPAID red
+ * are STEEL; RED is for overdue only. The queue board's card (C4, Figma 302:151, Dec 14) carries
+ * one money chip instead: "Owes" in amber ink on an amber wash, and a late date as red text. Before this, PAID was grey, UNPAID red
  * in seven themes, Printing green on the dashboard and blue on the queue, and
  * invisible in Blueprint dark.
  *
@@ -155,11 +156,25 @@ try {
         return { color: cs.color, bg: cs.backgroundColor };
       };
       const card = (s, sel) => read(document.querySelector(`#list-${s} ${sel}`));
+      // Text with no fill of its own reads against the first opaque ancestor (the card).
+      const onCard = (s, sel) => {
+        const el = document.querySelector(`#list-${s} ${sel}`);
+        if (!el) return null;
+        let bg = 'rgba(0, 0, 0, 0)';
+        for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
+          const c = getComputedStyle(p).backgroundColor;
+          const a = c.match(/rgba?\(([^)]+)\)/);
+          if (a && (a[1].split(/[ ,/]+/).filter(Boolean)[3] ?? '1') !== '0') { bg = c; break; }
+        }
+        return { color: getComputedStyle(el).color, bg };
+      };
       return {
         dots: { pending: dot('pending'), on_hold: dot('on_hold'), printing: dot('printing'), completed: dot('completed'), delivered: dot('delivered') },
-        partial: card('printing', '.badge.pay-partial'),
-        unpaid: card('pending', '.badge.pay-unpaid'),
-        overdue: card('pending', '.due-badge.overdue'),
+        // The board card (C4, Figma 302:151): ONE money chip, "Owes {amount}" on an amber wash for
+        // unpaid and part paid alike, and the due date in red text when the job is late.
+        partial: card('printing', '.kc-chip.is-owes'),
+        unpaid: card('pending', '.kc-chip.is-owes'),
+        overdue: onCard('pending', '.kc-due.is-late'),
       };
     });
     const dotIs = (s, tone) => {
@@ -171,9 +186,16 @@ try {
     dotIs('on_hold', 'steel');
     dotIs('completed', 'green');
     dotIs('delivered', 'green');
-    checkChip(`${tag} queue PARTIAL`, q.partial, 'steel', 'amber');
-    checkChip(`${tag} queue UNPAID`, q.unpaid, 'steel', 'amber');
-    checkChip(`${tag} queue OVERDUE`, q.overdue, 'red', 'red');
+    checkChip(`${tag} queue PARTIAL (Owes)`, q.partial, 'amber', 'amber');
+    checkChip(`${tag} queue UNPAID (Owes)`, q.unpaid, 'amber', 'amber');
+    // Late is red ink on the card itself, never a fill: check the ink and its contrast on the card.
+    ok(q.overdue, `${tag} queue OVERDUE: the late date is on screen`);
+    {
+      const fg = parse(q.overdue.color), bg = parse(q.overdue.bg);
+      ok(fg && TONES.red(fg), `${tag} queue OVERDUE: text is red (got ${fg ? hex(fg) : q.overdue.color})`);
+      const cr = contrast(fg, bg);
+      ok(cr >= 4.5, `${tag} queue OVERDUE: ${hex(fg)} on ${hex(bg)} is ${cr.toFixed(2)}:1 (needs 4.5)`);
+    }
 
     console.log(`  ✓ ${tag}: ${checks - before} checks`);
   }

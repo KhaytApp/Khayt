@@ -203,11 +203,19 @@ struct RecordPaymentSheet: View {
     private var paymentForm: some View {
         VStack(alignment: .leading, spacing: 12) {
             V2FieldCard {
-                V2Field(label: L10n.tr("pay.billed")) {
-                    Text(st.shown(st.due, currency))
-                        .font(.khayt(17, .semibold, relativeTo: .headline).monospacedDigit())
-                        .foregroundStyle(KhaytDesign.ink)
+                // C1 (Figma 454:3 · C): the job page's money block, with a box in it.
+                VStack(alignment: .leading, spacing: 4) {
+                    MoneyBlockRow(label: MoneyBlock.totalLabel(hasVat: st.vatLabel != nil), value: st.shown(st.due, currency))
+                    if let vatLabel = st.vatLabel {
+                        MoneyBlockRow(label: vatLabel, value: st.shown(st.vat, currency), indent: true)
+                    }
+                    if thisPayment {
+                        MoneyBlockRow(label: L10n.tr("job.money.paid_so_far"), value: st.shown(st.paidSoFar, currency),
+                                      tone: st.paidSoFar > 0 ? KhaytDesign.done : KhaytDesign.ink)
+                    }
                 }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
                 V2Field(label: L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far")) {
                     TextField(L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far"), text: $amount,
                               prompt: Text(verbatim: st.typed(0)))
@@ -216,11 +224,12 @@ struct RecordPaymentSheet: View {
                         .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                         .accessibilityIdentifier("pay.amount")
                 }
-                V2Field(label: L10n.tr("pay.method"), last: true) {
+                V2Field(label: L10n.tr("pay.method"), last: !(thisPayment && unanswered == nil && !alreadySaved)) {
                     V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
                         .padding(.vertical, 4)
                         .disabled(unanswered != nil)
                 }
+                if thisPayment, unanswered == nil, !alreadySaved { afterThis }
             }
             if alreadySaved {
                 V2Note(text: L10n.tr("pay.already_saved"), tone: KhaytDesign.done, symbol: "checkmark.circle.fill")
@@ -235,7 +244,10 @@ struct RecordPaymentSheet: View {
                 default: EmptyView()
                 }
             } else if thisPayment {
-                afterThis
+                if aboveBill, !receivedNow {
+                    // The rule's own sentence, with what is owed now.
+                    V2Note(text: L10n.format("pay.over_owed_now", st.shown(st.owed, currency)), tone: KhaytDesign.attention)
+                }
             } else {
                 V2Note(text: L10n.tr("pay.total_hint"))
             }
@@ -291,33 +303,30 @@ struct RecordPaymentSheet: View {
         }
     }
 
-    /// Paid so far, then Owed after this (or Above the bill by), live.
+    /// Owed after this, live, as the block's large figure (C1 · C); below
+    /// zero, "Above the bill by" in amber.
     @ViewBuilder private var afterThis: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.format("pay.paid_so_far", st.shown(st.paidSoFar, currency)))
-                .font(.khayt(14, relativeTo: .subheadline).monospacedDigit())
-                .foregroundStyle(KhaytDesign.note)
-            let after = st.owedAfter(typed ?? 0)
+        let after = st.owedAfter(typed ?? 0)
+        Group {
             if after < 0 {
-                Text(L10n.format("pay.above_bill_by", st.shown(-after, currency)))
-                    .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
-                    .foregroundStyle(KhaytDesign.attention)
+                MoneyBlockHero(label: L10n.tr("job.money.owed_after"),
+                               note: L10n.format("pay.above_bill_by", st.shown(-after, currency)),
+                               value: st.shown(0, currency), tone: KhaytDesign.attention)
             } else {
-                Text(L10n.format("pay.owed_after", st.shown(after, currency)))
-                    .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
-                    .foregroundStyle(KhaytDesign.ink)
+                MoneyBlockHero(label: L10n.tr("job.money.owed_after"), value: st.shown(after, currency),
+                               tone: after <= 0.005 ? KhaytDesign.done : KhaytDesign.ink)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        if aboveBill, !receivedNow {
-            // The rule's own sentence, with what is owed now.
-            V2Note(text: L10n.format("pay.over_owed_now", st.shown(st.owed, currency)), tone: KhaytDesign.attention)
-        }
+        .padding(.horizontal, 16).padding(.bottom, 14)
+        .accessibilityIdentifier("pay.owed_after")
     }
 
     private func save() async {
-        guard let figure = typed else { return }
+        // A second tap before the button redraws as busy starts a second
+        // Task: it must not send. The route's key makes two OVERLAPPING sends
+        // one payment, but one that starts after the first has been answered
+        // is a new payment by design (`managerRoute`).
+        guard let figure = typed, !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
@@ -356,7 +365,7 @@ struct RecordPaymentSheet: View {
     /// saved the same way, then Record refund with exactly the difference.
     /// The figures moved since the question: said; Save asks again.
     private func answer(_ choice: KhaytEngine.PriceCutAnswer.Choice, shown: Double? = nil) async {
-        guard let figure = typed, let q = question else { return }
+        guard let figure = typed, let q = question, !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
@@ -479,6 +488,7 @@ struct RecordPaymentSheet: View {
     }
 
     private func recordRefund(_ amount: Double) async {
+        guard !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }

@@ -355,8 +355,8 @@ struct DigitsLeftoversTests {
         #expect(!menu.contains("\\(line.progress)"), "a bare Int in the panel skips the digits setting")
         // The hero card and the rows say it through `mac.mbp_pct`.
         #expect(menu.contains("shop.words.numeral(line.progress)"))
-        // The live print's figure on Today's machine cards, counted bare.
-        let dash = try QuoteSheetStatusTests.source("TodayPieces.swift")
+        // The live print's figure on Today's Machines card (C3), counted bare.
+        let dash = try QuoteSheetStatusTests.source("TodayCards.swift")
         #expect(!dash.contains("Text(\"\\(status.progress)\")"))
         #expect(dash.contains("Text(verbatim: words.numeral(status.progress)"))
     }

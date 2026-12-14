@@ -111,11 +111,11 @@ private struct WebStoreJobRow: View {
             // A reference and a job number are identifiers, not words: kept
             // left-to-right inside an Arabic line so `#1042` does not read
             // back to front.
-            Text(Figure.isolated(job.reference)).font(TypeScale.figure(11))
+            Text(Figure.isolated(job.reference)).font(TypeScale.figure(.caption))
                 .foregroundStyle(.secondary)
             Image(systemName: "arrow.forward").font(.caption2).foregroundStyle(Khayt.faint)
                 .flipsForRightToLeftLayoutDirection(true)
-            Text(Figure.isolated(job.jobId)).font(TypeScale.figure(11))
+            Text(Figure.isolated(job.jobId)).font(TypeScale.figure(.caption))
             if !job.customer.isEmpty {
                 Text(job.customer).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -183,7 +183,7 @@ private struct OnlineOrderCard: View {
                     // digit is a weak one: in an Arabic paragraph the pair
                     // reorders and the quantity reads back to front. The same
                     // bidi rule that drew `+966 50…` as `…05 669+`.
-                    Text(Figure.isolated("\(line.qty)×")).font(TypeScale.figure(11))
+                    Text(Figure.isolated("\(line.qty)×")).font(TypeScale.figure(.caption))
                         .foregroundStyle(Khayt.faint)
                         .frame(width: 28, alignment: .trailing)
                     Text(line.name).font(.callout).lineLimit(1)

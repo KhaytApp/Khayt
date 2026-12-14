@@ -1344,7 +1344,7 @@ struct PartsSection: View {
                         // what "Open in slicer" resolves to.
                         if part.filename == parts.primary {
                             Image(systemName: "star.fill")
-                                .font(.system(size: 8)).foregroundStyle(Khayt.brand)
+                                .font(TypeScale.glyph(8)).foregroundStyle(Khayt.brand)
                                 // A star with no explanation is decoration.
                                 .help(shop.words.callIt("plib.part_primary"))
                         }

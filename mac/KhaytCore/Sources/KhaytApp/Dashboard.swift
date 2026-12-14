@@ -30,8 +30,6 @@ struct Dashboard: View {
         // First, and above the figures: a late job under a revenue tile is a
         // late job nobody sees.
         if !items.isEmpty { NeedsAttention(items: items, shop: shop) }
-        // Every machine on the floor, with what the printing ones are making.
-        MachineCards(shop: shop)
         // What the queue is about to make late: under "this is already wrong".
         RunningOut(shop: shop)
         // And what went wrong while nobody was looking.
@@ -48,82 +46,39 @@ struct Dashboard: View {
         }
     }
 
+    /// Money (weighted 1) and Machines (weighted 1.7), side by side when
+    /// there is room. Without the money (a level that may not see it, or a
+    /// shop that turned it off) Machines has the row.
+    @ViewBuilder private func topCards(showsMoney: Bool, width: CGFloat) -> some View {
+        let machines = !shop.siteMachinesInUse.isEmpty
+        let across = width >= Self.cardsAcrossFrom
+        // Beside the money card, the machines card is what is left of the width.
+        let machinesWidth = across && showsMoney ? width - Self.moneyCardWidth - 14 : width
+        if across {
+            HStack(alignment: .top, spacing: 14) {
+                if showsMoney {
+                    TodayMoneyCard(shop: shop)
+                        .frame(maxWidth: machines ? Self.moneyCardWidth : .infinity)
+                }
+                if machines { TodayMachinesCard(shop: shop, showsEnds: machinesWidth >= Self.machinesEndsFrom) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(spacing: 14) {
+                if showsMoney { TodayMoneyCard(shop: shop) }
+                if machines { TodayMachinesCard(shop: shop, showsEnds: machinesWidth >= Self.machinesEndsFrom) }
+            }
+        }
+    }
+
     /// The width from which the right column (372 pt) sits beside the work.
     private static let twoColumnFrom: CGFloat = 1120
-    /// Below this the four figures wrap to two rows of two.
-    private static let fourAcrossFrom: CGFloat = 900
-
-    /// The longest time left on any machine that is printing, if one reports.
-    private var latestFinish: Double? {
-        shop.siteMachinesInUse.compactMap { machine -> Double? in
-            guard let status = shop.printers.readings[machine.id]?.status,
-                  PrinterWatch.isPrinting(status.state),
-                  let left = status.timeRemaining, left > 0 else { return nil }
-            return left
-        }.max()
-    }
-
-    private func statCards(_ facts: DashboardFacts, showsMoney: Bool,
-                           items: [DashboardFacts.Item]) -> [TodayStatCard] {
-        let words = shop.words
-        var cards: [TodayStatCard] = []
-        if showsMoney {
-            // Jobs past their PAYMENT date (`PastPaymentDate`), not the reminder queue: it counted
-            // `invoicesToChase` and said "10 overdue" beside the toolbar's "6 late" (Dec 14 capture).
-            let overdue = shop.pastPaymentDateIds.count
-            cards.append(TodayStatCard(
-                label: words.callIt("mac.owed_to_you"),
-                value: shop.owedTotal.map { Money.text($0, shop.currency) } ?? "—",
-                detail: overdue > 0
-                    ? words.callIt("mac.today_past_payment", ["n": .number(Double(overdue))]) : nil,
-                detailColor: Khayt.late))
-            let range = Self.ranges.first { $0.0 == shop.kpiRange }?.1 ?? "an.range.month"
-            var change: String?
-            var changeColor = Color.secondary
-            // Only beside a figure: "—" over "▲ 203% vs last month" was a
-            // change on a number the card does not show (beta.19 review).
-            if shop.monthNet != nil, let outlook = shop.outlook, outlook.method == "trend",
-               let pct = outlook.trendPct {
-                change = (pct >= 0 ? "▲ " : "▼ ")
-                    + words.callIt("mac.today_trend", ["pct": .string(Money.figure(abs(pct)))])
-                changeColor = pct >= 0 ? Khayt.done : Khayt.late
-            }
-            _ = range
-            // The month's NET, the figure the money strip has always shown
-            // (`Shop.monthNet`, TriageModel) — not a second calculation.
-            cards.append(TodayStatCard(
-                label: shop.monthNetLabel,
-                value: shop.monthNet.map { Money.text($0, shop.currency) } ?? "—",
-                detail: change ?? shop.monthNetNote, detailColor: change == nil ? .secondary : changeColor))
-        }
-        cards.append(TodayStatCard(
-            label: words.callIt("mac.on_machines"),
-            value: words.callIt("mac.n_of_m", ["n": .number(Double(facts.printingCount)),
-                                               "m": .number(Double(facts.fleet.total))]),
-            detail: latestFinish.map { words.callIt("mac.eta") + " " + PrinterWatch.spell($0, words) }
-                ?? fleetNote(facts)))
-        let low = items.filter { $0.kind == "stock" }.count
-        cards.append(TodayStatCard(
-            label: words.callIt("mac.filament_shelf"),
-            value: words.numeral(shop.siteSpools.count),
-            detail: low > 0 ? words.callIt("mac.today_low", ["n": .number(Double(low))]) : nil,
-            detailColor: Khayt.attention))
-        return cards
-    }
-
-    /// Why machines are not printing: the shop's own Under service, said as
-    /// that, apart from the ones that have stopped answering. The fleet count
-    /// hands an under-service machine to the shared rule as down
-    /// (`Shop.machineFleet`), so "1 not answering" was said of a printer the
-    /// shop had switched off on purpose.
-    private func fleetNote(_ facts: DashboardFacts) -> String? {
-        let words = shop.words
-        let service = shop.machines.filter { $0.isUnderService && shop.inSite(machine: $0.id) }.count
-        let silent = max(0, facts.fleet.offline - service)
-        if silent > 0 { return words.callIt("mac.fleet_offline", ["n": .number(Double(silent))]) }
-        if service > 0 { return words.callIt("mac.fleet_service", ["n": .number(Double(service))]) }
-        return nil
-    }
+    /// Below this the Money and Machines cards stack.
+    private static let cardsAcrossFrom: CGFloat = 900
+    /// The money card's width beside the machines card.
+    private static let moneyCardWidth: CGFloat = 380
+    /// The machines card's width from which a row also says when the print ends.
+    private static let machinesEndsFrom: CGFloat = 640
 
     var body: some View {
         GeometryReader { geo in
@@ -138,22 +93,7 @@ struct Dashboard: View {
                 VStack(alignment: .leading, spacing: 22) {
                     if let facts = shop.facts {
                         TodayHeader(shop: shop, facts: facts, attention: items.count, dueToday: due.today)
-                        let cards = statCards(facts, showsMoney: showsMoney, items: items)
-                        if geo.size.width >= Self.fourAcrossFrom || cards.count < 3 {
-                            HStack(alignment: .top, spacing: 14) {
-                                ForEach(Array(cards.enumerated()), id: \.offset) { $1 }
-                            }
-                        } else {
-                            let half = (cards.count + 1) / 2
-                            VStack(spacing: 14) {
-                                HStack(alignment: .top, spacing: 14) {
-                                    ForEach(Array(cards.prefix(half).enumerated()), id: \.offset) { $1 }
-                                }
-                                HStack(alignment: .top, spacing: 14) {
-                                    ForEach(Array(cards.dropFirst(half).enumerated()), id: \.offset) { $1 }
-                                }
-                            }
-                        }
+                        topCards(showsMoney: showsMoney, width: geo.size.width)
                     }
                     if wide {
                         HStack(alignment: .top, spacing: 24) {
@@ -300,7 +240,7 @@ private struct TodayHeader: View {
                                  + " · " + words.say(context.date, Date.FormatStyle(date: .omitted, time: .shortened)))
                 }
                 Text(title)
-                    .font(.system(size: 30, weight: .bold)).lineLimit(2)
+                    .font(TypeScale.hero()).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 16)
@@ -309,7 +249,7 @@ private struct TodayHeader: View {
                 "printing": .number(Double(facts.printingCount)),
                 "due": .number(Double(dueToday)),
             ]))
-            .font(.system(size: 13)).foregroundStyle(.secondary)
+            .font(TypeScale.body()).foregroundStyle(.secondary)
             .multilineTextAlignment(.trailing)
         }
     }
@@ -682,7 +622,7 @@ private struct NeedsAttention: View {
     private var hidden: Int { max(0, items.count - Self.atMost) }
 
     var body: some View {
-        TodaySection(shop.words.callIt("mac.needs_attention") + " · " + shop.words.numeral(items.count)) {
+        TodaySection(shop.words.callIt("mac.needs_you") + " · " + shop.words.numeral(items.count)) {
             VStack(spacing: 0) {
                 ForEach(shown) { item in
                     Row(item: item, shop: shop)
@@ -732,7 +672,7 @@ private struct NeedsAttention: View {
                 TodayTile(symbol: NeedsAttentionAction.symbol(item.kind), tint: tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        .font(TypeScale.title()).lineLimit(1)
                     HStack(spacing: 6) {
                         Text(subtitle).monospacedDigit().foregroundStyle(.secondary)
                         if let late = item.daysLate, late > 0 {
@@ -744,7 +684,7 @@ private struct NeedsAttention: View {
                                 .monospacedDigit().foregroundStyle(ink)
                         }
                     }
-                    .font(.system(size: 12.5)).lineLimit(1)
+                    .font(TypeScale.body()).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 // And the thing that fixes it: every row knows which screen.
@@ -904,7 +844,7 @@ private struct MoneyTiles: View {
                 // exact trap the comment further down was written about.
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("mac.revenue"))
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(TypeScale.label(weight: .semibold))
                         .textCase(.uppercase).tracking(Words.spaced(0.6))
                         .foregroundStyle(.secondary)
                     BigFigure(value: Money.figure(k.revenue), unit: Money.mark(shop.currency))

@@ -45,7 +45,7 @@ struct QuickPaletteFrame<Results: View>: View {
                     .foregroundStyle(Role.text3)
                 TextField(prompt, text: $query)
                     .textFieldStyle(.plain)
-                    .font(TypeScale.title(15, weight: .regular))
+                    .font(TypeScale.title(weight: .regular))
                     .foregroundStyle(Role.text)
                     .focused($fieldFocused)
                     .onSubmit { submit([]) }
@@ -72,7 +72,7 @@ struct QuickPaletteFrame<Results: View>: View {
 
             Divider().overlay(Role.line)
             Text(hint)
-                .font(TypeScale.label(10, weight: .regular))
+                .font(TypeScale.label(weight: .regular))
                 .foregroundStyle(Role.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.lg)
@@ -105,12 +105,12 @@ struct QuickPaletteRow: View {
                 .foregroundStyle(selected ? Role.accInk : Role.text2)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(TypeScale.row(12.5))
+                    .font(TypeScale.body(weight: .medium))
                     .foregroundStyle(Role.text)
                     .lineLimit(1)
                 if !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(TypeScale.body(10.5))
+                        .font(TypeScale.caption())
                         .foregroundStyle(Role.text3)
                         .lineLimit(1)
                 }

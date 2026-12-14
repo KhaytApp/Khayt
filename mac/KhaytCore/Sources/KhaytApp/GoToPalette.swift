@@ -70,7 +70,7 @@ struct GoToPalette: View {
         if answer.sections.isEmpty {
             Text(answer.loading ? shop.words.callIt("mac.goto_loading")
                  : answer.query.trimmingCharacters(in: .whitespaces).isEmpty ? "" : shop.words.callIt("mac.goto_none"))
-                .font(TypeScale.body(12))
+                .font(TypeScale.body())
                 .foregroundStyle(Role.text3)
                 .frame(maxWidth: .infinity, minHeight: 44)
         } else {
@@ -79,7 +79,7 @@ struct GoToPalette: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(answer.sections) { section in
                             Text(section.title)
-                                .font(TypeScale.label(9.5))
+                                .font(TypeScale.label())
                                 .foregroundStyle(Role.text3)
                                 .padding(.horizontal, Space.lg)
                                 .padding(.top, Space.md)
@@ -93,7 +93,7 @@ struct GoToPalette: View {
                         }
                         if answer.loading {
                             Text(shop.words.callIt("mac.goto_loading"))
-                                .font(TypeScale.body(11))
+                                .font(TypeScale.caption())
                                 .foregroundStyle(Role.text3)
                                 .padding(.horizontal, Space.lg)
                                 .padding(.vertical, Space.sm)

@@ -17,6 +17,9 @@ import SwiftUI
 /// life.
 struct OrdersView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Customers hidden from this phone (`JobCard` shows none): the search
+    /// must not find a job by them either.
+    @Environment(\.hidesClients) private var hidesClients
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var printers: LivePrinters
     @EnvironmentObject private var ordersNav: OrdersNavigationState
@@ -49,6 +52,8 @@ struct OrdersView: View {
 
     @State private var segment: Segment = .active
     @State private var chip: Chip = .all
+    /// The system search field's words (C4, Figma 455:249).
+    @State private var query = ""
     @State private var queue: [QueueOrder] = []
     @State private var history: [OrderLogEntry] = []
     @State private var quotes: [OrderLogEntry] = []
@@ -114,17 +119,41 @@ struct OrdersView: View {
         // ones included, and those are on the Active side already.
         let pool = segment == .active ? queue
             : history.filter { Self.finished.contains($0.status) }.map(QueueOrder.init(entry:))
+        let picked: [QueueOrder]
         switch chip {
-        case .all: return pool
-        case .stage(let st): return pool.filter { $0.status == st.rawValue }
-        case .overdue: return pool.filter(\.isOverdue)
-        case .rush: return pool.filter(\.isRush)
-        case .column: return []
+        case .all: picked = pool
+        case .stage(let st): picked = pool.filter { $0.status == st.rawValue }
+        case .overdue: picked = pool.filter(\.isOverdue)
+        case .rush: picked = pool.filter(\.isRush)
+        case .column: picked = []
         }
+        return picked.filter { Self.found($0, query, hidesClients: hidesClients) }
     }
 
     /// Simple's cards under the chosen chip.
-    private var boardRows: [SimpleBoard.Row] { board.filter { matches($0, chip) } }
+    private var boardRows: [SimpleBoard.Row] {
+        board.filter { matches($0, chip) && Self.found($0.order, query, hidesClients: hidesClients) }
+    }
+
+    /// The open quotes the search leaves.
+    private var shownQuotes: [OrderLogEntry] {
+        quotes.filter { Self.found(QueueOrder(entry: $0), query, hidesClients: hidesClients) }
+    }
+
+    /// Whether a job answers the search: its reference, its title or, when
+    /// the phone may show customers, who it is for. Every word must be found,
+    /// ignoring case, accents and Arabic marks, so "acme drone" finds the
+    /// Acme Robotics job called Drone arm set.
+    nonisolated static func found(_ order: QueueOrder, _ query: String, hidesClients: Bool) -> Bool {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        var fields = [order.reference, order.displayTitle]
+        if !hidesClients { fields.append(order.displayClient) }
+        let haystack = fields.joined(separator: " ")
+        return words.allSatisfy {
+            haystack.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil
+        }
+    }
 
     private func matches(_ row: SimpleBoard.Row, _ c: Chip) -> Bool {
         switch c {
@@ -175,19 +204,25 @@ struct OrdersView: View {
             .id(order.id)
     }
 
+    /// A system List (C4, Figma 455:249), so the rows take the system's
+    /// swipe actions and context menus and the title collapses into a glass
+    /// bar; each row is still the C2 card on the ground.
     private var listPage: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                segmentPicker
-                if !chips.isEmpty { chipRow }
-                if segment == .quotes { quoteList } else { list }
-                if segment == .history, let window = api.historyWindow {
-                    windowLine(window)
-                }
+        List {
+            segmentPicker.cardRow(top: 14, bottom: 14)
+            if !chips.isEmpty { chipRow.cardRow(edges: 0, bottom: 14) }
+            if segment == .quotes { quoteList } else { list }
+            if segment == .history, let window = api.historyWindow, query.isEmpty {
+                windowLine(window).cardRow(edges: 0, bottom: 18)
             }
-            .padding(.bottom, 18)
         }
+        .listStyle(.plain)
         .scrollIndicators(.hidden)
+        // The system field, under the large title until the list is pulled
+        // down, as Mail and Settings have it. `.always` collapsed the English
+        // title to the inline one from the first frame (iOS 27 simulator).
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: L10n.tr(hidesClients ? "portfolio.search.jobs" : "portfolio.search"))
         .khaytScreen(title: L10n.tr("tab.orders"))
         .background(KhaytDesign.ground.ignoresSafeArea())
         .toolbar {
@@ -227,6 +262,8 @@ struct OrdersView: View {
         .onAppear {
             applyExternalFilters()
             #if DEBUG
+            // `-KhaytSearch words`: the list as that search leaves it, for screenshots.
+            if let q = UserDefaults.standard.string(forKey: "KhaytSearch"), query.isEmpty { query = q }
             // `-KhaytPortfolio grid|open|history`: History, and the portfolio, for screenshots.
             if let v = UserDefaults.standard.string(forKey: "KhaytPortfolio"), !Self.portfolioShown {
                 segment = .history
@@ -296,34 +333,24 @@ struct OrdersView: View {
 
     // MARK: - Parts
 
+    /// The system segmented control (C4, Figma 455:249). At the
+    /// accessibility text sizes three segments cut their words ("Quote/s",
+    /// "Histor/y"; a11y audit, Dec 1 2026), so there it is a menu.
+    @ViewBuilder
     private var segmentPicker: some View {
-        // Stacked at the accessibility text sizes: three across split
-        // "Quote/s" and "Histor/y" (a11y audit, Dec 1 2026).
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
-        return layout {
+        // A tap clears the chip; Home's links set both, so not `onChange`.
+        let picked = Binding(get: { segment }, set: { segment = $0; chip = .all })
+        let picker = Picker(L10n.tr("tab.orders"), selection: picked) {
             // Quotes are prices: not a floor phone's (frame 255:28).
             ForEach(Segment.allCases.filter { !settings.isFloorPhone || $0 != .quotes }) { s in
-                let on = s == segment
-                Button {
-                    segment = s
-                    chip = .all
-                } label: {
-                    Text(s.title)
-                        .font(.khayt(13.5, .semibold, relativeTo: .subheadline))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
-                        .background(on ? KhaytDesign.surface : .clear, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                Text(s.title).tag(s)
             }
         }
-        .padding(3)
-        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        if typeSize.isAccessibilitySize {
+            picker.pickerStyle(.menu).labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            picker.pickerStyle(.segmented)
+        }
     }
 
     private var chipRow: some View {
@@ -357,14 +384,17 @@ struct OrdersView: View {
             .padding(.horizontal, 16)
         }
         .clipShape(Rectangle())
-        .padding(.bottom, 14)
     }
 
     /// How many rows a chip would show, from the same pool `rows` filters.
     private func count(_ c: Chip) -> Int {
-        if simpleBoard && segment == .active { return board.filter { matches($0, c) }.count }
-        let pool = segment == .active ? queue
-            : history.filter { Self.finished.contains($0.status) }.map(QueueOrder.init(entry:))
+        let hides = hidesClients
+        if simpleBoard && segment == .active {
+            return board.filter { matches($0, c) && Self.found($0.order, query, hidesClients: hides) }.count
+        }
+        let pool = (segment == .active ? queue
+            : history.filter { Self.finished.contains($0.status) }.map(QueueOrder.init(entry:)))
+            .filter { Self.found($0, query, hidesClients: hides) }
         switch c {
         case .all: return pool.count
         case .stage(let st): return pool.filter { $0.status == st.rawValue }.count
@@ -397,9 +427,12 @@ struct OrdersView: View {
     @ViewBuilder
     private var list: some View {
         if !loaded && errorMessage == nil {
-            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 44)
+            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 44).cardRow()
         } else if listIsEmpty, let errorMessage {
-            LoadFailedView(message: errorMessage) { await load() }
+            LoadFailedView(message: errorMessage) { await load() }.cardRow()
+        } else if listIsEmpty, !query.isEmpty {
+            // The system's "No results for …", in the phone's language.
+            ContentUnavailableView.search(text: query).cardRow()
         } else if listIsEmpty {
             VStack(spacing: 5) {
                 Text(emptyTitle)
@@ -411,51 +444,68 @@ struct OrdersView: View {
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 44).padding(.horizontal, 16)
+            .padding(.vertical, 44)
+            .cardRow()
         } else if simpleBoard && segment == .active {
-            SwipeHint().padding(.bottom, 8)
-            LazyVStack(spacing: 8) {
-                ForEach(boardRows) { row in
-                    let order = row.order
-                    JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), layout: .full,
-                            filing: row.filing, isUpdating: updatingId == order.id || moves.pending?.orderId == order.id) {
-                        Task { await advance(order) }
-                    } onOpen: {
-                        openOrder = order
-                    }
-                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
-                        .strokeBorder(KhaytDesign.brand, lineWidth: 2)
-                        .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
-                }
+            SwipeHint().cardRow(edges: 0, bottom: 8)
+            ForEach(boardRows) { row in
+                jobRow(row.order, filing: row.filing)
             }
-            .padding(.horizontal, 16)
         } else {
-            if segment == .active { SwipeHint().padding(.bottom, 8) }
-            LazyVStack(spacing: 8) {
-                ForEach(rows) { order in
-                    JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), layout: .full,
-                            isUpdating: updatingId == order.id || moves.pending?.orderId == order.id) {
-                        Task { await advance(order) }
-                    } onOpen: {
-                        openOrder = order
-                    }
-                    // In the split view the open order is beside the list; say which.
-                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
-                        .strokeBorder(KhaytDesign.brand, lineWidth: 2)
-                        .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
+            if segment == .active { SwipeHint().cardRow(edges: 0, bottom: 8) }
+            ForEach(rows) { order in
+                jobRow(order, filing: nil)
+            }
+        }
+    }
+
+    /// One job in the list: its card, the system swipe that moves it on, and
+    /// the same move in its long-press menu (C4, Figma 455:249).
+    private func jobRow(_ order: QueueOrder, filing: SimpleBoard.Filing?) -> some View {
+        let next = OrderStatus(rawValue: order.status)?.nextInQueue
+        let busy = updatingId == order.id || moves.pending?.orderId == order.id
+        return JobCard(order: order, facts: facts[order.id], live: printers.reading(for: order.machineId), layout: .full,
+                       filing: filing, isUpdating: busy, swipes: false) {
+            Task { await advance(order) }
+        } onOpen: {
+            openOrder = order
+        }
+        // In the split view the open order is beside the list; say which.
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
+            .strokeBorder(KhaytDesign.brand, lineWidth: 2)
+            .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
+        // FORWARD, as the card's own drag was: trailing in English, leading
+        // in Arabic, so the swipe hint stays true.
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if let next, !busy {
+                Button { Task { await advance(order) } } label: {
+                    Label(L10n.format("order.detail.move_to", next.localizedLabel), systemImage: "arrow.forward")
+                }
+                .tint(KhaytDesign.brand)
+            }
+        }
+        .contextMenu {
+            if let next, !busy {
+                Button { Task { await advance(order) } } label: {
+                    Label(L10n.format("order.detail.move_to", next.localizedLabel), systemImage: "arrow.forward")
                 }
             }
-            .padding(.horizontal, 16)
+            Button { openOrder = order } label: {
+                Label(order.displayTitle, systemImage: "doc.text")
+            }
         }
+        .cardRow(top: 4, bottom: 4)
     }
 
     /// The Quotes segment: the book's open quotes, newest first.
     @ViewBuilder
     private var quoteList: some View {
         if !loaded && errorMessage == nil {
-            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 44)
+            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 44).cardRow()
         } else if quotes.isEmpty, let errorMessage {
-            LoadFailedView(message: errorMessage) { await load() }
+            LoadFailedView(message: errorMessage) { await load() }.cardRow()
+        } else if shownQuotes.isEmpty, !query.isEmpty {
+            ContentUnavailableView.search(text: query).cardRow()
         } else if quotes.isEmpty {
             VStack(spacing: 5) {
                 Text(L10n.tr(quotesHeld ? "orders.no_quotes" : "orders.quotes_on_mac"))
@@ -467,19 +517,18 @@ struct OrdersView: View {
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 44).padding(.horizontal, 16)
+            .padding(.vertical, 44)
+            .cardRow()
         } else {
-            LazyVStack(spacing: 8) {
-                ForEach(quotes) { quote in
-                    QuoteCard(quote: quote, currency: currency) {
-                        openOrder = QueueOrder(entry: quote)
-                    }
-                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
-                        .strokeBorder(KhaytDesign.brand, lineWidth: 2)
-                        .opacity(isSplit && openOrder?.id == quote.id ? 1 : 0))
+            ForEach(shownQuotes) { quote in
+                QuoteCard(quote: quote, currency: currency) {
+                    openOrder = QueueOrder(entry: quote)
                 }
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
+                    .strokeBorder(KhaytDesign.brand, lineWidth: 2)
+                    .opacity(isSplit && openOrder?.id == quote.id ? 1 : 0))
+                .cardRow(top: 4, bottom: 4)
             }
-            .padding(.horizontal, 16)
         }
     }
 
@@ -636,3 +685,15 @@ struct LateBadge: View {
             .background(KhaytDesign.late.opacity(0.14), in: Capsule())
     }
 }
+
+extension View {
+    /// A List row that draws like the page around it: no separator, no
+    /// background of its own, and the page's 16pt edges (C4).
+    func cardRow(edges: CGFloat = 16, top: CGFloat = 0, bottom: CGFloat = 0) -> some View {
+        self
+            .listRowInsets(EdgeInsets(top: top, leading: edges, bottom: bottom, trailing: edges))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+}
+

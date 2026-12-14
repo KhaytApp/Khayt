@@ -136,6 +136,9 @@ enum Invoice {
         /// reads the shop's own (`shop.taxName`, `shop.taxSummary`).
         var taxName: String? = nil
         var taxSummary: String? = nil
+        /// The combined rate of that same profile (15 for Saudi VAT), for the
+        /// money block's "VAT 15% 61.11" (C1). Nil when it could not be read.
+        var taxPercent: Double? = nil
     }
 
     /// The card's money: the split, name and rule the invoice was ISSUED with
@@ -150,12 +153,14 @@ enum Invoice {
     static func cardSplit(for job: Order, shop: Shop) async -> CardMoney? {
         guard let row = shop.orderRow(job.id),
               let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: shop.settingsDict) else {
-            return await shop.taxSplit(job.price).map { CardMoney(split: $0) }
+            guard let split = await shop.taxSplit(job.price) else { return nil }
+            return CardMoney(split: split, taxPercent: await shop.taxPercent())
         }
         guard let split = await shop.taxSplit(job.price, settings: issued) else { return nil }
         return CardMoney(split: split,
                          taxName: await shop.nameTax(.object(issued)),
-                         taxSummary: await shop.describeTax(.object(issued)))
+                         taxSummary: await shop.describeTax(.object(issued)),
+                         taxPercent: await shop.taxPercent(settings: issued))
     }
 
     /// The document itself.

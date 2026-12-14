@@ -535,7 +535,7 @@ struct MachineSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             // The Connection section's own heading style, directly above it.
             Text(shop.words.callIt("plug.title"))
-                .font(.system(size: 11, weight: .semibold))
+                .font(TypeScale.caption(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.5)).foregroundStyle(.secondary)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
@@ -1562,7 +1562,7 @@ private struct Connection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(shop.words.callIt("mach.connection"))
-                .font(.system(size: 11, weight: .semibold))
+                .font(TypeScale.caption(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.5)).foregroundStyle(.secondary)
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {

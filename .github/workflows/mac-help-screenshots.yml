@@ -16,6 +16,12 @@ name: Mac help screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      pass:
+        description: "help: the help articles' slots. review: the approved UI review frames' states (SnapshotReview.swift)."
+        type: choice
+        options: [help, review]
+        default: help
   pull_request:
     paths:
       - .github/workflows/mac-help-screenshots.yml
@@ -117,7 +123,8 @@ jobs:
       - name: Capture, English then Arabic
         env:
           KHAYT_SNAPSHOT_DIR: ${{ runner.temp }}/help-screenshots-mac
-          KHAYT_SNAPSHOT_HELP: "1"
+          KHAYT_SNAPSHOT_HELP: ${{ (inputs.pass || 'help') == 'help' && '1' || '' }}
+          KHAYT_SNAPSHOT_REVIEW: ${{ inputs.pass == 'review' && '1' || '' }}
           KHAYT_SNAPSHOT_DEADLINE: "240"
         run: |
           BIN="$(cd mac/KhaytCore && swift build -c debug --product Khayt --show-bin-path)/Khayt"

@@ -32,7 +32,7 @@ struct ProductPictureStrip: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(shop.words.callIt("mac.pictures"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(Khayt.faint)
                 Spacer()
@@ -239,7 +239,7 @@ struct PictureCard: View {
                     // by position alone — a strip that scrolls can be looked at
                     // with its first card off the left edge.
                     Text(shop.words.callIt("pe.primary"))
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(TypeScale.label(weight: .semibold))
                         .padding(.horizontal, 4).padding(.vertical, 1)
                         .background(RoundedRectangle(cornerRadius: 3).fill(Khayt.brand))
                         .foregroundStyle(Khayt.onBrand)
@@ -289,7 +289,7 @@ struct PictureCard: View {
     private func turnButton(_ symbol: String, _ key: String, _ by: Int) -> some View {
         Button { turn(by) } label: {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.glyph(10, weight: .semibold))
                 .environment(\.layoutDirection, .leftToRight)
                 .frame(width: 20, height: 18)
                 .background(RoundedRectangle(cornerRadius: 4).fill(.regularMaterial))

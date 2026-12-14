@@ -18,7 +18,7 @@ struct QualityCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("mac.qc_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -71,7 +71,7 @@ struct QualityCard: View {
                       // threshold, not a gradient: a shop acts on this at a
                       // point, and a continuous colour has none.
                       tint: (value ?? 1) < 0.75 ? Khayt.late : nil,
-                      size: big ? 26 : 18)
+                      role: big ? .hero : .title)
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
     }

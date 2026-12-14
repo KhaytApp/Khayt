@@ -61,6 +61,8 @@ extension Shop {
         // "Paid after void" (Figma 220:151 B, the desktop's log filter):
         // every job with money received after a void still owed back.
         if paidAfterVoidOnly { rows = rows.filter { $0.paidAfterVoid != nil } }
+        // "Past payment date" (Today's Chase, C3): the jobs the Money card counts.
+        if pastPaymentOnly { rows = rows.filter { pastPaymentDateIds.contains($0.id) } }
         return matching(rows)
     }
 
