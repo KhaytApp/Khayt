@@ -293,6 +293,9 @@ extension Shop {
         /// With `proforma`: the milestone of the job it asks for
         /// (`Milestones`), rather than the whole job.
         var milestone: String? = nil
+        /// For the refund sheet: the figure to start at (the price-cut card's Refund, exactly the
+        /// difference), never above what is owed back. Nil starts at everything owed back.
+        var refundAmount: Double? = nil
     }
 
     /// Save a customer — a new one, or changes to one the shop already has.

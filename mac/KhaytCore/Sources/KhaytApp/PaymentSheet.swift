@@ -39,8 +39,6 @@ struct PaymentSheet: View {
     /// "Clear payment" pressed and not yet answered. It wiped what the
     /// customer paid in one click, from a sheet opened to RECORD a payment.
     @State private var clearing: Order?
-    /// The difference the price-cut card offered to refund, while its confirm is open.
-    @State private var refunding: Double?
     /// "Yes, lower paid by …" pressed for the figure in the box (B4); a new figure is asked again.
     @State private var lowerConfirmed = false
     /// ONE key for this sheet (the desktop's `sheetKey`): saved twice, the excess is kept once (lib
@@ -364,9 +362,9 @@ struct PaymentSheet: View {
                         Button(shop.words.callIt("pay.price_below_keep", ["excess": .string(said)])) {
                             answerCut(excess, .keep)
                         }
-                        // Refund asks first (its "…"): it records money paid back, and moves none.
+                        // Refund (its "…"): kept as owed back, then "Record a refund you made" opens with it.
                         Button(shop.words.callIt("pay.price_below_refund", ["excess": .string(said)])) {
-                            refunding = excess
+                            answerCut(excess, .refund)
                         }
                     }
                     .disabled(saving)
@@ -478,13 +476,6 @@ struct PaymentSheet: View {
             shop.clearQuestion()
             Task { await shop.clearPayment(chosen.id) }
         }
-        .askFirst($refunding,
-                  title: { shop.words.callIt("mac.cut_refund_q", ["excess": .string(Self.exactly($0, currency))]) },
-                  message: { _ in shop.words.callIt("mac.cut_refund_msg") },
-                  confirm: shop.words.callIt("mac.cut_refund"),
-                  cancel: shop.words.callIt("common.cancel")) { excess in
-            answerCut(excess, .refund)
-        }
         .onAppear {
             guard !started else { return }
             started = true
@@ -567,10 +558,12 @@ struct PaymentSheet: View {
 
     /// `keep`: "Record {cap} and keep {rest} as owed back" (B3). Otherwise Save, which waits while the
     /// preflight says over, below the kept money, or a take-back not yet confirmed (Return included).
-    /// Answer the card with the difference it SHOWED: Keep it as owed back, or Refund it (recorded as paid
-    /// back today, by the sheet's method, never more than is still owed back). The payment is answered at
-    /// what is paid, the figure the difference was read from; if the difference moved since, the rule
-    /// refuses (`price_below_changed`), nothing is written, and the card reads it again.
+    /// Answer the card with the difference it SHOWED. Both keep it as owed back (lib's
+    /// resolvePaidAboveBill); Refund then opens "Record a refund you made" with exactly it, as the
+    /// desktop's openRecordRefund, where the shop says when and how it paid. Cancelling that sheet leaves
+    /// the money owed back, never lost. The payment is answered at what is paid, the figure the
+    /// difference was read from; if the difference moved since, the rule refuses (`price_below_changed`),
+    /// nothing is written, and the card reads it again.
     private func answerCut(_ excess: Double, _ choice: KhaytEngine.PriceCutAnswer.Choice) {
         guard let job, !saving else { return }
         let id = subject.id
@@ -579,13 +572,18 @@ struct PaymentSheet: View {
         let when = paidAt
         let how = method
         let open = opening
+        let project = job.project
         saving = true
         shop.moveProblem = nil
         Task {
             let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when, opening: open, key: key,
                                                  answer: .init(choice: choice, excess: excess))
             saving = false
-            if wrote { shop.clearQuestion(); return }
+            if wrote {
+                shop.clearQuestion()
+                if choice == .refund { await shop.askRefund(id, project: project, amount: excess) }
+                return
+            }
             // Refused (the figures moved, or the book is held): read the difference again.
             (due, shownCut) = await Self.readDue(shop, id, digits: digits)
         }

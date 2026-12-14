@@ -1,7 +1,9 @@
 import SwiftUI
 import KhaytCore
 
-/// "Record a refund you made" — money paid after a void, handed back.
+/// "Record a refund you made" — money owed back to the customer, handed back: paid after a void,
+/// or kept above a live job's bill (the price-cut card's Refund opens it with the difference,
+/// as the desktop's `openRecordRefund`). The write is lib's `recordRefund`, which reads which.
 ///
 /// The desktop's sheet (`renderer/job-page.js openRefundAfterVoid`, Figma
 /// 220:151): the amount (what is owed back, to start), the day it was
@@ -22,7 +24,18 @@ struct RefundAfterVoidSheet: View {
     @FocusState private var focused: Bool
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
-    private var owed: Double { job?.paidAfterVoid ?? 0 }
+    private var owed: Double { job.map(Self.owedBack) ?? 0 }
+    /// What the sheet starts at and offers: money paid after a void, else the kept money a live job
+    /// still holds (received above the bill, less what was refunded). The write refuses above what is
+    /// truly owed back (carries included), and says so.
+    static func owedBack(_ job: Order) -> Double {
+        job.paidAfterVoid ?? max(0, job.overpaidIn - job.overpaidRefunded)
+    }
+    /// The figure to start at: the one asked for, never above what is owed back.
+    static func startAt(asked: Double?, owed: Double) -> Double {
+        guard let asked, asked > 0 else { return owed }
+        return min(asked, owed)
+    }
     private var currency: String { job?.currency ?? shop.currency }
 
     var body: some View {
@@ -77,7 +90,7 @@ struct RefundAfterVoidSheet: View {
         .onAppear {
             guard !started else { return }
             started = true
-            amount = owed
+            amount = Self.startAt(asked: subject.refundAmount, owed: owed)
             focused = true
         }
     }

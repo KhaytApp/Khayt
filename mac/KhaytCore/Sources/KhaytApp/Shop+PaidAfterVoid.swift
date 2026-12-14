@@ -27,6 +27,15 @@ import KhaytCore
 // puts the answers on the rows at each load.
 extension Shop {
 
+    /// "Record a refund you made", opened for `amount` once the sheet before it has closed: the
+    /// price-cut card's Refund (item 80 B), as the desktop opens openRecordRefund on the next tick. A
+    /// window shows one sheet at a time, so it waits a moment for the payment sheet to go.
+    func askRefund(_ id: Order.ID, project: String, amount: Double) async {
+        try? await Task.sleep(for: .milliseconds(350))
+        guard orders.contains(where: { $0.id == id }) else { return }
+        pendingRefundAfterVoid = PendingHold(id: id, project: project, refundAmount: amount)
+    }
+
     /// The ways a refund is made, in the desktop's order (its refund sheet's).
     static let refundMethods = ["transfer", "cash", "mada", "stcpay", "visa", "other"]
 
