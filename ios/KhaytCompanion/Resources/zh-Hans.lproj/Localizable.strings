@@ -2172,3 +2172,9 @@
 "job.money.remind" = "发送提醒";
 "job.money.paid_so_far" = "已付金额";
 "job.money.owed_after" = "本次后待付";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d 笔已过付款日期";
+"today.next_up" = "下一个";
+"today.all_jobs" = "全部订单";
+"today.on_the_floor" = "车间里";

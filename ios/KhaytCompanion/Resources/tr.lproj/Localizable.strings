@@ -2172,3 +2172,9 @@
 "job.money.remind" = "Hatırlatma gönder";
 "job.money.paid_so_far" = "Şimdiye kadar ödenen";
 "job.money.owed_after" = "Bundan sonra kalan";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "Ödeme tarihi geçmiş %d iş";
+"today.next_up" = "Sıradaki";
+"today.all_jobs" = "Tüm işler";
+"today.on_the_floor" = "Atölyede";
