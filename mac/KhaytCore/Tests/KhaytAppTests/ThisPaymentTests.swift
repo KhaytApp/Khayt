@@ -254,8 +254,44 @@ struct ThisPaymentTests {
         #expect(PaymentSheet.cutToAsk(0.004, digits: 2) == nil, "under half a unit is nothing to ask")
         #expect(PaymentSheet.cutToAsk(nil, digits: 2) == nil)
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
-        #expect(sheet.contains("answer: .init(choice: .keep, excess: excess))"), "Keep answers with the figure shown")
+        #expect(sheet.contains("answer: .init(choice: choice, excess: excess))"), "Keep and Refund answer with the figure shown")
+        #expect(sheet.contains("answerCut(excess, .keep)"))
         #expect(sheet.contains("return (due, cutToAsk(due?.aboveBill, digits: digits))"), "the card shows what readDue read")
+    }
+
+    /// Refund on the price-cut card (Above bill PR 2, the desktop's `_payRefundNow`): the same answer
+    /// through the same write, `choice: refund`. Recorded as paid back today by the sheet's method; no
+    /// money moves.
+    @Test("Refund on the price-cut card: paid at the bill, the difference received and refunded, asked once")
+    func priceCutRefund() async throws {
+        try await withPerfBook(Self.book(price: 1000, paid: 1150)) { shop, _ in
+            let store = try #require(shop.source.build?.storeURL)
+            let before = try Data(contentsOf: store)
+            let due = try #require(await shop.cashDue("J"))
+            let shown = try #require(PaymentSheet.cutToAsk(due.aboveBill, digits: 2))
+            #expect(shown == 150)
+            // A figure that is not the one shown: refused, nothing written, as Keep.
+            #expect(!(await shop.recordPayment("J", amount: 1150, method: "transfer", paidAt: Date(), opening: 1150,
+                                               key: "manual:rf-" + run + ":1150",
+                                               answer: .init(choice: .refund, excess: 140))))
+            #expect(try Data(contentsOf: store) == before, "a moved figure writes nothing")
+            // The figure shown: paid at the bill, the 150 received above it and refunded.
+            #expect(await shop.recordPayment("J", amount: 1150, method: "transfer", paidAt: Date(), opening: 1150,
+                                             key: "manual:rf-" + run + ":1150",
+                                             answer: .init(choice: .refund, excess: shown)))
+            #expect(job(shop)?.paidAmount == 1000)
+            #expect(job(shop)?.overpaidIn == 150, "the difference was received")
+            #expect(job(shop)?.overpaidRefunded == 150, "and refunded, all of it")
+            #expect(held(shop) < 0.0005, "nothing left owed back")
+            let after = try #require(await shop.cashDue("J"))
+            #expect(PaymentSheet.cutToAsk(after.aboveBill, digits: 2) == nil, "asked once")
+        }
+        let sheet = MenuCoverageTests.source("PaymentSheet.swift")
+        // Its "…" asks first, and only the confirm records it.
+        #expect(sheet.contains("refunding = excess"))
+        #expect(sheet.contains(".askFirst($refunding,"))
+        #expect(sheet.contains("answerCut(excess, .refund)"))
+        #expect(sheet.components(separatedBy: "answerCut(excess, .refund)").count - 1 == 1, "only from the confirm")
     }
 
     @Test("what Save sends: opening + this payment, an empty box adds nothing, the correction box as typed")

@@ -1,0 +1,1 @@
+- Mac: when a job's price drops below what was paid, the Record payment sheet now offers Refund beside Keep, as the desktop does. It asks first, then records the difference as paid back today; Khayt sends no money.

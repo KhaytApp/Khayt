@@ -6731,6 +6731,12 @@ final class Words {
                                 "ar": "مسح مبلغ {amount} المسجّل كمدفوع على «{name}»؟"],
         "mac.clear_payment_note": ["en": "The job will show nothing paid, and owe that amount again.",
                                    "ar": "سيظهر الطلب بلا مبلغ مدفوع، ويعود ذلك المبلغ مستحقًا."],
+        "mac.cut_refund_q":   ["en": "Refund {excess} to the customer?",
+                               "ar": "ردّ {excess} إلى العميل؟"],
+        "mac.cut_refund_msg": ["en": "Khayt records it as paid back today. It doesn't send any money: pay the customer yourself.",
+                               "ar": "يسجّل خيط المبلغ كمردود اليوم. لا يرسل خيط أي أموال: ادفع للعميل بنفسك."],
+        "mac.cut_refund":     ["en": "Record refund",
+                               "ar": "تسجيل الردّ"],
         "mac.remove_plan_q":  ["en": "Remove the payment plan for “{name}”?",
                                "ar": "إزالة خطة الدفع لـ«{name}»؟"],
         "mac.remove_plan_note": ["en": "{n} agreed payments, {amount} in all, are dropped. "
