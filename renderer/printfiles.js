@@ -12,7 +12,7 @@
  */
 (function (global) {
   const api = () => (typeof window !== 'undefined' && window.hubAPI) || null;
-  const EXT_ICON = { stl: '🧊', obj: '🧊', '3mf': '🎨', gcode: '📄', gco: '📄' };
+  const EXT_ICON_KHAYT = { stl: 'cube', obj: 'cube', '3mf': 'palette', gcode: 'doc', gco: 'doc' };
   /** What is worth handing to a slicer. The vault folder also holds thumb.jpg
    *  and sidecars, so "the first file in the directory" is not an answer. */
   const MODEL_EXT = /\.(stl|3mf|obj|gcode|gco)$/i;
@@ -442,7 +442,7 @@
     const ext = rec.sourceFile?.ext;
     const ico = (_BDR && window.BedReadyIcons)
       ? window.BedReadyIcons.get(EXT_ICON_NAME[ext] || 'cube', 44)
-      : (EXT_ICON[ext] || '📦');
+      : _bi(EXT_ICON_KHAYT[ext] || 'box', '', 44);
     /* Say WHY there is no picture.
      *
      * Khayt never renders a model to make one: it lifts the preview the slicer
@@ -708,6 +708,10 @@
   // ── Smart folders and saved searches (parity item 8B, Figma 182:152) ──
   const _SS = () => (typeof window !== 'undefined' && window.KhaytLibrarySavedSearches) || null;
   const SF_ICON = { readyAnywhere: '✓', neverPrinted: '✦', noFigures: '?', inCatalogue: '🏷' };
+  const SF_ICON_KHAYT = { readyAnywhere: 'check', neverPrinted: 'star', inCatalogue: 'tag' };
+  /** A smart-folder mark: the shared line icon, or the typed one (Bed Ready, or no icon for it). */
+  const sfIcon = (flag) => (!_BDR && SF_ICON_KHAYT[flag] && window.KhaytIcons && window.KhaytIcons.icon(SF_ICON_KHAYT[flag], 12))
+    || escapeHtml(SF_ICON[flag] || '');
   const savedList = () => (_SS() ? _SS().all(typeof settings !== 'undefined' ? settings : {}) : []);
   /** The bar as a query's desktop half (lib queryOf's `bar`). The sidebar folder is not in a query, on either app. */
   function barNow() {
@@ -763,13 +767,13 @@
       + `<span class="pf-sf-ic" aria-hidden="true">${icon}</span><bdi>${escapeHtml(label)}</bdi>${n != null ? ` <span class="pf-tagchip-n">${n}</span>` : ''}${extra}</button>`;
     const builtIns = SS.BUILT_INS.map((b) => {
       const n = pool.filter((r) => SS.inBuiltIn(b.flag, smartFacts(r, b.flag, c))).length;
-      return chip(`data-act="pf-smart" data-flag="${b.flag}" title="${escapeHtml(t('plib.sf_builtin_help'))}"`, SF_ICON[b.flag], t(b.key), n, !_openSearch && _smart === b.flag);
+      return chip(`data-act="pf-smart" data-flag="${b.flag}" title="${escapeHtml(t('plib.sf_builtin_help'))}"`, sfIcon(b.flag), t(b.key), n, !_openSearch && _smart === b.flag);
     }).join('');
     const saved = list.map((x) => {
       const { bar } = SS.barOf(x.query);
       const on = _openSearch === x.id;
       return `<span class="pf-sf-saved${on ? ' on' : ''}">`
-        + chip(`data-act="pf-ss-open" data-id="${escapeHtml(x.id)}"`, '⏷', x.name, countFor(bar), on)
+        + chip(`data-act="pf-ss-open" data-id="${escapeHtml(x.id)}"`, (!_BDR && window.KhaytIcons && window.KhaytIcons.icon('search', 12)) || '⏷', x.name, countFor(bar), on)
         + `<button type="button" class="pf-sf-more" data-act="pf-ss-menu" data-id="${escapeHtml(x.id)}" popovertarget="pfSearchMenu" aria-label="${escapeHtml(t('plib.sf_more', { name: x.name }))}" title="${escapeHtml(t('plib.sf_more', { name: x.name }))}">⋯</button></span>`;
     }).join('');
     const editing = _editSearch && list.find((x) => x.id === _editSearch);
@@ -1039,8 +1043,8 @@
     const p = rec.parsed || {};
     const chips = [];
     const ext = rec.sourceFile?.ext; if (ext) chips.push(ext.toUpperCase());
-    const tm = fmtTime(p.printTimeMins); if (tm) chips.push((_BDR ? '' : '⏱ ') + tm);
-    if (p.filamentGrams) chips.push((_BDR ? '' : '⛁ ') + Math.round(p.filamentGrams) + ' g');
+    const tm = fmtTime(p.printTimeMins); if (tm) chips.push({ ico: 'clock', text: tm });
+    if (p.filamentGrams) chips.push({ ico: 'spool', text: Math.round(p.filamentGrams) + ' g' });
     if (p.slicer) chips.push(escapeHtml(p.slicer));
     if (p.bbox && p.bbox.x) chips.push(`${Math.round(p.bbox.x)}×${Math.round(p.bbox.y)}×${Math.round(p.bbox.z)} mm`);
     /* The size of the PRINT, not of its first file. A four-part Spiderman that
@@ -1050,7 +1054,9 @@
     /* No "7 files" chip: partsListHtml() below says it on the same condition,
      * and says it as something you can open. The card carried both, one inert
      * line under the other. */
-    return chips.map((c) => `<span class="pf-chip">${escapeHtml(String(c))}</span>`).join('');
+    return chips.map((c) => (c && typeof c === 'object'
+      ? `<span class="pf-chip">${_BDR ? '' : _bi(c.ico, '', 12)}${escapeHtml(String(c.text))}</span>`
+      : `<span class="pf-chip">${escapeHtml(String(c))}</span>`)).join('');
   }
 
   /**
@@ -1485,7 +1491,7 @@
         saveAll();
         renderPrintFiles();
         if (allGone) toast(t('plib.bulk_deleted', { n: String(removed) }) || `${removed} files deleted`, 'success');
-        else toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        else toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
       },
     });
   }
@@ -2457,8 +2463,8 @@
       </div>
       <button class="btn small ghost" data-sact="ok" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('setup.log_ok') || 'Log a good print')}">✓</button>
       <button class="btn small ghost" data-sact="fail" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('setup.log_fail') || 'Log a failure')}">✗</button>
-      <button class="btn small ghost" data-sact="edit" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.edit') || 'Edit')}">✎</button>
-      <button class="btn small ghost danger" data-sact="del" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.delete') || 'Delete')}">🗑</button>
+      <button class="btn small ghost" data-sact="edit" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.edit') || 'Edit')}" aria-label="${escapeHtml(t('common.edit') || 'Edit')}">${_bi('pencil', '✎')}</button>
+      <button class="btn small ghost danger" data-sact="del" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.delete') || 'Delete')}" aria-label="${escapeHtml(t('common.delete') || 'Delete')}">${_bi('trash', '🗑')}</button>
     </div>`;
   }
 
@@ -2880,7 +2886,7 @@
         if (wasPrimary) { rec.parsed = {}; rec.colors = []; rec.swapCount = 0; }
         partsChanged(rec);
         renderPrintFiles();
-        if (!gone) toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        if (!gone) toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
         if (wasPrimary) {
           const full = await resolveModelPath(rec);
           if (full) { await enrichPrintFile(rec, full); renderPrintFiles(); }
@@ -3508,7 +3514,7 @@
         _selected.delete(id);
         saveAll(); renderPrintFiles();
         if (allGone) toast(t('plib.deleted') || 'File deleted', 'success');
-        else toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        else toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
       },
     });
   }
@@ -3607,11 +3613,11 @@
         saveAll(); renderPrintFiles();
         if (removed) toast(t('plib.del_removed', { n: String(removed) }) || `${removed} removed from this computer; still in the library, online`, 'success');
         if (gone.size) toast(t('plib.bulk_deleted', { n: String(gone.size) }) || `${gone.size} files deleted`, 'success');
-        if (kept.length) toast('⚠ ' + (t('plib.del_kept', { n: String(kept.length), names: kept.slice(0, 5).join(', ') })
+        if (kept.length) toast((t('plib.del_kept', { n: String(kept.length), names: kept.slice(0, 5).join(', ') })
           || `${kept.length} kept on this computer: their online copy could not be confirmed (${kept.slice(0, 5).join(', ')})`), 'warning', 9000);
-        if (notDeleted.length) toast('⚠ ' + (t('plib.del_remote_failed', { names: notDeleted.slice(0, 5).join(', ') })
+        if (notDeleted.length) toast((t('plib.del_remote_failed', { names: notDeleted.slice(0, 5).join(', ') })
           || `Not deleted: the online copy of ${notDeleted.slice(0, 5).join(', ')} could not be removed. Nothing of theirs was touched.`), 'error', 9000);
-        if (partial) toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        if (partial) toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
       },
     });
     return true;

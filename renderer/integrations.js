@@ -561,7 +561,7 @@ function openRecordSurveyModal(orderId) {
       const rating = $$('#surveyStarRow button').filter(b => b.className.includes('primary')).length;
       order.survey = { rating, comment: $('#surveyComment').value.trim(), recordedAt: new Date().toISOString() };
       saveAll();
-      toast(`✅ Rating saved: ${rating}/5`, 'success');
+      toast(`Rating saved: ${rating}/5`, 'success');
     }
   });
 }
@@ -627,7 +627,7 @@ async function openBnplModal(orderId) {
   ).join('');
 
   openFormModal({
-    title: `💳 ${t('bnpl.payment_modal')} — ${escapeHtml(order.project || jobRef(order))}`,
+    title: `${t('bnpl.payment_modal')} — ${escapeHtml(order.project || jobRef(order))}`,
     fields: [],
     extraHtml: `
       <div style="margin-bottom:6px;font-size:12px;color:var(--text-muted);">${t('bnpl.amount_label')}: <strong>${fmtPrice(amount)} ${currencySymbol()}</strong></div>
@@ -694,7 +694,7 @@ async function openBnplModal(orderId) {
         });
         toast(t('bnpl.link_generated'), 'success');
       } else {
-        res_el.innerHTML = `<span style="color:var(--danger);font-size:12px;">❌ ${escapeHtml(result?.error || 'Failed')}</span>`;
+        res_el.innerHTML = `<span style="color:var(--danger);font-size:12px;">✗ ${escapeHtml(result?.error || 'Failed')}</span>`;
       }
     });
   }
@@ -766,7 +766,8 @@ async function startLanServer(opts) {
       ? `<div style="font-size:11px;color:var(--warn);margin-top:6px;">${escapeHtml(t('lan.loopback_warn') || 'Listening on this computer only — enable “Listen on all network interfaces” for other devices on Wi‑Fi.')}</div>`
       : `<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">${escapeHtml(t('lan.same_wifi_hint') || 'Other devices: same Wi‑Fi, open this URL. Test intake: /intake')}</div>`;
     if (statusRow) {
-      statusRow.innerHTML = `🟢 Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(res.url)}" style="color:var(--primary);">${escapeHtml(res.url)}</a>${loopbackWarn}`;
+      statusRow.dataset.state = 'on';
+      statusRow.innerHTML = `Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(res.url)}" style="color:var(--primary);">${escapeHtml(res.url)}</a>${loopbackWarn}`;
       statusRow.querySelectorAll('.lan-url-link').forEach(a => { a.addEventListener('click', e => { e.preventDefault(); window.hubAPI?.openExternal?.(a.dataset.url); }); });
     }
     if (res.pinTooShort) {
@@ -788,10 +789,10 @@ async function startLanServer(opts) {
     renderOnlineSettings?.();
   } else if (res?.error === 'store_unreadable') {
     // Main refused to start on a book it could not read, and wrote nothing (#2592).
-    if (statusRow) statusRow.textContent = '❌ ' + t('lan.store_unreadable');
+    if (statusRow) { statusRow.textContent = t('lan.store_unreadable'); statusRow.dataset.state = 'err'; }
     toast(t('lan.store_unreadable'), 'error', 12000);
   } else {
-    if (statusRow) statusRow.textContent = `❌ Failed: ${res?.error || 'unknown error'}`;
+    if (statusRow) { statusRow.textContent = `Failed: ${res?.error || 'unknown error'}`; statusRow.dataset.state = 'err'; }
     toast((t('lan.start_failed') || 'LAN server failed to start') + ': ' + (res?.error || 'unknown'), 'error', 8000);
   }
 }
@@ -824,12 +825,13 @@ async function reconcileLanServerStatus() {
   const statusRow = document.getElementById('lanStatusRow');
   if (statusRow) {
     if (live) {
-      statusRow.innerHTML = `🟢 Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(res.url)}" style="color:var(--primary);">${escapeHtml(res.url)}</a>`;
+      statusRow.dataset.state = 'on';
+      statusRow.innerHTML = `Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(res.url)}" style="color:var(--primary);">${escapeHtml(res.url)}</a>`;
       statusRow.querySelectorAll('.lan-url-link').forEach((a) => {
         a.addEventListener('click', (e) => { e.preventDefault(); window.hubAPI?.openExternal?.(a.dataset.url); });
       });
     } else if (!settings.lanApi?.enabled) {
-      statusRow.textContent = '⚫ Server stopped';
+      statusRow.textContent = 'Server stopped'; statusRow.dataset.state = 'off';
       document.getElementById('lanQrWrap')?.style && (document.getElementById('lanQrWrap').style.display = 'none');
     }
   }
@@ -848,11 +850,12 @@ async function startTunnelFromSettings({ confirm = false } = {}) {
     if (!window.confirm(confirmMsg)) return { ok: false };
   }
   const tRow = document.getElementById('tunnelStatusRow');
-  if (tRow) tRow.textContent = '⏳ Connecting…';
+  if (tRow) { tRow.textContent = 'Connecting…'; tRow.dataset.state = 'wait'; }
   const res = await window.hubAPI?.startTunnel?.(port, { acknowledgedRisk: true });
   if (res?.ok) {
     if (tRow) {
-      tRow.innerHTML = `🟢 Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(res.url)}" style="color:var(--primary)">${escapeHtml(res.url)}</a>`;
+      tRow.dataset.state = 'on';
+      tRow.innerHTML = `Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(res.url)}" style="color:var(--primary)">${escapeHtml(res.url)}</a>`;
       tRow.querySelectorAll('.lan-url-link').forEach((a) => {
         a.addEventListener('click', (e) => { e.preventDefault(); window.hubAPI?.openExternal?.(a.dataset.url); });
       });
@@ -860,7 +863,7 @@ async function startTunnelFromSettings({ confirm = false } = {}) {
     toast(t('lan.tunnel_active'), 'success');
     updateWebhookUrlDisplay(res.url);
   } else if (tRow) {
-    tRow.textContent = `❌ ${res?.error || 'Failed to connect'}`;
+    tRow.textContent = res?.error || 'Failed to connect'; tRow.dataset.state = 'err';
     toast(res?.error || t('lan.tunnel_failed'), 'error');
   }
   return res;
@@ -1487,7 +1490,7 @@ async function openPortalMessages(orderId) {
   };
 
   openFormModal({
-    title: '💬 ' + (t('pm.title') || 'Portal messages') + ' · ' + escapeHtml(jobRef(order)),
+    title: (t('pm.title') || 'Portal messages') + ' · ' + escapeHtml(jobRef(order)),
     noSave: true,
     bodyHtml: `<div id="pmBody"><p style="color:var(--text-muted);">${escapeHtml(t('common.loading') || '…')}</p></div>`,
     onMount(modal) { render(modal); },
@@ -2383,7 +2386,7 @@ function trackShipment(trackingNumber, carrier) {
     } catch (e) { toast(`${t('intake.load_fail')} ${e.message}`, 'error'); return; }
 
     openFormModal({
-      title: `🛎 ${t('intake.requests')} (${items.length})`,
+      title: `${t('intake.requests')} (${items.length})`,
       noSave: true,
       bodyHtml: items.length
         ? `<div id="intakeList">${items.map(intakeRequestRow).join('')}</div>`

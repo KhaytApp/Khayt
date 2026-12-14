@@ -24,3 +24,13 @@
 [dir="rtl"] #btnSidebarCollapse .sb-chev { transform: scaleX(-1); }
 [dir="rtl"] #btnSidebarCollapse[aria-expanded="false"] .sb-chev { transform: none; }
 .an-risk { display: inline-flex; vertical-align: -1px; }
+
+/* C2 PR 2b: a status row's dot (Settings, LAN server and tunnel) from the shared status palette, set
+   by data-state, in place of 🟢 ⚫ ⏳ ❌ in the text. */
+.st-row[data-state]::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-inline-end: 8px; vertical-align: 1px; background: var(--st-wait-dot);
+}
+.st-row[data-state="on"]::before { background: var(--st-done-dot); }
+.st-row[data-state="wait"]::before { background: var(--st-move-dot); }
+.st-row[data-state="err"]::before { background: var(--danger); }

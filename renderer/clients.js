@@ -1,6 +1,12 @@
 /**
  * Clients tab, autocomplete, recurring orders, portal export.
  */
+/* C2 PR 2b: the shared line icons (renderer/icons.js), or nothing: never an emoji. Bed Ready
+ * does not load this file. */
+function _clIco(name, size) {
+  const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.iconHtml(name, size || 15) : '';
+  return svg ? html`<span class="pf-ico" aria-hidden="true">${svg}</span>` : '';
+}
 let clientSearchTerm = '';
 let clientSortCol = 'name';   // 'name' | 'orders' | 'revenue' | 'last' | 'outstanding'
 let clientSortDir = 'asc';    // 'asc' | 'desc'
@@ -263,13 +269,13 @@ function renderClients() {
     const tier = clientTierMap.get(c.id) || null;
     const tierHtml = tier ? html`<span class="loyalty-tier-badge tier-${tier.name.toLowerCase().replace(/\s+/g,'')}">${tier.name}</span>` : '';
     const loyaltyPts = clientLoyaltyAvailable(c.id, ordersOf);
-    const loyaltyHtml = loyaltyPts > 0 ? html`<span class="loyalty-tier-badge" title="${t('loyalty.points') || 'Loyalty points'}">⭐ ${loyaltyPts}</span>` : '';
+    const loyaltyHtml = loyaltyPts > 0 ? html`<span class="loyalty-tier-badge" title="${t('loyalty.points') || 'Loyalty points'}">${_clIco('star', 11)}${loyaltyPts}</span>` : '';
     // Survey rating from completed orders (pre-computed above)
     const sv = clientSurveyMap.get(c.id);
     const avgRating = sv ? sv.sum / sv.count : null;
     const clientOrdersWithSurveyCount = sv ? sv.count : 0;
     const ratingBadge = avgRating !== null
-      ? html`<span style="font-size:10px;color:#f59e0b;margin-inline-start:5px;white-space:nowrap;" title="${clientOrdersWithSurveyCount} ${t('an.survey_responses') || 'survey response(s)'}">⭐ ${avgRating.toFixed(1)}</span>`
+      ? html`<span style="font-size:10px;color:#f59e0b;margin-inline-start:5px;white-space:nowrap;" title="${clientOrdersWithSurveyCount} ${t('an.survey_responses') || 'survey response(s)'}">${_clIco('star', 11)}${avgRating.toFixed(1)}</span>`
       : '';
     // Through the shared list, because an unrecognised source used to reach
     // `t('cl.source_' + c.source)` and print its own key — a customer imported
@@ -305,10 +311,10 @@ function renderClients() {
         <td>
           <button class="btn small" data-act="cl-history" data-id="${c.id}">${t('cl.history')}</button>
           <button class="btn small success" data-act="cl-quote" data-id="${c.id}">${t('cl.quote')}</button>
-          <button class="btn small" data-act="cl-intake-form" data-id="${c.id}" title="${t('cl.intake_form')}" aria-label="${t('cl.intake_form')}"><span aria-hidden="true">📋</span></button>
-          <button class="btn small" data-act="cl-note" data-id="${c.id}" title="${t('cl.add_note')}" aria-label="${t('cl.add_note')}"><span aria-hidden="true">💬</span></button>
+          <button class="btn small" data-act="cl-intake-form" data-id="${c.id}" title="${t('cl.intake_form')}" aria-label="${t('cl.intake_form')}">${_clIco('clipboard')}</button>
+          <button class="btn small" data-act="cl-note" data-id="${c.id}" title="${t('cl.add_note')}" aria-label="${t('cl.add_note')}">${_clIco('message')}</button>
           <button class="btn small" data-act="cl-edit" data-id="${c.id}">${t('common.edit')}</button>
-          <button class="btn small" data-act="cl-export-data" data-id="${c.id}" title="${t('priv.export_data') || "Export this customer's data"}" aria-label="${t('priv.export_data') || "Export this customer's data"}"><span aria-hidden="true">🗂</span></button>
+          <button class="btn small" data-act="cl-export-data" data-id="${c.id}" title="${t('priv.export_data') || "Export this customer's data"}" aria-label="${t('priv.export_data') || "Export this customer's data"}">${_clIco('download')}</button>
           <button class="btn danger small" data-act="cl-del" data-id="${c.id}">${t('common.delete')}</button>
         </td>
       </tr>`;
@@ -500,7 +506,7 @@ function openClientHistory(clientId) {
       <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-soft); display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn small primary" id="btnPrintStatement">${escapeHtml(t('cl.print_statement'))}</button>
         <button class="btn small ghost" id="btnExportClientInvoices">${escapeHtml(t('cl.export_all_invoices'))}</button>
-        <button class="btn small ghost" id="btnExportClientPortal">🌐 ${escapeHtml(t('cl.portal_export'))}</button>
+        <button class="btn small ghost" id="btnExportClientPortal">${escapeHtml(t('cl.portal_export'))}</button>
       </div>`,
     onMount(modal) {
       modal.querySelector('#btnPrintStatement')?.addEventListener('click', () => {
@@ -946,7 +952,7 @@ function openClientEditor(clientId = null) {
 
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-soft);">
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">📍 ${escapeHtml(t('ce.address_book'))}</label>
+        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('ce.address_book'))}</label>
         <button class="btn ghost small" id="ceAddrAdd" type="button">${escapeHtml(t('ce.addr_add'))}</button>
       </div>
       <div id="ceAddressBookWrap"></div>
@@ -957,7 +963,7 @@ function openClientEditor(clientId = null) {
 
     <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">💬 ${escapeHtml(t('ce.comm_log'))}</label>
+        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('ce.comm_log'))}</label>
       </div>
       <div style="display:flex; gap:6px; margin-bottom:8px;">
         <select id="ceCommType" style="min-width:90px; font-size:12px;">
@@ -974,7 +980,7 @@ function openClientEditor(clientId = null) {
     </div>
     ${existing && settings.loyaltyEnabled && clientLoyaltyAvailable(existing.id) > 0 ? `
     <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-soft); display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-      <span style="font-weight:600; font-size:12.5px;">⭐ ${escapeHtml(t('loyalty.points') || 'Loyalty points')}: ${clientLoyaltyAvailable(existing.id)}</span>
+      <span style="font-weight:600; font-size:12.5px;">${escapeHtml(t('loyalty.points') || 'Loyalty points')}: ${clientLoyaltyAvailable(existing.id)}</span>
       <button type="button" id="btnRedeemLoyalty" class="btn small">${escapeHtml(t('loyalty.redeem_btn') || 'Redeem for store credit')}</button>
     </div>` : ''}
     ${typeof pluginEditorHtml === 'function' ? pluginEditorHtml('customer', draft) : ''}
@@ -1548,7 +1554,7 @@ function openSubscriptionsModal() {
     });
   };
   openFormModal({
-    title: `🔁 ${t('subs.title') || 'Subscriptions & retainers'}`,
+    title: `${t('subs.title') || 'Subscriptions & retainers'}`,
     noSave: true,
     bodyHtml: `<div id="subsBody"></div>`,
     onMount(modal) { render(modal); },
@@ -1913,7 +1919,7 @@ function openCampaignModal() {
   const recipientsOf = (modal) => KhaytCampaigns.segmentRecipients(clients, printLog, criteriaFrom(modal), channelOf(modal), Date.now(), { tierOf });
 
   openFormModal({
-    title: `📣 ${t('camp.title') || 'Marketing campaign'}`,
+    title: `${t('camp.title') || 'Marketing campaign'}`,
     sizeLg: true,
     saveLabel: t('camp.send') || 'Send',
     bodyHtml: `

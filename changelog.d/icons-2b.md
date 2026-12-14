@@ -1,0 +1,3 @@
+- Print files, Settings, Orders, the Jobs list, the Dashboard and Customers draw the app's line icons where they used emoji: file types, icon-only buttons, badges and the live printer tiles.
+- Sheet titles, section headings, text buttons and messages no longer start with an emoji, in every language. The ✓, ✗ and ⚠ marks on results stay.
+- Settings: the local network server and tunnel status show a coloured dot in the shared status colours, in place of 🟢 and ⚫.

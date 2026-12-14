@@ -23,22 +23,22 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 // Ceilings after PR 2 (top bar, Jobs board, Inventory, Reports). Only ever lower these.
 const CEILING = {
   'renderer/analytics.js': 1,
-  'renderer/app-boot.js': 15,
+  'renderer/app-boot.js': 11,
   'renderer/app-exports.js': 3,
   'renderer/app-helpers.js': 2,
   'renderer/app-state.js': 2,
   'renderer/build.js': 15,
   'renderer/calibration.js': 3,
-  'renderer/clients.js': 27,
+  'renderer/clients.js': 16,
   'renderer/color-planner.js': 2,
   'renderer/colorstudio.js': 3,
   'renderer/converter-spools.js': 2,
-  'renderer/converter.js': 37,
-  'renderer/dashboard.js': 29,
+  'renderer/converter.js': 19,
+  'renderer/dashboard.js': 5,
   'renderer/expenses.js': 10,
   'renderer/icons.js': 5,
-  'renderer/index.html': 38,
-  'renderer/integrations.js': 48,
+  'renderer/index.html': 15,
+  'renderer/integrations.js': 36,
   'renderer/internet-use.js': 6,
   'renderer/inventory.js': 4,
   'renderer/invoicing.js': 3,
@@ -46,20 +46,20 @@ const CEILING = {
   'renderer/job-page.js': 1,
   'renderer/job-sheet.js': 1,
   'renderer/kanban.js': 10,
-  'renderer/logs.js': 62,
+  'renderer/logs.js': 6,
   'renderer/machines.js': 9,
   'renderer/model-viewer.js': 1,
   'renderer/notifications.js': 14,
   'renderer/online.js': 6,
   'renderer/operations-extras.js': 1,
   'renderer/ops-locations.js': 1,
-  'renderer/order-flows.js': 39,
+  'renderer/order-flows.js': 14,
   'renderer/plugins.js': 1,
-  'renderer/printfiles.js': 59,
+  'renderer/printfiles.js': 15,
   'renderer/quote-form-auto-import.js': 4,
   'renderer/quote-form-embed.js': 4,
   'renderer/send-checks-dialog.js': 2,
-  'renderer/settings.js': 125,
+  'renderer/settings.js': 98,
   'renderer/shell.js': 8,
   'renderer/slice-choice-sheet.js': 4,
   'renderer/themes/command/screens.js': 3,
@@ -72,7 +72,7 @@ const CEILING = {
 };
 
 const NAME_CALLS = [
-  /_\w*Ico\w*\(\s*'([\w-]+)'/g, // _kIcoL('alert', …), _iIco('box', …), _anIco('star', …)
+  /(?:_\w*Ico\w*|\b_bi|\b_emoI)\(\s*'([\w-]+)'/g, // _bi (printfiles), _emoI (converter), _kIcoL('alert', …), _iIco('box', …), _anIco('star', …)
   /data-khayt-icon="([\w-]+)"/g, // hydrated by KhaytIcons.hydrateIcons
   /KhaytIcons\??\.icon(?:Html)?\(\s*'([\w-]+)'/g, // direct calls
 ];
