@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "记录付款";
-"pay.amount_paid" = "已付金额";
 "pay.method" = "付款方式";
 "pay.method.cash" = "现金";
 "pay.method.mada" = "Mada";
@@ -652,8 +651,6 @@
 "pay.owed" = "待收 %@";
 "pay.billed" = "合计";
 "pay.total_hint" = "此作业迄今为止已付的全部款项，而不仅是今天的。";
-"pay.received_now" = "本次收款";
-"pay.received_hint" = "你现在收取的金额，会加到这项工作已付的金额上。";
 "pay.over_balance" = "超出了欠款。欠款为 %@。";
 "pay.positive_only" = "请输入收到的金额。退款由店主记录。";
 "pay.not_payable" = "这项工作已取消或已冲销，不能记录付款。";
@@ -2139,6 +2136,17 @@
 "above.plan_recorded" = "此工作的付款计划记录的已付金额多于这个数。请先更正计划中的付款。";
 "above.changed" = "显示后已有变化：另一台设备更改了价格或付款。未记录任何内容，现已按当前情况重新显示。";
 
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "本次付款";
+"pay.paid_so_far" = "已付：%@";
+"pay.owed_after" = "付款后尚欠：%@";
+"pay.above_bill_by" = "超出账单 %@";
+"pay.paid_in_full" = "全额付清";
+"pay.correct_total" = "更正已付总额";
+"pay.total_paid_so_far" = "累计已付";
+"pay.back_to_this_payment" = "改为记录一笔新付款";
+"pay.over_owed_now" = "超过了应付金额（%@）。";
+
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";
 "pair.copy_failed.title" = "无法复制账本";
@@ -2153,3 +2161,9 @@
 "move.jump_ask" = "将 %1$@ 移至%2$@？";
 "move.confirm_back" = "退回";
 "move.confirm" = "移动";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "全额贷记";
+"cn.up_to" = "最多 %@";
+"cn.over_room" = "超过了可贷记的余额（%@）。";
+"cn.no_amount" = "请输入贷记金额，或选择“全额贷记”。";

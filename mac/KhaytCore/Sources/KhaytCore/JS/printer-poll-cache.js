@@ -202,6 +202,52 @@
     return [entry, ...list].slice(0, COMPLETIONS_KEPT);
   }
 
+  /**
+   * TIME LEFT BETWEEN WHOLE-PERCENT STEPS (the Dec 13 printer watch).
+   *
+   * A slicer's `M73 P` moves `display_status.progress` in whole percents, and
+   * `etaWithEstimate` past 25% is `elapsed / f × (1 − f)`: with `f` held while the
+   * clock runs, the figure CLIMBS until the next step drops it again. On a 12h45m
+   * job a percent is ~7.6 minutes, so a shop watching the card saw time left go up
+   * for minutes at a time, and the printer's own screen counting down beside it.
+   * The recorded durations were right to the second; this sawtooth was the gap.
+   *
+   * So the figure is anchored where the step happened: what it said when the
+   * percent last changed, minus the time since. Measured against when the three
+   * Dec 13 jobs actually ended (mean |error| / worst, minutes):
+   *
+   *     12h45m   5.2 / +10.6   →   1.2 / +3.0
+   *     2h43m    1.2 /  +2.4   →   0.8 / +1.8
+   *     1h38m    3.7 /  −8.6   →   3.8 / −8.6   (that job's slicer was the error)
+   *
+   * Only for `progressSource: 'm73'`, the one that steps and was measured. Bytes
+   * move every poll (the anchor would reset every poll anyway), and the other
+   * protocols report the printer's OWN countdown, which an anchor would freeze.
+   *
+   * A fresh anchor, and the figure as the reading gave it, whenever the percent
+   * changes (a new step, or a smaller one), the file changes, the machine is not
+   * printing (a pause drops it; the resume starts a new one, so a pause is never
+   * counted as printing), or the clock went backwards. Nothing is rounded beyond
+   * the whole seconds it already was: the label rounds as it always has.
+   *
+   * @returns {{ timeRemaining: number|null|undefined, anchor: object|null }}
+   */
+  function anchorTimeLeft(prevAnchor, status, now) {
+    const st = status || {};
+    const left = st.timeRemaining;
+    if (!isPrintingState(st.state) || st.progressSource !== 'm73'
+        || typeof left !== 'number' || !Number.isFinite(left) || !Number.isFinite(now)) {
+      return { timeRemaining: left, anchor: null };
+    }
+    const progress = Number(st.progress);
+    const filename = String(st.filename || '');
+    const a = prevAnchor && typeof prevAnchor === 'object' ? prevAnchor : null;
+    const same = a && a.filename === filename && a.progress === progress
+      && Number.isFinite(a.left) && Number.isFinite(a.at) && now >= a.at;
+    if (!same) return { timeRemaining: left, anchor: { filename, progress, left, at: now } };
+    return { timeRemaining: Math.max(0, Math.round(a.left - (now - a.at) / 1000)), anchor: a };
+  }
+
   /** A poll that answered. Fresh object — a previous `error` must not survive. */
   function mergePollSuccess(prev, status, now) {
     // "Not set up" (no address, a bad port, a missing serial: nothing was
@@ -235,9 +281,12 @@
     const pct = status && Number.isFinite(+status.progress) ? +status.progress : null;
     const prevPct = p && Number.isFinite(+p.progress) ? +p.progress : null;
     const progressChangedAt = pct === prevPct && Number.isFinite(p.progressChangedAt) ? p.progressChangedAt : now;
+    const ticked = anchorTimeLeft(p.timeLeftAnchor, status, now);
 
     return {
       ...(status || {}),
+      // Counted down from the last whole-percent step, not climbing between them.
+      ...(ticked.anchor ? { timeRemaining: ticked.timeRemaining, timeLeftAnchor: ticked.anchor } : {}),
       ...(lastCompleted ? { lastCompleted } : {}),
       ...(completions.length ? { completions } : {}),
       ...(jobClock ? { jobClock } : {}),
@@ -478,7 +527,7 @@
     mergePollSuccess, mergePollFailure, failureCode, ERROR_CODES, isOffline, captureCompletion, endedAs,
     isPrintingState, isInJob, findCompletion, mergePersisted, COMPLETIONS_KEPT,
     completionsToPersist, restoreCompletions, completionIsNew,
-    tickJobClock, observedDurationS, CLOCK_START_MAX_PCT, CLOCK_MAX_GAP_MS,
+    tickJobClock, observedDurationS, CLOCK_START_MAX_PCT, CLOCK_MAX_GAP_MS, anchorTimeLeft,
   };
 
   // Dual export. This runs in main.js as a CommonJS module AND as a plain <script>

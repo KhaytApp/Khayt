@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Zahlung erfassen";
-"pay.amount_paid" = "Gezahlter Betrag";
 "pay.method" = "Methode";
 "pay.method.cash" = "Bargeld";
 "pay.method.mada" = "Mada";
@@ -652,8 +651,6 @@
 "pay.owed" = "%@ offen";
 "pay.billed" = "Gesamt";
 "pay.total_hint" = "Alles, was für diesen Auftrag bisher bezahlt wurde, nicht nur das heutige Geld.";
-"pay.received_now" = "Jetzt erhalten";
-"pay.received_hint" = "Das Geld, das du jetzt annimmst. Es wird zu dem addiert, was für diesen Auftrag schon bezahlt wurde.";
 "pay.over_balance" = "Das ist mehr als ausstehend. Ausstehend: %@.";
 "pay.positive_only" = "Gib das erhaltene Geld ein. Eine Erstattung erfasst der Inhaber.";
 "pay.not_payable" = "Dieser Auftrag ist storniert oder gutgeschrieben und nimmt keine Zahlung an.";
@@ -2139,6 +2136,17 @@
 "above.plan_recorded" = "Der Zahlungsplan dieses Auftrags verbucht mehr als das als bezahlt. Zuerst die Planzahlungen korrigieren.";
 "above.changed" = "Das hat sich seit der Anzeige geändert: Ein anderes Gerät hat den Preis oder die Zahlung geändert. Es wurde nichts verbucht; es wird jetzt neu angezeigt.";
 
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "Diese Zahlung";
+"pay.paid_so_far" = "Bisher bezahlt: %@";
+"pay.owed_after" = "Danach offen: %@";
+"pay.above_bill_by" = "Über der Rechnung um %@";
+"pay.paid_in_full" = "Vollständig bezahlt";
+"pay.correct_total" = "Gesamtbetrag korrigieren";
+"pay.total_paid_so_far" = "Bisher insgesamt bezahlt";
+"pay.back_to_this_payment" = "Stattdessen neue Zahlung erfassen";
+"pay.over_owed_now" = "Das ist mehr als offen ist (%@).";
+
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Anderen Mac wählen";
 "pair.copy_failed.title" = "Buch des Shops nicht kopiert";
@@ -2153,3 +2161,9 @@
 "move.jump_ask" = "%1$@ zu %2$@ verschieben?";
 "move.confirm_back" = "Zurückverschieben";
 "move.confirm" = "Verschieben";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Vollständig gutschreiben";
+"cn.up_to" = "Bis zu %@";
+"cn.over_room" = "Das ist mehr als noch gutgeschrieben werden kann (%@).";
+"cn.no_amount" = "Betrag für die Gutschrift eingeben oder „Vollständig gutschreiben“ wählen.";

@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "تسجيل دفعة";
-"pay.amount_paid" = "المبلغ المدفوع";
 "pay.method" = "طريقة الدفع";
 "pay.method.cash" = "نقدي";
 "pay.method.mada" = "مدى";
@@ -652,8 +651,6 @@
 "pay.owed" = "متبقٍّ %@";
 "pay.billed" = "الإجمالي";
 "pay.total_hint" = "كل ما دُفع على هذا الطلب حتى الآن، لا دفعة اليوم فقط.";
-"pay.received_now" = "المستلم الآن";
-"pay.received_hint" = "المبلغ الذي تستلمه الآن، ويُضاف إلى ما دُفع سابقًا على هذا الطلب.";
 "pay.over_balance" = "المبلغ أكبر من المستحق. المستحق %@.";
 "pay.positive_only" = "أدخل المبلغ المستلم. الاسترداد يسجّله المالك.";
 "pay.not_payable" = "هذا الطلب ملغى أو صدر له إشعار دائن، فلا يُسجَّل عليه دفع.";
@@ -2139,6 +2136,17 @@
 "above.plan_recorded" = "خطة الدفع لهذا الطلب تسجّل مدفوعًا أكثر من ذلك. صحّح دفعات الخطة أولًا.";
 "above.changed" = "تغيّر هذا منذ عرضه: غيّر جهاز آخر السعر أو الدفعة. لم يُسجَّل شيء، ويظهر الآن كما هو.";
 
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "هذه الدفعة";
+"pay.paid_so_far" = "المدفوع حتى الآن: %@";
+"pay.owed_after" = "المتبقي بعد هذه الدفعة: %@";
+"pay.above_bill_by" = "زيادةً على الفاتورة بمبلغ %@";
+"pay.paid_in_full" = "دفع المبلغ كاملًا";
+"pay.correct_total" = "تصحيح إجمالي المدفوع";
+"pay.total_paid_so_far" = "إجمالي المدفوع حتى الآن";
+"pay.back_to_this_payment" = "تسجيل دفعة جديدة بدلًا من ذلك";
+"pay.over_owed_now" = "هذا أكثر من المستحق (%@).";
+
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "اختر ماك آخر";
 "pair.copy_failed.title" = "تعذر نسخ دفتر الورشة";
@@ -2153,3 +2161,9 @@
 "move.jump_ask" = "نقل %1$@ إلى %2$@؟";
 "move.confirm_back" = "إرجاع";
 "move.confirm" = "نقل";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "إشعار بالمبلغ كاملًا";
+"cn.up_to" = "بحد أقصى %@";
+"cn.over_room" = "هذا أكثر من المتبقي للإشعار (%@).";
+"cn.no_amount" = "أدخل مبلغ الإشعار، أو اختر إشعارًا بالمبلغ كاملًا.";

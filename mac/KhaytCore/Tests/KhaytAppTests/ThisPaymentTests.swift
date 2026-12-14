@@ -257,6 +257,7 @@ struct ThisPaymentTests {
         #expect(sheet.contains("answer: .init(choice: choice, excess: excess))"), "Keep and Refund answer with the figure shown")
         #expect(sheet.contains("answerCut(excess, .keep)"))
         #expect(sheet.contains("return (due, cutToAsk(due?.aboveBill, digits: digits))"), "the card shows what readDue read")
+        #expect(sheet.contains("if cutAsked { return true }"), "Save is off while the card asks")
     }
 
     /// Refund on the price-cut card (Above bill PR 2, the desktop's `_payRefundNow`): the same answer through

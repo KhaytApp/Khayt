@@ -155,6 +155,33 @@ final class InvoiceReversalTests: XCTestCase {
         }
     }
 
+    /// #3292 / item 7: an amount is required. No amount (0, or below a cent)
+    /// is refused with the sheet's own sentence and writes nothing; it never
+    /// means the whole invoice.
+    func testNoAmountIsRefusedAndWritesNothing() async throws {
+        let before = try job("J-1")
+        for amount in [0, 0.004] {
+            do {
+                try await writer.issueCreditNote(orderId: "J-1", amount: amount, reason: "", engine: engine,
+                                                 nothingLeft: "nothing", noAmount: "no amount")
+                XCTFail("issued \(amount)")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, "no amount")
+            }
+        }
+        XCTAssertEqual(try job("J-1"), before, "nothing written")
+    }
+
+    /// Credit in full is asked for by name: what is left, whatever the amount says.
+    func testCreditInFullByNameCreditsWhatIsLeft() async throws {
+        try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "", engine: engine, nothingLeft: "nothing")
+        try await writer.issueCreditNote(orderId: "J-1", amount: 0, reason: "", engine: engine,
+                                         nothingLeft: "nothing", full: true)
+        let now = try await state("J-1")
+        XCTAssertEqual(now.credits.map(\.amount), [40, 140])
+        XCTAssertTrue(now.fullyCredited)
+    }
+
     // #2981 (Turki, Dec 4): what was paid before a void is OWED BACK, kept on
     // the job as `paidAtVoid` by the shared rule, so a later clear cannot
     // erase it. The phone writes the rule's whole job back: it must arrive.

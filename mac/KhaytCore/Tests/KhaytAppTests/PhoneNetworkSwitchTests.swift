@@ -39,7 +39,7 @@ struct PhoneNetworkSwitchTests {
         let phone = try PhoneRolesTests.codePaired(bench.devices, role: role, name: role)
         let sent = Self.body(#"{"offline":true}"#)
         let headers = phone.headers("POST", Self.path, body: sent)
-        let reply = try await bench.send("POST", Self.path, body: sent, headers: headers, timeout: 30)
+        let reply = try await bench.send("POST", Self.path, body: sent, headers: headers)
         #expect(reply.status == 403, Comment(rawValue: role))
         #expect(reply.json["reason"] as? String == "role-scope" && reply.json["required"] as? String == "owner")
         #expect(reply.headers["x-khayt-reply-mac"] == LanServer.replyMac(key: phone.key, nonce: headers["x-khayt-nonce"] ?? "",
@@ -61,14 +61,14 @@ struct PhoneNetworkSwitchTests {
             let sent = Self.body(#"{"offline":true,"keep":["cloud"]}"#)
             let headers = phone.headers("POST", Self.path, body: sent)
             let before = bench.switchCalls.calls.count
-            let reply = try await bench.send("POST", Self.path, body: sent, headers: headers, timeout: 30)
+            let reply = try await bench.send("POST", Self.path, body: sent, headers: headers)
             #expect(reply.status == 200 && reply.json["ok"] as? Bool == true)
             #expect(reply.headers["x-khayt-reply-mac"] == LanServer.replyMac(key: phone.key, nonce: headers["x-khayt-nonce"] ?? "",
                                                                              status: 200, body: reply.body))
             #expect(bench.switchCalls.calls.count == before + 1)
             #expect(bench.switchCalls.calls.last?.hasSuffix(#"{"offline":true,"keep":["cloud"]}"#) == true)
             // The same signed request again is a replay and flips nothing twice.
-            let replay = try await bench.send("POST", Self.path, body: sent, headers: headers, timeout: 30)
+            let replay = try await bench.send("POST", Self.path, body: sent, headers: headers)
             #expect(replay.status == 401 && bench.switchCalls.calls.count == before + 1)
             // Advertised to the owner, so the phone offers the control only where it works.
             let me = try await PhoneRolesTests.status(bench, phone, "GET", "/api/devices/self")

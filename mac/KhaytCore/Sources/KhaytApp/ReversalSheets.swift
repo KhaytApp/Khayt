@@ -235,7 +235,10 @@ struct CreditNoteSheet: View {
         let inFull = full
         let why = reason
         shop.clearQuestion()
-        Task { await shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull) }
+        // The "up to" this sheet showed (#3317): a job credited or repriced meanwhile is refused, not
+        // quietly held to what is left now.
+        let seen = room
+        Task { await shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull, seenRoom: seen) }
     }
 }
 

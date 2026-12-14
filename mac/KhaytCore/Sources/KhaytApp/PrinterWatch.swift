@@ -393,6 +393,9 @@ final class PrinterWatch {
     /// Each machine's cache entry, in the shape `printer-poll-cache` keeps.
     /// Live status included — only the completions are ever written to disk.
     private var pollCache: [String: JSONValue] = [:]
+    /// Where each machine's time left was last anchored (`TimeLeftAnchor`): the
+    /// whole-percent step it counts down from. Live only, never saved.
+    private var timeLeftAnchors: [Machine.ID: TimeLeftAnchor.Anchor] = [:]
 
     /// Fold one answered poll in, and write the book only if a job just ended.
     private func capture(_ machineId: String, status: KhaytEngine.PrinterStatus,
@@ -812,9 +815,18 @@ final class PrinterWatch {
     /// Write down what one machine said, and act on it.
     private func record(_ machine: Machine, _ answer: Heard, shop: Shop) async {
         switch answer {
-        case .status(let status):
+        case .status(let heard):
             let loadedBefore = readings[machine.id]?.status?.loaded ?? []
             let now = Date()
+            // Counted down from the last whole-percent step, not climbing between
+            // them (TimeLeftAnchor; the desktop's poll cache does the same).
+            var status = heard
+            let ticked = TimeLeftAnchor.apply(timeLeftAnchors[machine.id], state: status.state,
+                                              progressSource: status.progressSource, filename: status.filename,
+                                              progress: Double(status.progress),
+                                              timeRemaining: status.timeRemaining, now: now)
+            timeLeftAnchors[machine.id] = ticked.anchor
+            status.timeRemaining = ticked.timeRemaining
             readings[machine.id] = Reading(status: status, problem: nil, at: now,
                                            consecutiveFailures: 0, lastGood: status, lastOkAt: now)
             // A spool swapped on the machine changes what the library can call

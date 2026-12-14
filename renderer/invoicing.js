@@ -32,7 +32,7 @@ async function numbersFromMain(req) {
     await flushSave();
     r = await window.hubAPI.numbers(req);
   }
-  if (!r || !r.ok) throw new Error((r && r.error) || 'numbers_failed');
+  if (!r || !r.ok) { const err = new Error((r && r.error) || 'numbers_failed'); err.result = r; throw err; }
   for (const k of NUMBER_COUNTERS) if (r.counters && r.counters[k] !== undefined) settings[k] = r.counters[k];
   return r;
 }
@@ -1457,10 +1457,34 @@ function creditNoteStale(order, seenRoom) {
   return null;
 }
 
-/** The sentence for a note the rule refused (lib/invoice-reversal.js creditNote `error`). */
+/**
+ * The sentence for a note the rule refused (lib/invoice-reversal.js creditNote `error`), or main's allocator
+ * refused on the job as on disk (lib/main/invoice-numbers.js creditNote: also `voided`, `not_found`).
+ */
 function creditNoteRefusal(out, order) {
   if (out.error === 'changed') return t('cn.room_changed', { amount: fmtOrderPrice(out.room, order) });
+  if (out.error === 'voided') return t('inv.already_voided');
   return t(out.error === 'no_amount' ? 'cn.no_amount' : 'cn.nothing_left');
+}
+const CN_MAIN_REFUSALS = ['changed', 'voided', 'not_found', 'nothing_to_credit'];
+
+/**
+ * A credit-note number taken for a note then refused, given back (#3317 follow-up: the sequence stays
+ * gapless). Main's counter goes back only while no number was taken since (lib/main/invoice-numbers.js
+ * releaseCreditNote); without main, the window's own counter, by the same rule. A failure keeps the gap.
+ */
+async function releaseCreditNoteNumber(taken) {
+  if (!taken || !taken.after) return;
+  if (taken.main) {
+    try { await numbersFromMain({ op: 'releaseCreditNote', number: taken.number, before: taken.before, after: taken.after }); } catch (_) { /* the gap stays */ }
+    return;
+  }
+  const a = taken.after, b = taken.before || {};
+  if (settings.cnNumYear === a.cnNumYear && settings.cnNumNext === a.cnNumNext) {
+    // As values, as main writes them (#3322 review LOW 1): no `before`, or another year's, is the year's start.
+    settings.cnNumYear = a.cnNumYear;
+    settings.cnNumNext = b.cnNumYear === a.cnNumYear && Number.isFinite(b.cnNumNext) ? b.cnNumNext : 1;
+  }
 }
 
 async function generateCreditNote(order, creditAmount, reason, { full = false, seenRoom = null } = {}) {
@@ -1497,21 +1521,36 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
   // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), from main's one
   // allocator (#3166 review), and only once the note can be issued, so a refused one uses no number.
   const canIssue = R.creditRoom(order, digits) >= 1 / Math.pow(10, digits);
-  let cnNumber;
+  let cnNumber, taken = null;
   if (canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers()) {
-    try { cnNumber = (await numbersFromMain({ op: 'creditNote', year: new Date().getFullYear() })).number; } catch (e) {
+    // MAIN CHECKS THE JOB IN THE WRITE THAT NUMBERS IT (#3317 follow-up; lib/main/invoice-numbers.js creditNote
+    // `orderId`, `seenRoom`): refused there, no number is spent. The flush just before is a whole-book save,
+    // so main mostly judges this window's own copy: it catches what that copy already shows (and anything
+    // main wrote that the save kept), not a phone's credit the window has not heard of. The race is caught by
+    // the window's re-check after the await (below), which gives the number back (releaseCreditNote).
+    const judge = seenRoom != null ? { orderId: order.id, seenRoom } : {};
+    if (seenRoom != null && typeof flushSave === 'function') { try { await flushSave(); } catch (_) { /* main judges the disk */ } }
+    try {
+      taken = await numbersFromMain(Object.assign({ op: 'creditNote', year: new Date().getFullYear() }, judge));
+      taken.main = true;
+      cnNumber = taken.number;
+    } catch (e) {
+      const refused = e && e.result && CN_MAIN_REFUSALS.includes(e.result.error) ? e.result : null;
+      if (refused) { toast(creditNoteRefusal(refused, order), 'warning', 9000); return; }
       toast(t('num.alloc_failed'), 'error', 9000); return;
     }
   } else if (canIssue) {
+    const before = { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext };
     cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
+    taken = { number: cnNumber, before, after: { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext } };
   }
-  // AFTER THE NUMBER (#3317 review MED): the allocation awaits main, and a phone's credit can land meanwhile.
-  // Read the book's job again and judge it once more; from here to the write nothing awaits, so the note is
-  // judged on the job it is written to. A move caught here costs the number taken (a gap, said in the sequence),
-  // never a note for a figure nobody saw. The rule refuses it too (`seenRoom`, the shared vectors).
+  // AFTER THE NUMBER (#3317 review MED): the allocation awaits main, and a change can reach this window
+  // meanwhile. Read the book's job again and judge it once more; from here to the write nothing awaits, so the
+  // note is judged on the job it is written to. A move caught here gives the number back (releaseCreditNote,
+  // only while no number was taken since), never a note for a figure nobody saw. The rule refuses it too.
   if (seenRoom != null) {
     const why = creditNoteStale(order, seenRoom);
-    if (why) { toast(why, 'warning', 9000); return; }
+    if (why) { toast(why, 'warning', 9000); await releaseCreditNoteNumber(taken); return; }
     order = printLog.find((o) => o && o.id === order.id);
   }
   const out = R.creditNote(order, {
@@ -1521,7 +1560,7 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
     orders: typeof printLog !== 'undefined' ? printLog : [], clients: typeof clients !== 'undefined' ? clients : [],
     number: cnNumber,
   });
-  if (!out.ok) { toast(creditNoteRefusal(out, order), 'warning', out.error === 'changed' ? 9000 : undefined); return; }
+  if (!out.ok) { toast(creditNoteRefusal(out, order), 'warning', out.error === 'changed' ? 9000 : undefined); await releaseCreditNoteNumber(taken); return; }
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   // Credited in full: its gift-card money goes back to the cards (money fuzz r6).
   if (order.creditedAt) restoreGiftCardsOnReversal(order);
