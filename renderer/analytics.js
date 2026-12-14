@@ -845,13 +845,18 @@ function renderMonthlyTrendChart() {
     const expH = exp > 0 ? Math.max(2, (exp / maxVal) * chartH) : 0;
     const revY = padT + chartH - revH;
     const expY = padT + chartH - expH;
-    const label = new Date(m + '-01').toLocaleDateString(localeTag(), { month: 'short' });
+    // 'YYYY-MM-01' alone parses as UTC midnight: west of UTC that is the month before. Build it local.
+    const label = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString(localeTag(), { month: 'short' });
     const profit = rev - exp;
-    const profitColor = profit >= 0 ? '#22c55e' : '#ef4444';
+    // C2 (Figma 298:151, panel D): the theme's accent and its neutral ink, not a red/green pair that
+    // colour-blind owners cannot tell apart. Colour stays for the one condition: a month at a loss.
+    const profitColor = profit >= 0 ? 'var(--text)' : 'var(--danger)';
+    const revTip = escapeHtml(`${t('an.monthly_rev')} · ${label}: ${fmtMoney(rev)}`);
+    const expTip = escapeHtml(`${t('an.monthly_exp')} · ${label}: ${fmtMoney(exp)}`);
 
     return `
-      <rect x="${cx - barW - gap / 2}" y="${revY}" width="${barW}" height="${revH}" fill="#22c55e" opacity="0.8" rx="2"/>
-      <rect x="${cx + gap / 2}" y="${expY}" width="${barW}" height="${expH}" fill="#ef4444" opacity="0.7" rx="2"/>
+      <rect class="an-bar an-bar-rev" x="${cx - barW - gap / 2}" y="${revY}" width="${barW}" height="${revH}" fill="var(--accent)" rx="2"><title>${revTip}</title></rect>
+      <rect class="an-bar an-bar-exp" x="${cx + gap / 2}" y="${expY}" width="${barW}" height="${expH}" fill="var(--text-muted)" opacity="0.55" rx="2"><title>${expTip}</title></rect>
       ${(rev > 0 || exp > 0) ? `<text x="${cx}" y="${Math.min(revY, expY) - 4}" text-anchor="middle" font-size="9" fill="${profitColor}" font-weight="600">${fmtMoney(profit)}</text>` : ''}
       <text x="${cx}" y="${padT + chartH + 16}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${label}</text>`;
   }).join('');
@@ -860,8 +865,8 @@ function renderMonthlyTrendChart() {
     <div class="card" style="margin-bottom:16px;">
       <h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.monthly_trend_title'))}</h3>
       <div style="display:flex;gap:16px;margin-bottom:8px;font-size:11px;">
-        <span><span style="display:inline-block;width:10px;height:10px;background:#22c55e;border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.monthly_rev'))}</span>
-        <span><span style="display:inline-block;width:10px;height:10px;background:#ef4444;border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.monthly_exp'))}</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:var(--accent);border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.monthly_rev'))}</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:var(--text-muted);opacity:.55;border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.monthly_exp'))}</span>
         <span style="color:var(--text-muted);">${escapeHtml(t('an.monthly_profit_above'))}</span>
       </div>
       <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;max-width:${svgW}px;overflow:visible;">
@@ -873,6 +878,12 @@ function renderMonthlyTrendChart() {
     </div>`;
 }
 
+/** A line icon from renderer/icons.js (its own SVG, never caller text), or '' where the set is not loaded. */
+function _anIco(name, size) {
+  const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.icon(name, size || 15) : '';
+  return svg ? `<span class="pf-ico" aria-hidden="true">${svg}</span>` : '';
+}
+
 /* ── Revenue forecast (regression over recent months → next 3) ──────────── */
 function renderRevenueForecast() {
   const el = $('#revenueForecastChart');
@@ -881,7 +892,7 @@ function renderRevenueForecast() {
   const f = KhaytForecast.forecast(printLog, { now: Date.now(), months: 6, periods: 3, revenueOf: orderEarnedBase });
   if (f.method === 'none') { el.innerHTML = ''; return; } // nothing to forecast yet
 
-  const monShort = (label) => { try { return new Date(label + '-01').toLocaleDateString(localeTag(), { month: 'short' }); } catch { return label; } };
+  const monShort = (label) => { try { return new Date(+label.slice(0, 4), +label.slice(5, 7) - 1, 1).toLocaleDateString(localeTag(), { month: 'short' }); } catch { return label; } };
   const series = [
     ...f.history.map((h) => ({ label: monShort(h.label), val: h.revenue, projected: false })),
     ...f.projection.map((p) => ({ label: monShort(p.label), val: p.projected, projected: true })),
@@ -1383,7 +1394,7 @@ function renderClientLtvTable() {
 
   const tableRows = ltvData.map((d, i) => `<tr>
     <td style="padding:6px 8px;font-size:12px;">${i + 1}</td>
-    <td style="padding:6px 8px;font-size:12px;">${escapeHtml(d.name)}${d.churnRisk ? ` <span title="${escapeHtml(t('an.churn_risk') || 'Churn risk')}">🟡</span>` : ''}</td>
+    <td style="padding:6px 8px;font-size:12px;">${escapeHtml(d.name)}${d.churnRisk ? ` <span class="an-risk" role="img" style="color:var(--warning)" title="${escapeHtml(t('an.churn_risk') || 'Churn risk')}" aria-label="${escapeHtml(t('an.churn_risk') || 'Churn risk')}">${_anIco('alert', 12)}</span>` : ''}</td>
     <td style="padding:6px 8px;font-size:12px;text-align:end;font-weight:600;">${escapeHtml(fmtPrice(d.ltv))}</td>
     <td style="padding:6px 8px;font-size:12px;text-align:end;">${d.count}</td>
     <td style="padding:6px 8px;font-size:12px;text-align:end;">${escapeHtml(fmtPrice(d.avgVal))}</td>
@@ -3042,7 +3053,7 @@ function openExecutiveSummary() {
   };
 
   openFormModal({
-    title: '📊 ' + (t('exec.title') || 'Executive summary'),
+    title: t('exec.title') || 'Executive summary',
     noSave: true,
     bodyHtml: `<div id="execBody"></div>`,
     onMount(modal) { renderBody(modal); },
@@ -3147,7 +3158,7 @@ function openReportBuilder() {
   };
 
   openFormModal({
-    title: '📑 ' + (t('rb.title') || 'Report builder'),
+    title: t('rb.title') || 'Report builder',
     noSave: true,
     bodyHtml: `<div id="rbBody"></div>`,
     onMount(modal) { render(modal); },
@@ -3582,7 +3593,7 @@ function renderAgedReceivables() {
       ${backRows.map((o) => `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(jobRef(o))} · ${escapeHtml(o.project || '—')} · ${escapeHtml(fmtMoneyIn ? fmtMoneyIn(OP.owedBackOf(o, printLog, { settings, clients }), o.currency || settings.currency) : String(OP.owedBackOf(o, printLog, { settings, clients })))} · ${escapeHtml(String((o.paidAfterVoid && o.paidAfterVoid.at) || ''))}</div>`).join('')}
     </div>` : '';
   if (aged.rows.length === 0) {
-    el.innerHTML = `${backHtml}<p style="color:var(--success);margin:0;">✅ ${escapeHtml(t('an.aged_none'))}</p>`;
+    el.innerHTML = `${backHtml}<p style="color:var(--success);margin:0;">${escapeHtml(t('an.aged_none'))}</p>`;
     return;
   }
   // The screen's own labels keep their en dash; the module's are ASCII because
@@ -3688,7 +3699,7 @@ function renderSurveyAnalytics() {
     <div style="display:flex;flex-direction:column;gap:4px;">
       ${S.spread.map(({ stars: r, count: n, pct }) => {
         return `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;">
-          <span style="width:18px;text-align:end;">${r}⭐</span>
+          <span style="width:30px;text-align:end;white-space:nowrap;" aria-label="${r}">${r} ${_anIco('star', 12)}</span>
           <div style="flex:1;background:var(--bg);border-radius:4px;height:14px;overflow:hidden;">
             <div style="height:100%;width:${pct}%;background:var(--primary);border-radius:4px;transition:width .4s;"></div>
           </div>

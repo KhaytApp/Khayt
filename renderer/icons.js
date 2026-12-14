@@ -101,6 +101,33 @@
     share: '<path d="M12 3.5v11"/><path d="M8.4 7.1L12 3.5l3.6 3.6"/><path d="M4.8 12.5v6.6a1.4 1.4 0 0 0 1.4 1.4h11.6a1.4 1.4 0 0 0 1.4-1.4v-6.6"/>',
     // arrow rightwards / move this on to the next thing
     forward: '<path d="M4 12h15M13.5 6.5L20 12l-6.5 5.5"/>',
+
+    /* ── C2 (Figma 298:151, panel E): the glyphs calls already asked for ────
+      About 50 calls named these (alert, clock, tag, thermo, flask, camera…) and
+      got their emoji fallback, because the set had no path. Drawn on the same
+      24 grid and stroke; the Figma panel holds these exact paths. `chevron`
+      points to the start edge: mirror it with .khayt-ico-flip in RTL. */
+    alert: '<path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    thermo: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 17.5V11"/>',
+    tag: '<path d="M3 11.6V4a1 1 0 0 1 1-1h7.6L21 12.4 12.4 21 3 11.6z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    trend: '<path d="M3 17l5-5 4 3 9-9"/><path d="M3 21h18"/>',
+    flask: '<path d="M9 3h6M10 3v6.5L4.4 19a1.4 1.4 0 0 0 1.2 2h12.8a1.4 1.4 0 0 0 1.2-2L14 9.5V3"/><path d="M7.2 15h9.6"/>',
+    wrench: '<path d="M14.5 3.5a5 5 0 0 0-4.6 6.8L3.5 16.7a2 2 0 0 0 2.8 2.8l6.4-6.4a5 5 0 0 0 6.8-4.6l-3 3-2.5-.5-.5-2.5 3-3z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+    flag: '<path d="M5 21V3.5M5 4h12l-2.5 4.5L17 13H5"/>',
+    factory: '<path d="M2.5 21h19M3.5 21V10l5 3v-3l5 3V4h4.5l1 17"/><path d="M7 17h2M11.5 17h2"/>',
+    droplet: '<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/>',
+    clip: '<path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7-7L13.1 4.4a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/>',
+    camera: '<path d="M4 7.5h3.2L9 4.5h6l1.8 3H20a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5z"/><path d="M10 21h4"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
+    split: '<path d="M3 12h6l6-6h5M9 12l6 6h5"/><path d="M18 3.5 20.5 6 18 8.5M18 15.5l2.5 2.5-2.5 2.5"/>',
+    chevron: '<path d="M14.5 6 8.5 12l6 6"/>',
+    chart: '<path d="M3 21h18M6 17v-6M11 17V5M16 17v-9M21 17v-3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9M12 3C9.5 5.7 8.2 8.7 8.2 12s1.3 6.3 3.8 9"/>',
+    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8L12 3.5z"/>',
   };
 
   /**

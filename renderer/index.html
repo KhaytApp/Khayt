@@ -162,7 +162,7 @@
           <span class="nav-label" data-i18n="tab.settings">Settings</span>
         </button>
         <button type="button" class="btn-sidebar-collapse btn ghost sm" id="btnSidebarCollapse" style="width:100%;margin-top:6px" aria-label="Collapse sidebar" aria-controls="appSidebar" aria-expanded="true">
-          <span aria-hidden="true">‹</span> <span class="collapse-label" data-i18n="nav.collapse">Collapse</span>
+          <span aria-hidden="true" class="sb-chev" data-khayt-icon="chevron" data-icon-size="16"></span> <span class="collapse-label" data-i18n="nav.collapse">Collapse</span>
         </button>
       </div>
     </aside>
@@ -191,7 +191,7 @@
           <span class="dim mono" id="topbarPageSubtitle" style="font-size:12px"></span>
         </div>
         <div class="khayt-search" role="search">
-          <span class="dim" aria-hidden="true">⌕</span>
+          <span class="dim" aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span>
           <input type="text" id="topbarSearchMirror" readonly tabindex="-1" placeholder="Search…" data-i18n-placeholder="search.placeholder" style="cursor:pointer" />
           <kbd class="kh-shortcut" data-mac="⌘K" dir="ltr">Ctrl K</kbd>
         </div>
@@ -200,9 +200,9 @@
           <button type="button" class="btn primary sm" id="btnTopNewJob" data-i18n="js.new_job">New job</button>
           <button type="button" class="btn ghost icon sm" id="themeToggle" title="Toggle theme" aria-label="Toggle theme" data-i18n-title="ui.toggle_theme" data-i18n-aria="ui.toggle_theme">◐</button>
           <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
-          <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search">🔍 <span class="muted kh-shortcut" data-mac="⌘K" dir="ltr" style="font-size:10px">Ctrl K</span></button>
+          <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="18"></span> <span class="muted kh-shortcut" data-mac="⌘K" dir="ltr" style="font-size:10px">Ctrl K</span></button>
           <div class="khayt-bell tb-notif-wrap" style="position:relative">
-            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notifPanel">🔔</button>
+            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notifPanel"><span aria-hidden="true" data-khayt-icon="bell" data-icon-size="18"></span></button>
             <span class="khayt-bdot" id="notifBadge" style="display:none"></span>
             <div id="notifPanel" style="display:none;position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:340px;max-height:480px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-pop);z-index:8000"></div>
           </div>
@@ -210,7 +210,7 @@
           <select class="input" id="locationFilter" hidden aria-label="Location filter" data-i18n-aria="ui.filter_location" data-i18n-title="ui.filter_location" style="width:auto;height:34px;min-width:100px" title="Filter by location">
             <option value="">All locations</option>
           </select>
-          <button type="button" class="btn ghost sm" id="btnNavSwitchOp" title="Switch operator" style="display:none">👤 <span id="operatorNavBadge"></span></button>
+          <button type="button" class="btn ghost sm" id="btnNavSwitchOp" title="Switch operator" style="display:none"><span aria-hidden="true" data-khayt-icon="user" data-icon-size="18"></span> <span id="operatorNavBadge"></span></button>
           <select class="input" id="langSelect" aria-label="Language" data-i18n-aria="a11y.language" style="width:auto;height:34px;min-width:72px">
             <option value="en">EN</option>
             <option value="ar">ع</option>
@@ -1158,11 +1158,11 @@
       <!-- Analytics CSV export bar -->
       <div id="analyticsExportBar" class="card" style="margin-top: 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 16px;">
         <span style="font-size:13px; color:var(--text-muted); flex:1;" data-i18n="an.export_hint">Export data as CSV</span>
-        <button class="btn small ghost" id="btnExecSummary">📊 <span data-i18n="exec.btn">Executive summary</span></button>
-        <button class="btn small ghost" id="btnReportBuilder">📑 <span data-i18n="rb.btn">Report builder</span></button>
-        <button class="btn small ghost" id="btnAnPnlCsv">📊 <span data-i18n="pnl.export_btn">P&L summary</span></button>
-        <button class="btn small ghost" id="btnAnOrdersCsv">📥 <span data-i18n="an.export_orders">Orders CSV</span></button>
-        <button class="btn small ghost" id="btnAnExpensesCsv">📥 <span data-i18n="an.export_expenses">Expenses CSV</span></button>
+        <button class="btn small ghost" id="btnExecSummary"><span aria-hidden="true" data-khayt-icon="chart" data-icon-size="16"></span> <span data-i18n="exec.btn">Executive summary</span></button>
+        <button class="btn small ghost" id="btnReportBuilder"><span aria-hidden="true" data-khayt-icon="doc" data-icon-size="16"></span> <span data-i18n="rb.btn">Report builder</span></button>
+        <button class="btn small ghost" id="btnAnPnlCsv"><span aria-hidden="true" data-khayt-icon="chart" data-icon-size="16"></span> <span data-i18n="pnl.export_btn">P&L summary</span></button>
+        <button class="btn small ghost" id="btnAnOrdersCsv"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="an.export_orders">Orders CSV</span></button>
+        <button class="btn small ghost" id="btnAnExpensesCsv"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="an.export_expenses">Expenses CSV</span></button>
       </div>
       </div>
     </section>
@@ -1178,8 +1178,8 @@
       <div id="materialCostCard"></div>
       <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
         <label class="btn ghost small pro-only" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" data-i18n-title="reorder.auto_hint" title="Automatically create draft purchase orders when stock hits its reorder point"><input type="checkbox" id="chkAutoDraftPo" style="width:auto;margin:0;"> <span data-i18n="reorder.auto_toggle">Auto-draft POs</span></label>
-        <button class="btn ghost small" id="btnExportInventoryCsv" title="Export inventory to CSV">📥 <span data-i18n="common.export_csv">CSV</span></button>
-        <button class="btn ghost small" id="btnSpoolLabels" title="Print QR labels for spools">🏷 <span data-i18n="lbl.print_spools">Labels</span></button>
+        <button class="btn ghost small" id="btnExportInventoryCsv" title="Export inventory to CSV"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="common.export_csv">CSV</span></button>
+        <button class="btn ghost small" id="btnSpoolLabels" title="Print QR labels for spools"><span aria-hidden="true" data-khayt-icon="tag" data-icon-size="16"></span> <span data-i18n="lbl.print_spools">Labels</span></button>
         <button id="btnImportSpoolsCsv" class="btn small ghost" data-i18n="csv.import_spools_btn">Import CSV</button>
         <button id="btnImportSpoolman" type="button" class="btn small ghost" data-i18n="inv.spoolman_import">Import from Spoolman</button>
       </div>
@@ -1203,8 +1203,8 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;" data-i18n="inv.browse_catalog">🔍 Browse Catalog</button>
-            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;" data-i18n="inv.scan_label">📷 Scan Label</button>
+            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span> <span data-i18n="inv.browse_catalog">Browse Catalog</span></button>
+            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="camera" data-icon-size="16"></span> <span data-i18n="inv.scan_label">Scan Label</span></button>
           </div>
 
           <div class="inline-pair">

@@ -1197,9 +1197,9 @@ function renderKanban() {
       }
       const _pl = getPriorityLevel(log);
       const kanbanOperator = log.operatorId ? operators.find(o => o.id === log.operatorId) : null;
-      const operatorBadge = kanbanOperator ? `<span class="operator-badge">${_kBdr ? '' : '👤 '}${escapeHtml(kanbanOperator.name)}</span>` : '';
+      const operatorBadge = kanbanOperator ? `<span class="operator-badge">${_kBdr ? '' : _kIcoL('user', '', 12)}${escapeHtml(kanbanOperator.name)}</span>` : '';
       // Split/sub-order badges
-      const kanbanSplitBadge = log.splitInto && log.splitInto.length > 0 ? `<span class="split-badge">${_kBdr ? '' : '🔀 '}${escapeHtml(t('ord.split_badge', { n: log.splitInto.length }))}</span>` : '';
+      const kanbanSplitBadge = log.splitInto && log.splitInto.length > 0 ? `<span class="split-badge">${_kBdr ? '' : _kIcoL('split', '', 12)}${escapeHtml(t('ord.split_badge', { n: log.splitInto.length }))}</span>` : '';
       const kanbanSubBadge = log.parentOrderId
         ? `<span class="sub-order-badge">↳ #${escapeHtml(jobRef(log.parentOrderId))}</span>`
         : log.reprintOf
@@ -1375,7 +1375,7 @@ function renderNextUp() {
   const mName = (id) => { const m = machines.find(x => x.id === id); return m ? m.name : id; };
   const rows = plan.proposals.map(p => {
     const o = printLog.find(x => x.id === p.orderId);
-    const caveats = (p.caveats || []).map(c => `<div class="next-up-caveat">⚠︎ ${escapeHtml(nextUpWord(c))}</div>`).join('');
+    const caveats = (p.caveats || []).map(c => `<div class="next-up-caveat">${_kIcoL('alert', '', 12)}${escapeHtml(nextUpWord(c))}</div>`).join('');
     return `<div class="next-up-row">
       <div class="next-up-main">
         <div><strong>${escapeHtml(o ? (o.project || jobRef(o)) : p.orderId)}</strong> <span class="next-up-arrow" aria-hidden="true">→</span> ${escapeHtml(mName(p.machineId))}</div>

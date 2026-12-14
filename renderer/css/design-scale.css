@@ -15,3 +15,12 @@
   --r-lg: 16px;        /* cards, sheets */
   --r-pill: 999px;     /* status chips only */
 }
+
+/* C2 panel C: the sidebar collapse is one line chevron (renderer/icons.js) that points to the
+   start edge, turned by the button's own state, so it is right after a restart too and mirrors in
+   Arabic. It used to swap ‹/› only on click, so a sidebar restored collapsed showed the wrong one. */
+#btnSidebarCollapse .sb-chev { display: inline-flex; }
+#btnSidebarCollapse[aria-expanded="false"] .sb-chev,
+[dir="rtl"] #btnSidebarCollapse .sb-chev { transform: scaleX(-1); }
+[dir="rtl"] #btnSidebarCollapse[aria-expanded="false"] .sb-chev { transform: none; }
+.an-risk { display: inline-flex; vertical-align: -1px; }

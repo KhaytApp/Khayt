@@ -708,8 +708,8 @@ async function openFilamentScanner() {
   const bodyHtml = html`
     <!-- Mode toggle -->
     <div style="display:flex; gap:6px; margin-bottom:14px;">
-      <button id="scanModeCamera" class="btn small primary" style="flex:1;">${t('scan.mode_camera') || '📷 Camera Scan'}</button>
-      <button id="scanModeNFC"    class="btn ghost small"  style="flex:1;">${t('scan.mode_nfc')    || '📋 Paste NFC Dump'}</button>
+      <button id="scanModeCamera" class="btn small primary" style="flex:1;">${_iIcoL('camera', '', 16)}${t('scan.mode_camera') || 'Camera Scan'}</button>
+      <button id="scanModeNFC"    class="btn ghost small"  style="flex:1;">${_iIcoL('clipboard', '', 16)}${t('scan.mode_nfc') || 'Paste NFC Dump'}</button>
     </div>
 
     <!-- ── Camera panel ── -->
@@ -2393,7 +2393,7 @@ function showDeductionNotices(notices) {
       case 'consumable_low':
         toast(`${t('cons.low')}: ${n.params.name}`, 'warning', 3000); break;
       case 'packaging_low':
-        toast(`📦 ${t('cons.low')}: ${n.params.name}`, 'warning', 3000); break;
+        toast(`${t('cons.low')}: ${n.params.name}`, 'warning', 3000); break;
       case 'packaging_deducted':
         toast(t('cons.packaging_deducted'), 'info', 2200); break;
       default:
@@ -2531,7 +2531,7 @@ function renderConsumables() {
       ? html`<span style="font-size:10px; background:var(--bg-elev); color:var(--text-dim); padding:1px 6px; border-radius:6px; margin-inline-start:6px; vertical-align:middle;">${c.category}</span>`
       : '';
     const packagingBadge = c.isPackaging
-      ? html`<span style="font-size:10px; background:rgba(251,146,60,0.18); color:var(--warning); padding:1px 6px; border-radius:6px; margin-inline-start:6px; vertical-align:middle;">📦 ${t('cons.packaging_badge')}</span>`
+      ? html`<span style="font-size:10px; background:rgba(251,146,60,0.18); color:var(--warning); padding:1px 6px; border-radius:6px; margin-inline-start:6px; vertical-align:middle;">${_iIcoL('box', '', 12)}${t('cons.packaging_badge')}</span>`
       : '';
     return html`
       <tr${low ? html` style="background:rgba(245,166,35,0.08);"` : ''}>
@@ -2596,7 +2596,7 @@ function openConsumableEditor(id) {
     </div>
     <label style="margin-top:12px; display:flex; align-items:center; gap:8px; cursor:pointer;">
       <input type="checkbox" id="consIsPackaging" style="width:auto; margin:0;" ${draft.isPackaging ? 'checked' : ''}>
-      <span>📦 ${t('cons.is_packaging')}</span>
+      <span>${_iIcoL('box', '', 16)}${t('cons.is_packaging')}</span>
     </label>`;
 
   openFormModal({
@@ -2684,10 +2684,10 @@ function renderSupplierReorderList() {
     const sup = supId !== '__unknown__' ? suppliers.find(s => s.id === supId) : null;
     const supName = sup ? sup.name : (t('sup.unknown') || 'Unknown supplier');
     const phoneBtn = sup?.phone
-      ? html`<a href="https://wa.me/${encodeURIComponent(sup.phone.replace(/\D/g, ''))}" target="_blank" class="btn small ghost" style="font-size:11px;">📲 ${sup.phone}</a>`
+      ? html`<a href="https://wa.me/${encodeURIComponent(sup.phone.replace(/\D/g, ''))}" target="_blank" class="btn small ghost" style="font-size:11px;">${_iIcoL('message', '', 16)}<span dir="ltr">${sup.phone}</span></a>`
       : '';
     const webBtn = sup?.website && safeHttpUrl(sup.website)
-      ? html`<a href="${/* vouched: util.js safeHttpUrl returns the checked http(s) URL already escaped */ rawHtml(safeHttpUrl(sup.website))}" target="_blank" rel="noopener noreferrer" class="btn small ghost" style="font-size:11px;">🌐 ${t('sup.website') || 'Website'}</a>`
+      ? html`<a href="${/* vouched: util.js safeHttpUrl returns the checked http(s) URL already escaped */ rawHtml(safeHttpUrl(sup.website))}" target="_blank" rel="noopener noreferrer" class="btn small ghost" style="font-size:11px;">${_iIcoL('globe', '', 16)}${t('sup.website') || 'Website'}</a>`
       : '';
     const itemRows = items.map(item => {
       const needed = Math.max(0, (item.reorderPoint ?? settings.lowStockThreshold ?? 200) * 2 - item.weight);
@@ -2748,7 +2748,7 @@ function renderSuppliers() {
     return html`<tr data-supplier-id="${s.id}">
       <td><strong>${s.name}</strong>${s.notes ? html`<div style="font-size:11px;color:var(--text-muted);">${s.notes}</div>` : ''}</td>
       <td>${t('sup.cat.' + (s.category || 'other'))}</td>
-      <td>${s.phone ? html`<button class="btn small ghost" data-act="sup-wa" data-id="${s.id}" title="WhatsApp">📲 ${s.phone}</button>` : '—'}</td>
+      <td>${s.phone ? html`<button class="btn small ghost" data-act="sup-wa" data-id="${s.id}" title="WhatsApp">${_iIcoL('message', '', 16)}<span dir="ltr">${s.phone}</span></button>` : '—'}</td>
       <td>${s.leadDays ? `${String(s.leadDays)} ${t('common.days')}` : '—'}</td>
       <td style="font-variant-numeric:tabular-nums;">${totalSpent > 0 ? fmtPrice(totalSpent) : '—'}</td>
       <td>
@@ -3315,7 +3315,7 @@ function openBundlesModal() {
   const prodOpts = prodOptRows.length ? prodOptRows
     : html`<p style="font-size:12px;color:var(--text-muted);">${t('store.no_products') || 'Add products first'}</p>`;
   openFormModal({
-    title: `🎁 ${t('bundle.title') || 'Bundles'}`,
+    title: `${t('bundle.title') || 'Bundles'}`,
     noSave: true,
     bodyHtml: html`
       <div id="bundleList">${rows}</div>
@@ -4685,7 +4685,7 @@ function renderPurchaseOrders() {
         <option value="partial"${poStatusFilter==='partial'?' selected':''}>${t('po.partial')}</option>
         <option value="received"${poStatusFilter==='received'?' selected':''}>${t('po.status.received')}</option>
       </select>
-      <button class="btn small pro-only" data-act="batch-gen-pos">📦 ${t('po.batch_gen')}</button>
+      <button class="btn small pro-only" data-act="batch-gen-pos">${_iIcoL('box', '', 16)}${t('po.batch_gen')}</button>
     </div>
     ${agingHtml}
     ${relevant.length === 0
@@ -4730,13 +4730,13 @@ function renderPurchaseOrders() {
               <td>
                 <span class="po-badge ${po.status}">${isPartial ? t('po.partial') : t('po.status.' + po.status)}</span>
                 ${po.supplierInvoice ? (po.invoiceDiscrepancy
-                  ? html`<span class="ap-mismatch-badge" title="${t('po.ap_mismatch')}">⚠ ${t('po.ap_mismatch')}</span>`
+                  ? html`<span class="ap-mismatch-badge" title="${t('po.ap_mismatch')}">${_iIcoL('alert', '', 12)}${t('po.ap_mismatch')}</span>`
                   : html`<span class="ap-matched-badge" title="${t('po.ap_matched')}">✔ ${t('po.ap_matched')}</span>`) : ''}
               </td>
               <td style="white-space:nowrap;">
                 ${(po.status === 'ordered' || isPartial) ? html`<button class="btn small success" data-act="po-receive" data-id="${po.id}">${isPartial ? t('po.receive_more') : t('po.receive')}</button>` : html`<span style="font-size:11px; color:var(--text-muted);">${po.receivedAt || ''}</span>`}
                 ${isPartial ? html`<button class="btn small ghost" data-act="po-close" data-id="${po.id}" style="margin-inline-start:4px;">${t('po.close_po')}</button>` : ''}
-                ${(po.status === 'received' || isPartial) ? html`<button class="btn small ghost pro-only" data-act="po-record-invoice" data-id="${po.id}" style="margin-inline-start:4px;" title="${t('po.ap_record')}">🧾 ${t('po.ap_record')}</button>` : ''}
+                ${(po.status === 'received' || isPartial) ? html`<button class="btn small ghost pro-only" data-act="po-record-invoice" data-id="${po.id}" style="margin-inline-start:4px;" title="${t('po.ap_record')}">${_iIcoL('receipt', '', 16)}${t('po.ap_record')}</button>` : ''}
                 <button class="btn danger small" data-act="po-del" data-id="${po.id}" style="margin-inline-start:4px;" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
               </td>
             </tr>`;
@@ -4892,12 +4892,12 @@ function openShoppingList() {
     html`<div class="shop-row"><span class="shop-dot" style="background:${safeCssColor(r.color)}"></span><span class="shop-name">${r.name}</span><span class="shop-amt">${r.have} g <span class="shop-arrow">→</span> ${r.buy} g</span></div>`)}</div>`);
 
   openFormModal({
-    title: '🛒 ' + (t('shop.title') || 'Shopping list'),
+    title: t('shop.title') || 'Shopping list',
     noSave: true,
     bodyHtml: html`<div class="shop-list">${listHtml}</div>
       <div style="display:flex;gap:8px;margin-top:14px;">
-        <button type="button" class="btn primary" id="shopCopyBtn">📋 ${t('shop.copy') || 'Copy list'}</button>
-        <button type="button" class="btn ghost" id="shopPrintBtn">🖨 ${t('common.print') || 'Print'}</button>
+        <button type="button" class="btn primary" id="shopCopyBtn">${_iIcoL('clipboard', '', 16)}${t('shop.copy') || 'Copy list'}</button>
+        <button type="button" class="btn ghost" id="shopPrintBtn">${_iIcoL('printer', '', 16)}${t('common.print') || 'Print'}</button>
       </div>`,
     onMount(modal) {
       modal.querySelector('#shopCopyBtn')?.addEventListener('click', () => { copyAndToast(text); });
@@ -5137,7 +5137,7 @@ ${blocks}
   } else if (window.hubAPI?.saveHtml) {
     const saved = await window.hubAPI.saveHtml(String(doc), `spool-labels-${items[0].id}${items.length > 1 ? '-' + items.length : ''}.html`);
     if (saved?.path) window.hubAPI?.openPath?.(saved.path);
-    toast((_invBdr ? '' : '🏷 ') + (t('inv.label_generated') || 'Label generated'), 'success');
+    toast(t('inv.label_generated') || 'Label generated', 'success');
   }
 }
 
