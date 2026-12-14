@@ -49,21 +49,24 @@ struct Dashboard: View {
     /// Money (weighted 1) and Machines (weighted 1.7), side by side when
     /// there is room. Without the money (a level that may not see it, or a
     /// shop that turned it off) Machines has the row.
-    @ViewBuilder private func topCards(showsMoney: Bool, across: Bool) -> some View {
+    @ViewBuilder private func topCards(showsMoney: Bool, width: CGFloat) -> some View {
         let machines = !shop.siteMachinesInUse.isEmpty
+        let across = width >= Self.cardsAcrossFrom
+        // Beside the money card, the machines card is what is left of the width.
+        let machinesWidth = across && showsMoney ? width - Self.moneyCardWidth - 14 : width
         if across {
             HStack(alignment: .top, spacing: 14) {
                 if showsMoney {
                     TodayMoneyCard(shop: shop)
-                        .frame(maxWidth: machines ? 420 : .infinity)
+                        .frame(maxWidth: machines ? Self.moneyCardWidth : .infinity)
                 }
-                if machines { TodayMachinesCard(shop: shop) }
+                if machines { TodayMachinesCard(shop: shop, showsEnds: machinesWidth >= Self.machinesEndsFrom) }
             }
             .fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(spacing: 14) {
                 if showsMoney { TodayMoneyCard(shop: shop) }
-                if machines { TodayMachinesCard(shop: shop) }
+                if machines { TodayMachinesCard(shop: shop, showsEnds: machinesWidth >= Self.machinesEndsFrom) }
             }
         }
     }
@@ -72,6 +75,10 @@ struct Dashboard: View {
     private static let twoColumnFrom: CGFloat = 1120
     /// Below this the Money and Machines cards stack.
     private static let cardsAcrossFrom: CGFloat = 900
+    /// The money card's width beside the machines card.
+    private static let moneyCardWidth: CGFloat = 380
+    /// The machines card's width from which a row also says when the print ends.
+    private static let machinesEndsFrom: CGFloat = 640
 
     var body: some View {
         GeometryReader { geo in
@@ -86,7 +93,7 @@ struct Dashboard: View {
                 VStack(alignment: .leading, spacing: 22) {
                     if let facts = shop.facts {
                         TodayHeader(shop: shop, facts: facts, attention: items.count, dueToday: due.today)
-                        topCards(showsMoney: showsMoney, across: geo.size.width >= Self.cardsAcrossFrom)
+                        topCards(showsMoney: showsMoney, width: geo.size.width)
                     }
                     if wide {
                         HStack(alignment: .top, spacing: 24) {

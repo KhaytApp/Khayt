@@ -52,6 +52,8 @@ struct TodayMoneyCard: View {
 /// Every machine that is printing, one line each, then a line for the rest.
 struct TodayMachinesCard: View {
     let shop: Shop
+    /// Whether a row has room for "· Ends 2:04 PM" after the time left.
+    var showsEnds = true
 
     /// The printing job of each machine, built once for the draw.
     private static func printingJobs(_ shop: Shop) -> [String: Order] {
@@ -98,7 +100,7 @@ struct TodayMachinesCard: View {
                     .font(TypeScale.body()).foregroundStyle(.secondary)
             }
             ForEach(printing, id: \.0.id) { machine, status in
-                Row(machine: machine, status: status, job: jobs[machine.id], shop: shop)
+                Row(machine: machine, status: status, job: jobs[machine.id], shop: shop, showsEnds: showsEnds)
             }
             if let rest = Self.restLine(shop, printing: Set(printing.map(\.0.id))) {
                 HStack(spacing: 8) {
@@ -119,22 +121,24 @@ struct TodayMachinesCard: View {
         let status: KhaytEngine.PrinterStatus
         let job: Order?
         let shop: Shop
+        let showsEnds: Bool
 
         var body: some View {
             let words = shop.words
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Circle().fill(Khayt.thread).frame(width: 8, height: 8)
                 Text(machine.name).font(TypeScale.body(weight: .medium)).lineLimit(1)
-                    .frame(width: 130, alignment: .leading)
+                    .frame(width: 110, alignment: .leading)
                 Text(verbatim: what).font(TypeScale.body()).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                ThreadBar(progress: Double(status.progress) / 100).frame(width: 120)
+                    .lineLimit(1).truncationMode(.tail)
+                    .frame(minWidth: 40, maxWidth: .infinity, alignment: .leading)
+                ThreadBar(progress: Double(status.progress) / 100).frame(width: 100)
                 Text(verbatim: words.numeral(status.progress) + "%")
                     .font(TypeScale.body(weight: .semibold)).monospacedDigit()
+                    .fixedSize()
                     .frame(minWidth: 36, alignment: .trailing)
-                Text(verbatim: when(words)).font(TypeScale.caption()).monospacedDigit()
-                    .foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: when(words, ends: showsEnds)).font(TypeScale.caption()).monospacedDigit()
+                    .foregroundStyle(.secondary).lineLimit(1).fixedSize()
             }
         }
 
@@ -144,11 +148,12 @@ struct TodayMachinesCard: View {
             return status.filename.isEmpty ? shop.words.callIt("mac.live") : status.filename
         }
 
-        /// "1h 20m · Ends 2:04 PM", whichever of the two the reading allows.
-        private func when(_ words: Words) -> String {
+        /// "1h 20m · Ends 2:04 PM", whichever of the two the reading allows; the end
+        /// time only when there is room, or when it is all the reading has.
+        private func when(_ words: Words, ends: Bool) -> String {
             var parts: [String] = []
             if let left = status.timeRemaining, left > 0 { parts.append(PrinterWatch.spell(left, words)) }
-            if let ends = EndsAtText.reading(status, words: words) { parts.append(ends) }
+            if ends || parts.isEmpty, let at = EndsAtText.reading(status, words: words) { parts.append(at) }
             return parts.joined(separator: " · ")
         }
     }
