@@ -2161,3 +2161,9 @@
 "move.jump_ask" = "%1$@, %2$@ aşamasına taşınsın mı?";
 "move.confirm_back" = "Geri al";
 "move.confirm" = "Taşı";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Tamamını alacak kaydet";
+"cn.up_to" = "En fazla %@";
+"cn.over_room" = "Alacak kaydedilebilecek tutardan (%@) fazla.";
+"cn.no_amount" = "Alacak tutarını girin ya da Tamamını alacak kaydet’i seçin.";

@@ -2161,3 +2161,9 @@
 "move.jump_ask" = "%1$@ zu %2$@ verschieben?";
 "move.confirm_back" = "Zurückverschieben";
 "move.confirm" = "Verschieben";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Vollständig gutschreiben";
+"cn.up_to" = "Bis zu %@";
+"cn.over_room" = "Das ist mehr als noch gutgeschrieben werden kann (%@).";
+"cn.no_amount" = "Betrag für die Gutschrift eingeben oder „Vollständig gutschreiben“ wählen.";

@@ -2161,3 +2161,9 @@
 "move.jump_ask" = "将 %1$@ 移至%2$@？";
 "move.confirm_back" = "退回";
 "move.confirm" = "移动";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "全额贷记";
+"cn.up_to" = "最多 %@";
+"cn.over_room" = "超过了可贷记的余额（%@）。";
+"cn.no_amount" = "请输入贷记金额，或选择“全额贷记”。";
