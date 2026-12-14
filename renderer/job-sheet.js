@@ -801,7 +801,8 @@
   function openNewJobSheet(opts) { openJobSheet(null, opts); }
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#btnNewJobSheet')) openNewJobSheet();
+    // The jobs toolbar's button, and the top bar's on every screen (Today, C3).
+    if (e.target.closest('#btnNewJobSheet, #btnTopNewJob')) openNewJobSheet();
   });
 
   Object.assign(global, { openJobSheet, openNewJobSheet });
