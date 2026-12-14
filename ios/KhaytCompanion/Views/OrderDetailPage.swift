@@ -789,6 +789,17 @@ struct OrderDetailPage: View {
             default: break
             }
         }
+        // `-KhaytThisPayment empty|typed|above|correct` with the sample shop and
+        // `-KhaytOpen order:<id>`: Figma 431:3's A–D. The sample job is paid
+        // 30% of its bill first, then Record payment opens.
+        if settings.isSampleShop, UserDefaults.standard.string(forKey: "KhaytThisPayment") != nil, !Self.priceCutShown,
+           let payment {
+            Self.priceCutShown = true
+            try? await api.debugSetPaid(orderId: order.id, paid: (payment.billed * 0.3).rounded())
+            await loadPayment()
+            try? await Task.sleep(for: .milliseconds(800))
+            recordingPayment = true
+        }
         // `-KhaytPriceCut card|question|refund|kept` with the sample shop and
         // `-KhaytOpen order:<id>`: Figma 403:3's states (D0, A, C, D). The
         // sample job is paid 150 above its price first.

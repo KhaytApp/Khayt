@@ -1,0 +1,1 @@
+- Mac: removing a payment provider's webhook or the WhatsApp delivery reports hook now asks first, naming what stops, like every other destructive button; Cancel is the default.

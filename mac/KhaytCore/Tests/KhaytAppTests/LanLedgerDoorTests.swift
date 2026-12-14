@@ -202,7 +202,7 @@ struct LanLedgerDoorTests {
             let body = Data(text.utf8)
             var headers = owner.headers("POST", "/api/store/deltas", body: body)
             headers["content-type"] = "application/json"
-            return (try await bench.send("POST", "/api/store/deltas", body: body, headers: headers, timeout: 30), headers)
+            return (try await bench.send("POST", "/api/store/deltas", body: body, headers: headers), headers)
         }
         let refusals = """
         {"deltas":[{"collection":"stockMoves","record":\(Self.badMove)},

@@ -10,7 +10,8 @@
 # The capture: a DEBUG build of the app run twice (KHAYT_LANG=en, then ar) with KHAYT_SNAPSHOT_HELP=1
 # (mac/KhaytCore/Sources/KhaytApp/SnapshotHelp.swift, DEBUG-only), each run photographing the twelve
 # help slots by window number and merging manifest.json. GitHub's runner only; nothing is published
-# or released.
+# or released. The same run also takes the website's two main-window pictures (site/home-hero and
+# site/board, `"article": "site"` in the manifest), real windows rather than offscreen renders.
 name: Mac help screenshots
 
 on:

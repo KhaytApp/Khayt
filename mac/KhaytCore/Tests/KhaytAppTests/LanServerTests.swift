@@ -356,7 +356,14 @@ struct LanServerTests {
         /// Any method, any body — the REST routes take PATCH and DELETE.
         /// `timeout`: how long this one request may take, in place of the
         /// session's 900 s. For a test whose failure is a HANG, so it fails
-        /// in seconds instead of holding a CI shard for a quarter of an hour.
+        /// in minutes instead of holding a CI shard for a quarter of an hour.
+        ///
+        /// NEVER for an ordinary request, and never under 300 s
+        /// (`LanRequestPatienceTests`). The wait is for this server's turn on
+        /// the main actor, not for the server: `timeout: 30` copied onto
+        /// ordinary requests failed merge groups with -1001 on a working server
+        /// (LanOwnerViewsTests, run 49158159567, Dec 13), the same fault the
+        /// session's 900 below was raised three times to cure.
         func send(_ method: String, _ path: String, body: Data? = nil,
                   headers: [String: String] = [:], timeout: TimeInterval? = nil) async throws -> Reply {
             var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)\(path)")!)

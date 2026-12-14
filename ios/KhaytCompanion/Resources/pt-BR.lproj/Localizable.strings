@@ -636,7 +636,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Registrar pagamento";
-"pay.amount_paid" = "Valor pago";
 "pay.method" = "Forma";
 "pay.method.cash" = "Dinheiro";
 "pay.method.mada" = "Mada";
@@ -652,8 +651,6 @@
 "pay.owed" = "%@ a receber";
 "pay.billed" = "Total";
 "pay.total_hint" = "Tudo o que foi pago neste trabalho até agora, não só o dinheiro de hoje.";
-"pay.received_now" = "Recebido agora";
-"pay.received_hint" = "O dinheiro que você está recebendo agora. Ele é somado ao que já foi pago neste trabalho.";
 "pay.over_balance" = "É mais do que o devido. Devido: %@.";
 "pay.positive_only" = "Informe o dinheiro recebido. Um reembolso é registrado pelo dono.";
 "pay.not_payable" = "Este trabalho foi cancelado ou creditado, então não aceita pagamento.";
@@ -2139,6 +2136,17 @@
 "above.plan_recorded" = "O plano de pagamento deste trabalho registra mais do que isso como pago. Corrija primeiro os pagamentos do plano.";
 "above.changed" = "Isso mudou desde que foi mostrado: outro dispositivo alterou o preço ou o pagamento. Nada foi registrado; agora é mostrado como está.";
 
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "Este pagamento";
+"pay.paid_so_far" = "Pago até agora: %@";
+"pay.owed_after" = "Em aberto depois: %@";
+"pay.above_bill_by" = "Acima da fatura em %@";
+"pay.paid_in_full" = "Pago integralmente";
+"pay.correct_total" = "Corrigir o total pago";
+"pay.total_paid_so_far" = "Total pago até agora";
+"pay.back_to_this_payment" = "Registrar um novo pagamento";
+"pay.over_owed_now" = "É mais do que o devido (%@).";
+
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Escolher outro Mac";
 "pair.copy_failed.title" = "Não foi possível copiar o livro";
@@ -2153,3 +2161,9 @@
 "move.jump_ask" = "Mover %1$@ para %2$@?";
 "move.confirm_back" = "Voltar";
 "move.confirm" = "Mover";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Creditar o total";
+"cn.up_to" = "Até %@";
+"cn.over_room" = "É mais do que resta a creditar (%@).";
+"cn.no_amount" = "Digite um valor a creditar, ou escolha Creditar o total.";

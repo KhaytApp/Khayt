@@ -256,6 +256,7 @@ struct ThisPaymentTests {
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
         #expect(sheet.contains("answer: .init(choice: .keep, excess: excess))"), "Keep answers with the figure shown")
         #expect(sheet.contains("return (due, cutToAsk(due?.aboveBill, digits: digits))"), "the card shows what readDue read")
+        #expect(sheet.contains("if cutAsked { return true }"), "Save is off while the card asks")
     }
 
     @Test("what Save sends: opening + this payment, an empty box adds nothing, the correction box as typed")

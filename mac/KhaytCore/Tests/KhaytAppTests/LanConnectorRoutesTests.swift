@@ -293,7 +293,7 @@ struct LanConnectorRoutesTests {
         #expect(again.status == 403 && again.text == LanServer.connectorsOffBody, "announce while off: \(again.status) \(again.text)")
         var sent = peer.headers("PUT", "\(Self.slices)/\(sliceId)/file", bodyHash: Self.hexSha(Self.gcode))
         sent[LanServer.connectorHashHeader] = Self.hexSha(Self.gcode)
-        let filed = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: sent, timeout: 30)
+        let filed = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: sent)
         #expect(filed.status == 403 && filed.text == LanServer.connectorsOffBody, "the file while off: \(filed.status) \(filed.text)")
         let waiting = try await Self.call(bench, peer, "GET", "\(Self.slices)/\(sliceId)")
         #expect(waiting.status == 403, "every connector route is closed, not only the two that write")
@@ -303,7 +303,7 @@ struct LanConnectorRoutesTests {
         bench.box.slicersAccepting = true
         var resent = peer.headers("PUT", "\(Self.slices)/\(sliceId)/file", bodyHash: Self.hexSha(Self.gcode))
         resent[LanServer.connectorHashHeader] = Self.hexSha(Self.gcode)
-        let back = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: resent, timeout: 30)
+        let back = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: resent)
         #expect(back.status == 201, "on again: \(back.status) \(back.text)")
     }
 
@@ -327,7 +327,7 @@ struct LanConnectorRoutesTests {
         let headers = peer.headers("PUT", "\(Self.slices)/\(sliceId)/file", bodyHash: Self.hexSha(Self.gcode))
         var sent = headers
         sent[LanServer.connectorHashHeader] = Self.hexSha(Self.gcode)
-        let filed = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: sent, timeout: 30)
+        let filed = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: sent)
         #expect(filed.status == 201, "\(filed.text)")
         #expect(filed.json["state"] as? String == "in-inbox")
         #expect(Self.signedBy(filed, peer, nonce: try #require(headers["x-khayt-nonce"])))

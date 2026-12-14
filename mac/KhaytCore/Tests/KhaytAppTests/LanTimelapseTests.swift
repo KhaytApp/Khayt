@@ -94,7 +94,7 @@ struct LanTimelapseTests {
         let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
         for (method, path, want) in [("GET", "/api/orders/J1/timelapse", 200), ("POST", "/api/orders/J1/timelapse/keep", 201)] {
             let headers = phone.headers(method, path)
-            let reply = try await bench.send(method, path, body: nil, headers: headers, timeout: 30)
+            let reply = try await bench.send(method, path, body: nil, headers: headers)
             #expect(reply.status == want, Comment(rawValue: path))
             let mac = try #require(reply.headers["x-khayt-reply-mac"], Comment(rawValue: path))
             #expect(mac == LanServer.replyMac(key: phone.key, nonce: headers["x-khayt-nonce"] ?? "", status: reply.status, body: reply.body),

@@ -60,6 +60,69 @@ struct CreditNoteAmountTests {
         }
     }
 
+    static func order(price: Double, earlier: JSONValue?) -> JSONValue {
+        var notes: [JSONValue] = []
+        if case .array(let a)? = earlier {
+            notes = a.enumerated().map { i, n in
+                .object(["id": .string("e\(i)"), "amount": n, "reason": .string(""), "issuedAt": .string("2026-06-01T00:00:00.000Z")])
+            }
+        }
+        return .object(["id": .string("J1"), "price": .number(price), "status": .string("delivered"),
+                        "creditNotes": .array(notes)])
+    }
+
+    /// The vectors' `seenRoom` section (#3317): what the sheet showed as "up to" goes with the write, and a
+    /// job credited or repriced since is refused `changed`, with the room now, as the desktop and the phone.
+    @Test("every seenRoom vector, through the engine the Mac issues with")
+    func seenRoomVectors() async throws {
+        let engine = try KhaytEngine()
+        guard case .array(let vectors)? = try Self.file()["seenRoom"] else { Issue.record("no seenRoom section"); return }
+        #expect(vectors.count >= 10)
+        for case .object(let v) in vectors {
+            let name: String = { if case .string(let s)? = v["name"] { return s }; return "?" }()
+            guard case .object(let want)? = v["expect"], let price = Self.number(v["price"]) else {
+                Issue.record("\(name): unreadable"); continue
+            }
+            let out = try await engine.creditNote(Self.order(price: price, earlier: v["earlier"]),
+                                                  amount: Self.number(v["amount"]) ?? 0, reason: "x", now: Date(),
+                                                  id: "cn", full: v["full"] == .bool(true),
+                                                  seenRoom: Self.number(v["seenRoom"]))
+            #expect(.bool(out.ok) == want["ok"], "\(name): ok")
+            if out.ok {
+                if case .object(let note)? = out.note { #expect(note["amount"] == want["amount"], "\(name): amount") }
+                else { Issue.record("\(name): no note") }
+            } else {
+                #expect(out.error.map(JSONValue.string) == want["error"], "\(name): error")
+                if let room = Self.number(want["room"]) { #expect(out.room == room, "\(name): room now") }
+            }
+        }
+    }
+
+    @Test("the write: a moved room is refused with the room now, and nothing is issued or numbered")
+    func changedRefusal() async throws {
+        let engine = try KhaytEngine()
+        var root: [String: JSONValue] = ["printLog": .array([Self.order(price: 200, earlier: .array([.number(50)]))]),
+                                         "settings": .object([:])]
+        var c = DateComponents(); c.year = 2026; c.month = 6; c.day = 15
+        let now = Calendar.book.date(from: c) ?? Date()
+        do {
+            _ = try await Shop.applyCredit(&root, id: "J1", amount: 100, reason: "x", engine: engine, now: now,
+                                           noteId: "a", nothing: "none", gone: "gone", seenRoom: 200,
+                                           changed: { "now \($0)" }, year: 2026)
+            Issue.record("a moved room credited something")
+        } catch let refused as Shop.MoveRefused {
+            #expect(refused.sentence == "now 150.0")
+        }
+        #expect(Shop.settings(root)["cnNumNext"] == nil, "no number spent on a note never issued")
+        // What it shows now goes through.
+        let out = try await Shop.applyCredit(&root, id: "J1", amount: 100, reason: "x", engine: engine, now: now,
+                                             noteId: "b", nothing: "none", gone: "gone", seenRoom: 150,
+                                             changed: { "now \($0)" }, year: 2026)
+        if case .object(let note)? = out.note { #expect(note["amount"] == .number(100)) } else { Issue.record("no note") }
+        let tools = MenuCoverageTests.source("Shop+OrderTools.swift")
+        #expect(tools.contains("words.callIt(\"cn.room_changed\""), "the sentence names the room now")
+    }
+
     @Test("the sheet: Generate only for an amount of at least a cent within the room, or in full")
     func sheetRules() {
         #expect(!CreditNoteSheet.canIssue(nil, room: 200, full: false), "empty")
@@ -106,7 +169,8 @@ struct CreditNoteAmountTests {
         #expect(sheet.contains("@State private var amount: Double?"), "opens EMPTY")
         #expect(!sheet.contains("amount = room\n            loaded = true"), "never prefilled with the room")
         #expect(sheet.contains("\"cn.up_to\"") && sheet.contains("\"cn.over_room\"") && sheet.contains("\"cn.credit_full\""))
-        #expect(sheet.contains("shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull)"))
+        #expect(sheet.contains("shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull, seenRoom: seen)"))
+        #expect(sheet.contains("let seen = room"), "the room the sheet SHOWED, not one read again at Generate")
         #expect(!sheet.contains("mac.credit_room"))
         let tools = MenuCoverageTests.source("Shop+OrderTools.swift")
         #expect(tools.contains("out.error == \"no_amount\" ? (noAmount ?? nothing) : nothing"))

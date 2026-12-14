@@ -9899,7 +9899,8 @@ public actor KhaytEngine {
                            counter: [String: JSONValue] = [:], year: Int? = nil,
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
                            digits: Int? = nil, stampInvoice: Bool = false,
-                           liveTax: Bool = false, full: Bool = false) throws -> CreditIssued {
+                           liveTax: Bool = false, full: Bool = false,
+                           seenRoom: Double? = nil) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9912,6 +9913,8 @@ public actor KhaytEngine {
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
           // Credit in full BY NAME (#3292): an empty or 0 amount no longer means the whole invoice.
           + " if (ARG15) opts.full = true;"
+          // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
+          + " if (ARG16 != null) opts.seenRoom = ARG16;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
           // `liveTax` (the Mac, #3132): no stamp, settings that are the
@@ -9929,7 +9932,7 @@ public actor KhaytEngine {
           // stamped, on lost settings; a stamped job is left as it is).
           + " if (r.ok && ARG13) KhaytInvoiceDocument.stampInvoiceTax(o, s);"
           + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
-          + "   number: r.ok ? number : null,"
+          + "   number: r.ok ? number : null, room: typeof r.room === 'number' ? r.room : null,"
           + "   counter: r.ok && number ? { cnNumNext: c.cnNumNext, cnNumYear: c.cnNumYear } : null,"
           + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) };"
           + " })(ARG0, ARG5, ARG6, ARG7, ARG8, ARG9, ARG10)",
@@ -9937,7 +9940,7 @@ public actor KhaytEngine {
              .object(ruleSettings(settings)), .string(language), kept,
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
              try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
-             .bool(stampInvoice), .bool(liveTax), .bool(full)],
+             .bool(stampInvoice), .bool(liveTax), .bool(full), seenRoom.map { .number($0) } ?? .null],
             as: CreditIssued.self)
     }
 
@@ -12817,7 +12820,8 @@ public actor KhaytEngine {
         /// firmware.
         public let progressSource: String?
         public let filename: String
-        public let timeRemaining: Double?
+        /// `var` so the Mac can count it down between whole-percent steps (`TimeLeftAnchor`).
+        public var timeRemaining: Double?
         public let tempNozzle: Double?
         public let tempBed: Double?
         public let type: String
@@ -14255,8 +14259,9 @@ public actor KhaytEngine {
         /// lib `aboveBillNow`: what is paid above the bill now, at the job's
         /// digits (a plan's question is said only while it is above 0).
         public var aboveNow: Double? = nil
-        /// lib `owedBackOf` for the job: what it keeps owed back now. The
-        /// question's Refund is at most this (`answerAboveBill`).
+        /// lib `owedBackOf` for the job: what it keeps owed back now, with a
+        /// question or without (Dec 13). The question's Refund is at most this
+        /// (`answerAboveBill`).
         public var owedBack: Double? = nil
     }
 
@@ -14339,8 +14344,10 @@ public actor KhaytEngine {
                         + " var q = o.aboveBillAsk; if (q && typeof q === 'object' && q.key != null) {"
                         + " r.ask = {key: String(q.key), amount: +q.amount || 0, at: q.at || null,"
                         + " planHeld: q.planHeld === true, repeated: q.repeated === true};"
-                        + " if (P.aboveBillNow) r.aboveNow = P.aboveBillNow(o, ctx);"
-                        + " if (P.owedBackOf) r.owedBack = P.owedBackOf(o, ctx.orders && ctx.orders.length ? ctx.orders : [o], ctx); }"
+                        + " if (P.aboveBillNow) r.aboveNow = P.aboveBillNow(o, ctx); }"
+                        // Every job, not only one with a question: the This payment sheet's
+                        // "Paid so far" is paid and the money kept owed back (Dec 13).
+                        + " if (P.owedBackOf) r.owedBack = P.owedBackOf(o, ctx.orders && ctx.orders.length ? ctx.orders : [o], ctx);"
                         + " return r; })"
                         + "(ARG0, {settings: ARG1, orders: ARG2, clients: ARG3})",
                           [order, .object(settings), .array(orders), .array(clients)], as: CashDue.self)

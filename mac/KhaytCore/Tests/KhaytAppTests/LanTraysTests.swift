@@ -109,7 +109,7 @@ struct LanTraysTests {
         func send(_ key: String, _ body: Data = Self.link) async throws -> LanServerTests.Bench.Reply {
             var headers = phone.headers("POST", path, body: body)
             headers["Idempotency-Key"] = key
-            return try await bench.send("POST", path, body: body, headers: headers, timeout: 30)
+            return try await bench.send("POST", path, body: body, headers: headers)
         }
         let first = try await send("tray-0001")
         let again = try await send("tray-0001")
@@ -159,7 +159,7 @@ struct LanTraysTests {
         let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
         for (method, path, body) in [("GET", "/api/printer/M1/trays", Data()), ("POST", "/api/printer/M1/trays/2/spool", Self.link)] {
             let headers = phone.headers(method, path, body: body)
-            let reply = try await bench.send(method, path, body: body.isEmpty ? nil : body, headers: headers, timeout: 30)
+            let reply = try await bench.send(method, path, body: body.isEmpty ? nil : body, headers: headers)
             #expect(reply.status == 200, Comment(rawValue: path))
             let mac = try #require(reply.headers["x-khayt-reply-mac"], Comment(rawValue: path))
             #expect(mac == LanServer.replyMac(key: phone.key, nonce: headers["x-khayt-nonce"] ?? "", status: reply.status, body: reply.body),
