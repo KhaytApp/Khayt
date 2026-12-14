@@ -375,41 +375,11 @@ struct JobDetail: View {
 
     private var money: some View {
         DetailSection(shop.words.callIt("mac.money")) {
-            // Billed, not the bare price: on a shop that adds tax on top this
-            // read "Total 100" over "Paid 110" (Oct 2026 review). And `due`,
-            // not billed: a job paid in full before tax on top was owed was
-            // settled at its price, and read "Total 115, Paid 100, Owed 0".
-            DetailLine(shop.words.callIt("common.total"), Money.text(job.figures?.due ?? job.price, job.currency))
-            if let card = split {
-                // Only shown for a registered shop: an unregistered one has no
-                // split, and inventing a zero-rate line would imply otherwise.
-                // An issued job's split, name and rule are its invoice's
-                // (`Invoice.cardSplit`, #3120); the shop's own otherwise.
-                DetailLine(shop.words.callIt("mac.shop_keeps"), Money.text(card.split.subtotal, job.currency), dim: true)
-                // The tax's name in the app's language (`Shop.nameTax`). This
-                // cut `taxSummary` at its first digit, which left the English
-                // "VAT" on an Arabic screen, and fell back to a literal "Tax".
-                DetailLine(card.taxName ?? shop.taxName ?? shop.words.callIt("mac.pnl_col_vat"),
-                     Money.text(card.split.taxTotal, job.currency), dim: true)
-                    // The whole rule — rate and whether it is in the price —
-                    // on hover, in the app's words.
-                    .help(card.taxSummary ?? shop.taxSummary ?? "")
-            }
-            // A QUOTE OWES NOTHING YET (`order-money` owesAtAll, and the
-            // next-step rule): "Paid 0.00, Owed 0.00" and a Record payment
-            // link read as if it did. A dash, as the iPhone shows it — unless
-            // a deposit was taken on it, which is then said.
-            let unpaidQuote = job.status == "quote" && job.paidAmount <= 0
-            if unpaidQuote {
-                DetailLine(shop.words.callIt("mac.paid"), "—", dim: true)
-                DetailLine(shop.words.callIt("flow.owed"), "—", dim: true)
-            } else {
-            DetailLine(shop.words.callIt("mac.paid"), Money.text(job.paidAmount, job.currency))
-            // In the job's OWN currency, beside its total and what was paid —
-            // `owed` is the shop's, and printed it under this job's mark read
-            // a 100 USD job as "Owed 375.00 USD".
-            DetailLine(shop.words.callIt("flow.owed"), Money.text(job.owedInOwnCurrency, job.currency), strong: !job.isSettled)
-            }
+            // One headline, its action, a paid bar and the tax split on one
+            // line (UI review C1, `MoneyBlock`). The same numbers the five rows
+            // showed: billed (`figures.due`), paid, owed in the job's own
+            // currency, and the issued split.
+            MoneyBlock(shop: shop, job: job, split: split)
             // The customer's page the cloud refused five times running: the
             // desktop's line, word for word (jp.portal_not_updated, Figma p31
             // G 319:243). Cleared by a publish that goes through.
@@ -493,11 +463,9 @@ struct JobDetail: View {
                     ForEach(lines.dropFirst(), id: \.self) { line in
                         Text(line).font(.callout.weight(.semibold)).foregroundStyle(Khayt.late)
                     }
-                    if let owedBack = job.paidAfterVoid {
+                    if job.paidAfterVoid != nil {
                         Text(shop.words.callIt(reversed ? "jp.pav_sub" : "jp.overpaid_sub"))
                             .font(.caption).foregroundStyle(.secondary)
-                        // What is left to hand back, net of refunds and carries.
-                        DetailLine(shop.words.callIt("jp.owed_back"), Money.text(owedBack, job.currency), strong: true)
                     }
                     if job.carryExcess > 0.004 {
                         Text(shop.words.callIt("pav.carry_excess",
@@ -509,10 +477,12 @@ struct JobDetail: View {
                         // "invoicing", "edit")`): offered only to whoever may save
                         // it, so an operator is not handed a sheet whose Save is refused.
                         if job.paidAfterVoid != nil {
-                            if shop.canReverseInvoices {
+                            if shop.canReverseInvoices, reversed {
                                 Button(shop.words.callIt("jp.pav_refund")) {
                                     shop.pendingRefundAfterVoid = Shop.PendingHold(id: job.id, project: job.project)
                                 }
+                            }
+                            if shop.canReverseInvoices {
                                 Button(shop.words.callIt("pav.carry_btn")) {
                                     shop.pendingCarry = Shop.PendingHold(id: job.id, project: job.project)
                                 }
@@ -561,19 +531,9 @@ struct JobDetail: View {
             // A voided invoice is owed nothing and offered nothing: no payment,
             // checkout or reminder (Figma page 31, state C).
             if shop.canMoveJobs, !job.voided {
-                // Where somebody is already reading what is owed. ⇧⌘P does the
-                // same thing from anywhere; this is the one place the question
-                // "has this been paid" is actually being asked.
-                // Not on an unpaid quote: Job ▸ Record Payment (⇧⌘P) still
-                // takes a deposit on one.
-                if !unpaidQuote {
-                    Button(shop.words.callIt("pay.modal_title")) {
-                        shop.pendingPayment = Shop.PendingHold(id: job.id, project: job.project)
-                    }
-                    .buttonStyle(.link)
-                    .font(.callout)
-                    .padding(.top, 2)
-                }
+                // Record payment is the money block's own button (C1). ⇧⌘P
+                // does the same from anywhere, and still takes a deposit on a
+                // quote.
                 // A Tabby / Tamara checkout for the customer, when the shop
                 // has either switched on — the desktop's card button.
                 if shop.offersBnpl(job) {

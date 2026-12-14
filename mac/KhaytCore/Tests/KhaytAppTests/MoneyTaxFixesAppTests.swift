@@ -177,7 +177,8 @@ struct MoneyTaxFixesAppTests {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Sources/KhaytApp")
-        for file in ["OrderInspector.swift", "OrdersTable.swift", "CustomersTable.swift",
+        // The inspector's owed is the money block's headline (C1).
+        for file in ["MoneyBlock.swift", "OrdersTable.swift", "CustomersTable.swift",
                      "Kanban.swift"] {
             let src = try String(contentsOf: dir.appending(path: file), encoding: .utf8)
             #expect(src.contains("owedInOwnCurrency"), "\(file) prints the shop's owed")

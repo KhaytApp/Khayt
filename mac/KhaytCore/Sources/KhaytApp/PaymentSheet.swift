@@ -201,6 +201,9 @@ struct PaymentSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(shop.words.callIt("pay.modal_title")).font(.headline)
             Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            // The job page's money block as the header, without its button:
+            // this sheet IS the action (UI review C1).
+            if let job { MoneyBlock(shop: shop, job: job, showsAction: false) }
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {

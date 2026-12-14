@@ -806,6 +806,14 @@ final class Activator: NSObject, NSApplicationDelegate {
             // Only the help articles' Mac screenshots (`SnapshotHelp.swift`),
             // on the sample, in memory, and BEFORE the detached renders so the
             // folder holds nothing but the help pictures and their manifest.
+            // The UI review frames' states, for a PR to set beside its frame
+            // (`SnapshotReview.swift`); same rules as the help pass.
+            if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_REVIEW"] == "1" {
+                try? await Task.sleep(for: .seconds(2))
+                if let shop = subject { await captureReview(shop, into: dir) }
+                NSApp.terminate(nil)
+                return
+            }
             if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_HELP"] == "1" {
                 try? await Task.sleep(for: .seconds(2))
                 if let shop = subject { await captureHelp(shop, into: dir) }
