@@ -2979,7 +2979,7 @@
   "pay.deposit_on_file": "Depósito registrado: {amt}",
   "pay.remind_btn": "Enviar recordatorio de pago",
   "pay.remind_no_phone": "No hay teléfono registrado para este cliente",
-  "pay.reminder_auto": "{n} factura(s) vencida(s): envía un recordatorio de pago",
+  "pay.reminder_auto": "{n} factura(s) pendiente(s) de recordatorio de pago",
   "dash.reminders_title": "Recordatorios de pago pendientes · {n}",
   "dash.reminder_line": "{amount} pendiente · facturado el {date}",
   "dash.reminder_send": "Enviar recordatorio",

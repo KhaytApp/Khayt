@@ -2979,7 +2979,7 @@
   "pay.deposit_on_file": "デポジット登録済み：{amt}",
   "pay.remind_btn": "支払いリマインダーを送信",
   "pay.remind_no_phone": "この顧客の電話番号が登録されていません",
-  "pay.reminder_auto": "{n}件の請求書が期限超過です — 支払いリマインダーを送信",
+  "pay.reminder_auto": "支払いリマインダーを送る時期の請求書が{n}件あります",
   "dash.reminders_title": "送るべき支払いリマインダー · {n}",
   "dash.reminder_line": "未払い {amount} · 請求日 {date}",
   "dash.reminder_send": "リマインダーを送る",

@@ -2979,7 +2979,7 @@
   "pay.deposit_on_file": "Kayıtlı kapora: {amt}",
   "pay.remind_btn": "Ödeme hatırlatması gönder",
   "pay.remind_no_phone": "Bu müşteri için kayıtlı telefon numarası yok",
-  "pay.reminder_auto": "{n} fatura gecikmiş — ödeme hatırlatması gönder",
+  "pay.reminder_auto": "Ödeme hatırlatması gönderilecek {n} fatura",
   "dash.reminders_title": "Gönderilmesi gereken ödeme hatırlatmaları · {n}",
   "dash.reminder_line": "{amount} borç · fatura tarihi {date}",
   "dash.reminder_send": "Hatırlatma gönder",

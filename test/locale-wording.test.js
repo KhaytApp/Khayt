@@ -32,3 +32,19 @@ test('French says TVA, never VAT', () => {
   const bad = Object.entries(fr).filter(([, v]) => typeof v === 'string' && /\bVAT\b/.test(v)).map(([k]) => k);
   assert.deepEqual(bad, []);
 });
+
+// The Mac's session note for the payment-reminder queue (lib/payment-reminder.js
+// selectInvoicesDueForReminder) said "overdue", the word Today uses for every job past its payment date
+// (#3329), and the two counts differ. It names the reminder, in every language, never "overdue".
+test('the reminder-queue note names the reminder, never "overdue"', () => {
+  const overdue = { en: /overdue/i, ar: /متأخر/, de: /überfällig/i, es: /vencid/i, fr: /en retard/i, ja: /期限超過/,
+    'pt-BR': /atrasad/i, tr: /gecikm/i, zh: /逾期/ };
+  const reminder = { en: /reminder/i, ar: /تذكير/, de: /Zahlungserinnerung/, es: /recordatorio/i, fr: /rappel/i,
+    ja: /リマインダー/, 'pt-BR': /lembrete/i, tr: /hatırlatma/i, zh: /提醒/ };
+  for (const lang of Object.keys(overdue)) {
+    const s = load(lang)['pay.reminder_auto'];
+    assert.ok(s && s.includes('{n}'), lang + ' has the string, with {n}');
+    assert.doesNotMatch(s, overdue[lang], `${lang}: "${s}" says overdue`);
+    assert.match(s, reminder[lang], `${lang}: "${s}" names the reminder`);
+  }
+});

@@ -2979,7 +2979,7 @@
   "pay.deposit_on_file": "已记录定金：{amt}",
   "pay.remind_btn": "发送付款提醒",
   "pay.remind_no_phone": "该客户无电话记录",
-  "pay.reminder_auto": "{n} 张发票已逾期——发送付款提醒",
+  "pay.reminder_auto": "{n} 张发票该发送付款提醒了",
   "dash.reminders_title": "待发送的付款提醒 · {n}",
   "dash.reminder_line": "欠款 {amount} · 开票于 {date}",
   "dash.reminder_send": "发送提醒",

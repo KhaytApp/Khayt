@@ -2979,7 +2979,7 @@
   "pay.deposit_on_file": "Anzahlung gespeichert: {amt}",
   "pay.remind_btn": "Zahlungserinnerung senden",
   "pay.remind_no_phone": "Keine Telefonnummer für diesen Kunden gespeichert",
-  "pay.reminder_auto": "{n} Rechnung(en) überfällig — Zahlungserinnerung senden",
+  "pay.reminder_auto": "Für {n} Rechnung(en) steht eine Zahlungserinnerung an",
   "dash.reminders_title": "Fällige Zahlungserinnerungen · {n}",
   "dash.reminder_line": "{amount} offen · berechnet am {date}",
   "dash.reminder_send": "Erinnerung senden",

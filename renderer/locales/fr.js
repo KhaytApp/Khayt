@@ -2979,7 +2979,7 @@
   "pay.deposit_on_file": "Acompte enregistré : {amt}",
   "pay.remind_btn": "Envoyer un rappel de paiement",
   "pay.remind_no_phone": "Aucun numéro de téléphone enregistré pour ce client",
-  "pay.reminder_auto": "{n} facture(s) en retard — envoyer un rappel de paiement",
+  "pay.reminder_auto": "{n} facture(s) à relancer par un rappel de paiement",
   "dash.reminders_title": "Relances de paiement à envoyer · {n}",
   "dash.reminder_line": "{amount} dus · facturé le {date}",
   "dash.reminder_send": "Envoyer la relance",
