@@ -269,6 +269,25 @@ test('credit-note number given back: only while no number was taken since and no
   } finally { w.done(); }
 });
 
+test('a shop\'s FIRST credit-note number given back: the counters are written as values, so the next is 0001 (#3322 review LOW 1)', async () => {
+  const job = { id: 'J', status: 'completed', price: 1000, date: `${YEAR}-01-05` };
+  for (const [settings, label] of [[{}, 'no counters yet'], [{ cnNumYear: YEAR - 1, cnNumNext: 40 }, 'last year\'s counter']]) {
+    const w = world({ settings, printLog: [job] });
+    try {
+      const a = await w.numbers({ op: 'creditNote', year: YEAR, orderId: 'J', seenRoom: 1000 });
+      assert.equal(a.number, `CN-${YEAR}-0001`, label);
+      const back = await w.numbers({ op: 'releaseCreditNote', number: a.number, before: a.before, after: a.after });
+      assert.equal(back.released, true, label);
+      // What the window applies (numbersFromMain skips an undefined counter, and a save keeps the disk's).
+      assert.deepEqual({ y: back.counters.cnNumYear, n: back.counters.cnNumNext }, { y: YEAR, n: 1 }, label);
+      assert.equal(w.disk().settings.cnNumYear, YEAR, label);
+      assert.equal(w.disk().settings.cnNumNext, 1, label);
+      const again = await w.numbers({ op: 'creditNote', year: YEAR });
+      assert.equal(again.number, `CN-${YEAR}-0001`, `${label}: no gap`);
+    } finally { w.done(); }
+  }
+});
+
 test('the window issues and renumbers credit notes through main (source pins)', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.match(read('renderer/invoicing.js'), /taken = await numbersFromMain\(Object\.assign\(\{ op: 'creditNote'/);

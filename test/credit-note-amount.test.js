@@ -330,6 +330,15 @@ test('without main: the window\'s own counter goes back for a refused note, and 
   assert.equal(s.w.settings.cnNumNext, 6, 'never back over a number given since');
 });
 
+test('without main, a shop\'s first note given back: the window\'s counter is the year\'s start, not unset (#3322 review LOW 1)', async () => {
+  const s = sheet(JOB());
+  assert.equal(s.w.settings.cnNumNext, undefined);
+  s.type(60);
+  await s.commit();
+  assert.equal(s.w.settings.cnNumYear, new Date().getFullYear());
+  assert.equal(s.w.settings.cnNumNext, 1);
+});
+
 test('generateCreditNote with no amount says cn.no_amount and asks the rule nothing', async () => {
   const s = sheet(JOB());
   for (const amount of [0, null, '', -5, 'abc']) await s.w.generateCreditNote(s.w.printLog[0], amount, 'r', {});

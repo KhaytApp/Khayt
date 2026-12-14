@@ -1,0 +1,1 @@
+- Credit notes: a shop's very first credit note keeps number 0001 when an earlier attempt was refused; the number given back no longer leaves the counter at 2.
