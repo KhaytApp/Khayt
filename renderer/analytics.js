@@ -828,19 +828,32 @@ function renderMonthlyTrendChart() {
   const groupW = chartW / months.length;
   const barW = Math.min(22, groupW * 0.35);
   const gap = 4;
+  // Arabic reads time right to left: the oldest month sits at the right edge, the value axis
+  // with it, and each pair keeps revenue on the reading-start side. The plot keeps its width.
+  const rtl = typeof document !== 'undefined' && document.documentElement.getAttribute('dir') === 'rtl';
+  const plotL = rtl ? padR : padL;
+  const axisX = rtl ? plotL + chartW : plotL;
+  // An amount is a left-to-right run inside Arabic text: without this "-800.00" shows as
+  // "800.00-". SVG text takes direction="ltr"; plain text (the hover title) takes an isolate.
+  const NUM = 'direction="ltr" unicode-bidi="isolate"';
+  const ltrRun = (s) => `\u2066${s}\u2069`;
 
   // Y-axis labels (3 lines: 0, 50%, 100%)
   const yLabels = [0, 0.5, 1].map(f => {
     const yVal = Math.round(maxVal * f);
     const y = padT + chartH - f * chartH;
-    return `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="9" fill="var(--text-muted)">${fmtMoney(yVal)}</text>
-            <line x1="${padL}" y1="${y}" x2="${padL + chartW}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.5"/>`;
+    return `<text class="an-y" x="${rtl ? axisX + 6 : axisX - 6}" y="${y + 4}" text-anchor="${rtl ? 'start' : 'end'}" ${NUM} font-size="9" fill="var(--text-muted)">${fmtMoney(yVal)}</text>
+            <line x1="${plotL}" y1="${y}" x2="${plotL + chartW}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.5"/>`;
   }).join('');
 
   const bars = months.map((m, i) => {
     const rev = revByMonth[m];
     const exp = expByMonth[m];
-    const cx = padL + i * groupW + groupW / 2;
+    const col = rtl ? months.length - 1 - i : i;
+    const cx = plotL + col * groupW + groupW / 2;
+    // Revenue first in reading order: on the left in English, on the right in Arabic.
+    const revX = rtl ? cx + gap / 2 : cx - barW - gap / 2;
+    const expX = rtl ? cx - barW - gap / 2 : cx + gap / 2;
     const revH = rev > 0 ? Math.max(2, (rev / maxVal) * chartH) : 0;
     const expH = exp > 0 ? Math.max(2, (exp / maxVal) * chartH) : 0;
     const revY = padT + chartH - revH;
@@ -851,14 +864,14 @@ function renderMonthlyTrendChart() {
     // C2 (Figma 298:151, panel D): the theme's accent and its neutral ink, not a red/green pair that
     // colour-blind owners cannot tell apart. Colour stays for the one condition: a month at a loss.
     const profitColor = profit >= 0 ? 'var(--text)' : 'var(--danger)';
-    const revTip = escapeHtml(`${t('an.monthly_rev')} · ${label}: ${fmtMoney(rev)}`);
-    const expTip = escapeHtml(`${t('an.monthly_exp')} · ${label}: ${fmtMoney(exp)}`);
+    const revTip = escapeHtml(`${t('an.monthly_rev')} · ${label}: ${ltrRun(fmtMoney(rev))}`);
+    const expTip = escapeHtml(`${t('an.monthly_exp')} · ${label}: ${ltrRun(fmtMoney(exp))}`);
 
     return `
-      <rect class="an-bar an-bar-rev" x="${cx - barW - gap / 2}" y="${revY}" width="${barW}" height="${revH}" fill="var(--accent)" rx="2"><title>${revTip}</title></rect>
-      <rect class="an-bar an-bar-exp" x="${cx + gap / 2}" y="${expY}" width="${barW}" height="${expH}" fill="var(--text-muted)" opacity="0.55" rx="2"><title>${expTip}</title></rect>
-      ${(rev > 0 || exp > 0) ? `<text x="${cx}" y="${Math.min(revY, expY) - 4}" text-anchor="middle" font-size="9" fill="${profitColor}" font-weight="600">${fmtMoney(profit)}</text>` : ''}
-      <text x="${cx}" y="${padT + chartH + 16}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${label}</text>`;
+      <rect class="an-bar an-bar-rev" x="${revX}" y="${revY}" width="${barW}" height="${revH}" fill="var(--accent)" rx="2"><title>${revTip}</title></rect>
+      <rect class="an-bar an-bar-exp" x="${expX}" y="${expY}" width="${barW}" height="${expH}" fill="var(--text-muted)" opacity="0.55" rx="2"><title>${expTip}</title></rect>
+      ${(rev > 0 || exp > 0) ? `<text x="${cx}" y="${Math.min(revY, expY) - 4}" text-anchor="middle" ${NUM} class="an-profit" font-size="9" fill="${profitColor}" font-weight="600">${fmtMoney(profit)}</text>` : ''}
+      <text class="an-month" x="${cx}" y="${padT + chartH + 16}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${label}</text>`;
   }).join('');
 
   el.innerHTML = `
@@ -872,8 +885,8 @@ function renderMonthlyTrendChart() {
       <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;max-width:${svgW}px;overflow:visible;">
         ${yLabels}
         ${bars}
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
-        <line x1="${padL}" y1="${padT + chartH}" x2="${padL + chartW}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
+        <line class="an-axis" x1="${axisX}" y1="${padT}" x2="${axisX}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
+        <line x1="${plotL}" y1="${padT + chartH}" x2="${plotL + chartW}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
       </svg>
     </div>`;
 }
