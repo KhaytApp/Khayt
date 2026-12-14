@@ -84,8 +84,7 @@ struct PrinterNeedsPanel: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
     }
 
     private func row(dot: Color, title: String, sub: String?, action: String?, tap: String? = nil) -> some View {
@@ -112,7 +111,7 @@ struct PrinterNeedsPanel: View {
                         .font(.khayt(12, .semibold, relativeTo: .caption))
                         .foregroundStyle(KhaytDesign.ink)
                         .padding(.horizontal, 10).frame(minHeight: 32)
-                        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.plain)
@@ -123,7 +122,7 @@ struct PrinterNeedsPanel: View {
                     .font(.khayt(12, .semibold, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.ink)
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
             }
         }
         .accessibilityElement(children: tap == nil ? .combine : .contain)

@@ -34,7 +34,7 @@ struct KhaytCompanionShortcuts: AppShortcutsProvider {
             intent: OpenInventoryShortcut(),
             phrases: ["Open \(.applicationName) inventory", "Show \(.applicationName) spools"],
             shortTitle: "Inventory",
-            systemImageName: "cylinder.split.1x2"
+            systemImageName: "shippingbox"
         )
         AppShortcut(
             intent: AdvanceJobIntent(),

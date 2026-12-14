@@ -33,7 +33,7 @@ struct MachineCameraPage: View {
                     CameraFrameView(image: frame, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV)
                         .frame(maxHeight: Self.maxFrameHeight)
                         .frame(maxWidth: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(KhaytDesign.sunk))
+                        .background(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).fill(KhaytDesign.sunk))
                         .overlay { if frame == nil, problem == nil { ProgressView() } }
                 }
                 .buttonStyle(.plain)

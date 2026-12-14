@@ -223,7 +223,7 @@ struct RecordPaymentSheet: View {
                 }
             }
             if alreadySaved {
-                V2Note(text: L10n.tr("pay.already_saved"), tone: KhaytDesign.done)
+                V2Note(text: L10n.tr("pay.already_saved"), tone: KhaytDesign.done, symbol: "checkmark.circle.fill")
             } else if let unanswered {
                 V2Note(text: L10n.format("pay.pending_note", Money.text(unanswered.amount ?? 0, currency)),
                        tone: KhaytDesign.attention)

@@ -1078,7 +1078,7 @@ struct ContactCard: View {
                 .font(.khayt(13.5, .semibold, relativeTo: .subheadline))
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(KhaytDesign.brand)
-                .background(KhaytDesign.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                .background(KhaytDesign.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
     }
@@ -1291,8 +1291,7 @@ struct OrderDetailContent: View {
             printerRow
         }
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
     }
 
     /// The design's print progress: a thin amber bar, and the printer, the
@@ -1586,8 +1585,7 @@ struct JobMoneyCard: View {
             }
         }
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
     }
 
     /// One line per credit note (signed frame 270:3 · E): its id and reason,
@@ -1696,7 +1694,7 @@ struct JobMoneyCard: View {
                 .font(.khayt(15, .semibold, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.brand)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(KhaytDesign.brand, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).stroke(KhaytDesign.brand, lineWidth: 1))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1770,8 +1768,8 @@ struct JobNextBar<More: View>: View {
                         .foregroundStyle(KhaytDesign.ink)
                         .padding(.horizontal, 18)
                         .frame(minWidth: 44, minHeight: 50)
-                        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                 }
                 .accessibilityLabel(L10n.tr("job.more.label"))
                 if let verb {
@@ -1786,8 +1784,8 @@ struct JobNextBar<More: View>: View {
                         .padding(.horizontal, 16)
                         .frame(minWidth: 44, maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 50)
                         .background(KhaytDesign.brand.opacity(canWrite && blocked == nil ? 1 : 0.4),
-                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .disabled(isUpdating || !canWrite || blocked != nil)
@@ -1846,8 +1844,7 @@ private struct StageStepper: View {
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 6)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome()
     }
 
     /// One stage as a row, for the accessibility text sizes.

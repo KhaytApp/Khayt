@@ -664,7 +664,7 @@
 "pay.not_landed" = "Mac 上还没有显示：这项工作已付 %@。你可以重新发送同一笔付款。";
 "pay.check_unreachable" = "无法连接 Mac。如果重新发送而它已保存，将会记录两次。";
 "pay.discard_saved" = "已保存 — 放弃";
-"pay.already_saved" = "已保存在 Mac 上 ✓";
+"pay.already_saved" = "已保存在 Mac 上";
 "route.discard" = "已保存 — 放弃我上次的操作";
 "route.pending_note" = "你上次的操作可能已保存在 Mac 上。请原样重新发送，或在 Mac 上看到后放弃。";
 "pay.save" = "存储付款";

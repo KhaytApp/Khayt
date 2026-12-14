@@ -49,7 +49,7 @@ struct PortalCard: View {
                             .foregroundStyle(KhaytDesign.ink)
                             .padding(.horizontal, 10).padding(.vertical, 7)
                             .background((m.fromCustomer ? KhaytDesign.sunk : KhaytDesign.brand.opacity(0.12)),
-                                        in: RoundedRectangle(cornerRadius: 10))
+                                        in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         if m.fromCustomer { Spacer(minLength: 40) }
                     }
                 }

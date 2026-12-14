@@ -160,7 +160,7 @@ struct SpoolDetailPage: View {
                 .font(.khayt(15, .semibold, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -206,8 +206,8 @@ struct SpoolDetailPage: View {
                     .font(.khayt(15.5, .semibold, relativeTo: .body))
                     .foregroundStyle(KhaytDesign.brand)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
             }
             .buttonStyle(.plain)
             Text(L10n.tr("nfc.write.footer"))
@@ -309,10 +309,8 @@ struct LevelBar: View {
 }
 
 extension View {
-    /// The design's card: surface, hairline, 14pt corners.
-    func card(radius: CGFloat = 14) -> some View {
-        background(KhaytDesign.surface)
-            .clipShape(RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+    /// The design's card (`khaytCardChrome`), clipped to its corners.
+    func card(radius: CGFloat = KhaytDesign.radiusCard) -> some View {
+        khaytCardChrome(clips: true, radius: radius)
     }
 }

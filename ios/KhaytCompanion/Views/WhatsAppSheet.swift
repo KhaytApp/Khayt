@@ -139,7 +139,7 @@ struct WhatsAppSheet: View {
         HStack(spacing: 12) {
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill()
-                    .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 Button(L10n.tr("wa.photo.remove")) { self.photo = nil; picked = nil }
                     .font(.khayt(14, .medium, relativeTo: .subheadline)).foregroundStyle(KhaytDesign.late)
             } else {

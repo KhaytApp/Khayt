@@ -88,7 +88,7 @@ struct V2PrimaryButton: View {
             .font(.khayt(17, .semibold, relativeTo: .headline))
             .foregroundStyle(KhaytDesign.onBrand)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(tint.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: 14))
+            .background(tint.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
         .disabled(disabled || busy)
@@ -108,8 +108,8 @@ struct V2SecondaryButton: View {
                 .font(.khayt(17, .semibold, relativeTo: .headline))
                 .foregroundStyle(KhaytDesign.brand)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1.5))
+                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -120,13 +120,17 @@ struct V2SecondaryButton: View {
 struct V2Note: View {
     let text: String
     var tone: Color = KhaytDesign.note
+    /// An SF Symbol before the text, in its tone (C2: no ✓ or ⚠︎ characters).
+    var symbol: String? = nil
 
     var body: some View {
-        Text(text)
-            .font(.khayt(12.5, relativeTo: .footnote))
-            .foregroundStyle(tone)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 2)
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.khayt(12.5, relativeTo: .footnote))
+        .foregroundStyle(tone)
+        .padding(.horizontal, 2)
     }
 }
 

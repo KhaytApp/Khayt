@@ -664,7 +664,7 @@
 "pay.not_landed" = "Mac bunu henüz göstermiyor: bu iş için %@ ödendi. Aynı ödemeyi yeniden gönderebilirsiniz.";
 "pay.check_unreachable" = "Mac'e ulaşılamadı. Yeniden gönderirseniz ve zaten kaydedilmişse iki kez kaydedilir.";
 "pay.discard_saved" = "Kaydedildi — yok say";
-"pay.already_saved" = "Mac'te zaten kayıtlı ✓";
+"pay.already_saved" = "Mac'te zaten kayıtlı";
 "route.discard" = "Kaydedildi — son denememi yok say";
 "route.pending_note" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Tam olarak aynısını yeniden gönderin ya da orada görüyorsanız yok sayın.";
 "pay.save" = "Ödemeyi kaydet";

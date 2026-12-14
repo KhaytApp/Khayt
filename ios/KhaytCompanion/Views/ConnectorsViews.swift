@@ -122,7 +122,7 @@ struct ConnectorsCard: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(c.isActive ? KhaytDesign.brand : KhaytDesign.note)
                             .background((c.isActive ? KhaytDesign.brand : KhaytDesign.note).opacity(0.1),
-                                        in: RoundedRectangle(cornerRadius: 10))
+                                        in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         }
                         .buttonStyle(.plain)
                         .disabled(!c.isActive || running != nil)

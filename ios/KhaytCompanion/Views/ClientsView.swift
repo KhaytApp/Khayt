@@ -135,7 +135,7 @@ struct ClientsView: View {
                                       total: totalsByName.map { count($0, client) })
                         }
                         .buttonStyle(.plain)
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(KhaytDesign.accent, lineWidth: 2)
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).stroke(KhaytDesign.accent, lineWidth: 2)
                             .opacity(openClientId == client.id ? 1 : 0))
                     } else if api.holdsBook {
                         NavigationLink { CustomerPage(client: client) } label: {
@@ -246,9 +246,7 @@ private struct ClientRow: View {
         }
         .padding(.vertical, 12).padding(.horizontal, 14)
         .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .khaytCardChrome()
         .accessibilityElement(children: .combine)
     }
 }

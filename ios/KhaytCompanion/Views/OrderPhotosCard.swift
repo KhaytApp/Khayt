@@ -145,7 +145,7 @@ struct OrderPhotosCard: View {
                 ForEach(photos) { photo in
                     ShopPhotoImage(url: api.photoURL(photo))
                     .frame(width: 84, height: 84)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     .contextMenu {
                         if canRemove {
                             Button(L10n.tr("photos.remove"), systemImage: "trash", role: .destructive) { removing = photo }
@@ -280,10 +280,10 @@ struct RefusalNote: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
         .overlay {
             if !starting {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous)
                     .strokeBorder(KhaytDesign.attention.opacity(0.7), lineWidth: 1)
             }
         }
