@@ -1829,7 +1829,6 @@
 "reversal.credit.room" = "Aún se pueden abonar hasta %@.";
 "reversal.credit.generate" = "Generar nota de crédito";
 "reversal.credit.nothing_left" = "No queda nada por abonar en este trabajo.";
-"reversal.credit.changed" = "Este trabajo cambió en el Mac desde que lo abriste: ahora aún se pueden abonar %@. No se emitió nada. Revisa el importe e inténtalo de nuevo.";
 "reversal.credit.voided_meanwhile" = "Esta factura se anuló en el Mac, así que no se puede abonar. No se emitió nada.";
 "reversal.credit.no_invoice_meanwhile" = "Este trabajo ya no tiene factura en el Mac (se canceló o volvió a ser un presupuesto), así que no se puede abonar. No se emitió nada.";
 "reversal.void.menu" = "Anular factura…";
@@ -2166,4 +2165,5 @@
 "cn.credit_full" = "Abonar el total";
 "cn.up_to" = "Hasta %@";
 "cn.over_room" = "Es más de lo que queda por abonar (%@).";
+"cn.room_changed" = "Este trabajo cambió desde que lo abriste: lo que queda por abonar ahora es %@. No se emitió nada. Revisa el importe e inténtalo de nuevo.";
 "cn.no_amount" = "Escribe un importe a abonar, o elige Abonar el total.";

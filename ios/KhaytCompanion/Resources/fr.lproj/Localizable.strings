@@ -1829,7 +1829,6 @@
 "reversal.credit.room" = "Jusqu’à %@ peuvent encore être crédités.";
 "reversal.credit.generate" = "Générer la note de crédit";
 "reversal.credit.nothing_left" = "Il ne reste rien à créditer sur cette commande.";
-"reversal.credit.changed" = "Ce travail a changé sur le Mac depuis que vous l’avez ouvert : %@ peuvent encore être crédités. Rien n’a été émis. Vérifiez le montant et réessayez.";
 "reversal.credit.voided_meanwhile" = "Cette facture a été annulée sur le Mac, elle ne peut donc pas être créditée. Rien n’a été émis.";
 "reversal.credit.no_invoice_meanwhile" = "Ce travail n’a plus de facture sur le Mac (il a été annulé ou est redevenu un devis), il ne peut donc pas être crédité. Rien n’a été émis.";
 "reversal.void.menu" = "Annuler la facture…";
@@ -2166,4 +2165,5 @@
 "cn.credit_full" = "Avoir total";
 "cn.up_to" = "Jusqu’à %@";
 "cn.over_room" = "C’est plus que le reste à créditer (%@).";
+"cn.room_changed" = "Cette commande a changé depuis que vous l’avez ouverte : il reste maintenant %@ à créditer. Rien n’a été émis. Vérifiez le montant et réessayez.";
 "cn.no_amount" = "Saisissez un montant à créditer, ou choisissez Avoir total.";
