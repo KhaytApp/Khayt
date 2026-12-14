@@ -3014,7 +3014,7 @@
  "mac.money_paid_day": "Pago em {date}",
  "mac.money_no_job": "Ainda não é um trabalho: nada é devido",
  "mac.money_received_for": "{received} recebidos por uma conta de {total} · reembolse ou transfira a partir do trabalho",
- "mac.money_split": "Antes de {tax} {net} · {tax} {vat}",
+ "mac.money_split": "Antes de {tax} {net} · {taxRate} {vat}",
  "mac.show_all_stages": "Mostrar todas as etapas",
  "mac.show_details": "Mostrar detalhes",
  "mac.show_finished_jobs": "Mostrar trabalhos concluídos",

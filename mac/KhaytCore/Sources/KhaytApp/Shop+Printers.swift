@@ -1387,10 +1387,24 @@ extension Shop {
     /// the tax authority. Computed by `lib/tax.js`, not here. `settings`: the
     /// ones to split by instead of the shop's — an issued invoice's
     /// (`InvoiceTaxStamp.issuedSettings`, #3120); only the tax keys cross.
+    /// The combined rate of the tax profile `settings` describe (the shop's
+    /// own when nil): 15 for Saudi VAT. Nil when unregistered or unreadable.
+    func taxPercent(settings: [String: JSONValue]? = nil) async -> Double? {
+        await registeredTaxProfile(settings)?.totalPercent
+    }
+
     func taxSplit(_ amount: Double, settings: [String: JSONValue]? = nil) async -> TaxSplit? {
+        guard let engine, let profile = await registeredTaxProfile(settings) else { return nil }
+        return try? await engine.computeTax(amount, profile: profile)
+    }
+
+    /// The registered tax profile `settings` describe (the shop's own when
+    /// nil), or nil. One crossing shared by the split and the rate, so asking
+    /// for the rate added no new call into the JavaScript (mac-js-ceiling).
+    private func registeredTaxProfile(_ settings: [String: JSONValue]?) async -> TaxProfile? {
         guard let engine, let dict = settings ?? { if case .object(let d) = settingsValue { return d } else { return nil } }()
         else { return nil }
         guard let profile = try? await engine.taxProfile(settings: dict), profile.isRegistered else { return nil }
-        return try? await engine.computeTax(amount, profile: profile)
+        return profile
     }
 }

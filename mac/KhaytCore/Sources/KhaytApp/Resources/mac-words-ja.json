@@ -3014,7 +3014,7 @@
  "mac.money_paid_day": "{date} に支払い済み",
  "mac.money_no_job": "まだ注文ではありません：未払いはありません",
  "mac.money_received_for": "{total} の請求に対して {received} を受領 · 注文から返金または繰り越し",
- "mac.money_split": "{tax}抜き {net} · {tax} {vat}",
+ "mac.money_split": "{tax}抜き {net} · {taxRate} {vat}",
  "mac.show_all_stages": "すべての段階を表示",
  "mac.show_details": "詳細を表示",
  "mac.show_finished_jobs": "完了したジョブを表示",

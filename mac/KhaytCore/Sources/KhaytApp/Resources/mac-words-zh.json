@@ -3014,7 +3014,7 @@
  "mac.money_paid_day": "{date} 已付",
  "mac.money_no_job": "尚未成为订单：无欠款",
  "mac.money_received_for": "{total} 的账单收到 {received} · 可在订单中退款或结转",
- "mac.money_split": "{tax}前 {net} · {tax} {vat}",
+ "mac.money_split": "{tax}前 {net} · {taxRate} {vat}",
  "mac.show_all_stages": "显示所有阶段",
  "mac.show_details": "显示详细信息",
  "mac.show_finished_jobs": "显示已完成订单",

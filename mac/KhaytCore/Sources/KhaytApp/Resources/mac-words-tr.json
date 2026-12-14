@@ -3014,7 +3014,7 @@
  "mac.money_paid_day": "{date} tarihinde ödendi",
  "mac.money_no_job": "Henüz iş değil: borç yok",
  "mac.money_received_for": "{total} tutarındaki fatura için {received} alındı · işten iade edin veya aktarın",
- "mac.money_split": "{tax} öncesi {net} · {tax} {vat}",
+ "mac.money_split": "{tax} öncesi {net} · {taxRate} {vat}",
  "mac.show_all_stages": "Tüm Aşamaları Göster",
  "mac.show_details": "Ayrıntıları göster",
  "mac.show_finished_jobs": "Biten işleri göster",

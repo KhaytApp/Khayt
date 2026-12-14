@@ -1522,7 +1522,7 @@ final class Words {
         "mac.money_paid_day": ["en": "Paid {date}", "ar": "دُفع {date}"],
         "mac.money_no_job": ["en": "Not a job yet: nothing is owed", "ar": "ليس طلبًا بعد: لا شيء مستحق"],
         "mac.money_received_for": ["en": "{received} received for a {total} bill · refund or carry it from the job", "ar": "استُلم {received} لفاتورة بقيمة {total} · ردّه أو انقله من الطلب"],
-        "mac.money_split": ["en": "Before {tax} {net} · {tax} {vat}", "ar": "قبل {tax} {net} · {tax} {vat}"],
+        "mac.money_split": ["en": "Before {tax} {net} · {taxRate} {vat}", "ar": "قبل {tax} {net} · {taxRate} {vat}"],
         // ── Words that were written in English and left there ────────────────
         //
         // Every one of these reached a screen untranslated. An Arabic shop read

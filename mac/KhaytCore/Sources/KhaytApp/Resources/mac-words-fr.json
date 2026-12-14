@@ -3014,7 +3014,7 @@
  "mac.money_paid_day": "Payé le {date}",
  "mac.money_no_job": "Pas encore une commande : rien n’est dû",
  "mac.money_received_for": "{received} reçus pour une facture de {total} · remboursez ou reportez depuis la commande",
- "mac.money_split": "Avant {tax} {net} · {tax} {vat}",
+ "mac.money_split": "Avant {tax} {net} · {taxRate} {vat}",
  "mac.show_all_stages": "Afficher toutes les étapes",
  "mac.show_details": "Afficher les détails",
  "mac.show_finished_jobs": "Afficher les commandes terminées",

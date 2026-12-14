@@ -108,4 +108,17 @@ struct MoneyBlockTests {
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
         #expect(sheet.contains("MoneyBlock(shop: shop, job: job, showsAction: false)"))
     }
+
+    @Test("the tax line names the rate (frame 409:224: VAT 15% 61.11), and the bar's colours follow the frame")
+    func rateAndColours() {
+        #expect(MoneyBlock.percentText(15) == "15%")
+        #expect(MoneyBlock.percentText(7.25) == "7.25%")
+        let line = Words().callIt("mac.money_split", ["tax": .string("VAT"), "taxRate": .string("VAT 15%"),
+                                                      "net": .string("407.41"), "vat": .string("61.11")])
+        #expect(line == "Before VAT 407.41 · VAT 15% 61.11")
+        let source = MenuCoverageTests.source("MoneyBlock.swift")
+        #expect(source.contains("fill >= 1 ? Khayt.done : Khayt.brand"), "paid in full is done-green")
+        #expect(source.contains("Capsule().fill(Khayt.late).frame(width: geo.size.width - width)"),
+                "past the bill is late-red")
+    }
 }

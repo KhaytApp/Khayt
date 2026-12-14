@@ -3014,7 +3014,7 @@
  "mac.money_paid_day": "Bezahlt am {date}",
  "mac.money_no_job": "Noch kein Auftrag: nichts offen",
  "mac.money_received_for": "{received} erhalten für eine Rechnung über {total} · erstatten oder vom Auftrag übertragen",
- "mac.money_split": "Vor {tax} {net} · {tax} {vat}",
+ "mac.money_split": "Vor {tax} {net} · {taxRate} {vat}",
  "mac.show_all_stages": "Alle Phasen zeigen",
  "mac.show_details": "Details einblenden",
  "mac.show_finished_jobs": "Abgeschlossene Aufträge zeigen",

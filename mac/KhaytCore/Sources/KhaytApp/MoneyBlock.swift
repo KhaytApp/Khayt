@@ -89,8 +89,11 @@ struct MoneyBlock: View {
                 // The tax's name in the app's language (`Shop.nameTax`); the
                 // whole rule — rate and whether it is in the price — on hover.
                 let tax = card.taxName ?? shop.taxName ?? words.callIt("mac.pnl_col_vat")
+                let rate = (card.taxPercent ?? 0) > 0
+                    ? tax + " " + Self.percentText(card.taxPercent ?? 0) : tax
                 Text(words.callIt("mac.money_split", [
                     "tax": .string(tax),
+                    "taxRate": .string(rate),
                     "net": .string(Money.text(card.split.subtotal, job.currency)),
                     "vat": .string(Money.text(card.split.taxTotal, job.currency)),
                 ]))
@@ -198,8 +201,15 @@ struct MoneyBlock: View {
 }
 
 /// The paid bar: brand fill for what is paid, its leading edge in the amber
-/// thread (money arriving is live progress), and past the bill an overhang in
-/// the attention colour. Leading-anchored, so Arabic fills from the right.
+/// thread (money arriving is live progress); the done colour once it is paid
+/// in full, and past the bill an overhang in the late colour (frame 409:224). Leading-anchored, so Arabic fills from the right.
+extension MoneyBlock {
+    /// "15%", "7.5%": no decimals for a whole rate.
+    static func percentText(_ rate: Double) -> String {
+        Money.quantity(rate, decimals: rate == rate.rounded() ? 0 : 2) + "%"
+    }
+}
+
 struct PaidBar: View {
     let fill: Double
     var over: Double = 0
@@ -212,7 +222,7 @@ struct PaidBar: View {
             HStack(spacing: 0) {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Role.text3.opacity(0.18))
-                    Capsule().fill(Khayt.brand)
+                    Capsule().fill(fill >= 1 ? Khayt.done : Khayt.brand)
                         .frame(width: shown)
                         .overlay(alignment: .trailing) {
                             if fill > 0, fill < 1 {
@@ -222,7 +232,7 @@ struct PaidBar: View {
                 }
                 .frame(width: width)
                 if over > 0 {
-                    Capsule().fill(Khayt.attention).frame(width: geo.size.width - width)
+                    Capsule().fill(Khayt.late).frame(width: geo.size.width - width)
                 }
             }
         }
