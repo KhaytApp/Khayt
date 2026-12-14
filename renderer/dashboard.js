@@ -1128,6 +1128,16 @@ function renderMaterialUsageChart() {
     const grid = document.querySelector('#dashLivePrinters .dash-printer-grid');
     if (grid) grid.innerHTML = html`${dashLivePrinterTiles()}`;
 
+    // Today (themes/workbench/screens.js) reads the same poll for its Machines
+    // card and its Needs attention list, so it is drawn again with it. Not
+    // while focus is inside it: a keyboard user would lose their place on
+    // every poll.
+    const host = document.getElementById('dashboardContent');
+    if (host && host.querySelector('.td-today') && !host.contains(document.activeElement)
+      && typeof global.KhaytWorkbench?.renderDashboard === 'function') {
+      global.KhaytWorkbench.renderDashboard(host);
+    }
+
     // The attention bar is derived from the same telemetry, so it has to move
     // with it. Without this a printer could go offline and the tile would say so
     // while the bar above it still read "All clear" until the next full render —
@@ -1158,6 +1168,9 @@ function renderMaterialUsageChart() {
 
   const api = {
     buildAttentionBar,
+    // Today's Needs attention (themes/workbench/screens.js) lists these too.
+    portalMismatchesOf,
+    bnplUnappliedOf,
     renderDashboard,
     studioSparkSvg,
     renderFilamentAnalytics,
