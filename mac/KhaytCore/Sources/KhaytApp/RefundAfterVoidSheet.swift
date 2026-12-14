@@ -1,7 +1,9 @@
 import SwiftUI
 import KhaytCore
 
-/// "Record a refund you made" — money paid after a void, handed back.
+/// "Record a refund you made" — money owed back to the customer, handed back: paid after a void,
+/// or kept above a live job's bill (the price-cut card's Refund opens it with the difference,
+/// as the desktop's `openRecordRefund`). The write is lib's `recordRefund`, which reads which.
 ///
 /// The desktop's sheet (`renderer/job-page.js openRefundAfterVoid`, Figma
 /// 220:151): the amount (what is owed back, to start), the day it was
@@ -22,8 +24,24 @@ struct RefundAfterVoidSheet: View {
     @FocusState private var focused: Bool
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
-    private var owed: Double { job?.paidAfterVoid ?? 0 }
+    private var owed: Double { job.map(Self.owedBack) ?? 0 }
+    /// What the sheet starts at and offers: money paid after a void, else the kept money a live job
+    /// still holds (received above the bill, less what was refunded). The write refuses above what is
+    /// truly owed back (carries included), and says so.
+    static func owedBack(_ job: Order) -> Double {
+        job.paidAfterVoid ?? max(0, job.overpaidIn - job.overpaidRefunded)
+    }
+    /// The figure to start at: the one asked for, never above what is owed back.
+    static func startAt(asked: Double?, owed: Double) -> Double {
+        guard let asked, asked > 0 else { return owed }
+        return min(asked, owed)
+    }
     private var currency: String { job?.currency ?? shop.currency }
+    /// The currency's own places (#3333 review LOW 2): a dinar refund of 12.345 is shown and typed as
+    /// 12.345, never 12.35 (refused) or 12.34 (0.005 left owed back); a yen refund takes no fraction.
+    private var digits: Int { CurrencyDigits.minor(currency) }
+    /// What Save sends: the box at the currency's places.
+    static func typed(_ amount: Double, currency: String) -> Double { CurrencyDigits.round(amount, currency) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -37,7 +55,7 @@ struct RefundAfterVoidSheet: View {
                 GridRow {
                     Text(shop.words.callIt("pav.refund_amount")).foregroundStyle(.secondary)
                     HStack(spacing: 4) {
-                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...digits)))
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .focused($focused)
@@ -69,7 +87,7 @@ struct RefundAfterVoidSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("pav.refund_save"), action: commit)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(saving || job == nil || !(amount > 0))
+                    .disabled(saving || job == nil || !(Self.typed(amount, currency: currency) > 0))
             }
         }
         .padding(18)
@@ -77,14 +95,15 @@ struct RefundAfterVoidSheet: View {
         .onAppear {
             guard !started else { return }
             started = true
-            amount = owed
+            amount = Self.startAt(asked: subject.refundAmount, owed: owed)
             focused = true
         }
     }
 
     private func commit() {
-        guard !saving, amount > 0 else { return }
-        let id = subject.id, typed = amount, how = method, when = day
+        let typed = Self.typed(amount, currency: currency)
+        guard !saving, typed > 0 else { return }
+        let id = subject.id, how = method, when = day
         saving = true
         shop.moveProblem = nil
         Task {

@@ -940,31 +940,80 @@ extension Shop {
     func recordPayment(_ id: Order.ID, amount: Double, method: String, paidAt: Date,
                        opening: Double? = nil, key: String? = nil, keepExcess: Bool = false,
                        answer: KhaytEngine.PriceCutAnswer? = nil) async -> Bool {
-        guard permitted("invoicing", "edit") else { return false }
+        await recordPaymentDone(id, amount: amount, method: method, paidAt: paidAt, opening: opening,
+                                key: key, keepExcess: keepExcess, answer: answer) != nil
+    }
+
+    /// `recordPayment`, answering with what the rule said (nil: nothing written): the price-cut answer
+    /// reads its `refund` and `repeat` (#3333 review LOW 4).
+    func recordPaymentDone(_ id: Order.ID, amount: Double, method: String, paidAt: Date,
+                           opening: Double? = nil, key: String? = nil, keepExcess: Bool = false,
+                           answer: KhaytEngine.PriceCutAnswer? = nil) async -> PaymentRecorded? {
+        guard permitted("invoicing", "edit") else { return nil }
         // A voided invoice takes no payment, from any door — the menu, the
         // row's menu, Go To, the sheet (#2954 read). Asked again on the live
         // book inside the write below.
         if orders.first(where: { $0.id == id })?.voided == true {
             moveProblem = words.callIt("inv.already_voided")
-            return false
+            return nil
         }
         var outward = PaymentOutward()
+        var recorded: PaymentRecorded?
         let wrote = await writeToOneOrder(id, named: words.callIt("pay.modal_title"), as: .person("invoicing", "edit")) { order, engine, root in
+            // An ANSWER to the price-cut card brings no new money (#3333 review MED 1): the job keeps its
+            // own method and payment day, read here off the job as it is on disk, as the desktop's sheet
+            // opens on them and the phone's answer keeps them (#3328, keptMethod/keptDay). The sheet's
+            // cash and today only when the job has none. lib writes both onto the job and the receipt.
+            let row = Self.asObject(order) ?? [:]
+            let how = answer == nil ? method : Self.keptMethod(row, else: method)
+            let day = answer == nil ? Self.localDay(paidAt) : (Self.keptDay(row) ?? Self.localDay(paidAt))
             // Typed by hand in the Record payment sheet: above what is owed is
             // refused, never silently kept as overpaid (#3055) — unless the sheet
             // asks to keep the rest as owed back (#3097, `keepExcess`).
-            let (done, out) = try await self.paymentInWrite(order: order, amount: amount, method: method,
-                                                            paidAt: Self.localDay(paidAt), refuseOverCap: true,
+            let (done, out) = try await self.paymentInWrite(order: order, amount: amount, method: how,
+                                                            paidAt: day, refuseOverCap: true,
                                                             engine: engine, root: root,
                                                             overpaidWrites: opening != nil, keepExcess: keepExcess,
                                                             paymentKey: key, opening: opening, answer: answer)
             outward = out
+            recorded = done
             return OneOrderEdit(order: done.order)
         }
         // After the write, like a move's: a delivery that went out for a
         // payment the book then refused to keep would be a lie told outward.
-        guard wrote else { return false }
+        guard wrote, let recorded else { return nil }
         await afterPayment(id, outward)
+        return recorded
+    }
+
+    /// The job's own payment method, raw (even one the sheet's picker does not list), or `fallback`.
+    nonisolated static func keptMethod(_ order: [String: JSONValue], else fallback: String) -> String {
+        if case .string(let m)? = order["paymentMethod"], !m.isEmpty { return m }
+        return fallback
+    }
+
+    /// The job's own payment day, or nil (today) when it has none.
+    nonisolated static func keptDay(_ order: [String: JSONValue]) -> String? {
+        if case .string(let d)? = order["paidAt"], !d.isEmpty { return d }
+        return nil
+    }
+
+    /// The price-cut card's answer (item 80 B): Keep or Refund, with the difference the card SHOWED,
+    /// at what is paid (no new money). Both keep it as owed back (lib's resolvePaidAboveBill); Refund
+    /// then opens "Record a refund you made" with the refund LIB returned, as the desktop's
+    /// openRecordRefund(res.refund) — nothing on a repeated answer, which keeps nothing new (#3333
+    /// review LOW 4). False, nothing written, when the rule refused (the difference moved).
+    /// `settle`: how long the payment sheet takes to go (a window shows one sheet at a time).
+    func answerPriceCut(_ id: Order.ID, paid: Double, excess: Double, choice: KhaytEngine.PriceCutAnswer.Choice,
+                        method: String, paidAt: Date, opening: Double, key: String, project: String,
+                        settle: Duration = .milliseconds(350)) async -> Bool {
+        guard let done = await recordPaymentDone(id, amount: paid, method: method, paidAt: paidAt,
+                                                 opening: opening, key: key,
+                                                 answer: .init(choice: choice, excess: excess)) else { return false }
+        clearQuestion()
+        if choice == .refund, done.`repeat` != true, let refund = done.refund, refund > 0 {
+            await askRefund(id, project: project, amount: refund, settle: settle)
+        }
         return true
     }
 

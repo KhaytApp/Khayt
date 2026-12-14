@@ -293,6 +293,9 @@ extension Shop {
         /// With `proforma`: the milestone of the job it asks for
         /// (`Milestones`), rather than the whole job.
         var milestone: String? = nil
+        /// For the refund sheet: the figure to start at (the price-cut card's Refund, exactly the
+        /// difference), never above what is owed back. Nil starts at everything owed back.
+        var refundAmount: Double? = nil
     }
 
     /// Save a customer — a new one, or changes to one the shop already has.
@@ -2087,6 +2090,17 @@ extension Shop {
         let heading = words.callIt("mac.shelf_labels")
         guard let html = try? await engine.labelSheet(entries, heading: heading) else { return }
         pendingLabels = LabelSheetRequest(html: html, count: chosen.count)
+    }
+
+    /// A job question is on screen: any of the sheets `clearQuestion` puts away.
+    var jobQuestionOpen: Bool {
+        pendingHold != nil || pendingCompletion != nil || pendingPayment != nil || pendingRefundAfterVoid != nil
+            || pendingCarry != nil || pendingBnpl != nil || pendingShipment != nil || pendingSend != nil
+            || pendingConvert != nil || pendingBatchConvert != nil || pendingEdit != nil || pendingOutside != nil
+            || pendingDetails != nil || pendingVoid != nil || pendingCredit != nil || creditPaper != nil
+            || pendingRma != nil || pendingReprint != nil || pendingHistory != nil || pendingQcFail != nil
+            || pendingInvoice != nil || pendingPaper != nil || pendingRevisions != nil || pendingMilestones != nil
+            || pendingLabels != nil || pendingDayReport != nil
     }
 
     func clearQuestion() {
