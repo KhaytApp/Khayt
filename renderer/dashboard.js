@@ -3,6 +3,13 @@
  */
 (function (global) {
 const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
+/* C2 PR 2b: the shared line icons (renderer/icons.js), or nothing: never an emoji. Bed Ready
+ * replaces renderDashboard (bedready-home.js) and calls nothing else here, so no Bed Ready branch. */
+const _dIco = (name, size) => {
+  const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.iconHtml(name, size || 15) : '';
+  return svg ? html`<span class="pf-ico" aria-hidden="true">${svg}</span>` : '';
+};
+
 /* ============================================================
    Khayt Studio — dashboard & queue presentation
    ============================================================ */
@@ -85,14 +92,14 @@ function buildSoloDashboardQuickRow(ctx) {
           </span>
         </button>
         <button type="button" class="btn ghost" data-act="goto-tab" data-tab="queue-tab" style="justify-content:flex-start;text-align:start;">
-          <span style="font-size:18px;">📥</span>
+          ${_dIco('download', 18)}
           <span class="col" style="gap:2px;align-items:flex-start;">
             <strong style="font-size:13px;">${t('waiting.title') || 'Job Intake'}</strong>
             <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${intakeCount} ${t('dash.solo_active') || 'active'}</span>
           </span>
         </button>
         <button type="button" class="btn ghost" data-act="goto-tab" data-tab="queue-tab" style="justify-content:flex-start;text-align:start;">
-          <span style="font-size:18px;">📋</span>
+          ${_dIco('clipboard', 18)}
           <span class="col" style="gap:2px;align-items:flex-start;">
             <strong style="font-size:13px;">${t('dash.solo_quotes') || 'Open quotes'}</strong>
             <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${quotesCount}</span>
@@ -121,7 +128,7 @@ function buildSoloDashboardQuickRow(ctx) {
 function buildMakerToolsRow() {
   const card = (tab, icon, titleKey, titleFallback, subKey, subFallback) => html`
     <button type="button" class="btn ghost" data-act="goto-tab" data-tab="${tab}" style="justify-content:flex-start;text-align:start;">
-      <span style="font-size:18px;" aria-hidden="true">${icon}</span>
+      ${_dIco(icon, 18)}
       <span class="col" style="gap:2px;align-items:flex-start;">
         <strong style="font-size:13px;">${t(titleKey) || titleFallback}</strong>
         <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${t(subKey) || subFallback}</span>
@@ -131,9 +138,9 @@ function buildMakerToolsRow() {
     <div class="maker-tools-quick card" style="padding:14px 16px;margin-bottom:14px;border:1px solid var(--border);">
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;">${t('dash.maker_tools') || 'Maker tools'}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
-        ${card('converter-tab', '🔄', 'tab.converter', 'Converter', 'dash.maker_convert_sub', '3MF / STL → any printer')}
-        ${card('colorstudio-tab', '🎨', 'tab.colorstudio', 'Colour Studio', 'dash.maker_colour_sub', 'Plan multi-colour prints')}
-        ${card('printfiles-tab', '🧊', 'tab.printfiles', 'Print files', 'dash.maker_files_sub', 'Your model library')}
+        ${card('converter-tab', 'convert', 'tab.converter', 'Converter', 'dash.maker_convert_sub', '3MF / STL → any printer')}
+        ${card('colorstudio-tab', 'palette', 'tab.colorstudio', 'Colour Studio', 'dash.maker_colour_sub', 'Plan multi-colour prints')}
+        ${card('printfiles-tab', 'cube', 'tab.printfiles', 'Print files', 'dash.maker_files_sub', 'Your model library')}
       </div>
     </div>`;
 }
@@ -323,7 +330,7 @@ function renderDashboard() {
     ? Math.round((monthlyRev / dayOfMonth) * daysInMonth)
     : monthlyRev;
   const forecastHtml = dayOfMonth < daysInMonth && monthlyRev > 0
-    ? html`<span style="font-size:10px;padding:1px 7px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:rgba(99,102,241,0.15);color:#818cf8;" title="${t('dash.forecast_tip')}">📈 ${t('dash.forecast')} ${fmtPrice(forecastRev)}</span>`
+    ? html`<span style="font-size:10px;padding:1px 7px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:rgba(99,102,241,0.15);color:#818cf8;" title="${t('dash.forecast_tip')}">${t('dash.forecast')} ${fmtPrice(forecastRev)}</span>`
     : '';
 
   // 30-day daily revenue sparkline data
@@ -412,7 +419,7 @@ function renderDashboard() {
     const client = o.clientId ? clientById(o.clientId) : null;
     const hasPhone = !!(client?.phone || '').trim();
     const reminderBtn = (isUnpaid && hasPhone)
-      ? html`<button class="btn small ghost" data-act="pay-remind" data-id="${o.id}" title="${t('pay.remind_btn')}" aria-label="${t('pay.remind_btn')}"><span aria-hidden="true">💰</span></button>`
+      ? html`<button class="btn small ghost" data-act="pay-remind" data-id="${o.id}" title="${t('pay.remind_btn')}" aria-label="${t('pay.remind_btn')}">${_dIco('bell')}</button>`
       : '';
     return html`
     <div class="dash-order-row">
@@ -445,7 +452,7 @@ function renderDashboard() {
   const staleHtml = staleOrders.length === 0 ? '' : html`
     <div class="card" style="margin-bottom:16px; border-inline-start:3px solid var(--warning);">
       <h3 class="card-head" style="margin-bottom:10px;"><span class="swatch" style="background:var(--warning);"></span>
-        ⚠ ${t('dash.stale_title') || 'Orders Stalled'}
+        ${t('dash.stale_title') || 'Orders Stalled'}
         <span class="count" style="background:var(--warning);color:#000;margin-inline-start:8px;">${staleOrders.length}</span>
       </h3>
       ${staleOrders.slice(0, 5).map(o => {
@@ -459,7 +466,7 @@ function renderDashboard() {
           </div>
           <div class="dash-order-meta">
             <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
-            <span style="font-size:11px; color:var(--warning);">🕐 ${hoursAgo}h (>${threshold}h)</span>
+            <span style="font-size:11px; color:var(--warning);">${_dIco('clock', 12)}${hoursAgo}h (>${threshold}h)</span>
           </div>
         </div>`;
       })}
@@ -498,7 +505,7 @@ function renderDashboard() {
       <div class="dash-hero-right">
         <span class="dash-greeting">${t('dash.greeting')}</span>
         <span class="dash-date">${today.toLocaleDateString(localeTag(), { weekday:'long', year:'numeric', month:'long', day:'numeric' })}</span>
-        <button class="btn small" data-act="ask-ai" style="margin-top:8px;">✨ ${t('ai.assistant_btn') || 'Ask AI'}</button>
+        <button class="btn small" data-act="ask-ai" style="margin-top:8px;">${t('ai.assistant_btn') || 'Ask AI'}</button>
       </div>
     </div>
 
@@ -511,7 +518,7 @@ function renderDashboard() {
 
     ${(todayDone.length > 0 || todayNew.length > 0 || nowPrinting.length > 0) ? html`
     <div class="dash-section" style="margin-bottom:14px;padding:12px 16px;background:var(--bg-card);border-radius:var(--radius);border:1px solid var(--border-soft);">
-      <h3 class="dash-section-head" style="margin-bottom:10px;">📅 ${t('dash.today_title')}</h3>
+      <h3 class="dash-section-head" style="margin-bottom:10px;">${t('dash.today_title')}</h3>
       <div style="display:flex;flex-wrap:wrap;gap:16px;">
         <div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
           <span style="font-size:22px;font-weight:700;color:${todayDone.length > 0 ? 'var(--success)' : 'var(--text-muted)'};">${todayDone.length}</span>
@@ -610,10 +617,10 @@ function renderDashboard() {
       const lowPkg = consumables.filter(c => c.isPackaging && (c.stock || 0) <= (c.minStock || 0));
       if (lowPkg.length === 0) return '';
       return html`<div class="dash-low-stock">
-        <span class="dash-low-stock-icon">📦</span>
+        <span class="dash-low-stock-icon">${_dIco('box', 16)}</span>
         <span class="dash-low-stock-label">${t('cons.packaging_badge')} — ${t('dash.low_stock_alert')}</span>
         <span class="dash-low-stock-items">${lowPkg.map(c =>
-          html`<span class="dash-low-spool">📦 ${c.name}: ${c.stock || 0} ${c.unit || ''}</span>`
+          html`<span class="dash-low-spool">${c.name}: ${c.stock || 0} ${c.unit || ''}</span>`
         )}</span>
       </div>`;
     })()}
@@ -633,7 +640,7 @@ function renderDashboard() {
       const totalAlerts = maintMachines.length + nozzleAlerts.length;
       if (totalAlerts === 0) return '';
       return html`<div class="dash-section dash-maint-section pro-only">
-        <h3 class="dash-section-head" style="color:var(--danger);">🔧 ${t('dash.maint_title')} (${totalAlerts})</h3>
+        <h3 class="dash-section-head" style="color:var(--danger);">${t('dash.maint_title')} (${totalAlerts})</h3>
         ${maintMachines.map(m => {
           const s = machineServiceStatus(m);
           const badge = s.due
@@ -657,7 +664,7 @@ function renderDashboard() {
             <div class="dash-order-info">
               <span class="machine-dot" style="background:${safeCssColor(m.color)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle;"></span>
               <strong>${m.name}</strong>
-              <span class="dash-order-id">🔩 ${nz.wear.toFixed(0)}g / ${nz.threshold}g${nz.abrasive && nz.worst ? ` · ${nz.grams.toFixed(0)}g ${t('mach.nozzle_printed') || 'printed'}, ${nz.worst.material} ${nz.worst.mult}×` : ''}</span>
+              <span class="dash-order-id">${_dIco('nozzle', 12)}${nz.wear.toFixed(0)}g / ${nz.threshold}g${nz.abrasive && nz.worst ? ` · ${nz.grams.toFixed(0)}g ${t('mach.nozzle_printed') || 'printed'}, ${nz.worst.material} ${nz.worst.mult}×` : ''}</span>
             </div>
             <div class="dash-order-meta">
               <span class="due-badge overdue">${t('mach.nozzle_replace')}</span>
@@ -743,7 +750,7 @@ function renderDashboard() {
 
     ${biz && followUpQuotes.length > 0 ? html`
     <div class="dash-section" style="border-inline-start:3px solid var(--warning); padding-inline-start:12px;">
-      <h3 class="dash-section-head" style="color:var(--warning);">⏳ ${t('dash.expiring_quotes')} (${followUpQuotes.length})</h3>
+      <h3 class="dash-section-head" style="color:var(--warning);">${t('dash.expiring_quotes')} (${followUpQuotes.length})</h3>
       ${followUpQuotes.map(q => {
         const daysLeft = Math.round((new Date(q.quoteExpiresAt + 'T00:00:00') - today0) / 86400000);
         const badge = daysLeft < 0
@@ -756,7 +763,7 @@ function renderDashboard() {
           ? html`<span style="font-size:10.5px;color:var(--text-muted);" title="${t('quote.followup_count', { n: sentCount })}">✓${sentCount}</span>`
           : '';
         const followBtn = hasPhone
-          ? html`<button class="btn small ghost" data-act="quote-followup" data-id="${q.id}" title="${t('quote.followup_btn')}">💬 ${t('quote.followup_btn')}</button>`
+          ? html`<button class="btn small ghost" data-act="quote-followup" data-id="${q.id}" title="${t('quote.followup_btn')}">${t('quote.followup_btn')}</button>`
           : html`<span style="font-size:10.5px;color:var(--text-muted);">${t('quote.followup_no_phone')}</span>`;
         return html`<div class="dash-order-row">
           <div class="dash-order-info">
@@ -788,7 +795,7 @@ function renderDashboard() {
       }
       if (paymentsDue.length === 0) return '';
       return html`<div class="dash-section pro-only" style="border-inline-start:3px solid var(--primary); padding-inline-start:12px; margin-bottom:14px;">
-        <h3 class="dash-section-head" style="color:var(--primary);">💳 ${t('dash.payments_due')} (${paymentsDue.length})</h3>
+        <h3 class="dash-section-head" style="color:var(--primary);">${t('dash.payments_due')} (${paymentsDue.length})</h3>
         ${paymentsDue.map(({ order: o, inst, instIndex, client }) => {
           const clientName = client ? localName(client) : (o.project || jobRef(o));
           const daysUntil = Math.round((new Date(inst.dueDate + 'T00:00:00') - new Date(new Date().setHours(0,0,0,0))) / 86400000);
@@ -804,7 +811,7 @@ function renderDashboard() {
             </div>
             <div class="dash-order-meta">
               ${badge}
-              ${client?.phone ? html`<button class="btn small ghost" data-act="remind-instalment" data-order-id="${o.id}" data-inst-index="${instIndex}" title="${t('dash.inst_remind')}" aria-label="${t('dash.inst_remind')}"><span aria-hidden="true">💬</span></button>` : ''}
+              ${client?.phone ? html`<button class="btn small ghost" data-act="remind-instalment" data-order-id="${o.id}" data-inst-index="${instIndex}" title="${t('dash.inst_remind')}" aria-label="${t('dash.inst_remind')}">${_dIco('message')}</button>` : ''}
             </div>
           </div>`;
         })}
@@ -819,7 +826,7 @@ function renderDashboard() {
       const forecastItems = computeMaterialForecast();
       if (forecastItems.length === 0) return '';
       return html`<div class="dash-card forecast-card" style="margin-bottom:14px;">
-        <h3 class="dash-section-head" style="color:var(--warning);">⚠ ${t('dash.mat_forecast')}</h3>
+        <h3 class="dash-section-head" style="color:var(--warning);">${t('dash.mat_forecast')}</h3>
         ${forecastItems.map(f => html`
           <div class="forecast-row ${f.urgent ? 'urgent' : 'warn'}" style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:5px;margin-bottom:4px;background:${f.urgent ? 'rgba(220,38,38,0.08)' : 'rgba(245,166,35,0.08)'};">
             <span class="forecast-mat" style="font-weight:500;">${f.material}</span>
@@ -1060,11 +1067,12 @@ function renderMaterialUsageChart() {
         // "· Ends 2:04 PM" after the time left, from the same figure (lib/ends-at.js); one
         // piece that moves to its own line when the tile is tight.
         const ends = eta && typeof KhaytEndsAtView !== 'undefined' ? KhaytEndsAtView.endsAtFor(s) : '';
-        const metaText = [
-          temps ? `🌡 ${temps}` : '',
-          eta ? `⏱ ${t('mach.api_eta')} ${eta}` : '',
-        ].filter(Boolean).join(' · ');
-        const meta = metaText || ends ? html`${metaText}${ends ? html` <span class="dash-ends">· ${ends}</span>` : ''}` : '';
+        const metaParts = [
+          temps ? html`${_dIco('thermo', 12)}${temps}` : '',
+          eta ? html`${_dIco('clock', 12)}${t('mach.api_eta')} ${eta}` : '',
+        ].filter(Boolean);
+        const metaText = metaParts.flatMap((m, i) => (i ? [' · ', m] : [m]));
+        const meta = metaParts.length || ends ? html`${metaText}${ends ? html` <span class="dash-ends">· ${ends}</span>` : ''}` : '';
         body = html`
           <div role="status" aria-live="polite" class="dash-printer-state" style="color:${col};font-weight:600;">${label}${printing ? ` · ${pct}%` : ''}</div>
           ${printing ? html`<div class="dash-printer-bar"><div style="width:${pct}%;background:${col};"></div></div>` : ''}
@@ -1109,7 +1117,7 @@ function renderMaterialUsageChart() {
       </div>`;
     });
     return html`<div class="card khayt-panel">
-      <h3 class="dash-section-head" style="margin-bottom:10px;">🧵 ${t('dash.filament_title')}</h3>
+      <h3 class="dash-section-head" style="margin-bottom:10px;">${t('dash.filament_title')}</h3>
       <div class="dash-printer-grid">${tiles}</div>
     </div>`;
   }
@@ -1118,7 +1126,7 @@ function renderMaterialUsageChart() {
     const tiles = dashLivePrinterTiles();
     if (!tiles) return '';
     return html`<div class="card khayt-panel" id="dashLivePrinters">
-      <h3 class="dash-section-head" style="margin-bottom:10px;">🖨 ${t('dash.printers_live')}</h3>
+      <h3 class="dash-section-head" style="margin-bottom:10px;">${t('dash.printers_live')}</h3>
       <div class="dash-printer-grid">${tiles}</div>
     </div>`;
   }

@@ -34,7 +34,7 @@ const CEILING = {
   'renderer/colorstudio.js': 3,
   'renderer/converter-spools.js': 2,
   'renderer/converter.js': 19,
-  'renderer/dashboard.js': 29,
+  'renderer/dashboard.js': 5,
   'renderer/expenses.js': 10,
   'renderer/icons.js': 5,
   'renderer/index.html': 38,
