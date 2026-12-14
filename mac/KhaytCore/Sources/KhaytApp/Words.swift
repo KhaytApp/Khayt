@@ -1580,8 +1580,10 @@ final class Words {
         "mac.terms_overdue":   ["en": "Overdue", "ar": "تجاوز موعد السداد"],
         "mac.aged_due":        ["en": "Due", "ar": "الاستحقاق"],
         "mac.not_yet_due":     ["en": "Not yet due", "ar": "لم يحن موعده"],
-        "mac.overdue_jobs":  ["en": "{n} unpaid jobs past their due date",
-                              "ar": "{n} طلبات غير مدفوعة تجاوزت موعدها"],
+        // Delivery, not payment: the toolbar's "{n} late" and the Customers badge count unfinished work
+        // past its due date (the attention engine). It said "unpaid", the old rule's words (Dec 14).
+        "mac.overdue_jobs":  ["en": "{n} jobs not finished by their delivery date",
+                              "ar": "{n} طلبات لم تنتهِ حتى تاريخ التسليم"],
         // ── GROUPING THE QUEUE BY COLOUR (lib/swap-queue.js) ─────────────
         //
         // A "colour change" here is one spool taken off one head and another
@@ -3709,7 +3711,8 @@ final class Words {
         "mac.today_clear": ["en": "Nothing needs you right now.", "ar": "لا شيء يحتاجك الآن."],
         "mac.today_summary": ["en": "{open} open · {printing} printing · {due} due today", "ar": "{open} مفتوحة · {printing} قيد الطباعة · {due} للتسليم اليوم"],
         "mac.owed_to_you": ["en": "Owed to you", "ar": "مستحق لك"],
-        "mac.today_overdue": ["en": "{n} overdue", "ar": "{n} متأخرة"],
+        // Payment, not delivery: jobs unpaid past their payment date (`PastPaymentDate`).
+        "mac.today_past_payment": ["en": "{n} past payment date", "ar": "{n} تجاوزت تاريخ الاستحقاق"],
         "mac.today_trend": ["en": "{pct}% vs last month", "ar": "{pct}% عن الشهر الماضي"],
         "mac.on_machines": ["en": "On the machines", "ar": "على الآلات"],
         "mac.n_of_m": ["en": "{n} of {m}", "ar": "{n} من {m}"],

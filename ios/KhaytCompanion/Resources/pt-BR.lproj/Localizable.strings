@@ -1829,7 +1829,6 @@
 "reversal.credit.room" = "Ainda é possível creditar até %@.";
 "reversal.credit.generate" = "Gerar nota de crédito";
 "reversal.credit.nothing_left" = "Não resta nada a creditar neste trabalho.";
-"reversal.credit.changed" = "Este trabalho mudou no Mac desde que você o abriu: agora ainda podem ser creditados %@. Nada foi emitido. Confira o valor e tente de novo.";
 "reversal.credit.voided_meanwhile" = "Esta fatura foi anulada no Mac, então não pode ser creditada. Nada foi emitido.";
 "reversal.credit.no_invoice_meanwhile" = "Este trabalho não tem mais fatura no Mac (foi cancelado ou voltou a ser orçamento), então não pode ser creditado. Nada foi emitido.";
 "reversal.void.menu" = "Cancelar nota…";
@@ -2166,4 +2165,5 @@
 "cn.credit_full" = "Creditar o total";
 "cn.up_to" = "Até %@";
 "cn.over_room" = "É mais do que resta a creditar (%@).";
+"cn.room_changed" = "Este trabalho mudou desde que você o abriu: agora restam %@ a creditar. Nada foi emitido. Confira o valor e tente de novo.";
 "cn.no_amount" = "Digite um valor a creditar, ou escolha Creditar o total.";

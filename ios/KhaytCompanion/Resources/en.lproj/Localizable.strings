@@ -1829,7 +1829,6 @@
 "reversal.credit.room" = "Up to %@ can still be credited.";
 "reversal.credit.generate" = "Generate credit note";
 "reversal.credit.nothing_left" = "Nothing is left to credit on this job.";
-"reversal.credit.changed" = "This job changed on the Mac since you opened it: %@ can still be credited now. Nothing was issued. Check the amount and try again.";
 "reversal.credit.voided_meanwhile" = "This invoice was voided on the Mac, so it can’t be credited. Nothing was issued.";
 "reversal.credit.no_invoice_meanwhile" = "This job no longer has an invoice on the Mac (it was cancelled or turned back into a quote), so it can’t be credited. Nothing was issued.";
 "reversal.void.menu" = "Void invoice…";
@@ -2166,4 +2165,5 @@
 "cn.credit_full" = "Credit in full";
 "cn.up_to" = "Up to %@";
 "cn.over_room" = "That’s more than is left to credit (%@).";
+"cn.room_changed" = "This job changed since you opened it: what is left to credit is now %@. Nothing was issued. Check the amount and try again.";
 "cn.no_amount" = "Enter an amount to credit, or choose Credit in full.";

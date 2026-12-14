@@ -257,6 +257,11 @@ final class Shop {
     /// out. Chosen by `lib/payment-reminder.js` and `lib/quote-followup.js`,
     /// each of which the shop switches on in Settings.
     private(set) var invoicesToChase: [Chase] = []
+    /// The jobs PAST THEIR PAYMENT DATE: unpaid and past due (`PastPaymentDate`, held to
+    /// test/fixtures/overdue-invoices-vectors.json). What Today's "{n} past payment date" counts.
+    /// Not `invoicesToChase`, which is who is due a reminder MESSAGE (its grace days, cooldown, count
+    /// and switch), and not the toolbar's "{n} late", which is unfinished work past its delivery date.
+    private(set) var pastPaymentDateIds: Set<Order.ID> = []
     private(set) var quotesToChase: [Chase] = []
     /// This month's revenue, whatever period the tiles are showing.
     ///
@@ -1120,6 +1125,7 @@ final class Shop {
     /// changed, only the date the rule is asked about.
     func dayChanged(now day: Date? = nil) async {
         await resolveLate(orderRows, machines: machineRows, settings: settingsDict, now: day ?? Date())
+        resolvePastPaymentDate(today: Calendar.book.dayString(day ?? Date()))
         await printersAnswered()
     }
 
@@ -2025,6 +2031,8 @@ final class Shop {
         if let figures {
             patchOrders { $0.figures = figures[$0.id] }
         }
+        // Each job's own-currency owed is on the rows now: which are past their payment date.
+        resolvePastPaymentDate()
         await resolveCarries(rows, settings: Self.settings(root), clients: clients, ticket: ticket)
         let jobs: [JSONValue]
         if case .array(let rows)? = root["printLog"] { jobs = rows } else { jobs = [] }
@@ -2078,6 +2086,35 @@ final class Shop {
         guard set("voidedAt") || set("creditedAt") else { return false }
         for key in ["paidAmount", "paidAtVoid"] { if case .number(let n)? = o[key], n > 0.004 { return true } }
         return false
+    }
+
+    /// Which jobs are past their payment date on `today` (`PastPaymentDate`): native, no crossing.
+    /// Asked once the rows carry their own-currency owed (each load), and again at each new day.
+    func resolvePastPaymentDate(today: String = Calendar.book.dayString(Date())) {
+        var owedOwn: [Order.ID: Double] = [:]
+        for job in orders where job.owedInOwnCurrency > 0.005 { owedOwn[job.id] = job.owedInOwnCurrency }
+        let settings = settingsDict
+        var ids = Set<Order.ID>()
+        for row in orderRows {
+            guard case .object(let order) = row, let id = Self.rowId(order["id"]), let owed = owedOwn[id] else { continue }
+            var client: [String: JSONValue]?
+            if let who = order["clientId"], who != .null {
+                for case .object(let c) in clientRows where c["id"] == who { client = c; break }
+            }
+            let places = PaymentPlanRules.digitsFor(order, settings: settings, clients: clientRows)
+            if PastPaymentDate.isPast(order, owed: owed, client: client, today: today, places: places) { ids.insert(id) }
+        }
+        // Set only on a change: an Observable setter redraws whatever reads it.
+        if ids != pastPaymentDateIds { pastPaymentDateIds = ids }
+    }
+
+    /// A row's id as `Order.id` holds it: hex strings, and a number in an old book.
+    private static func rowId(_ v: JSONValue?) -> Order.ID? {
+        switch v {
+        case .string(let s)?: return s
+        case .number(let n)? where n == n.rounded() && abs(n) < 1e15: return String(Int64(n))
+        default: return nil
+        }
     }
 
     /// Ask the attention engine which jobs are late, and put it on the rows.

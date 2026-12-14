@@ -170,7 +170,7 @@ final class ReversalWithTheMacTests: XCTestCase {
             _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
             XCTFail("credited twice")
         } catch {
-            XCTAssertEqual(error.localizedDescription, L10n.format("reversal.credit.changed", Money.text(140, nil)))
+            XCTAssertEqual(error.localizedDescription, L10n.format("cn.room_changed", Money.text(140, nil)))
         }
         XCTAssertEqual(ReversalMac.posts, sent, "nothing more was sent")
         let ids = try credits().compactMap { n -> String? in
@@ -257,7 +257,7 @@ final class ReversalWithTheMacTests: XCTestCase {
             _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
             XCTFail("issued against a room that moved")
         } catch {
-            XCTAssertEqual(error.localizedDescription, L10n.format("reversal.credit.changed", Money.text(30, nil)))
+            XCTAssertEqual(error.localizedDescription, L10n.format("cn.room_changed", Money.text(30, nil)))
         }
         XCTAssertEqual(ReversalMac.posts, 0)
         XCTAssertEqual(try credits().count, 1, "only the Mac's note")

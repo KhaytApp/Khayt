@@ -1829,7 +1829,6 @@
 "reversal.credit.room" = "En fazla %@ daha alacak kaydedilebilir.";
 "reversal.credit.generate" = "Alacak dekontu oluştur";
 "reversal.credit.nothing_left" = "Bu işte alacak kaydedilecek bir şey kalmadı.";
-"reversal.credit.changed" = "Bu iş, siz açtığınızdan beri Mac’te değişti: şimdi en fazla %@ alacak dekontu kesilebilir. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.";
 "reversal.credit.voided_meanwhile" = "Bu fatura Mac’te iptal edildi, bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
 "reversal.credit.no_invoice_meanwhile" = "Bu işin Mac’te artık faturası yok (iptal edildi ya da yeniden teklife döndü), bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
 "reversal.void.menu" = "Faturayı iptal et…";
@@ -2166,4 +2165,5 @@
 "cn.credit_full" = "Tamamını alacak kaydet";
 "cn.up_to" = "En fazla %@";
 "cn.over_room" = "Alacak kaydedilebilecek tutardan (%@) fazla.";
+"cn.room_changed" = "Bu iş, siz açtığınızdan beri değişti: alacak kaydedilecek kalan tutar artık %@. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.";
 "cn.no_amount" = "Alacak tutarını girin ya da Tamamını alacak kaydet’i seçin.";

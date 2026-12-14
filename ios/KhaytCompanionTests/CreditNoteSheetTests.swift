@@ -34,7 +34,7 @@ final class CreditNoteSheetTests: XCTestCase {
             let phone = try XCTUnwrap(NSDictionary(contentsOf: ios.appending(
                 path: "KhaytCompanion/Resources/\(dir).lproj/Localizable.strings")) as? [String: String])
             let js = try String(contentsOf: repo.appending(path: "renderer/locales/\(lang).js"), encoding: .utf8)
-            for key in ["cn.credit_full", "cn.up_to", "cn.over_room", "cn.no_amount"] {
+            for key in ["cn.credit_full", "cn.up_to", "cn.over_room", "cn.no_amount", "cn.room_changed"] {
                 let pattern = "\"" + NSRegularExpression.escapedPattern(for: key) + "\": \"((?:[^\"\\\\]|\\\\.)*)\""
                 let re = try NSRegularExpression(pattern: pattern)
                 let m = try XCTUnwrap(re.firstMatch(in: js, range: NSRange(js.startIndex..., in: js)), "\(lang) \(key)")
