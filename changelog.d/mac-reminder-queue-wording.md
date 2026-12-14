@@ -1,0 +1,1 @@
+- Mac: the note for invoices waiting on a payment reminder now reads "{n} invoice(s) due a payment reminder" instead of calling them overdue, so it no longer clashes with Today's "past payment date" count.

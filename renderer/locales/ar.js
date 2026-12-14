@@ -2810,7 +2810,7 @@
   "pay.deposit_on_file": "دفعة مسجلة: {amt}",
   "pay.remind_btn": "إرسال تذكير بالدفع",
   "pay.remind_no_phone": "لا يوجد رقم هاتف مسجل لهذا العميل",
-  "pay.reminder_auto": "{n} فاتورة متأخرة — أرسل تذكير دفع",
+  "pay.reminder_auto": "حان وقت تذكير الدفع لـ {n} فاتورة",
   "dash.reminders_title": "تذكيرات الدفع المستحقة · {n}",
   "dash.reminder_line": "مستحق {amount} · فاتورة بتاريخ {date}",
   "dash.reminder_send": "إرسال تذكير",

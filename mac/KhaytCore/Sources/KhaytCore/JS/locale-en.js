@@ -2980,7 +2980,7 @@
   "pay.deposit_on_file": "Deposit on file: {amt}",
   "pay.remind_btn": "Send payment reminder",
   "pay.remind_no_phone": "No phone number on file for this customer",
-  "pay.reminder_auto": "{n} invoice(s) overdue — send a payment reminder",
+  "pay.reminder_auto": "{n} invoice(s) due a payment reminder",
   "dash.reminders_title": "Payment reminders due · {n}",
   "dash.reminder_line": "{amount} owed · invoiced {date}",
   "dash.reminder_send": "Send reminder",

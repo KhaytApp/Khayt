@@ -2980,7 +2980,7 @@
   "pay.deposit_on_file": "Entrada registrada: {amt}",
   "pay.remind_btn": "Enviar lembrete de pagamento",
   "pay.remind_no_phone": "Nenhum telefone cadastrado para este cliente",
-  "pay.reminder_auto": "{n} nota(s) atrasada(s) — envie um lembrete de pagamento",
+  "pay.reminder_auto": "{n} nota(s) com lembrete de pagamento a enviar",
   "dash.reminders_title": "Lembretes de pagamento a enviar · {n}",
   "dash.reminder_line": "{amount} em aberto · faturado em {date}",
   "dash.reminder_send": "Enviar lembrete",
