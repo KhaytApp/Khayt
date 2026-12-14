@@ -15,11 +15,4 @@ final class JobDueTests: XCTestCase {
         XCTAssertNil(JobDue.daysLate(due: "2026-11-20", today: today))
         XCTAssertNil(JobDue.daysLate(due: nil, today: today))
     }
-
-    func testOwingIsRedOnlyWhenOverdue() {
-        XCTAssertTrue(JobDue.owingIsOverdue(owed: 90, due: "2026-11-08", today: today))
-        XCTAssertFalse(JobDue.owingIsOverdue(owed: 90, due: "2026-11-12", today: today))
-        XCTAssertFalse(JobDue.owingIsOverdue(owed: 0, due: "2026-11-08", today: today))
-        XCTAssertFalse(JobDue.owingIsOverdue(owed: 90, due: nil, today: today))
-    }
 }

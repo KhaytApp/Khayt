@@ -1,0 +1,1 @@
+- iPhone: a job's Owing turns red when the money is past its payment date (the invoice date plus the customer's terms, or a plan row's own date), the same rule as the Mac's Today count, not when the delivery date has passed.

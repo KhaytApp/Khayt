@@ -1059,6 +1059,11 @@ struct BookWriter {
         /// Money the job keeps owed back now (lib `owedBackOf`): with `paid`,
         /// what the "This payment" sheet says was paid so far (Dec 13).
         var held: Double = 0
+        /// Past its PAYMENT date (`KhaytCore.PastPaymentDate`, lib
+        /// `receivables.pastPaymentDate`): owing, and today after the invoice
+        /// date plus the customer's terms (a plan's open row past its own
+        /// date). What turns the job page's Owing red. Not the delivery date.
+        var pastPaymentDate: Bool = false
 
         /// "Paid so far" on the This payment sheet: paid, and the money kept
         /// owed back that the job still holds (what lib's sheet opens at).
@@ -1226,6 +1231,20 @@ struct BookWriter {
             guard owed > 0 else { return nil }
             return AboveQuestion(kind: .asked, amount: min(ask.amount, owed), at: ask.at, key: ask.key)
         }
+    }
+
+    /// Is the job past its payment date today, by the shared rule
+    /// (`PastPaymentDate.isPast`, held to test/fixtures/overdue-invoices-vectors.json):
+    /// `owed` in the job's own currency, its customer from `clients`, a plan's
+    /// rows at the job currency's digits. The Mac's Today count asks the same.
+    nonisolated static func pastPaymentDate(order: [String: JSONValue], owed: Double, settings: [String: JSONValue],
+                                            clients: [JSONValue], today: String) -> Bool {
+        var client: [String: JSONValue]?
+        if let who = order["clientId"], who != .null {
+            for case .object(let c) in clients where c["id"] == who { client = c; break }
+        }
+        let places = PaymentPlanRules.digitsFor(order, settings: settings, clients: clients)
+        return PastPaymentDate.isPast(order, owed: owed, client: client, today: today, places: places)
     }
 
     /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.

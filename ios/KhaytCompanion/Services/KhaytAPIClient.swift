@@ -3187,11 +3187,16 @@ final class KhaytAPIClient: ObservableObject {
         guard let engine = try? await reader.sharedEngine(),
               let due = try? await engine.cashDue(order: .object(order), settings: settings,
                                                   orders: rows, clients: clients) else { return nil }
-        return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
+        guard var state = BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
                                        places: BookWriter.moneyPlaces(order: order, settings: settings, clients: clients),
                                        status: due.status, aboveBill: due.aboveBill,
                                        question: .of(due.ask, aboveNow: due.aboveNow, owedBack: due.owedBack),
-                                       owedBack: due.owedBack)
+                                       owedBack: due.owedBack) else { return nil }
+        // Red Owing is money past its PAYMENT date, the Mac's Today count's
+        // rule, on the shop's own day: not the job's delivery date (#3329).
+        state.pastPaymentDate = BookWriter.pastPaymentDate(order: order, owed: state.owed, settings: settings,
+                                                           clients: clients, today: Calendar.book.dayString(Date()))
+        return state
     }
 
     /// The margin a job was priced at (`lib/order-edit.js marginOf`), from
