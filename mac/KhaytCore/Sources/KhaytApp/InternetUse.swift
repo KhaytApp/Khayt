@@ -291,13 +291,13 @@ struct InternetUsePage: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(words.callIt("mac.net_title")).font(.system(size: 20, weight: .semibold))
-            Text(words.callIt("mac.net_sub")).font(.system(size: 12)).foregroundStyle(.secondary)
+            Text(words.callIt("mac.net_title")).font(TypeScale.hero(weight: .semibold))
+            Text(words.callIt("mac.net_sub")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // A slicer is its own program: Snapmaker Orca reports its crashes
             // and errors over the internet by itself (seen Nov 27), and this
             // switch cannot stop it. Said, so the switch never claims more.
-            Text(words.callIt("mac.net_slicers")).font(.system(size: 12)).foregroundStyle(.secondary)
+            Text(words.callIt("mac.net_slicers")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // The question waiting for the owner, here too: the every-screen
             // notice's link leads to this page (frames G1 and G2).
@@ -311,7 +311,7 @@ struct InternetUsePage: View {
             if pretendSignInEnded ?? (pretend == nil && shop.networkSwitchSignInEnded), mayChange {
                 NetworkSwitchSignIn(shop: shop, pretendBy: pretendShopLine.map { $0.by }, pretendAt: pretendShopLine.map { $0.at })
             }
-            Text(words.callIt("mac.net_list")).font(.system(size: 11, weight: .semibold))
+            Text(words.callIt("mac.net_list")).font(TypeScale.caption(weight: .semibold))
                 .foregroundStyle(.secondary).padding(.top, 4)
             list
         }
@@ -340,13 +340,13 @@ struct InternetUsePage: View {
                 shop.setOutboundOfflineHere(on); tick += 1
             }
             if !mayChange {
-                Text(words.callIt("mac.net_owner_only")).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(words.callIt("mac.net_owner_only")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .padding(.top, 2)
             }
             // A change that was not made says why HERE: the shop window's
             // banner is behind this sheet.
             if pretend == nil, let problem = shop.moveProblem {
-                Text(problem).font(.system(size: 12)).foregroundStyle(Khayt.late)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -375,8 +375,8 @@ struct InternetUsePage: View {
                            set: @escaping (Bool) -> Void) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .medium))
-                Text(note).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(title).font(TypeScale.body(weight: .medium))
+                Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -405,7 +405,7 @@ struct InternetUsePage: View {
                 Text(words.callIt("mac.net_col_state")).frame(width: 140, alignment: .leading)
                 Text(showsKeep ? words.callIt("mac.net_col_off") : " ").frame(width: 70, alignment: .leading)
             }
-            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            .font(TypeScale.caption(weight: .semibold)).foregroundStyle(.secondary)
             Divider()
             ForEach(lines) { line in
                 row(line)
@@ -416,11 +416,11 @@ struct InternetUsePage: View {
     private func row(_ line: InternetUse.Line) -> some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(InternetUse.title(line.purpose, words)).font(.system(size: 13, weight: .medium))
-                Text(description(line)).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(InternetUse.title(line.purpose, words)).font(TypeScale.body(weight: .medium))
+                Text(description(line)).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if InternetUse.saysConsequence(line) {
-                    Text(consequence(line.purpose)).font(.system(size: 12))
+                    Text(consequence(line.purpose)).font(TypeScale.body())
                         .foregroundStyle(updatesOverdue(line) ? Khayt.late : Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -428,7 +428,7 @@ struct InternetUsePage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, 10)
             Text(words.callIt(line.automatic ? "mac.net_auto" : "mac.net_asked"))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .frame(width: 100, alignment: .leading)
             stateChip(line.state).frame(width: 140, alignment: .leading)
             Group {
@@ -473,7 +473,7 @@ struct InternetUsePage: View {
     }
 
     @ViewBuilder private func stateChip(_ state: InternetUse.State) -> some View {
-        let text = Text(words.callIt(state.wordKey)).font(.system(size: 11, weight: .medium))
+        let text = Text(words.callIt(state.wordKey)).font(TypeScale.caption(weight: .medium))
         switch state {
         case .blocked:
             text.foregroundStyle(Khayt.late).padding(.horizontal, 8).padding(.vertical, 2)
@@ -497,13 +497,13 @@ struct InternetUsePage: View {
             if flat {
                 HStack(spacing: 5) {
                     DrawnTick(isOn: line.kept)
-                    Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             } else {
                 Toggle(isOn: Binding(get: { line.kept }, set: { kept in
                     Task { await shop.setOutboundKeep(line.purpose, kept); tick += 1 }
                 })) {
-                    Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 .toggleStyle(.checkbox).controlSize(.small)
                 .disabled(!mayChange)
@@ -540,7 +540,7 @@ struct DrawnTick: View {
         RoundedRectangle(cornerRadius: 3).fill(isOn ? Khayt.brand : Khayt.surface)
             .frame(width: 14, height: 14)
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(isOn ? Khayt.brand : Color.secondary.opacity(0.5)))
-            .overlay { if isOn { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white) } }
+            .overlay { if isOn { Image(systemName: "checkmark").font(TypeScale.glyph(9, weight: .bold)).foregroundStyle(.white) } }
     }
 }
 

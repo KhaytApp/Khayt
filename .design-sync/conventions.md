@@ -69,10 +69,9 @@ Colours: `--khayt-brand`, `--khayt-on-brand`, `--khayt-thread`, `--khayt-done`,
 Card: `--khayt-radius`, `--khayt-card-padding`, `--khayt-rail-width`,
 `--khayt-rail-inset`, `--khayt-hairline-width`.
 
-Type: `--khayt-font-brand` (Space Grotesk, for figures, titles and labels),
-`--khayt-font-system` (body), with `--khayt-size-display` / `-title` / `-row` /
-`-body` / `-label`, matching `--khayt-weight-*` and `--khayt-track-display` /
-`-label`.
+Type: `--khayt-font-system` (SF Pro, SF Arabic for Arabic; nothing bundled),
+with five roles `--khayt-size-hero` / `-title` / `-body` / `-caption` /
+`-label`, matching `--khayt-weight-*` and `--khayt-track-hero` / `-label`.
 
 Read `styles.css` and `tokens/khayt.css` before styling anything — they are
 short, and they are the truth.

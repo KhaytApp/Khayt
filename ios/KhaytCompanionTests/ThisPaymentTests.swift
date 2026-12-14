@@ -433,12 +433,14 @@ final class ThisPaymentTests: XCTestCase {
     func testEveryLocaleHasTheWords() throws {
         let res = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Resources")
-        let keys = ["pay.this_payment", "pay.paid_so_far", "pay.owed_after", "pay.above_bill_by", "pay.paid_in_full",
+        // C1 (Figma 454:3): Paid so far and Owed after this are the money
+        // block's labels now, the figure beside them (`job.money.*`).
+        let keys = ["pay.this_payment", "job.money.paid_so_far", "job.money.owed_after", "pay.above_bill_by", "pay.paid_in_full",
                     "pay.correct_total", "pay.total_paid_so_far", "pay.back_to_this_payment", "pay.over_owed_now"]
         for dir in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let table = try XCTUnwrap(NSDictionary(contentsOf: res.appending(path: "\(dir).lproj/Localizable.strings")), dir)
             for k in keys { XCTAssertNotNil(table[k], "\(dir): \(k)") }
-            for k in ["pay.paid_so_far", "pay.owed_after", "pay.above_bill_by", "pay.over_owed_now"] {
+            for k in ["pay.above_bill_by", "pay.over_owed_now"] {
                 XCTAssertTrue((table[k] as? String)?.contains("%@") == true, "\(dir): \(k) takes the amount")
             }
         }

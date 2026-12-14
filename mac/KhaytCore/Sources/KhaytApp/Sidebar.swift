@@ -30,7 +30,7 @@ struct Sidebar: View {
     /// into its isolated forms, which is a different (and unreadable) word.
     private func eyebrow(_ key: String) -> some View {
         Text(shop.words.callIt(key))
-            .font(TypeScale.eyebrow(10))
+            .font(TypeScale.eyebrow(.label))
             .tracking(shop.words.isRTL ? 0 : 1.2)
             .textCase(.uppercase)
             .foregroundStyle(.secondary)

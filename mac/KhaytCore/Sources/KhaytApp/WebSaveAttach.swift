@@ -292,7 +292,7 @@ struct WebAttachPrompt: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: offer.isArchive ? "doc.zipper" : "cube.transparent")
-                    .font(.system(size: 30, weight: .light))
+                    .font(TypeScale.glyph(30, weight: .light))
                     .foregroundStyle(.tint)
                     .frame(width: 40)
                 VStack(alignment: .leading, spacing: 6) {

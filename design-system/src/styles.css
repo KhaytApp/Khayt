@@ -51,7 +51,7 @@
 /* ── Type ───────────────────────────────────────────────────────────────── */
 
 .khayt-caps {
-  font-family: var(--khayt-font-brand);
+  font-family: var(--khayt-font-system);
   font-size: var(--khayt-caps-size, var(--khayt-size-label));
   font-weight: var(--khayt-weight-label);
   letter-spacing: var(--khayt-track-label);
@@ -69,7 +69,7 @@
 .khayt-figure__value {
   /* Semibold, not bold: at this size bold is shouting, and everything on the
      screen would then have to shout back. */
-  font-family: var(--khayt-font-brand);
+  font-family: var(--khayt-font-system);
   font-size: var(--khayt-figure-size, 34px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -130,7 +130,7 @@
   align-items: center;
   gap: 6px;
   padding-inline: 2px;
-  font-family: var(--khayt-font-brand);
+  font-family: var(--khayt-font-system);
   font-size: var(--khayt-size-title);
   font-weight: var(--khayt-weight-title);
 }
@@ -144,7 +144,7 @@
 .khayt-lane__name { flex: 1; }
 .khayt-lane__count {
   font-variant-numeric: tabular-nums;
-  font-size: var(--khayt-size-row);
+  font-size: var(--khayt-size-body);
   color: var(--khayt-note);
 }
 .khayt-lane__body { display: flex; flex-direction: column; gap: 6px; }
@@ -152,7 +152,7 @@
   margin: 0;
   padding-block: 18px;
   text-align: center;
-  font-size: var(--khayt-size-row);
+  font-size: var(--khayt-size-body);
   color: var(--khayt-note);
   opacity: 0.7;
 }
@@ -178,7 +178,7 @@
 .khayt-job__text { min-inline-size: 0; flex: 1; }
 .khayt-job__title {
   margin: 0;
-  font-size: var(--khayt-size-row);
+  font-size: var(--khayt-size-body);
   font-weight: 500;
   display: flex;
   align-items: first baseline;
@@ -201,8 +201,8 @@
   gap: 8px;
   padding: 5px 8px;
   border-radius: 6px;
-  font-size: var(--khayt-size-row);
-  font-weight: var(--khayt-weight-row);
+  font-size: var(--khayt-size-body);
+  font-weight: var(--khayt-weight-body);
 }
 .khayt-navrow[data-selected] {
   background: color-mix(in srgb, var(--khayt-brand) 14%, transparent);
@@ -215,11 +215,11 @@
 .khayt-empty { padding: 28px 16px; text-align: center; }
 .khayt-empty__title {
   margin: 0;
-  font-family: var(--khayt-font-brand);
+  font-family: var(--khayt-font-system);
   font-size: var(--khayt-size-title);
   font-weight: var(--khayt-weight-title);
 }
-.khayt-empty__body { margin: 4px 0 0; font-size: var(--khayt-size-row); color: var(--khayt-note); }
+.khayt-empty__body { margin: 4px 0 0; font-size: var(--khayt-size-body); color: var(--khayt-note); }
 
 /* ── HOW THIS MOVES ───────────────────────────────────────────────────────
  *

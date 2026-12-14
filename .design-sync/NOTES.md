@@ -67,11 +67,10 @@ cd .. && node .ds-sync/resync.mjs --config .design-sync/config.json \
   returns immediately when `tokensPkg` is unset, and it resolves inside
   `node_modules`. Khayt's tokens are in the DS package itself, so that route
   does not apply — hence the flattening above.
-- **Fonts: ship the brand family only.** Pointing `extraFonts` at
-  `renderer/fonts/fonts.css` pulled in 49 faces across 13 families (920K) — the
-  whole Electron theme library. `TypeScale.brandFamily` is "Space Grotesk" and
-  nothing else, so `design-system/src/fonts.css` carries just those four faces
-  and references the repo's existing woff2 files rather than copying them. 68K.
+- **Fonts: none shipped (Dec 14 2026, UI review C2).** The apps use the system
+  font (SF Pro, SF Arabic for Arabic), so the design system names
+  `system-ui` and bundles no face. It used to ship Space Grotesk's four faces
+  for a Mac brand family that never shipped; that went with the decision.
 - **Eight components need `cardMode: "column"`.** Their stories are wider than
   a grid cell and the product card crops them. Already in `cfg.overrides`.
 

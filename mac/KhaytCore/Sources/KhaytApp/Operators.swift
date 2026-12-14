@@ -498,7 +498,7 @@ struct OperatorPerformanceCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("an.operator_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
             Text(words.callIt("mac.staff_hint"))
@@ -565,7 +565,7 @@ struct OperatorTimeCard: View {
         let h = words.callIt("unit.h")
         VStack(alignment: .leading, spacing: 12) {
             Text(words.callIt("time.analytics_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
             Text(words.callIt("mac.labour_hint"))

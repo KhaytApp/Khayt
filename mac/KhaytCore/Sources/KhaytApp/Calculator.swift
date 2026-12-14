@@ -499,10 +499,10 @@ struct Calculator: View {
     private func bucket(_ key: String, _ value: Double) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(shop.words.callIt(key))
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                .font(TypeScale.caption(weight: .medium)).foregroundStyle(.secondary)
                 .lineLimit(1)
             Text(Money.figure(value * Double(qty)))
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .font(TypeScale.title())
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
         .card()

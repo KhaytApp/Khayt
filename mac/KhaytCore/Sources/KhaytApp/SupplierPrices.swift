@@ -21,7 +21,7 @@ struct SupplierPricesCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CapsLabel(shop.words.callIt("mac.price_history"), tint: Role.text3, size: 9)
+            CapsLabel(shop.words.callIt("mac.price_history"), tint: Role.text3)
             // The LOG's price, said as such — see `MaterialCostCard`, which
             // is the shelf's.
             Text(shop.words.callIt("mac.price_history_sub"))

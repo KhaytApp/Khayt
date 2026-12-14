@@ -3,7 +3,7 @@
  * Every value below is read out of the Mac app's own source:
  *   colours  — Palette.swift, Surface.swift (adaptive light/dark pairs)
  *   card     — Surface.swift (the one KhaytCard modifier)
- *   type     — TypeScale.swift (four steps, tracking in ems)
+ *   type     — TypeScale.swift (five roles, tracking in ems)
  *
  * Re-run the extractor after any change to those files.
  */
@@ -31,22 +31,21 @@
   --khayt-rail-inset: 5px;
   --khayt-hairline-width: 1px;
 
-  /* Type. The brand family is bundled with the app; the fallback is what
-     TypeScale falls back to when it is not installed. */
-  --khayt-font-brand: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  /* Type. The system font (SF Pro, SF Arabic for Arabic) and five roles,
+     the same in every app; these are the Mac's sizes. */
   --khayt-font-system: ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --khayt-size-display: 20px;
-  --khayt-size-title: 13px;
-  --khayt-size-row: 11.5px;
-  --khayt-size-body: 11.5px;
-  --khayt-size-label: 9.5px;
-  --khayt-weight-display: 700;
+  --khayt-size-hero: 22px;
+  --khayt-size-title: 15px;
+  --khayt-size-body: 13px;
+  --khayt-size-caption: 11px;
+  --khayt-size-label: 10px;
+  --khayt-weight-hero: 700;
   --khayt-weight-title: 600;
-  --khayt-weight-row: 500;
   --khayt-weight-body: 400;
-  --khayt-weight-label: 700;
-  --khayt-track-display: -0.02em;
-  --khayt-track-label: 0.10em;
+  --khayt-weight-caption: 400;
+  --khayt-weight-label: 800;
+  --khayt-track-hero: -0.01em;
+  --khayt-track-label: 0.075em;
 
   /* Motion, from Motion.swift. Each duration is argued for in that file —
      read it before reaching for one. `hover` is "quicker than a person can

@@ -54,11 +54,11 @@ struct LedgerFilters: View {
                 Button { shop.ledgerFilter = filter } label: {
                     HStack(spacing: Space.xs) {
                         Text(shop.words.callIt(filter.titleKey))
-                        Figure(value: Double(shop.ledgerCount(filter)), size: 10,
+                        Figure(value: Double(shop.ledgerCount(filter)), role: .label,
                                weight: on ? .bold : .medium,
                                tint: on ? Role.onNavy : Role.text2)
                     }
-                    .font(TypeScale.row(10.5, weight: on ? .bold : .medium))
+                    .font(TypeScale.body(weight: on ? .bold : .medium))
                     .foregroundStyle(on ? Role.onNavy : Role.text)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 2.5)
@@ -70,7 +70,7 @@ struct LedgerFilters: View {
             }
             Spacer(minLength: Space.sm)
             Text(shop.words.callIt("mac.sorted_by_urgency"))
-                .font(TypeScale.body(10.5))
+                .font(TypeScale.caption())
                 .foregroundStyle(Role.text3)
         }
         .padding(.horizontal, 12)
@@ -85,12 +85,12 @@ struct LedgerHead: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            CapsLabel(words.callIt("mac.col_state"), size: 9).frame(width: 78, alignment: .leading)
-            CapsLabel(words.callIt("mac.col_job"), size: 9)
+            CapsLabel(words.callIt("mac.col_state")).frame(width: 78, alignment: .leading)
+            CapsLabel(words.callIt("mac.col_job"))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            CapsLabel(words.callIt("mac.col_due"), size: 9).frame(width: 64, alignment: .trailing)
-            CapsLabel(words.callIt("mac.col_charged"), size: 9).frame(width: 68, alignment: .trailing)
-            CapsLabel(words.callIt("mac.col_margin"), size: 9).frame(width: 56, alignment: .trailing)
+            CapsLabel(words.callIt("mac.col_due")).frame(width: 64, alignment: .trailing)
+            CapsLabel(words.callIt("mac.col_charged")).frame(width: 68, alignment: .trailing)
+            CapsLabel(words.callIt("mac.col_margin")).frame(width: 56, alignment: .trailing)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
@@ -118,20 +118,20 @@ struct LedgerRow: View {
                 .frame(width: StateChip.column, alignment: .leading)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title)
-                    .font(TypeScale.row(11.5, weight: .semibold))
+                    .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(selected ? Role.onNavy : Role.text)
                     .lineLimit(1)
                 Text(row.who)
-                    .font(TypeScale.body(10))
+                    .font(TypeScale.caption())
                     .foregroundStyle(selected ? Role.onNavy2 : Role.text2)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(row.due)
-                .font(TypeScale.figure(10.5))
+                .font(TypeScale.figure(.caption))
                 .foregroundStyle(dueTint)
                 .frame(width: 64, alignment: .trailing)
-            Figure(value: row.charged, style: .money(code: shop.currency), size: 10.5,
+            Figure(value: row.charged, style: .money(code: shop.currency), role: .caption,
                    tint: selected ? Role.onNavy : Role.text)
                 .frame(width: 68, alignment: .trailing)
             // A margin nobody can compute is a dash — never a zero, and never
@@ -151,7 +151,7 @@ struct LedgerRow: View {
             // product that loses money, and nothing for one that does not:
             // every other row is the ordinary case" — and the ledger, which is
             // where a shop actually reads its jobs, had not.
-            Figure(value: row.margin, style: .percent, size: 10.5,
+            Figure(value: row.margin, style: .percent, role: .caption,
                    tint: soldBelowCost ? Role.late
                                        : (selected ? Role.onNavy2 : Role.text2))
                 .frame(width: 56, alignment: .trailing)
@@ -205,22 +205,22 @@ struct LedgerFooter: View {
                 Text("·")
                 Text(shop.words.counting(shop.orders.count - shop.openJobCount, "mac.n_closed"))
             }
-            .font(TypeScale.body(10.5))
+            .font(TypeScale.caption())
             .foregroundStyle(Role.text2)
 
             Spacer(minLength: Space.sm)
 
             HStack(spacing: Space.xs) {
                 Figure(value: shop.ledgerShownTotal, style: .money(code: shop.currency),
-                       size: 10.5, weight: .semibold)
+                       role: .caption, weight: .semibold)
                 Text(shop.words.callIt("mac.open_total"))
-                    .font(TypeScale.body(10.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.text2)
             }
             // The hole, named. Not an asterisk — a sentence.
             if let unpriced = shop.ledgerUnpricedNote {
                 Text(unpriced)
-                    .font(TypeScale.body(10.5))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.text3)
             }
         }
@@ -263,14 +263,14 @@ struct JobInspector: View {
             HStack(spacing: Space.sm) {
                 StateChip(state: row.state, words: shop.words)
                 Text(row.reference)
-                    .font(TypeScale.figure(10.5))
+                    .font(TypeScale.figure(.caption))
                     .foregroundStyle(Role.text3)
             }
             Text(row.title)
-                .font(TypeScale.title(15, weight: .bold))
+                .font(TypeScale.title(weight: .bold))
                 .foregroundStyle(Role.text)
             Text(row.who)
-                .font(TypeScale.body(11.5))
+                .font(TypeScale.caption())
                 .foregroundStyle(Role.text2)
         }
         .padding(.horizontal, 13)
@@ -286,7 +286,7 @@ struct JobInspector: View {
             // The unknown, said in a sentence rather than shown as a gap.
             if let why = row.costUnknownWhy {
                 Text(why)
-                    .font(TypeScale.body(10))
+                    .font(TypeScale.caption())
                     .foregroundStyle(Role.text3)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.sm)
@@ -304,11 +304,11 @@ struct JobInspector: View {
                       certainty: Figure.Certainty = .exact) -> some View {
         HStack {
             Text(shop.words.callIt(key))
-                .font(TypeScale.body(11, weight: bold ? .semibold : .regular))
+                .font(TypeScale.caption(weight: bold ? .semibold : .regular))
                 .foregroundStyle(bold ? Role.text : Role.text2)
             Spacer(minLength: Space.sm)
             Figure(value: value, style: .money(code: shop.currency),
-                   certainty: certainty, size: 11,
+                   certainty: certainty, role: .caption,
                    weight: bold ? .bold : .medium)
         }
         .padding(.top, rule ? 5 : 2.5)
@@ -328,7 +328,7 @@ struct JobInspector: View {
                 }
             } label: {
                 Text(shop.words.callIt("mac.edit_job"))
-                    .font(TypeScale.row(11, weight: .semibold))
+                    .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Role.onNavy)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)

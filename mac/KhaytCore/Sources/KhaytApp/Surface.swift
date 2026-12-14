@@ -293,19 +293,18 @@ struct BigFigure: View {
     let value: String
     var unit: String?
     var tint: Color?
-    var size: CGFloat = 34
+    /// Hero for the figure a screen is opened for; title for a smaller one
+    /// beside it.
+    var role: TypeRole = .hero
 
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(value)
-                // Rounded, because the app's mark is a drawn letter with no
-                // sharp terminals and the numbers should belong to it. Weight
-                // sits at semibold rather than bold: at this size bold is
-                // shouting, and everything on this screen would then have to
-                // shout back.
-                .font(.system(size: size, weight: .semibold, design: .rounded))
+                // The hero role. Weight sits at semibold rather than bold:
+                // a screen of these would otherwise all be shouting.
+                .font(TypeScale.font(role, weight: .semibold))
                 .monospacedDigit()
                 // A figure ARRIVING at a new value rather than being replaced
                 // by one. Here rather than at each call site, for the reason
@@ -317,7 +316,7 @@ struct BigFigure: View {
                 .foregroundStyle(tint ?? .primary)
             if let unit {
                 Text(unit)
-                    .font(.system(size: size * 0.42, weight: .medium, design: .rounded))
+                    .font(TypeScale.caption(weight: .medium))
                     .foregroundStyle(.secondary)
             }
         }
@@ -343,10 +342,10 @@ struct Chip: View {
     var body: some View {
         HStack(spacing: 3) {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: 9, weight: .bold))
+                Image(systemName: symbol).font(TypeScale.glyph(9, weight: .bold))
             }
             Text(text)
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .monospacedDigit()
         }
         .foregroundStyle(tint)
@@ -442,11 +441,10 @@ struct Derived: View {
     let working: String
     var unit: String?
     var tint: Color?
-    var size: CGFloat = 26
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            BigFigure(value: value, unit: unit, tint: tint, size: size)
+            BigFigure(value: value, unit: unit, tint: tint)
             HStack(spacing: 5) {
                 // A tick, the way a dimension on a drawing is tied to what it
                 // measures rather than floating near it.
@@ -522,13 +520,13 @@ struct StatStrip: View {
                     }
                     Text(stat.label).lineLimit(1)
                 }
-                .font(.system(size: 11, weight: .medium))
+                .font(TypeScale.caption(weight: .medium))
                 // Ink either way: amber is a fill, never the colour of a word
                 // (`Khayt.thread`). The moving symbol says it is happening.
                 .foregroundStyle(stat.alive ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
 
                 Text(stat.value)
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .font(TypeScale.hero(weight: .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(stat.tint == .secondary

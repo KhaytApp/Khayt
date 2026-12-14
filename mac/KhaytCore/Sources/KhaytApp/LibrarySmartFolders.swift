@@ -532,20 +532,20 @@ private struct ShellSmartRow: View {
         let count = shop.needsSignIn ? nil : shop.libraryCount(row.query)
         HStack(spacing: Space.xs) {
             Image(systemName: row.symbol)
-                .font(.system(size: 9))
+                .font(TypeScale.glyph(9))
                 .foregroundStyle(Role.onNavy3)
                 .frame(width: 11)
             // Shrunk a little before it is cut: "Sells in catalogue" is the
             // longest built-in name and the column is 150pt.
             Text(row.title)
-                .font(TypeScale.row(10.5, weight: selected ? .semibold : .regular))
+                .font(TypeScale.body(weight: selected ? .semibold : .regular))
                 .foregroundStyle(count == 0 && row.saved == nil ? Role.onNavy3 : Role.onNavy2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
                 .truncationMode(.tail)
             Spacer(minLength: Space.xs)
             if let count {
-                Figure(value: Double(count), size: 9.5, tint: Role.onNavy3)
+                Figure(value: Double(count), role: .label, tint: Role.onNavy3)
             }
         }
         .padding(.leading, 16)

@@ -24,7 +24,7 @@ struct BreakEvenCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("an.be_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -60,7 +60,7 @@ struct BreakEvenCard: View {
                           // uncoloured — never green for being ahead. Being
                           // ahead is the ordinary case; being behind is the
                           // shop being told something.
-                          tint: over ? nil : Khayt.late, size: 24)
+                          tint: over ? nil : Khayt.late)
             }
 
             Bar(fraction: (report.progressPct ?? 0) / 100, over: over)

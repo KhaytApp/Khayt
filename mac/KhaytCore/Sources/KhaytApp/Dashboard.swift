@@ -300,7 +300,7 @@ private struct TodayHeader: View {
                                  + " · " + words.say(context.date, Date.FormatStyle(date: .omitted, time: .shortened)))
                 }
                 Text(title)
-                    .font(.system(size: 30, weight: .bold)).lineLimit(2)
+                    .font(TypeScale.hero()).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 16)
@@ -309,7 +309,7 @@ private struct TodayHeader: View {
                 "printing": .number(Double(facts.printingCount)),
                 "due": .number(Double(dueToday)),
             ]))
-            .font(.system(size: 13)).foregroundStyle(.secondary)
+            .font(TypeScale.body()).foregroundStyle(.secondary)
             .multilineTextAlignment(.trailing)
         }
     }
@@ -732,7 +732,7 @@ private struct NeedsAttention: View {
                 TodayTile(symbol: NeedsAttentionAction.symbol(item.kind), tint: tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        .font(TypeScale.title()).lineLimit(1)
                     HStack(spacing: 6) {
                         Text(subtitle).monospacedDigit().foregroundStyle(.secondary)
                         if let late = item.daysLate, late > 0 {
@@ -744,7 +744,7 @@ private struct NeedsAttention: View {
                                 .monospacedDigit().foregroundStyle(ink)
                         }
                     }
-                    .font(.system(size: 12.5)).lineLimit(1)
+                    .font(TypeScale.body()).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 // And the thing that fixes it: every row knows which screen.
@@ -904,7 +904,7 @@ private struct MoneyTiles: View {
                 // exact trap the comment further down was written about.
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("mac.revenue"))
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(TypeScale.label(weight: .semibold))
                         .textCase(.uppercase).tracking(Words.spaced(0.6))
                         .foregroundStyle(.secondary)
                     BigFigure(value: Money.figure(k.revenue), unit: Money.mark(shop.currency))
