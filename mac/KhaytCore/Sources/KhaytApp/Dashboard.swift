@@ -68,12 +68,14 @@ struct Dashboard: View {
         let words = shop.words
         var cards: [TodayStatCard] = []
         if showsMoney {
-            let overdue = shop.invoicesToChase.count
+            // Jobs past their PAYMENT date (`PastPaymentDate`), not the reminder queue: it counted
+            // `invoicesToChase` and said "10 overdue" beside the toolbar's "6 late" (Dec 14 capture).
+            let overdue = shop.pastPaymentDateIds.count
             cards.append(TodayStatCard(
                 label: words.callIt("mac.owed_to_you"),
                 value: shop.owedTotal.map { Money.text($0, shop.currency) } ?? "—",
                 detail: overdue > 0
-                    ? words.callIt("mac.today_overdue", ["n": .number(Double(overdue))]) : nil,
+                    ? words.callIt("mac.today_past_payment", ["n": .number(Double(overdue))]) : nil,
                 detailColor: Khayt.late))
             let range = Self.ranges.first { $0.0 == shop.kpiRange }?.1 ?? "an.range.month"
             var change: String?
