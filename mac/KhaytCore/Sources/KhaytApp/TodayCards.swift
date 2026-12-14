@@ -99,8 +99,28 @@ struct TodayMachinesCard: View {
                 Text(words.callIt("mac.today_nothing_printing"))
                     .font(TypeScale.body()).foregroundStyle(.secondary)
             }
-            ForEach(printing, id: \.0.id) { machine, status in
-                Row(machine: machine, status: status, job: jobs[machine.id], shop: shop, showsEnds: showsEnds)
+            // A grid, so the bars, the shares and the times line up down the
+            // card whatever each job is called.
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
+                ForEach(printing, id: \.0.id) { machine, status in
+                    GridRow {
+                        Circle().fill(Khayt.thread).frame(width: 8, height: 8)
+                        Text(machine.name).font(TypeScale.body(weight: .medium)).lineLimit(1)
+                            .frame(maxWidth: 130, alignment: .leading)
+                        Text(verbatim: Self.what(status, job: jobs[machine.id], words: words))
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.tail)
+                            .frame(minWidth: 40, maxWidth: .infinity, alignment: .leading)
+                        ThreadBar(progress: Double(status.progress) / 100).frame(width: 100)
+                        Text(verbatim: words.numeral(status.progress) + "%")
+                            .font(TypeScale.body(weight: .semibold)).monospacedDigit()
+                            .fixedSize()
+                            .gridColumnAlignment(.trailing)
+                        Text(verbatim: Self.when(status, words: words, ends: showsEnds))
+                            .font(TypeScale.caption()).monospacedDigit()
+                            .foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                    }
+                }
             }
             if let rest = Self.restLine(shop, printing: Set(printing.map(\.0.id))) {
                 HStack(spacing: 8) {
@@ -115,47 +135,19 @@ struct TodayMachinesCard: View {
         .onTapGesture { shop.shelf = .machines }
     }
 
-    /// One printing machine: name, job, bar, share done, time left and when it ends.
-    private struct Row: View {
-        let machine: Machine
-        let status: KhaytEngine.PrinterStatus
-        let job: Order?
-        let shop: Shop
-        let showsEnds: Bool
+    /// The job, or the file name when the book has no job for it.
+    private static func what(_ status: KhaytEngine.PrinterStatus, job: Order?, words: Words) -> String {
+        if let job { return job.project.isEmpty ? job.reference : job.project }
+        return status.filename.isEmpty ? words.callIt("mac.live") : status.filename
+    }
 
-        var body: some View {
-            let words = shop.words
-            HStack(spacing: 10) {
-                Circle().fill(Khayt.thread).frame(width: 8, height: 8)
-                Text(machine.name).font(TypeScale.body(weight: .medium)).lineLimit(1)
-                    .frame(width: 110, alignment: .leading)
-                Text(verbatim: what).font(TypeScale.body()).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.tail)
-                    .frame(minWidth: 40, maxWidth: .infinity, alignment: .leading)
-                ThreadBar(progress: Double(status.progress) / 100).frame(width: 100)
-                Text(verbatim: words.numeral(status.progress) + "%")
-                    .font(TypeScale.body(weight: .semibold)).monospacedDigit()
-                    .fixedSize()
-                    .frame(minWidth: 36, alignment: .trailing)
-                Text(verbatim: when(words, ends: showsEnds)).font(TypeScale.caption()).monospacedDigit()
-                    .foregroundStyle(.secondary).lineLimit(1).fixedSize()
-            }
-        }
-
-        /// The job, or the file name when the book has no job for it.
-        private var what: String {
-            if let job { return job.project.isEmpty ? job.reference : job.project }
-            return status.filename.isEmpty ? shop.words.callIt("mac.live") : status.filename
-        }
-
-        /// "1h 20m · Ends 2:04 PM", whichever of the two the reading allows; the end
-        /// time only when there is room, or when it is all the reading has.
-        private func when(_ words: Words, ends: Bool) -> String {
-            var parts: [String] = []
-            if let left = status.timeRemaining, left > 0 { parts.append(PrinterWatch.spell(left, words)) }
-            if ends || parts.isEmpty, let at = EndsAtText.reading(status, words: words) { parts.append(at) }
-            return parts.joined(separator: " · ")
-        }
+    /// "1h 20m · Ends 2:04 PM", whichever of the two the reading allows; the end
+    /// time only when there is room, or when it is all the reading has.
+    private static func when(_ status: KhaytEngine.PrinterStatus, words: Words, ends: Bool) -> String {
+        var parts: [String] = []
+        if let left = status.timeRemaining, left > 0 { parts.append(PrinterWatch.spell(left, words)) }
+        if ends || parts.isEmpty, let at = EndsAtText.reading(status, words: words) { parts.append(at) }
+        return parts.joined(separator: " · ")
     }
 }
 
