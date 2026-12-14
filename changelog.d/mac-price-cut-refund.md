@@ -1,1 +1,3 @@
 - Mac: when a job's price drops below what was paid, the Record payment sheet now offers Refund beside Keep, as the desktop does. It keeps the difference owed back, then opens Record a refund you made with that figure; cancelling it leaves the money owed back.
+- Mac: answering a price cut with Keep or Refund no longer changes the job's payment day to today or its payment method to cash; the job keeps its own.
+- Mac: Record a refund you made shows and takes the amount at the currency's own decimals (three for dinars, none for yen).

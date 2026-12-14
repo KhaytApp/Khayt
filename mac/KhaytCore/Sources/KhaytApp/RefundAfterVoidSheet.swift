@@ -37,6 +37,11 @@ struct RefundAfterVoidSheet: View {
         return min(asked, owed)
     }
     private var currency: String { job?.currency ?? shop.currency }
+    /// The currency's own places (#3333 review LOW 2): a dinar refund of 12.345 is shown and typed as
+    /// 12.345, never 12.35 (refused) or 12.34 (0.005 left owed back); a yen refund takes no fraction.
+    private var digits: Int { CurrencyDigits.minor(currency) }
+    /// What Save sends: the box at the currency's places.
+    static func typed(_ amount: Double, currency: String) -> Double { CurrencyDigits.round(amount, currency) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -50,7 +55,7 @@ struct RefundAfterVoidSheet: View {
                 GridRow {
                     Text(shop.words.callIt("pav.refund_amount")).foregroundStyle(.secondary)
                     HStack(spacing: 4) {
-                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...digits)))
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .focused($focused)
@@ -82,7 +87,7 @@ struct RefundAfterVoidSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("pav.refund_save"), action: commit)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(saving || job == nil || !(amount > 0))
+                    .disabled(saving || job == nil || !(Self.typed(amount, currency: currency) > 0))
             }
         }
         .padding(18)
@@ -96,8 +101,9 @@ struct RefundAfterVoidSheet: View {
     }
 
     private func commit() {
-        guard !saving, amount > 0 else { return }
-        let id = subject.id, typed = amount, how = method, when = day
+        let typed = Self.typed(amount, currency: currency)
+        guard !saving, typed > 0 else { return }
+        let id = subject.id, how = method, when = day
         saving = true
         shop.moveProblem = nil
         Task {

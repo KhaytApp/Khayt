@@ -2092,6 +2092,17 @@ extension Shop {
         pendingLabels = LabelSheetRequest(html: html, count: chosen.count)
     }
 
+    /// A job question is on screen: any of the sheets `clearQuestion` puts away.
+    var jobQuestionOpen: Bool {
+        pendingHold != nil || pendingCompletion != nil || pendingPayment != nil || pendingRefundAfterVoid != nil
+            || pendingCarry != nil || pendingBnpl != nil || pendingShipment != nil || pendingSend != nil
+            || pendingConvert != nil || pendingBatchConvert != nil || pendingEdit != nil || pendingOutside != nil
+            || pendingDetails != nil || pendingVoid != nil || pendingCredit != nil || creditPaper != nil
+            || pendingRma != nil || pendingReprint != nil || pendingHistory != nil || pendingQcFail != nil
+            || pendingInvoice != nil || pendingPaper != nil || pendingRevisions != nil || pendingMilestones != nil
+            || pendingLabels != nil || pendingDayReport != nil
+    }
+
     func clearQuestion() {
         pendingHold = nil
         pendingCompletion = nil

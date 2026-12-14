@@ -576,14 +576,12 @@ struct PaymentSheet: View {
         saving = true
         shop.moveProblem = nil
         Task {
-            let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when, opening: open, key: key,
-                                                 answer: .init(choice: choice, excess: excess))
+            // The job's own method and payment day are kept inside the write (no new money); `how` and
+            // `when` only when it has none. Refund opens the refund sheet with lib's refund.
+            let wrote = await shop.answerPriceCut(id, paid: paid, excess: excess, choice: choice, method: how,
+                                                  paidAt: when, opening: open, key: key, project: project)
             saving = false
-            if wrote {
-                shop.clearQuestion()
-                if choice == .refund { await shop.askRefund(id, project: project, amount: excess) }
-                return
-            }
+            if wrote { return }
             // Refused (the figures moved, or the book is held): read the difference again.
             (due, shownCut) = await Self.readDue(shop, id, digits: digits)
         }

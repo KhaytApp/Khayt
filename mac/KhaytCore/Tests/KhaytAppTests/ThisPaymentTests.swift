@@ -254,45 +254,79 @@ struct ThisPaymentTests {
         #expect(PaymentSheet.cutToAsk(0.004, digits: 2) == nil, "under half a unit is nothing to ask")
         #expect(PaymentSheet.cutToAsk(nil, digits: 2) == nil)
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
-        #expect(sheet.contains("answer: .init(choice: choice, excess: excess))"), "Keep and Refund answer with the figure shown")
+        #expect(sheet.contains("answerPriceCut(id, paid: paid, excess: excess, choice: choice"), "Keep and Refund answer with the figure shown")
         #expect(sheet.contains("answerCut(excess, .keep)"))
         #expect(sheet.contains("return (due, cutToAsk(due?.aboveBill, digits: digits))"), "the card shows what readDue read")
         #expect(sheet.contains("if cutAsked { return true }"), "Save is off while the card asks")
     }
 
+    /// A price cut below what was paid, on a job paid by a method the sheet's picker does not list, on its
+    /// own day: what Keep and Refund must leave alone (#3333 review MED 1). `kept`: money already held.
+    static func cutBook(price: Double, paid: Double, currency: String = "SAR", method: String = "tabby",
+                        kept: Double = 0) -> [String: JSONValue] {
+        var row: [String: JSONValue] = [
+            "id": .string("J"), "status": .string("completed"), "date": .string("2026-11-01"),
+            "project": .string("Bracket"), "price": .number(price), "paidAmount": .number(paid),
+            "paidAt": .string("2026-11-01"), "paidGross": .bool(true), "paymentMethod": .string(method),
+            "currency": .string(currency)]
+        if kept > 0 {
+            row["overpaid"] = .object(["receipts": .array([.object([
+                "key": .string("portal:p1"), "at": .string("2026-11-20"), "amount": .number(kept),
+                "method": .string("cash")])]), "refunds": .array([])])
+        }
+        return ["settings": .object(["currency": .string(currency)]), "printLog": .array([.object(row)])]
+    }
+
+    /// The card's answer as the sheet sends it (`answerCut`): what is paid, the difference SHOWN, the opening
+    /// the sheet opened at, the sheet's cash and today (which the job's own method and day must win over),
+    /// and no 350 ms wait.
+    func answer(_ shop: Shop, _ choice: KhaytEngine.PriceCutAnswer.Choice, excess: Double, digits: Int,
+                tag: String) async -> Bool {
+        let paid = job(shop)?.paidAmount ?? 0
+        let opening = PaymentSheet.gridOpening(paid: paid, held: held(shop), digits: digits)
+        return await shop.answerPriceCut("J", paid: paid, excess: excess, choice: choice, method: "cash",
+                                         paidAt: Date(), opening: opening,
+                                         key: "manual:\(tag)-" + run + ":" + PaymentSheet.jsNumber(paid),
+                                         project: "Bracket", settle: .zero)
+    }
+
     /// Refund on the price-cut card (Above bill PR 2, the desktop's `_payRefundNow`): the same answer through
     /// the same write, `choice: refund`, which keeps the difference owed back exactly as Keep does (lib's
-    /// resolvePaidAboveBill). Then "Record a refund you made" opens with it, as the desktop's
+    /// resolvePaidAboveBill). Then "Record a refund you made" opens with lib's refund, as the desktop's
     /// openRecordRefund; only that sheet's own save records the refund, so cancelling it loses nothing.
-    @Test("Refund on the price-cut card: kept owed back, then the refund sheet's save records exactly it")
+    @Test("Refund on the price-cut card: kept owed back, the job's day and method kept, then the refund sheet")
     func priceCutRefund() async throws {
-        try await withPerfBook(Self.book(price: 1000, paid: 1150)) { shop, _ in
+        try await withPerfBook(Self.cutBook(price: 1000, paid: 1150)) { shop, _ in
             let store = try #require(shop.source.build?.storeURL)
             let before = try Data(contentsOf: store)
             let due = try #require(await shop.cashDue("J"))
             let shown = try #require(PaymentSheet.cutToAsk(due.aboveBill, digits: 2))
             #expect(shown == 150)
-            // A figure that is not the one shown: refused, nothing written, as Keep.
-            #expect(!(await shop.recordPayment("J", amount: 1150, method: "cash", paidAt: Date(), opening: 1150,
-                                               key: "manual:rf-" + run + ":1150",
-                                               answer: .init(choice: .refund, excess: 140))))
+            // A figure that is not the one shown: refused, nothing written, and NO refund sheet.
+            #expect(!(await answer(shop, .refund, excess: 140, digits: 2, tag: "rf")))
             #expect(try Data(contentsOf: store) == before, "a moved figure writes nothing")
+            #expect(shop.pendingRefundAfterVoid == nil, "a refused Refund opens nothing")
             // The figure shown: paid at the bill, the 150 kept owed back, nothing refunded YET.
-            #expect(await shop.recordPayment("J", amount: 1150, method: "cash", paidAt: Date(), opening: 1150,
-                                             key: "manual:rf-" + run + ":1150",
-                                             answer: .init(choice: .refund, excess: shown)))
+            #expect(await answer(shop, .refund, excess: shown, digits: 2, tag: "rf"))
             #expect(job(shop)?.paidAmount == 1000)
             #expect(job(shop)?.overpaidIn == 150 && (job(shop)?.overpaidRefunded ?? -1) == 0,
                     "kept owed back: a cancelled refund sheet loses nothing")
+            #expect(job(shop)?.paymentMethod == "tabby", "the job's own method, though the picker lacks it")
+            #expect(Self.paidAt(store) == "2026-11-01", "the job's own payment day, not today")
             let after = try #require(await shop.cashDue("J"))
             #expect(PaymentSheet.cutToAsk(after.aboveBill, digits: 2) == nil, "asked once")
-
-            // What Refund opens once the payment sheet has gone: the refund sheet, for exactly the difference.
-            await shop.askRefund("J", project: "Bracket", amount: shown)
+            // The refund sheet, opened with lib's refund.
             #expect(shop.pendingRefundAfterVoid?.id == "J" && shop.pendingRefundAfterVoid?.refundAmount == 150)
             shop.clearQuestion()
             #expect(shop.pendingRefundAfterVoid == nil, "Cancel: nothing recorded, the 150 still owed back")
             #expect(job(shop)?.overpaidIn == 150 && (job(shop)?.overpaidRefunded ?? -1) == 0)
+            // The same answer again, as first sent (another window still on the old figures, same key): a
+            // repeat, nothing kept, nothing opens.
+            #expect(await shop.answerPriceCut("J", paid: 1150, excess: shown, choice: .refund, method: "cash",
+                                              paidAt: Date(), opening: 1150, key: "manual:rf-" + run + ":1150",
+                                              project: "Bracket", settle: .zero))
+            #expect(job(shop)?.overpaidIn == 150, "kept once")
+            #expect(shop.pendingRefundAfterVoid == nil, "a repeated answer opens nothing")
 
             // The refund sheet opens at exactly the difference, never above what is owed back.
             let job1 = try #require(job(shop))
@@ -310,8 +344,103 @@ struct ThisPaymentTests {
         }
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
         #expect(sheet.contains("answerCut(excess, .refund)"))
-        #expect(sheet.contains("if choice == .refund { await shop.askRefund(id, project: project, amount: excess) }"),
-                "only after the write kept it, and only for Refund")
+        #expect(sheet.contains("await shop.answerPriceCut(id, paid: paid, excess: excess, choice: choice"))
+    }
+
+    /// The job's `paidAt` as written to disk.
+    static func paidAt(_ store: URL) -> String? {
+        guard let data = try? Data(contentsOf: store),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = root["printLog"] as? [[String: Any]] else { return nil }
+        return rows.first { $0["id"] as? String == "J" }?["paidAt"] as? String
+    }
+
+    @Test("Keep keeps the job's own payment day and method too; a job with none takes the sheet's")
+    func priceCutKeepKeepsDayAndMethod() async throws {
+        try await withPerfBook(Self.cutBook(price: 1000, paid: 1150)) { shop, _ in
+            let store = try #require(shop.source.build?.storeURL)
+            #expect(await answer(shop, .keep, excess: 150, digits: 2, tag: "kd"))
+            #expect(job(shop)?.paidAmount == 1000 && job(shop)?.overpaidIn == 150)
+            #expect(job(shop)?.paymentMethod == "tabby")
+            #expect(Self.paidAt(store) == "2026-11-01")
+            #expect(shop.pendingRefundAfterVoid == nil, "Keep opens no refund sheet")
+        }
+        #expect(Shop.keptMethod(["paymentMethod": .string("tabby")], else: "cash") == "tabby")
+        #expect(Shop.keptMethod(["paymentMethod": .string("")], else: "cash") == "cash")
+        #expect(Shop.keptMethod([:], else: "mada") == "mada")
+        #expect(Shop.keptDay(["paidAt": .string("2026-11-01")]) == "2026-11-01")
+        #expect(Shop.keptDay(["paidAt": .null]) == nil)
+    }
+
+    @Test("Refund with money already kept: 100 held + a 150 cut opens the refund sheet at 150, not 250")
+    func priceCutRefundOverKept() async throws {
+        try await withPerfBook(Self.cutBook(price: 1000, paid: 1150, kept: 100)) { shop, _ in
+            #expect(abs(held(shop) - 100) < 0.0005)
+            let due = try #require(await shop.cashDue("J"))
+            let shown = try #require(PaymentSheet.cutToAsk(due.aboveBill, digits: 2))
+            #expect(shown == 150)
+            #expect(await answer(shop, .refund, excess: shown, digits: 2, tag: "ok"))
+            #expect(abs(held(shop) - 250) < 0.0005, "the earlier 100 untouched, the 150 added")
+            let asked = try #require(shop.pendingRefundAfterVoid?.refundAmount)
+            #expect(asked == 150)
+            let owed = RefundAfterVoidSheet.owedBack(try #require(job(shop)))
+            #expect(abs(owed - 250) < 0.0005)
+            #expect(RefundAfterVoidSheet.startAt(asked: asked, owed: owed) == 150, "the difference, not all owed back")
+        }
+    }
+
+    @Test("Refund in yen and dinar: lib's refund at the currency's places, and the sheet types it exactly")
+    func priceCutRefundDigits() async throws {
+        try await withPerfBook(Self.cutBook(price: 1000, paid: 1150, currency: "JPY")) { shop, _ in
+            let due = try #require(await shop.cashDue("J"))
+            let shown = try #require(PaymentSheet.cutToAsk(due.aboveBill, digits: 0))
+            #expect(shown == 150)
+            #expect(await answer(shop, .refund, excess: shown, digits: 0, tag: "jp"))
+            #expect(shop.pendingRefundAfterVoid?.refundAmount == 150)
+            #expect(RefundAfterVoidSheet.typed(100.5, currency: "JPY") == 101, "no fraction of a yen")
+            #expect(!(await shop.recordRefundAfterVoid("J", amount: 151, method: "transfer", on: Date())))
+            #expect(await shop.recordRefundAfterVoid("J", amount: 150, method: "transfer", on: Date()))
+            #expect(held(shop) < 0.5)
+        }
+        try await withPerfBook(Self.cutBook(price: 10, paid: 12.345, currency: "KWD")) { shop, _ in
+            let due = try #require(await shop.cashDue("J"))
+            let shown = try #require(PaymentSheet.cutToAsk(due.aboveBill, digits: 3))
+            #expect(abs(shown - 2.345) < 0.00005)
+            #expect(await answer(shop, .refund, excess: shown, digits: 3, tag: "kw"))
+            let asked = try #require(shop.pendingRefundAfterVoid?.refundAmount)
+            #expect(abs(asked - 2.345) < 0.00005)
+            let typed = RefundAfterVoidSheet.typed(asked, currency: "KWD")
+            #expect(abs(typed - 2.345) < 0.00005, "2.345 stays 2.345: never 2.35 or 2.34")
+            #expect(await shop.recordRefundAfterVoid("J", amount: typed, method: "transfer", on: Date()))
+            #expect(held(shop) < 0.0005, "nothing left owed back")
+        }
+        let sheet = MenuCoverageTests.source("RefundAfterVoidSheet.swift")
+        #expect(sheet.contains(".precision(.fractionLength(0...digits))"), "the box at the currency's places")
+        #expect(!sheet.contains("fractionLength(0...2)"))
+    }
+
+    @Test("the refund sheet opens only if nothing changed in the wait: the job, who is here, the lock, another question")
+    func askRefundRechecks() async throws {
+        #expect(Shop.mayAskRefund(jobThere: true, sameSession: true, needsSignIn: false, allowed: true, questionOpen: false))
+        #expect(!Shop.mayAskRefund(jobThere: false, sameSession: true, needsSignIn: false, allowed: true, questionOpen: false))
+        #expect(!Shop.mayAskRefund(jobThere: true, sameSession: false, needsSignIn: false, allowed: true, questionOpen: false))
+        #expect(!Shop.mayAskRefund(jobThere: true, sameSession: true, needsSignIn: true, allowed: true, questionOpen: false))
+        #expect(!Shop.mayAskRefund(jobThere: true, sameSession: true, needsSignIn: false, allowed: false, questionOpen: false))
+        #expect(!Shop.mayAskRefund(jobThere: true, sameSession: true, needsSignIn: false, allowed: true, questionOpen: true))
+        try await withPerfBook(Self.cutBook(price: 1000, paid: 1150)) { shop, _ in
+            // Another question on screen by then: nothing opens over it.
+            shop.pendingPayment = Shop.PendingHold(id: "J", project: "Bracket")
+            #expect(shop.jobQuestionOpen)
+            await shop.askRefund("J", project: "Bracket", amount: 150, settle: .zero)
+            #expect(shop.pendingRefundAfterVoid == nil)
+            shop.clearQuestion()
+            #expect(!shop.jobQuestionOpen)
+            // A job gone: nothing.
+            await shop.askRefund("gone", project: "Bracket", amount: 150, settle: .zero)
+            #expect(shop.pendingRefundAfterVoid == nil)
+            await shop.askRefund("J", project: "Bracket", amount: 150, settle: .zero)
+            #expect(shop.pendingRefundAfterVoid?.refundAmount == 150)
+        }
     }
 
     @Test("what Save sends: opening + this payment, an empty box adds nothing, the correction box as typed")
