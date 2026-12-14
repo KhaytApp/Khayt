@@ -1,0 +1,2 @@
+### Changed
+- iPhone: one sync chip replaces the connection strips that stacked at the top of every screen (UI review C4 B, Figma 455:249). It shows the most urgent state in its colour, how many changes are waiting, and a red badge for changes the Mac refused. Tap it for the Sync sheet: every strip there keeps the action it had before, and Refresh now runs the same sync as Diagnostics. The sample shop keeps its own strip.
