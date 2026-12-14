@@ -22,9 +22,13 @@ struct ThisPaymentTests {
          ])])]
     }
 
-    /// The sheet's save, as `commit` makes it: total = opening + this payment, opening passed.
+    /// Kept money still held (`overpaid` receipts less refunds), as the sheet reads it.
+    func held(_ shop: Shop) -> Double { max(0, (job(shop)?.overpaidIn ?? 0) - (job(shop)?.overpaidRefunded ?? 0)) }
+
+    /// The sheet's save, as `commit` makes it: total = opening + this payment, opening passed. The opening
+    /// is paid plus what the job still holds, as the sheet opens at it.
     func pay(_ shop: Shop, _ entry: Double, digits: Int, tag: String) async -> Bool {
-        let opening = PaymentSheet.gridOpening(paid: job(shop)?.paidAmount ?? 0, held: 0, digits: digits)
+        let opening = PaymentSheet.gridOpening(paid: job(shop)?.paidAmount ?? 0, held: held(shop), digits: digits)
         let total = PaymentSheet.total(opening: opening, entry: entry, digits: digits)
         return await shop.recordPayment("J", amount: total, method: "cash", paidAt: Date(), opening: opening,
                                         key: "manual:\(tag)-" + run + ":" + PaymentSheet.jsNumber(total))
@@ -55,6 +59,60 @@ struct ThisPaymentTests {
             #expect(await pay(shop, owed, digits: 2, tag: "f"))
             #expect(job(shop)?.paidAmount == 1150)
             #expect(job(shop)?.paymentStatus == "paid")
+        }
+    }
+
+    /// A job part-paid 1,000 of 1,150 that also holds 50 kept online (a portal payment above what it owed
+    /// then). The sheet opens at 1,050 and owes 150 (the bill less PAID: kept money is not a payment).
+    static let keptOnline: [String: JSONValue] = KeepExcessSheetTests.bookWith(paid: 1000, portalKept: 50)
+
+    @Test("held money: the sheet opens at paid + held, and this payment moves paid by itself, the kept 50 untouched")
+    func heldMoneyPartPayment() async throws {
+        try await withPerfBook(Self.keptOnline) { shop, _ in
+            #expect(abs(held(shop) - 50) < 0.0005)
+            #expect(PaymentSheet.gridOpening(paid: 1000, held: held(shop), digits: 2) == 1050)
+            let due = try #require(await shop.cashDue("J"))
+            let owed = try #require(PaymentSheet.owedNow(cap: due.cap, paid: job(shop)?.paidAmount ?? 0, digits: 2))
+            #expect(owed == 150)
+            // What the sheet says before Save: 50 owed after this, nothing above the bill.
+            #expect(PaymentSheet.after(owedNow: owed, entry: 100, digits: 2) == (50, 0))
+            #expect(await pay(shop, 100, digits: 2, tag: "h1"))
+            // And the book after it says the same.
+            #expect(job(shop)?.paidAmount == 1100)
+            #expect(abs(held(shop) - 50) < 0.0005, "the kept money stays kept")
+            #expect(job(shop)?.paymentStatus == "partial")
+        }
+    }
+
+    @Test("held money: Paid in full pays the bill exactly and leaves the kept money held")
+    func heldMoneyPaidInFull() async throws {
+        try await withPerfBook(Self.keptOnline) { shop, _ in
+            let due = try #require(await shop.cashDue("J"))
+            let owed = try #require(PaymentSheet.owedNow(cap: due.cap, paid: 1000, digits: 2))
+            #expect(PaymentSheet.after(owedNow: owed, entry: owed, digits: 2) == (0, 0))
+            #expect(PaymentSheetPreflight.state(typed: PaymentSheet.total(opening: 1050, entry: owed, digits: 2),
+                                                opening: 1050, paidBefore: 1000, cap: try #require(due.cap),
+                                                keptBack: 50, keptMine: 0, digits: 2, live: true) == .none,
+                    "nothing asked: the kept 50 was there before this payment")
+            #expect(await pay(shop, owed, digits: 2, tag: "h2"))
+            #expect(job(shop)?.paidAmount == 1150)
+            #expect(abs(held(shop) - 50) < 0.0005)
+            #expect(job(shop)?.paymentStatus == "paid")
+        }
+    }
+
+    @Test("held money on a job paid in full: nothing is owed, and new money is asked about, not taken")
+    func heldMoneyNothingOwed() async throws {
+        try await withPerfBook(KeepExcessSheetTests.bookWith(paid: 1150, portalKept: 50)) { shop, _ in
+            let due = try #require(await shop.cashDue("J"))
+            #expect(PaymentSheet.owedNow(cap: due.cap, paid: 1150, digits: 2) == 0)
+            #expect(PaymentSheet.after(owedNow: 0, entry: 20, digits: 2) == (0, 20), "20 above the bill")
+            #expect(PaymentSheetPreflight.state(typed: PaymentSheet.total(opening: 1200, entry: 20, digits: 2),
+                                                opening: 1200, paidBefore: 1150, cap: try #require(due.cap),
+                                                keptBack: 50, keptMine: 0, digits: 2, live: true) != .none,
+                    "new money above the bill is asked about")
+            #expect(!(await pay(shop, 20, digits: 2, tag: "h3")), "and the write refuses it without the keep")
+            #expect(job(shop)?.paidAmount == 1150 && abs(held(shop) - 50) < 0.0005, "nothing changed")
         }
     }
 
@@ -198,17 +256,47 @@ struct ThisPaymentTests {
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
         #expect(sheet.contains("answer: .init(choice: .keep, excess: excess))"), "Keep answers with the figure shown")
         #expect(sheet.contains("shownCut = Self.cutToAsk(due?.aboveBill, digits: digits)"))
-        #expect(sheet.contains("if cutAsked { return true }"), "Save is off while the card asks")
     }
 
-    @Test("the sheet saves the total of this payment, opens empty, and keeps the correction box")
+    @Test("what Save sends: opening + this payment, an empty box adds nothing, the correction box as typed")
+    func whatSaveSends() {
+        #expect(PaymentSheet.typedTotal(correcting: false, amount: 0, opening: 300, entry: 200, digits: 2) == 500)
+        #expect(PaymentSheet.typedTotal(correcting: false, amount: 0, opening: 300, entry: nil, digits: 2) == 300,
+                "an empty box is the opening: an untouched save changes nothing")
+        #expect(PaymentSheet.typedTotal(correcting: true, amount: 250, opening: 300, entry: 200, digits: 2) == 250,
+                "the correction box is the total, this payment ignored")
+        #expect(PaymentSheet.typedTotal(correcting: false, amount: 0, opening: 261.6, entry: 50, digits: 0) == 311.6,
+                "on lib's grid, never rounded to whole yen")
+    }
+
+    @Test("when Save waits: the card, no payment, over, below kept, plan floor, an unconfirmed take-back")
+    func whenSaveWaits() {
+        func waits(cut: Bool = false, correcting: Bool = false, entry: Double? = 100, digits: Int = 2,
+                   _ state: PaymentSheetPreflight.State = .none, confirmed: Bool = false) -> Bool {
+            PaymentSheet.saveWaits(cutAsked: cut, correcting: correcting, entry: entry, digits: digits,
+                                   preflight: state, lowerConfirmed: confirmed)
+        }
+        #expect(!waits(), "100 typed, nothing to say: Save")
+        #expect(waits(cut: true), "the price-cut card is asking")
+        #expect(waits(entry: nil), "empty")
+        #expect(waits(entry: 0) && waits(entry: -5), "0 or negative")
+        #expect(waits(entry: 0.004) && !waits(entry: 0.005), "below half a fil is nothing, half is a fil")
+        #expect(waits(entry: 0.4, digits: 0) && !waits(entry: 1, digits: 0), "yen are whole")
+        #expect(!waits(correcting: true, entry: nil), "the correction box always counts")
+        #expect(waits(.over(rest: 20)) && waits(.belowKept) && waits(.planRecorded(floor: 500)))
+        #expect(waits(.lowersPaid(amount: 30, keptStays: 0)), "a take-back from paid waits for its confirm")
+        #expect(!waits(.lowersPaid(amount: 30, keptStays: 0), confirmed: true))
+    }
+
+    @Test("the sheet runs those rules, opens empty, and keeps the correction box")
     func sheetWiring() {
         let sheet = MenuCoverageTests.source("PaymentSheet.swift")
         #expect(sheet.contains("@State private var entry: Double?"), "this payment opens EMPTY")
-        #expect(sheet.contains("correcting ? amount : Self.total(opening: opening, entry: entry ?? 0, digits: digits)"))
+        // The view's figures are the rules tested above, not a copy of them.
+        #expect(sheet.contains("Self.typedTotal(correcting: correcting, amount: amount, opening: opening, entry: entry, digits: digits)"))
+        #expect(sheet.contains("Self.saveWaits(cutAsked: cutAsked, correcting: correcting, entry: entry, digits: digits,"))
         #expect(sheet.contains("return PaymentSheetPreflight.state(typed: total,"))
         #expect(sheet.contains("let paid = Self.saveFigure(typed: total, held: held,"))
-        #expect(sheet.contains("if noPayment { return true }"), "Save is off on empty, 0 or negative")
         #expect(sheet.contains("if let rest { entry = rest }"), "Paid in full fills what is owed now")
         for key in ["pay.this_payment", "pay.paid_so_far", "pay.owed_after", "pay.above_bill_by", "pay.paid_in_full",
                     "pay.correct_total", "pay.total_paid_so_far", "pay.back_to_this_payment"] {
