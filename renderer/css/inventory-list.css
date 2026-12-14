@@ -7,3 +7,6 @@
 .inv-bulk .inv-bulk-count { font-weight: 600; font-size: 13px; margin-inline-end: auto; }
 .inv-del-kept { color: var(--text-muted); }
 .inv-del-also { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-top: 8px; }
+/* The stock table on the type scale (C2, css/design-scale.css): 14 px rows, 11 px headers. */
+#inventoryTable { font-size: var(--fs-body); }
+#inventoryTable th { font-size: var(--fs-eyebrow); }

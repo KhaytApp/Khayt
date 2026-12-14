@@ -281,7 +281,210 @@ function studioKanbanDuePill(log, status) {
   return `<span class="khayt-due" style="color:${urgent ? 'var(--danger)' : 'var(--text-dim)'};background:${urgent ? 'var(--danger-soft)' : 'var(--surface-2)'}">${_kIcoL('clock', '🕐', 12)}${escapeHtml(label)}</span>`;
 }
 
+/* ── The Jobs board card (C4, Figma 302:151) ─────────────────────────────────
+ * Name; customer and due (red when late); price and ONE chip (Owes, or Paid); machine and time; one
+ * labelled next step. Printing cards add the bar and the timer's Pause. Everything the card's icon row
+ * held moves into the ⋯ menu, as words, in groups: the job and its money; messages; the floor; the
+ * queue; waste. The same actions with the same data-act, so the board's own handler still answers
+ * them — nothing here decides a rule. Bed Ready draws its own card (below). */
+function boardCounted(key, n) {
+  let form = 'other';
+  try { form = new Intl.PluralRules(localeTag()).select(n); } catch (e) { /* the plain key */ }
+  const k = key + '_' + form;
+  const v = t(k, { n });
+  return v && v !== k ? v : t(key, { n });
+}
+
+function boardDue(log, status) {
+  if (!log.dueDate || ['completed', 'shipped', 'delivered', 'cancelled'].includes(status)) return null;
+  const today0 = new Date();
+  today0.setHours(0, 0, 0, 0);
+  const due = new Date(log.dueDate + 'T00:00:00');
+  const diff = Math.round((due - today0) / 86400000);
+  if (!Number.isFinite(diff)) return null;
+  if (diff < 0) return { late: true, text: boardCounted('board.late', -diff) };
+  if (diff === 0) return { text: t('board.due_today') };
+  if (diff === 1) return { text: t('board.due_tomorrow') };
+  const day = due.toLocaleDateString(localeTag(), diff < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' });
+  return { text: t('board.due_on', { day }) };
+}
+
+function boardDuration(hours) {
+  const mins = Math.round((+hours || 0) * 60);
+  if (!(mins > 0)) return '';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0) return m > 0 ? t('board.hours_minutes', { h, m }) : t('board.hours', { h });
+  return t('board.minutes', { m });
+}
+
+/** The next step, the Pause, and the ⋯ menu's groups for one card. `c`: { biz, isPaid, bnpl, slice, isAsm, qIdx, shownLen }. */
+function boardCardActions(log, column, c) {
+  // `column` is the board column the card is drawn in (lib/order-status.js stageOf, where Delivered is its
+  // own column), not the job's stored status.
+  const I = (act, key, extra) => ({ act, label: t(key), extra: extra || '' });
+  const done = column === 'completed' || column === 'shipped' || column === 'delivered';
+  let next = null;
+  if (column === 'pending') next = I('status', 'board.start_printing', ' data-to="printing"');
+  else if (column === 'on_hold') next = I('status', 'ord.unhold_btn', ' data-to="pending"');
+  else if (column === 'printing') next = I('status', 'board.mark_printed', ' data-to="post"');
+  else if (column === 'post') next = I('status', 'ord.qc', ' data-to="qc"');
+  else if (column === 'qc') next = I('qc-pass', 'ord.qc_pass');
+  else if (column === 'completed' || column === 'shipped') next = I('mark-delivered', 'queue.mark_delivered');
+  else if (column === 'delivered' && c.biz && !c.isPaid) next = I('pay', 'pay.mark_paid');
+  let pause = null;
+  if (column === 'printing' && (log.timerStart || log.printingStartedAt)) {
+    pause = log.timerPausedAt
+      ? { act: 'resume-timer', label: t('kan.resume_timer'), icon: 'play' }
+      : { act: 'pause-timer', label: t('kan.pause_timer'), icon: 'pause' };
+  }
+  const job = [I('edit-log', 'board.open_job')];
+  if (done && c.biz) {
+    if (!c.isPaid && !(next && next.act === 'pay')) job.push(I('pay', 'pay.mark_paid'));
+    job.push(I('invoice', 'queue.invoice'));
+    if (c.bnpl) job.push(I('bnpl-pay', 'bnpl.payment_modal'));
+  }
+  if (column === 'qc') job.push(I('qc-fail', 'ord.qc_fail'));
+  if (c.isAsm && (column === 'qc' || column === 'completed')) job.push(I('assembly', 'asm.title'));
+  if (column === 'completed' && c.biz) job.push(I('mark-shipped', 'queue.mark_shipped'));
+  if (done && c.biz) job.push(I('ship-order', 'ship.title'));
+  job.push(I('order-timeline', 'ord.timeline'));
+  const messages = [];
+  if (c.biz) messages.push(I('wa-quick', 'queue.notify'));
+  if (c.biz && log.clientId && ['pending', 'printing', 'post', 'qc'].includes(column)) messages.push(I('share-tracking-link', 'ord.status_page'));
+  const floor = [];
+  if (column === 'pending' && c.slice) floor.push(I('kanban-slice-print', 'slicer.send_title'));
+  if (!done) floor.push(I('wo-kanban', 'wo.title'));
+  floor.push(I('print-label', 'ord.label_btn'));
+  floor.push(I('order-label', 'lbl.orders'));
+  if (column === 'on_hold') floor.push(I('capture-failure-photo', 'board.failure_photo'));
+  const queue = [];
+  if (!done) {
+    if (c.qIdx > 0) queue.push(I('q-up', 'queue.move_up'));
+    if (c.qIdx >= 0 && c.qIdx < c.shownLen - 1) queue.push(I('q-down', 'queue.move_down'));
+  }
+  if (column === 'pending') queue.push(I('hold-order', 'ord.hold_btn'));
+  const waste = (column === 'printing' || column === 'post' || done) ? [I('log-waste-card', 'waste.log_from_card')] : [];
+  return { next, pause, groups: [job, messages, floor, queue, waste].filter((g) => g.length) };
+}
+
+function boardCardHtml(b) {
+  const { log, status, _pl, pausedClass, cardClientAccent, topChip, postCheckHtml, resinCheckHtml,
+    operatorBadge, kanbanSplitBadge, kanbanSubBadge, qcBadge, acts } = b;
+  const esc = escapeHtml;
+  const biz = (typeof KhaytTiers !== 'undefined') ? KhaytTiers.showsBusiness(settings.mode) : settings.mode !== 'enthusiast';
+  const name = log.project || jobRef(log);
+  const client = log.clientId ? clientById(log.clientId) : null;
+  const who = biz ? (client ? localName(client) : (log.client || '')) : '';
+  const due = boardDue(log, status);
+  const sep = '<span class="kc-sep" aria-hidden="true">·</span>';
+  const meta = [who ? `<span class="kc-who">${esc(who)}</span>` : '', due ? `<span class="kc-due${due.late ? ' is-late' : ''}">${esc(due.text)}</span>` : '']
+    .filter(Boolean).join(sep);
+
+  // Price and one chip. What is owed is lib/order-money.js orderOwedRaw, in the job's own currency.
+  let money = '';
+  if (biz && +log.price > 0) {
+    const ps = payStatus(log);
+    let chip = '';
+    if (ps === 'unpaid' || ps === 'partial') {
+      const M = typeof KhaytOrderMoney !== 'undefined' ? KhaytOrderMoney : null;
+      const owed = M && M.orderOwedRaw ? M.orderOwedRaw(log, { settings, clients, orders: printLog }) : 0;
+      if (owed > 0) chip = `<span class="kc-chip is-owes">${esc(t('board.owes', { amount: fmtOrderPrice(owed, log) }))}</span>`;
+    } else if (ps === 'paid') {
+      chip = `<span class="kc-chip is-paid">${esc(t('pay.paid'))}</span>`;
+    } else {
+      chip = paymentBadge(log);
+    }
+    money = `<div class="kc-money"><span class="kc-price" dir="ltr">${esc(fmtOrderPrice(log.price, log))}</span>${chip}</div>`;
+  }
+
+  // Machine and time. A printing card shows its bar and when it ends instead of the time.
+  const machine = log.machineId ? machines.find((m) => m.id === log.machineId) : null;
+  const unassigned = !machine && !['completed', 'shipped', 'delivered'].includes(status);
+  const progress = studioKanbanProgress(log);
+  const time = status === 'printing' ? '' : boardDuration(log.printTime);
+  const where = [machine ? `<span>${esc(machine.name)}</span>` : (unassigned ? `<span class="kc-warn">${esc(t('dash.unassigned'))}</span>` : ''),
+    time ? `<span class="kc-time">${esc(time)}</span>` : ''].filter(Boolean).join(sep);
+  let bar = '';
+  if (progress !== null) {
+    const pausedMs = (log.timerPausedMs || 0) + (log.timerPausedAt ? Date.now() - new Date(log.timerPausedAt).getTime() : 0);
+    const start = new Date(log.printingStartedAt || log.timerStart).getTime();
+    const endsMs = start + (+log.printTime * 3600000) + pausedMs;
+    const ends = Number.isFinite(endsMs) ? new Date(endsMs).toLocaleTimeString(localeTag(), { hour: 'numeric', minute: '2-digit' }) : '';
+    bar = `<div class="kc-progress"><div class="kc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><i style="width:${progress}%"></i></div>
+      <span class="kc-progress-label">${progress}%${ends ? ` · ${esc(t('board.ends', { time: ends }))}` : ''}</span></div>`;
+  }
+
+  const badges = `${qcBadge || ''}${kanbanSplitBadge || ''}${kanbanSubBadge || ''}${operatorBadge || ''}`;
+  const { next, pause, groups } = acts;
+  const btn = (a, cls) => `<button type="button" class="${cls}" data-act="${a.act}" data-id="${esc(log.id)}"${a.extra}>${esc(a.label)}</button>`;
+  const menu = groups.map((g) => g.map((a) => btn(a, '')).join('')).join('<div class="ovf-sep"></div>');
+  const priBadge = _pl !== 'normal' ? priorityBadgeHtml(log) + ' ' : '';
+  const live = (() => {
+    if (status !== 'printing' || !machine?.printerApi?.type || machine.printerApi.type === 'none') return '';
+    return `<div class="printer-live-status" data-machine-id="${esc(machine.id)}"></div>`;
+  })();
+
+  return `
+    <div class="kanban-card kc${_pl === 'urgent' ? ' kanban-priority-urgent' : _pl === 'high' ? ' kanban-priority-high' : ''}${pausedClass}${cardClientAccent ? ' has-client-accent' : ''} is-openable" draggable="true" tabindex="0" data-order-id="${esc(log.id)}" style="${cardClientAccent}">
+      ${topChip || ''}
+      <div class="kc-name">${priBadge}${esc(name)}${log._isSplitParent ? ' <span class="pill">split</span>' : ''}</div>
+      ${meta ? `<div class="kc-meta">${meta}</div>` : ''}
+      ${money}
+      ${where ? `<div class="kc-where">${where}</div>` : ''}
+      ${bar}
+      ${badges ? `<div class="kc-badges">${badges}</div>` : ''}
+      ${status === 'on_hold' && log.holdReason ? `<div class="kc-hold">${esc(log.holdReason)}</div>` : ''}
+      ${postCheckHtml || ''}${resinCheckHtml || ''}
+      <div class="kc-actions">
+        ${next ? btn(next, 'btn kc-next') : '<span class="kc-grow"></span>'}
+        ${pause ? `<button type="button" class="btn kc-icon" data-act="${pause.act}" data-id="${esc(log.id)}" title="${esc(pause.label)}" aria-label="${esc(pause.label)}">${_kIco(pause.icon, '', 16)}</button>` : ''}
+        <details class="ovf act-end kc-more">
+          <summary class="btn kc-icon" role="button" aria-label="${esc(t('board.more_for', { name }))}" title="${esc(t('common.more'))}">${_kIco('more', '', 16)}</summary>
+          <div class="ovf-menu">${menu}</div>
+        </details>
+      </div>
+      ${live}
+    </div>`;
+}
+
+/** A quote on the board (C4): the job card's shape, with Approve as its one step. Rejecting sits under
+ *  the rule in the menu, as it did, where it cannot be hit on the way to Approve. */
+function boardQuoteCardHtml(q) {
+  const esc = escapeHtml;
+  const name = q.project || jobRef(q);
+  const client = q.clientId ? clientById(q.clientId) : null;
+  const who = client ? localName(client) : (q.client || '');
+  let expiry = '';
+  if (q.quoteExpiresAt) {
+    const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    const n = Math.round((new Date(q.quoteExpiresAt + 'T00:00:00') - today0) / 86400000);
+    if (Number.isFinite(n)) expiry = n < 0 ? `<span class="kc-due is-late">${esc(t('quote.expired'))}</span>` : `<span class="kc-due">${esc(t('quote.expires_in', { n }))}</span>`;
+  }
+  const sep = '<span class="kc-sep" aria-hidden="true">·</span>';
+  const meta = [who ? `<span class="kc-who">${esc(who)}</span>` : '', expiry].filter(Boolean).join(sep);
+  const machine = q.machineId ? machines.find((m) => m.id === q.machineId) : null;
+  const time = boardDuration(q.printTime);
+  const where = [machine ? `<span>${esc(machine.name)}</span>` : '', time ? `<span class="kc-time">${esc(time)}</span>` : ''].filter(Boolean).join(sep);
+  const item = (act, label, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-act="${act}" data-id="${esc(q.id)}">${esc(label)}</button>`;
+  return `
+    <div class="kanban-card kc is-quote is-openable" tabindex="0" data-order-id="${esc(q.id)}">
+      <div class="kc-name">${getPriorityLevel(q) !== 'normal' ? priorityBadgeHtml(q) + ' ' : ''}${esc(name)}</div>
+      ${meta ? `<div class="kc-meta">${meta}</div>` : ''}
+      ${+q.price > 0 ? `<div class="kc-money"><span class="kc-price" dir="ltr">${esc(fmtOrderPrice(q.price, q))}</span></div>` : ''}
+      ${where ? `<div class="kc-where">${where}</div>` : ''}
+      <div class="kc-actions">
+        ${item('approve-quote', t('quote.approve').replace(/\s*[→←]\s*$/, ''), 'btn kc-next')}
+        <details class="ovf act-end kc-more">
+          <summary class="btn kc-icon" role="button" aria-label="${esc(t('board.more_for', { name }))}" title="${esc(t('common.more'))}">${_kIco('more', '', 16)}</summary>
+          <div class="ovf-menu">${item('edit-log', t('board.open_job'))}${item('quote-approval-link', t('ord.quote_approval_link'))}${item('share-quote', t('quote.share_pdf'))}<div class="ovf-sep"></div>${item('reject-quote', t('quote.reject'), 'danger')}</div>
+        </details>
+      </div>
+    </div>`;
+}
+
 function renderStudioKanbanCard(b) {
+  if (b.acts && !document.body.classList.contains('bedready-ui')) return boardCardHtml(b);
   const {
     log, status, _pl, pausedClass, cardClientAccent, partColourHtml, partsLabel,
     machineBadge, operatorBadge, kanbanSplitBadge, kanbanSubBadge, qcBadge,
@@ -492,19 +695,22 @@ function syncSimpleBoard(quoteCount) {
     if (label.getAttribute('data-i18n') !== key) { label.setAttribute('data-i18n', key); label.textContent = t(key); }
   }
   const heading = quotesSec?.querySelector('.quotes-section-header [data-i18n]');
-  if (on && quotesSec && quotesSec.parentElement !== board) {
+  // C4: on Khayt's board every shop's quotes are its first column, as on the Mac — not only a Simple
+  // shop's. Bed Ready and the list view keep the section above the board.
+  const quotesIn = on || (!!board && !document.body.classList.contains('bedready-ui') && !(window.KhaytQueueList?.isListView?.()));
+  if (quotesIn && quotesSec && quotesSec.parentElement !== board) {
     _quotesHome = { parent: quotesSec.parentElement, next: quotesSec.nextSibling };
     board.insertBefore(quotesSec, board.querySelector('.kanban-col'));
-  } else if (!on && quotesSec && quotesSec.parentElement === board && _quotesHome) {
+  } else if (!quotesIn && quotesSec && quotesSec.parentElement === board && _quotesHome) {
     _quotesHome.parent.insertBefore(quotesSec, _quotesHome.next);
     _quotesHome = null;
   }
   if (quotesSec) {
     quotesSec.classList.toggle('sm-quote-col', on);
-    quotesSec.classList.toggle('kanban-col', on);
+    quotesSec.classList.toggle('kanban-col', quotesIn);
   }
   if (heading) {
-    const key = on ? 'sm.col_quote' : 'queue.quotes_awaiting';
+    const key = quotesIn ? 'sm.col_quote' : 'queue.quotes_awaiting';
     if (heading.getAttribute('data-i18n') !== key) { heading.setAttribute('data-i18n', key); heading.textContent = t(key); }
   }
   const empty = quotesSec?.querySelector('.sm-quote-empty');
@@ -589,9 +795,17 @@ function renderKanban() {
     }
     const qCount = $('#count-quote');
     if (qCount) qCount.textContent = quotes.length;
+    const qMeta = $('#meta-quote');
+    if (qMeta) {
+      qMeta.textContent = quotes.length
+        ? `${t(quotes.length === 1 ? 'kan.orders_one' : 'kan.orders_many', { n: quotes.length })} · ${fmtJobsTotal(quotes)}` : '';
+    }
     const ql = $('#list-quote');
     if (ql) {
+      const boardQuotes = !document.body.classList.contains('bedready-ui');
       ql.innerHTML = quotes.map(q => {
+        // Khayt's board draws a quote as a card (C4); Bed Ready keeps its row.
+        if (boardQuotes) return boardQuoteCardHtml(q);
         const today0 = new Date(); today0.setHours(0,0,0,0);
         const expiresIn = q.quoteExpiresAt
           ? Math.round((new Date(q.quoteExpiresAt + 'T00:00:00') - today0) / 86400000)
@@ -760,9 +974,12 @@ function renderKanban() {
     const metaEl = $('#meta-' + status);
     if (metaEl) {
       const showMetaMoney = (typeof KhaytTiers !== 'undefined') ? KhaytTiers.showsBusiness(settings.mode) : settings.mode !== 'enthusiast';
-      metaEl.textContent = sorted.length > 0
-        ? (showMetaMoney ? `${totalHrs.toFixed(1)} ${t('common.hours')} · ${totalVal}` : `${totalHrs.toFixed(1)} ${t('common.hours')}`)
-        : '';
+      // C4: a column's line says what it holds — "3 jobs · 2,315.00 SAR" — labelled, not bare figures.
+      const jobsWord = t(sorted.length === 1 ? 'kan.orders_one' : 'kan.orders_many', { n: sorted.length });
+      metaEl.textContent = sorted.length === 0 ? ''
+        : document.body.classList.contains('bedready-ui')
+          ? (showMetaMoney ? `${totalHrs.toFixed(1)} ${t('common.hours')} · ${totalVal}` : `${totalHrs.toFixed(1)} ${t('common.hours')}`)
+          : (showMetaMoney ? `${jobsWord} · ${totalVal}` : jobsWord);
     }
 
     const container = $('#list-' + status);
@@ -1033,6 +1250,9 @@ function renderKanban() {
         machineBadge, operatorBadge, kanbanSplitBadge, kanbanSubBadge: kanbanSubBadge + reprintedBadge,
         qcBadge: simpleNote + qcBadge + storeLinesBadge,
         postCheckHtml, resinCheckHtml, timerBadge, etaBadge, actions, topChip: simpleTopChip,
+        acts: document.body.classList.contains('bedready-ui') ? null : boardCardActions(log, status, {
+          biz, isPaid: payStatus(log) === 'paid', bnpl: !!bnplBtn, slice: !!sliceBtn, isAsm, qIdx, shownLen: shown.length,
+        }),
       });
     }).join('');
     if (readyMore > 0) {
@@ -1471,6 +1691,8 @@ function renderMachineQueues() {
     studioKanbanProgress,
     studioKanbanDuePill,
     renderStudioKanbanCard,
+    boardCardActions,
+    boardQuoteCardHtml,
     studioKanbanDecorateColumns,
     renderKanban,
     renderMachineQueues,

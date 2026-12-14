@@ -72,6 +72,18 @@
 
   const STATE_KEY = { printing: 'queue.band_state_printing', queued: 'queue.band_state_queued', free: 'queue.band_state_free', offline: 'queue.band_state_offline', down: 'queue.band_state_down' };
 
+  /** The band's one-line answer: "12:30 free across 3 machines", or why nothing can be timed. */
+  function bandSummary(band, t) {
+    const rows = (band && band.rows) || [];
+    if (!rows.length) return '';
+    if (!rows.some((r) => r.known)) {
+      return t(rows.some((r) => r.state === 'offline') ? 'queue.band_none_answering' : 'queue.band_none');
+    }
+    const counted = band.countedMachines, silent = band.unknownMachines;
+    return t('queue.band_free_across', { hours: fmtH(band.freeMinutes), machines: machinesWord(counted, t) })
+      + (silent ? ' · ' + t('queue.band_over', { counted, silent }) : '');
+  }
+
   /**
    * @param band  lib/machine-band.js band()
    * @param opts  { t(key, vars), localeTag, now (ms) }
@@ -123,9 +135,7 @@
       return html`<div class="mb-row${r.known ? '' : ' mb-unknown'}" data-machine-band="${r.machineId}"><div class="mb-name"><span class="mb-machine">${r.name}</span>${compact ? '' : html`<span class="mb-state mb-state-${r.state}">${t(STATE_KEY[r.state] || 'queue.band_state_free')}</span>`}</div><div class="mb-track">${tickLines}<span class="mb-now"></span>${lane}</div><div class="mb-free-col">${free}</div></div>`;
     });
 
-    const counted = band.countedMachines, silent = band.unknownMachines;
-    const sum = t('queue.band_free_across', { hours: fmtH(band.freeMinutes), machines: machinesWord(counted, t) })
-      + (silent ? ' · ' + t('queue.band_over', { counted, silent }) : '');
+    const sum = bandSummary(band, t);
     const key = [['printing', 'queue.band_printing'], ['queued mb-projected', 'queue.band_queued'], ['blocked', 'queue.band_blocked'], ['down', 'queue.band_down']]
       .map(([k, w]) => html`<span class="mb-key"><span class="mb-swatch mb-${k}"></span>${t(w)}</span>`);
     return html`<div class="mb-head"><span class="mb-title">${t('queue.band_title')}</span><span class="mb-muted">${t('queue.band_sub', { hours: band.hours })}</span></div><div class="mb-ruler"><div></div><div class="mb-ruler-track">${ruler}</div><div></div></div><div class="mb-rows${compact ? ' mb-compact' : ''}">${rowHtml}</div><div class="mb-sum">${sum}</div><div class="mb-keys">${key}</div>`;
@@ -150,11 +160,20 @@
       now: Date.now(), hours: 48,
     });
     const html = HT().html;
+    // C4 (Figma 302:151): on Khayt's board the band folds to one line, opened on demand, and stays as
+    // it was left across the board's re-renders. Bed Ready keeps it open.
+    if (typeof document !== 'undefined' && document.body && !document.body.classList.contains('bedready-ui')) {
+      const wasOpen = !!el.querySelector('details.mb-fold[open]');
+      const body = bandHtml(band, { t });
+      el.innerHTML = html`<details class="mb-fold"${wasOpen ? html` open` : ''}><summary class="mb-fold-line"><span class="mb-fold-title">${t('board.timeline_line', { hours: band.hours })}</span><span class="mb-muted">${bandSummary(band, t)}</span><span class="mb-fold-show">${t('board.show_timeline')}</span><span class="mb-fold-hide">${t('board.hide_timeline')}</span></summary>${body}</details>`;
+      el.hidden = false;
+      return;
+    }
     el.innerHTML = html`${bandHtml(band, { t })}`;
     el.hidden = false;
   }
 
-  const api = { liveReadings, bandHtml, fmtH, machinesWord, renderMachineBand, OFFLINE_AFTER, COMPACT_ABOVE };
+  const api = { liveReadings, bandHtml, bandSummary, fmtH, machinesWord, renderMachineBand, OFFLINE_AFTER, COMPACT_ABOVE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytMachineBandView = api;
   global.renderMachineBand = renderMachineBand;

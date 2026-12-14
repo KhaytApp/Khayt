@@ -1,0 +1,5 @@
+- The Jobs board's cards are simpler: the job's name, then customer and due date (red when late), then the price with one Owes or Paid tag, then the machine and time, and one labelled next step such as Start printing or Mark printed. Pause shows only while a job prints. Everything else is in the card's ⋯ menu, as words, in groups.
+- Board columns keep a fixed width and the board scrolls sideways instead of squeezing them. Quotes are now the first column for every shop, and each column says what it holds, for example "3 jobs · 2,315.00 SAR".
+- The 48-hour machine timeline above the board folds to one line; Show timeline opens it.
+- Mark paid on a finished job's card now opens the payment sheet; on the board it did nothing.
+- The board and the inventory table use the new type scale: 14 px text, 12 px details.

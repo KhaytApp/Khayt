@@ -1,0 +1,17 @@
+/* One type scale and four radii (C2, Figma 298:151; UI review Dec 13, desktop P2).
+   Six sizes, one job each, and a 14 px body; four radii in place of fifteen. The board and the
+   inventory table read these first (they reflow at 14 px, so they ship with the board, C4); the
+   rest of the app moves onto them screen by screen. A theme may override a token, never add a size. */
+:root {
+  --fs-title: 28px;    /* page title · SemiBold */
+  --fs-figure: 20px;   /* the one figure that matters · mono Medium */
+  --fs-head: 16px;     /* section heading · SemiBold */
+  --fs-body: 14px;     /* body, rows, buttons · Regular */
+  --fs-meta: 12px;     /* meta, captions · Medium */
+  --fs-eyebrow: 11px;  /* eyebrow · mono caps */
+
+  --r-sm: 6px;         /* inputs, chips, tags */
+  --r-md: 10px;        /* buttons, menus */
+  --r-lg: 16px;        /* cards, sheets */
+  --r-pill: 999px;     /* status chips only */
+}
