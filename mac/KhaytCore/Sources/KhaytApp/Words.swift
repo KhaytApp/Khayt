@@ -3682,7 +3682,6 @@ final class Words {
         // looked up from the catalogue here rather than typed anywhere else.
         "mac.no_stock_hint": ["en": "Add a spool — start typing a filament and Khayt fills the rest.",
                               "ar": "أضف بكرة — ابدأ بكتابة الخيط ويكمل خيط الباقي."],
-        "mac.needs_attention": ["en": "Needs attention", "ar": "يحتاج انتباهك"],
         "mac.the_floor":     ["en": "The floor",       "ar": "الورشة"],
         // The SHELF: the sidebar row, the Go menu item, the screen itself.
         "mac.machines":      ["en": "Machines",        "ar": "الطابعات"],
@@ -3720,13 +3719,16 @@ final class Words {
         "mac.today_clear": ["en": "Nothing needs you right now.", "ar": "لا شيء يحتاجك الآن."],
         "mac.today_summary": ["en": "{open} open · {printing} printing · {due} due today", "ar": "{open} مفتوحة · {printing} قيد الطباعة · {due} للتسليم اليوم"],
         "mac.owed_to_you": ["en": "Owed to you", "ar": "مستحق لك"],
+        "mac.chase": ["en": "Chase", "ar": "تابِع"],
+        "mac.chase_help": ["en": "Jobs past their payment date, as a list. Nothing is sent.", "ar": "الطلبات التي تجاوزت تاريخ الاستحقاق، في قائمة. لا يُرسل شيء."],
+        "mac.who_owes": ["en": "Who owes", "ar": "مَن عليه مبالغ"],
+        "mac.past_payment_filter": ["en": "Past payment date", "ar": "تجاوزت تاريخ الاستحقاق"],
+        "mac.needs_you": ["en": "Needs you", "ar": "يحتاجك"],
+        "mac.fleet_idle": ["en": "{n} idle", "ar": "{n} متوقفة"],
+        "mac.today_nothing_printing": ["en": "Nothing is printing.", "ar": "لا شيء يُطبع الآن."],
         // Payment, not delivery: jobs unpaid past their payment date (`PastPaymentDate`).
         "mac.today_past_payment": ["en": "{n} past payment date", "ar": "{n} تجاوزت تاريخ الاستحقاق"],
         "mac.today_trend": ["en": "{pct}% vs last month", "ar": "{pct}% عن الشهر الماضي"],
-        "mac.on_machines": ["en": "On the machines", "ar": "على الآلات"],
-        "mac.n_of_m": ["en": "{n} of {m}", "ar": "{n} من {m}"],
-        "mac.filament_shelf": ["en": "Filament on the shelf", "ar": "الخيوط على الرف"],
-        "mac.today_low": ["en": "{n} running low", "ar": "{n} شارفت على النفاد"],
         "mac.due_this_week": ["en": "Due this week", "ar": "مستحقة هذا الأسبوع"],
         "mac.due_none": ["en": "Nothing due in the next seven days.", "ar": "لا شيء مستحق خلال الأيام السبعة القادمة."],
         "mac.today_chip": ["en": "Today", "ar": "اليوم"],

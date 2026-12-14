@@ -107,9 +107,12 @@ struct CopyFixTests {
     func dashboardCounts() {
         let dashboard = EmptyStateTests.source("Dashboard.swift")
         #expect(!dashboard.contains("value: \"\\("), "a Stat value interpolates a raw number")
-        // Today (2026): the machines figure goes through Words, which groups
-        // and writes the shop's digits.
-        #expect(dashboard.contains("\"mac.n_of_m\", [\"n\": .number(Double(facts.printingCount))"))
+        // Today (C3, Dec 2026): the machines card's counts go through Words,
+        // which groups and writes the shop's digits.
+        let cards = EmptyStateTests.source("TodayCards.swift")
+        #expect(cards.contains("\"mac.fleet_idle\", [\"n\": .number(Double(idle))"))
+        #expect(cards.contains("\"mac.today_past_payment\", [\"n\": .number(Double(overdue))"))
+        #expect(!cards.contains("value: \"\\("))
     }
 
     @Test("one word for the person a job is for: Customer, not Client")

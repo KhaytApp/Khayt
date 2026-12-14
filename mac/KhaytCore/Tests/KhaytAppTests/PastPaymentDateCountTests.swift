@@ -83,12 +83,40 @@ struct PastPaymentDateCountTests {
         }
     }
 
+    @Test("Chase: the Jobs list it opens is exactly the jobs the card counts, archived ones that owe included")
+    func chaseListMatchesTheCount() async throws {
+        var book = Self.book()
+        guard case .array(var log)? = book["printLog"] else { Issue.record("no printLog"); return }
+        // Archived on the desktop and still unpaid: counted there, so listed here.
+        log.append(.object(["id": .string("A"), "status": .string("delivered"), "date": .string(Self.day(-30)),
+                            "dueDate": .string(Self.day(-25)), "project": .string("Job A"),
+                            "price": .number(90), "paidAmount": .number(0), "currency": .string("SAR"),
+                            "archived": .bool(true)]))
+        book["printLog"] = .array(log)
+        try await withPerfBook(book) { shop, _ in
+            #expect(shop.pastPaymentDateIds == ["A", "D", "R", "U"])
+            // Narrowings a shop may have left on: Chase clears them.
+            shop.search = "nothing matches this"
+            shop.paidAfterVoidOnly = true
+            shop.chasePastPayment()
+            #expect(shop.pastPaymentOnly)
+            #expect(shop.search.isEmpty)
+            #expect(shop.shelf == .jobs(nil))
+            let listed = shop.shown
+            #expect(listed.count == TodayMoneyCard.pastPayment(shop), "the list is as long as the button says")
+            #expect(Set(listed.map(\.id)) == ["A", "D", "R", "U"])
+            shop.pastPaymentOnly = false
+        }
+    }
+
     @Test("the card reads the new count and word; the pill's tooltip says delivery")
     func wiring() {
-        let dashboard = MenuCoverageTests.source("Dashboard.swift")
-        #expect(dashboard.contains("let overdue = shop.pastPaymentDateIds.count"))
-        #expect(dashboard.contains("\"mac.today_past_payment\""))
-        #expect(!dashboard.contains("shop.invoicesToChase.count"))
+        // The Money card (C3) holds the figure now.
+        let card = MenuCoverageTests.source("TodayCards.swift")
+        #expect(card.contains("shop.orders.count { shop.pastPaymentDateIds.contains($0.id) && shop.inSite($0) }"))
+        #expect(card.contains("\"mac.today_past_payment\""))
+        #expect(!card.contains("invoicesToChase"))
+        #expect(!MenuCoverageTests.source("Dashboard.swift").contains("shop.invoicesToChase.count"))
         let words = Words()   // English until a language is loaded
         #expect(words.callIt("mac.today_past_payment", ["n": .number(3)]) == "3 past payment date")
         #expect(words.callIt("mac.overdue_jobs", ["n": .number(2)]) == "2 jobs not finished by their delivery date")

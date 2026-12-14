@@ -497,6 +497,16 @@ struct NewJobButton: ToolbarContent {
         // "Paid after void" (Figma 220:151 B, the desktop's log filter): every
         // job with money received after a void still owed back. Only while
         // there is one — or while it is on, so it can always be turned off.
+        // "Past payment date": on from Today's Chase, and shown only while it
+        // is on, so a list of six jobs always says why it is six.
+        if shop.pastPaymentOnly {
+            ToolbarItem {
+                Toggle(isOn: Binding(get: { shop.pastPaymentOnly }, set: { shop.pastPaymentOnly = $0 })) {
+                    Label(shop.words.callIt("mac.past_payment_filter"), systemImage: "calendar.badge.exclamationmark")
+                }
+                .help(shop.words.callIt("mac.chase_help"))
+            }
+        }
         if shop.paidAfterVoidOnly || shop.orders.contains(where: { $0.paidAfterVoid != nil }) {
             ToolbarItem {
                 Toggle(isOn: Binding(get: { shop.paidAfterVoidOnly }, set: { shop.paidAfterVoidOnly = $0 })) {
