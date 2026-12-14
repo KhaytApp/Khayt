@@ -62,21 +62,34 @@ enum ShopTraces {
         URLCache.shared.removeAllCachedResponses()
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
-        // And its files (Dec 14): an answer stored a moment before reaches the cache's SQLite store
-        // only after the calls above, and it stayed in `Cache.db-wal` (seen 1 run in 5). Deleted, a
-        // write still pending lands in a file nothing can open again; the next launch starts empty.
+        // And the files an older build's cache left (Dec 14). This build never opens them
+        // (`keepHTTPCacheInMemory`), so they are deleted with no SQLite handle on them.
         let cache = removeHTTPCacheFiles()
         removal.removed += cache.removed
         removal.failed += cache.failed
-        // The old cache keeps its SQLite handle on the deleted files: a fresh one opens new files, so
-        // anything that later uses the shared cache (`URLSession.shared`) after signing in again caches
-        // as before. No session of the app's captured the old one (each sets `urlCache = nil`).
-        let old = URLCache.shared
-        URLCache.shared = URLCache(memoryCapacity: old.memoryCapacity, diskCapacity: old.diskCapacity, directory: nil)
         lastForget = removal
         owesRetry = !removal.failed.isEmpty
         lastForgetAt = Date()
         return removal
+    }
+
+    /// At launch, first, before anything touches the shared HTTP cache: it keeps answers in memory
+    /// only, and the store an older build kept on disk is deleted unopened (Dec 15). No session of
+    /// this build reads the shared cache (each sets `urlCache = nil`), so nothing it might cache
+    /// reaches the disk. The disk store had to go: an answer stored a moment before Sign out reached
+    /// its `Cache.db-wal` after it (Dec 14), and deleting the store's files under the live cache
+    /// broke its SQLite handle; its retries held CFNetwork for 10 s, which delayed Sign out's
+    /// cancel of a request still out to the Mac (merge-group run 49391528549).
+    nonisolated static func keepHTTPCacheInMemory() {
+        let left = removeHTTPCacheFiles(during: "launch")
+        if !left.failed.isEmpty { owesRetry = true }
+        URLCache.shared = URLCache(memoryCapacity: 4 * 1024 * 1024, diskCapacity: 0, directory: memoryOnlyHTTPCacheDirectory)
+    }
+
+    /// Where the memory-only cache is pointed: a folder of its own, so it never opens the old store.
+    nonisolated static var memoryOnlyHTTPCacheDirectory: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appending(path: "khayt-http-memory-only", directoryHint: .isDirectory)
     }
 
     /// The shared HTTP cache's folder: `Library/Caches/<bundle id>`, which holds its SQLite store

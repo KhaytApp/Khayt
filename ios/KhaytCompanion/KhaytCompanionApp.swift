@@ -51,6 +51,10 @@ struct KhaytCompanionApp: App {
         // First, before anything touches the cookie store: a phone signed out of everything keeps no
         // shop cookie on disk, whatever moment a past run was killed at (Dev Hub, Dec 10).
         ShopTraces.forgetLeftCookies(signedOut: ShopTraces.signedOutOfEverything)
+        // Next, before anything touches the shared HTTP cache or `URLSession.shared` (the guard above
+        // reads cookie files only): memory only, the store an older build kept on disk deleted
+        // unopened (Dec 15).
+        ShopTraces.keepHTTPCacheInMemory()
         // A Sign out that could not delete everything: tried again first.
         ShopTraces.retryOwedRemovals()
         let s = ConnectionSettings()
