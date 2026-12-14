@@ -26,6 +26,20 @@ struct HelpScreenshotsTests {
         #expect(Snapshot.helpSlots.first?.article == "help/setup")
     }
 
+    /// khaytapp.com's two main-window pictures (Dec 14): taken in the same run, kept apart from the
+    /// twelve so the articles' table does not grow, and named as the site files them.
+    @Test func theWebsiteSlotsAreTwoRealWindowsApartFromTheTwelve() throws {
+        #expect(Snapshot.siteSlots.map(\.key) == ["site/home-hero", "site/board"])
+        #expect(Snapshot.siteSlots.map(\.file) == ["site-home-hero.png", "site-board.png"])
+        #expect(Set(Snapshot.siteSlots.map(\.key)).isDisjoint(with: Snapshot.helpSlots.map(\.key)))
+        // The hero's 1920 × 1172 shape, within a pixel.
+        #expect(abs(Snapshot.siteWindow.width / Snapshot.siteWindow.height - 1920.0 / 1172.0) < 0.002)
+        let text = try String(contentsOf: Self.sources.appending(path: "SnapshotHelp.swift"), encoding: .utf8)
+        #expect(text.contains("for slot in helpSlots + siteSlots {"), "the run takes both")
+        #expect(text.contains("? \"site\" : slot.article"), "the manifest marks them for the site")
+        #expect(text.contains("case \"site/home-hero\":") && text.contains("case \"site/board\":"))
+    }
+
     @Test func theRunnerIsADebugBuildOnly() throws {
         let text = try String(contentsOf: Self.sources.appending(path: "SnapshotHelp.swift"), encoding: .utf8)
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
