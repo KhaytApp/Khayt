@@ -3194,8 +3194,19 @@ final class KhaytAPIClient: ObservableObject {
                                        owedBack: due.owedBack) else { return nil }
         // Red Owing is money past its PAYMENT date, the Mac's Today count's
         // rule, on the shop's own day: not the job's delivery date (#3329).
+        let today = Calendar.book.dayString(Date())
         state.pastPaymentDate = BookWriter.pastPaymentDate(order: order, owed: state.owed, settings: settings,
-                                                           clients: clients, today: Calendar.book.dayString(Date()))
+                                                           clients: clients, today: today)
+        if state.pastPaymentDate {
+            state.daysPastPayment = BookWriter.daysPastPayment(order: order, clients: clients, today: today)
+        }
+        // C1: the tax inside the Total, as the invoice states it.
+        if let profile = try? await engine.taxProfile(settings: settings), profile.isRegistered,
+           let summary = try? await engine.invoiceSummary(order: .object(order), settings: settings),
+           summary.taxTotal > 0 {
+            state.vat = summary.taxTotal
+            state.vatLabel = BookWriter.vatLabel(name: profile.name, percent: profile.totalPercent)
+        }
         return state
     }
 

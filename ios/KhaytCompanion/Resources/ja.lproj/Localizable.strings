@@ -2137,8 +2137,6 @@
 
 /* This payment: the Record payment box takes today's money (Dec 13, every app) */
 "pay.this_payment" = "今回の支払い";
-"pay.paid_so_far" = "これまでの支払額：%@";
-"pay.owed_after" = "この後の未払い額：%@";
 "pay.above_bill_by" = "請求額を%@超えています";
 "pay.paid_in_full" = "全額支払い";
 "pay.correct_total" = "支払総額を修正";
@@ -2167,3 +2165,10 @@
 "cn.over_room" = "クレジットできる残額（%@）を超えています。";
 "cn.room_changed" = "開いてからこのジョブが変更されました。現在クレジットできる残りは %@ です。何も発行されていません。金額を確認して、もう一度お試しください。";
 "cn.no_amount" = "クレジット額を入力するか、「全額をクレジット」を選んでください。";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "合計（込）";
+"job.money.days_overdue" = "%@日超過";
+"job.money.remind" = "リマインダーを送る";
+"job.money.paid_so_far" = "これまでの支払い";
+"job.money.owed_after" = "この支払い後の残額";

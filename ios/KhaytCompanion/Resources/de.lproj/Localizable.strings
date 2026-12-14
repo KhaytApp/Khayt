@@ -2137,8 +2137,6 @@
 
 /* This payment: the Record payment box takes today's money (Dec 13, every app) */
 "pay.this_payment" = "Diese Zahlung";
-"pay.paid_so_far" = "Bisher bezahlt: %@";
-"pay.owed_after" = "Danach offen: %@";
 "pay.above_bill_by" = "Über der Rechnung um %@";
 "pay.paid_in_full" = "Vollständig bezahlt";
 "pay.correct_total" = "Gesamtbetrag korrigieren";
@@ -2167,3 +2165,10 @@
 "cn.over_room" = "Das ist mehr als noch gutgeschrieben werden kann (%@).";
 "cn.room_changed" = "Dieser Auftrag hat sich geändert, seit du ihn geöffnet hast: Gutzuschreiben bleiben jetzt %@. Es wurde nichts ausgestellt. Prüfe den Betrag und versuche es erneut.";
 "cn.no_amount" = "Betrag für die Gutschrift eingeben oder „Vollständig gutschreiben“ wählen.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "Gesamt (inkl.)";
+"job.money.days_overdue" = "%@ Tage überfällig";
+"job.money.remind" = "Erinnerung senden";
+"job.money.paid_so_far" = "Bisher bezahlt";
+"job.money.owed_after" = "Danach offen";

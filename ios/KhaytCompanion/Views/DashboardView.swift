@@ -26,6 +26,8 @@ struct DashboardView: View {
     @State private var openOrder: QueueOrder?
     /// Reports, pushed (signed frame 281:3 · A; `-KhaytOpen reports` in DEBUG).
     @State private var showReports = false
+    /// Owed, pushed for screenshots (`-KhaytOpen owed`, C1 · D; DEBUG only).
+    @State private var showOwed = false
     @ObservedObject private var feed = ShopFeed.shared
     @State private var spools: [InventorySpool] = []
     @State private var waiting: [WaitingListItem] = []
@@ -129,6 +131,7 @@ struct DashboardView: View {
             }
             .navigationDestination(item: $scannedSpool) { SpoolDetailPage(spool: $0) { await load() } }
             .navigationDestination(isPresented: $showReports) { ReportsView() }
+            .navigationDestination(isPresented: $showOwed) { OwedView() }
             .alert(labelProblem ?? "", isPresented: Binding(get: { labelProblem != nil }, set: { if !$0 { labelProblem = nil } })) {
                 Button(L10n.tr("common.close"), role: .cancel) {}
             }
@@ -618,7 +621,7 @@ struct DashboardView: View {
                              ("expense", { showExpense = true }), ("addspool", { showAddSpool = true }),
                              ("intake", { showIntake = true }), ("settings", { showSettings = true }), ("new", { showNew = true }),
                              ("library", { showLibrary = true }), ("catalogue", { showCatalogue = true }),
-                             ("reports", { showReports = true })] as [(String, () -> Void)] {
+                             ("reports", { showReports = true }), ("owed", { showOwed = true })] as [(String, () -> Void)] {
             if KhaytCompanionApp.ScreenshotOpen.take(name) != nil { show() }
         }
         if let id = KhaytCompanionApp.ScreenshotOpen.take("order:") {
