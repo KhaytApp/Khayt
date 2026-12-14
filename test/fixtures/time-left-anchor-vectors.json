@@ -1,0 +1,3040 @@
+{
+ "about": "Time left counted down from the last whole-percent step (lib/printer-poll-cache.js anchorTimeLeft, KhaytCore TimeLeftAnchor.swift). Each case is a run of polls: t (seconds), state, progressSource, filename, progress, timeRemaining as the reading gave it; shown is what the card says. \"real\" are the three Dec 13 jobs from read-only polls of two Snapmaker U1s, with timeRemaining as Khayt worked it out then, and endsAt the second each actually ended (from print_duration). The three real runs were made by the rule; the hand cases were written first and checked against it.",
+ "cases": [
+  {
+   "name": "within a step it counts down from the step",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3690
+    },
+    {
+     "t": 120,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3780
+    }
+   ],
+   "shown": [
+    3600,
+    3540,
+    3480
+   ]
+  },
+  {
+   "name": "a new step takes the reading as it is",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 300,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 4050
+    },
+    {
+     "t": 310,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 41,
+     "timeRemaining": 3500
+    },
+    {
+     "t": 370,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 41,
+     "timeRemaining": 3590
+    }
+   ],
+   "shown": [
+    3600,
+    3300,
+    3500,
+    3440
+   ]
+  },
+  {
+   "name": "never below zero",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 99,
+     "timeRemaining": 60
+    },
+    {
+     "t": 90,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 99,
+     "timeRemaining": 70
+    }
+   ],
+   "shown": [
+    60,
+    0
+   ]
+  },
+  {
+   "name": "a smaller percent starts again",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 50,
+     "timeRemaining": 3000
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 50,
+     "timeRemaining": 3050
+    },
+    {
+     "t": 70,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 49,
+     "timeRemaining": 3200
+    },
+    {
+     "t": 130,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 49,
+     "timeRemaining": 3260
+    }
+   ],
+   "shown": [
+    3000,
+    2940,
+    3200,
+    3140
+   ]
+  },
+  {
+   "name": "a pause drops the anchor; the resume starts a new one, so the pause is not counted",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3650
+    },
+    {
+     "t": 120,
+     "state": "paused",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3700
+    },
+    {
+     "t": 900,
+     "state": "paused",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3700
+    },
+    {
+     "t": 960,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3720
+    },
+    {
+     "t": 1020,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3780
+    }
+   ],
+   "shown": [
+    3600,
+    3540,
+    3700,
+    3700,
+    3720,
+    3660
+   ]
+  },
+  {
+   "name": "another file starts again",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "b.gcode",
+     "progress": 40,
+     "timeRemaining": 3650
+    },
+    {
+     "t": 120,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "b.gcode",
+     "progress": 40,
+     "timeRemaining": 3700
+    }
+   ],
+   "shown": [
+    3600,
+    3650,
+    3590
+   ]
+  },
+  {
+   "name": "bytes are left as they are",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "bytes",
+     "filename": "a.gcode",
+     "progress": 40.1,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": "bytes",
+     "filename": "a.gcode",
+     "progress": 40.1,
+     "timeRemaining": 3650
+    }
+   ],
+   "shown": [
+    3600,
+    3650
+   ]
+  },
+  {
+   "name": "layers are left as they are",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "layers",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": "layers",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3650
+    }
+   ],
+   "shown": [
+    3600,
+    3650
+   ]
+  },
+  {
+   "name": "no source (another protocol, its own countdown) is left as it is",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": null,
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": null,
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3540
+    }
+   ],
+   "shown": [
+    3600,
+    3540
+   ]
+  },
+  {
+   "name": "no figure stays no figure, and does not anchor",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": null
+    },
+    {
+     "t": 60,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 120,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3700
+    }
+   ],
+   "shown": [
+    null,
+    3600,
+    3540
+   ]
+  },
+  {
+   "name": "a clock that went backwards starts again",
+   "polls": [
+    {
+     "t": 100,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 50,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3650
+    },
+    {
+     "t": 110,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3700
+    }
+   ],
+   "shown": [
+    3600,
+    3650,
+    3590
+   ]
+  },
+  {
+   "name": "half a second rounds as the seconds always have",
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3600
+    },
+    {
+     "t": 10.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "a.gcode",
+     "progress": 40,
+     "timeRemaining": 3700
+    }
+   ],
+   "shown": [
+    3600,
+    3590
+   ]
+  }
+ ],
+ "real": [
+  {
+   "name": "Full Scale Master Sword_PLA_12h45m.gcode on U1 .56, Dec 13 2026",
+   "endsAt": 10126.4,
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 79,
+     "timeRemaining": 10304
+    },
+    {
+     "t": 60.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 79,
+     "timeRemaining": 10320
+    },
+    {
+     "t": 121,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 79,
+     "timeRemaining": 10336
+    },
+    {
+     "t": 181.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 79,
+     "timeRemaining": 10352
+    },
+    {
+     "t": 242.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 79,
+     "timeRemaining": 10368
+    },
+    {
+     "t": 303,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 79,
+     "timeRemaining": 10384
+    },
+    {
+     "t": 363.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 79,
+     "timeRemaining": 10400
+    },
+    {
+     "t": 424,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9796
+    },
+    {
+     "t": 484.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9812
+    },
+    {
+     "t": 545.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9827
+    },
+    {
+     "t": 606.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9842
+    },
+    {
+     "t": 667.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9857
+    },
+    {
+     "t": 727.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9872
+    },
+    {
+     "t": 788.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9888
+    },
+    {
+     "t": 849.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 80,
+     "timeRemaining": 9903
+    },
+    {
+     "t": 909.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9306
+    },
+    {
+     "t": 970.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9320
+    },
+    {
+     "t": 1030.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9334
+    },
+    {
+     "t": 1092.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9349
+    },
+    {
+     "t": 1153.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9363
+    },
+    {
+     "t": 1213.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9377
+    },
+    {
+     "t": 1274.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9391
+    },
+    {
+     "t": 1334.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 81,
+     "timeRemaining": 9405
+    },
+    {
+     "t": 1395.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8815
+    },
+    {
+     "t": 1456.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8828
+    },
+    {
+     "t": 1516.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8842
+    },
+    {
+     "t": 1577.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8855
+    },
+    {
+     "t": 1638.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8868
+    },
+    {
+     "t": 1699.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8882
+    },
+    {
+     "t": 1761.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8895
+    },
+    {
+     "t": 1822.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 82,
+     "timeRemaining": 8909
+    },
+    {
+     "t": 1883.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8325
+    },
+    {
+     "t": 1944.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8337
+    },
+    {
+     "t": 2005.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8350
+    },
+    {
+     "t": 2065.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8362
+    },
+    {
+     "t": 2127.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8375
+    },
+    {
+     "t": 2188.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8387
+    },
+    {
+     "t": 2248.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8400
+    },
+    {
+     "t": 2309.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 83,
+     "timeRemaining": 8412
+    },
+    {
+     "t": 2369.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7835
+    },
+    {
+     "t": 2430.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7846
+    },
+    {
+     "t": 2491,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7858
+    },
+    {
+     "t": 2551.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7869
+    },
+    {
+     "t": 2612.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7881
+    },
+    {
+     "t": 2672.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7892
+    },
+    {
+     "t": 2733.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7904
+    },
+    {
+     "t": 2794.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 84,
+     "timeRemaining": 7915
+    },
+    {
+     "t": 2854.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7344
+    },
+    {
+     "t": 2915.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7355
+    },
+    {
+     "t": 2976.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7366
+    },
+    {
+     "t": 3037.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7376
+    },
+    {
+     "t": 3098.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7387
+    },
+    {
+     "t": 3158.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7398
+    },
+    {
+     "t": 3219.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7408
+    },
+    {
+     "t": 3280.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 85,
+     "timeRemaining": 7419
+    },
+    {
+     "t": 3341.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6854
+    },
+    {
+     "t": 3403,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6864
+    },
+    {
+     "t": 3463.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6874
+    },
+    {
+     "t": 3524.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6884
+    },
+    {
+     "t": 3585.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6894
+    },
+    {
+     "t": 3646,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6904
+    },
+    {
+     "t": 3706.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6913
+    },
+    {
+     "t": 3767.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 86,
+     "timeRemaining": 6923
+    },
+    {
+     "t": 3828,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6364
+    },
+    {
+     "t": 3888.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6373
+    },
+    {
+     "t": 3949.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6382
+    },
+    {
+     "t": 4009.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6391
+    },
+    {
+     "t": 4070.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6400
+    },
+    {
+     "t": 4131.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6409
+    },
+    {
+     "t": 4192.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6418
+    },
+    {
+     "t": 4253.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 87,
+     "timeRemaining": 6427
+    },
+    {
+     "t": 4313.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5874
+    },
+    {
+     "t": 4375.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5882
+    },
+    {
+     "t": 4436.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5891
+    },
+    {
+     "t": 4497.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5899
+    },
+    {
+     "t": 4558.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5907
+    },
+    {
+     "t": 4618.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5916
+    },
+    {
+     "t": 4679.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5924
+    },
+    {
+     "t": 4740.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 88,
+     "timeRemaining": 5932
+    },
+    {
+     "t": 4801.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5384
+    },
+    {
+     "t": 4862.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5392
+    },
+    {
+     "t": 4923,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5399
+    },
+    {
+     "t": 4984,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5407
+    },
+    {
+     "t": 5045,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5414
+    },
+    {
+     "t": 5105.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5422
+    },
+    {
+     "t": 5166.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5429
+    },
+    {
+     "t": 5227.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 89,
+     "timeRemaining": 5437
+    },
+    {
+     "t": 5288.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4894
+    },
+    {
+     "t": 5349.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4901
+    },
+    {
+     "t": 5409.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4908
+    },
+    {
+     "t": 5470.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4915
+    },
+    {
+     "t": 5531.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4921
+    },
+    {
+     "t": 5592.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4928
+    },
+    {
+     "t": 5652.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4935
+    },
+    {
+     "t": 5713.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 90,
+     "timeRemaining": 4942
+    },
+    {
+     "t": 5774.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4405
+    },
+    {
+     "t": 5834.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4411
+    },
+    {
+     "t": 5895.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4417
+    },
+    {
+     "t": 5956.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4423
+    },
+    {
+     "t": 6016.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4429
+    },
+    {
+     "t": 6077.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4435
+    },
+    {
+     "t": 6137.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4441
+    },
+    {
+     "t": 6198.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4447
+    },
+    {
+     "t": 6258.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 91,
+     "timeRemaining": 4453
+    },
+    {
+     "t": 6319.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 92,
+     "timeRemaining": 3920
+    },
+    {
+     "t": 6380.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 92,
+     "timeRemaining": 3925
+    },
+    {
+     "t": 6440.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 92,
+     "timeRemaining": 3931
+    },
+    {
+     "t": 6501.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 92,
+     "timeRemaining": 3936
+    },
+    {
+     "t": 6562.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 92,
+     "timeRemaining": 3941
+    },
+    {
+     "t": 6622.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 92,
+     "timeRemaining": 3946
+    },
+    {
+     "t": 6683.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 92,
+     "timeRemaining": 3952
+    },
+    {
+     "t": 6744,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3425
+    },
+    {
+     "t": 6804.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3430
+    },
+    {
+     "t": 6865,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3434
+    },
+    {
+     "t": 6925.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3439
+    },
+    {
+     "t": 6986.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3443
+    },
+    {
+     "t": 7046.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3448
+    },
+    {
+     "t": 7107.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3453
+    },
+    {
+     "t": 7168.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 93,
+     "timeRemaining": 3457
+    },
+    {
+     "t": 7229,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2936
+    },
+    {
+     "t": 7289.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2939
+    },
+    {
+     "t": 7350.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2943
+    },
+    {
+     "t": 7411.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2947
+    },
+    {
+     "t": 7471.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2951
+    },
+    {
+     "t": 7532.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2955
+    },
+    {
+     "t": 7593.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2959
+    },
+    {
+     "t": 7653.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 94,
+     "timeRemaining": 2963
+    },
+    {
+     "t": 7714.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2446
+    },
+    {
+     "t": 7775.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2449
+    },
+    {
+     "t": 7835.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2452
+    },
+    {
+     "t": 7896.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2456
+    },
+    {
+     "t": 7957.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2459
+    },
+    {
+     "t": 8017.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2462
+    },
+    {
+     "t": 8078.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2465
+    },
+    {
+     "t": 8138.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2468
+    },
+    {
+     "t": 8199.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 95,
+     "timeRemaining": 2472
+    },
+    {
+     "t": 8260.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1959
+    },
+    {
+     "t": 8320.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1962
+    },
+    {
+     "t": 8381.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1964
+    },
+    {
+     "t": 8441.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1967
+    },
+    {
+     "t": 8502.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1969
+    },
+    {
+     "t": 8563.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1972
+    },
+    {
+     "t": 8623.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1974
+    },
+    {
+     "t": 8684.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 96,
+     "timeRemaining": 1977
+    },
+    {
+     "t": 8745.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1469
+    },
+    {
+     "t": 8805.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1471
+    },
+    {
+     "t": 8866.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1473
+    },
+    {
+     "t": 8926.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1475
+    },
+    {
+     "t": 8987.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1477
+    },
+    {
+     "t": 9048.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1479
+    },
+    {
+     "t": 9109.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1481
+    },
+    {
+     "t": 9169.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 97,
+     "timeRemaining": 1482
+    },
+    {
+     "t": 9230.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 98,
+     "timeRemaining": 979
+    },
+    {
+     "t": 9291,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 98,
+     "timeRemaining": 981
+    },
+    {
+     "t": 9351.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 98,
+     "timeRemaining": 982
+    },
+    {
+     "t": 9412.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 98,
+     "timeRemaining": 983
+    },
+    {
+     "t": 9472.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 98,
+     "timeRemaining": 984
+    },
+    {
+     "t": 9533.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 98,
+     "timeRemaining": 986
+    },
+    {
+     "t": 9594,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 98,
+     "timeRemaining": 987
+    },
+    {
+     "t": 9654.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 489
+    },
+    {
+     "t": 9715.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 490
+    },
+    {
+     "t": 9775.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 490
+    },
+    {
+     "t": 9836.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 491
+    },
+    {
+     "t": 9897.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 492
+    },
+    {
+     "t": 9957.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 492
+    },
+    {
+     "t": 10018.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 493
+    },
+    {
+     "t": 10079.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_12h45m.gcode",
+     "progress": 99,
+     "timeRemaining": 493
+    }
+   ],
+   "shown": [
+    10304,
+    10243,
+    10183,
+    10122,
+    10062,
+    10001,
+    9941,
+    9796,
+    9735,
+    9674,
+    9613,
+    9553,
+    9492,
+    9431,
+    9371,
+    9306,
+    9246,
+    9185,
+    9123,
+    9063,
+    9002,
+    8942,
+    8881,
+    8815,
+    8754,
+    8694,
+    8633,
+    8572,
+    8511,
+    8449,
+    8388,
+    8325,
+    8264,
+    8203,
+    8143,
+    8081,
+    8020,
+    7960,
+    7899,
+    7835,
+    7775,
+    7714,
+    7653,
+    7593,
+    7532,
+    7471,
+    7411,
+    7344,
+    7283,
+    7223,
+    7162,
+    7101,
+    7040,
+    6979,
+    6918,
+    6854,
+    6792,
+    6732,
+    6671,
+    6610,
+    6549,
+    6489,
+    6428,
+    6364,
+    6304,
+    6243,
+    6182,
+    6121,
+    6061,
+    6000,
+    5939,
+    5874,
+    5812,
+    5751,
+    5691,
+    5630,
+    5569,
+    5508,
+    5447,
+    5384,
+    5323,
+    5263,
+    5202,
+    5141,
+    5080,
+    5019,
+    4958,
+    4894,
+    4833,
+    4773,
+    4712,
+    4651,
+    4590,
+    4530,
+    4469,
+    4405,
+    4345,
+    4284,
+    4223,
+    4163,
+    4102,
+    4042,
+    3981,
+    3921,
+    3920,
+    3859,
+    3799,
+    3738,
+    3677,
+    3617,
+    3556,
+    3425,
+    3365,
+    3304,
+    3243,
+    3183,
+    3123,
+    3062,
+    3001,
+    2936,
+    2875,
+    2815,
+    2754,
+    2693,
+    2632,
+    2572,
+    2511,
+    2446,
+    2386,
+    2325,
+    2264,
+    2204,
+    2143,
+    2083,
+    2022,
+    1961,
+    1959,
+    1899,
+    1838,
+    1777,
+    1717,
+    1656,
+    1595,
+    1535,
+    1469,
+    1409,
+    1348,
+    1287,
+    1227,
+    1166,
+    1105,
+    1045,
+    979,
+    919,
+    858,
+    797,
+    737,
+    676,
+    616,
+    489,
+    428,
+    368,
+    307,
+    247,
+    186,
+    125,
+    64
+   ]
+  },
+  {
+   "name": "Full Scale Master Sword_PLA_2h43m.gcode on U1 .77, Dec 13 2026",
+   "endsAt": 950.7,
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 90,
+     "timeRemaining": 1059
+    },
+    {
+     "t": 60.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 91,
+     "timeRemaining": 949
+    },
+    {
+     "t": 121,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 91,
+     "timeRemaining": 955
+    },
+    {
+     "t": 181.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 92,
+     "timeRemaining": 845
+    },
+    {
+     "t": 242.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 92,
+     "timeRemaining": 850
+    },
+    {
+     "t": 302.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 93,
+     "timeRemaining": 740
+    },
+    {
+     "t": 363.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 94,
+     "timeRemaining": 632
+    },
+    {
+     "t": 424,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 94,
+     "timeRemaining": 635
+    },
+    {
+     "t": 485,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 95,
+     "timeRemaining": 527
+    },
+    {
+     "t": 545.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 96,
+     "timeRemaining": 420
+    },
+    {
+     "t": 606.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 96,
+     "timeRemaining": 422
+    },
+    {
+     "t": 667.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 97,
+     "timeRemaining": 315
+    },
+    {
+     "t": 728,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 97,
+     "timeRemaining": 317
+    },
+    {
+     "t": 788.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 98,
+     "timeRemaining": 211
+    },
+    {
+     "t": 849.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 99,
+     "timeRemaining": 105
+    },
+    {
+     "t": 909.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_2h43m.gcode",
+     "progress": 99,
+     "timeRemaining": 105
+    }
+   ],
+   "shown": [
+    1059,
+    949,
+    889,
+    845,
+    784,
+    740,
+    632,
+    571,
+    527,
+    420,
+    359,
+    315,
+    254,
+    211,
+    105,
+    45
+   ]
+  },
+  {
+   "name": "Full Scale Master Sword_PLA_1h38m.gcode on U1 .77, Dec 13 2026",
+   "endsAt": 6417.7,
+   "polls": [
+    {
+     "t": 0,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 0,
+     "timeRemaining": 5903
+    },
+    {
+     "t": 62,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 0,
+     "timeRemaining": 5903
+    },
+    {
+     "t": 122.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 0,
+     "timeRemaining": 5903
+    },
+    {
+     "t": 183.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 0,
+     "timeRemaining": 5903
+    },
+    {
+     "t": 244.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 0,
+     "timeRemaining": 5903
+    },
+    {
+     "t": 305.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 0,
+     "timeRemaining": 5903
+    },
+    {
+     "t": 366.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 1,
+     "timeRemaining": 5844
+    },
+    {
+     "t": 427.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 2,
+     "timeRemaining": 5785
+    },
+    {
+     "t": 488.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 3,
+     "timeRemaining": 5726
+    },
+    {
+     "t": 549.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 4,
+     "timeRemaining": 5667
+    },
+    {
+     "t": 609.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 5,
+     "timeRemaining": 5608
+    },
+    {
+     "t": 670.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 7,
+     "timeRemaining": 5738
+    },
+    {
+     "t": 730.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 8,
+     "timeRemaining": 5756
+    },
+    {
+     "t": 791.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 9,
+     "timeRemaining": 5755
+    },
+    {
+     "t": 852.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 10,
+     "timeRemaining": 5743
+    },
+    {
+     "t": 912.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 11,
+     "timeRemaining": 5722
+    },
+    {
+     "t": 973.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 12,
+     "timeRemaining": 5694
+    },
+    {
+     "t": 1033.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 13,
+     "timeRemaining": 5661
+    },
+    {
+     "t": 1094.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 14,
+     "timeRemaining": 5623
+    },
+    {
+     "t": 1155.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 15,
+     "timeRemaining": 5583
+    },
+    {
+     "t": 1215.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 16,
+     "timeRemaining": 5539
+    },
+    {
+     "t": 1276.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 17,
+     "timeRemaining": 5494
+    },
+    {
+     "t": 1337.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 18,
+     "timeRemaining": 5446
+    },
+    {
+     "t": 1398.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 19,
+     "timeRemaining": 5398
+    },
+    {
+     "t": 1459.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 20,
+     "timeRemaining": 5347
+    },
+    {
+     "t": 1520.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 21,
+     "timeRemaining": 5295
+    },
+    {
+     "t": 1581.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 22,
+     "timeRemaining": 5243
+    },
+    {
+     "t": 1641.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 23,
+     "timeRemaining": 5189
+    },
+    {
+     "t": 1703.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 24,
+     "timeRemaining": 5137
+    },
+    {
+     "t": 1764.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 25,
+     "timeRemaining": 5082
+    },
+    {
+     "t": 1824.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 26,
+     "timeRemaining": 4993
+    },
+    {
+     "t": 1885.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 27,
+     "timeRemaining": 4908
+    },
+    {
+     "t": 1946.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 28,
+     "timeRemaining": 4824
+    },
+    {
+     "t": 2007,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 29,
+     "timeRemaining": 4741
+    },
+    {
+     "t": 2067.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 30,
+     "timeRemaining": 4660
+    },
+    {
+     "t": 2128.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 31,
+     "timeRemaining": 4581
+    },
+    {
+     "t": 2189,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 32,
+     "timeRemaining": 4502
+    },
+    {
+     "t": 2249.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 32,
+     "timeRemaining": 4631
+    },
+    {
+     "t": 2310.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 33,
+     "timeRemaining": 4547
+    },
+    {
+     "t": 2371.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 34,
+     "timeRemaining": 4466
+    },
+    {
+     "t": 2431.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 35,
+     "timeRemaining": 4385
+    },
+    {
+     "t": 2492.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 36,
+     "timeRemaining": 4306
+    },
+    {
+     "t": 2553.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 37,
+     "timeRemaining": 4228
+    },
+    {
+     "t": 2614.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 38,
+     "timeRemaining": 4151
+    },
+    {
+     "t": 2676.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 39,
+     "timeRemaining": 4076
+    },
+    {
+     "t": 2737,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 40,
+     "timeRemaining": 4000
+    },
+    {
+     "t": 2797.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 41,
+     "timeRemaining": 3925
+    },
+    {
+     "t": 2858.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 42,
+     "timeRemaining": 3850
+    },
+    {
+     "t": 2919.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 43,
+     "timeRemaining": 3776
+    },
+    {
+     "t": 2980.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 44,
+     "timeRemaining": 3703
+    },
+    {
+     "t": 3041.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 45,
+     "timeRemaining": 3631
+    },
+    {
+     "t": 3101.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 46,
+     "timeRemaining": 3559
+    },
+    {
+     "t": 3162.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 47,
+     "timeRemaining": 3487
+    },
+    {
+     "t": 3223.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 48,
+     "timeRemaining": 3416
+    },
+    {
+     "t": 3284.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 49,
+     "timeRemaining": 3345
+    },
+    {
+     "t": 3345.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 50,
+     "timeRemaining": 3275
+    },
+    {
+     "t": 3406.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 51,
+     "timeRemaining": 3205
+    },
+    {
+     "t": 3467,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 52,
+     "timeRemaining": 3135
+    },
+    {
+     "t": 3527.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 53,
+     "timeRemaining": 3066
+    },
+    {
+     "t": 3588.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 54,
+     "timeRemaining": 2997
+    },
+    {
+     "t": 3649.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 55,
+     "timeRemaining": 2928
+    },
+    {
+     "t": 3710.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 56,
+     "timeRemaining": 2860
+    },
+    {
+     "t": 3771,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 57,
+     "timeRemaining": 2792
+    },
+    {
+     "t": 3831.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 58,
+     "timeRemaining": 2724
+    },
+    {
+     "t": 3892.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 59,
+     "timeRemaining": 2656
+    },
+    {
+     "t": 3953.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 59,
+     "timeRemaining": 2698
+    },
+    {
+     "t": 4014.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 60,
+     "timeRemaining": 2629
+    },
+    {
+     "t": 4074.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 61,
+     "timeRemaining": 2560
+    },
+    {
+     "t": 4135.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 62,
+     "timeRemaining": 2491
+    },
+    {
+     "t": 4196.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 63,
+     "timeRemaining": 2423
+    },
+    {
+     "t": 4256.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 64,
+     "timeRemaining": 2355
+    },
+    {
+     "t": 4317.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 65,
+     "timeRemaining": 2287
+    },
+    {
+     "t": 4377.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 66,
+     "timeRemaining": 2219
+    },
+    {
+     "t": 4438.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 67,
+     "timeRemaining": 2151
+    },
+    {
+     "t": 4498.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 68,
+     "timeRemaining": 2084
+    },
+    {
+     "t": 4559.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 69,
+     "timeRemaining": 2017
+    },
+    {
+     "t": 4620.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 70,
+     "timeRemaining": 1950
+    },
+    {
+     "t": 4680.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 71,
+     "timeRemaining": 1883
+    },
+    {
+     "t": 4741.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 72,
+     "timeRemaining": 1816
+    },
+    {
+     "t": 4801.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 73,
+     "timeRemaining": 1750
+    },
+    {
+     "t": 4862.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 74,
+     "timeRemaining": 1684
+    },
+    {
+     "t": 4923.3,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 75,
+     "timeRemaining": 1618
+    },
+    {
+     "t": 4983.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 76,
+     "timeRemaining": 1552
+    },
+    {
+     "t": 5044.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 76,
+     "timeRemaining": 1571
+    },
+    {
+     "t": 5105,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 77,
+     "timeRemaining": 1504
+    },
+    {
+     "t": 5165.5,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 78,
+     "timeRemaining": 1437
+    },
+    {
+     "t": 5226.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 80,
+     "timeRemaining": 1289
+    },
+    {
+     "t": 5286.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 81,
+     "timeRemaining": 1224
+    },
+    {
+     "t": 5347,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 82,
+     "timeRemaining": 1158
+    },
+    {
+     "t": 5407.8,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 83,
+     "timeRemaining": 1093
+    },
+    {
+     "t": 5468.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 84,
+     "timeRemaining": 1028
+    },
+    {
+     "t": 5529.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 85,
+     "timeRemaining": 963
+    },
+    {
+     "t": 5590.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 86,
+     "timeRemaining": 899
+    },
+    {
+     "t": 5650.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 87,
+     "timeRemaining": 834
+    },
+    {
+     "t": 5711.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 88,
+     "timeRemaining": 769
+    },
+    {
+     "t": 5772.4,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 89,
+     "timeRemaining": 705
+    },
+    {
+     "t": 5833.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 90,
+     "timeRemaining": 640
+    },
+    {
+     "t": 5893.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 91,
+     "timeRemaining": 576
+    },
+    {
+     "t": 5954.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 92,
+     "timeRemaining": 512
+    },
+    {
+     "t": 6015,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 93,
+     "timeRemaining": 447
+    },
+    {
+     "t": 6075.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 94,
+     "timeRemaining": 383
+    },
+    {
+     "t": 6136.2,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 95,
+     "timeRemaining": 319
+    },
+    {
+     "t": 6196.9,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 96,
+     "timeRemaining": 255
+    },
+    {
+     "t": 6257.6,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 97,
+     "timeRemaining": 191
+    },
+    {
+     "t": 6318.1,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 98,
+     "timeRemaining": 128
+    },
+    {
+     "t": 6378.7,
+     "state": "printing",
+     "progressSource": "m73",
+     "filename": "Full Scale Master Sword_PLA_1h38m.gcode",
+     "progress": 99,
+     "timeRemaining": 64
+    }
+   ],
+   "shown": [
+    5903,
+    5841,
+    5780,
+    5719,
+    5658,
+    5598,
+    5844,
+    5785,
+    5726,
+    5667,
+    5608,
+    5738,
+    5756,
+    5755,
+    5743,
+    5722,
+    5694,
+    5661,
+    5623,
+    5583,
+    5539,
+    5494,
+    5446,
+    5398,
+    5347,
+    5295,
+    5243,
+    5189,
+    5137,
+    5082,
+    4993,
+    4908,
+    4824,
+    4741,
+    4660,
+    4581,
+    4502,
+    4442,
+    4547,
+    4466,
+    4385,
+    4306,
+    4228,
+    4151,
+    4076,
+    4000,
+    3925,
+    3850,
+    3776,
+    3703,
+    3631,
+    3559,
+    3487,
+    3416,
+    3345,
+    3275,
+    3205,
+    3135,
+    3066,
+    2997,
+    2928,
+    2860,
+    2792,
+    2724,
+    2656,
+    2596,
+    2629,
+    2560,
+    2491,
+    2423,
+    2355,
+    2287,
+    2219,
+    2151,
+    2084,
+    2017,
+    1950,
+    1883,
+    1816,
+    1750,
+    1684,
+    1618,
+    1552,
+    1491,
+    1504,
+    1437,
+    1289,
+    1224,
+    1158,
+    1093,
+    1028,
+    963,
+    899,
+    834,
+    769,
+    705,
+    640,
+    576,
+    512,
+    447,
+    383,
+    319,
+    255,
+    191,
+    128,
+    64
+   ]
+  }
+ ]
+}

@@ -12817,7 +12817,8 @@ public actor KhaytEngine {
         /// firmware.
         public let progressSource: String?
         public let filename: String
-        public let timeRemaining: Double?
+        /// `var` so the Mac can count it down between whole-percent steps (`TimeLeftAnchor`).
+        public var timeRemaining: Double?
         public let tempNozzle: Double?
         public let tempBed: Double?
         public let type: String
