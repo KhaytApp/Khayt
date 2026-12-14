@@ -217,20 +217,139 @@
         <span class="jp-cn-acts"><button type="button" class="btn ghost small" data-jp="cn-print" data-note="${String(n.id)}">${t('jp.cn_print_again')}</button>
         <button type="button" class="btn ghost small" data-jp="cn-send" data-note="${String(n.id)}">${t('jp.cn_send')}</button></span></div>`;
     })}</div>`;
-    return html`${[mismatch, bnplHeld, pav, row(t('jp.price'), money(o, +o.price || 0)),
-      row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted'),
+    // THE MONEY BLOCK (C1, Figma 294:151, at the C2 type scale): what is owed is the headline, beside
+    // the button that changes it; a bar says how far along the money is; the rows say where the
+    // figures come from. Display only: every figure is a lib/ rule's (order-money, order-payment,
+    // receivables), as before.
+    const b = moneyFigures(o, steps);
+    const hero = html`<div class="jp-money-hero">
+        <div class="jp-money-figure${b.late ? ' is-late' : ''}${b.state === 'settled' ? ' is-settled' : ''}">
+          <span class="jp-money-label">${b.label}</span>
+          <span class="jp-money-amount">${money(o, b.headline)}</span>
+          ${b.late ? html`<span class="jp-money-late">${b.late}</span>` : ''}
+        </div>
+        ${b.state === 'owed' && mayEditInvoicing() ? html`<div class="jp-money-acts">
+          ${b.late && typeof global.sendPaymentReminder === 'function' ? html`<button type="button" class="btn" data-jp="money-remind">${t('dash.reminder_send')}</button>` : ''}
+          <button type="button" class="btn primary" data-jp="money-pay">${t('jp.step.record_payment')}</button></div>` : ''}
+      </div>`;
+    const bar = b.bar ? html`<div class="jp-money-bar${b.late ? ' is-late' : ''}" role="presentation">
+        ${b.bar.map((s) => html`<span class="jp-money-seg is-${s.kind}" style="inline-size:${s.pct.toFixed(2)}%"></span>`)}</div>` : '';
+    const caption = b.caption ? html`<p class="jp-money-caption">${b.caption}</p>` : '';
+    // On a quote the headline IS the total (Figma D), so its rows are only the split.
+    const taxRows = b.tax ? [quote ? '' : row(t('jp.total_incl', { tax: b.tax.name }), money(o, b.total)),
+      row(t('jp.before_tax', { tax: b.tax.name }), money(o, b.tax.net)),
+      ...b.tax.lines.map((l) => row(`${l.label} ${l.percent}%`, money(o, l.amount)))]
+      : [quote ? '' : row(t('common.total'), money(o, b.total))];
+    const rows = [...taxRows,
+      b.credited > 0 ? row(t('doc.credit_notes'), '− ' + money(o, b.credited)) : '',
+      quote ? '' : row(t('jp.paid'), money(o, paid)),
       carryRow,
-      row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : '')),
-      owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : '',
+      owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
+    return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
+      mismatch, bnplHeld, pav,
+      html`<div class="jp-money-rows">${rows}</div>`,
+      cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
       // figures (lib/portal-refresh.js republishFailed). Publishing again from the portal sheet clears it.
       o.portalRepublishGaveUp === true ? html`<p class="jp-note jp-pav-excess">${t('jp.portal_not_updated')}</p>` : '',
-      row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted'),
+      // The shop's own numbers, not the customer's: muted, under a rule.
+      html`<div class="jp-money-rows is-shop">${[row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted'),
       // A product's labour and packaging, charged once at the order level.
       once > 0 ? row(t('jp.labour_once'), money(o, once / fx), 'is-muted') : '',
-      row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted'),
-      cnRows]}`;
+      row(t('jp.margin'), margin === null ? t('jp.margin_typed') : `${margin} %`, 'is-muted')]}</div>`]}`;
+  }
+
+  /** "{n} days late", with the language's own plural form when it has one (Arabic: one, two, few). */
+  function daysLate(n) {
+    let form = 'other';
+    try { form = new Intl.PluralRules(localeTag()).select(n); } catch (_) { /* other */ }
+    const key = form === 'other' ? 'jp.days_late' : 'jp.days_late_' + form;
+    const s = t(key, { n });
+    return s === key ? t('jp.days_late', { n }) : s;
+  }
+
+  /**
+   * The money block's figures, from the rules that already own them:
+   * - total: lib/order-money.js orderGrossRaw (what the customer is billed, tax on top included),
+   *   split by lib/tax.js computeTax under the job's issued tax (or the shop's);
+   * - credited: orderCreditedRaw; owed: the next-step rule's figure (`steps.owed`), as before;
+   * - late: lib/receivables.js pastPaymentDate, the one definition of past payment date, with the
+   *   day it fell due and how long ago from `aged` (its oldest row for this job);
+   * - above the bill: lib/order-payment.js overpaidIn.
+   * `state` is 'quote', 'owed', 'settled' (paid, nothing owed) or 'closed' (voided, credited in full,
+   * or nothing billed), which decides the label and whether a bar is drawn.
+   */
+  function moneyFigures(o, steps) {
+    const M = global.KhaytOrderMoney;
+    const T = global.KhaytTax;
+    const OP = global.KhaytOrderPayment;
+    const R = global.KhaytReceivables;
+    const book = global.printLog || [];
+    const ctx = { settings: global.settings, clients: global.clients, orders: book };
+    const price = +o.price || 0;
+    const total = M && M.orderGrossRaw ? M.orderGrossRaw(o, ctx) : price;
+    const credited = M && M.orderCreditedRaw ? M.orderCreditedRaw(o) : 0;
+    const paid = +o.paidAmount || 0;
+    const owed = Math.max(0, +steps.owed || 0);
+    const above = OP && OP.overpaidIn ? OP.overpaidIn(o) : 0;
+    const profile = T && T.profileForOrder ? T.profileForOrder(o, global.settings) : null;
+    const split = profile && (profile.rates || []).length && T.computeTax ? T.computeTax(price, profile) : null;
+    // The default name is translated, as the VAT summary does (vatr.tax_default); a name the shop
+    // typed itself is shown as typed.
+    const named = (s) => (s === 'VAT' ? t('vatr.tax_default') : s);
+    const tax = split && split.taxTotal > 0 && split.taxes.length
+      ? { name: named(split.taxes.length === 1 ? split.taxes[0].label : (profile.name || split.taxes[0].label)), net: split.subtotal,
+          lines: split.taxes.map((l) => Object.assign({}, l, { label: named(l.label) })) }
+      : null;
+
+    let state = 'closed';
+    if (steps.stage === 'quote') state = 'quote';
+    else if (o.voidedAt || o.creditedAt || o.status === 'cancelled') state = 'closed';
+    else if (owed > 0.005) state = 'owed';
+    else if (paid > 0 || (total > 0 && credited < total)) state = 'settled';
+
+    let late = '';
+    if (state === 'owed' && R && R.pastPaymentDate) {
+      const client = o.clientId && Array.isArray(global.clients) ? global.clients.find((c) => c && c.id === o.clientId) : null;
+      const now = new Date();
+      const ownOwed = M && M.orderOwedRaw ? M.orderOwedRaw(o, ctx) : owed;
+      if (R.pastPaymentDate(o, ownOwed, client, now, ctx)) {
+        const rowsOf = R.aged ? R.aged([o], { settings: global.settings, clients: global.clients, now }).rows.filter((r) => r.overdue) : [];
+        const oldest = rowsOf.sort((a, b2) => b2.days - a.days)[0];
+        late = oldest ? `${t('jp.due_on', { date: day(oldest.due) })} · ${daysLate(oldest.days)}` : ' ';
+      }
+    }
+
+    const label = { quote: t('jp.quote_total'), owed: t('pay.outstanding'), settled: t('pay.paid_in_full'), closed: t('common.total') }[state];
+    const headline = state === 'owed' ? owed : total;
+
+    // The bar: paid (green, amber when late), credited (grey), the rest empty; money above the bill runs
+    // past the end in red. Drawn for a job that bills something and is not a quote or closed.
+    let bar = null;
+    if ((state === 'owed' || state === 'settled') && total > 0) {
+      // The bill is the bar; money above it (recorded as overpaid) runs past it.
+      const whole = total + Math.max(0, above);
+      const pct = (v) => Math.max(0, Math.min(100, (v / whole) * 100));
+      const paidIn = state === 'settled' ? Math.max(0, total - credited) : Math.min(paid, total - credited);
+      bar = [{ kind: 'paid', pct: pct(paidIn) }];
+      if (credited > 0) bar.push({ kind: 'credited', pct: pct(credited) });
+      if (above > 0) bar.push({ kind: 'above', pct: pct(above) });
+      bar = bar.filter((s) => s.pct > 0);
+      if (!bar.length) bar = [{ kind: 'paid', pct: 0 }];
+    }
+
+    let caption = '';
+    if (state === 'owed') {
+      caption = t('jp.paid_of', { paid: money(o, paid), total: money(o, total) });
+      if (credited > 0) caption += ' · ' + t('jp.credited_tail', { amount: money(o, credited) });
+    } else if (state === 'settled') {
+      if (above > 0) caption = t('jp.paid_above', { paid: money(o, paid), amount: money(o, above) });
+      else if (o.paidAt) caption = t('jp.last_payment', { date: day(o.paidAt) });
+      if (credited > 0) caption = [caption, t('jp.credited_tail', { amount: money(o, credited) })].filter(Boolean).join(' · ');
+    }
+
+    return { state, label, headline, total, credited, late: late.trim(), bar, caption, tax };
   }
 
   const PR = () => global.KhaytPaymentReminder;
@@ -639,6 +758,8 @@
     if (b.dataset.jp === 'edit') { openJobSheet(openId); return; }
     if (b.dataset.jp === 'ms-refresh') { refreshMilestones(); return; }
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
+    if (b.dataset.jp === 'money-pay') { if (mayEditInvoicing()) openPaymentModal(openId); return; }
+    if (b.dataset.jp === 'money-remind') { if (mayEditInvoicing() && typeof global.sendPaymentReminder === 'function') global.sendPaymentReminder(openId); return; }
     if (b.dataset.jp === 'pav-refund') { openRefundAfterVoid(openId); return; }
     // The question after a price cut on another device (#120): Refund opens the refund sheet with its
     // amount, and a recorded refund answers it; Keep answers it with nothing else changed.
