@@ -39,12 +39,42 @@ function orderNetRevenue(o) {
   return KhaytTax.computeTax(gross, profile).subtotal;
 }
 
+/**
+ * The jobs Today counts, by the same rule (lib/receivables.js aged; a plan's instalments are one job):
+ * `past_payment` is the rows past their payment date (Chase {n}), `owes` every row with money still
+ * owed, unpaid or part paid (Who owes me, and the owed total). Null for any other filter.
+ */
+function agedFilterIds(pay) {
+  if (pay !== 'past_payment' && pay !== 'owes') return null;
+  const R = globalThis.KhaytReceivables;
+  if (!R || typeof R.aged !== 'function') return new Set();
+  const { rows } = R.aged(printLog, {
+    settings, clients, orders: printLog, now: new Date(),
+    currencies: (typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.CURRENCIES) || undefined,
+    language: (typeof i18n !== 'undefined' && i18n.current) || 'en',
+  });
+  const keep = pay === 'past_payment' ? (r) => r.overdue : (r) => r.owed > 0;
+  return new Set(rows.filter(keep).map((r) => r.id));
+}
+
+/** Open the jobs list on one payment filter alone (Today's Chase and Who owes me). */
+function showJobsByPayment(pay) {
+  clearLogFilters();
+  logPayFilter = pay;
+  const pf = $('#logPayFilter'); if (pf) pf.value = pay;
+  if (typeof switchTab === 'function') switchTab('logs-tab');
+  renderLogs();
+}
+
 function getFilteredLogs() {
+  const owing = agedFilterIds(logPayFilter);
   const filtered = printLog.filter(log => {
-    if (!showArchivedOrders && log.archived) return false;
+    // Owed money counts an archived job that still owes, as Today does: the list and the count agree.
+    if (!showArchivedOrders && log.archived && !owing) return false;
     if (logStatusFilter && log.status !== logStatusFilter) return false;
+    if (owing) { if (!owing.has(log.id)) return false; }
     // "Paid after void": money in after a void, not yet refunded (lib/order-payment.js owedBackOf).
-    if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog, { settings, clients }) > 0)) return false; }
+    else if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog, { settings, clients }) > 0)) return false; }
     else if (logPayFilter && payStatus(log) !== logPayFilter) return false;
     if (!inRange(log.date, logRangeFilter, 'log')) return false;
     if (logTagFilter && !(log.tags || []).includes(logTagFilter)) return false;

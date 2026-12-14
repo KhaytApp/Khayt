@@ -2546,6 +2546,8 @@
   "jp.pav_new_invoice": "فاتورة جديدة",
   "jp.owed_back": "رصيد العميل",
   "log.paid_after_void": "مدفوع بعد الإلغاء",
+  "log.owes": "عليه مبلغ مستحق",
+  "log.past_payment_date": "تجاوزت تاريخ الاستحقاق",
   "an.owed_back": "رصيد العميل (مدفوع بعد الإلغاء)",
   "pav.refund_title": "تسجيل استرداد قمت به",
   "pav.refund_save": "تسجيل الاسترداد",
