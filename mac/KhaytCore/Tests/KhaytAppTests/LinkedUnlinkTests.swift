@@ -12,15 +12,17 @@ import KhaytCore
 extension LibraryEditPerfTests {
 
     /// A small book linking every folder in `linked`, with `rows` as its
-    /// models and `library` laid into `settings.printLibrary`.
-    static func withLinkedBook(_ linked: [URL], rows: [JSONValue] = [], library: [String: JSONValue] = [:],
+    /// models and `library` laid into `settings.printLibrary`. `others` go
+    /// first in the linked list: another computer's entries.
+    static func withLinkedBook(_ linked: [URL], others: [JSONValue] = [], rows: [JSONValue] = [],
+                               library: [String: JSONValue] = [:],
                                _ body: (Shop, URL) async throws -> Void) async throws {
         var root = PerfBook.synthesize(models: 0)
         root["printFiles"] = .array(rows)
         var settings: [String: JSONValue] = [:]
         if case .object(let s)? = root["settings"] { settings = s }
         var lib = library
-        lib["linked"] = .array(linked.map { .string($0.standardizedFileURL.path) })
+        lib["linked"] = .array(others + linked.map { .string($0.standardizedFileURL.path) })
         settings["printLibrary"] = .object(lib)
         root["settings"] = .object(settings)
         let support = try await PerfBook.install(root)
@@ -121,6 +123,68 @@ extension LibraryEditPerfTests {
         let body = source[start.lowerBound..<end.lowerBound]
         #expect(body.components(separatedBy: "StoreWriter.").count - 1 == 1)
         #expect(!body.contains("writeLinked("))
+    }
+
+    /// The `"key":value` pairs of the linked-list entry holding `needle`, as
+    /// the book on disk spells each one. A set, because the Mac's writer has
+    /// never kept an object's key order — for any object in the book
+    /// (`JSONValue.encode`) — so a pair's bytes are what can be kept.
+    static func rawEntry(_ url: URL, _ needle: String) throws -> Set<String>? {
+        let text = try String(contentsOf: url, encoding: .utf8)
+        guard let at = text.range(of: needle),
+              let open = text[..<at.lowerBound].lastIndex(of: "{"),
+              let close = text[at.upperBound...].firstIndex(of: "}") else { return nil }
+        // A flat entry: no commas inside its values.
+        return Set(text[text.index(after: open)..<close].components(separatedBy: ","))
+    }
+
+    /// Parity item 7: the desktop links folders into the same book. Before,
+    /// the Mac rewrote the list as its own paths, so its next link or unlink
+    /// erased the desktop's entries in a shared book.
+    @Test("a desktop's linked folder, and a shape this Mac does not know, survive a Mac link and unlink as they were")
+    func desktopEntrySurvives() async throws {
+        let drive = Self.tempDrive()
+        defer { try? FileManager.default.removeItem(at: drive.deletingLastPathComponent()) }
+        try LinkedScanTests.model(drive.appending(path: "a.stl"))
+        let desk: JSONValue = .object(["path": .string("C:\\Prints"), "computer": .string("pc-9f8e7d6c5b4a3f2e"),
+                                       "label": .string("Workshop PC")])
+        let unknown: JSONValue = .object(["folder": .string("/x"), "v": .number(9)])
+        try await Self.withLinkedBook([], others: [desk, unknown]) { shop, url in
+            let before = try #require(try Self.rawEntry(url, "pc-9f8e7d6c5b4a3f2e"))
+            #expect(before.count == 3, "\(before)")
+            #expect(shop.linkedFolders.isEmpty, "another computer's folder is not this Mac's")
+
+            await shop.linkFolder(drive)
+            #expect(shop.libraryMoveProblem == nil, "\(shop.libraryMoveProblem ?? "")")
+            let path = drive.standardizedFileURL.path
+            #expect(shop.linkedFolders == [path])
+            guard case .array(let linked)? = try Self.library(url)["linked"] else { Issue.record("no list"); return }
+            #expect(Array(linked.prefix(2)) == [desk, unknown], "kept, in place")
+            #expect(linked.count == 3)
+            if case .object(let mine)? = linked.last {
+                #expect(mine["path"] == .string(path))
+                #expect(mine["computer"] == .string(Shop.linkedComputerId()))
+            } else { Issue.record("the Mac's entry is not an object") }
+            #expect(try Self.rawEntry(url, "pc-9f8e7d6c5b4a3f2e") == before, "every key and value, byte for byte")
+
+            await shop.unlinkFolder(path)
+            #expect(shop.libraryMoveProblem == nil, "\(shop.libraryMoveProblem ?? "")")
+            #expect(shop.linkedFolders.isEmpty)
+            #expect(try Self.library(url)["linked"] == .array([desk, unknown]))
+            #expect(try Self.rawEntry(url, "pc-9f8e7d6c5b4a3f2e") == before, "every key and value, byte for byte")
+        }
+    }
+
+    @Test("this Mac's linking id is its own, kept outside the book")
+    func computerId() throws {
+        let defaults = try #require(UserDefaults(suiteName: "khayt-linked-id-\(UUID().uuidString)"))
+        let id = Shop.linkedComputerId(defaults)
+        #expect(id.hasPrefix("mac-") && id.count == 20, "\(id)")
+        #expect(Shop.linkedComputerId(defaults) == id, "made once")
+        defaults.set("not an id!", forKey: Shop.linkedComputerKey)
+        #expect(Shop.linkedComputerId(defaults) != "not an id!")
+        let source = try LockRound3Tests.source("LinkedFolders.swift")
+        #expect(!source.contains("root[\"linkedComputer"), "the id is never written into the book")
     }
 
     @Test("an unlink does nothing while a scan runs, and its button waits for the scan")

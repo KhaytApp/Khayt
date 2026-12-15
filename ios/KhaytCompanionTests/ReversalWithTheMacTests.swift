@@ -91,7 +91,7 @@ final class ReversalWithTheMacTests: XCTestCase {
 
     func testNothingElseSendsOrPullsWhileTheBookIsHeld() async throws {
         let api = client()
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
         _ = try await api.holdingTheBook { _ in
             let sent = try await api.sendPendingChanges()
             XCTAssertNil(sent, "a background send passes while the book is held")
@@ -110,7 +110,7 @@ final class ReversalWithTheMacTests: XCTestCase {
     /// rather than spinning on the main actor until its wait runs out.
     func testAHoldWaitingIsCancelledNotSpun() async throws {
         let api = client()
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
         ReversalMac.hangPosts = true
         // A background send under way that does not finish.
         let send = Task { @MainActor in try await api.sendPendingChanges() }
@@ -209,7 +209,7 @@ final class ReversalWithTheMacTests: XCTestCase {
         let held = book!
         ReversalMac.failPosts = true
         ReversalMac.onPost = {
-            try? held.update { root in
+            try? held.edit(.test) { root in
                 guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
                 o["notes"] = .string("moved"); rows[0] = .object(o); root["printLog"] = .array(rows)
             }

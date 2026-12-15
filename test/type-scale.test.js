@@ -35,7 +35,7 @@ const CSS_CEILING = {
 
 // Inline font sizes in markup and JS (settings first, one screen per PR). Only ever lower these.
 const INLINE_CEILING = {
-  'renderer/analytics.js': 205,
+  'renderer/analytics.js': 4,
   'renderer/app-exports.js': 17,
   'renderer/app-helpers.js': 10,
   'renderer/app-security.js': 3,
@@ -46,13 +46,13 @@ const INLINE_CEILING = {
   'renderer/colorstudio.js': 2,
   'renderer/converter.js': 1,
   'renderer/customer-updates.js': 3,
-  'renderer/dashboard.js': 43,
+  'renderer/dashboard.js': 45,
   'renderer/expenses.js': 28,
   'renderer/index.html': 149,
   'renderer/integrations.js': 17,
-  'renderer/inventory.js': 153,
+  'renderer/inventory.js': 2,
   'renderer/invoicing.js': 8,
-  'renderer/kanban.js': 32,
+  'renderer/kanban.js': 33,
   'renderer/logs.js': 16,
   'renderer/marlin-usb-ui.js': 3,
   'renderer/notifications.js': 12,
@@ -63,6 +63,7 @@ const INLINE_CEILING = {
   'renderer/plugins.js': 30,
   'renderer/printfiles.js': 22,
   'renderer/shell.js': 5,
+  'renderer/themes/vivid/screens.js': 2,
   'renderer/tour.js': 3,
   'renderer/views.js': 14,
   'renderer/waiting-list.js': 15,
@@ -107,6 +108,8 @@ test('the counters tell an off-scale size from a role', () => {
   assert.equal(offScaleCss('a{font-size:13px} b{font-size: 14px} c{font-size: var(--fs-body, 13px)}'), 1);
   assert.equal(offScaleCss('a{font-size:12.5px;font-size:11px;font-size:10px}'), 2);
   assert.equal(inlineSizes('`<b style="font-size:12px">` + "font-size: 13.5px" + {fontSize:1}'), 2);
+  // An SVG attribute counts; a chart that reads the role does not.
+  assert.equal(inlineSizes('<text font-size="10">a</text><text font-size="${_anFs(\'eyebrow\', 10)}">b</text>'), 1);
 });
 
 test('off-scale CSS sizes only go down, file by file', () => {

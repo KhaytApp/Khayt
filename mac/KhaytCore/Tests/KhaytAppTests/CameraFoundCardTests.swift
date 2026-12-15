@@ -120,7 +120,7 @@ struct CameraFoundCardTests {
     func wiring() throws {
         let card = MenuCoverageTests.source("ShopFloor.swift")
         #expect(card.contains("mac.cam_card_found") && card.contains("mac.cam_card_turn_on"))
-        #expect(card.contains(".font(.caption).foregroundStyle(.secondary)"), "the status line is plain grey")
+        #expect(card.contains(".font(TypeScale.caption()).foregroundStyle(.secondary)"), "the status line is plain grey")
         #expect(card.contains("shop.wantsCameraLook(machine)"))
         let shop = MenuCoverageTests.source("Shop+CameraFound.swift")
         #expect(shop.contains("await saveMachine(taken.input(), id: machine.id, catalogId: nil, opened: opening.input())"),

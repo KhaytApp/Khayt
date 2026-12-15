@@ -38,7 +38,7 @@ struct InvoiceBlock: View {
                 // Not the monospaced font: the system monospaced face has no Arabic, so «فاتورة» and «صدرت»
                 // rendered with their letters standing apart (UI review Dec 13, O5). Digits stay even.
                 Text(headline)
-                    .font(.caption).monospacedDigit()
+                    .font(TypeScale.caption()).monospacedDigit()
                     .foregroundStyle(.secondary)
                 if actions { HStack(spacing: 14) {
                     Button(w.callIt("common.print")) { shop.showInvoice(job.id) }
@@ -48,14 +48,14 @@ struct InvoiceBlock: View {
                     }
                 }
                 .buttonStyle(.link)
-                .font(.callout) }
+                .font(TypeScale.body()) }
                 ForEach(Array(notes.enumerated()), id: \.offset) { i, note in
                     HStack(spacing: 8) {
-                        Text(noteLine(note, number: i + 1)).font(.caption).monospacedDigit()
+                        Text(noteLine(note, number: i + 1)).font(TypeScale.caption()).monospacedDigit()
                         Spacer(minLength: 6)
                         Button(w.callIt("mac.inv_print_again")) { Task { await shop.showCreditNote(job.id, note: note, reprint: true) } }
                             .buttonStyle(.link)
-                            .font(.caption)
+                            .font(TypeScale.caption())
                     }
                 }
                 // On a line of their own, and only for a role that may take an
@@ -73,7 +73,7 @@ struct InvoiceBlock: View {
                         .foregroundStyle(Khayt.late)
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                 }
             }
             .task(id: "\(job.id)|\(notes.count)|\(job.voided)") {

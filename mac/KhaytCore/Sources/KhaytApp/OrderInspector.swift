@@ -114,9 +114,9 @@ struct JobDetail: View {
                         shop.pendingSend = Shop.PendingHold(id: job.id, project: job.project)
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                     if let note = shop.sendNote {
-                        Text(note).font(.caption).foregroundStyle(.secondary)
+                        Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -134,7 +134,7 @@ struct JobDetail: View {
                     shop.pendingOutside = Shop.PendingHold(id: job.id, project: job.project)
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
             }
             // "Keep as proof": the video copied into this job's own files
             // (Mac file page 25, frame 3). Shows nothing for a job with no time-lapse.
@@ -186,7 +186,7 @@ struct JobDetail: View {
                     shop.draftingFor = job
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
             }
             // WhatsApp: the update due at this job's milestone, and the
             // shop's OWN saved messages — no key, no connection, nobody's
@@ -245,7 +245,7 @@ struct JobDetail: View {
                             // a sheet to hand the customer.
                             if !paper.packWithOrder {
                                 Text(shop.words.callIt("pdoc.not_shipped"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                             }
                             Spacer()
                         }
@@ -278,7 +278,7 @@ struct JobDetail: View {
                 }
             }
             .buttonStyle(.link)
-            .font(.callout)
+            .font(TypeScale.body())
             // Taking the job away, at the foot of the panel where a shop
             // looks for it. The job's menu always had these; the panel did
             // not, and "I can't delete" was the result (Nov 8 2026). Same
@@ -297,7 +297,7 @@ struct JobDetail: View {
             // The shown title (never a printer's hash — `JobTitle`), with
             // what the book really holds on hover.
             Text(shop.shownTitle(of: job))
-                .font(.title3.weight(.semibold))
+                .font(TypeScale.title(weight: .semibold))
                 .textSelection(.enabled)
                 .help(job.project)
             HStack(spacing: 6) {
@@ -307,11 +307,11 @@ struct JobDetail: View {
                     Label(shop.words.callIt(s.key), systemImage: s.symbol).labelStyle(.titleAndIcon)
                 }
             }
-            .font(.caption)
+            .font(TypeScale.caption())
             .foregroundStyle(.secondary)
             if !job.client.isEmpty {
                 Label(job.client, systemImage: "person")
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .padding(.top, 2)
             }
             // The next thing done to this job, named — the Job menu's Move
@@ -353,7 +353,7 @@ struct JobDetail: View {
                     LabeledContent(shop.words.callIt("ship.tracking")) {
                         Text(number).textSelection(.enabled).monospacedDigit()
                     }
-                    .font(.callout)
+                    .font(TypeScale.body())
                 }
                 DetailLine(shop.words.callIt("ship.status"), shop.words.callIt("ship.st." + status))
             }
@@ -362,7 +362,7 @@ struct JobDetail: View {
                     shop.pendingShipment = Shop.PendingHold(id: job.id, project: job.project)
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
                 .padding(.top, 2)
             }
         }
@@ -385,7 +385,7 @@ struct JobDetail: View {
             // G 319:243). Cleared by a publish that goes through.
             if shop.portalPageNotUpdated(job.id) {
                 Label(shop.words.callIt("jp.portal_not_updated"), systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout.weight(.semibold))
+                    .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -408,7 +408,7 @@ struct JobDetail: View {
                         "amount": .string(Self.jsNumber(m.amount)), "paid": .string(m.paidIn),
                         "job": .string(m.currency.isEmpty ? "?" : m.currency),
                     ]), systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout.weight(.semibold))
+                    .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
                     if shop.canReverseInvoices {
@@ -429,7 +429,7 @@ struct JobDetail: View {
                         "service": .string(l.service),
                         "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency))),
                     ]), systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout.weight(.semibold))
+                    .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
                     if shop.canReverseInvoices {
@@ -458,19 +458,19 @@ struct JobDetail: View {
                     // the desktop's order (jp.pav_before_line, Dec 4).
                     let lines = owedLines
                     Label(lines[0], systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout.weight(.semibold))
+                        .font(TypeScale.body(weight: .semibold))
                         .foregroundStyle(Khayt.late)
                     ForEach(lines.dropFirst(), id: \.self) { line in
-                        Text(line).font(.callout.weight(.semibold)).foregroundStyle(Khayt.late)
+                        Text(line).font(TypeScale.body(weight: .semibold)).foregroundStyle(Khayt.late)
                     }
                     if job.paidAfterVoid != nil {
                         Text(shop.words.callIt(reversed ? "jp.pav_sub" : "jp.overpaid_sub"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     if job.carryExcess > 0.004 {
                         Text(shop.words.callIt("pav.carry_excess",
                                                ["amount": .string(Money.text(job.carryExcess, job.currency))]))
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     }
                     HStack(spacing: 8) {
                         // Moving or recording money is invoicing's (`permitted(
@@ -510,7 +510,7 @@ struct JobDetail: View {
                         Text(shop.words.callIt("pav.carried_from", [
                             "ref": .string(job.carriedFromJob.map { shop.reference(ofJob: $0) } ?? ""),
                         ]))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         Spacer()
                         Text(Money.text(job.carriedIn, job.currency)).monospacedDigit().foregroundStyle(.secondary)
                         if shop.canReverseInvoices {
@@ -523,7 +523,7 @@ struct JobDetail: View {
                             "amount": .string(Money.text(job.carriedAmount, job.currency)),
                             "counts": .string(Money.text(job.carriedIn, job.currency)),
                         ]))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -541,7 +541,7 @@ struct JobDetail: View {
                         shop.pendingBnpl = Shop.PendingHold(id: job.id, project: job.project)
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                 }
                 // A reminder for money still owed on real work — never a
                 // quote, which is chased by its own follow-up.
@@ -551,7 +551,7 @@ struct JobDetail: View {
                         Task { await shop.sendPaymentReminder(job.id) }
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                 }
             }
             // A portal payment a person has to answer: the same figure the shop
@@ -565,7 +565,7 @@ struct JobDetail: View {
                     Task { await shop.undoPortalDeposit(job.id, key: key) }
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
             }
             // Beside the figures it states. Not behind `canMoveJobs`: showing
             // the document writes nothing, and the sample shop is the one book
@@ -580,7 +580,7 @@ struct JobDetail: View {
             } else {
                 Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
             }
             // Before the work is invoiced: the same paper as a request for
             // payment, which numbers nothing (`showProforma`).
@@ -588,12 +588,12 @@ struct JobDetail: View {
             if !embedded, Shop.offersProforma(job), !shop.professionalOnly("proforma") {
                 Button(shop.words.callIt("ord.gen_proforma")) { shop.showProforma(job.id) }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                 // Part of the price asked for on its own — each prints as a
                 // proforma too. Writes the job, so it needs a book we hold.
                 Button(shop.words.callIt("mac.milestones") + "\u{2026}") { shop.showMilestones(job.id) }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .disabled(!shop.canMoveJobs)
             }
             // The papers that go with the work — what goes in the box, what
@@ -626,9 +626,9 @@ struct JobDetail: View {
                     }
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
                 if let note = shop.quoteLinkNote {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -648,9 +648,9 @@ struct JobDetail: View {
                     }
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
                 if let note = shop.quoteLinkNote {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -676,18 +676,18 @@ struct JobDetail: View {
                             // Already with the customer (partial delivery).
                             if part.delivered {
                                 Image(systemName: "shippingbox.fill")
-                                    .font(.caption).foregroundStyle(Role.ok)
+                                    .font(TypeScale.caption()).foregroundStyle(Role.ok)
                                     .help(shop.words.callIt("ord.partial_delivery"))
                             }
                         }
                         Text(part.colour.isEmpty ? part.material : "\(part.material) · \(part.colour)")
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             .foregroundStyle(.secondary)
                         // Grams this part's print took from other rolls (a
                         // spool switch), each already off that roll.
                         ForEach(Array(part.additionalSpools.enumerated()), id: \.offset) { _, extra in
                             Text(verbatim: "+ \(spoolName(extra.spoolId)) · \(Money.grams(extra.weight)) \(shop.words.callIt("common.grams"))")
-                                .font(.caption2).monospacedDigit()
+                                .font(TypeScale.caption()).monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                         if Shop.offersSpoolSwitch(job), shop.canSwitchSpools {
@@ -695,7 +695,7 @@ struct JobDetail: View {
                                 switching = SpoolSwitchTarget(id: index, part: part, partCount: job.parts.count)
                             }
                             .buttonStyle(.link)
-                            .font(.caption)
+                            .font(TypeScale.caption())
                         }
                     }
                     Spacer(minLength: 8)
@@ -711,7 +711,7 @@ struct JobDetail: View {
                         // Hard-coding the letter was a claim that the symbol is
                         // universal, and the catalogue says otherwise.
                         Text(verbatim: "\(Money.grams(part.printWeight)) \(shop.words.callIt("common.grams"))")
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
@@ -741,12 +741,12 @@ struct JobDetail: View {
                 Text(shop.words.callIt("ord.parts_delivered", [
                     "done": .number(Double(delivered)), "total": .number(Double(job.parts.count)),
                 ]))
-                .font(.callout).foregroundStyle(Role.ok).monospacedDigit()
+                .font(TypeScale.body()).foregroundStyle(Role.ok).monospacedDigit()
             }
             if Shop.offersPartialDelivery(job), shop.canMoveJobs {
                 Button(shop.words.callIt("mac.parts_delivered_btn") + "\u{2026}") { delivering = true }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
             }
         }
     }
@@ -783,17 +783,17 @@ struct ZatcaLine: View {
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
-                .font(.callout)
+                .font(TypeScale.body())
                 // Why it was refused. Without it "rejected" is a dead end.
                 if !state.message.isEmpty, state.status != "accepted" {
-                    Text(state.message).font(.caption).foregroundStyle(.secondary)
+                    Text(state.message).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             if let at = state.at {
                 Text(shop.words.say(Date(timeIntervalSince1970: at / 1000),
                                     Date.FormatStyle(date: .abbreviated, time: .shortened)))
-                    .font(.caption2).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -841,15 +841,15 @@ struct JobMachineLine: View {
         if let printed {
             VStack(alignment: .leading, spacing: 2) {
                 Label(Self.sentence(printed, name: name, words: shop.words), systemImage: "printer")
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .fixedSize(horizontal: false, vertical: true)
                 if let at = Self.date(printed.at) {
                     Text(shop.words.say(at, Date.FormatStyle(date: .abbreviated, time: .shortened)))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if !printed.earlier.isEmpty {
                     Text(Self.earlier(printed.earlier, name: name, words: shop.words))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -977,7 +977,7 @@ struct JobPhotos: View {
                                     }
                                 }
                                 .buttonStyle(.link)
-                                .font(.callout)
+                                .font(TypeScale.body())
                                 .disabled(working != nil)
                             }
                             if shop.canUseAsModelPhoto(job) {
@@ -990,19 +990,19 @@ struct JobPhotos: View {
                                     }
                                 }
                                 .buttonStyle(.link)
-                                .font(.callout)
+                                .font(TypeScale.body())
                                 .disabled(working != nil)
                             }
                             if let result = modelSaid[snap.id], result != .failed {
                                 Text(shop.words.callIt(result == .added ? "mac.model_photo_added" : "mac.model_photo_already"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             if let result = said[snap.id], result != .failed {
                                 Text(shop.words.callIt(result == .added
                                                        ? "mac.product_photo_added"
                                                        : "mac.product_photo_already"))
-                                    .font(.caption)
+                                    .font(TypeScale.caption())
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1031,7 +1031,7 @@ struct AddPrintPhoto: View {
         HStack(spacing: Space.xs) {
             Button(shop.words.callIt("mac.add_print_photo")) { choosing = true }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
                 .disabled(working)
             if working { ProgressView().controlSize(.small) }
         }
@@ -1064,7 +1064,7 @@ private struct InspectorRemovalRow: View {
                 shop.askToDeleteJobs([job.id])
             }
             .buttonStyle(.link)
-            .font(.callout)
+            .font(TypeScale.body())
             .foregroundStyle(Khayt.late)
             .disabled(!shop.mayDeleteJobs)
         case .cancel(let why):
@@ -1076,9 +1076,9 @@ private struct InspectorRemovalRow: View {
                 .disabled(!shop.canMoveJobs)
                 Text(why).foregroundStyle(.secondary)
             }
-            .font(.callout)
+            .font(TypeScale.body())
         case .refused(let why):
-            Text(why).font(.callout).foregroundStyle(.secondary)
+            Text(why).font(TypeScale.body()).foregroundStyle(.secondary)
         case .none:
             EmptyView()
         }

@@ -340,7 +340,7 @@ final class InvoiceReversalTests: XCTestCase {
     func testUndoLeavesARowThatMovedOn() async throws {
         let issued = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "")
         let w = try XCTUnwrap(issued.written)
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
             o["notes"] = .string("from the Mac"); rows[0] = .object(o); root["printLog"] = .array(rows)
         }

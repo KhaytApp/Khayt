@@ -771,7 +771,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderLogs();
         renderKanban();
         renderDashboard();
-        toast('📱 ' + t('ord.status_updated_phone', { id, status: order.status }), 'info', 3000);
+        // `quiet`: a change that is not a move (a phone's Keep as proof adds a file): no status toast.
+        if (!payload.quiet) toast('📱 ' + t('ord.status_updated_phone', { id, status: order.status }), 'info', 3000);
       } else if (idx !== -1) {
         // Every sender of this shape (the portal's quote approval, the carrier
         // webhooks, the storefront) has ALREADY WRITTEN the record to disk.

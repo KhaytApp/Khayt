@@ -2928,7 +2928,7 @@ final class KhaytAPIClient: ObservableObject {
         guard handover.ok, case .object(let shipped)? = handover.order else {
             throw KhaytAPIError.server(L10n.tr("alert.print.not_shippable"))
         }
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(BookEdit(.markShipped, orderId), collection: "printLog", id: orderId) { record in
             record["shippedAt"] = shipped["shippedAt"]
             if let history = shipped["statusHistory"] { record["statusHistory"] = history }
         }
@@ -2997,7 +2997,7 @@ final class KhaytAPIClient: ObservableObject {
             editId: BookWriter.lanId("edit", now: now), priceId: BookWriter.lanId("price", now: now))
         guard edited.ok else { throw BookWriter.JobEditRefused(reason: edited.reason, step: edited.step) }
         guard edited.changed, case .object(let after) = edited.order else { return false }
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(BookEdit(.editJob, orderId), collection: "printLog", id: orderId) { record in
             for (key, value) in after where before[key] != value { record[key] = value }
             for key in before.keys where after[key] == nil { record[key] = nil }
         }
@@ -3159,7 +3159,7 @@ final class KhaytAPIClient: ObservableObject {
         let shipped = try await reader.sharedEngine().shipmentCreate(order: row, carrier: carrier, service: service,
                                                                       trackingNumber: tracking, at: now)
         guard case .object(let after) = shipped else { throw KhaytAPIError.server(L10n.tr("alert.print.not_shippable")) }
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(BookEdit(.ship, orderId), collection: "printLog", id: orderId) { record in
             for (key, value) in after where before[key] != value { record[key] = value }
         }
         await refreshPendingCount()
@@ -3364,7 +3364,7 @@ final class KhaytAPIClient: ObservableObject {
     /// Screenshots only (`-KhaytThisPayment`, the sample shop): the job paid `paid`.
     func debugSetPaid(orderId: String, paid: Double) async throws {
         guard settings.isSampleShop, let book else { return }
-        try book.updateRecord(collection: "printLog", id: orderId) { job in
+        try book.updateRecord(BookEdit(.sampleShop, orderId), collection: "printLog", id: orderId) { job in
             job["paidAmount"] = .number(paid); job["paidGross"] = .bool(true)
             job["paymentMethod"] = .string("cash"); job["paidAt"] = .string("2026-12-01")
             job["paymentStatus"] = .string("partial")
@@ -3375,7 +3375,7 @@ final class KhaytAPIClient: ObservableObject {
     /// `by` above `price`, as after a price cut.
     func debugPayAbovePrice(orderId: String, by: Double, price: Double) async throws {
         guard settings.isSampleShop, let book else { return }
-        try book.updateRecord(collection: "printLog", id: orderId) { job in
+        try book.updateRecord(BookEdit(.sampleShop, orderId), collection: "printLog", id: orderId) { job in
             job["paidAmount"] = .number(price + by); job["paidGross"] = .bool(true)
             job["paymentMethod"] = .string("cash"); job["paidAt"] = .string("2026-12-01")
             job["paymentStatus"] = .string("paid")

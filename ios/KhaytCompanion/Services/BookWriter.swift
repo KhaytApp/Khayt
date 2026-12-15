@@ -119,7 +119,7 @@ struct BookWriter {
             // no stamp: a stamp would outrank a real edit made on the Mac.
             guard next != store else { return move.notices ?? [] }
             do {
-                try book.update { root in
+                try book.edit(BookEdit(.moveJob, orderId)) { root in
                     guard root == store else { throw Moved() }
                     root = next
                 }
@@ -190,7 +190,7 @@ struct BookWriter {
     @discardableResult
     func reviseQuote(orderId: String, fields: [String: JSONValue], priceSeenOk: Bool = false,
                      engine: KhaytEngine, now: Date = Date()) async throws -> Bool {
-        try await rewriteOrder(orderId) { row, settings in
+        try await rewriteOrder(orderId, as: BookEdit(.reviseQuote, orderId)) { row, settings in
             guard case .object(let o) = row, o["status"] == .string("quote") else { throw Refusal.notAQuote }
             let editId = Self.lanId("edit", now: now)
             let priceId = Self.lanId("price", now: now)
@@ -263,7 +263,7 @@ struct BookWriter {
     /// then, so a count another device moved a moment ago is moved on from,
     /// not overwritten. Only a quote is followed up.
     func recordFollowUp(orderId: String, engine: KhaytEngine, now: Date = Date()) async throws {
-        try await rewriteOrder(orderId) { row, _ in
+        try await rewriteOrder(orderId, as: BookEdit(.quoteFollowUp, orderId)) { row, _ in
             guard case .object(let o) = row, o["status"] == .string("quote") else { throw Refusal.notAQuote }
             let marked = try await engine.markFollowUp(order: row, now: now)
             // The follow-up message carries the quote's total to the customer,
@@ -285,7 +285,7 @@ struct BookWriter {
         // As every stamp in the book: milliseconds, floored (#3256), never
         // rounded into the next second, day or year.
         let at = StoreWriter.iso(now)
-        try await rewriteOrder(orderId) { row, _ in
+        try await rewriteOrder(orderId, as: BookEdit(.quoteShared, orderId)) { row, _ in
             guard case .object(var o) = row, o["status"] == .string("quote") else { throw Refusal.notAQuote }
             if let had = o["quoteSharedAt"], had != .null { return nil }
             o["quoteSharedAt"] = .string(at)
@@ -299,7 +299,7 @@ struct BookWriter {
     /// again. `change` returns nil for "nothing to write". Returns whether
     /// anything was written.
     @discardableResult
-    private func rewriteOrder(_ orderId: String,
+    private func rewriteOrder(_ orderId: String, as edit: BookEdit,
                               _ change: (JSONValue, [String: JSONValue]) async throws -> JSONValue?) async throws -> Bool {
         struct Moved: Error {}
         for _ in 0..<5 {
@@ -314,7 +314,7 @@ struct BookWriter {
             Self.putBack(&next, "printLog", changed: [changed])
             guard next != store else { return false }
             do {
-                try book.update { root in
+                try book.edit(edit) { root in
                     guard root == store else { throw Moved() }
                     root = next
                 }
@@ -456,7 +456,7 @@ struct BookWriter {
         // Taking a job off a printer clears both fields — a name left behind
         // outlives the assignment and reads as a job still on that machine.
         guard let machineId, !machineId.isEmpty else {
-            try book.updateRecord(collection: "printLog", id: orderId) { record in
+            try book.updateRecord(BookEdit(.assignMachine, orderId), collection: "printLog", id: orderId) { record in
                 record["machineId"] = .null
                 record["machine"] = .null
             }
@@ -469,7 +469,7 @@ struct BookWriter {
         guard let machine = machines.first(where: { $0.id == machineId }) else {
             throw Refusal.noSuchMachine
         }
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(BookEdit(.assignMachine, orderId), collection: "printLog", id: orderId) { record in
             record["machineId"] = .string(machineId)
             if let name = machine.name, !name.isEmpty { record["machine"] = .string(name) }
         }
@@ -494,7 +494,7 @@ struct BookWriter {
         }
         var found = false
         var printing = false
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(BookEdit(.printingOn, orderId), collection: "printLog", id: orderId) { record in
             found = true
             guard case .string(OrderStatus.printing.rawValue)? = record["status"] else { return }
             printing = true
@@ -597,7 +597,7 @@ struct BookWriter {
         let nowIso = CareRules.iso(ms: CareRules.ms(now))
         let baseline = book.baseline()
         let scope = book.scope()
-        try book.update { root in
+        try book.edit(BookEdit(.careDone, taskId)) { root in
             guard case .array(var tasks)? = root["machMaintTasks"],
                   let at = tasks.firstIndex(where: { Self.rowId($0) == taskId }),
                   case .object(var task) = tasks[at] else { throw Refusal.noSuchCareTask }
@@ -632,7 +632,7 @@ struct BookWriter {
         let nowIso = CareRules.iso(ms: CareRules.ms(now))
         let baseline = book.baseline()
         let scope = book.scope()
-        try book.update { root in
+        try book.edit(BookEdit(.careDeferred, taskId)) { root in
             guard case .array(var tasks)? = root["machMaintTasks"],
                   let at = tasks.firstIndex(where: { Self.rowId($0) == taskId }),
                   case .object(var task) = tasks[at] else { throw Refusal.noSuchCareTask }
@@ -676,7 +676,7 @@ struct BookWriter {
     /// is a typo, and a negative one is not a spool.
     func setSpoolRemaining(spoolId: String, grams: Int) throws {
         let clamped = Double(min(50_000, max(0, grams)))
-        try book.updateRecord(collection: "inventory", id: spoolId) { record in
+        try book.updateRecord(BookEdit(.spoolRemaining, spoolId), collection: "inventory", id: spoolId) { record in
             record["weight"] = .number(clamped)
             record["remaining"] = .number(clamped)
             record["weightRemaining"] = .number(clamped)
@@ -709,13 +709,13 @@ struct BookWriter {
     /// waiting list says "Reminder due".
     func setWaitingStatus(id: String, to status: String, reminderDate: String? = nil, now: Date = Date()) throws {
         guard status == "declined" || status == "converted" else {
-            try book.updateRecord(collection: "waitingList", id: id) { record in
+            try book.updateRecord(BookEdit(.waitingStatus, id), collection: "waitingList", id: id) { record in
                 record["status"] = .string(status)
                 if let reminderDate { record["reminderDate"] = .string(reminderDate) }
             }
             return
         }
-        try book.update { root in _ = Self.moveOutOfWaiting(&root, id: id, status: status, now: now) }
+        try book.edit(BookEdit(.waitingStatus, id)) { root in _ = Self.moveOutOfWaiting(&root, id: id, status: status, now: now) }
     }
 
     /// The request off the waiting list and into its history as `status`
@@ -764,7 +764,7 @@ struct BookWriter {
         struct NotWaiting: Error {}
         var made: [String: JSONValue] = [:]
         do {
-            try book.update { root in
+            try book.edit(BookEdit(.takeWaiting, id)) { root in
                 guard case .array(let queue)? = root["waitingList"],
                       queue.contains(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false })
                 else { throw NotWaiting() }
@@ -809,7 +809,7 @@ struct BookWriter {
     /// record this phone has never seen.
     func deleteSpool(id: String) throws {
         var found = false
-        try book.update { root in
+        try book.edit(BookEdit(.deleteSpool, id)) { root in
             guard case .array(var rows)? = root["inventory"],
                   let at = rows.firstIndex(where: {
                       if case .object(let o) = $0, o["id"] == .string(id) { return true }
@@ -865,7 +865,7 @@ struct BookWriter {
         ]
         let grams = pos(entry.weight)
         var deducted: String?
-        try book.update { root in
+        try book.edit(BookEdit(.logWaste)) { root in
             var log: [JSONValue] = []
             if case .array(let had)? = root["wasteLog"] { log = had }
             var stamped = record
@@ -972,7 +972,7 @@ struct BookWriter {
         // shared rule (`ExpenseRefusals.add`) on the book the record lands in.
         // A day inside a filed VAT return, or a book whose settings were lost,
         // is refused here with nothing saved, rather than queued and refused later.
-        try book.insertRecord(collection: "expenses", atFront: true,
+        try book.insertRecord(BookEdit(.expense), collection: "expenses", atFront: true,
                               check: { try Self.refuseExpense(day: day, store: $0) }) { _ in record }
         return record
     }
@@ -995,7 +995,7 @@ struct BookWriter {
         struct AlreadyHeld: Error {}
         var added: [String: JSONValue]?
         do {
-            try book.insertRecord(collection: "suppliers", atFront: false) { rows in
+            try book.insertRecord(BookEdit(.supplier), collection: "suppliers", atFront: false) { rows in
                 // Inside the write, so two taps cannot both find no such row.
                 let held = rows.contains {
                     guard !vat.isEmpty, case .object(let o) = $0, case .string(let v)? = o["vat"] else { return false }
@@ -1421,7 +1421,7 @@ struct BookWriter {
         // Written only over the copy the rule read (Dec 13, as the cloud-pull
         // settle in #3278): a pull or another write that moved the payment in
         // between is never overwritten by a total worked out from the old one.
-        switch try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book, onlyIfUnchanged: true) {
+        switch try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book, as: BookEdit(.payment, orderId), onlyIfUnchanged: true) {
         case .written: break
         case .moved: throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         case .gone: throw Refusal.noSuchOrder
@@ -1443,11 +1443,11 @@ struct BookWriter {
 
     @discardableResult
     nonisolated static func writeChanges(from before: [String: JSONValue], to after: [String: JSONValue],
-                                         orderId: String, book: CompanionBook,
+                                         orderId: String, book: CompanionBook, as edit: BookEdit,
                                          onlyIfUnchanged: Bool = false) throws -> Written {
         let content = { (r: [String: JSONValue]) in r.filter { $0.key != "rev" && $0.key != "updatedAt" } }
         var result = Written.gone
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(edit, collection: "printLog", id: orderId) { record in
             if onlyIfUnchanged, content(record) != content(before) { result = .moved; return }
             result = .written
             for (key, value) in after where before[key] != value { record[key] = value }
@@ -1633,7 +1633,7 @@ struct BookWriter {
             // written (the question only; no money moved), settled for this
             // job, and said as changed: nothing was refunded.
             if done.refunded != nil, Self.onlyTheQuestion(before, after) {
-                Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book)
+                Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.aboveBill, orderId))
                 if settles { await resettle(orderId: orderId, engine: engine, now: now) }
             }
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
@@ -1642,7 +1642,7 @@ struct BookWriter {
         if let moved = done.refunded ?? done.kept, abs(moved - shown.amount) >= 0.0005 {
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
-        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book)
+        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.aboveBill, orderId))
     }
 
     /// The rule changed nothing but the job's question (`aboveBillAsk`).
@@ -1656,10 +1656,10 @@ struct BookWriter {
     /// next settle. False when nothing was written.
     @discardableResult
     nonisolated static func writeIfUnchanged(from before: [String: JSONValue], to after: [String: JSONValue],
-                                             orderId: String, book: CompanionBook) -> Bool {
+                                             orderId: String, book: CompanionBook, as edit: BookEdit) -> Bool {
         let content = { (r: [String: JSONValue]) in r.filter { $0.key != "rev" && $0.key != "updatedAt" } }
         var wrote = false
-        try? book.updateRecord(collection: "printLog", id: orderId) { record in
+        try? book.updateRecord(edit, collection: "printLog", id: orderId) { record in
             guard content(record) == content(before) else { return }
             for (key, value) in after where before[key] != value { record[key] = value }
             for key in before.keys where after[key] == nil { record[key] = nil }
@@ -1688,7 +1688,7 @@ struct BookWriter {
                   if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
                   return false
               }) else { return }
-        Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book)
+        Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.settle, orderId))
     }
 
     /// The desktop's toast for a refused answer (renderer/job-page.js).
@@ -1723,7 +1723,7 @@ struct BookWriter {
                 .replacingOccurrences(of: "{amount}", with: owed))
         }
         guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
-        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book)
+        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.refund, orderId))
     }
 
     /// The rule's refusal sentence with its figures filled in, as the Mac's
@@ -1760,7 +1760,7 @@ struct BookWriter {
     /// so it travels. The entry is built by the shared rule — see
     /// `KhaytAPIClient.logWhatsApp`.
     func addCommEntry(clientId: String, entry: JSONValue) throws {
-        try book.updateRecord(collection: "clients", id: clientId) { record in
+        try book.updateRecord(BookEdit(.customerNote, clientId), collection: "clients", id: clientId) { record in
             var log: [JSONValue] = []
             if case .array(let had)? = record["commLog"] { log = had }
             log.append(entry)
@@ -1804,7 +1804,7 @@ struct BookWriter {
             throw Refusal.noSuchRecord
         }
         var changed = false
-        try book.updateRecord(collection: collection, id: recordId) { record in
+        try book.updateRecord(BookEdit(.connectorValues, recordId), collection: collection, id: recordId) { record in
             let next = Self.withConnectorValues(record, connectorId: connector.id, values: checked)
             changed = next != record
             record = next
@@ -1837,12 +1837,12 @@ struct BookWriter {
 
     /// Put a roll on the shelf.
     func addSpool(_ record: [String: JSONValue]) throws {
-        try book.appendRecord(collection: "inventory", record: record)
+        try book.appendRecord(BookEdit(.addSpools), collection: "inventory", record: record)
     }
 
     /// Several identical rolls, in one write.
     func addSpools(_ records: [[String: JSONValue]]) throws {
-        try book.appendRecords(collection: "inventory", records: records)
+        try book.appendRecords(BookEdit(.addSpools), collection: "inventory", records: records)
     }
 
     /// The id the desk's own endpoint would have given it — `uniqueLanId`'s
@@ -1978,7 +1978,7 @@ struct BookWriter {
         let store = try book.read()
         if case .object(let s)? = store["settings"] { settings = s }
         if case .array(let c)? = store["clients"] { clients = c }
-        try book.insertRecord(collection: "printLog", atFront: true) { rows in
+        try book.insertRecord(BookEdit(.newJob), collection: "printLog", atFront: true) { rows in
             made = try Self.orderRecord(from: draft, settings: settings, machines: machines,
                                         existing: rows, clients: clients, now: now)
             return made
