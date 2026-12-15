@@ -2197,8 +2197,8 @@
 
 /* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
 "dup.menu" = "Auftrag duplizieren";
-"dup.title" = "Auftrag duplizieren";
-"dup.title.quote" = "Angebot duplizieren";
+"dup.title" = "Duplikat";
+"dup.title.quote" = "Angebotsduplikat";
 "dup.project" = "Projekt";
 "dup.footer.job" = "Neu berechnet nach den Regeln des Shops auf dem Mac. Teile, Extras und Notizen kommen mit; Zahlungen und Daten nicht.";
 "dup.footer.quote" = "Die Kopie eines Angebots ist ein neues Angebot, neu berechnet nach den Regeln des Shops auf dem Mac.";

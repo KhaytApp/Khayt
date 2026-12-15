@@ -29,6 +29,12 @@ struct DuplicateJobSheet: View {
         self.machines = machines
         self.currency = currency
         _project = State(initialValue: order.project ?? "")
+        #if DEBUG
+        if KhaytAPIClient.debugDuplicateShot == "made" {
+            _made = State(initialValue: DuplicateAsk.Made(id: "INV-2026-0042-0h2k", project: order.project, status: "pending",
+                                                          price: 180, duplicateOf: order.id))
+        }
+        #endif
     }
 
     var body: some View {

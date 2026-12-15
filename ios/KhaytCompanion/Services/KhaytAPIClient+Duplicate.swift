@@ -10,9 +10,19 @@ extension KhaytAPIClient {
     /// that it builds copies, and this phone's role may make one (a quote's
     /// copy is a new quote: `quote:write`). Not the sample shop.
     func mayDuplicate(isQuote: Bool) -> Bool {
+        #if DEBUG
+        if Self.debugDuplicateShot != nil { return true }
+        #endif
         guard !settings.isSampleShop, settings.device != nil, macDuplicates, !mayWriteBook else { return false }
         return settings.can(isQuote ? "quote:write" : "orders:write")
     }
+
+    #if DEBUG
+    /// `-KhaytDuplicateShot sheet|made` with the sample shop: the job page
+    /// offers Duplicate and opens its sheet (as typed, or as the host answered),
+    /// for screenshots. Debug builds only.
+    nonisolated(unsafe) static var debugDuplicateShot: String?
+    #endif
 
     enum DuplicateProblem: Error, Equatable {
         /// Signed refusal: nothing was made.
