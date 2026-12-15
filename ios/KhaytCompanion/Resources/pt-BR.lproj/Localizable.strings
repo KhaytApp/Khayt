@@ -2189,3 +2189,8 @@
 "error.mac_no_answer_maybe" = "O Mac não respondeu a tempo. Confira se foi salvo antes de tentar de novo.";
 "error.cloud_no_answer" = "O Khayt Cloud não respondeu. Nada foi salvo.";
 "error.cloud_no_answer_maybe" = "O Khayt Cloud não respondeu a tempo. Confira se foi salvo antes de tentar de novo.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "Descartar alterações?";
+"common.discard" = "Descartar Alterações";
+"common.keep_editing" = "Continuar Editando";

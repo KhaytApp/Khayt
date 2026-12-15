@@ -79,15 +79,15 @@ struct MachineBandView: View {
     private var nothingYet: some View {
         HStack(alignment: .top, spacing: 11) {
             Image(systemName: "clock.badge.questionmark")
-                .font(.title3).foregroundStyle(Khayt.attention)
+                .font(TypeScale.title()).foregroundStyle(Khayt.attention)
             VStack(alignment: .leading, spacing: 3) {
                 // Printers that are set up and silent are not printers waiting
                 // to be connected. "Connect a printer" under two connected
                 // printers sends the shop to a setting that is already right.
                 Text(shop.words.callIt(noneAnswering ? "mac.band_none_answering" : "mac.band_none"))
-                    .font(.callout.weight(.semibold))
+                    .font(TypeScale.body(weight: .semibold))
                 Text(shop.words.callIt(noneAnswering ? "mac.band_none_answering_why" : "mac.band_none_why"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -133,9 +133,9 @@ struct MachineBandView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text(shop.words.callIt("mac.band_title"))
-                .font(.headline)
+                .font(TypeScale.title())
             Text(shop.words.callIt("mac.band_sub", ["hours": .number(band.hours)]))
-                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             Spacer()
             // Only when there IS one. A permanent caveat is furniture; one that
             // appears the morning a printer stops is a thing you read.
@@ -145,7 +145,7 @@ struct MachineBandView: View {
                     "total": .number(Double(band.countedMachines + band.unknownMachines)),
                     "silent": .number(Double(band.unknownMachines)),
                 ]), systemImage: "questionmark.circle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -163,7 +163,7 @@ struct MachineBandView: View {
                     ForEach(Self.tickMinutes(band), id: \.self) { minute in
                         let x = geo.size.width * (minute / band.minutes)
                         Text(Self.clock(band, minute, shop.words))
-                            .font(.caption2).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             .foregroundStyle(Khayt.faint)
                             .fixedSize()
                             // First and last hug their edges; the rest centre on
@@ -216,7 +216,7 @@ struct MachineBandView: View {
                     Text(shop.words.callIt("mac.band_no_protocol"))
                 }
             }
-            .font(.caption2).foregroundStyle(Khayt.faint)
+            .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.top, 6)
         }
@@ -239,11 +239,11 @@ struct MachineBandView: View {
             }
             HStack(spacing: 5) {
                 Rectangle().fill(Khayt.note).frame(width: 13, height: 1)
-                Text(shop.words.callIt("mac.band_free")).font(.caption2)
+                Text(shop.words.callIt("mac.band_free")).font(TypeScale.caption())
             }
             Spacer()
             Text(Self.sum(band, shop.words))
-                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
         }
         .foregroundStyle(.secondary)
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -268,7 +268,7 @@ struct MachineBandView: View {
                     }
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(
                         line, style: StrokeStyle(lineWidth: 1, dash: dashed ? [2, 2] : [])))
-                Text(text).font(.caption2)
+                Text(text).font(TypeScale.caption())
             }
         }
     }
@@ -324,15 +324,15 @@ struct MachineBandView: View {
                     if compact {
                         HStack(spacing: 6) {
                             Circle().fill(stateInk).frame(width: 6, height: 6)
-                            Text(row.name).font(.caption.weight(.semibold)).lineLimit(1)
+                            Text(row.name).font(TypeScale.caption(weight: .semibold)).lineLimit(1)
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(row.name).font(.callout.weight(.semibold)).lineLimit(1)
+                            Text(row.name).font(TypeScale.body(weight: .semibold)).lineLimit(1)
                             HStack(spacing: 5) {
                                 Circle().fill(stateInk).frame(width: 7, height: 7)
                                 Text(shop.words.callIt("mac.band_state_\(row.state)"))
-                                    .font(.caption).foregroundStyle(stateInk)
+                                    .font(TypeScale.caption()).foregroundStyle(stateInk)
                             }
                         }
                     }
@@ -346,20 +346,20 @@ struct MachineBandView: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     if row.known {
                         Text(Hours.spell(row.freeMinutes))
-                            .font((compact ? Font.callout : .title3).weight(.semibold)).monospacedDigit()
+                            .font((compact ? TypeScale.body() : TypeScale.title()).weight(.semibold)).monospacedDigit()
                             .foregroundStyle(row.freeMinutes <= 0 ? Khayt.attention : Khayt.note)
                         if !compact {
                             Text(shop.words.callIt("mac.band_free_in", ["hours": .number(band.hours)]))
-                                .font(.caption2).foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         }
                     } else {
                         // The honest answer, and the reason the totals below are
                         // over fewer machines than the shop owns.
-                        Text("—").font(.title3.weight(.semibold)).foregroundStyle(Khayt.faint)
+                        Text("—").font(TypeScale.title(weight: .semibold)).foregroundStyle(Khayt.faint)
                         Text(shop.words.callIt(
                             shop.machineKinds[row.machineId]?.polled == false
                                 ? "mac.band_not_asked" : "mac.band_unknown"))
-                            .font(.caption2)
+                            .font(TypeScale.caption())
                             // Amber says "go and look". A machine Khayt simply
                             // cannot ask is not a problem, so it is not amber.
                             .foregroundStyle(shop.machineKinds[row.machineId]?.polled == false
@@ -473,12 +473,12 @@ struct MachineBandView: View {
 
         @ViewBuilder private var labels: some View {
             Text(block.title.isEmpty ? shop.words.callIt("mac.unnamed") : block.title)
-                .font(.caption.weight(.semibold)).foregroundStyle(ink).lineLimit(1)
+                .font(TypeScale.caption(weight: .semibold)).foregroundStyle(ink).lineLimit(1)
             // The second line goes first when there is no room for it. It
             // is the detail; the name is the thing being looked for. Both
             // stay in the tooltip either way.
             if !compact {
-                Text(sub).font(.caption2).monospacedDigit()
+                Text(sub).font(TypeScale.caption()).monospacedDigit()
                     .foregroundStyle(block.kind == "blocked"
                                      ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
@@ -568,7 +568,7 @@ struct MachineBandView: View {
             HStack(spacing: 4) {
                 Rectangle().fill(Khayt.note).frame(width: 1, height: compact ? 8 : 11)
                 Rectangle().fill(Khayt.note).frame(height: 1)
-                Text(text).font(.caption2).monospacedDigit().foregroundStyle(Khayt.note)
+                Text(text).font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.note)
                     .fixedSize().layoutPriority(1)
                 Rectangle().fill(Khayt.note).frame(height: 1)
                 Rectangle().fill(Khayt.note).frame(width: 1, height: compact ? 8 : 11)

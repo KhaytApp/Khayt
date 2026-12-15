@@ -6,7 +6,9 @@ import KhaytCore
 /// Dropbox folder — instead of copying their models into the vault.
 ///
 /// Asked for by the shop (Sep 2026) after looking at LayerMate, which works
-/// this way. Kept in `settings.printLibrary.linked` (a list of paths).
+/// this way. Kept in `settings.printLibrary.linked`, which the desktop links
+/// into too: `LinkedFolderList` says which entries are this Mac's, and every
+/// write here keeps the rest as they were.
 ///
 /// ── THE FILES ARE THE SHOP'S, AND STAY WHERE THEY ARE ──────────────────
 ///
@@ -19,10 +21,29 @@ import KhaytCore
 /// linked file.
 extension Shop {
 
-    /// The folders linked on this book.
+    /// The folders THIS Mac linked on this book. Another computer's entries
+    /// are in the same list and are not ours to read as paths here.
     var linkedFolders: [String] {
         guard case .object(let l)? = settingsDict["printLibrary"], case .array(let rows)? = l["linked"] else { return [] }
-        return rows.compactMap { if case .string(let s) = $0, !s.isEmpty { s } else { nil } }
+        return LinkedFolderList.own(rows, computer: Self.linkedComputerId())
+    }
+
+    nonisolated static let linkedComputerKey = "khayt.linkedFolders.computerId"
+
+    /// This Mac's id on the entries it links: random, made once, and kept in
+    /// this Mac's own preferences, never in the book — a book restored on
+    /// another Mac must not make the two one computer.
+    nonisolated static func linkedComputerId(_ defaults: UserDefaults = .standard) -> String {
+        if let id = defaults.string(forKey: linkedComputerKey),
+           id.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil { return id }
+        let id = "mac-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16).lowercased()
+        defaults.set(id, forKey: linkedComputerKey)
+        return id
+    }
+
+    /// What the other computers show for this Mac's folders: its name.
+    nonisolated static func linkedComputerLabel() -> String {
+        Host.current().localizedName ?? ""
     }
 
     /// ── IS THIS LINKED FILE THIS MAC'S? ─────────────────────────────────────
@@ -37,8 +58,7 @@ extension Shop {
     /// it back under a NEW id, so jobs, products and quotes lost their model
     /// (Dec 1). Every reader of `externalPath` asks this first.
     nonisolated static func linkedHere(_ path: String?, linked: [String]) -> Bool {
-        guard let path, !path.isEmpty, path.hasPrefix("/") else { return false }
-        return linked.contains { !$0.isEmpty && LibraryMove.under(path, $0) }
+        LinkedFolderList.linkedHere(path, linked: linked)
     }
 
     /// The same, against this Mac's own list.
@@ -117,14 +137,25 @@ extension Shop {
         return !(path.hasPrefix("/") && FileManager.default.fileExists(atPath: path))
     }
 
+    /// The list after this Mac's own paths become `paths`, on the book as it
+    /// is on disk: another computer's entries, and shapes this version does
+    /// not know, stay exactly as they were.
+    nonisolated static func linkedRows(_ library: [String: JSONValue], computer: String, label: String,
+                                       paths: [String]) -> [JSONValue] {
+        var rows: [JSONValue] = []
+        if case .array(let a)? = library["linked"] { rows = a }
+        return LinkedFolderList.written(rows, computer: computer, label: label, paths: paths)
+    }
+
     private func writeLinked(_ paths: [String]) async throws {
         guard permitted("settings", "edit") else { throw Shop.MoveRefused(sentence: moveProblem ?? "") }
         guard let build = source.build else { throw CocoaError(.fileWriteNoPermission) }
+        let computer = Self.linkedComputerId(), label = Self.linkedComputerLabel()
         try await StoreWriter.updateOffMain(build) { root in
             var settings = Self.settings(root)
             var library: [String: JSONValue] = [:]
             if case .object(let l)? = settings["printLibrary"] { library = l }
-            library["linked"] = .array(paths.map(JSONValue.string))
+            library["linked"] = .array(Self.linkedRows(library, computer: computer, label: label, paths: paths))
             settings["printLibrary"] = .object(library)
             root["settings"] = .object(settings)
         }
@@ -137,9 +168,7 @@ extension Shop {
         guard !linkedFolders.contains(path) else { await rescanLinkedFolders(); return }
         // Not inside the library's own folders, nor around them: those are
         // the vault, and linking them would index every model twice.
-        if let roots = libraryRoots, roots.roots.contains(where: {
-            LibraryMove.under(path, $0) || LibraryMove.under($0, path)
-        }) {
+        if let roots = libraryRoots, LinkedFolderList.refusedAsVault(path, roots: roots.roots) {
             libraryMoveProblem = words.callIt("mac.linked_not_vault"); return
         }
         do { try await writeLinked(linkedFolders + [path]) }
@@ -168,8 +197,9 @@ extension Shop {
             // ONE write: the list, the records and what the deletes
             // remembered, together. Two writes left a refused second one with
             // the folder unlinked and its records still in the book.
+            let computer = Self.linkedComputerId(), label = Self.linkedComputerLabel()
             let gone = try await StoreWriter.updateOffMain(build) { root in
-                Self.unlink(path, remaining: remaining, in: &root)
+                Self.unlink(path, remaining: remaining, computer: computer, label: label, in: &root)
             }
             // The vault folders of those records hold only their pictures.
             if let roots = libraryRoots {
@@ -195,11 +225,12 @@ extension Shop {
     /// it. The deleted paths remembered under `path` are let go, so linking
     /// it again indexes what is there. Returns the ids taken out.
     nonisolated static func unlink(_ path: String, remaining: [String],
+                                   computer: String = linkedComputerId(), label: String = linkedComputerLabel(),
                                    in root: inout [String: JSONValue]) -> Set<String> {
         var settings = Self.settings(root)
         var library: [String: JSONValue] = [:]
         if case .object(let l)? = settings["printLibrary"] { library = l }
-        library["linked"] = .array(remaining.map(JSONValue.string))
+        library["linked"] = .array(Self.linkedRows(library, computer: computer, label: label, paths: remaining))
         func underPath(_ p: String) -> Bool {
             LibraryMove.under(p, path) && !remaining.contains { LibraryMove.under(p, $0) }
         }

@@ -2189,3 +2189,8 @@
 "error.mac_no_answer_maybe" = "Mac zamanında yanıt vermedi. Yeniden denemeden önce kaydedilip kaydedilmediğine bak.";
 "error.cloud_no_answer" = "Khayt Cloud yanıt vermedi. Hiçbir şey kaydedilmedi.";
 "error.cloud_no_answer_maybe" = "Khayt Cloud zamanında yanıt vermedi. Yeniden denemeden önce kaydedilip kaydedilmediğine bak.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "Değişiklikler silinsin mi?";
+"common.discard" = "Değişiklikleri Sil";
+"common.keep_editing" = "Düzenlemeye Devam Et";

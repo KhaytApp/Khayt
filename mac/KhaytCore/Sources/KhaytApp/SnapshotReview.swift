@@ -78,6 +78,21 @@ extension Snapshot {
             if ok { files[name] = "\(lang)/review-\(name).png" }
             notes.append("[\(lang)] \(name): Today at \(Int(width)) pt, \(TodayMoneyCard.pastPayment(shop)) past payment date")
         }
+        // C2b (Figma 409:310), screen 2: the shop floor on the type roles —
+        // Machines with the same three printing, and Inventory.
+        let floor: [(name: String, view: AnyView)] = [
+            ("c2b-machines", AnyView(Machines(shop: shop).environment(shop.cameras))),
+            ("c2b-inventory", AnyView(Inventory(shop: shop))),
+        ]
+        for (name, view) in floor {
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let ok = await helpHosted(view, shop: shop, rtl: rtl, size: CGSize(width: 1280, height: 800), to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): \(shop.machines.count) machines, \(shop.spools.count) spools")
+        }
         shop.printers.clearReadingsForTesting()
 
         // C4 (Figma 410:327): the job page's bar, and its three menus drawn

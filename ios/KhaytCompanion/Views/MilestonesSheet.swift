@@ -198,9 +198,7 @@ struct AddMilestoneSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("milestones.add"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }
-            }
+            .guardsUnsavedChanges([label, percent, amount], cancel: "common.cancel")
             .onAppear {
                 // What is left of 100%; nothing when the parts already make it.
                 if left > 0.005 { percent = Self.plain(left); follow() }

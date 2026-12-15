@@ -109,9 +109,7 @@ struct CreditNoteSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("reversal.credit.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
-            }
+            .guardsUnsavedChanges([amount, full, reason] as [AnyHashable], cancel: "common.close")
             #if DEBUG
             // `-KhaytCreditTyped <amount>|full` with `-KhaytReversal credit`: item 7's states, for screenshots.
             .task {
@@ -216,9 +214,7 @@ struct VoidInvoiceSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("reversal.void.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
-            }
+            .guardsUnsavedChanges([reason, logWaste] as [AnyHashable], cancel: "common.close")
             .task(id: order.id) { material = await api.voidMaterial(orderId: order.id) }
         }
     }

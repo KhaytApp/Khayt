@@ -1,0 +1,1 @@
+- Mac: linking or unlinking a library folder keeps the folders another computer linked in the same book. Each Mac's entries now carry its own id and name, and an older entry still counts as this Mac's.

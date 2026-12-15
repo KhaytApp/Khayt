@@ -2189,3 +2189,8 @@
 "error.mac_no_answer_maybe" = "Der Mac hat nicht rechtzeitig geantwortet. Prüfe, ob es gespeichert wurde, bevor du es erneut versuchst.";
 "error.cloud_no_answer" = "Khayt Cloud hat nicht geantwortet. Nichts wurde gespeichert.";
 "error.cloud_no_answer_maybe" = "Khayt Cloud hat nicht rechtzeitig geantwortet. Prüfe, ob es gespeichert wurde, bevor du es erneut versuchst.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "Änderungen verwerfen?";
+"common.discard" = "Änderungen verwerfen";
+"common.keep_editing" = "Weiter bearbeiten";
