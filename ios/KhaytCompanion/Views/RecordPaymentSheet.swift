@@ -112,11 +112,7 @@ struct RecordPaymentSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr(refundDue != nil ? "pav.refund_save" : "pay.modal_title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges([amount, method, refundMethod] as [AnyHashable], cancel: "common.close")
             .onAppear {
                 if let refundOnly { refundDue = refundOnly; return }
                 if receivedNow, let held = api.pendingPayment(orderId: orderId) {
@@ -352,7 +348,7 @@ struct RecordPaymentSheet: View {
             CompanionHaptics.warning()
             await reread()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
             // A lost answer: from now on, only this payment again.
             if receivedNow, unanswered == nil, let held = api.pendingPayment(orderId: orderId) { unanswered = held }
@@ -393,7 +389,7 @@ struct RecordPaymentSheet: View {
             if code == "changed" || code == "no_question" { leaveTheQuestion() }
             if code == "changed" { await reread() }
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -452,7 +448,7 @@ struct RecordPaymentSheet: View {
     /// a refusal is words to show, never a silent empty box.
     nonisolated static func ask(_ body: () async throws -> BookWriter.PriceCutQuestion?) async
         -> (question: BookWriter.PriceCutQuestion?, reason: String?) {
-        do { return (try await body(), nil) } catch { return (nil, error.localizedDescription) }
+        do { return (try await body(), nil) } catch { return (nil, ErrorWords.say(error)) }
     }
 
     /// The box offers the cut's question again: the owner's phone, this
@@ -509,7 +505,7 @@ struct RecordPaymentSheet: View {
             CompanionHaptics.warning()
             await onSaved()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

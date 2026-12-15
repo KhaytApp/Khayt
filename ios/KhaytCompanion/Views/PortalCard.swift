@@ -84,7 +84,7 @@ struct PortalCard: View {
                     do {
                         guard try await api.quoteShareEnded(orderId: quoteId, completed: completed) else { return }
                         await onQuoteShared?()
-                    } catch { problem = error.localizedDescription }
+                    } catch { problem = ErrorWords.say(error) }
                 }
             }
             .presentationDetents([.medium, .large])
@@ -93,7 +93,7 @@ struct PortalCard: View {
 
     private func load() async {
         do { messages = try await api.portalMessages(token: token); problem = nil }
-        catch { problem = error.localizedDescription }
+        catch { problem = ErrorWords.say(error) }
     }
 
     private func send() async {
@@ -106,7 +106,7 @@ struct PortalCard: View {
             CompanionHaptics.success()
             await load()
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

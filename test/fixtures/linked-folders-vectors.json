@@ -1,5 +1,5 @@
 {
-  "_about": "settings.printLibrary.linked, shared by the Mac and the desktop (parity item 7). Mac: mac/KhaytCore/Sources/KhaytCore/LinkedFolderList.swift. An entry is a plain string (the Mac's, the old shape) or {path, computer, label}. 'platform' is whose rules apply: mac, win or linux. The computer id lives outside the book.",
+  "_about": "settings.printLibrary.linked, shared by the Mac and the desktop (parity item 7). Mac: mac/KhaytCore/Sources/KhaytCore/LinkedFolderList.swift. An entry is a plain string (the Mac's, the old shape) or {path, computer, label}. 'platform' is whose rules apply: mac, win or linux. The computer id lives outside the book. sameModel (Turki's rule (b), Dec 15): a NAS linked on two computers is one set of models. Each side is {platform, link, path, hash}, link being the entry it was found under; same when the path under each link is equal (case folded unless both sides are Linux) and the hash is equal; no hash is never the same.",
   "under": [
     {
       "name": "under 1 (mac)",
@@ -691,6 +691,515 @@
           "path": "/Volumes/Old"
         }
       ]
+    }
+  ],
+  "sameModel": [
+    {
+      "name": "the Mac's NAS mount and a PC's share: one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "the Mac's NAS mount and a PC's mapped drive: one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a PC's share and another PC's mapped drive: one file",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "same place, different hash: an edited file, both shown",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809"
+      },
+      "same": false
+    },
+    {
+      "name": "same hash, different place: a copy kept on purpose, both shown",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\copies\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "two links on one computer, same place under each, same hash: one file",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "C:\\Models",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "C:\\Models\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "no hash on one side: never the same, both shown",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": ""
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "no hash on either side: never the same",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": null
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": null
+      },
+      "same": false
+    },
+    {
+      "name": "the Mac's plain string and a Mac's {path, computer, label}",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": {
+          "path": "/Users/sara/NAS",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        },
+        "path": "/Users/sara/NAS/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "case differs, one side Windows: folded, one file",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\A\\B.3MF",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "case differs, Mac and Linux: the Mac folds, one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/B.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "linux",
+        "link": {
+          "path": "/mnt/nas/prints",
+          "computer": "pc-aaaabbbbccccdddd",
+          "label": "Linux box"
+        },
+        "path": "/mnt/nas/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "case differs, Linux and Linux: two files",
+      "a": {
+        "platform": "linux",
+        "link": {
+          "path": "/mnt/nas/prints",
+          "computer": "pc-aaaabbbbccccdddd",
+          "label": "Linux box"
+        },
+        "path": "/mnt/nas/prints/a/B.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "linux",
+        "link": {
+          "path": "/srv/prints",
+          "computer": "pc-eeeeffff00001111",
+          "label": "Server"
+        },
+        "path": "/srv/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "same case, Linux and Linux: one file",
+      "a": {
+        "platform": "linux",
+        "link": {
+          "path": "/mnt/nas/prints",
+          "computer": "pc-aaaabbbbccccdddd",
+          "label": "Linux box"
+        },
+        "path": "/mnt/nas/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "linux",
+        "link": {
+          "path": "/srv/prints",
+          "computer": "pc-eeeeffff00001111",
+          "label": "Server"
+        },
+        "path": "/srv/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "forward slashes on Windows read as separators",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a trailing separator on the link changes nothing",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints\\",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints/",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a whole drive linked: the path under the drive",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS",
+        "path": "/Volumes/NAS/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": ".. in a Mac path is resolved first",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/x/../a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a path outside its link is never the same",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Users/me/Downloads/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "a whole part, not a prefix: /prints2 is not under /prints",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints2/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints2\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "the link itself is not a file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "a link that names no folder is never the same",
+      "a": {
+        "platform": "mac",
+        "link": {
+          "folder": "/Volumes/NAS/prints",
+          "v": 9
+        },
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "a PC path read by the Mac's rules is not absolute there: never the same",
+      "a": {
+        "platform": "mac",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "the same file seen twice by one computer: the same",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "z:\\PRINTS\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "an accent the Mac writes as two letters and a PC as one: one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/café.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\café.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
     }
   ]
 }

@@ -109,9 +109,7 @@ struct CreditNoteSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("reversal.credit.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
-            }
+            .guardsUnsavedChanges([amount, full, reason] as [AnyHashable], cancel: "common.close")
             #if DEBUG
             // `-KhaytCreditTyped <amount>|full` with `-KhaytReversal credit`: item 7's states, for screenshots.
             .task {
@@ -143,9 +141,9 @@ struct CreditNoteSheet: View {
             // room that already holds it. Closed, and said on the job.
             CompanionHaptics.warning()
             dismiss()
-            await onStuck(stuck.localizedDescription)
+            await onStuck(ErrorWords.say(stuck))
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
             // The job as the book holds it now. A different room clears the
             // amount: the next note is typed against what is really left.
@@ -216,9 +214,7 @@ struct VoidInvoiceSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("reversal.void.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
-            }
+            .guardsUnsavedChanges([reason, logWaste] as [AnyHashable], cancel: "common.close")
             .task(id: order.id) { material = await api.voidMaterial(orderId: order.id) }
         }
     }
@@ -235,7 +231,7 @@ struct VoidInvoiceSheet: View {
             dismiss()
             await onVoided()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

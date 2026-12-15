@@ -36,6 +36,15 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     /// and the cloud's (`khayt.`), the connectors' keys (`plugin.`).
     static let keychainPrefixes = ["khayt.", "plugin."]
     /// Whether any file of the cookie store (`Library/Cookies`, whatever its name) holds `needle`.
+    /// The newest change to the cookie store's files, or nil when there are none.
+    static func cookieFilesChanged() -> Date? {
+        let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.compactMap {
+            (try? FileManager.default.attributesOfItem(atPath: dir.appending(path: $0).path))?[.modificationDate] as? Date
+        }.max()
+    }
+
     static func cookieFileHolds(_ needle: String) -> Bool {
         let dir = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appending(path: "Library/Cookies")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
@@ -367,6 +376,11 @@ final class SignOutLeavesNoShopTests: XCTestCase {
 
     // ── The shop, planted ──────────────────────────────────────────────────
 
+    private func plantWidgetSnapshot() {
+        WidgetSnapshotStore.save(WidgetSnapshot(shopName: "\(marker) Workshop", queued: 1, printing: 1, post: 0, qc: 0,
+                                                completedToday: 0, connected: true, updatedAt: Date(), prints: nil))
+    }
+
     /// A shop written everywhere a real one lands, with `marker` in every
     /// value, and a cloud sign-in saved like a real one.
     private func plantShop(pairedWithMac: Bool, protocols: [AnyClass] = []) async throws -> KhaytAPIClient {
@@ -394,7 +408,9 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             "clients": .array([.object(["id": .string("C-1"), "name": .string("\(marker) Client"), "rev": .number(1)])]),
         ], scope: nil)
         // An unsent edit: the outbox lives in the book, against its baseline.
-        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
+        // A person's edit, so the edit journal (B2) holds a copy of the client too.
+        try book.updateRecord(BookEdit(.customerNote, "C-1"), collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
+        XCTAssertEqual(EditJournal.read(book).count, 1, "the journal holds the shop's records: the byte scan must see it")
 
         let api = KhaytAPIClient(settings: s, protocols: protocols, book: book)
         // The cloud sign-in, saved where the app keeps it (defaults and Keychain).
@@ -413,8 +429,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         await LibraryThumbs.shared.put("\(marker)-model", Data("\(marker) picture".utf8))
         ShopFeed.shared.add(FeedItem(id: "\(marker)-e1", kind: "print", title: "\(marker) bracket done",
                                      at: Date(), tone: .done, unread: true))
-        WidgetSnapshotStore.save(WidgetSnapshot(shopName: "\(marker) Workshop", queued: 1, printing: 1, post: 0, qc: 0,
-                                                completedToday: 0, connected: true, updatedAt: Date(), prints: nil))
+        plantWidgetSnapshot()
         // Spotlight, and an alert waiting to be shown.
         try await spotlight.indexJobs([JobSearchEntity(id: "\(marker)-J1", title: "\(marker) bracket",
                                                        client: "\(marker) Client", stage: "printing")])
@@ -466,6 +481,11 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         var planted = try await placesHolding(marker, memoryCache: true)
         while !expected.allSatisfy(planted.contains), Date() < deadline {
             try await Task.sleep(for: .milliseconds(50))
+            // The widget's snapshot is written again until it reads back. The App Group's defaults are
+            // shared with the test host app, whose own connection checks write the snapshot too
+            // (`CompanionNotifications.saveDisconnectedSnapshot`), and a write of theirs between the
+            // plant and this read replaced ours: "not planted" after the whole 15 s (Dec 15, #3385).
+            if !planted.contains("group defaults: khayt.widget.snapshot") { plantWidgetSnapshot() }
             planted = try await placesHolding(marker, memoryCache: true)
         }
         for place in expected {
@@ -582,6 +602,19 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             written = Self.cookieFileHolds(marker)
         }
         XCTAssertTrue(written, "the store wrote its file (the case under test)")
+        // And the store has gone quiet: no write of its own in flight. Signed out the moment the file
+        // first held the cookie, a rewrite the store had already begun could land after Sign out and
+        // put the cookie back (failed under load, Dec 15, #3384). The case here is a cookie written long
+        // before Sign out; one set just before has its own test. Quiet = no change for 2.5 s, past the
+        // store's 2 s save, bounded by the same deadline.
+        var lastChange = Self.cookieFilesChanged() ?? Date()
+        var quietSince = Date()
+        while Date().timeIntervalSince(quietSince) < 2.5, Date() < deadline.addingTimeInterval(10) {
+            try await Task.sleep(for: .milliseconds(100))
+            let changed = Self.cookieFilesChanged() ?? lastChange
+            if changed != lastChange { lastChange = changed; quietSince = Date() }
+        }
+        XCTAssertTrue(Self.cookieFileHolds(marker), "the store's file still holds the cookie before Sign out")
         let removal = ShopTraces.forget()
         XCTAssertFalse(Self.cookieFileHolds(marker), "the shop's cookie is still in the store's file after Sign out")
         XCTAssertFalse(HTTPCookieStorage.shared.cookies?.contains { $0.value == marker } ?? false)

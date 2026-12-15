@@ -158,6 +158,34 @@ final class MacDoorReplyTests: XCTestCase {
 
     // MARK: - The send
 
+    /// #3376 (Dev Hub on 0a6e7f393): the waiting edits cannot be marked as
+    /// going out, so the send does not go; they stay waiting, and the next
+    /// round, with the journal writable, sends them marked.
+    func testNoSendWhenTheJournalCannotBeMarked() async throws {
+        let api = owner(keyed: true)
+        signingMac()
+        try book.appendRecord(BookEdit(.logWaste), collection: "wasteLog",
+                              record: ["id": .string("W-1"), "date": .string("2026-12-10"), "notes": .string("offcut")])
+        XCTAssertEqual(EditJournal.read(book).count, 1)
+        RoleMac.answers["POST /api/store/deltas"] = (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)
+        EditJournal.failWritesForTesting = true
+        defer { EditJournal.failWritesForTesting = false }
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("sent with its edits unmarked")
+        } catch {
+            XCTAssertEqual(error as? CompanionBook.Failure, .journalUnwritable)
+        }
+        XCTAssertEqual(posts, 0, "nothing went")
+        XCTAssertNil(EditJournal.read(book).first?.attempted)
+        XCTAssertNotEqual(try book.read(), book.baseline(), "still waiting")
+        EditJournal.failWritesForTesting = false
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(posts, 1)
+        XCTAssertEqual(try book.read(), book.baseline(), "sent, and the journal pruned with it")
+        XCTAssertEqual(EditJournal.read(book), [])
+    }
+
     func testARefusedRowIsSetAsideSaidOnceAndNeverResent() async throws {
         let api = owner(keyed: true)
         signingMac()

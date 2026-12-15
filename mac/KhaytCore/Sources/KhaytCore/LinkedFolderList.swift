@@ -123,4 +123,78 @@ public enum LinkedFolderList {
     public static func refusedAsVault(_ folder: String, roots: [String], platform: Platform = .mac) -> Bool {
         roots.contains { !$0.isEmpty && (under(folder, $0, platform: platform) || under($0, folder, platform: platform)) }
     }
+
+    /// The folder a linked entry names: a plain string (the Mac's) or an object's `path`.
+    public static func root(of link: JSONValue?) -> String? {
+        switch link {
+        case .string(let s)? where !s.isEmpty:
+            return s
+        case .object(let o)?:
+            if case .string(let p)? = o["path"], !p.isEmpty { return p }
+            return nil
+        default:
+            return nil
+        }
+    }
+
+    /// A file's path under the linked folder it was found in, with `/`
+    /// between the parts, or nil when it is not inside that folder (or is the
+    /// folder itself). Case is kept: whether it counts is `sameModel`'s question.
+    public static func relative(_ path: String?, in root: String?, platform: Platform = .mac) -> String? {
+        guard let path, let root else { return nil }
+        let pt = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rt = root.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard absolute(pt, platform: platform), absolute(rt, platform: platform),
+              under(pt, rt, platform: platform) else { return nil }
+        let rel: String
+        if platform == .win {
+            func strip(_ s: String) -> String {
+                var w = s.replacingOccurrences(of: "/", with: "\\")
+                while w.count > 3, w.hasSuffix("\\") { w.removeLast() }
+                return w
+            }
+            let f = strip(pt), r = strip(rt)
+            let base = r.hasSuffix("\\") ? r : r + "\\"
+            rel = String(f.dropFirst(base.count)).replacingOccurrences(of: "\\", with: "/")
+        } else {
+            let f = URL(fileURLWithPath: pt).standardizedFileURL.path
+            let r = URL(fileURLWithPath: rt).standardizedFileURL.path
+            let base = r.hasSuffix("/") ? r : r + "/"
+            rel = String(f.dropFirst(base.count))
+        }
+        return rel.isEmpty ? nil : rel
+    }
+
+    /// One library entry as `sameModel` reads it: the platform whose rules
+    /// apply, the linked entry it was found under (a plain string or
+    /// `{path, computer, label}`), its path there and its content hash.
+    public struct LinkedCopy: Sendable, Equatable {
+        public var platform: Platform
+        public var link: JSONValue?
+        public var path: String?
+        public var hash: String?
+        public init(platform: Platform, link: JSONValue?, path: String?, hash: String?) {
+            self.platform = platform; self.link = link; self.path = path; self.hash = hash
+        }
+    }
+
+    /// Turki's rule (b), Dec 15 2026: a NAS or shared folder linked on two
+    /// computers is ONE set of models. Two entries are the same model when
+    /// their paths under the folder each was linked from are equal
+    /// (separators made `/`; case folded when either side is Windows or a Mac,
+    /// whose disks ignore case by default; as-is only Linux to Linux) AND the
+    /// content hash is equal. A missing hash, a path outside its link or a
+    /// link that names no folder is never the same: the library shows both
+    /// rather than hide one. `lib/linked-folders.js sameModel` is the
+    /// desktop's, held to the same `sameModel` vectors.
+    public static func sameModel(_ a: LinkedCopy, _ b: LinkedCopy) -> Bool {
+        let ha = (a.hash ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let hb = (b.hash ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ha.isEmpty, ha == hb,
+              let ra = relative(a.path, in: root(of: a.link), platform: a.platform),
+              let rb = relative(b.path, in: root(of: b.link), platform: b.platform) else { return false }
+        // String == is canonical: é as one letter (a PC) equals e + accent (a Mac).
+        let fold = a.platform != .linux || b.platform != .linux
+        return fold ? ra.lowercased() == rb.lowercased() : ra == rb
+    }
 }

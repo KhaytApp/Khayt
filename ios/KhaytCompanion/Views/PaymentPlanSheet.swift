@@ -18,6 +18,8 @@ struct PaymentPlanSheet: View {
 
     @State private var sheet: PlanSheetState?
     @State private var rows: [PlanRow] = []
+    /// The plan read: the baseline.
+    @State private var planRead = false
     @State private var busy = false
     @State private var problem: String?
     @State private var replacing = false
@@ -55,9 +57,7 @@ struct PaymentPlanSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("ppd.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }
-            }
+            .guardsUnsavedChanges(rows, ready: planRead, cancel: "common.cancel")
             .confirmationDialog(L10n.tr("inst.replace_q"), isPresented: $replacing, titleVisibility: .visible) {
                 Button(L10n.tr("ppd.monthly"), role: .destructive) { Task { await monthly() } }
             }
@@ -88,7 +88,7 @@ struct PaymentPlanSheet: View {
             .alert(L10n.tr("ppd.record"), isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } })) {
                 Button(L10n.tr("common.close"), role: .cancel) {}
             } message: { Text(refused ?? "") }
-            .task { await load() }
+            .task { await load(); planRead = true }
         }
     }
 

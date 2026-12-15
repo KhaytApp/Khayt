@@ -5,6 +5,14 @@
 const { html, rawHtml } = global.KhaytHtml || require('../lib/html-tag.js');
 /* C2 PR 2b: the shared line icons (renderer/icons.js), or nothing: never an emoji. Bed Ready
  * replaces renderDashboard (bedready-home.js) and calls nothing else here, so no Bed Ready branch. */
+/* C2: chart text drawn in SVG reads its type role (renderer/css/design-scale.css) the way CSS
+ * would, so the type-scale ratchet sees it; without the roles (tests, Bed Ready) the old size. */
+const _dFs = (role, fallback) => {
+  try {
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--fs-${role}`));
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  } catch { return fallback; }
+};
 const _dIco = (name, size) => {
   const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.iconHtml(name, size || 15) : '';
   return svg ? html`<span class="pf-ico" aria-hidden="true">${svg}</span>` : '';
@@ -41,20 +49,20 @@ function buildFarmLocationOverview() {
   const cards = rows.map((r) => html`
     <button type="button" class="farm-loc-card card" data-act="filter-location" data-id="${r.loc.id}"
       style="text-align:start;padding:12px 14px;cursor:pointer;border:1px solid var(--border);${activeLocation === r.loc.id ? 'border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);' : ''}">
-      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${r.loc.name}</div>
-      <div style="font-size:11px;color:var(--text-muted);line-height:1.5;">
+      <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:6px;">${r.loc.name}</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);line-height:1.5;">
         ${r.printers} ${t('farm.loc_printers') || 'printers'}
         · ${r.printing} ${t('farm.loc_printing') || 'printing'}
         · ${r.pending} ${t('farm.loc_pending') || 'pending'}
       </div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">
         ${r.activeHrs.toFixed(1)}h ${t('farm.loc_queue') || 'in queue'}
         · ${t('farm.loc_today') || 'today'} ${fmtMoney(r.todayRev)}
       </div>
     </button>`);
 
   const unassignedHtml = unassigned.length
-    ? html`<p style="font-size:11px;color:var(--text-muted);margin:8px 0 0;">
+    ? html`<p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:8px 0 0;">
         ${t('farm.unassigned_jobs', { n: unassigned.length, h: unassignedHrs.toFixed(1) }) || `${unassigned.length} jobs (${unassignedHrs.toFixed(1)}h) not tied to a site printer yet`}
       </p>`
     : '';
@@ -82,38 +90,38 @@ function buildSoloDashboardQuickRow(ctx) {
 
   return html`
     <div class="solo-dash-quick card" style="padding:14px 16px;margin-bottom:14px;border:1px solid var(--border);">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;" data-i18n="dash.solo_title">Your shop today</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;" data-i18n="dash.solo_title">Your shop today</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;">
         <button type="button" class="btn" data-act="goto-tab" data-tab="calculator-tab" style="justify-content:flex-start;text-align:start;">
           <span style="font-size:18px;">◎</span>
           <span class="col" style="gap:2px;align-items:flex-start;">
-            <strong style="font-size:13px;" data-i18n="dash.solo_new_quote">New quote</strong>
-            <span style="font-size:11px;color:var(--text-muted);font-weight:400;" data-i18n="dash.solo_new_quote_sub">Calculator</span>
+            <strong style="font-size:var(--fs-body, 13px);" data-i18n="dash.solo_new_quote">New quote</strong>
+            <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);font-weight:400;" data-i18n="dash.solo_new_quote_sub">Calculator</span>
           </span>
         </button>
         <button type="button" class="btn ghost" data-act="goto-tab" data-tab="queue-tab" style="justify-content:flex-start;text-align:start;">
           ${_dIco('download', 18)}
           <span class="col" style="gap:2px;align-items:flex-start;">
-            <strong style="font-size:13px;">${t('waiting.title') || 'Job Intake'}</strong>
-            <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${intakeCount} ${t('dash.solo_active') || 'active'}</span>
+            <strong style="font-size:var(--fs-body, 13px);">${t('waiting.title') || 'Job Intake'}</strong>
+            <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);font-weight:400;">${intakeCount} ${t('dash.solo_active') || 'active'}</span>
           </span>
         </button>
         <button type="button" class="btn ghost" data-act="goto-tab" data-tab="queue-tab" style="justify-content:flex-start;text-align:start;">
           ${_dIco('clipboard', 18)}
           <span class="col" style="gap:2px;align-items:flex-start;">
-            <strong style="font-size:13px;">${t('dash.solo_quotes') || 'Open quotes'}</strong>
-            <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${quotesCount}</span>
+            <strong style="font-size:var(--fs-body, 13px);">${t('dash.solo_quotes') || 'Open quotes'}</strong>
+            <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);font-weight:400;">${quotesCount}</span>
           </span>
         </button>
         <div class="btn ghost" style="cursor:default;justify-content:flex-start;text-align:start;opacity:1;">
           <span style="font-size:18px;">▤</span>
           <span class="col" style="gap:2px;align-items:flex-start;">
-            <strong style="font-size:13px;">${t('dash.now_printing') || 'Printing'}</strong>
-            <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${printingLabel}</span>
+            <strong style="font-size:var(--fs-body, 13px);">${t('dash.now_printing') || 'Printing'}</strong>
+            <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);font-weight:400;">${printingLabel}</span>
           </span>
         </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-soft);font-size:12px;">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-soft);font-size:var(--fs-meta, 12px);">
         <span><strong>${fmtMoney(todayRev)}</strong> <span style="color:var(--text-muted);" data-i18n="dash.today_rev">today</span></span>
         ${receivables > 0 ? html`<span style="color:var(--warn);"><strong>${fmtMoney(receivables)}</strong> <span data-i18n="dash.receivables">due</span></span>` : ''}
         ${settings.onlineEnabled ? html`<button type="button" class="btn small" id="btnDashCopyIntake">${t('dash.solo_copy_intake') || 'Copy customer link'}</button>` : ''}
@@ -130,13 +138,13 @@ function buildMakerToolsRow() {
     <button type="button" class="btn ghost" data-act="goto-tab" data-tab="${tab}" style="justify-content:flex-start;text-align:start;">
       ${_dIco(icon, 18)}
       <span class="col" style="gap:2px;align-items:flex-start;">
-        <strong style="font-size:13px;">${t(titleKey) || titleFallback}</strong>
-        <span style="font-size:11px;color:var(--text-muted);font-weight:400;">${t(subKey) || subFallback}</span>
+        <strong style="font-size:var(--fs-body, 13px);">${t(titleKey) || titleFallback}</strong>
+        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);font-weight:400;">${t(subKey) || subFallback}</span>
       </span>
     </button>`;
   return html`
     <div class="maker-tools-quick card" style="padding:14px 16px;margin-bottom:14px;border:1px solid var(--border);">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;">${t('dash.maker_tools') || 'Maker tools'}</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px;">${t('dash.maker_tools') || 'Maker tools'}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
         ${card('converter-tab', 'convert', 'tab.converter', 'Converter', 'dash.maker_convert_sub', '3MF / STL → any printer')}
         ${card('colorstudio-tab', 'palette', 'tab.colorstudio', 'Colour Studio', 'dash.maker_colour_sub', 'Plan multi-colour prints')}
@@ -320,7 +328,7 @@ function renderDashboard() {
   const prevMonthRev = _trade(prevMonthDate);
   const revDeltaPct = prevMonthRev > 0 ? ((monthlyRev - prevMonthRev) / prevMonthRev * 100) : null;
   const revDeltaHtml = revDeltaPct !== null
-    ? html`<span class="delta-chip ${revDeltaPct >= 0 ? 'delta-up' : 'delta-down'}" style="font-size:10px;padding:1px 6px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:${revDeltaPct >= 0 ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'};color:${revDeltaPct >= 0 ? 'var(--success)' : 'var(--danger)'};">${revDeltaPct >= 0 ? '▲' : '▼'} ${Math.abs(revDeltaPct).toFixed(0)}%</span>`
+    ? html`<span class="delta-chip ${revDeltaPct >= 0 ? 'delta-up' : 'delta-down'}" style="font-size:var(--fs-eyebrow, 10px);padding:1px 6px;border-radius:var(--r-md, 10px);margin-inline-start:6px;font-weight:600;background:${revDeltaPct >= 0 ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'};color:${revDeltaPct >= 0 ? 'var(--success)' : 'var(--danger)'};">${revDeltaPct >= 0 ? '▲' : '▼'} ${Math.abs(revDeltaPct).toFixed(0)}%</span>`
     : '';
 
   // Revenue forecast: project month-end based on daily rate so far
@@ -330,7 +338,7 @@ function renderDashboard() {
     ? Math.round((monthlyRev / dayOfMonth) * daysInMonth)
     : monthlyRev;
   const forecastHtml = dayOfMonth < daysInMonth && monthlyRev > 0
-    ? html`<span style="font-size:10px;padding:1px 7px;border-radius:10px;margin-inline-start:6px;font-weight:600;background:rgba(99,102,241,0.15);color:#818cf8;" title="${t('dash.forecast_tip')}">${t('dash.forecast')} ${fmtPrice(forecastRev)}</span>`
+    ? html`<span style="font-size:var(--fs-eyebrow, 10px);padding:1px 7px;border-radius:var(--r-md, 10px);margin-inline-start:6px;font-weight:600;background:rgba(99,102,241,0.15);color:#818cf8;" title="${t('dash.forecast_tip')}">${t('dash.forecast')} ${fmtPrice(forecastRev)}</span>`
     : '';
 
   // 30-day daily revenue sparkline data
@@ -353,7 +361,7 @@ function renderDashboard() {
   }).join(' ');
   const sparkHtml = html`
     <div style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;">
-      <span style="font-size:11px;color:var(--text-muted);">${t('dash.sparkline_30d')}</span>
+      <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.sparkline_30d')}</span>
       <svg width="${sparkW}" height="${sparkH}" style="display:block;overflow:visible;">
         <polyline points="${sparkPts}" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
         <circle cx="${sparkData.map((v,i)=>Math.round((i/(sparkDays-1))*sparkW)).slice(-1)[0]}" cy="${Math.round(sparkH-(sparkData[sparkData.length-1]/sparkMax)*sparkH*0.9)}" r="3" fill="var(--primary)"/>
@@ -466,11 +474,11 @@ function renderDashboard() {
           </div>
           <div class="dash-order-meta">
             <span class="badge ${o.status}">${t('queue.' + o.status)}</span>
-            <span style="font-size:11px; color:var(--warning);">${_dIco('clock', 12)}${hoursAgo}h (>${threshold}h)</span>
+            <span style="font-size:var(--fs-eyebrow, 11px); color:var(--warning);">${_dIco('clock', 12)}${hoursAgo}h (>${threshold}h)</span>
           </div>
         </div>`;
       })}
-      ${staleOrders.length > 5 ? html`<div style="font-size:11.5px;color:var(--text-muted);padding:6px 0;">+${staleOrders.length - 5} more</div>` : ''}
+      ${staleOrders.length > 5 ? html`<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);padding:6px 0;">+${staleOrders.length - 5} more</div>` : ''}
     </div>`;
 
 
@@ -521,30 +529,30 @@ function renderDashboard() {
       <h3 class="dash-section-head" style="margin-bottom:10px;">${t('dash.today_title')}</h3>
       <div style="display:flex;flex-wrap:wrap;gap:16px;">
         <div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
-          <span style="font-size:22px;font-weight:700;color:${todayDone.length > 0 ? 'var(--success)' : 'var(--text-muted)'};">${todayDone.length}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_done')}</span>
+          <span style="font-size:var(--fs-figure, 22px);font-weight:700;color:${todayDone.length > 0 ? 'var(--success)' : 'var(--text-muted)'};">${todayDone.length}</span>
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.today_done')}</span>
         </div>
         ${biz && todayDone.length > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:90px;">
-          <span style="font-size:22px;font-weight:700;color:var(--primary);">${fmtMoney(todayRev)}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_rev')}</span>
+          <span style="font-size:var(--fs-figure, 22px);font-weight:700;color:var(--primary);">${fmtMoney(todayRev)}</span>
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.today_rev')}</span>
         </div>` : ''}
         ${todayNew.length > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
-          <span style="font-size:22px;font-weight:700;color:var(--text);">${todayNew.length}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_new')}</span>
+          <span style="font-size:var(--fs-figure, 22px);font-weight:700;color:var(--text);">${todayNew.length}</span>
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.today_new')}</span>
         </div>` : ''}
         ${nowPrinting.length > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:72px;">
-          <span style="font-size:22px;font-weight:700;color:var(--warning);">${nowPrinting.length}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${t('dash.now_printing')}</span>
+          <span style="font-size:var(--fs-figure, 22px);font-weight:700;color:var(--warning);">${nowPrinting.length}</span>
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.now_printing')}</span>
         </div>` : ''}
         ${todayMatG > 0 ? html`<div style="display:flex;flex-direction:column;align-items:center;min-width:90px;">
-          <span style="font-size:22px;font-weight:700;color:var(--text);">${Math.round(todayMatG)}g</span>
-          <span style="font-size:11px;color:var(--text-muted);">${t('dash.today_mat')}</span>
+          <span style="font-size:var(--fs-figure, 22px);font-weight:700;color:var(--text);">${Math.round(todayMatG)}g</span>
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dash.today_mat')}</span>
         </div>` : ''}
       </div>
-      ${biz && todayDone.length > 0 ? html`<div style="margin-top:10px;border-top:1px solid var(--border-soft);padding-top:8px;">${todayDone.slice(0, 5).map(o => html`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:12.5px;">
+      ${biz && todayDone.length > 0 ? html`<div style="margin-top:10px;border-top:1px solid var(--border-soft);padding-top:8px;">${todayDone.slice(0, 5).map(o => html`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:var(--fs-meta, 12.5px);">
           <span style="color:var(--text);">${o.project || t('inv.walk_in')}</span>
           <span style="color:var(--success);font-weight:600;">${fmtOrderPrice(o.price, o)}</span>
-        </div>`)}${todayDone.length > 5 ? html`<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">+${todayDone.length - 5} more</div>` : ''}</div>` : ''}
+        </div>`)}${todayDone.length > 5 ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">+${todayDone.length - 5} more</div>` : ''}</div>` : ''}
     </div>` : ''}
 
     ${biz && settings.monthlyGoal > 0 ? (() => {
@@ -760,11 +768,11 @@ function renderDashboard() {
         const hasPhone = !!(client?.phone || '').trim();
         const sentCount = +q.followUpCount || 0;
         const sentChip = sentCount > 0
-          ? html`<span style="font-size:10.5px;color:var(--text-muted);" title="${t('quote.followup_count', { n: sentCount })}">✓${sentCount}</span>`
+          ? html`<span style="font-size:var(--fs-eyebrow, 10.5px);color:var(--text-muted);" title="${t('quote.followup_count', { n: sentCount })}">✓${sentCount}</span>`
           : '';
         const followBtn = hasPhone
           ? html`<button class="btn small ghost" data-act="quote-followup" data-id="${q.id}" title="${t('quote.followup_btn')}">${t('quote.followup_btn')}</button>`
-          : html`<span style="font-size:10.5px;color:var(--text-muted);">${t('quote.followup_no_phone')}</span>`;
+          : html`<span style="font-size:var(--fs-eyebrow, 10.5px);color:var(--text-muted);">${t('quote.followup_no_phone')}</span>`;
         return html`<div class="dash-order-row">
           <div class="dash-order-info">
             <strong>${q.project || t('inv.walk_in')}</strong>
@@ -828,12 +836,12 @@ function renderDashboard() {
       return html`<div class="dash-card forecast-card" style="margin-bottom:14px;">
         <h3 class="dash-section-head" style="color:var(--warning);">${t('dash.mat_forecast')}</h3>
         ${forecastItems.map(f => html`
-          <div class="forecast-row ${f.urgent ? 'urgent' : 'warn'}" style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:5px;margin-bottom:4px;background:${f.urgent ? 'rgba(220,38,38,0.08)' : 'rgba(245,166,35,0.08)'};">
+          <div class="forecast-row ${f.urgent ? 'urgent' : 'warn'}" style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:var(--r-sm, 5px);margin-bottom:4px;background:${f.urgent ? 'rgba(220,38,38,0.08)' : 'rgba(245,166,35,0.08)'};">
             <span class="forecast-mat" style="font-weight:500;">${f.material}</span>
-            <span class="forecast-days" style="font-size:12px;color:${f.urgent ? 'var(--danger)' : 'var(--warning)'};">
+            <span class="forecast-days" style="font-size:var(--fs-meta, 12px);color:${f.urgent ? 'var(--danger)' : 'var(--warning)'};">
               ${f.available < 0 ? t('dash.mat_queue_exceeds') : t('dash.mat_days_left', { n: f.daysRemaining })}
             </span>
-            <span class="forecast-stock" style="font-size:11px;color:var(--text-muted);">${f.available}g</span>
+            <span class="forecast-stock" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${f.available}g</span>
           </div>`)}
       </div>`;
     })()}
@@ -892,7 +900,7 @@ function renderFilamentAnalytics() {
     revenueOf: orderEarnedBase,
   });
   if (rows.length === 0) {
-    el.innerHTML = html`<p style="color:var(--text-muted);font-size:13px;">${t('an.filament_no_data')}</p>`;
+    el.innerHTML = html`<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${t('an.filament_no_data')}</p>`;
     return;
   }
 
@@ -952,7 +960,7 @@ function renderMaterialUsageChart() {
   const materials = usage.materials;
 
   if (materials.length === 0) {
-    el.innerHTML = html`<p style="color:var(--text-muted);font-size:13px;padding:8px 0;">${t('an.mat_usage_empty') || 'No usage data yet. Spool weights update as orders complete.'}</p>`;
+    el.innerHTML = html`<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);padding:8px 0;">${t('an.mat_usage_empty') || 'No usage data yet. Spool weights update as orders complete.'}</p>`;
     return;
   }
 
@@ -979,7 +987,7 @@ function renderMaterialUsageChart() {
     const val = (maxG / TICKS) * i;
     const lbl = val >= 1000 ? (val / 1000).toFixed(1) + 'kg' : val.toFixed(0) + 'g';
     s.push(html`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#ffffff10" stroke-width="1"/>`);
-    s.push(html`<text x="${(padL - 5).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#6b7793">${lbl}</text>`);
+    s.push(html`<text x="${(padL - 5).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="${_dFs('eyebrow', 9.5)}" fill="#6b7793">${lbl}</text>`);
   }
 
   // Stacked bars
@@ -996,14 +1004,14 @@ function renderMaterialUsageChart() {
     }
     // Month label
     const cx = (x + bw / 2).toFixed(1);
-    s.push(html`<text x="${cx}" y="${(padT + chartH + 18).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#6b7793">${m.label}</text>`);
+    s.push(html`<text x="${cx}" y="${(padT + chartH + 18).toFixed(1)}" text-anchor="middle" font-size="${_dFs('eyebrow', 9.5)}" fill="#6b7793">${m.label}</text>`);
   });
 
   s.push(html`</svg>`);
 
   // Legend
   const legendHtml = materials.map(mat =>
-    html`<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-dim);">
+    html`<span style="display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-meta, 11.5px);color:var(--text-dim);">
       <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${safeCssColor(matColors[mat])};"></span>
       ${mat}
     </span>`

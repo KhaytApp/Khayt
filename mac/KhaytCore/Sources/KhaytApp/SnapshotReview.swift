@@ -95,6 +95,30 @@ extension Snapshot {
         }
         shop.printers.clearReadingsForTesting()
 
+        // C2b, screen 3: the Library — its grid, and the inspector on one
+        // model (the sample's falcon), as the help pass selects it.
+        shop.clearLibraryFilter()
+        shop.libraryFlat = true
+        shop.shelf = .library(nil)
+        shop.fileSelection = ["PF-sample-falcon"]
+        await shop.settleLibraryFacets()
+        await settle(); await settle()
+        let library: [(name: String, view: AnyView, size: CGSize)] = [
+            ("c2b-library-grid", AnyView(LibraryGrid(shop: shop)), CGSize(width: 1000, height: 700)),
+            ("c2b-library-inspector", AnyView(LibraryInspector(shop: shop).background(Khayt.surface)),
+             CGSize(width: 340, height: 1000)),
+        ]
+        for (name, view, size) in library {
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let ok = await helpHosted(view, shop: shop, rtl: rtl, size: size, to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): \(shop.selectedFile?.id ?? "no model selected")")
+        }
+        shop.fileSelection = []
+
         // C4 (Figma 410:327): the job page's bar, and its three menus drawn
         // open from the same items (a real menu cannot be photographed
         // offscreen). A job being worked on with an invoice, then one whose
@@ -128,6 +152,75 @@ extension Snapshot {
             say("\(name) \(job.reference) \(ok ? "ok" : "FAILED")")
             if ok { files[name] = "\(lang)/review-\(name).png" }
             notes.append("[\(lang)] \(name): \(job.reference), \(job.status)\(job.voided ? ", voided" : "")")
+        }
+
+        // C2b (Figma 409:310), screen 4: Reports on the type roles. The cards
+        // load from the sample book themselves; the machine rows are drawn
+        // from a made-up report, in memory (the page's own scroll view
+        // photographs blank, so its rows are drawn alone).
+        func machine(_ id: String, _ name: String, _ colour: String, jobs: Int, hours: Double, net: Double) -> String {
+            let revenue = net / 0.9
+            return #"{"machineId":"\#(id)","name":"\#(name)","color":"\#(colour)","jobs":\#(jobs),"revenue":\#(revenue),"materialCost":\#(revenue * 0.1),"#
+                + #""linkedExpenses":0,"maintenance":0,"net":\#(net),"marginPct":\#(net > 0 ? 90 : 0),"hours":\#(hours),"measured":\#(jobs),"targetHoursPerDay":8,"utilisationPct":\#(min(120, hours / 2.4))}"#
+        }
+        let plRows = [machine("M1", "Workshop U1", "#0A84FF", jobs: 41, hours: 212, net: 6880),
+                      machine("M2", "Bench CORE One", "#FF9F0A", jobs: 29, hours: 148, net: 4310),
+                      machine("M3", "New Bambu", "#30D158", jobs: 3, hours: 0, net: 0)]
+        let plText = #"{"rows":["# + plRows.joined(separator: ",")
+            + #"],"totals":{"jobs":73,"revenue":12433,"materialCost":1243,"linkedExpenses":0,"maintenance":0,"net":11190,"hours":360,"measured":73}}"#
+        let plReport = try? JSONDecoder().decode(KhaytEngine.MachineProfitReport.self, from: Data(plText.utf8))
+        // C2b screen 5: the two densest analytics tables, from made-up
+        // reports (no engine calls: the scene adds nothing to the JS ceiling).
+        // Long names in both languages beside six-figure money, which is
+        // where a role change would cut first.
+        func product(_ id: String, _ name: String, jobs: Int, revenue: Double, hours: Double) -> String {
+            let cost = revenue * 0.38, profit = revenue - cost
+            return #"{"productId":"\#(id)","name":"\#(name)","jobs":\#(jobs),"revenue":\#(revenue),"cost":\#(cost),"hours":\#(hours),"profit":\#(profit),"marginPct":62,"profitPerHour":\#(hours > 0 ? profit / hours : 0)}"#
+        }
+        let ppRows = [product("P1", "Museum replica — Kings (full set, painted)", jobs: 12, revenue: 184_250.75, hours: 410),
+                      product("P2", "مجسم الكعبة للمكتب — نسخة فاخرة", jobs: 31, revenue: 47_310.5, hours: 96),
+                      product("P3", "HVAC duct adapter", jobs: 4, revenue: 2_100, hours: 18),
+                      product("P4", "Untagged", jobs: 2, revenue: 0, hours: 0)]
+        let ppText = #"{"rows":["# + ppRows.joined(separator: ",")
+            + #"],"totals":{"revenue":233661.25,"cost":88791.28,"hours":524,"profit":144869.97,"jobs":49,"marginPct":62,"profitPerHour":276.47,"bestPerHour":null}}"#
+        func client(_ id: String, _ name: String, value: Double, jobs: Int, days: Int?, quiet: Bool, share: Double) -> String {
+            #"{"clientId":"\#(id)","name":"\#(name)","value":\#(value),"jobs":\#(jobs),"averageJob":\#(value / Double(max(jobs, 1))),"daysSince":\#(days.map(String.init) ?? "null"),"quiet":\#(quiet),"shareOfRevenue":\#(share),"inFlight":\#(quiet ? 0 : 12_400.5)}"#
+        }
+        let cvRows = [client("C1", "مؤسسة الأفق للتصميم والطباعة ثلاثية الأبعاد", value: 312_480.9, jobs: 58, days: 3, quiet: false, share: 0.41),
+                      client("C2", "Northwind Architecture & Model Studio", value: 96_115, jobs: 22, days: 120, quiet: true, share: 0.13),
+                      client("C3", "Sara", value: 840, jobs: 1, days: nil, quiet: false, share: 0.001)]
+        let cvText = #"{"rows":["# + cvRows.joined(separator: ",")
+            + #"],"totals":{"earned":760000,"clients":3,"topShare":0.41,"quiet":1}}"#
+        let earns = try? JSONDecoder().decode(KhaytEngine.ProductProfit.self, from: Data(ppText.utf8))
+        let worth = try? JSONDecoder().decode(KhaytEngine.ClientValue.self, from: Data(cvText.utf8))
+        let reports: [(name: String, view: AnyView)] = [
+            ("c2b-reports-analytics", AnyView(VStack(alignment: .leading, spacing: 18) {
+                ClientValueTable(shop: shop, report: worth)
+                ProductProfitTable(shop: shop, report: earns)
+            }.padding(20).frame(width: 1000, alignment: .topLeading).background(Khayt.ground))),
+            ("c2b-reports-cards", AnyView(VStack(alignment: .leading, spacing: 18) {
+                BestUseOfPrinterCard(shop: shop, report: shop.profitPerHour)
+                RevenueTrendCards(shop: shop)
+                FilamentReportCards(shop: shop)
+                CompletionHeatmapCard(shop: shop)
+            }.padding(20).frame(width: 1000, alignment: .topLeading).background(Khayt.ground))),
+            ("c2b-reports-machines", AnyView(Group {
+                if let plReport { MachineProfitPage(shop: shop, report: plReport).rows(plReport) }
+            }.padding(20).frame(width: 1100, alignment: .topLeading).background(Khayt.ground))),
+        ]
+        for (name, view) in reports {
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let ok = await helpHosted(view, shop: shop, rtl: rtl, size: nil, to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            let what = name.hasSuffix("machines")
+                ? (plReport == nil ? "the made-up report did not decode" : "three made-up machines")
+                : name.hasSuffix("analytics")
+                ? (earns == nil || worth == nil ? "a made-up report did not decode" : "made-up customers and products")
+                : "\(shop.orders.count) sample jobs"
+            notes.append("[\(lang)] \(name): \(what)")
         }
 
         let url = dir.appending(path: "manifest.json")

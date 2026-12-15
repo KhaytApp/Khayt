@@ -186,10 +186,10 @@ struct MachineProfitPage: View {
             // The rows, added up — and they ARE the rows: the rule returns both
             // so a screen cannot show a sum that is not in the table above it.
             HStack {
-                Text(words.callIt("mac.mpl_all_machines")).font(.callout.weight(.semibold))
+                Text(words.callIt("mac.mpl_all_machines")).font(TypeScale.body(weight: .semibold))
                 Spacer()
                 Text(Money.text(report.totals.net, shop.currency))
-                    .font(.title3.weight(.semibold).monospacedDigit())
+                    .font(TypeScale.title(weight: .semibold).monospacedDigit())
                     .foregroundStyle(report.totals.net >= 0 ? Khayt.done : Khayt.late)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -208,7 +208,7 @@ struct MachineProfitPage: View {
             // A shop that reads 90% as profit has been misled by a screen that
             // was accurate. So the screen says so.
             Text(words.callIt("mac.mpl_not_net"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 2)
 
@@ -216,7 +216,7 @@ struct MachineProfitPage: View {
             // only when some printer printed in the range.
             if success.contains(where: { $0.finished + $0.failed + $0.cancelled + $0.unknown > 0 }) {
                 Text(words.callIt("mac.mpl_right_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 2)
             }
@@ -236,7 +236,7 @@ struct MachineProfitPage: View {
             // dashes beside it are self-explaining.
             if Self.noTargetsAnywhere(report) {
                 Text(words.callIt("mac.mpl_no_target"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 2)
             }
@@ -263,12 +263,12 @@ struct MachineProfitPage: View {
                         } ?? Color.secondary)
                         .frame(width: 4, height: 15)
                     Text(row.name.isEmpty ? row.machineId : row.name)
-                        .font(.headline)
+                        .font(TypeScale.body(weight: .semibold))
                     Text(words.counting(row.jobs, "mac.jobs_word"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                     Spacer()
                     Text(Money.text(row.net, shop.currency))
-                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .font(TypeScale.title(weight: .semibold).monospacedDigit())
                         .foregroundStyle(row.net >= 0 ? Khayt.done : Khayt.late)
                 }
                 // What it earned, and the three things taken off it — laid out
@@ -303,48 +303,48 @@ struct MachineProfitPage: View {
                     // one that earned little in three hundred are the same
                     // figure on the left and completely different machines.
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(words.callIt("mac.mpl_hours")).font(.caption)
+                        Text(words.callIt("mac.mpl_hours")).font(TypeScale.caption())
                             .foregroundStyle(.secondary)
                         Text(Money.quantity(row.hours, decimals: 1)
                              + words.callIt("common.hours_short"))
-                            .font(.callout.monospacedDigit())
+                            .font(TypeScale.body().monospacedDigit())
                         // Only when some of it was estimated rather than
                         // measured — a figure built from quotes should not
                         // imply the machine was timed.
                         if row.measured < row.jobs {
                             Text(words.callIt("mac.mpl_estimated",
                                               ["n": .number(Double(row.jobs - row.measured))]))
-                                .font(.caption2).foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         }
                     }
                     // ── AND HOW OFTEN IT CAME OUT RIGHT ───────────────────
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(words.callIt("mac.mpl_prints")).font(.caption).foregroundStyle(.secondary)
-                        Text(MachineProfitPage.prints(success, words)).font(.callout.monospacedDigit())
+                        Text(words.callIt("mac.mpl_prints")).font(TypeScale.caption()).foregroundStyle(.secondary)
+                        Text(MachineProfitPage.prints(success, words)).font(TypeScale.body().monospacedDigit())
                     }
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(words.callIt("mac.mpl_right")).font(.caption).foregroundStyle(.secondary)
+                        Text(words.callIt("mac.mpl_right")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         Text(MachineProfitPage.cameOutRight(success, percent: percent, words))
-                            .font(.callout.monospacedDigit())
+                            .font(TypeScale.body().monospacedDigit())
                             .foregroundStyle(MachineProfitPage.toneStyle(tone, enough: success?.enough == true))
                     }
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(words.callIt("an.utilization_pct")).font(.caption)
+                        Text(words.callIt("an.utilization_pct")).font(TypeScale.caption())
                             .foregroundStyle(.secondary)
                         // NOT CAPPED. A machine running half as much again as
                         // it is meant to is the finding — it is how a shop
                         // learns which printer to buy a second of. An em dash
                         // where no target is set, because zero reads as idle.
                         Text(row.utilisationPct.map { Money.quantity($0, decimals: 0) + "%" } ?? "—")
-                            .font(.callout.monospacedDigit())
+                            .font(TypeScale.body().monospacedDigit())
                             .foregroundStyle(Self.utilisationTint(row.utilisationPct))
                     }
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(words.callIt("an.margin")).font(.caption).foregroundStyle(.secondary)
+                        Text(words.callIt("an.margin")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         // AN EM DASH, NOT 0%. A machine that earned nothing has
                         // no margin, and zero reads as "broke even".
                         Text(row.marginPct.map { Money.quantity($0, decimals: 1) + "%" } ?? "—")
-                            .font(.callout.monospacedDigit())
+                            .font(TypeScale.body().monospacedDigit())
                             .foregroundStyle(tint(row.marginPct))
                     }
                 }
@@ -392,17 +392,17 @@ struct MachineProfitPage: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(words.callIt("an.machine_accuracy"))
-                            .font(.callout.weight(.semibold))
+                            .font(TypeScale.body(weight: .semibold))
                         Spacer()
                         if let all, let pct = all.hoursDeltaPct {
                             // The shop's own figure, off the same readings as
                             // the rows beneath it. The two used to be computed
                             // separately and nothing made them agree.
                             Text(signed(pct))
-                                .font(.callout.weight(.semibold).monospacedDigit())
+                                .font(TypeScale.body(weight: .semibold).monospacedDigit())
                                 .foregroundStyle(tint(pct))
                             Text(words.counting(all.sampled, "mac.acc_prints"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(rows) { row in Line(shop: shop, row: row) }
@@ -416,7 +416,7 @@ struct MachineProfitPage: View {
                     // calibrated. A shop seeing two prints here rather than
                     // twenty is seeing the truth about its evidence.
                     Text(words.callIt("mac.acc_measured_only"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 2)
                 }
@@ -451,20 +451,20 @@ struct MachineProfitPage: View {
                         } ?? Color.secondary)
                         .frame(width: 4, height: 15)
                     Text(machine?.name ?? row.machineId)
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     Text(words.counting(row.sampled, "mac.acc_prints"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                     Spacer()
                     // Quoted, then measured, then the gap — in that order,
                     // because the gap is only readable if the two figures it
                     // came from are on the same line.
-                    Text(hours(row.estHours)).font(.caption.monospacedDigit())
+                    Text(hours(row.estHours)).font(TypeScale.caption().monospacedDigit())
                         .foregroundStyle(.secondary)
-                    Image(systemName: "arrow.forward").font(.caption).foregroundStyle(.secondary)
-                    Text(hours(row.actHours)).font(.caption.monospacedDigit())
+                    Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(.secondary)
+                    Text(hours(row.actHours)).font(TypeScale.caption().monospacedDigit())
                         .foregroundStyle(.secondary)
                     Text(row.hoursDeltaPct.map(signed) ?? "—")
-                        .font(.callout.weight(.semibold).monospacedDigit())
+                        .font(TypeScale.body(weight: .semibold).monospacedDigit())
                         .foregroundStyle(row.hoursDeltaPct.map(tint) ?? .secondary)
                         .frame(minWidth: 56, alignment: .trailing)
                 }
@@ -499,30 +499,30 @@ struct MachineProfitPage: View {
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(shop.words.callIt("mac.acc_power_title"))
-                        .font(.callout.weight(.semibold))
+                        .font(TypeScale.body(weight: .semibold))
                     ForEach(rows) { row in
                         let machine = shop.machines.first { $0.id == row.machineId }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(machine?.name ?? row.machineId).font(.callout.weight(.medium))
+                            Text(machine?.name ?? row.machineId).font(TypeScale.body(weight: .medium))
                             Text(shop.words.counting(row.sampled, "mac.acc_prints"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                             Spacer()
                             Text(Money.quantity(row.wh / 1000, decimals: 2) + " " + shop.words.callIt("mac.unit_kwh"))
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                .font(TypeScale.caption().monospacedDigit()).foregroundStyle(.secondary)
                             Text(Money.text(row.estCost, shop.currency))
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            Image(systemName: "arrow.forward").font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption().monospacedDigit()).foregroundStyle(.secondary)
+                            Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(.secondary)
                             Text(Money.text(row.actCost, shop.currency))
-                                .font(.caption.monospacedDigit())
+                                .font(TypeScale.caption().monospacedDigit())
                             Text(row.deltaPct.map { ($0 >= 0 ? "+" : "−") + Money.quantity(abs($0), decimals: 1) + "%" } ?? "—")
-                                .font(.callout.weight(.semibold).monospacedDigit())
+                                .font(TypeScale.body(weight: .semibold).monospacedDigit())
                                 .foregroundStyle(row.deltaPct.map { $0 >= 25 ? Khayt.late : ($0 >= 10 ? Khayt.attention : Khayt.done) } ?? .secondary)
                                 .frame(minWidth: 56, alignment: .trailing)
                         }
                         .card(padding: 12)
                     }
                     Text(shop.words.callIt("mac.acc_power_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 2)
                 }
@@ -539,12 +539,12 @@ struct MachineProfitPage: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
                 // The minus sign belongs to the figure, not to a separate
                 // label: `Money.text` of a negative already writes one, and a
                 // cost stored positive has to be SHOWN as what it takes away.
                 Text((negative && amount > 0 ? "−" : "") + Money.text(amount, shop.currency))
-                    .font(.callout.monospacedDigit())
+                    .font(TypeScale.body().monospacedDigit())
                     .foregroundStyle(negative && amount > 0 ? Khayt.late : .primary)
             }
         }

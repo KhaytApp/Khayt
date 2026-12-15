@@ -2183,3 +2183,89 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "نسخ المرجع";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "بانتظار الإرسال · %d";
+"waiting.at" = "بانتظار الإرسال · %@";
+"waiting.undo" = "تراجع";
+"waiting.open" = "فتح";
+"waiting.sending" = "جارٍ الإرسال…";
+"waiting.later_first" = "تراجع عن تغيير %@ أولًا";
+"waiting.money" = "يُعكس المال من صفحته";
+"waiting.changed" = "لا يمكن التراجع: تغيّر منذ ذلك";
+"waiting.sent" = "أُرسل بالفعل";
+"waiting.keeps" = "مرقّم: ألغِه بدلًا من ذلك";
+"waiting.earlier.title" = "تغييرات سابقة · %d";
+"waiting.earlier.detail" = "قبل هذا الإصدار · تُرسل كما هي";
+"waiting.confirm.title" = "التراجع عن هذا التغيير؟";
+"waiting.confirm.undo" = "تراجع عن التغيير";
+"waiting.confirm.keep" = "أبقِه";
+"waiting.confirm.message" = "يعود كما كان عند %@. لم يصل إلى الماك، فلا يتغيّر شيء آخر.";
+"waiting.undo.busy" = "هناك إرسال جارٍ. حاول بعد لحظة.";
+"waiting.undo.changed" = "تغيّر منذ ذلك، فلا يمكن التراجع عنه هنا.";
+"waiting.undo.sent" = "أُرسل بالفعل. لم يتغيّر شيء.";
+"waiting.kind.stage" = "المرحلة";
+"waiting.kind.job" = "الطلب";
+"waiting.kind.new_job" = "طلب جديد";
+"waiting.kind.quote" = "عرض سعر";
+"waiting.kind.ship" = "الشحن";
+"waiting.kind.payment" = "دفعة";
+"waiting.kind.refund" = "استرداد";
+"waiting.kind.void" = "إلغاء";
+"waiting.kind.credit_note" = "إشعار دائن";
+"waiting.kind.expense" = "مصروف";
+"waiting.kind.spool" = "بكرة";
+"waiting.kind.waste" = "هدر";
+"waiting.kind.machine" = "الآلة";
+"waiting.kind.care" = "الصيانة";
+"waiting.kind.supplier" = "المورّد";
+"waiting.kind.customer" = "ملاحظة العميل";
+"waiting.kind.waiting_list" = "قائمة الانتظار";
+"waiting.kind.plan" = "خطة الدفع";
+"waiting.kind.change" = "تغيير";
+"waiting.unchecked" = "لم يُتحقَّق منه: افتح الطلب";
+"waiting.undo.kept" = "المال، أو طلب تحتفظ به الورشة، يُغيَّر في صفحته. لم يتغيّر شيء.";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "لم يردّ الماك. لم يُحفظ شيء.";
+"error.mac_no_answer_maybe" = "لم يردّ الماك في الوقت المناسب. تحقّق هل حُفظ قبل أن تحاول مرة أخرى.";
+"error.cloud_no_answer" = "لم تردّ سحابة خيط. لم يُحفظ شيء.";
+"error.cloud_no_answer_maybe" = "لم تردّ سحابة خيط في الوقت المناسب. تحقّق هل حُفظ قبل أن تحاول مرة أخرى.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "تجاهل التغييرات؟";
+"common.discard" = "تجاهل التغييرات";
+"common.keep_editing" = "متابعة التعديل";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "تكرار الطلب";
+"dup.title" = "تكرار الطلب";
+"dup.title.quote" = "تكرار عرض السعر";
+"dup.project" = "المشروع";
+"dup.footer.job" = "يُسعَّر من جديد بقواعد الورشة على الماك. تُنسخ القطع والإضافات والملاحظات، ولا تُنسخ الدفعات والتواريخ.";
+"dup.footer.quote" = "نسخة عرض السعر عرضُ سعر جديد، يُسعَّر من جديد بقواعد الورشة على الماك.";
+"dup.set_due" = "تحديد تاريخ تسليم";
+"dup.due" = "التسليم";
+"dup.machine" = "الآلة";
+"dup.machine.none" = "ليس بعد";
+"dup.save" = "تكرار";
+"dup.saving" = "جارٍ التكرار…";
+"dup.made.title" = "تمّت النسخة";
+"dup.made.total" = "الإجمالي";
+"dup.made.note" = "سعّرها الماك. صارت في الطلبات الآن.";
+"dup.made.quote_note" = "سعّرها الماك. صارت في عروض الأسعار الآن.";
+"dup.open_copy" = "فتح النسخة";
+"dup.bad_project" = "أعطِ النسخة اسمًا لا يتجاوز 200 حرف.";
+"dup.bad_due" = "تاريخ التسليم هذا ليس يومًا صحيحًا.";
+"dup.quote_has_no_due" = "عرض السعر ليس له تاريخ تسليم.";
+"dup.needs_role" = "دور هذا الهاتف لا يسمح بهذه النسخة.";
+"dup.needs_key" = "اربط هذا الهاتف بالرقم لتكرار الطلبات.";
+"dup.gone" = "هذا الطلب لم يعد في الدفتر.";
+"dup.voided" = "أُلغي هذا الطلب، فلا يمكن نسخه.";
+"dup.no_parts" = "لا قطع في هذا الطلب لنسخها.";
+"dup.no_machine" = "هذه الآلة لم تعد في الورشة.";
+"dup.bad_field" = "رفض الماك النسخة. حدّث خيط على هذا الهاتف.";
+"dup.no_route" = "الماك لا يكرّر الطلبات بعد. حدّث خيط على الماك.";
+"dup.refused" = "رفض الماك النسخة.";
+"dup.unknown" = "لا جواب واضح من الماك. ربما صُنعت النسخة: التكرار مرة أخرى يرسل الطلب نفسه، ولن يصنعها الماك مرتين.";
+"dup.key_reused" = "رفض الماك طلبًا مكررًا. لم يُنسخ شيء؛ حاول مرة أخرى.";

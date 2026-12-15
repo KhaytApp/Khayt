@@ -36,7 +36,7 @@ struct ClientRetentionCard: View {
                 if !report.top.isEmpty {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(words.callIt("an.top_returning"))
-                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            .font(TypeScale.caption(weight: .semibold)).foregroundStyle(.secondary)
                         ForEach(Array(report.top.enumerated()), id: \.element.id) { index, regular in
                             HStack(spacing: 8) {
                                 Text("\(index + 1).")
@@ -47,13 +47,13 @@ struct ClientRetentionCard: View {
                                                   ["n": .number(Double(regular.orders))]))
                                     .monospacedDigit().foregroundStyle(.secondary)
                             }
-                            .font(.callout)
+                            .font(TypeScale.body())
                         }
                     }
                 }
             } else {
                 Text(words.callIt("an.retention_no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -91,13 +91,13 @@ struct ClientRetentionCard: View {
         var body: some View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(value)
-                    .font(.title3.weight(.medium)).monospacedDigit()
+                    .font(TypeScale.title(weight: .medium)).monospacedDigit()
                 Text(label)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let note {
                     Text(note)
-                        .font(.caption2).foregroundStyle(Khayt.faint).monospacedDigit()
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                 }
             }
         }

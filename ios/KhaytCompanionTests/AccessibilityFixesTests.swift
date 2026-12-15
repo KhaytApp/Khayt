@@ -46,8 +46,10 @@ final class AccessibilityFixesTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(s.components(separatedBy: ".tapTarget()").count - 1, 4)
     }
 
+    /// InventoryView's clear button went with its own search field (O1): the
+    /// system `.searchable` field has its own.
     func testTheSmallControlsTake44Points() throws {
-        for (name, count) in [("CalculatorView", 2), ("KhaytListStyle", 1), ("InventoryView", 1), ("NewOrderSheet", 1),
+        for (name, count) in [("CalculatorView", 2), ("KhaytListStyle", 1), ("NewOrderSheet", 1),
                               ("ConnectorsViews", 1), ("PortalCard", 1), ("AddSpoolSheet", 1), ("PrinterCareViews", 1)] {
             XCTAssertGreaterThanOrEqual(try source(name).components(separatedBy: ".tapTarget()").count - 1, count, name)
         }

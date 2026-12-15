@@ -252,7 +252,7 @@ struct MachinesView: View {
             jobs = Dictionary(grouping: printing, by: { $0.machineId! }).compactMapValues { $0.count == 1 ? $0[0] : nil }
         } catch {
             machines = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 }

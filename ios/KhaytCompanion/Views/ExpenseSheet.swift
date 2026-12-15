@@ -115,11 +115,7 @@ struct ExpenseSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("exp.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges([amount, category, note, receipt, vatAmount, pickedDay] as [AnyHashable], cancel: "common.close")
             .sheet(isPresented: $showCamera) { LabelCameraPicker(image: $receipt) }
             .sheet(isPresented: $choosingDay) {
                 ReceiptDayChooser(start: pickedDay) { pickedDay = $0 }
@@ -305,7 +301,7 @@ struct ExpenseSheet: View {
         do {
             try await api.addSupplier(name: seller.name, vatNumber: seller.vatNumber)
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -407,7 +403,7 @@ struct ExpenseSheet: View {
             try await api.addExpense(payload, form: form)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
         }
     }
 

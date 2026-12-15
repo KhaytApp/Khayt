@@ -361,7 +361,10 @@ test('the Electron calculator\'s real logPrint hands the job the rate the screen
   // logPrint takes its numbers from main first (#3166 review), so it is async.
   // The body is logPrintOnce (logPrint is its one-at-a-time guard, #3178 review 5).
   const src = fnSource('renderer/order-flows.js', 'logPrintOnce');
-  vm.runInContext((src.startsWith('async ') ? src : 'async ' + src) + '\nglobalThis.logPrint = logPrintOnce;', ctx);
+  // Save reads a Duplicate's carried notes through copyCarryFor (#3373); none held here.
+  ctx.pendingCopyCarry = null;
+  vm.runInContext(fnSource('renderer/order-flows.js', 'copyCarryFor') + '\n'
+    + (src.startsWith('async ') ? src : 'async ' + src) + '\nglobalThis.logPrint = logPrintOnce;', ctx);
   await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
   assert.equal(captured.overheadPerHour, 4.2);
   // And 0 for a shop that has not turned it on.

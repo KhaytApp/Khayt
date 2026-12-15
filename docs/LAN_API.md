@@ -1364,7 +1364,7 @@ A phone paired with this Mac carries a **role**: owner, manager, operator or vie
 
 Signed by a paired device. Answers what that device is: `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`. A request with the owner PIN and no device signature is 403 `device-auth`. A role change takes effect on the next request; nothing is re-keyed.
 
-`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today two values: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served. An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today three values: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
 
 #### A signed `device-revoked` (Mac only)
 
@@ -1770,6 +1770,31 @@ A Klipper printer's own recent prints, read by the computer for the phone (Figma
 | 404 | `{"error":"Machine not found"}`: no machine in use with that id (a retired printer is not one) |
 | 409 | `{"error":"This printer does not keep a history Khayt can read. …","code":"no-history"}`: not a Klipper (Moonraker) printer, or under service |
 | 502 | `{"error":"Could not read the printer's history.","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`). One fixed sentence; the printer's own error stays in this computer's log |
+
+### `POST /api/orders/{id}/duplicate`
+
+**Both** (Windows/Linux, and the Mac since its port). Another of a job, built by this computer from the job itself — the rule the desk's Duplicate and the Mac's ⌘D save by (`lib/record-duplicate.js` `jobInput`, then `lib/order-new.js` `newOrder`; `lib/lan-rest.js` `orderDuplicate`). On the Mac the same rule is Swift (`KhaytCore` `DuplicateJob`, which the phone's offline path calls too), with the money (today's rate, part costs, `newOrder`) through one seam (`KhaytEngine.duplicateMoney`). Both are held to `test/fixtures/duplicate-job-vectors.json`.
+
+Body (all optional; `{}` is "another of this job, as it was"):
+
+| Key | Rule |
+|---|---|
+| `project` | 1–200 characters, after control and direction characters are removed and it is trimmed; else `400 bad_project` |
+| `dueDate` | `YYYY-MM-DD`, a job's copy only (`400 quote_has_no_due` on a quote's); else `400 bad_due`. Absent: estimated from the queue |
+| `machineId` | a machine in the book; else `404 Machine not found` |
+
+Any other key — judged on the keys as sent, `__proto__` included — is `400 { code: 'bad_field', field }` and nothing is written: a copy is priced by the shop's rules (its parts costed again, the shop's default margin), never by the phone.
+
+A **signed, enrolled phone only**: the PIN alone, an API token, or a token beside a signed phone is `403 { ok: false, reason: 'device-key-required' }`.
+
+What is carried: the parts (their run and delivery removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Charged as a new job is: the shop's overhead per print hour (`lib/public-quote.js` `overheadPerHourFor`, the figure both desks' sheets add). Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote still waiting (on hold too) copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
+
+- `201 { ok, order: { id, project, client, status, price, material, dueDate, quoteExpiresAt }, duplicateOf }`, and `lan-order-created` to the window.
+- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries).
+- `503 { ok: false, reason: 'busy' }` with `Retry-After` while the book is not read yet; never kept for the `Idempotency-Key`.
+- Role: `orders:write`; a copy of a quote still waiting is `quote:write`.
+- Every answer is signed (`x-khayt-reply-mac`), the idempotency layer's replay and refusals included, over the retry's own nonce. `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
+- `Idempotency-Key`: keyed, and a money key (kept 48 h): a retry after a lost answer replays the first copy.
 
 ### `POST /api/orders/{id}/printed-outside`
 

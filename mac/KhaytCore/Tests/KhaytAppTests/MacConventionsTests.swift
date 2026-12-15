@@ -230,6 +230,25 @@ struct MacConventionsTests {
         #expect(saved.count == parts.count, "the carried parts replaced the sheet's")
     }
 
+    /// A customer deleted since the job was taken: the copy is a walk-in, not a
+    /// job that "looks linked and is not" (the Picker kept an id with no tag).
+    /// The rule is `DuplicateJob.liveClientId`, held to the shared vectors.
+    @Test("a duplicated job whose customer is gone opens as a walk-in, its currency kept")
+    func duplicateDropsAGoneCustomer() async throws {
+        let shop = await Self.sample()
+        let (_, row) = try #require(Self.jobWithParts(shop))
+        guard case .object(var record) = row else { Issue.record("not a record"); return }
+        record["clientId"] = .string("C-deleted-long-ago")
+        let seed = try #require(await shop.duplicateSeed(of: .object(record)))
+        #expect(seed.clientId == nil, "a deleted customer rode along: \(seed.clientId ?? "")")
+
+        // A customer the book still has stays on the copy.
+        guard case .object(let client)? = shop.clientRows.first, case .string(let live)? = client["id"] else { return }
+        record["clientId"] = .string(live)
+        let kept = try #require(await shop.duplicateSeed(of: .object(record)))
+        #expect(kept.clientId == live)
+    }
+
     /// A job from a product that charges its labour and packaging ONCE: its
     /// parts are marked and costed without them, so the copy must carry the
     /// two, or it is priced on its filament alone (money review of #2577:

@@ -1,0 +1,6226 @@
+{
+  "version": 1,
+  "now": 1765789200000,
+  "tokens": {
+    "id": "00112233445566778899aabbccddeeff",
+    "tracking": "0f0e0d0c0b0a09080706050403020100",
+    "quoteApproval": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+  },
+  "cases": [
+    {
+      "name": "a plain job: parts costed again as LINE totals, their run gone",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              },
+              {
+                "id": "P-y",
+                "name": "Lid",
+                "material": "PLA",
+                "printWeight": 15,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 3,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 10.33,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            },
+            {
+              "name": "Lid",
+              "material": "PLA",
+              "printWeight": 15,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 3,
+              "baseCost": 4.05
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 4,
+          "price": 10.33,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            },
+            {
+              "name": "Lid",
+              "material": "PLA",
+              "printWeight": 15,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 3,
+              "baseCost": 4.05,
+              "partStatus": "pending",
+              "id": "PRT-06hp9o9xlus"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a quote copies as a quote: QUO number, no invoice, no due date, quote:write",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "QUO-2025-0003-bbbb",
+            "jobNumber": "QUO-2025-0003",
+            "invoiceNum": null,
+            "project": "Brackets",
+            "status": "quote",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "QUO-2025-0003-bbbb",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "QUO-2025-0004-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "quote",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": null,
+            "quoteExpiresAt": "2025-12-22"
+          },
+          "duplicateOf": "QUO-2025-0003-bbbb"
+        },
+        "scope": "quote:write",
+        "allowed": false,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": true,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "QUO-2025-0004-0h2k",
+          "jobNumber": "QUO-2025-0004",
+          "invoiceNum": null,
+          "invoiceNumber": null,
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "quote",
+          "statusHistory": [
+            {
+              "status": "quote",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": null,
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-1b3ygqtah5z"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": "2025-12-15",
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": "2025-12-22",
+          "quoteApprovalToken": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+          "quoteAcceptedAt": null,
+          "quoteVersion": 1,
+          "quoteShareStamped": true,
+          "quoteRevisions": [],
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "the same quote by a manager",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "QUO-2025-0003-bbbb",
+            "jobNumber": "QUO-2025-0003",
+            "invoiceNum": null,
+            "project": "Brackets",
+            "status": "quote",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "QUO-2025-0003-bbbb",
+      "body": {},
+      "role": "manager",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "QUO-2025-0004-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "quote",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": null,
+            "quoteExpiresAt": "2025-12-22"
+          },
+          "duplicateOf": "QUO-2025-0003-bbbb"
+        },
+        "scope": "quote:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": true,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "QUO-2025-0004-0h2k",
+          "jobNumber": "QUO-2025-0004",
+          "invoiceNum": null,
+          "invoiceNumber": null,
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "quote",
+          "statusHistory": [
+            {
+              "status": "quote",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": null,
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-1b3ygqtah5z"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": "2025-12-15",
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": "2025-12-22",
+          "quoteApprovalToken": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+          "quoteAcceptedAt": null,
+          "quoteVersion": 1,
+          "quoteShareStamped": true,
+          "quoteRevisions": [],
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a EUR job with a rate: shipping, a fixed extra line and an agreed price back in SAR, then converted again",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "EUR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "agreedPrice": 15
+              },
+              {
+                "id": "P-y",
+                "name": "Lid",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "fxRate": 4.1,
+            "shippingCost": 10,
+            "extraLines": [
+              {
+                "label": "Setup",
+                "amount": 20
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 46.19,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "EUR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "agreedPrice": 61.5
+            },
+            {
+              "name": "Lid",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 41,
+          "extraLines": [
+            {
+              "label": "Setup",
+              "amount": 82
+            }
+          ],
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "EUR",
+          "fxRate": 4.1,
+          "material": "PLA",
+          "printTime": 4,
+          "price": 46.19,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "agreedAmount": 15,
+          "shippingCost": 10,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "extraLines": [
+            {
+              "label": "Setup",
+              "amount": 20
+            }
+          ],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "agreedPrice": 15,
+              "partStatus": "pending",
+              "id": "PRT-22c52osp0dd"
+            },
+            {
+              "name": "Lid",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-02vldzw2f9x"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a EUR job with no rate: kept as written, stamped in the shop currency",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {}
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "EUR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "shippingCost": 10,
+            "extraLines": [
+              {
+                "label": "Setup",
+                "amount": 20
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 34.86,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "EUR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 10,
+          "extraLines": [
+            {
+              "label": "Setup",
+              "amount": 20
+            }
+          ],
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 34.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 10,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "extraLines": [
+            {
+              "label": "Setup",
+              "amount": 20
+            }
+          ],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a once-job: product parts without labour, labour 70 and packaging 9.75 carried unconverted (#2577)",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "orderLevelCosts": true,
+                "prepTime": 0.5,
+                "postTime": 0.25,
+                "laborRate": 40
+              },
+              {
+                "id": "P-y",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 2,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "orderLevelCosts": true,
+                "prepTime": 0.5,
+                "laborRate": 40
+              }
+            ],
+            "productId": "PR1",
+            "labourCost": 70,
+            "packagingCost": 9.75
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 122.24,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "productId": "PR1",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "orderLevelCosts": true,
+              "prepTime": 0.5,
+              "postTime": 0.25,
+              "laborRate": 40,
+              "onceGroup": "JOB"
+            },
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 2,
+              "baseCost": 7.199999999999999,
+              "orderLevelCosts": true,
+              "prepTime": 0.5,
+              "laborRate": 40,
+              "onceGroup": "JOB"
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "labourCost": 70,
+          "packagingCost": 9.75,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": "PR1",
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 4,
+          "price": 122.24,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "orderLevelCosts": true,
+              "prepTime": 0.5,
+              "postTime": 0.25,
+              "laborRate": 40,
+              "partStatus": "pending",
+              "id": "PRT-0fuxfct71ny"
+            },
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 2,
+              "baseCost": 7.199999999999999,
+              "orderLevelCosts": true,
+              "prepTime": 0.5,
+              "laborRate": 40,
+              "partStatus": "pending",
+              "id": "PRT-0rj90amf8l0"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "labourCost": 70,
+          "packagingCost": 9.75,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a once-job with a hand part beside: the hand part keeps its own labour (#2599)",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "orderLevelCosts": true,
+                "prepTime": 0.5,
+                "laborRate": 40
+              },
+              {
+                "id": "P-h",
+                "name": "Hand part",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "prepTime": 0.25,
+                "postTime": 0.25,
+                "laborRate": 40
+              }
+            ],
+            "productId": "PR1",
+            "labourCost": 70,
+            "packagingCost": 0
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 131.22,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "productId": "PR1",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "orderLevelCosts": true,
+              "prepTime": 0.5,
+              "laborRate": 40,
+              "onceGroup": "JOB"
+            },
+            {
+              "name": "Hand part",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 23.6,
+              "prepTime": 0.25,
+              "postTime": 0.25,
+              "laborRate": 40
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "labourCost": 70,
+          "packagingCost": 0,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": "PR1",
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 4,
+          "price": 131.22,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "orderLevelCosts": true,
+              "prepTime": 0.5,
+              "laborRate": 40,
+              "partStatus": "pending",
+              "id": "PRT-2femao88v6h"
+            },
+            {
+              "name": "Hand part",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 23.6,
+              "prepTime": 0.25,
+              "postTime": 0.25,
+              "laborRate": 40,
+              "partStatus": "pending",
+              "id": "PRT-0w6c7w8kx6g"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "labourCost": 70,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a once-job from before the mark: every part held without labour, as the desk read it",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "prepTime": 0.5,
+                "laborRate": 40
+              }
+            ],
+            "labourCost": 70,
+            "packagingCost": 9.75
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 112.52,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "prepTime": 0.5,
+              "laborRate": 40,
+              "orderLevelCosts": true,
+              "onceGroup": "JOB"
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "labourCost": 70,
+          "packagingCost": 9.75,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 112.52,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "prepTime": 0.5,
+              "laborRate": 40,
+              "orderLevelCosts": true,
+              "partStatus": "pending",
+              "id": "PRT-2femao88v6h"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "labourCost": 70,
+          "packagingCost": 9.75,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a percentage extra line: its amount dropped and priced again",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "extraLines": [
+              {
+                "label": "Card fee",
+                "pct": 2.5,
+                "amount": 3,
+                "fee": true
+              },
+              {
+                "label": "Box",
+                "amount": 6
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 11.14,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "extraLines": [
+            {
+              "label": "Card fee",
+              "pct": 2.5,
+              "fee": true
+            },
+            {
+              "label": "Box",
+              "amount": 6
+            }
+          ],
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 11.14,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "extraLines": [
+            {
+              "label": "Card fee",
+              "pct": 2.5,
+              "fee": true,
+              "amount": 0.28
+            },
+            {
+              "label": "Box",
+              "amount": 6
+            }
+          ],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "components and assemblyQty 4",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "components": [
+              {
+                "consumableId": "K1",
+                "qtyPerUnit": 4
+              },
+              {
+                "name": "no id"
+              }
+            ],
+            "assemblyQty": 4
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 15.66,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "components": [
+            {
+              "consumableId": "K1",
+              "qtyPerUnit": 4
+            }
+          ],
+          "assemblyQty": 4,
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 15.66,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [
+            {
+              "consumableId": "K1",
+              "qtyPerUnit": 4
+            }
+          ],
+          "assemblyQty": 4,
+          "componentsCost": 8,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a deleted customer: the copy is a walk-in, its currency carried",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C-GONE",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "clientRef": "PO-77"
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": null,
+            "status": "pending",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientRef": "PO-77",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": null,
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": "PO-77",
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": null,
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a paid, shipped, archived job: none of its history reaches the copy",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "delivered",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "paidAmount": 120,
+            "paymentLog": [
+              {
+                "amount": 120,
+                "at": "2025-11-02"
+              }
+            ],
+            "depositAmount": 50,
+            "trackingNumber": "TRK1",
+            "carrier": "smsa",
+            "shippedAt": "2025-11-03",
+            "archived": true,
+            "tags": [
+              "vip"
+            ],
+            "priorityLevel": "urgent",
+            "rushEnabled": true,
+            "priceOverride": 150,
+            "priceRound": {
+              "step": 5,
+              "mode": "up"
+            },
+            "machineId": "M2",
+            "dueDate": "2025-11-05",
+            "printPhotos": [
+              "a.jpg"
+            ],
+            "attachedFiles": [
+              {
+                "filename": "f.pdf"
+              }
+            ],
+            "fromStock": true,
+            "notes": "two holes",
+            "internalNotes": "jig B",
+            "invoiceNotes": "thanks"
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "two holes",
+          "internalNotes": "jig B",
+          "invoiceNotes": "thanks",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "two holes",
+          "internalNotes": "jig B",
+          "invoiceNotes": "thanks",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a voided original copies like any other (the desk's \"New invoice\" after a void)",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "cancelled",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "voidedAt": "2025-11-04T10:00:00Z"
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "the three fields a phone may set",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "project": "Second batch",
+        "dueDate": "2025-12-20",
+        "machineId": "M2"
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Second batch",
+            "client": "Sara",
+            "status": "pending",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": "2025-12-20",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Second batch",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": "M2",
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-20",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": "Core One"
+        }
+      }
+    },
+    {
+      "name": "a price is never the phone's: bad_field",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "price": 5
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Not a field a copy takes",
+          "code": "bad_field",
+          "field": "price"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "an empty name: bad_project",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "project": "   "
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "The name must be 1 to 200 characters",
+          "code": "bad_project"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "not a date: bad_due",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "dueDate": "2025-02-30"
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "The due date must be YYYY-MM-DD",
+          "code": "bad_due"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "a due date on a quote's copy",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "QUO-2025-0003-bbbb",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "quote",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "QUO-2025-0003-bbbb",
+      "body": {
+        "dueDate": "2025-12-20"
+      },
+      "role": "manager",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "A quote has no due date",
+          "code": "quote_has_no_due"
+        },
+        "scope": "quote:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": true,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "a machine the book does not have",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "machineId": "M9"
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Machine not found"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "a job with no parts (a thin phone job, priced by a typed figure): no_parts",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [],
+            "priceOverride": 50
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": "A job with no parts cannot be priced again",
+          "code": "no_parts"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "a delivered part: the copy's part is not delivered, so it can be edited",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "delivered": true,
+                "deliveredAt": "2025-11-06"
+              },
+              {
+                "id": "P-y",
+                "name": "Lid",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 9.72,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            },
+            {
+              "name": "Lid",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 4,
+          "price": 9.72,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            },
+            {
+              "name": "Lid",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-02vldzw2f9x"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a quote on hold, never answered: still a quote to copy (quote:write)",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": null,
+            "project": "Brackets",
+            "status": "on_hold",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "hasQuote": true
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "QUO-2025-0001-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "quote",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": null,
+            "quoteExpiresAt": "2025-12-22"
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "quote:write",
+        "allowed": false,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": true,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "QUO-2025-0001-0h2k",
+          "jobNumber": "QUO-2025-0001",
+          "invoiceNum": null,
+          "invoiceNumber": null,
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "quote",
+          "statusHistory": [
+            {
+              "status": "quote",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": null,
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-20w7p8ftgqo"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": "2025-12-15",
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": "2025-12-22",
+          "quoteApprovalToken": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+          "quoteAcceptedAt": null,
+          "quoteVersion": 1,
+          "quoteShareStamped": true,
+          "quoteRevisions": [],
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "the same quote on hold by a manager",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": null,
+            "project": "Brackets",
+            "status": "on_hold",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ],
+            "hasQuote": true
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "manager",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "QUO-2025-0001-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "quote",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": null,
+            "quoteExpiresAt": "2025-12-22"
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "quote:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": true,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "QUO-2025-0001-0h2k",
+          "jobNumber": "QUO-2025-0001",
+          "invoiceNum": null,
+          "invoiceNumber": null,
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "quote",
+          "statusHistory": [
+            {
+              "status": "quote",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": null,
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-20w7p8ftgqo"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": "2025-12-15",
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": "2025-12-22",
+          "quoteApprovalToken": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+          "quoteAcceptedAt": null,
+          "quoteVersion": 1,
+          "quoteShareStamped": true,
+          "quoteRevisions": [],
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "the shop charges overhead (2500 a month over 500 hours: 5 an hour): the copy does too",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          },
+          "fixedCosts": [
+            {
+              "name": "Rent",
+              "amount": 2500
+            }
+          ],
+          "overheadPerHour": {
+            "enabled": true,
+            "monthlyHours": 500
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 5,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 18.36,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0,
+          "overheadPerHour": 5
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 18.36,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "overheadCost": 10,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a rate below 1 (JPY at 0.025): back in SAR, then converted again",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1,
+            "JPY": 0.025
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "JPY",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass",
+                "agreedPrice": 600
+              }
+            ],
+            "fxRate": 0.025,
+            "shippingCost": 800,
+            "extraLines": [
+              {
+                "label": "Setup",
+                "amount": 400
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 1800,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "JPY",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "agreedPrice": 15
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 20,
+          "extraLines": [
+            {
+              "label": "Setup",
+              "amount": 10
+            }
+          ],
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "JPY",
+          "fxRate": 0.025,
+          "material": "PLA",
+          "printTime": 2,
+          "price": 1800,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "agreedAmount": 600,
+          "shippingCost": 800,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "extraLines": [
+            {
+              "label": "Setup",
+              "amount": 400
+            }
+          ],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "agreedPrice": 600,
+              "partStatus": "pending",
+              "id": "PRT-1iupcpsejac"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "an API token copying a job",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "owner",
+      "overheadPerHour": 0,
+      "viaToken": true,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "an API token copying a quote: insufficient_scope",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "QUO-2025-0003-bbbb",
+            "jobNumber": "QUO-2025-0003",
+            "invoiceNum": null,
+            "project": "Brackets",
+            "status": "quote",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "QUO-2025-0003-bbbb",
+      "body": {},
+      "role": "owner",
+      "overheadPerHour": 0,
+      "viaToken": true,
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": "insufficient_scope",
+          "required": "quotes:write"
+        },
+        "scope": "quote:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": true,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "a __proto__ key is a key the copy does not take: bad_field",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "__proto__": {
+          "price": 1
+        }
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Not a field a copy takes",
+          "code": "bad_field",
+          "field": "__proto__"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "direction and control characters are taken out of a name",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "project": "‮batch\u0007 two⁦"
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "batch two",
+            "client": "Sara",
+            "status": "pending",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "batch two",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    },
+    {
+      "name": "a name of nothing but direction characters: bad_project",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {
+        "project": "‮‏"
+      },
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "The name must be 1 to 200 characters",
+          "code": "bad_project"
+        },
+        "scope": "orders:write",
+        "allowed": true,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        }
+      }
+    },
+    {
+      "name": "an unknown id",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "nope",
+      "body": {},
+      "role": "operator",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Order not found",
+          "code": "gone"
+        },
+        "scope": "quote:write",
+        "allowed": false
+      }
+    },
+    {
+      "name": "a viewer may not copy a job",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "defaultMargin": 35,
+          "invPrefix": "INV",
+          "quotePrefix": "QUO",
+          "electricityCost": 0.18,
+          "printerWattage": 250,
+          "laborRate": 40,
+          "exchangeRates": {
+            "EUR": 4.1
+          }
+        },
+        "inventory": [],
+        "consumables": [
+          {
+            "id": "K1",
+            "name": "Magnet",
+            "cost": 0.5
+          }
+        ],
+        "clients": [
+          {
+            "id": "C1",
+            "name": "Sara"
+          }
+        ],
+        "machines": [
+          {
+            "id": "M1",
+            "name": "U1"
+          },
+          {
+            "id": "M2",
+            "name": "Core One"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "INV-2025-0007-aaaa",
+            "jobNumber": "INV-2025-0007",
+            "invoiceNum": "INV-2025-0007",
+            "project": "Brackets",
+            "status": "completed",
+            "date": "2025-11-01",
+            "clientId": "C1",
+            "currency": "SAR",
+            "price": 120,
+            "parts": [
+              {
+                "id": "P-x",
+                "name": "Bracket",
+                "material": "PLA",
+                "printWeight": 40,
+                "printTime": 2,
+                "spoolCost": 90,
+                "spoolWeight": 1000,
+                "qty": 1,
+                "baseCost": 9.99,
+                "partStatus": "done",
+                "partMachineId": "M1",
+                "startedAt": "2025-11-01T10:00:00Z",
+                "completedAt": "2025-11-01T12:00:00Z",
+                "actualWeight": 41,
+                "actualGrams": 41,
+                "actualPrintTime": 2.1,
+                "qcStatus": "pass"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "INV-2025-0007-aaaa",
+      "body": {},
+      "role": "viewer",
+      "overheadPerHour": 0,
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "order": {
+            "id": "INV-2025-0008-0h2k",
+            "project": "Brackets",
+            "client": "Sara",
+            "status": "pending",
+            "price": 4.86,
+            "material": "PLA",
+            "dueDate": "2025-12-16",
+            "quoteExpiresAt": null
+          },
+          "duplicateOf": "INV-2025-0007-aaaa"
+        },
+        "scope": "orders:write",
+        "allowed": false,
+        "input": {
+          "project": "Brackets",
+          "clientId": "C1",
+          "currency": "SAR",
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996
+            }
+          ],
+          "discountPct": 0,
+          "shippingCost": 0,
+          "asQuote": false,
+          "margin": 35,
+          "rushEnabled": false,
+          "depositAmount": 0
+        },
+        "order": {
+          "id": "INV-2025-0008-0h2k",
+          "jobNumber": "INV-2025-0008",
+          "invoiceNum": "INV-2025-0008",
+          "invoiceNumber": "INV-2025-0008",
+          "date": "2025-12-15",
+          "timestamp": "2025-12-15T09:00:00.000Z",
+          "project": "Brackets",
+          "clientId": "C1",
+          "productId": null,
+          "currency": "SAR",
+          "material": "PLA",
+          "printTime": 2,
+          "price": 4.86,
+          "discountPct": 0,
+          "priceBeforeDiscount": null,
+          "shippingCost": 0,
+          "deliveredAt": null,
+          "carrier": null,
+          "trackingNumber": null,
+          "labelUrl": null,
+          "shippedAt": null,
+          "shippingStatus": null,
+          "shippingHistory": [],
+          "shippingService": null,
+          "shipmentMeta": null,
+          "attachedFiles": [],
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "pending",
+              "at": "2025-12-15T09:00:00.000Z"
+            }
+          ],
+          "queuePos": 1,
+          "machineId": null,
+          "materialDeducted": false,
+          "depositAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidAmount": 0,
+          "paymentMethod": null,
+          "paidAt": null,
+          "notes": "",
+          "internalNotes": "",
+          "invoiceNotes": "",
+          "clientRef": null,
+          "tags": [],
+          "dueDate": "2025-12-16",
+          "priority": false,
+          "marginPct": 35,
+          "printPhotos": [],
+          "parts": [
+            {
+              "name": "Bracket",
+              "material": "PLA",
+              "printWeight": 40,
+              "printTime": 2,
+              "spoolCost": 90,
+              "spoolWeight": 1000,
+              "qty": 1,
+              "baseCost": 3.5999999999999996,
+              "partStatus": "pending",
+              "id": "PRT-237ohqc5spt"
+            }
+          ],
+          "components": [],
+          "assemblyQty": 1,
+          "actualPrintTime": null,
+          "actualWeight": null,
+          "quoteSentAt": null,
+          "rushFeeAmount": 0,
+          "quoteExpiresAt": null,
+          "quoteAcceptedAt": null,
+          "trackingToken": "0f0e0d0c0b0a09080706050403020100",
+          "invoiceBuyer": {
+            "cr": "",
+            "vat": ""
+          },
+          "invoiceTax": {
+            "name": "VAT",
+            "mode": "inclusive",
+            "registration": "VAT No.",
+            "rates": [],
+            "vatNumber": "",
+            "seller": {}
+          },
+          "client": "Sara",
+          "machine": null
+        }
+      }
+    }
+  ]
+}

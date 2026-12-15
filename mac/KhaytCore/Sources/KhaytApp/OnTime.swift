@@ -33,7 +33,7 @@ struct OnTimeCard: View {
                     // Green is not a colour this palette has; a kept promise
                     // is the ordinary state, and only a broken one is coloured.
                     Text(Money.quantity(rate, decimals: rate == rate.rounded() ? 0 : 1) + "%")
-                        .font(.title3.weight(.semibold)).monospacedDigit()
+                        .font(TypeScale.title(weight: .semibold)).monospacedDigit()
                         .foregroundStyle(rate < 70 ? Khayt.late : rate < 90 ? Khayt.attention : .primary)
                 }
             }
@@ -63,19 +63,19 @@ struct OnTimeCard: View {
                                 (Text(Self.day(job.dueDate, words)) + Text(" ")
                                     + Text(Image(systemName: "arrow.forward"))
                                     + Text(" " + Self.day(job.finishedDay, words)))
-                                    .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                             }
                             Spacer(minLength: 8)
                             Text(words.counting(Int(job.delayDays.rounded()), "mac.days_late"))
-                                .font(.callout).monospacedDigit()
+                                .font(TypeScale.body()).monospacedDigit()
                                 .foregroundStyle(job.delayDays >= 7 ? Khayt.late : Khayt.attention)
                         }
-                        .font(.callout)
+                        .font(TypeScale.body())
                     }
                 }
             } else {
                 Text(words.callIt("an.sla_no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -84,8 +84,8 @@ struct OnTimeCard: View {
     private func Figure(_ label: String, _ value: String, tint: Color? = nil,
                         alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.callout.weight(.medium)).monospacedDigit()
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(TypeScale.body(weight: .medium)).monospacedDigit()
                 .foregroundStyle(tint ?? .primary)
         }
     }

@@ -35,7 +35,7 @@ struct BreakEvenCard: View {
                 // what it pays every month, which is a thing it can go and do —
                 // so the screen says what and where.
                 Text(words.callIt("an.be_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -54,7 +54,7 @@ struct BreakEvenCard: View {
             let over = surplus >= 0
             VStack(alignment: .leading, spacing: 4) {
                 Text(words.callIt(over ? "an.be_above" : "an.be_below"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 BigFigure(value: Money.figure(abs(surplus)), unit: Money.mark(currency),
                           // Red when the month is still short, and otherwise
                           // uncoloured — never green for being ahead. Being
@@ -77,7 +77,7 @@ struct BreakEvenCard: View {
             // The costs are known and the margin is not. Saying so beats
             // drawing a bar against a target that does not exist.
             Text(words.callIt("an.be_no_history"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
 
@@ -94,11 +94,11 @@ struct BreakEvenCard: View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(report.costs) { cost in
                 HStack {
-                    Text(cost.name).font(.caption).foregroundStyle(.secondary)
+                    Text(cost.name).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     Text(Money.text(cost.amount, currency))
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
         }
@@ -107,8 +107,8 @@ struct BreakEvenCard: View {
     private func Line(_ label: String, _ value: String,
                       alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.callout.weight(.medium)).monospacedDigit()
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(TypeScale.body(weight: .medium)).monospacedDigit()
         }
     }
 

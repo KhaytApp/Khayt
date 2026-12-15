@@ -146,8 +146,11 @@ extension UIReviewWorthDoingTests {
     func testSheetsCloseOnTheLeadingSide() throws {
         for file in ["Views/AddSpoolSheet.swift", "Views/NewOrderSheet.swift", "Views/IntakeView.swift", "Views/NewSheet.swift"] {
             let text = try code(file)
-            let close = try XCTUnwrap(text.range(of: "placement: .cancellationAction"), file)
-            XCTAssertTrue(text[close.upperBound...].prefix(120).contains("common.close"), "\(file): Close, not Cancel/Done")
+            // A sheet that guards what was typed (O3) has its Close put by the guard.
+            if !text.contains(#"cancel: "common.close")"#) {
+                let close = try XCTUnwrap(text.range(of: "placement: .cancellationAction"), file)
+                XCTAssertTrue(text[close.upperBound...].prefix(120).contains("common.close"), "\(file): Close, not Cancel/Done")
+            }
             XCTAssertFalse(text.contains(".navigationBarTitleDisplayMode(.large)"), "\(file): inline title")
         }
         XCTAssertFalse(try code("Views/IntakeView.swift").contains("placement: .confirmationAction"))

@@ -1,0 +1,2 @@
+- Mac: the rest of Reports sets its text in Khayt's five type roles: customers, product profit, the quote funnel, throughput, cycle time, on-time, quality, capacity, break-even and the other analytics cards.
+- Mac: the profit figures above the revenue bars, and the month spans on the cash-flow and waste charts, no longer shrink below 10 pt. They used to shrink to under 7 pt and were hard to read.

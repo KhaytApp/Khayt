@@ -212,7 +212,7 @@ struct FloorTodayView: View {
     static func nextDetail(_ o: QueueOrder) -> String {
         var parts = [o.reference]
         if let due = DueDateParser.parse(o.dueDate ?? "") {
-            parts.append(L10n.format("floor.today.due", due.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale))))
+            parts.append(L10n.format("floor.today.due", due.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale).gregorian())))
         }
         return parts.joined(separator: " · ")
     }
@@ -230,7 +230,7 @@ struct FloorTodayView: View {
             queue = try await q
             problem = nil
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
         }
     }
 }

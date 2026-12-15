@@ -68,8 +68,8 @@ struct CashFlowChart: View {
                 // read the first and last labels and work it out.
                 Text(MonthLabel.span(flow.rows.map(\.month), pointingAt: pointingAt,
                                      language: words.language))
-                    .font(.caption).foregroundStyle(pointingAt == nil ? .secondary : .primary)
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .font(TypeScale.caption()).foregroundStyle(pointingAt == nil ? .secondary : .primary)
+                    .lineLimit(1).minimumScaleFactor(0.91)   // never under the label role (ShrinkFloorTests)
                     // The one word that changes when the pointer moves, so it
                     // has to be legible mid-change rather than cross-faded.
                     .contentTransition(.identity)
@@ -107,13 +107,13 @@ struct CashFlowChart: View {
                     Text(words.callIt("mac.cf_undated",
                                       ["amount": .string(Money.text(flow.totals.undated,
                                                                     shop.currency))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 // Nothing moved, which is not the same as nothing being known.
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -121,15 +121,15 @@ struct CashFlowChart: View {
     private func Key(colour: Color, label: String) -> some View {
         HStack(spacing: 4) {
             RoundedRectangle(cornerRadius: 2).fill(colour).frame(width: 9, height: 9)
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 
     private func Figure(_ label: String, _ value: String, tint: Color?,
                         alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.callout.weight(.medium)).monospacedDigit()
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(TypeScale.body(weight: .medium)).monospacedDigit()
                 // The figure is answering a different question the moment the
                 // pointer moves, and a money figure that simply IS a different
                 // number is the thing `Motion` was written about.
@@ -160,7 +160,7 @@ struct CashFlowChart: View {
                         Rectangle().fill(Khayt.hairline).frame(height: 1)
                         Column(value: row.paidOut, peak: peak, colour: Khayt.late, up: false)
                         Text(MonthLabel.short(row.month))
-                            .font(.caption2).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             // The month under the pointer is named in full
                             // above; this is the same month, so it stops being
                             // one of twelve grey labels.
