@@ -1304,8 +1304,18 @@ final class KhaytAPIClient: ObservableObject {
             }
         }
         let signing = Signing()
-        let (data, response) = try await request(path: "/api/store/deltas", method: "POST",
+        // From here the Mac may hold these edits, whatever comes back: no
+        // Undo for them (#3376 3), unless the request provably never left.
+        // Not marked, not sent: the edits wait for the next round.
+        let attempted = try EditJournal.markAttempted(book)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await request(path: "/api/store/deltas", method: "POST",
                                                  body: body, requiresPin: true, signing: signing)
+        } catch {
+            if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
+            throw error
+        }
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
         }
@@ -1920,7 +1930,11 @@ final class KhaytAPIClient: ObservableObject {
     private(set) var bookHolder: UUID?
     /// Sends, pulls and cloud rounds under way.
     // Set also by `macStore` (KhaytAPIClient+ImportOnce.swift).
-    var bookTraffic = 0
+    var bookTraffic = 0 {
+        didSet { if (bookTraffic > 0) != bookBusy { bookBusy = bookTraffic > 0 } }
+    }
+    /// A send, pull or cloud round is under way: the Sync sheet's Undo waits (B2).
+    @Published private(set) var bookBusy = false
 
     func mayUseBook(_ holder: UUID?) -> Bool { bookHolder == nil || bookHolder == holder }
 
@@ -5278,6 +5292,8 @@ extension KhaytAPIClient {
         // under the identity the verifying key was enrolled with.
         let can = PhoneNetworkSwitch.can(.object(o))
         noteSignsDeltas(can.contains(Self.signsDeltasCapability), identity: credential.identityKey)
+        // Verified: whether the host builds a copy of a job for this phone.
+        noteDuplicates(can.contains(DuplicateAsk.capability), identity: credential.identityKey)
         // Verified: the Mac's own word that it seals the book. Only ever SET,
         // and under the identity the verifying key was enrolled with.
         if can.contains(Self.storeSealCapability) {
@@ -5312,6 +5328,43 @@ extension KhaytAPIClient {
         else if UserDefaults.standard.string(forKey: Self.signsDeltasKey) == key {
             UserDefaults.standard.removeObject(forKey: Self.signsDeltasKey)
         }
+    }
+
+    // MARK: - Duplicate a job (duplicate-job-lan.md §5)
+
+    /// The host identity that said, verified, that it serves
+    /// `POST /api/orders/:id/duplicate`. Sticky as `signs-deltas`: only a
+    /// VERIFIED answer without it clears it; another host never matches.
+    nonisolated static let duplicatesKey = "khayt.macDuplicates"
+
+    var macDuplicates: Bool {
+        let key = settings.macIdentityKey
+        return !key.isEmpty && UserDefaults.standard.string(forKey: Self.duplicatesKey) == key
+    }
+
+    private func noteDuplicates(_ serves: Bool, identity: String) {
+        let key = settings.macIdentityKey
+        guard !key.isEmpty, identity == key else { return }
+        if serves { UserDefaults.standard.set(key, forKey: Self.duplicatesKey) }
+        else if UserDefaults.standard.string(forKey: Self.duplicatesKey) == key {
+            UserDefaults.standard.removeObject(forKey: Self.duplicatesKey)
+        }
+    }
+
+    /// The host this launch already asked whether it duplicates.
+    var askedDuplicates: String? {
+        get { Self.askedDuplicatesStore }
+        set { Self.askedDuplicatesStore = newValue }
+    }
+    private static var askedDuplicatesStore: String?
+
+    /// Once per launch per host, before the menu offers Duplicate: the signed
+    /// `/api/devices/self`. A dropped or forged answer leaves it open.
+    func learnDuplicates() async {
+        guard !settings.isSampleShop, let device = usableDevice,
+              askedDuplicates != settings.macIdentityKey else { return }
+        let identity = settings.macIdentityKey
+        if await deviceSelfAnswer(device) != nil { askedDuplicates = identity }
     }
 
     /// Before a send: once per launch per Mac, a key-paired phone asks the

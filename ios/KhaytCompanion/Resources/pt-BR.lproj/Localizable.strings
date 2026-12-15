@@ -2184,6 +2184,48 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copiar referência";
 
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "Aguardando · %d";
+"waiting.at" = "aguardando · %@";
+"waiting.undo" = "Desfazer";
+"waiting.open" = "Abrir";
+"waiting.sending" = "Enviando…";
+"waiting.later_first" = "desfaça antes a alteração das %@";
+"waiting.money" = "o dinheiro é estornado na página dele";
+"waiting.changed" = "não dá para desfazer: alterado depois";
+"waiting.sent" = "já enviado";
+"waiting.keeps" = "numerado: anule em vez disso";
+"waiting.earlier.title" = "Alterações anteriores · %d";
+"waiting.earlier.detail" = "antes desta versão · enviadas como estão";
+"waiting.confirm.title" = "Desfazer esta alteração?";
+"waiting.confirm.undo" = "Desfazer alteração";
+"waiting.confirm.keep" = "Manter";
+"waiting.confirm.message" = "Volta a como estava às %@. Ainda não chegou ao Mac, então nada mais muda.";
+"waiting.undo.busy" = "Há um envio em andamento. Tente de novo em instantes.";
+"waiting.undo.changed" = "Foi alterado depois, então não dá para desfazer aqui.";
+"waiting.undo.sent" = "Já enviado. Nada foi alterado.";
+"waiting.kind.stage" = "Etapa";
+"waiting.kind.job" = "Trabalho";
+"waiting.kind.new_job" = "Novo trabalho";
+"waiting.kind.quote" = "Orçamento";
+"waiting.kind.ship" = "Envio";
+"waiting.kind.payment" = "Pagamento";
+"waiting.kind.refund" = "Reembolso";
+"waiting.kind.void" = "Anulação";
+"waiting.kind.credit_note" = "Nota de crédito";
+"waiting.kind.expense" = "Despesa";
+"waiting.kind.spool" = "Carretel";
+"waiting.kind.waste" = "Desperdício";
+"waiting.kind.machine" = "Máquina";
+"waiting.kind.care" = "Manutenção";
+"waiting.kind.supplier" = "Fornecedor";
+"waiting.kind.customer" = "Nota do cliente";
+"waiting.kind.waiting_list" = "Lista de espera";
+"waiting.kind.plan" = "Plano de pagamento";
+"waiting.kind.change" = "Alteração";
+"waiting.unchecked" = "não verificado: abra o trabalho";
+"waiting.undo.kept" = "Dinheiro, ou um trabalho que a oficina mantém, muda na própria página. Nada foi alterado.";
+
 /* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
 "error.mac_no_answer" = "O Mac não respondeu. Nada foi salvo.";
 "error.mac_no_answer_maybe" = "O Mac não respondeu a tempo. Confira se foi salvo antes de tentar de novo.";
@@ -2194,3 +2236,36 @@
 "common.discard_changes" = "Descartar alterações?";
 "common.discard" = "Descartar Alterações";
 "common.keep_editing" = "Continuar Editando";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "Duplicar trabalho";
+"dup.title" = "Duplicar trabalho";
+"dup.title.quote" = "Duplicar orçamento";
+"dup.project" = "Projeto";
+"dup.footer.job" = "Recalculado pelas regras da oficina no Mac. Peças, extras e notas vão junto; pagamentos e datas não.";
+"dup.footer.quote" = "A cópia de um orçamento é um novo orçamento, recalculado pelas regras da oficina no Mac.";
+"dup.set_due" = "Definir data de entrega";
+"dup.due" = "Entrega";
+"dup.machine" = "Máquina";
+"dup.machine.none" = "Ainda não";
+"dup.save" = "Duplicar";
+"dup.saving" = "Duplicando…";
+"dup.made.title" = "Cópia feita";
+"dup.made.total" = "Total";
+"dup.made.note" = "Calculado pelo Mac. Já está em Trabalhos.";
+"dup.made.quote_note" = "Calculado pelo Mac. Já está em Orçamentos.";
+"dup.open_copy" = "Abrir a cópia";
+"dup.bad_project" = "Dê à cópia um nome com até 200 caracteres.";
+"dup.bad_due" = "Essa data de entrega não é um dia válido.";
+"dup.quote_has_no_due" = "Um orçamento não tem data de entrega.";
+"dup.needs_role" = "A função deste celular não permite essa cópia.";
+"dup.needs_key" = "Pareie este celular por número para duplicar trabalhos.";
+"dup.gone" = "Esse trabalho não está mais no livro.";
+"dup.voided" = "Este trabalho foi anulado e não pode ser copiado.";
+"dup.no_parts" = "Este trabalho não tem peças para copiar.";
+"dup.no_machine" = "Essa máquina não está mais na oficina.";
+"dup.bad_field" = "O Mac recusou a cópia. Atualize o Khayt neste celular.";
+"dup.no_route" = "O Mac ainda não duplica trabalhos. Atualize o Khayt no Mac.";
+"dup.refused" = "O Mac recusou a cópia.";
+"dup.unknown" = "Sem resposta clara do Mac. A cópia pode ter sido feita: duplicar de novo envia o mesmo pedido, e o Mac não a fará duas vezes.";
+"dup.key_reused" = "O Mac recusou um pedido repetido. Nada foi copiado; tente de novo.";

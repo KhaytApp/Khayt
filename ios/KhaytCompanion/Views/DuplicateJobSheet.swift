@@ -1,0 +1,132 @@
+import SwiftUI
+
+/// "Duplicate job" (Figma 455:372): another of this job, built by the host by
+/// the shop's own rules (duplicate-job-lan.md). The person may rename it, give
+/// it a due date (a job, never a quote) and put it on a machine; nothing else.
+/// The total shown after Save is the one in the host's SIGNED answer: the
+/// phone works out no price. Cancel writes nothing.
+struct DuplicateJobSheet: View {
+    @EnvironmentObject private var api: KhaytAPIClient
+    @EnvironmentObject private var ordersNav: OrdersNavigationState
+    @Environment(\.dismiss) private var dismiss
+
+    let order: QueueOrder
+    let isQuote: Bool
+    let machines: [MachineInfo]
+    let currency: String?
+
+    @State private var project: String
+    @State private var setDue = false
+    @State private var due = Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
+    @State private var machineId = ""
+    @State private var saving = false
+    @State private var problem: String?
+    @State private var made: DuplicateAsk.Made?
+
+    init(order: QueueOrder, isQuote: Bool, machines: [MachineInfo], currency: String?) {
+        self.order = order
+        self.isQuote = isQuote
+        self.machines = machines
+        self.currency = currency
+        _project = State(initialValue: order.project ?? "")
+        #if DEBUG
+        if KhaytAPIClient.debugDuplicateShot == "made" {
+            _made = State(initialValue: DuplicateAsk.Made(id: "INV-2026-0042-0h2k", project: order.project, status: "pending",
+                                                          price: 180, duplicateOf: order.id))
+        }
+        #endif
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let made {
+                    Section {
+                        LabeledContent(L10n.tr("dup.made.title"), value: made.project ?? project)
+                        if let price = made.price {
+                            LabeledContent(L10n.tr("dup.made.total"), value: Money.text(price, currency))
+                        }
+                    } footer: { Text(L10n.tr(isQuote ? "dup.made.quote_note" : "dup.made.note")) }
+                    Button(L10n.tr("dup.open_copy")) {
+                        let id = made.id
+                        dismiss()
+                        ordersNav.openOrder(id: id)
+                    }
+                } else {
+                    Section {
+                        TextField(L10n.tr("dup.project"), text: $project)
+                    } footer: { Text(L10n.tr(isQuote ? "dup.footer.quote" : "dup.footer.job")) }
+                    if !isQuote {
+                        Section {
+                            Toggle(L10n.tr("dup.set_due"), isOn: $setDue)
+                            if setDue {
+                                // Gregorian, as every picker here: a Saudi phone's own calendar
+                                // is Umm al-Qura, and the book keeps Gregorian days.
+                                DatePicker(L10n.tr("dup.due"), selection: $due, displayedComponents: .date)
+                                    .environment(\.calendar, Calendar(identifier: .gregorian))
+                            }
+                        }
+                    }
+                    if !machines.isEmpty {
+                        Picker(L10n.tr("dup.machine"), selection: $machineId) {
+                            Text(L10n.tr("dup.machine.none")).tag("")
+                            ForEach(machines) { m in Text(m.name ?? m.id).tag(m.id) }
+                        }
+                    }
+                    if let problem {
+                        Text(problem).font(.footnote).foregroundStyle(KhaytDesign.late)
+                    }
+                }
+            }
+            .navigationTitle(L10n.tr(isQuote ? "dup.title.quote" : "dup.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if made != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L10n.tr("common.done")) { dismiss() }
+                    }
+                } else {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.tr(saving ? "dup.saving" : "dup.save")) { Task { await save() } }
+                            .disabled(saving || project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
+            // O3: Cancel or a swipe asks before what was typed is lost. Once
+            // the copy is made there is nothing left to lose.
+            .guardsUnsavedChanges(made == nil ? change : DuplicateAsk.Change(),
+                                  cancel: made == nil ? "common.cancel" : nil)
+            .interactiveDismissDisabled(saving)
+        }
+    }
+
+    /// What the person changed, and nothing they did not.
+    var change: DuplicateAsk.Change {
+        let name = project.trimmingCharacters(in: .whitespacesAndNewlines)
+        return DuplicateAsk.Change(
+            project: name == (order.project ?? "").trimmingCharacters(in: .whitespacesAndNewlines) ? nil : name,
+            dueDate: !isQuote && setDue ? Self.day(due) : nil,
+            machineId: machineId.isEmpty ? nil : machineId)
+    }
+
+    static func day(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private func save() async {
+        saving = true
+        problem = nil
+        do {
+            made = try await api.duplicateJob(order.id, change: change, isQuote: isQuote)
+        } catch let p as KhaytAPIClient.DuplicateProblem {
+            problem = p.message
+        } catch {
+            problem = ErrorWords.say(error)
+        }
+        saving = false
+    }
+}

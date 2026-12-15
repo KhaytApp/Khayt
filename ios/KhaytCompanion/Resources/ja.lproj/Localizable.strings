@@ -2184,6 +2184,48 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "参照番号をコピー";
 
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "送信待ち · %d";
+"waiting.at" = "送信待ち · %@";
+"waiting.undo" = "取り消す";
+"waiting.open" = "開く";
+"waiting.sending" = "送信中…";
+"waiting.later_first" = "先に %@ の変更を取り消してください";
+"waiting.money" = "お金はそのページで戻します";
+"waiting.changed" = "取り消せません：その後変更されました";
+"waiting.sent" = "送信済み";
+"waiting.keeps" = "番号付き：代わりに無効にしてください";
+"waiting.earlier.title" = "以前の変更 · %d";
+"waiting.earlier.detail" = "このバージョンより前 · そのまま送信されます";
+"waiting.confirm.title" = "この変更を取り消しますか？";
+"waiting.confirm.undo" = "変更を取り消す";
+"waiting.confirm.keep" = "そのままにする";
+"waiting.confirm.message" = "%@ の状態に戻ります。まだ Mac に届いていないので、ほかは何も変わりません。";
+"waiting.undo.busy" = "送信中です。少ししてからもう一度お試しください。";
+"waiting.undo.changed" = "その後変更されたため、ここでは取り消せません。";
+"waiting.undo.sent" = "送信済みです。何も変更されませんでした。";
+"waiting.kind.stage" = "ステージ";
+"waiting.kind.job" = "ジョブ";
+"waiting.kind.new_job" = "新しいジョブ";
+"waiting.kind.quote" = "見積もり";
+"waiting.kind.ship" = "発送";
+"waiting.kind.payment" = "支払い";
+"waiting.kind.refund" = "返金";
+"waiting.kind.void" = "無効化";
+"waiting.kind.credit_note" = "クレジットノート";
+"waiting.kind.expense" = "経費";
+"waiting.kind.spool" = "スプール";
+"waiting.kind.waste" = "廃棄";
+"waiting.kind.machine" = "マシン";
+"waiting.kind.care" = "メンテナンス";
+"waiting.kind.supplier" = "仕入先";
+"waiting.kind.customer" = "顧客メモ";
+"waiting.kind.waiting_list" = "順番待ち";
+"waiting.kind.plan" = "支払いプラン";
+"waiting.kind.change" = "変更";
+"waiting.unchecked" = "未確認：ジョブを開く";
+"waiting.undo.kept" = "お金や、ショップが保持するジョブは、それぞれのページで変更します。何も変更されていません。";
+
 /* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
 "error.mac_no_answer" = "Mac から応答がありません。何も保存されていません。";
 "error.mac_no_answer_maybe" = "Mac から時間内に応答がありません。もう一度試す前に、保存されたか確認してください。";
@@ -2194,3 +2236,36 @@
 "common.discard_changes" = "変更を破棄しますか？";
 "common.discard" = "変更を破棄";
 "common.keep_editing" = "編集を続ける";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "ジョブを複製";
+"dup.title" = "ジョブを複製";
+"dup.title.quote" = "見積もりを複製";
+"dup.project" = "プロジェクト";
+"dup.footer.job" = "Mac 上のショップのルールで価格を再計算します。パーツ・追加項目・メモは引き継ぎ、支払いと日付は引き継ぎません。";
+"dup.footer.quote" = "見積もりの複製は新しい見積もりで、Mac 上のショップのルールで価格を再計算します。";
+"dup.set_due" = "納期を設定";
+"dup.due" = "納期";
+"dup.machine" = "マシン";
+"dup.machine.none" = "未定";
+"dup.save" = "複製";
+"dup.saving" = "複製中…";
+"dup.made.title" = "複製しました";
+"dup.made.total" = "合計";
+"dup.made.note" = "Mac が価格を計算しました。ジョブに追加されています。";
+"dup.made.quote_note" = "Mac が価格を計算しました。見積もりに追加されています。";
+"dup.open_copy" = "複製を開く";
+"dup.bad_project" = "複製の名前は200文字以内にしてください。";
+"dup.bad_due" = "その納期は実在する日付ではありません。";
+"dup.quote_has_no_due" = "見積もりには納期がありません。";
+"dup.needs_role" = "この iPhone の役割ではその複製はできません。";
+"dup.needs_key" = "ジョブを複製するには、この iPhone を番号でペアリングしてください。";
+"dup.gone" = "そのジョブはもう台帳にありません。";
+"dup.voided" = "このジョブは無効化されたため複製できません。";
+"dup.no_parts" = "このジョブには複製するパーツがありません。";
+"dup.no_machine" = "そのマシンはもうショップにありません。";
+"dup.bad_field" = "Mac が複製を拒否しました。この iPhone の Khayt をアップデートしてください。";
+"dup.no_route" = "Mac はまだジョブを複製できません。Mac の Khayt をアップデートしてください。";
+"dup.refused" = "Mac が複製を拒否しました。";
+"dup.unknown" = "Mac から明確な応答がありません。複製は作成された可能性があります。もう一度複製すると同じリクエストが送られ、Mac が二重に作ることはありません。";
+"dup.key_reused" = "Mac が繰り返しのリクエストを拒否しました。何も複製されていません。もう一度お試しください。";

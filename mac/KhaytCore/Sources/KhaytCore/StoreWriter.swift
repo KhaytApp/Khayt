@@ -100,6 +100,23 @@ public enum StoreWriter {
         }
     }
 
+    /// `update`, also showing `written` the book as read and as it is about to
+    /// be written (after the stamping and the tombstones), inside the write,
+    /// before the swap. The phone keeps its list of edits waiting to send from
+    /// it (B2). Throwing from it writes nothing. A name of its own: a defaulted
+    /// closure before `mutate` took the callers' trailing closures.
+    public static func updateNoting(storeURL url: URL,
+                       owns: () -> Bool,
+                       whoHasIt: () -> String?,
+                       recordingDeletes: Bool = true,
+                       written: ([String: JSONValue], [String: JSONValue]) throws -> Void,
+                       mutate: (inout [String: JSONValue]) throws -> Void) throws {
+        try serialised {
+            try readModifyWrite(storeURL: url, owns: owns, whoHasIt: whoHasIt,
+                                recordingDeletes: recordingDeletes, written: written, mutate: mutate)
+        }
+    }
+
     /// Marks a thread that is inside a read-modify-write (debug check only).
     private static let insideWriteKey = "khayt.store-writer.inside-write"
 
@@ -109,6 +126,7 @@ public enum StoreWriter {
                                         whoHasIt: () -> String?,
                                         recordingDeletes: Bool,
                                         announce: Bool = true,
+                                        written: ([String: JSONValue], [String: JSONValue]) throws -> Void = { _, _ in },
                                         mutate: (inout [String: JSONValue]) throws -> Void) throws {
         // Never a write from inside a write: the outer one would save its
         // older copy over this one's change (see `chain`).
@@ -145,6 +163,7 @@ public enum StoreWriter {
         guard owns() else {
             throw Refusal.notOurs(whoHasIt() ?? "Another app took the book")
         }
+        try written(before, root)
         try atomicWrite(next, to: url, keepingRollback: fromRollback, announce: announce)
     }
 
