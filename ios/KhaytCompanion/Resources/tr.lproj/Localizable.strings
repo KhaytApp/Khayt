@@ -2269,3 +2269,7 @@
 "dup.refused" = "Mac kopyayı reddetti.";
 "dup.unknown" = "Mac'ten net yanıt yok. Kopya oluşmuş olabilir: yeniden çoğaltmak aynı isteği gönderir ve Mac onu iki kez oluşturmaz.";
 "dup.key_reused" = "Mac tekrarlanan bir isteği reddetti. Hiçbir şey kopyalanmadı; yeniden dene.";
+"dup.footer.job.here" = "Atölyenin kurallarıyla bu telefonda yeniden fiyatlandırılır. Parçalar, ekler ve notlar kopyalanır; ödemeler ve tarihler kopyalanmaz.";
+"dup.footer.quote.here" = "Bir teklifin kopyası yeni bir tekliftir; atölyenin kurallarıyla bu telefonda yeniden fiyatlandırılır.";
+"dup.made.note.here" = "Bu telefonda fiyatlandırıldı. Artık İşler'de; diğer değişikliklerinle birlikte Mac'e gider.";
+"dup.made.quote_note.here" = "Bu telefonda fiyatlandırıldı. Artık Teklifler'de; diğer değişikliklerinle birlikte Mac'e gider.";
