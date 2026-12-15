@@ -3595,6 +3595,27 @@ const printLibItemDir = (id) => path.join(printLibRoots().primary, PLL.itemDirNa
 /** Is this path part of the library, wherever the library has ever lived? */
 const printLibContains = (p) => PLL.insideLibrary(p, printLibRoots().roots);
 
+/* Linked folders (parity item 7): models indexed WHERE THEY ARE. lib/main/linked-folders.js keeps
+ * this computer's id (userData, never the book), picks and walks folders, and says which paths the
+ * renderer may READ: this computer's own linked folders, taken from main's copy of the book. */
+const linkedFolders = require('./lib/main/linked-folders').createLinkedFolders({
+  fs, path, crypto: require('crypto'),
+  userDataDir: () => app.getPath('userData'),
+  settings: printLibSettings,
+  libraryRoots: () => printLibRoots().roots,
+  hashFile: (p) => require('./lib/main/stream-hash').hashFile(p),
+  platform: process.platform,
+  hostname: () => require('os').hostname(),
+});
+/** READ only: the library, or a file in one of this computer's linked folders. Never for a
+ *  write, a move or a delete: those stay printLibContains, so no linked file is ever changed. */
+const printLibReadable = (p) => printLibContains(p) || linkedFolders.readable(p);
+/** Ready to read: the library's own files may come back from online storage first; a linked
+ *  file is read where it is or not at all (nothing is ever written into a linked folder). */
+const printLibReadyToRead = (p) => (printLibContains(p)
+  ? printLibRehydrate(p)
+  : Promise.resolve(fs.existsSync(p) ? { ok: true, restored: false } : { ok: false, error: 'File not found.' }));
+
 /** The same record folder under the mirror, or null when no mirror is set. */
 function printLibMirrorItemDir(id) {
   const { mirror } = printLibRoots();
@@ -4590,6 +4611,33 @@ ipcMain.handle('hub:printlib-remember-root', async (_e, nextRoot) => (
   { history: PLM.rememberRoot(printLibSettings(), String(nextRoot || ''), printLibDefaultRoot()).history }
 ));
 
+/* Linked folders (parity item 7). The renderer writes settings.printLibrary.linked itself (lib
+ * linked-folders written(), so another computer's entries stay); main only answers who this
+ * computer is, checks a picked folder, and walks this computer's own folders. */
+ipcMain.handle('hub:linked-computer', () => ({ id: linkedFolders.computerId(), label: linkedFolders.computerLabel(), platform: linkedFolders.platform }));
+ipcMain.handle('hub:linked-pick', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths.length) return null;
+  return linkedFolders.checkPick(r.filePaths[0]);
+});
+let linkedScanStop = null;
+ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {
+  if (linkedScanStop) return { ok: false, reason: 'busy' };
+  const flag = { stopped: false };
+  linkedScanStop = flag;
+  const send = (p) => { try { if (!event.sender.isDestroyed()) event.sender.send('hub:linked-scan-progress', p); } catch (_) { /* window gone */ } };
+  try {
+    const only = Array.isArray(opts.only) ? opts.only.filter((p) => typeof p === 'string') : undefined;
+    const known = Array.isArray(opts.known) ? opts.known.filter((p) => typeof p === 'string') : [];
+    const r = await linkedFolders.scan({ only, known, stop: () => flag.stopped, progress: send });
+    return { ok: true, ...r };
+  } catch (e) {
+    return { ok: false, reason: 'failed', error: String((e && e.message) || e) };
+  } finally { linkedScanStop = null; }
+});
+ipcMain.handle('hub:linked-scan-stop', () => { if (linkedScanStop) linkedScanStop.stopped = true; return true; });
+
 ipcMain.handle('hub:printlib-pick-folder', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const r = await dialog.showOpenDialog(win, {
@@ -5118,7 +5166,7 @@ ipcMain.handle('hub:printlib-load-thumbs', async (_e, wanted) => {
 // Load a saved image back as a data URL for display.
 ipcMain.handle('hub:printlib-load-image', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return null;
+  if (!printLibReadable(safe)) return null;
   try {
     const buf = await fs.promises.readFile(safe);
     const ext = path.extname(safe).slice(1).toLowerCase();
@@ -5154,12 +5202,12 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
   const safes = [];
   for (const w of wanted) {
     const safe = path.resolve(w);
-    if (!printLibContains(safe)) return { ok: false, error: 'File is outside the library.' };
+    if (!printLibReadable(safe)) return { ok: false, error: 'File is outside the library.' };
     // The slicer opens a path, so the bytes have to be there before it launches —
     // handing it a tiered file would open an empty window with no explanation.
     // The error is surfaced rather than folded into "File not found": "your bucket
     // credentials expired" and "you deleted this" need different responses.
-    const back = await printLibRehydrate(safe);
+    const back = await printLibReadyToRead(safe);
     if (!back.ok) return { ok: false, error: back.error };
     if (!fs.existsSync(safe)) return { ok: false, error: `File not found: ${path.basename(safe)}` };
     safes.push(safe);
@@ -5198,10 +5246,10 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
  */
 ipcMain.handle('hub:printlib-read-bytes', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return { ok: false, reason: 'unavailable' };
+  if (!printLibReadable(safe)) return { ok: false, reason: 'unavailable' };
   // Tiered? Fetch it back first. This returns immediately for the overwhelming
   // majority of calls, where the file is simply present.
-  const back = await printLibRehydrate(safe);
+  const back = await printLibReadyToRead(safe);
   if (!back.ok) return { ok: false, reason: 'unavailable' };
   try {
     const stat = await fs.promises.stat(safe);
@@ -5285,10 +5333,10 @@ async function mfDiscard(tmpPath) {
 // Mesh for a print file in the vault (STL or 3MF). Confined to the vault, like read-bytes.
 ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return { ok: false };
+  if (!printLibReadable(safe)) return { ok: false };
   // The converter runs in a worker that only knows about paths, so a tiered file
   // has to be back on disk before the job is handed over.
-  const back = await printLibRehydrate(safe);
+  const back = await printLibReadyToRead(safe);
   if (!back.ok) return { ok: false, error: back.error };
   try {
     const stat = await fs.promises.stat(safe);
@@ -5303,7 +5351,7 @@ ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
  * just to show a few lines (the Mac's rule, Shop+Library loadPrintFacts); it says nothing. */
 ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return { ok: false };
+  if (!printLibReadable(safe)) return { ok: false };
   if (!/\.3mf$/i.test(safe)) return { ok: true, facts: null };
   try {
     const stat = await fs.promises.stat(safe);
