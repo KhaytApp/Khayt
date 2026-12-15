@@ -57,7 +57,7 @@ struct BundleExportOptions: View {
             }
             if !model.papers.isEmpty {
                 Text(words.callIt("mac.mb_papers"))
-                    .font(.callout.weight(.medium))
+                    .font(TypeScale.body(weight: .medium))
                     .padding(.top, 4)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(model.papers) { paper in

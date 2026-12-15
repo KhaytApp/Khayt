@@ -248,7 +248,18 @@ extension Snapshot {
             ("c2b-online-pane", CGSize(width: 680, height: 1400), AnyView(OnlinePane(shop: shop))),
             ("c2b-online-integrations", CGSize(width: 680, height: 1100), AnyView(IntegrationsPane(shop: shop))),
         ]
-        for (name, size, view) in settings {
+        // C2b batch 8: the catalogue's densest view, a product's sheet, laid
+        // flat (a scroll view photographs only what is in view).
+        var flat = settings
+        if case .string(let id)? = shop.productRows.first.flatMap({ row -> JSONValue? in
+               if case .object(let o) = row { return o["id"] } else { return nil } }),
+           let product = await shop.productForEditing(id) {
+            flat.append(("c2b-catalogue-product", CGSize(width: ProductSheet.width, height: 2000),
+                         AnyView(ProductSheet(shop: shop, existing: product).environment(\.photographFlat, true))))
+        } else {
+            notes.append("[\(lang)] c2b-catalogue-product: the sample has no product")
+        }
+        for (name, size, view) in flat {
             let url = langDir.appending(path: "review-\(name).png")
             // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
             try? FileManager.default.removeItem(at: url)

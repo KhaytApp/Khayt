@@ -270,21 +270,21 @@ struct ModelOrbit: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .accessibilityLabel(w.callIt("mac.v3d_help"))
                 } else if let refusal {
-                    Text(refusal).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                    Text(refusal).font(TypeScale.caption()).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
                 }
                 if reading {
                     VStack(spacing: 6) {
                         ProgressView().controlSize(.small)
-                        Text(w.callIt("mac.v3d_reading")).font(.caption).foregroundStyle(.secondary)
+                        Text(w.callIt("mac.v3d_reading")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
             }
             .aspectRatio(1, contentMode: .fit)
-            Text(w.callIt("mac.v3d_help")).font(.caption2).foregroundStyle(.secondary)
+            Text(w.callIt("mac.v3d_help")).font(TypeScale.caption()).foregroundStyle(.secondary)
             if let loaded, loaded.shown < loaded.total {
                 Text(w.callIt("mac.v3d_sampled", ["shown": .string(w.numeral(loaded.shown)),
                                                   "total": .string(w.numeral(loaded.total))]))
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
         .task(id: url) {
