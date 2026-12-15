@@ -531,7 +531,7 @@ struct FolderCell: View {
                 Text(archive != nil
                      ? words.callIt("mac.arc_tile") + " \u{00B7} " + words.counting(count, "mac.n_models")
                      : Self.caption(kind: kind, count: count, words: words))
-                    .font(TypeScale.label())
+                    .font(TypeScale.label(weight: .regular))
                     .monospacedDigit()
                     .foregroundStyle(Cell.secondaryInk(selected: selected))
                     .lineLimit(1)
@@ -912,9 +912,9 @@ struct Cell: View {
                             .help(facts.isEmpty ? line : facts)
                     }
                 }
-                // The label role (10), the size it had: at caption's 11 the
+                // The label role at regular (10), caption2 as it was: at caption's 11 the
                 // price at the end of a long line was cut (C2b review, Dec 15).
-                .font(TypeScale.label())
+                .font(TypeScale.label(weight: .regular))
                 .monospacedDigit()
                 .lineLimit(1)
                 // WHERE IT PRINTS, per printer — Medium and Large only.
