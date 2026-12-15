@@ -75,17 +75,21 @@ struct DuplicateJobSheet: View {
             .navigationTitle(L10n.tr(isQuote ? "dup.title.quote" : "dup.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr(made == nil ? "common.cancel" : "common.done")) { dismiss() }
-                        .disabled(saving)
-                }
-                if made == nil {
+                if made != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L10n.tr("common.done")) { dismiss() }
+                    }
+                } else {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.tr(saving ? "dup.saving" : "dup.save")) { Task { await save() } }
                             .disabled(saving || project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }
+            // O3: Cancel or a swipe asks before what was typed is lost. Once
+            // the copy is made there is nothing left to lose.
+            .guardsUnsavedChanges(made == nil ? change : DuplicateAsk.Change(),
+                                  cancel: made == nil ? "common.cancel" : nil)
             .interactiveDismissDisabled(saving)
         }
     }
@@ -115,7 +119,7 @@ struct DuplicateJobSheet: View {
         } catch let p as KhaytAPIClient.DuplicateProblem {
             problem = p.message
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
         }
         saving = false
     }

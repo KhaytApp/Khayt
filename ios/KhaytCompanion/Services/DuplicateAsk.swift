@@ -47,7 +47,7 @@ enum DuplicateAsk {
     static func body(_ change: Change, isQuote: Bool) throws -> [String: JSONValue] {
         var out: [String: JSONValue] = [:]
         if let raw = change.project {
-            let project = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let project = cleanName(raw)
             guard !project.isEmpty, project.count <= 200 else { throw Problem.badProject }
             out["project"] = .string(project)
         }
@@ -59,6 +59,22 @@ enum DuplicateAsk {
         }
         if let machine = change.machineId, !machine.isEmpty { out["machineId"] = .string(machine) }
         return out
+    }
+
+    /// The name as the host keeps it (`lib/lan-rest.js` PROJECT_STRIP, then
+    /// trim): control characters and direction marks taken out, so a name of
+    /// nothing but those is refused here, as the host refuses it (vectors 28, 29).
+    static func cleanName(_ raw: String) -> String {
+        let strip: (Unicode.Scalar) -> Bool = { u in
+            switch u.value {
+            case 0x00...0x1F, 0x7F...0x9F, 0x061C, 0x200E, 0x200F, 0x202A...0x202E, 0x2066...0x2069: return true
+            default: return false
+            }
+        }
+        var kept = String.UnicodeScalarView()
+        kept.append(contentsOf: raw.unicodeScalars.filter { !strip($0) })
+        // JS trim(): whitespace and line ends.
+        return String(kept).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// A real calendar day written `YYYY-MM-DD` (not 2026-02-30).
