@@ -79,13 +79,18 @@ struct CompanionBook {
         var entry: EditJournal.Entry?
         let keep = journal.flatMap { EditJournal.journals($0) ? $0 : nil }
         try ShopGate.write(requiring: url) {
-            try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
-                                   recordingDeletes: recordingDeletes,
-                                   written: keep.map { edit in { before, after in
-                                       entry = EditJournal.entry(for: edit, before: before, after: after,
-                                                                 seq: EditJournal.nextSeq(self))
-                                   } },
-                                   mutate: mutate)
+            guard let edit = keep else {
+                try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
+                                       recordingDeletes: recordingDeletes, mutate: mutate)
+                return
+            }
+            try StoreWriter.updateNoting(storeURL: url, owns: { true }, whoHasIt: { nil },
+                                         recordingDeletes: recordingDeletes,
+                                         written: { before, after in
+                                             entry = EditJournal.entry(for: edit, before: before, after: after,
+                                                                       seq: EditJournal.nextSeq(self))
+                                         },
+                                         mutate: mutate)
         }
         // After the book: a kill between leaves an edit with no entry, which
         // is listed with the earlier changes and never undone.

@@ -130,6 +130,20 @@ struct KhaytCompanionApp: App {
     /// command line (`simctl launch`) without a tap. Debug builds only.
     /// `-KhaytReadOnly YES` (with the sample shop) shows a viewer's read-only
     /// sign-in, and `-KhaytPairAgain YES` the "Pair this phone again" strip.
+    private static func seedWaitingEdits(_ book: CompanionBook) {
+        guard case .array(let rows)? = try? book.read()["printLog"] else { return }
+        let ids: [String] = rows.compactMap {
+            guard case .object(let o) = $0, case .string(let id)? = o["id"], o["status"] != .string("quote") else { return nil }
+            return id
+        }
+        guard ids.count >= 3 else { return }
+        try? book.updateRecord(BookEdit(.logWaste), collection: "printLog", id: ids[2]) { $0["wasteG"] = .number(42) }
+        try? book.updateRecord(BookEdit(.payment, ids[1]), collection: "printLog", id: ids[1]) { $0["paidAmount"] = .number(120) }
+        try? book.updateRecord(BookEdit(.moveJob, ids[0]), collection: "printLog", id: ids[0]) { $0["status"] = .string("qc") }
+        try? book.updateRecord(BookEdit(.editJob, ids[0]), collection: "printLog", id: ids[0]) { $0["dueDate"] = .string("2026-12-16") }
+        try? book.updateRecord(BookEdit(.moveJob, ids[1]), collection: "printLog", id: ids[1]) { $0["status"] = .string("printing") }
+    }
+
     private static func openForScreenshots(_ api: KhaytAPIClient, settings: ConnectionSettings) {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "KhaytSampleShop") { try? api.openSampleShop() }
@@ -186,6 +200,11 @@ struct KhaytCompanionApp: App {
             KhaytAPIClient.debugPendingShot = away
             Task { await api.refreshPendingCount() }
         }
+        // `-KhaytWaitingShot YES` (with the sample shop and `-KhaytAwayShot`):
+        // real edits waiting to send, journalled, for the Sync sheet's list (B2,
+        // frame 491:3): two on one job (the older waits for the newer), a
+        // payment (money, no Undo), a waste entry.
+        if defaults.bool(forKey: "KhaytWaitingShot"), let book = api.book { seedWaitingEdits(book) }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
         if let role = defaults.string(forKey: "KhaytRole"), DeviceRole.ladder.contains(role) {
