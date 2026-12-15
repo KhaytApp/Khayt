@@ -833,6 +833,7 @@
   "common.confirm": "確認",
   "queue.board_view": "ボード",
   "queue.list_view": "リスト",
+  "queue.table_view": "表",
   "queue.view_group": "キューの表示",
   "flt.save_preset": "フィルターを保存",
   "flt.save_preset_hint": "現在のフィルターをプリセットとして保存",

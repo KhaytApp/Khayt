@@ -706,16 +706,19 @@ function switchTab(tabId) {
     el.classList.toggle('active', on);
     el.setAttribute('aria-hidden', on ? 'false' : 'true');
   });
+  // The jobs table is the Table view of Jobs (C4 PR 3): its own sidebar entry is folded away
+  // (css/jobs-views.css), so the Jobs entry is the one lit while it is open.
+  const navTab = tabId === 'logs-tab' ? 'queue-tab' : tabId;
   $$('.tab-btn').forEach(btn => {
-    const on = btn.dataset.tab === tabId;
+    const on = btn.dataset.tab === navTab;
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-selected', on ? 'true' : 'false');
     btn.setAttribute('tabindex', on ? '0' : '-1');
   });
 
   $$('.tab-btn.khayt-navitem').forEach(btn => {
-    btn.classList.toggle('on', btn.dataset.tab === tabId);
-    btn.setAttribute('aria-current', btn.dataset.tab === tabId ? 'page' : 'false');
+    btn.classList.toggle('on', btn.dataset.tab === navTab);
+    btn.setAttribute('aria-current', btn.dataset.tab === navTab ? 'page' : 'false');
   });
 
   syncChromeForTab(tabId);

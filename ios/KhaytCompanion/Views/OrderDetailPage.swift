@@ -186,6 +186,8 @@ struct OrderDetailPage: View {
                 // that may not be sold has a designer on the other end.
                 OrderDetailHeader(order: order, pillStage: rule?.pill.stage, late: rule?.late,
                                   voided: reversal?.voided == true)
+                    // C4 C (Figma 455:372): long-press the job for its menu.
+                    .contextMenu { headerMenu }
                 if settings.isFloorPhone {
                     FloorBanner(text: L10n.tr(settings.can("orders:write") ? "floor.job.banner.operator"
                                                                            : "floor.job.banner.viewer"))
@@ -645,6 +647,23 @@ struct OrderDetailPage: View {
                           refusal: errorMessage,
                           onPrimary: { if let primary { run(primary) } }) {
             moreMenu
+        }
+    }
+
+    /// The header's long-press menu (C4 C): the reference to paste, the next
+    /// step, and the invoice with its Share. Nothing here that the page does
+    /// not already do; a floor phone gets no invoice, as in More.
+    @ViewBuilder
+    private var headerMenu: some View {
+        Button { LocalPasteboard.copy(order.reference) } label: {
+            Label(L10n.tr("job.copy_reference"), systemImage: "doc.on.doc")
+        }
+        if let primary = steps.primary, let verb = JobSteps.verb(primary) {
+            Button { run(primary) } label: { Label(verb, systemImage: "arrow.forward.circle") }
+                .disabled(primary.blocked != nil || !api.canWrite || isUpdating)
+        }
+        if !settings.isFloorPhone, !isQuote, !isCancelled {
+            Button { showingInvoice = true } label: { Label(L10n.tr("invoice.open"), systemImage: "doc.text") }
         }
     }
 
@@ -1828,6 +1847,9 @@ struct JobNextBar<More: View>: View {
                         .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    // On the glass card the row is 32 pt narrower: the verb on its
+                    // button keeps one line, and the "Next" label beside it wraps first.
+                    .layoutPriority(1)
                     .disabled(isUpdating || !canWrite || blocked != nil)
                     .accessibilityLabel(verb)
                 }
@@ -1847,8 +1869,10 @@ struct JobNextBar<More: View>: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KhaytDesign.surface.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+        // C4 C (Figma 455:372): the pinned next step sits on the same glass as
+        // the tab bar, a card floating above it, not an opaque slab.
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .padding(.horizontal, 16).padding(.bottom, 8)
     }
 }
 

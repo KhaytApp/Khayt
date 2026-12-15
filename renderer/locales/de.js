@@ -833,6 +833,7 @@
   "common.confirm": "Bestätigen",
   "queue.board_view": "Board",
   "queue.list_view": "Liste",
+  "queue.table_view": "Tabelle",
   "queue.view_group": "Warteschlangenansicht",
   "flt.save_preset": "Filter speichern",
   "flt.save_preset_hint": "Aktuellen Filter als Voreinstellung speichern",

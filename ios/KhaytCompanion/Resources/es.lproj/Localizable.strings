@@ -2180,3 +2180,6 @@
 "today.on_the_floor" = "En el taller";
 /* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
 "sync.title" = "Sincronizar";
+
+/* C4 C: the job's long-press menu, copying its S- reference. */
+"job.copy_reference" = "Copiar referencia";
