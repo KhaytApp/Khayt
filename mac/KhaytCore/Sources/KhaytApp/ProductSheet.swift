@@ -221,7 +221,7 @@ struct ProductSheet: View {
         // buttons. See `SheetFrame`.
         SheetFrame(width: Self.width) {
             Text(shop.words.callIt(isNew ? "mac.new_product" : "mac.edit_product"))
-                .font(.headline)
+                .font(TypeScale.title())
             // A product is a promise to sell it, so a model it is built from
             // that may not be sold is said here, where the promise is made.
             let problems = shop.saleProblems(parts.compactMap(\.printFileId))
@@ -382,7 +382,7 @@ struct ProductSheet: View {
             HStack {
                 if !draft.hasAName {
                     Text(shop.words.callIt("mac.product_need_name"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.editingProduct = nil }
@@ -506,7 +506,7 @@ struct ProductSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(shop.words.callIt("cat.tiers_section"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(TypeScale.caption(weight: .semibold))
                 Spacer()
                 Button(shop.words.callIt("mac.add_tier")) {
                     tiers.append(TierRow(label: shop.words.callIt("mac.wholesale"), margin: 20))
@@ -514,7 +514,7 @@ struct ProductSheet: View {
             }
             if tiers.isEmpty {
                 Text(shop.words.callIt("cat.no_tiers"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             } else {
                 ForEach($tiers.byID) { $tier in
                     HStack(spacing: 8) {
@@ -535,7 +535,7 @@ struct ProductSheet: View {
                     }
                 }
                 Text(shop.words.callIt("cat.tiers_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
     }
@@ -549,13 +549,13 @@ struct ProductSheet: View {
     private var docsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(shop.words.callIt("pdoc.title")).font(.subheadline.weight(.semibold))
+                Text(shop.words.callIt("pdoc.title")).font(TypeScale.caption(weight: .semibold))
                 Spacer()
                 Button(shop.words.callIt("pdoc.add") + "\u{2026}") { attach() }
             }
             if docs.isEmpty {
                 Text(shop.words.callIt("pdoc.none"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 ForEach($docs.byID) { $doc in
@@ -566,7 +566,7 @@ struct ProductSheet: View {
                         // decides whether the sheet goes in the customer's box
                         // or stays on the floor's work order.
                         Toggle(shop.words.callIt("pdoc.pack"), isOn: $doc.packWithOrder)
-                            .toggleStyle(.checkbox).font(.caption)
+                            .toggleStyle(.checkbox).font(TypeScale.caption())
                         Button(shop.words.callIt("common.open")) {
                             if let build = shop.source.build {
                                 ProductDocs.open(doc.filename, in: build)
@@ -585,11 +585,11 @@ struct ProductSheet: View {
                     }
                 }
                 Text(shop.words.callIt("pdoc.hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let docProblem {
-                Text(docProblem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(docProblem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -661,7 +661,7 @@ struct ProductSheet: View {
 
     private var partsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(shop.words.callIt("mac.parts")).font(.subheadline.weight(.semibold))
+            Text(shop.words.callIt("mac.parts")).font(TypeScale.caption(weight: .semibold))
             platesRows
 
             ForEach(parts) { part in
@@ -673,12 +673,12 @@ struct ProductSheet: View {
                     // own figures says so (Figma p.18, 3).
                     if ProductRates.usesOwn(draft.rest), part.hasRates {
                         Text(shop.words.callIt("mac.prod_own_rates_tag"))
-                            .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+                            .font(TypeScale.caption(weight: .medium)).foregroundStyle(.secondary)
                             .padding(.horizontal, 6).padding(.vertical, 1)
                             .background(.quaternary, in: Capsule())
                     }
                     Spacer()
-                    Text(partSummary(part)).font(.caption)
+                    Text(partSummary(part)).font(TypeScale.caption())
                         .foregroundStyle(.secondary).monospacedDigit()
                     // Back into the fields to be changed — a part that came from
                     // the library could only be removed, never corrected.
@@ -797,7 +797,7 @@ struct ProductSheet: View {
                 .padding(.top, 4)
             } label: {
                 Text(shop.words.callIt(ProductRates.usesOwn(draft.rest) ? "mac.prod_part_rates" : "mac.part_rates"))
-                    .font(.caption)
+                    .font(TypeScale.caption())
             }
             // A part already in the list that carries none of them is costed
             // at the shop's default rates (`KhaytPrintRates.withRates`), and
@@ -805,7 +805,7 @@ struct ProductSheet: View {
             // shows what it is being charged at.
             if !ProductRates.usesOwn(draft.rest), parts.contains(where: { !$0.hasRates }) {
                 Text(shop.words.callIt("mac.part_no_rates"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // ── WHAT THE FIGURES ARE, WHEN THEY CAME FROM A MODEL ────────────
@@ -815,11 +815,11 @@ struct ProductSheet: View {
             // carried an ESTIMATED weight, and the sentence saying so went
             // nowhere. Both are shown here, with the picker's own note.
             if let line = pickNote ?? shop.productNote {
-                Text(line).font(.caption).foregroundStyle(.secondary)
+                Text(line).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = shop.productProblem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -828,7 +828,7 @@ struct ProductSheet: View {
             if let pricing {
                 if pricing.parts == 0 {
                     Text(shop.words.callIt("mac.no_parts_no_price"))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if pricing.cost == 0 && rule.override == nil {
                     // ── THE ONE THAT COULD COST A SHOP ITS PRICE ──────────
@@ -842,7 +842,7 @@ struct ProductSheet: View {
                     // has no spool, and opening and saving it anywhere would
                     // take it to zero.
                     Text(shop.words.callIt("mac.parts_cost_nothing"))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     HStack(spacing: 10) {
@@ -860,12 +860,12 @@ struct ProductSheet: View {
                              + " · " + Money.grams(pricing.grams) + " " + shop.words.callIt("common.grams"))
                             .foregroundStyle(.secondary)
                     }
-                    .font(.caption).monospacedDigit()
+                    .font(TypeScale.caption()).monospacedDigit()
                     if let note = Self.savedPriceNote(stored: Self.storedPrice(existing),
                                                       opened: openedPricing, live: pricing,
                                                       words: shop.words) {
                         Text(note)
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -896,7 +896,7 @@ struct ProductSheet: View {
             let chosen = chosenPlates(of: file, among: plates)
             VStack(alignment: .leading, spacing: 4) {
                 Text(shop.words.callIt("mac.plates") + " — " + file.title)
-                    .font(.caption.weight(.medium)).lineLimit(1)
+                    .font(TypeScale.caption(weight: .medium)).lineLimit(1)
                 HStack(spacing: 6) {
                     ForEach(plates, id: \.index) { plate in
                         Toggle(isOn: Binding(
@@ -913,7 +913,7 @@ struct ProductSheet: View {
                                 "time": .string(Money.quantity((plate.minutes / 60 * 100).rounded() / 100) + " "
                                                 + shop.words.callIt("common.hours")),
                                 "grams": .string(Money.grams(plate.grams))]))
-                                .font(.caption).monospacedDigit()
+                                .font(TypeScale.caption()).monospacedDigit()
                         }
                         .toggleStyle(.button)
                         // Not the last one: with no plate on, the model — and
@@ -984,13 +984,13 @@ struct ProductSheet: View {
     private func rateRow(_ key: String, _ field: String, unit: String) -> some View {
         GridRow {
             Text(shop.words.callIt(key)).gridColumnAlignment(.trailing)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 TextField("", text: Binding(
                     get: { newPart.rates[field] ?? "" },
                     set: { newPart.rates[field] = $0 }))
                     .textFieldStyle(.roundedBorder).frame(width: 70).monospacedDigit()
-                Text(unit).font(.caption2).foregroundStyle(Khayt.faint)
+                Text(unit).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 Spacer()
             }
         }

@@ -110,8 +110,8 @@ struct VaultShareSheet: View {
     var body: some View {
         SheetFrame(width: 440) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(words.callIt("mac.vl_share_title")).font(.headline)
-                Text(heading).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Text(words.callIt("mac.vl_share_title")).font(TypeScale.title())
+                Text(heading).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(2)
             }
             // Over the plan after a move down: a new link will be refused, so
             // it is said before the shop fills the form in. The order is in
@@ -127,7 +127,7 @@ struct VaultShareSheet: View {
                 } icon: {
                     Image(systemName: "nosign").foregroundStyle(Khayt.attention)
                 }
-                .font(.callout)
+                .font(TypeScale.body())
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Khayt.attention.opacity(0.1)))
@@ -135,7 +135,7 @@ struct VaultShareSheet: View {
                 form
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
                 // Send just those models up, then make the link with the
                 // options as filled in — never the whole library.
@@ -179,7 +179,7 @@ struct VaultShareSheet: View {
                 }
             }
             Text(words.callIt("mac.vl_downloads_explain"))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
 
         VStack(alignment: .leading, spacing: 6) {
@@ -190,7 +190,7 @@ struct VaultShareSheet: View {
             }
             if let endDate {
                 Text(words.callIt("mac.vl_ends_on", ["date": .string(words.say(endDate, .dateTime.day().month().year()))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
 
@@ -200,11 +200,11 @@ struct VaultShareSheet: View {
                 SecureField(words.callIt("mac.vl_password_ph"), text: $password)
                     .textFieldStyle(.roundedBorder)
                 Text(words.callIt("mac.vl_password_rule"))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(!password.isEmpty && !passwordOk ? Khayt.attention : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(words.callIt("mac.vl_password_explain"))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
 
@@ -216,12 +216,12 @@ struct VaultShareSheet: View {
                     .autocorrectionDisabled()
                 if let lockStatus {
                     Text(lockStatus.text)
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(lockStatus.ok ? Color.secondary : Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(words.callIt("mac.vl_lock_explain"))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
 
@@ -229,7 +229,7 @@ struct VaultShareSheet: View {
             TextField(words.callIt("mac.vl_note_ph"), text: $note, axis: .vertical)
                 .textFieldStyle(.roundedBorder).lineLimit(1...3)
             Text(words.callIt("mac.vl_note_explain"))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -237,7 +237,7 @@ struct VaultShareSheet: View {
 
     @ViewBuilder private func result(_ link: VaultLink) -> some View {
         Text(link.url)
-            .font(.system(.callout, design: .monospaced))
+            .font(TypeScale.figure(.body, weight: .regular))
             .textSelection(.enabled)
             .lineLimit(2)
             .truncationMode(.middle)
@@ -257,22 +257,22 @@ struct VaultShareSheet: View {
             Spacer()
         }
         if let told {
-            Text(told).font(.caption).foregroundStyle(Khayt.done)
+            Text(told).font(TypeScale.caption()).foregroundStyle(Khayt.done)
         }
         if madePassword {
             Text(words.callIt("mac.vl_password_separately"))
-                .font(.callout).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
         }
         if madeLocked {
             Text(words.callIt("mac.vl_lock_made"))
-                .font(.callout).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
         }
         if !secretKept {
             Text(words.callIt("mac.vl_not_kept"))
-                .font(.callout).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.body()).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
         }
         Text(words.callIt("mac.vl_private_explain"))
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private func backUpAndRetry() async {

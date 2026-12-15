@@ -33,7 +33,7 @@ struct PickModelSheet: View {
 
     var body: some View {
         SheetFrame(width: Self.width) {
-            Text(shop.words.callIt("link.from_library")).font(.headline)
+            Text(shop.words.callIt("link.from_library")).font(TypeScale.title())
             TextField(shop.words.callIt("mac.search_models"), text: $search)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
@@ -52,7 +52,7 @@ struct PickModelSheet: View {
                         // What choosing it will fill in, said before the choice.
                         if let mesh = file.mesh {
                             Text(Format.mm(mesh.x) + " × " + Format.mm(mesh.y) + " × " + Format.mm(mesh.z))
-                                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
                     .tag(file.id)

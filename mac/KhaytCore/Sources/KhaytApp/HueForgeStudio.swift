@@ -57,9 +57,9 @@ struct HueForgeStudio: View {
         GroupBox(words.callIt("mac.hf_photo")) {
             VStack(alignment: .leading, spacing: 8) {
                 if let name = model.pictureName {
-                    Text(name).font(.callout).lineLimit(1).truncationMode(.middle)
+                    Text(name).font(TypeScale.body()).lineLimit(1).truncationMode(.middle)
                 } else {
-                    Text(words.callIt("mac.hf_photo_hint")).font(.callout).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.hf_photo_hint")).font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 Button(words.callIt(model.picture == nil ? "mac.hf_choose_photo" : "mac.hf_other_photo") + "\u{2026}") {
                     choosePhoto()
@@ -102,7 +102,7 @@ struct HueForgeStudio: View {
         GroupBox(words.callIt("mac.hf_stack")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(words.callIt(model.mode == .relief ? "mac.hf_stack_hint" : "mac.hf_stack_hint_flat"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 // By identity, not position (`RowsByIDTests`): a TD field that
                 // commits after its row was removed writes nothing.
                 ForEach(Array(model.ids.enumerated()), id: \.element) { i, id in
@@ -125,7 +125,7 @@ struct HueForgeStudio: View {
     private func filamentRow(_ i: Int, _ id: UUID) -> some View {
         HStack(spacing: 8) {
             Text(words.callIt("mac.hf_head", ["n": .number(Double(i + 1))]))
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(TypeScale.caption().monospacedDigit()).foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .leading)
             ColorPicker("", selection: Binding(
                 get: { Color(nsColor: NSColor(hex: model.filament(id)?.hex ?? "") ?? .gray) },
@@ -133,14 +133,14 @@ struct HueForgeStudio: View {
                 .labelsHidden()
                 .accessibilityLabel(words.callIt("mac.hf_colour"))
             VStack(alignment: .leading, spacing: 0) {
-                Text(model.filament(id)?.hex ?? "").font(.caption.monospaced())
+                Text(model.filament(id)?.hex ?? "").font(TypeScale.caption().monospaced())
                 if let name = model.filament(id)?.name {
-                    Text(name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text(name).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 4)
             if model.mode == .relief {
-                Text(words.callIt("mac.hf_td")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("mac.hf_td")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 TextField(words.callIt("mac.hf_td"), value: Binding(
                     get: { model.filament(id)?.td ?? 1 },
                     set: { model.setTd(id, $0) }), format: .number.precision(.fractionLength(0...2)).locale(Money.digits))
@@ -241,7 +241,7 @@ struct HueForgeStudio: View {
             verdict
             HStack {
                 if let note = model.note {
-                    Text(note).font(.callout).foregroundStyle(model.noteIsProblem ? AnyShapeStyle(Khayt.late) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+                    Text(note).font(TypeScale.body()).foregroundStyle(model.noteIsProblem ? AnyShapeStyle(Khayt.late) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
                         .lineLimit(2)
                 }
                 Spacer()
@@ -274,7 +274,7 @@ struct HueForgeStudio: View {
                     Circle().fill(Color(nsColor: NSColor(hex: hex) ?? .gray)).frame(width: 14, height: 14)
                 }
             }
-            .font(.callout)
+            .font(TypeScale.body())
         } else if model.mode == .flat, let plan = model.flat {
             HStack(spacing: 14) {
                 Text(words.callIt("mac.hf_flat_exact", ["n": .number(Double(plan.palette.count))]))
@@ -283,7 +283,7 @@ struct HueForgeStudio: View {
                     Circle().fill(Color(nsColor: NSColor(hex: hex) ?? .gray)).frame(width: 14, height: 14)
                 }
             }
-            .font(.callout)
+            .font(TypeScale.body())
         }
     }
 }

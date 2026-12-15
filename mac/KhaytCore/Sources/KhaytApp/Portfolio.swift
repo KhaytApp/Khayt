@@ -121,9 +121,9 @@ struct Portfolio: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 1) {
                 Text(snap.project.isEmpty ? snap.orderId : snap.project)
-                    .font(.callout).lineLimit(1)
+                    .font(TypeScale.body()).lineLimit(1)
                 Text(snap.orderId + (snap.date.isEmpty ? "" : " · " + snap.date))
-                    .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint).lineLimit(1)
+                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint).lineLimit(1)
             }
             .padding(.horizontal, 8).padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)

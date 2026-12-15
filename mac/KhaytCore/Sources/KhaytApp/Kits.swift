@@ -109,10 +109,10 @@ private struct KitChip: View {
                 .foregroundStyle(narrowed ? AnyShapeStyle(Khayt.brand) : AnyShapeStyle(.secondary))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(kit.name).font(.callout.weight(.medium)).lineLimit(1)
+                    Text(kit.name).font(TypeScale.body(weight: .medium)).lineLimit(1)
                     if kit.orphaned {
                         Text(shop.words.callIt("mac.kit_orphaned"))
-                            .font(.caption2)
+                            .font(TypeScale.caption())
                             .foregroundStyle(Khayt.attention)
                             .help(shop.words.callIt("mac.kit_orphaned_help"))
                     }
@@ -143,7 +143,7 @@ private struct KitChip: View {
                             .foregroundStyle(Khayt.faint)
                     }
                 }
-                .font(.caption)
+                .font(TypeScale.caption())
                 .monospacedDigit()
             }
         }
@@ -233,7 +233,7 @@ struct KitSection: View {
                 }
                 if kit.orphaned {
                     Text(shop.words.callIt("mac.kit_orphaned_help"))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(Khayt.attention)
                 }
             }
@@ -267,9 +267,9 @@ struct NameAKit: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(shop.words.callIt("mac.kit_name_title"))
-                    .font(.headline)
+                    .font(TypeScale.title())
                 Text(shop.words.callIt("mac.kit_name_hint"))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -281,9 +281,9 @@ struct NameAKit: View {
                 // The near-miss, asked rather than decided.
                 VStack(alignment: .leading, spacing: 8) {
                     Text(shop.words.callIt("mac.kit_near_q", ["name": .string(first.name)]))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     Text(shop.words.callIt("mac.kit_near_hint", ["typed": .string(clean)]))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
@@ -346,14 +346,14 @@ struct RenameKit: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.rename_kit")).font(.headline)
+            Text(shop.words.callIt("mac.rename_kit")).font(TypeScale.title())
             TextField(shop.words.callIt("mac.kit_name_field"), text: $typed)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit(save)
             if kit.orphaned {
                 Text(shop.words.callIt("mac.kit_orphaned_help"))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
