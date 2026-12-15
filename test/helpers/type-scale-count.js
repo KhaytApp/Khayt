@@ -5,7 +5,7 @@
  * - CSS: a `font-size: Npx` written as a bare number that is not one of the six roles
  *   (28 20 16 14 12 11, css/design-scale.css). `var(--fs-body, 13px)` does not count: the 13 is
  *   Bed Ready's fallback, and the desktop reads the role.
- * - Markup and JS: every `font-size: Npx` (or `font-size:N` in a style object), on the scale or not.
+ * - Markup and JS: every `font-size: Npx` (or `font-size:N`), and every SVG `font-size="N"`, on the scale or not.
  *   Inline sizes are what keeps a screen off the scale, so each one is a step still to take.
  *
  * Bed Ready has its own design (renderer/bedready*, renderer/bedready/), so it is not counted.
@@ -39,7 +39,9 @@ function offScaleCss(src) {
 }
 
 function inlineSizes(src) {
-  return (src.match(/font-size:\s*['"]?\d+(?:\.\d+)?(?:px)?\b/g) || []).length;
+  // A CSS declaration (`font-size: 12px`) or an SVG attribute (`font-size="10"`); a chart reads the role
+  // with getComputedStyle instead (renderer/analytics.js _anFs), which this does not count.
+  return (src.match(/font-size(?::\s*['"]?|=['"])\d+(?:\.\d+)?(?:px)?\b/g) || []).length;
 }
 
 function counts() {
