@@ -1920,7 +1920,11 @@ final class KhaytAPIClient: ObservableObject {
     private(set) var bookHolder: UUID?
     /// Sends, pulls and cloud rounds under way.
     // Set also by `macStore` (KhaytAPIClient+ImportOnce.swift).
-    var bookTraffic = 0
+    var bookTraffic = 0 {
+        didSet { if (bookTraffic > 0) != bookBusy { bookBusy = bookTraffic > 0 } }
+    }
+    /// A send, pull or cloud round is under way: the Sync sheet's Undo waits (B2).
+    @Published private(set) var bookBusy = false
 
     func mayUseBook(_ holder: UUID?) -> Bool { bookHolder == nil || bookHolder == holder }
 

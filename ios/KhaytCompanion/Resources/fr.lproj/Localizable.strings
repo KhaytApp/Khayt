@@ -2183,3 +2183,43 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copier la référence";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "En attente · %d";
+"waiting.at" = "en attente · %@";
+"waiting.undo" = "Annuler";
+"waiting.open" = "Ouvrir";
+"waiting.sending" = "Envoi…";
+"waiting.later_first" = "annulez d'abord la modification de %@";
+"waiting.money" = "l'argent se rembourse depuis sa page";
+"waiting.changed" = "impossible d'annuler : modifié depuis";
+"waiting.sent" = "déjà envoyé";
+"waiting.keeps" = "numéroté : annulez la facture à la place";
+"waiting.earlier.title" = "Modifications antérieures · %d";
+"waiting.earlier.detail" = "avant cette version · envoyées telles quelles";
+"waiting.confirm.title" = "Annuler cette modification ?";
+"waiting.confirm.undo" = "Annuler la modification";
+"waiting.confirm.keep" = "La garder";
+"waiting.confirm.message" = "Il revient tel qu'il était à %@. Il n'a pas atteint le Mac, rien d'autre ne change.";
+"waiting.undo.busy" = "Un envoi est en cours. Réessayez dans un instant.";
+"waiting.undo.changed" = "Modifié depuis, impossible de l'annuler ici.";
+"waiting.undo.sent" = "Déjà envoyé. Rien n'a changé.";
+"waiting.kind.stage" = "Étape";
+"waiting.kind.job" = "Commande";
+"waiting.kind.new_job" = "Nouvelle commande";
+"waiting.kind.quote" = "Devis";
+"waiting.kind.ship" = "Expédition";
+"waiting.kind.payment" = "Paiement";
+"waiting.kind.refund" = "Remboursement";
+"waiting.kind.void" = "Annulation";
+"waiting.kind.credit_note" = "Avoir";
+"waiting.kind.expense" = "Dépense";
+"waiting.kind.spool" = "Bobine";
+"waiting.kind.waste" = "Déchet";
+"waiting.kind.machine" = "Machine";
+"waiting.kind.care" = "Entretien";
+"waiting.kind.supplier" = "Fournisseur";
+"waiting.kind.customer" = "Note client";
+"waiting.kind.waiting_list" = "Liste d'attente";
+"waiting.kind.plan" = "Échéancier";
+"waiting.kind.change" = "Modification";

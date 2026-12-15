@@ -394,7 +394,9 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             "clients": .array([.object(["id": .string("C-1"), "name": .string("\(marker) Client"), "rev": .number(1)])]),
         ], scope: nil)
         // An unsent edit: the outbox lives in the book, against its baseline.
-        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
+        // A person's edit, so the edit journal (B2) holds a copy of the client too.
+        try book.updateRecord(BookEdit(.customerNote, "C-1"), collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
+        XCTAssertEqual(EditJournal.read(book).count, 1, "the journal holds the shop's records: the byte scan must see it")
 
         let api = KhaytAPIClient(settings: s, protocols: protocols, book: book)
         // The cloud sign-in, saved where the app keeps it (defaults and Keychain).

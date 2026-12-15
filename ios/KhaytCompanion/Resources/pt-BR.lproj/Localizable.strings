@@ -2183,3 +2183,43 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copiar referência";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "Aguardando · %d";
+"waiting.at" = "aguardando · %@";
+"waiting.undo" = "Desfazer";
+"waiting.open" = "Abrir";
+"waiting.sending" = "Enviando…";
+"waiting.later_first" = "desfaça antes a alteração das %@";
+"waiting.money" = "o dinheiro é estornado na página dele";
+"waiting.changed" = "não dá para desfazer: alterado depois";
+"waiting.sent" = "já enviado";
+"waiting.keeps" = "numerado: anule em vez disso";
+"waiting.earlier.title" = "Alterações anteriores · %d";
+"waiting.earlier.detail" = "antes desta versão · enviadas como estão";
+"waiting.confirm.title" = "Desfazer esta alteração?";
+"waiting.confirm.undo" = "Desfazer alteração";
+"waiting.confirm.keep" = "Manter";
+"waiting.confirm.message" = "Volta a como estava às %@. Ainda não chegou ao Mac, então nada mais muda.";
+"waiting.undo.busy" = "Há um envio em andamento. Tente de novo em instantes.";
+"waiting.undo.changed" = "Foi alterado depois, então não dá para desfazer aqui.";
+"waiting.undo.sent" = "Já enviado. Nada foi alterado.";
+"waiting.kind.stage" = "Etapa";
+"waiting.kind.job" = "Trabalho";
+"waiting.kind.new_job" = "Novo trabalho";
+"waiting.kind.quote" = "Orçamento";
+"waiting.kind.ship" = "Envio";
+"waiting.kind.payment" = "Pagamento";
+"waiting.kind.refund" = "Reembolso";
+"waiting.kind.void" = "Anulação";
+"waiting.kind.credit_note" = "Nota de crédito";
+"waiting.kind.expense" = "Despesa";
+"waiting.kind.spool" = "Carretel";
+"waiting.kind.waste" = "Desperdício";
+"waiting.kind.machine" = "Máquina";
+"waiting.kind.care" = "Manutenção";
+"waiting.kind.supplier" = "Fornecedor";
+"waiting.kind.customer" = "Nota do cliente";
+"waiting.kind.waiting_list" = "Lista de espera";
+"waiting.kind.plan" = "Plano de pagamento";
+"waiting.kind.change" = "Alteração";

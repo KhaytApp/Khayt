@@ -70,12 +70,26 @@ struct CompanionBook {
 
     /// Every change to the book itself goes through here: past the sign-out
     /// gate (`ShopGate`), and only into a book that is still there.
-    private func storeUpdate(recordingDeletes: Bool = true,
+    ///
+    /// `journal`: the person's edit this write is, kept in `EditJournal` from
+    /// the book exactly as written (after the stamping and the tombstones), so
+    /// it can be listed while it waits to send, and undone (B2).
+    private func storeUpdate(recordingDeletes: Bool = true, journal: BookEdit? = nil,
                              _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
+        var entry: EditJournal.Entry?
+        let keep = journal.flatMap { EditJournal.journals($0) ? $0 : nil }
         try ShopGate.write(requiring: url) {
             try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
-                                   recordingDeletes: recordingDeletes, mutate: mutate)
+                                   recordingDeletes: recordingDeletes,
+                                   written: keep.map { edit in { before, after in
+                                       entry = EditJournal.entry(for: edit, before: before, after: after,
+                                                                 seq: EditJournal.nextSeq(self))
+                                   } },
+                                   mutate: mutate)
         }
+        // After the book: a kill between leaves an edit with no entry, which
+        // is listed with the earlier changes and never undone.
+        if let entry { EditJournal.append(entry, to: self) }
     }
 
     /// The folder this book lives in.
@@ -437,7 +451,7 @@ struct CompanionBook {
     func edit(_ edit: BookEdit, _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
         try refuseIfReadOnly()
         var after: [String: JSONValue]?
-        try storeUpdate { root in try mutate(&root); after = root }
+        try storeUpdate(journal: edit) { root in try mutate(&root); after = root }
         if let after { writeAlertIndex(after) }
     }
 
@@ -477,7 +491,49 @@ struct CompanionBook {
     /// numbered), then written only over the copy it read. Said by `edit`, as
     /// every edit is — see `BookEdit`. The sync paths use the swap above.
     func swap(from expected: [String: JSONValue], to next: [String: JSONValue], as edit: BookEdit) throws -> Bool {
-        try swap(from: expected, to: next)
+        #if DEBUG
+        if Self.swapLosesForTesting?(next) == true { return false }
+        #endif
+        var current = true
+        try storeUpdate(recordingDeletes: false, journal: edit) { root in
+            guard root == expected else { current = false; return }
+            root = next
+        }
+        if current { writeAlertIndex(next) }
+        return current
+    }
+
+    // ── Edits waiting to send, one by one (B2) ───────────────────────────
+
+    /// The waiting edits as the Sync sheet lists them. Entries no longer
+    /// waiting (sent, or put back by a pull) are dropped from the journal here.
+    func waitingEdits(keeps: (JSONValue) -> String? = { _ in nil }) -> EditJournal.Listing {
+        guard let local = try? read() else { return EditJournal.Listing() }
+        let listing = EditJournal.listing(EditJournal.read(self), local: local, baseline: baseline(), keeps: keeps)
+        EditJournal.remove(listing.gone, from: self)
+        return listing
+    }
+
+    enum UndoRefused: Error, Equatable { case changed, sent }
+
+    /// Put one waiting edit back: every record it touched exactly as it was,
+    /// in one write. Checked again INSIDE the write: every record still as the
+    /// edit wrote it, none of it sent. Not an edit itself — nothing is stamped
+    /// and nothing tombstoned (a record it made leaves without a trace, as the
+    /// Mac never had it), so the records end as the baseline has them and no
+    /// longer wait. The caller holds the book's traffic (`KhaytAPIClient
+    /// .undoWaitingEdit`): no send measures the book while this writes.
+    func undo(_ entry: EditJournal.Entry) throws {
+        try refuseIfReadOnly()
+        var after: [String: JSONValue]?
+        try storeUpdate(recordingDeletes: false) { root in
+            guard EditJournal.untouched(entry, in: root) else { throw UndoRefused.changed }
+            guard EditJournal.unsent(entry, baseline: baseline()) else { throw UndoRefused.sent }
+            root = EditJournal.restoring(entry, in: root)
+            after = root
+        }
+        EditJournal.remove([entry.id], from: self)
+        if let after { writeAlertIndex(after) }
     }
 
     #if DEBUG
@@ -510,7 +566,7 @@ struct CompanionBook {
         try refuseIfReadOnly()
         struct Unchanged: Error {}
         do {
-            try storeUpdate { root in
+            try storeUpdate(journal: edit) { root in
                 guard case .array(var rows)? = root[collection],
                       let index = rows.firstIndex(where: {
                           if case .object(let o) = $0, case .string(let rowId)? = o["id"] { return rowId == id }
@@ -553,7 +609,7 @@ struct CompanionBook {
             }
             guard ids.insert(id).inserted else { throw BookWriter.Refusal.idTaken }
         }
-        try storeUpdate { root in
+        try storeUpdate(journal: edit) { root in
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
             let taken = rows.contains {
@@ -581,7 +637,7 @@ struct CompanionBook {
                       check: (([String: JSONValue]) throws -> Void)? = nil,
                       make: ([JSONValue]) throws -> [String: JSONValue]) throws {
         try refuseIfReadOnly()
-        try storeUpdate { root in
+        try storeUpdate(journal: edit) { root in
             try check?(root)
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
@@ -702,6 +758,8 @@ struct CompanionBook {
             try? FileManager.default.removeItem(at: ImportHold.url(self))
             // Jobs a cloud pull's settle left for later (#3278 re-check).
             try? FileManager.default.removeItem(at: SettleRetry.url(self))
+            // The edits waiting to send, with copies of what each replaced (B2).
+            try? FileManager.default.removeItem(at: EditJournal.url(self))
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
             // The notification extension's index (job id → stage, up to 2,000

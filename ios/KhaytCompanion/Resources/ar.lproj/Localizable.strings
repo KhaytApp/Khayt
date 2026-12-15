@@ -2183,3 +2183,43 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "نسخ المرجع";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "بانتظار الإرسال · %d";
+"waiting.at" = "بانتظار الإرسال · %@";
+"waiting.undo" = "تراجع";
+"waiting.open" = "فتح";
+"waiting.sending" = "جارٍ الإرسال…";
+"waiting.later_first" = "تراجع عن تغيير %@ أولًا";
+"waiting.money" = "يُعكس المال من صفحته";
+"waiting.changed" = "لا يمكن التراجع: تغيّر منذ ذلك";
+"waiting.sent" = "أُرسل بالفعل";
+"waiting.keeps" = "مرقّم: ألغِه بدلًا من ذلك";
+"waiting.earlier.title" = "تغييرات سابقة · %d";
+"waiting.earlier.detail" = "قبل هذا الإصدار · تُرسل كما هي";
+"waiting.confirm.title" = "التراجع عن هذا التغيير؟";
+"waiting.confirm.undo" = "تراجع عن التغيير";
+"waiting.confirm.keep" = "أبقِه";
+"waiting.confirm.message" = "يعود كما كان عند %@. لم يصل إلى الماك، فلا يتغيّر شيء آخر.";
+"waiting.undo.busy" = "هناك إرسال جارٍ. حاول بعد لحظة.";
+"waiting.undo.changed" = "تغيّر منذ ذلك، فلا يمكن التراجع عنه هنا.";
+"waiting.undo.sent" = "أُرسل بالفعل. لم يتغيّر شيء.";
+"waiting.kind.stage" = "المرحلة";
+"waiting.kind.job" = "الطلب";
+"waiting.kind.new_job" = "طلب جديد";
+"waiting.kind.quote" = "عرض سعر";
+"waiting.kind.ship" = "الشحن";
+"waiting.kind.payment" = "دفعة";
+"waiting.kind.refund" = "استرداد";
+"waiting.kind.void" = "إلغاء";
+"waiting.kind.credit_note" = "إشعار دائن";
+"waiting.kind.expense" = "مصروف";
+"waiting.kind.spool" = "بكرة";
+"waiting.kind.waste" = "هدر";
+"waiting.kind.machine" = "الآلة";
+"waiting.kind.care" = "الصيانة";
+"waiting.kind.supplier" = "المورّد";
+"waiting.kind.customer" = "ملاحظة العميل";
+"waiting.kind.waiting_list" = "قائمة الانتظار";
+"waiting.kind.plan" = "خطة الدفع";
+"waiting.kind.change" = "تغيير";
