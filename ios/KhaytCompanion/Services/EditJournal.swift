@@ -250,20 +250,43 @@ enum EditJournal {
 
     /// Called with the lock held, inside the shop's gate.
     private static func writeUnlocked(_ entries: [Entry], _ book: CompanionBook) throws {
+        #if DEBUG
+        if failWritesForTesting { throw CocoaError(.fileWriteOutOfSpace) }
+        #endif
         let data = try encoder.encode(entries)
         try data.write(to: url(book), options: [.atomic, CompanionBook.baselineProtection])
     }
 
+    #if DEBUG
+    nonisolated(unsafe) static var failWritesForTesting = false
+    #endif
+
+    /// The file is there but its bytes cannot be read (a phone locked since
+    /// it started): what it holds is unknown. A file read but not decodable
+    /// holds nothing this build can undo, so it is not this.
+    private static func unreadableUnlocked(_ book: CompanionBook) -> Bool {
+        let path = url(book).path(percentEncoded: false)
+        return FileManager.default.fileExists(atPath: path) && (try? Data(contentsOf: url(book))) == nil
+    }
+
     /// Read, change and write the file: the gate first, then the lock.
+    /// `strict`: a file that cannot be read, or a write that fails, throws.
     @discardableResult
-    private static func change(_ book: CompanionBook, _ body: (inout [Entry]) -> Bool) -> Bool {
-        (try? ShopGate.write(requiring: book.url) {
-            lock.lock(); defer { lock.unlock() }
-            var all = readUnlocked(book)
-            guard body(&all) else { return false }
-            try writeUnlocked(all, book)
-            return true
-        }) ?? false
+    private static func change(_ book: CompanionBook, strict: Bool = false,
+                               _ body: (inout [Entry]) -> Bool) throws -> Bool {
+        do {
+            return try ShopGate.write(requiring: book.url) {
+                lock.lock(); defer { lock.unlock() }
+                if strict, unreadableUnlocked(book) { throw CompanionBook.Failure.journalUnwritable }
+                var all = readUnlocked(book)
+                guard body(&all) else { return false }
+                try writeUnlocked(all, book)
+                return true
+            }
+        } catch {
+            if strict { throw error }
+            return false
+        }
     }
 
     /// The next write's place in the order. Taken inside the book's write
@@ -277,7 +300,7 @@ enum EditJournal {
     nonisolated(unsafe) private static var lastSeq = 0
 
     static func append(_ entry: Entry, to book: CompanionBook) {
-        change(book) { all in
+        _ = try? change(book) { all in
             all.append(entry)
             all.sort { $0.seq < $1.seq }
             if all.count > maxEntries { all.removeFirst(all.count - maxEntries) }
@@ -288,7 +311,7 @@ enum EditJournal {
     /// Take out `ids` (undone, or no longer waiting).
     static func remove(_ ids: Set<String>, from book: CompanionBook) {
         guard !ids.isEmpty else { return }
-        change(book) { all in
+        _ = try? change(book) { all in
             let before = all.count
             all.removeAll { ids.contains($0.id) }
             return all.count != before
@@ -298,15 +321,24 @@ enum EditJournal {
     /// Before a send goes: every entry in the journal may now be on the Mac,
     /// whatever the baseline says after (a reply lost). Returns the entries
     /// newly marked, so a send that provably never left can take it back.
+    ///
+    /// Throws when the mark cannot be kept (disk full, the file locked or
+    /// unreadable): the caller does NOT send, so no edit goes out unmarked
+    /// and Undo cannot open on one the Mac may hold (Dev Hub, #3376). The
+    /// edits stay waiting and the next round tries again.
     @discardableResult
-    static func markAttempted(_ book: CompanionBook) -> Set<String> {
+    static func markAttempted(_ book: CompanionBook) throws -> Set<String> {
         var marked = Set<String>()
-        change(book) { all in
-            for i in all.indices where all[i].attempted != true {
-                all[i].attempted = true
-                marked.insert(all[i].id)
+        do {
+            try change(book, strict: true) { all in
+                for i in all.indices where all[i].attempted != true {
+                    all[i].attempted = true
+                    marked.insert(all[i].id)
+                }
+                return !marked.isEmpty
             }
-            return !marked.isEmpty
+        } catch {
+            throw CompanionBook.Failure.journalUnwritable
         }
         return marked
     }
@@ -314,7 +346,8 @@ enum EditJournal {
     /// The send never reached anyone (no route to the host): not attempted.
     static func unmarkAttempted(_ ids: Set<String>, in book: CompanionBook) {
         guard !ids.isEmpty else { return }
-        change(book) { all in
+        // Failing, the mark stays: closed.
+        _ = try? change(book) { all in
             var any = false
             for i in all.indices where ids.contains(all[i].id) { all[i].attempted = nil; any = true }
             return any

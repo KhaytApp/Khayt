@@ -123,9 +123,15 @@ struct CompanionBook {
         case baselineUnreadable
         /// The base-rev notes are there but cannot be read (sync audit P2-3).
         case baseRevsUnreadable
+        /// The journal of waiting edits could not be marked before a send
+        /// (#3376): nothing is sent until it can be.
+        case journalUnwritable
 
         var description: String {
             switch self {
+            case .journalUnwritable:
+                return "This phone could not note which changes are going out, so nothing is sent "
+                     + "until it can. Your changes are still here."
             case .noContainer:
                 return "This build cannot reach its shared container, so there is nowhere to keep "
                      + "the shop's book. Check the App Group on both targets."

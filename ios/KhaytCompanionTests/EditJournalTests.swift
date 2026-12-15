@@ -259,7 +259,7 @@ final class EditJournalTests: XCTestCase {
                         $0["notes"] = .string("note \(i)")
                     }
                 case 1:
-                    let ids = EditJournal.markAttempted(book)
+                    let ids = (try? EditJournal.markAttempted(book)) ?? []
                     EditJournal.unmarkAttempted(ids, in: book)
                 default:
                     EditJournal.remove(["not-there-\(i)"], from: book)
@@ -323,7 +323,7 @@ final class EditJournalTests: XCTestCase {
         try book.appendRecord(BookEdit(.newJob), collection: "printLog",
                               record: ["id": .string("J-9"), "status": .string("pending"), "project": .string("Gear")])
         let entry = try XCTUnwrap(EditJournal.read(book).first)
-        let marked = EditJournal.markAttempted(book)
+        let marked = try EditJournal.markAttempted(book)
         XCTAssertEqual(marked, [entry.id])
         XCTAssertEqual(listing().rows.first?.state, .sent)
         XCTAssertThrowsError(try book.undo(entry, keeps: { _ in nil }), "the screen's stale copy is not believed") {
@@ -335,6 +335,26 @@ final class EditJournalTests: XCTestCase {
         XCTAssertFalse(EditJournal.neverLeft(URLError(.timedOut)), "a timeout may have arrived")
         EditJournal.unmarkAttempted(marked, in: book)
         XCTAssertEqual(listing().rows.first?.state, .undoable)
+    }
+
+    /// Dev Hub on 0a6e7f393: a mark that cannot be written refuses, so the
+    /// send does not go with its edits unmarked.
+    func testAMarkThatCannotBeWrittenRefuses() throws {
+        try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
+        EditJournal.failWritesForTesting = true
+        defer { EditJournal.failWritesForTesting = false }
+        XCTAssertThrowsError(try EditJournal.markAttempted(book))
+        EditJournal.failWritesForTesting = false
+        XCTAssertNil(EditJournal.read(book).first?.attempted, "nothing marked")
+        // A journal there but unreadable: what it holds is unknown, refused too.
+        let file = EditJournal.url(book)
+        let kept = try Data(contentsOf: file)
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try EditJournal.markAttempted(book))
+        try FileManager.default.removeItem(at: file)
+        try kept.write(to: file)
+        XCTAssertEqual(try EditJournal.markAttempted(book).count, 1)
     }
 
     /// 3b: an edit handed to the owner (item 12) is the Mac's to decide.
