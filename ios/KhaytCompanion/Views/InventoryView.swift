@@ -88,7 +88,6 @@ struct InventoryView: View {
     private var listPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                search
                 chips
                 list
                 if api.holdsAll("inventory"), !spools.isEmpty {
@@ -99,6 +98,9 @@ struct InventoryView: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
+        // O1: the system search field, as Jobs has it (C4).
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: L10n.tr("inventory.search.v2"))
         .khaytScreen(title: L10n.tr("tab.inventory"))
         .background(KhaytDesign.ground.ignoresSafeArea())
         .toolbar {
@@ -129,33 +131,6 @@ struct InventoryView: View {
 
     // MARK: - Parts
 
-    private var search: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(KhaytDesign.note)
-            TextField(L10n.tr("inventory.search.v2"), text: $searchText)
-                .font(.khayt(15, relativeTo: .body))
-                .foregroundStyle(KhaytDesign.ink)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-            if !searchText.isEmpty {
-                Button { searchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(KhaytDesign.note)
-                }
-                .buttonStyle(.plain)
-                .tapTarget()
-                .accessibilityLabel(L10n.tr("common.clear"))
-            }
-        }
-        .padding(.horizontal, 13)
-        .frame(minHeight: 46)
-        .card(radius: KhaytDesign.radiusControl)
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-    }
-
     private var chips: some View {
         // One above the other at the accessibility text sizes ("Low sto…").
         (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7)) : AnyLayout(HStackLayout(spacing: 7))) {
@@ -165,7 +140,7 @@ struct InventoryView: View {
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 12)
+        .padding(.top, 14)
         .padding(.bottom, 14)
     }
 
