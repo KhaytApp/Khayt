@@ -254,7 +254,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -943,7 +944,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -1173,7 +1175,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -1458,7 +1461,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -1738,7 +1742,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -1966,7 +1971,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -2214,7 +2220,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -2450,7 +2457,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -2660,7 +2668,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": null,
           "machine": null
@@ -2909,7 +2918,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -3123,7 +3133,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -3340,7 +3351,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": "Core One"
@@ -4260,7 +4272,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -4897,7 +4910,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -5135,7 +5149,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -5349,7 +5364,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -5798,7 +5814,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null
@@ -6215,7 +6232,8 @@
             "registration": "VAT No.",
             "rates": [],
             "vatNumber": "",
-            "seller": {}
+            "seller": {},
+            "ownWords": true
           },
           "client": "Sara",
           "machine": null

@@ -48,7 +48,8 @@
           "seller": {
             "bizEn": "Synthetic Print Shop",
             "addrEn": "Riyadh"
-          }
+          },
+          "ownWords": true
         }
       },
       "kpiRevenue": 100,
@@ -136,7 +137,8 @@
           "seller": {
             "bizEn": "Synthetic Print Shop",
             "addrEn": "Riyadh"
-          }
+          },
+          "ownWords": true
         }
       },
       "kpiRevenue": 100,
@@ -182,7 +184,8 @@
           "seller": {
             "bizEn": "Synthetic Print Shop",
             "addrEn": "Riyadh"
-          }
+          },
+          "ownWords": true
         }
       },
       "kpiRevenue": 100,
@@ -228,7 +231,8 @@
           "seller": {
             "bizEn": "Synthetic Print Shop",
             "addrEn": "Riyadh"
-          }
+          },
+          "ownWords": true
         }
       },
       "kpiRevenue": 115,

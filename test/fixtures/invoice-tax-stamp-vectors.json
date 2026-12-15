@@ -45,7 +45,8 @@
           "bizAr": "استوديو الأثر",
           "addrEn": "Riyadh, Saudi Arabia",
           "addrAr": "الرياض"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 15,
@@ -117,7 +118,8 @@
           "bizAr": "استوديو الأثر",
           "addrEn": "Riyadh, Saudi Arabia",
           "addrAr": "الرياض"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 15,
@@ -189,7 +191,8 @@
           "bizAr": "استوديو الأثر",
           "addrEn": "Riyadh, Saudi Arabia",
           "addrAr": "الرياض"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 15,
@@ -260,7 +263,8 @@
           "bizEn": "Al-Athar 3D Print Studio",
           "addrEn": "Riyadh, Saudi Arabia",
           "addrAr": "الرياض"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 15,
@@ -344,7 +348,8 @@
           "bizAr": "استوديو الأثر",
           "addrEn": "Riyadh, Saudi Arabia",
           "addrAr": "الرياض"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 15,
@@ -434,7 +439,8 @@
         "vatNumber": "27AAAAA0000A1Z5",
         "seller": {
           "bizEn": "Pune Prints"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 18,
@@ -483,7 +489,8 @@
         "vatNumber": "",
         "seller": {
           "bizEn": "Small Shop"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 0,
@@ -533,7 +540,8 @@
         "vatNumber": "300000000000003",
         "seller": {
           "bizEn": "Zero Rated Co"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 0,
@@ -718,7 +726,8 @@
         "vatNumber": "QC1",
         "seller": {
           "bizEn": "Montreal Prints"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 14.975,
@@ -802,7 +811,8 @@
           "bizAr": "استوديو الأثر",
           "addrEn": "Riyadh, Saudi Arabia",
           "addrAr": "الرياض"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 15,
@@ -881,7 +891,8 @@
         "vatNumber": "1",
         "seller": {
           "bizEn": "X"
-        }
+        },
+        "ownWords": true
       },
       "drawn": {
         "percent": 15,
@@ -1722,7 +1733,8 @@
           "bizAr": "استوديو الأثر",
           "addrEn": "Riyadh, Saudi Arabia",
           "addrAr": "الرياض"
-        }
+        },
+        "ownWords": true
       },
       "held": false,
       "drawn": {

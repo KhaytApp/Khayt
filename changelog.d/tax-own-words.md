@@ -1,0 +1,1 @@
+- Invoices now print your own tax words: the tax line uses your rate's name (for example "USt. (19 %)", "BTW (21%)" or "GST (10%)") and your number is introduced by your registration word ("USt-IdNr.", "BTW-nr.", "ABN") instead of "VAT" for every shop. Shops whose tax is called VAT, ZATCA invoices, and every invoice already issued print exactly as before.
