@@ -1,0 +1,328 @@
+import Foundation
+import Testing
+@testable import KhaytApp
+
+/// UI review C2b (Figma page 51, frame 409:310): the Mac's text moves off the
+/// macOS text styles and onto the five roles, screen by screen.
+///
+/// `.caption`, `.callout`, `.headline` and the rest are AppKit's sizes, not
+/// Khayt's: callout is 12, caption 10, headline a bold 13, so a screen set in
+/// them sits between the roles and the hierarchy blurs. The mapping is
+///
+///   largeTitle, title                       -> hero
+///   title2, title3, headline                -> title   (a row's bold line: body, semibold)
+///   body, callout                           -> body
+///   subheadline, footnote, caption, caption2 -> caption
+///
+/// There were 2,341 of them in 244 files when C2b began (Dec 15 2026). The
+/// allowlist below holds each file to its count. It only goes down: a file
+/// that gains a style fails, and a file that loses one fails too until its
+/// number here is lowered, so the list never holds slack a new style could
+/// hide in. A file not listed is allowed none. When every file is at zero the
+/// list is empty and this is a plain ban.
+@MainActor
+struct TextStyleRatchetTests {
+
+    static let styles = #"(?:Font)?\.(largeTitle|title3|title2|title|headline|subheadline|body|callout|footnote|caption2|caption)(?![A-Za-z0-9_])(?!\s*\()"#
+
+    /// The macOS text styles on a file's `.font(` lines. A role passed to
+    /// TypeScale (`eyebrow(.caption)`, `role: .title`) is Khayt's, not AppKit's.
+    static func count(_ text: String) -> Int {
+        let style = try! Regex(styles)
+        let roleArg = try! Regex(#"(eyebrow\(|figure\(|TypeScale\.font\(|role: |tracking\()\s*$"#)
+        var n = 0
+        for line in text.components(separatedBy: "\n") where line.contains(".font(") {
+            for m in line.matches(of: style) {
+                if m.range.lowerBound > line.startIndex {
+                    let before = line[line.index(before: m.range.lowerBound)]
+                    if before.isLetter || before.isNumber || before == "_" || before == "." { continue }
+                }
+                if line[..<m.range.lowerBound].contains(roleArg) { continue }
+                n += 1
+            }
+        }
+        return n
+    }
+
+    @Test("the counter sees styles, not roles")
+    func counter() {
+        #expect(Self.count("Text(a).font(.caption)") == 1)
+        #expect(Self.count("Text(a).font(.callout.weight(.medium)).foregroundStyle(.secondary)") == 1)
+        #expect(Self.count("Text(a).font(x ? .caption.weight(.semibold) : .caption)") == 2)
+        #expect(Self.count("Text(a).font((c ? Font.callout : .title3).weight(.bold))") == 2)
+        #expect(Self.count("Text(a).font(TypeScale.caption())") == 0)
+        #expect(Self.count("Text(a).font(TypeScale.eyebrow(.caption))") == 0)
+        #expect(Self.count("Text(a).font(TypeScale.figure(.title, weight: .bold))") == 0)
+        #expect(Self.count(".toolbar(removing: .title)") == 0)
+    }
+
+    @Test("macOS text styles only go down")
+    func ratchet() {
+        var grew: [String] = []
+        var lower: [String] = []
+        for (name, text) in DesignSpecTests.sources {
+            let n = Self.count(text), allowed = Self.allowed[name] ?? 0
+            if n > allowed { grew.append("\(name): \(n) > \(allowed)") }
+            if n < allowed { lower.append("\(name): \(allowed) -> \(n)") }
+        }
+        #expect(grew.isEmpty, "use a TypeScale role, not a macOS text style: \(grew)")
+        #expect(lower.isEmpty, "lower the allowlist: \(lower)")
+        let names = Set(DesignSpecTests.sources.map(\.name))
+        let gone = Self.allowed.keys.filter { !names.contains($0) }.sorted()
+        #expect(gone.isEmpty, "drop from the allowlist: \(gone)")
+    }
+
+    @Test("the screens C2b has moved hold none")
+    func moved() {
+        for name in Self.moved {
+            let text = DesignSpecTests.sources.first { $0.name == name }?.text
+            #expect(text != nil, "\(name)")
+            #expect(Self.count(text ?? "") == 0, "\(name)")
+            #expect(Self.allowed[name] == nil, "\(name)")
+        }
+    }
+
+    /// Today, the job page and the sidebar: the screens reviewed in C1, C3 and C4.
+    static let moved = ["Dashboard.swift", "TodayCards.swift", "TodayPieces.swift", "JobPage.swift",
+                        "JobActions.swift", "OrderInspector.swift", "InvoiceBlock.swift", "Sidebar.swift"]
+
+    static let allowed: [String: Int] = [
+        "ActiveCountSender.swift": 2,
+        "ActivityLogSheet.swift": 3,
+        "ApiTokensSettings.swift": 14,
+        "AskTheBook.swift": 3,
+        "BannerParts.swift": 1,
+        "Banners.swift": 2,
+        "BatchConvertSheet.swift": 4,
+        "BatchSheet.swift": 13,
+        "BillSheet.swift": 4,
+        "BillsCard.swift": 2,
+        "BnplLinkSheet.swift": 7,
+        "BnplSettings.swift": 2,
+        "BreakEven.swift": 7,
+        "BrowserHostSettings.swift": 4,
+        "BulkBars.swift": 9,
+        "BundleExportOptions.swift": 1,
+        "Calculator.swift": 23,
+        "CalculatorFromModel.swift": 2,
+        "CalibrationAssistant.swift": 10,
+        "Camera.swift": 3,
+        "CampaignSheet.swift": 10,
+        "Capacity.swift": 6,
+        "CarePlanSheet.swift": 20,
+        "CarrierSettings.swift": 2,
+        "CarryAfterVoidSheet.swift": 4,
+        "CashFlow.swift": 7,
+        "Catalogue.swift": 10,
+        "CategoryMenu.swift": 1,
+        "ChamberLight.swift": 4,
+        "ClientRetention.swift": 6,
+        "ClientSources.swift": 5,
+        "ClientValue.swift": 5,
+        "CloudCheckSheet.swift": 15,
+        "CloudDeletionSettings.swift": 8,
+        "CloudLibrarySettings.swift": 18,
+        "CloudPane.swift": 3,
+        "CloudPlanSettings.swift": 7,
+        "CloudSignInSheet.swift": 10,
+        "ColourPlanSheet.swift": 19,
+        "ColourStudio.swift": 6,
+        "CompletionSheet.swift": 11,
+        "ConnectedAppsScreen.swift": 25,
+        "ConnectorSection.swift": 2,
+        "ConnectorSettings.swift": 43,
+        "ConsumableSheet.swift": 3,
+        "ConvertSheet.swift": 26,
+        "Craft.swift": 4,
+        "CustomReport.swift": 5,
+        "CustomerEraseSheet.swift": 7,
+        "CustomerMix.swift": 5,
+        "CustomerRecords.swift": 4,
+        "CustomerSheet.swift": 15,
+        "CustomersTable.swift": 23,
+        "CycleTime.swift": 7,
+        "DepositAuditSheet.swift": 9,
+        "Detail.swift": 2,
+        "Downtime.swift": 5,
+        "DraftMessageSheet.swift": 6,
+        "DropObjectSheet.swift": 6,
+        "DuplicateCompareView.swift": 9,
+        "EditJobSheet.swift": 3,
+        "EditPartSheet.swift": 7,
+        "EmailSettings.swift": 7,
+        "ExpenseCategories.swift": 6,
+        "FeedbackSheet.swift": 7,
+        "FigureSourceLabel.swift": 1,
+        "FilamentUsed.swift": 2,
+        "FindPrintersSheet.swift": 5,
+        "FixedCostsSettings.swift": 6,
+        "GiftCardSheet.swift": 2,
+        "GroupMenu.swift": 13,
+        "HelpWindow.swift": 2,
+        "HueForgeStudio.swift": 10,
+        "ImportKey.swift": 7,
+        "ImportRequestSheet.swift": 18,
+        "ImportReviewSheet.swift": 11,
+        "IntakeSheet.swift": 14,
+        "IntegrationSettings.swift": 27,
+        "Integrations.swift": 8,
+        "InternetUse.swift": 1,
+        "InvoiceSheet.swift": 4,
+        "JobSheet.swift": 13,
+        "JobsLayoutPicker.swift": 1,
+        "Kanban.swift": 9,
+        "KhaytApp.swift": 4,
+        "Kiosk.swift": 2,
+        "Kits.swift": 10,
+        "LibraryFilterBar.swift": 1,
+        "LibraryGrid.swift": 6,
+        "LibraryGroupMove.swift": 10,
+        "LibraryHealthView.swift": 20,
+        "LibraryInspector.swift": 80,
+        "LibraryList.swift": 4,
+        "LibraryLocationSettings.swift": 12,
+        "LibraryPhoto.swift": 4,
+        "LibrarySmartFolders.swift": 7,
+        "LibraryStackSection.swift": 8,
+        "LicenceProofSheet.swift": 5,
+        "LicenceWarning.swift": 5,
+        "LocationPl.swift": 3,
+        "LocationsSection.swift": 7,
+        "MachineBand.swift": 22,
+        "MachineHeads.swift": 4,
+        "MachineLifeViews.swift": 4,
+        "MachineProfit.swift": 40,
+        "MachineReliability.swift": 5,
+        "MachineSheet.swift": 31,
+        "MachineStateChip.swift": 1,
+        "MachineValue.swift": 5,
+        "MaintenanceCost.swift": 6,
+        "MakerRunBrowser.swift": 31,
+        "MakerRunPublish.swift": 22,
+        "MaterialCost.swift": 3,
+        "MenuBar.swift": 1,
+        "MenuBarPanel.swift": 19,
+        "MessageSheet.swift": 9,
+        "MilestonesSheet.swift": 9,
+        "ModelConsumables.swift": 3,
+        "ModelOrbit.swift": 4,
+        "ModelViewer.swift": 2,
+        "MoneySettingsSections.swift": 15,
+        "NewJobSheet.swift": 30,
+        "NextUp.swift": 6,
+        "NtfySettings.swift": 6,
+        "OffsiteBackupSettings.swift": 14,
+        "OnOrder.swift": 8,
+        "OnTime.swift": 7,
+        "OnlineOrdersSheet.swift": 30,
+        "OnlinePane.swift": 30,
+        "OperatorLockViews.swift": 26,
+        "Operators.swift": 30,
+        "OrcaFilaments.swift": 5,
+        "OrderDetailsSheet.swift": 9,
+        "OrderFlowViews.swift": 12,
+        "OrdersTable.swift": 6,
+        "PaperSheet.swift": 5,
+        "ParityReportCards.swift": 16,
+        "PartTrackingSheets.swift": 10,
+        "PauseSheet.swift": 3,
+        "PayLinkSettings.swift": 4,
+        "PaymentPlanSheet.swift": 16,
+        "PaymentSheet.swift": 19,
+        "PhonePairingViews.swift": 21,
+        "PickModelSheet.swift": 2,
+        "PnlControls.swift": 10,
+        "PortalCrossShopSetting.swift": 3,
+        "PortalQuestionViews.swift": 6,
+        "PortalSheets.swift": 9,
+        "Portfolio.swift": 2,
+        "PriceRow.swift": 4,
+        "PrintedOutsideSheet.swift": 11,
+        "PrintedPageSheet.swift": 1,
+        "PrinterRoles.swift": 6,
+        "PrinterWebhookToken.swift": 4,
+        "ProductPictures.swift": 5,
+        "ProductProfit.swift": 4,
+        "ProductRates.swift": 18,
+        "ProductSheet.swift": 25,
+        "ProfitPerHour.swift": 13,
+        "PurchaseLogSheet.swift": 9,
+        "QcFailSheet.swift": 4,
+        "QcInspector.swift": 1,
+        "Quality.swift": 5,
+        "QuoteActions.swift": 5,
+        "QuoteFormEmbedSection.swift": 23,
+        "QuoteFunnel.swift": 6,
+        "Quoting.swift": 8,
+        "RatingSheet.swift": 8,
+        "RatingTrend.swift": 6,
+        "RecalculateSheet.swift": 6,
+        "ReceiptQr.swift": 11,
+        "ReceiveSheet.swift": 7,
+        "RefundAfterVoidSheet.swift": 3,
+        "Reports.swift": 20,
+        "RestoreSheet.swift": 4,
+        "ReversalSheets.swift": 21,
+        "SaveProblem.swift": 1,
+        "ScanSheet.swift": 3,
+        "ScheduleSheet.swift": 9,
+        "SendChecks.swift": 3,
+        "SendToPrinterSheet.swift": 5,
+        "ServiceLog.swift": 18,
+        "SettingsWindow.swift": 36,
+        "ShelfLabels.swift": 1,
+        "ShipSheet.swift": 3,
+        "Shop+CloudCheckout.swift": 8,
+        "Shop+ConnectedApps.swift": 10,
+        "Shop+ConnectorConfirm.swift": 9,
+        "Shop+ConnectorLastSent.swift": 10,
+        "Shop+LinkedSort.swift": 14,
+        "Shop+PairedPhones.swift": 6,
+        "Shop+PinPhones.swift": 6,
+        "Shop+VaultLapse.swift": 5,
+        "Shop+VaultOnly.swift": 3,
+        "ShopFloor.swift": 75,
+        "ShopPagesSettings.swift": 24,
+        "ShopSetupSheet.swift": 7,
+        "ShoppingListSheet.swift": 1,
+        "SiteFilter.swift": 1,
+        "SlicerInboxSheet.swift": 17,
+        "SnapshotHelp.swift": 1,
+        "SnapshotMenuBar.swift": 1,
+        "SnapshotPhonePairing.swift": 2,
+        "SpendSheets.swift": 7,
+        "Spending.swift": 9,
+        "SpoolHistorySheet.swift": 6,
+        "SpoolRepairSheet.swift": 3,
+        "SpoolSheet.swift": 4,
+        "SpoolStockSheets.swift": 14,
+        "SpoolmanSheet.swift": 2,
+        "StatementPeriodForm.swift": 5,
+        "StoreLinesSection.swift": 2,
+        "SupplierPrices.swift": 1,
+        "SupplierSheet.swift": 8,
+        "Surface.swift": 2,
+        "SurveySummary.swift": 6,
+        "SyncLossesSheet.swift": 6,
+        "TeamSettings.swift": 7,
+        "TelegramSettings.swift": 4,
+        "TelemetryCard.swift": 11,
+        "TemplateSheet.swift": 7,
+        "TemplatesSection.swift": 5,
+        "TestPrintLogSheet.swift": 5,
+        "Throughput.swift": 5,
+        "Timelapse.swift": 4,
+        "Trends.swift": 4,
+        "Updates.swift": 2,
+        "VaultLinksSheet.swift": 19,
+        "VaultProductsSheet.swift": 46,
+        "VaultShareSheet.swift": 17,
+        "WasteTrend.swift": 7,
+        "WebSaveAttach.swift": 4,
+        "WebSaveViews.swift": 6,
+        "WebStore.swift": 15,
+        "WhatsAppBusinessSettings.swift": 13,
+        "WhatsAppJobRow.swift": 6,
+        "WhatsAppReports.swift": 5
+    ]
+}

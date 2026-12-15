@@ -200,7 +200,7 @@ struct JobActionMenusPreview: View {
                                         .foregroundStyle(action.destructive ? Khayt.late : Color.primary)
                                         .opacity(action.enabled ? 1 : 0.4)
                                     if let why = action.why {
-                                        Text(why).font(.caption2).foregroundStyle(.secondary)
+                                        Text(why).font(TypeScale.caption()).foregroundStyle(.secondary)
                                     }
                                 }
                                 .padding(.vertical, 4)
