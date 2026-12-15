@@ -52,12 +52,18 @@ public enum DuplicateJob {
         public var tracking: [UInt8]
         public var quoteApproval: [UInt8]
         public var idTag: [UInt8]
+        /// A phone writing its own book, which never writes `settings` back: `newOrder`
+        /// allocates no number and moves no counter (`ctx.offline`). Only the phone's
+        /// offline paths set it; the Mac, which owns the counters, never does.
+        public var offline: Bool
 
         public init(orders: [JSONValue], settings: [String: JSONValue], consumables: [JSONValue],
-                    clients: [JSONValue], now: Date, tracking: [UInt8], quoteApproval: [UInt8], idTag: [UInt8]) {
+                    clients: [JSONValue], now: Date, tracking: [UInt8], quoteApproval: [UInt8], idTag: [UInt8],
+                    offline: Bool = false) {
             self.orders = orders; self.settings = settings; self.consumables = consumables
             self.clients = clients; self.now = now
             self.tracking = tracking; self.quoteApproval = quoteApproval; self.idTag = idTag
+            self.offline = offline
         }
     }
 
