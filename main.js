@@ -6119,6 +6119,21 @@ registerLanServer({
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
   // A phone's "Printed outside Khayt" (page 29, frame 6): the same two reads as the window's sheet.
   printedOutsideReads: (machine) => printedOutsideReads(machine),
+  // A phone's "Keep as proof" (lib/lan-server.js; the Mac's phoneKeepTimelapse).
+  // Looked up when a request comes, so `timelapseKeep` (declared further down) is
+  // there. `discard` removes only a copy this app named (lib/timelapse-attach.js:
+  // `<job>-timelapse-<stamp>.mp4`), inside order-files, never a name a request held.
+  phoneTimelapse: {
+    copying: (id) => timelapseKeep.isCopying(id),
+    keep: (id) => timelapseKeep.keep(id),
+    // A book from a newer Khayt is never written (restoreSnapshotForWindow), so no copy is made for it.
+    readOnly: () => typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION,
+    discard: (filename) => {
+      const name = path.basename(String(filename || ''));
+      if (name !== filename || !/^[A-Za-z0-9_-]+-timelapse-[a-z0-9]+\.mp4$/.test(name)) return;
+      try { fs.unlinkSync(path.join(orderFilesDir(), name)); } catch (_) { /* already gone */ }
+    },
+  },
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). ON
   // (item 48, Option B: phones pair by code and PIN pairing for phones is
   // retired), unless a developer starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=0,

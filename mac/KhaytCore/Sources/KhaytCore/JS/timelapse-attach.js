@@ -82,7 +82,84 @@ function timelapseAttach(order, match, opts = {}) {
   };
 }
 
-const api = { MAX_BYTES, KIND, timelapseAttach };
+/* ── FROM A PAIRED PHONE (GET /api/orders/{id}/timelapse, POST …/keep) ──────
+ *
+ * What both computers answer a phone about a job's time-lapse. The Mac
+ * (Shop+TimelapseKeep.swift phoneTimelapse / phoneKeepTimelapse) and the
+ * desktop (lib/lan-server.js) give the same bodies for the same job, held to
+ * test/fixtures/timelapse-phone-vectors.json. Pure: the host passes the job,
+ * the machine its record names, and whether a copy is running.
+ *
+ *   phoneState(order, machine, opts)
+ *     → { ok: true, state: 'none' | 'available' | 'kept' | 'link',
+ *         bytes?, maxBytes?, reason?, url?, copying? }
+ *     `url` is the printer's own address for the video (lib/webcam.js
+ *     timelapseLink): only for 'available' and 'link', and only when the job's
+ *     record still resolves to one of the shop's Moonraker printers. The host
+ *     sends it SIGNED (x-khayt-reply-mac): the phone opens it.
+ *
+ *   keepAnswer(result)
+ *     → { status, body }: the host's copy result ({ kept: {filename, bytes} }
+ *     or { already: true } or { link: {reason, bytes, maxBytes} } or
+ *     { refused: 'none' | 'no-machine' | 'busy' | 'cancelled' | 'unreachable'
+ *     | 'read-only' | 'not-permitted' | 'not-saved', message? }) as the phone reads it.
+ */
+function phoneState(order, machine, opts = {}) {
+  const o = order && typeof order === 'object' && !Array.isArray(order) ? order : {};
+  const rec = o.printerTimelapse && typeof o.printerTimelapse === 'object' && !Array.isArray(o.printerTimelapse) ? o.printerTimelapse : null;
+  const out = { ok: true, state: 'none' };
+  if (!rec) return out;
+  const p = timelapseAttach(o, rec, { machineId: rec.machineId, stamp: '0' });
+  if (p.action === 'already') {
+    out.state = 'kept';
+    const f = Array.isArray(o.attachedFiles) ? o.attachedFiles[p.index] : null;
+    if (f && typeof f.size === 'number' && Number.isFinite(f.size)) out.bytes = f.size;
+    return out;
+  }
+  if (p.action !== 'attach' && p.action !== 'link') return out;
+  const W = lib('KhaytWebcam', './webcam.js');
+  const link = W && typeof W.timelapseLink === 'function' ? W.timelapseLink(o, machine) : null;
+  if (!link || !link.videoUrl) return out;
+  out.state = p.action === 'attach' ? 'available' : 'link';
+  const bytes = p.action === 'attach' ? p.row.size : p.bytes;
+  if (typeof bytes === 'number' && Number.isFinite(bytes)) out.bytes = bytes;
+  const most = p.action === 'attach' ? p.maxBytes : (typeof p.maxBytes === 'number' ? p.maxBytes : MAX_BYTES);
+  out.maxBytes = most;
+  if (p.action === 'link' && p.reason) out.reason = p.reason;
+  out.url = link.videoUrl;
+  if (opts.copying === true) out.copying = true;
+  return out;
+}
+
+const KEEP_REFUSED = Object.freeze({
+  none: [409, 'no-timelapse'],
+  'no-machine': [409, 'no-machine'],
+  busy: [409, 'copying'],
+  cancelled: [409, 'cancelled'],
+  unreachable: [502, 'printer-unreachable'],
+  'read-only': [409, 'read-only'],
+  'not-permitted': [403, 'not-permitted'],
+  'not-saved': [500, 'not-saved'],
+});
+
+function keepAnswer(result) {
+  const r = result && typeof result === 'object' ? result : {};
+  if (r.kept && typeof r.kept === 'object') {
+    return { status: 201, body: { ok: true, state: 'kept', bytes: Number(r.kept.bytes) || 0, filename: String(r.kept.filename || '') } };
+  }
+  if (r.already === true) return { status: 200, body: { ok: true, state: 'kept' } };
+  if (r.link && typeof r.link === 'object') {
+    const body = { ok: true, state: 'link', reason: String(r.link.reason || ''), maxBytes: Number(r.link.maxBytes) || MAX_BYTES };
+    if (typeof r.link.bytes === 'number' && Number.isFinite(r.link.bytes)) body.bytes = r.link.bytes;
+    return { status: 200, body };
+  }
+  const [status, reason] = KEEP_REFUSED[r.refused] || KEEP_REFUSED.unreachable;
+  const body = { ok: false, reason };
+  if (reason === 'not-saved' && typeof r.message === 'string') body.message = r.message;
+  return { status, body };
+}
+
+const api = { MAX_BYTES, KIND, timelapseAttach, phoneState, keepAnswer };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (global) global.KhaytTimelapseAttach = api;
 
