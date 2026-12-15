@@ -133,6 +133,7 @@ struct KhaytCompanionApp: App {
     private static func openForScreenshots(_ api: KhaytAPIClient, settings: ConnectionSettings) {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "KhaytSampleShop") { try? api.openSampleShop() }
+        KhaytAPIClient.debugDuplicateShot = defaults.string(forKey: "KhaytDuplicateShot")
         // Both take the sample shop off (its own banner would cover theirs)
         // and give it an address, so the phone still has a shop to show.
         if defaults.bool(forKey: "KhaytReadOnly") {

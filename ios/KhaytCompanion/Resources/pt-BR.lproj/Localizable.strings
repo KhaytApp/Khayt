@@ -2194,3 +2194,36 @@
 "common.discard_changes" = "Descartar alterações?";
 "common.discard" = "Descartar Alterações";
 "common.keep_editing" = "Continuar Editando";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "Duplicar trabalho";
+"dup.title" = "Duplicar trabalho";
+"dup.title.quote" = "Duplicar orçamento";
+"dup.project" = "Projeto";
+"dup.footer.job" = "Recalculado pelas regras da oficina no Mac. Peças, extras e notas vão junto; pagamentos e datas não.";
+"dup.footer.quote" = "A cópia de um orçamento é um novo orçamento, recalculado pelas regras da oficina no Mac.";
+"dup.set_due" = "Definir data de entrega";
+"dup.due" = "Entrega";
+"dup.machine" = "Máquina";
+"dup.machine.none" = "Ainda não";
+"dup.save" = "Duplicar";
+"dup.saving" = "Duplicando…";
+"dup.made.title" = "Cópia feita";
+"dup.made.total" = "Total";
+"dup.made.note" = "Calculado pelo Mac. Já está em Trabalhos.";
+"dup.made.quote_note" = "Calculado pelo Mac. Já está em Orçamentos.";
+"dup.open_copy" = "Abrir a cópia";
+"dup.bad_project" = "Dê à cópia um nome com até 200 caracteres.";
+"dup.bad_due" = "Essa data de entrega não é um dia válido.";
+"dup.quote_has_no_due" = "Um orçamento não tem data de entrega.";
+"dup.needs_role" = "A função deste celular não permite essa cópia.";
+"dup.needs_key" = "Pareie este celular por número para duplicar trabalhos.";
+"dup.gone" = "Esse trabalho não está mais no livro.";
+"dup.voided" = "Este trabalho foi anulado e não pode ser copiado.";
+"dup.no_parts" = "Este trabalho não tem peças para copiar.";
+"dup.no_machine" = "Essa máquina não está mais na oficina.";
+"dup.bad_field" = "O Mac recusou a cópia. Atualize o Khayt neste celular.";
+"dup.no_route" = "O Mac ainda não duplica trabalhos. Atualize o Khayt no Mac.";
+"dup.refused" = "O Mac recusou a cópia.";
+"dup.unknown" = "Sem resposta clara do Mac. A cópia pode ter sido feita: duplicar de novo envia o mesmo pedido, e o Mac não a fará duas vezes.";
+"dup.key_reused" = "O Mac recusou um pedido repetido. Nada foi copiado; tente de novo.";

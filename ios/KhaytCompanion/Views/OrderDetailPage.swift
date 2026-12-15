@@ -78,6 +78,8 @@ struct OrderDetailPage: View {
     @State private var reversal: InvoiceReversalState?
     @State private var crediting = false
     @State private var voiding = false
+    /// "Duplicate job" (Figma 455:372), built by the host (duplicate-job-lan.md).
+    @State private var duplicating = false
     @State private var creditPaper: CreditPaperSubject?
     #if DEBUG
     private static var reversalShown = false
@@ -217,6 +219,9 @@ struct OrderDetailPage: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { nextBar }
         .task(id: ruleKey) { rule = await api.nextSteps(orderId: order.id) }
+        #if DEBUG
+        .task { if KhaytAPIClient.debugDuplicateShot != nil { duplicating = true } }
+        #endif
         // Send quote: the customer page link through the share sheet. Only a
         // share the sheet reports done (a send, or Copy Link) marks it sent.
         .sheet(item: $sharingQuote) { item in
@@ -254,6 +259,10 @@ struct OrderDetailPage: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+        }
+        .sheet(isPresented: $duplicating) {
+            DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency)
+                .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $voiding) {
             VoidInvoiceSheet(order: order) {
@@ -359,6 +368,7 @@ struct OrderDetailPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             machines = (try? await api.fetchMachines()) ?? []
+            await api.learnDuplicates()
             await loadPayment()
             whatsApp = await api.whatsAppOffer(orderId: order.id)
             shipChoices = await api.shipChoices(orderId: order.id)
@@ -650,20 +660,27 @@ struct OrderDetailPage: View {
         }
     }
 
-    /// The header's long-press menu (C4 C): the reference to paste, the next
-    /// step, and the invoice with its Share. Nothing here that the page does
-    /// not already do; a floor phone gets no invoice, as in More.
+    /// The header's long-press menu (C4 C, Figma 455:372): the reference to
+    /// paste, the invoice with its Share, Duplicate job (once the host builds
+    /// copies), then the next step. A floor phone gets no invoice, as in More.
     @ViewBuilder
     private var headerMenu: some View {
         Button { LocalPasteboard.copy(order.reference) } label: {
             Label(L10n.tr("job.copy_reference"), systemImage: "doc.on.doc")
         }
+        if !settings.isFloorPhone, !isQuote, !isCancelled {
+            Button { showingInvoice = true } label: { Label(L10n.tr("invoice.open"), systemImage: "doc.text") }
+        }
+        // Figma 455:372: Copy reference, the invoice, Duplicate job, then the step.
+        // Only once the host has said, signed, that it builds copies.
+        if api.mayDuplicate(isQuote: isQuote) {
+            Button { duplicating = true } label: {
+                Label(L10n.tr("dup.menu"), systemImage: "plus.square.on.square")
+            }
+        }
         if let primary = steps.primary, let verb = JobSteps.verb(primary) {
             Button { run(primary) } label: { Label(verb, systemImage: "arrow.forward.circle") }
                 .disabled(primary.blocked != nil || !api.canWrite || isUpdating)
-        }
-        if !settings.isFloorPhone, !isQuote, !isCancelled {
-            Button { showingInvoice = true } label: { Label(L10n.tr("invoice.open"), systemImage: "doc.text") }
         }
     }
 

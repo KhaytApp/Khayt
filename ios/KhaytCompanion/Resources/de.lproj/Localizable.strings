@@ -2194,3 +2194,36 @@
 "common.discard_changes" = "Änderungen verwerfen?";
 "common.discard" = "Änderungen verwerfen";
 "common.keep_editing" = "Weiter bearbeiten";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "Auftrag duplizieren";
+"dup.title" = "Duplikat";
+"dup.title.quote" = "Angebotsduplikat";
+"dup.project" = "Projekt";
+"dup.footer.job" = "Neu berechnet nach den Regeln des Shops auf dem Mac. Teile, Extras und Notizen kommen mit; Zahlungen und Daten nicht.";
+"dup.footer.quote" = "Die Kopie eines Angebots ist ein neues Angebot, neu berechnet nach den Regeln des Shops auf dem Mac.";
+"dup.set_due" = "Fälligkeitsdatum festlegen";
+"dup.due" = "Fällig";
+"dup.machine" = "Maschine";
+"dup.machine.none" = "Noch nicht";
+"dup.save" = "Duplizieren";
+"dup.saving" = "Wird dupliziert…";
+"dup.made.title" = "Kopie erstellt";
+"dup.made.total" = "Summe";
+"dup.made.note" = "Vom Mac berechnet. Jetzt unter Aufträge.";
+"dup.made.quote_note" = "Vom Mac berechnet. Jetzt unter Angebote.";
+"dup.open_copy" = "Kopie öffnen";
+"dup.bad_project" = "Gib der Kopie einen Namen mit höchstens 200 Zeichen.";
+"dup.bad_due" = "Dieses Fälligkeitsdatum ist kein gültiger Tag.";
+"dup.quote_has_no_due" = "Ein Angebot hat kein Fälligkeitsdatum.";
+"dup.needs_role" = "Die Rolle dieses iPhones erlaubt diese Kopie nicht.";
+"dup.needs_key" = "Koppel dieses iPhone per Nummer, um Aufträge zu duplizieren.";
+"dup.gone" = "Dieser Auftrag ist nicht mehr im Buch.";
+"dup.voided" = "Dieser Auftrag wurde storniert und kann nicht kopiert werden.";
+"dup.no_parts" = "Dieser Auftrag hat keine Teile zum Kopieren.";
+"dup.no_machine" = "Diese Maschine gibt es im Shop nicht mehr.";
+"dup.bad_field" = "Der Mac hat die Kopie abgelehnt. Aktualisiere Khayt auf diesem iPhone.";
+"dup.no_route" = "Der Mac dupliziert noch keine Aufträge. Aktualisiere Khayt auf dem Mac.";
+"dup.refused" = "Der Mac hat die Kopie abgelehnt.";
+"dup.unknown" = "Keine klare Antwort vom Mac. Die Kopie wurde vielleicht erstellt: Erneutes Duplizieren sendet dieselbe Anfrage, und der Mac erstellt sie nicht zweimal.";
+"dup.key_reused" = "Der Mac hat eine wiederholte Anfrage abgelehnt. Nichts wurde kopiert; versuch es erneut.";

@@ -2194,3 +2194,36 @@
 "common.discard_changes" = "放弃更改？";
 "common.discard" = "放弃更改";
 "common.keep_editing" = "继续编辑";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "复制订单";
+"dup.title" = "复制订单";
+"dup.title.quote" = "复制报价";
+"dup.project" = "项目";
+"dup.footer.job" = "按 Mac 上的店铺规则重新计价。零件、附加项和备注会一并复制；付款和日期不会。";
+"dup.footer.quote" = "报价的副本是一份新报价，按 Mac 上的店铺规则重新计价。";
+"dup.set_due" = "设置交付日期";
+"dup.due" = "交付";
+"dup.machine" = "机器";
+"dup.machine.none" = "暂不";
+"dup.save" = "复制";
+"dup.saving" = "正在复制…";
+"dup.made.title" = "已复制";
+"dup.made.total" = "合计";
+"dup.made.note" = "由 Mac 计价，已在订单中。";
+"dup.made.quote_note" = "由 Mac 计价，已在报价中。";
+"dup.open_copy" = "打开副本";
+"dup.bad_project" = "副本名称不超过 200 个字符。";
+"dup.bad_due" = "该交付日期不是有效日期。";
+"dup.quote_has_no_due" = "报价没有交付日期。";
+"dup.needs_role" = "此手机的角色不允许此复制。";
+"dup.needs_key" = "请用号码配对此手机以复制订单。";
+"dup.gone" = "该订单已不在账簿中。";
+"dup.voided" = "此订单已作废，无法复制。";
+"dup.no_parts" = "此订单没有可复制的零件。";
+"dup.no_machine" = "该机器已不在店中。";
+"dup.bad_field" = "Mac 拒绝了复制。请更新此手机上的 Khayt。";
+"dup.no_route" = "Mac 还不能复制订单。请更新 Mac 上的 Khayt。";
+"dup.refused" = "Mac 拒绝了复制。";
+"dup.unknown" = "Mac 未给出明确答复。副本可能已创建：再次复制会发送同一请求，Mac 不会重复创建。";
+"dup.key_reused" = "Mac 拒绝了重复的请求。未复制任何内容；请重试。";

@@ -2194,3 +2194,36 @@
 "common.discard_changes" = "Değişiklikler silinsin mi?";
 "common.discard" = "Değişiklikleri Sil";
 "common.keep_editing" = "Düzenlemeye Devam Et";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "İşi çoğalt";
+"dup.title" = "İşi çoğalt";
+"dup.title.quote" = "Teklifi çoğalt";
+"dup.project" = "Proje";
+"dup.footer.job" = "Mac'teki atölye kurallarıyla yeniden fiyatlanır. Parçalar, ekler ve notlar gelir; ödemeler ve tarihler gelmez.";
+"dup.footer.quote" = "Bir teklifin kopyası yeni bir tekliftir ve Mac'teki atölye kurallarıyla yeniden fiyatlanır.";
+"dup.set_due" = "Teslim tarihi belirle";
+"dup.due" = "Teslim";
+"dup.machine" = "Makine";
+"dup.machine.none" = "Henüz değil";
+"dup.save" = "Çoğalt";
+"dup.saving" = "Çoğaltılıyor…";
+"dup.made.title" = "Kopya oluşturuldu";
+"dup.made.total" = "Toplam";
+"dup.made.note" = "Mac fiyatladı. Artık İşler'de.";
+"dup.made.quote_note" = "Mac fiyatladı. Artık Teklifler'de.";
+"dup.open_copy" = "Kopyayı aç";
+"dup.bad_project" = "Kopyaya en fazla 200 karakterlik bir ad ver.";
+"dup.bad_due" = "Bu teslim tarihi geçerli bir gün değil.";
+"dup.quote_has_no_due" = "Teklifin teslim tarihi olmaz.";
+"dup.needs_role" = "Bu telefonun rolü bu kopyaya izin vermiyor.";
+"dup.needs_key" = "İşleri çoğaltmak için bu telefonu numarayla eşle.";
+"dup.gone" = "Bu iş artık defterde değil.";
+"dup.voided" = "Bu iş iptal edildi, kopyalanamaz.";
+"dup.no_parts" = "Bu işte kopyalanacak parça yok.";
+"dup.no_machine" = "Bu makine artık atölyede değil.";
+"dup.bad_field" = "Mac kopyayı reddetti. Bu telefondaki Khayt'ı güncelle.";
+"dup.no_route" = "Mac henüz işleri çoğaltmıyor. Mac'teki Khayt'ı güncelle.";
+"dup.refused" = "Mac kopyayı reddetti.";
+"dup.unknown" = "Mac'ten net yanıt yok. Kopya oluşmuş olabilir: yeniden çoğaltmak aynı isteği gönderir ve Mac onu iki kez oluşturmaz.";
+"dup.key_reused" = "Mac tekrarlanan bir isteği reddetti. Hiçbir şey kopyalanmadı; yeniden dene.";

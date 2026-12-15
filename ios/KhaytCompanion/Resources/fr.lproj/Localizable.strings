@@ -2194,3 +2194,36 @@
 "common.discard_changes" = "Abandonner les modifications ?";
 "common.discard" = "Abandonner les modifications";
 "common.keep_editing" = "Continuer les modifications";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "Dupliquer la commande";
+"dup.title" = "Dupliquer la commande";
+"dup.title.quote" = "Dupliquer le devis";
+"dup.project" = "Projet";
+"dup.footer.job" = "Recalculée selon les règles de l'atelier sur le Mac. Pièces, suppléments et notes suivent ; paiements et dates non.";
+"dup.footer.quote" = "La copie d'un devis est un nouveau devis, recalculé selon les règles de l'atelier sur le Mac.";
+"dup.set_due" = "Fixer une échéance";
+"dup.due" = "Échéance";
+"dup.machine" = "Machine";
+"dup.machine.none" = "Pas encore";
+"dup.save" = "Dupliquer";
+"dup.saving" = "Duplication…";
+"dup.made.title" = "Copie créée";
+"dup.made.total" = "Total";
+"dup.made.note" = "Calculée par le Mac. Elle est dans Commandes.";
+"dup.made.quote_note" = "Calculée par le Mac. Elle est dans Devis.";
+"dup.open_copy" = "Ouvrir la copie";
+"dup.bad_project" = "Donnez à la copie un nom de 200 caractères au plus.";
+"dup.bad_due" = "Cette échéance n'est pas un jour valide.";
+"dup.quote_has_no_due" = "Un devis n'a pas d'échéance.";
+"dup.needs_role" = "Le rôle de ce téléphone ne permet pas cette copie.";
+"dup.needs_key" = "Associez ce téléphone par numéro pour dupliquer des commandes.";
+"dup.gone" = "Cette commande n'est plus dans le registre.";
+"dup.voided" = "Cette commande a été annulée et ne peut pas être copiée.";
+"dup.no_parts" = "Cette commande n'a aucune pièce à copier.";
+"dup.no_machine" = "Cette machine n'est plus dans l'atelier.";
+"dup.bad_field" = "Le Mac a refusé la copie. Mettez à jour Khayt sur ce téléphone.";
+"dup.no_route" = "Le Mac ne duplique pas encore les commandes. Mettez à jour Khayt sur le Mac.";
+"dup.refused" = "Le Mac a refusé la copie.";
+"dup.unknown" = "Pas de réponse claire du Mac. La copie a peut-être été créée : dupliquer à nouveau envoie la même demande, et le Mac ne la créera pas deux fois.";
+"dup.key_reused" = "Le Mac a refusé une demande répétée. Rien n'a été copié ; réessayez.";
