@@ -53,7 +53,7 @@ private struct KeySwatch: View {
     var body: some View {
         HStack(spacing: 4) {
             RoundedRectangle(cornerRadius: 2).fill(colour).frame(width: 9, height: 9)
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 }
@@ -113,7 +113,7 @@ private struct MonthlyTrendChart: View {
                     ForEach(months) { m in
                         VStack(spacing: 4) {
                             Text(m.revenue > 0 || m.expenses > 0 ? Money.figure(m.profit) : " ")
-                                .font(.caption2.weight(.semibold)).monospacedDigit()
+                                .font(TypeScale.caption(weight: .semibold)).monospacedDigit()
                                 .foregroundStyle(m.profit >= 0 ? Khayt.done : Khayt.late)
                                 .lineLimit(1).minimumScaleFactor(0.6)
                             HStack(alignment: .bottom, spacing: 3) {
@@ -122,16 +122,16 @@ private struct MonthlyTrendChart: View {
                             }
                             .frame(height: TrendBar.tall, alignment: .bottom)
                             Text(MonthLabel.short(m.month))
-                                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity)
                         .help(Self.readout(m, words: words, currency: shop.currency))
                     }
                 }
                 Text(words.callIt("an.monthly_profit_above"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             } else {
-                Text(words.callIt("an.no_data")).font(.callout).foregroundStyle(.secondary)
+                Text(words.callIt("an.no_data")).font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -181,7 +181,7 @@ private struct MarginTrendChart: View {
         VStack(alignment: .leading, spacing: 10) {
             CardHeading(text: words.callIt("an.profit_margin_title"))
             if shown.isEmpty {
-                Text(words.callIt("an.no_data")).font(.callout).foregroundStyle(.secondary)
+                Text(words.callIt("an.no_data")).font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 let peak = max(shown.max() ?? 0, 1)
                 HStack(alignment: .bottom, spacing: 0) {
@@ -189,14 +189,14 @@ private struct MarginTrendChart: View {
                         VStack(spacing: 4) {
                             if let pct = m.marginPct {
                                 Text(Self.percent(pct))
-                                    .font(.caption2).monospacedDigit()
+                                    .font(TypeScale.caption()).monospacedDigit()
                                     .foregroundStyle(Self.colour(pct))
                                 MarginBar(pct: pct, peak: peak, colour: Self.colour(pct))
                             } else {
                                 Spacer(minLength: 0)
                             }
                             Text(MonthLabel.short(m.month))
-                                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: MarginBar.tall + 34, alignment: .bottom)
@@ -262,7 +262,7 @@ private struct FilamentProfitTable: View {
         VStack(alignment: .leading, spacing: 8) {
             CardHeading(text: words.callIt("an.filament_perf"))
             if rows.isEmpty {
-                Text(words.callIt("an.filament_no_data")).font(.callout).foregroundStyle(.secondary)
+                Text(words.callIt("an.filament_no_data")).font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                     GridRow {
@@ -272,7 +272,7 @@ private struct FilamentProfitTable: View {
                         Text(words.callIt("an.filament_margin")).gridColumnAlignment(.trailing)
                         Text(words.callIt("an.filament_time_pg")).gridColumnAlignment(.trailing)
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     Divider().gridCellUnsizedAxes(.horizontal)
                     ForEach(rows) { r in
                         GridRow {
@@ -291,7 +291,7 @@ private struct FilamentProfitTable: View {
                     }
                 }
                 Text(words.callIt("mac.filament_net_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -341,7 +341,7 @@ private struct MaterialUsageChart: View {
                             }
                             .frame(width: 26, height: UsageSegment.tall)
                             Text(MonthLabel.short(month))
-                                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity)
                         .help(Self.readout(month, usage: usage, words: words))
@@ -354,7 +354,7 @@ private struct MaterialUsageChart: View {
                 }
             } else {
                 Text(words.callIt("an.mat_usage_empty"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -411,14 +411,14 @@ struct CompletionHeatmapCard: View {
             HStack(alignment: .firstTextBaseline) {
                 CardHeading(text: words.callIt("an.production_heatmap"))
                 Spacer()
-                Text(words.callIt("an.last_12_weeks")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("an.last_12_weeks")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             if let heat, heat.hasData {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(0..<7, id: \.self) { day in
                         HStack(spacing: 3) {
                             Text(Self.dayName(day, words.language))
-                                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                 .frame(width: 30, alignment: .leading)
                             ForEach(0..<12, id: \.self) { week in
                                 RoundedRectangle(cornerRadius: 2)
@@ -431,7 +431,7 @@ struct CompletionHeatmapCard: View {
                 }
             } else {
                 Text(words.callIt("an.heatmap_no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

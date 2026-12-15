@@ -90,7 +90,10 @@ struct TextStyleRatchetTests {
                         // Screen 3: the Library (grid, list, inspector, stacks, smart folders, health).
                         "LibraryInspector.swift", "LibraryGrid.swift", "LibraryList.swift", "LibraryFilterBar.swift",
                         "LibraryPhoto.swift", "LibraryStackSection.swift", "LibrarySmartFolders.swift",
-                        "LibraryGroupMove.swift", "LibraryHealthView.swift"]
+                        "LibraryGroupMove.swift", "LibraryHealthView.swift",
+                        // Screen 4: Reports (the P&L controls, machine profit, best use of a printer, trend and filament cards).
+                        "Reports.swift", "MachineProfit.swift", "ProfitPerHour.swift", "PnlControls.swift",
+                        "ParityReportCards.swift"]
 
     static let allowed: [String: Int] = [
         "ActiveCountSender.swift": 2,
@@ -187,7 +190,6 @@ struct TextStyleRatchetTests {
         "LocationsSection.swift": 7,
         "MachineHeads.swift": 4,
         "MachineLifeViews.swift": 4,
-        "MachineProfit.swift": 40,
         "MachineReliability.swift": 5,
         "MachineSheet.swift": 31,
         "MachineStateChip.swift": 1,
@@ -219,7 +221,6 @@ struct TextStyleRatchetTests {
         "OrderFlowViews.swift": 12,
         "OrdersTable.swift": 6,
         "PaperSheet.swift": 5,
-        "ParityReportCards.swift": 16,
         "PartTrackingSheets.swift": 10,
         "PauseSheet.swift": 3,
         "PayLinkSettings.swift": 4,
@@ -227,7 +228,6 @@ struct TextStyleRatchetTests {
         "PaymentSheet.swift": 19,
         "PhonePairingViews.swift": 21,
         "PickModelSheet.swift": 2,
-        "PnlControls.swift": 10,
         "PortalCrossShopSetting.swift": 3,
         "PortalQuestionViews.swift": 6,
         "PortalSheets.swift": 9,
@@ -241,7 +241,6 @@ struct TextStyleRatchetTests {
         "ProductProfit.swift": 4,
         "ProductRates.swift": 18,
         "ProductSheet.swift": 25,
-        "ProfitPerHour.swift": 13,
         "PurchaseLogSheet.swift": 9,
         "QcFailSheet.swift": 4,
         "QcInspector.swift": 1,
@@ -256,7 +255,6 @@ struct TextStyleRatchetTests {
         "ReceiptQr.swift": 11,
         "ReceiveSheet.swift": 7,
         "RefundAfterVoidSheet.swift": 3,
-        "Reports.swift": 20,
         "RestoreSheet.swift": 4,
         "ReversalSheets.swift": 21,
         "SaveProblem.swift": 1,

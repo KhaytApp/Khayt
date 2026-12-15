@@ -196,7 +196,7 @@ struct Reports: View {
                         // same money, so it says so and subtracts nothing.
                         if rows.contains(where: { $0.labourOverlap == true }) {
                             Text(shop.words.callIt("pnl.labour_overlap"))
-                                .font(.callout).foregroundStyle(Khayt.attention)
+                                .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, Metric.screen)
@@ -204,7 +204,7 @@ struct Reports: View {
                         }
                         if let note = unpricedNote {
                             Text(note)
-                                .font(.callout).foregroundStyle(.secondary)
+                                .font(TypeScale.body()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 // The screen's own margin, like the chart under
@@ -407,7 +407,7 @@ struct Reports: View {
                 // Wraps rather than widening the column: "الربع الثالث 2026"
                 // at 96 pushed Net Income off the edge (`ColumnWidthsTests`).
                 Text(verbatim: r.isPartial ? said + "*" : said)
-                    .font(.body.weight(.semibold)).monospacedDigit()
+                    .font(TypeScale.body(weight: .semibold)).monospacedDigit()
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     .help(r.isPartial ? Self.days(r) : "")
             }
@@ -510,7 +510,7 @@ struct Reports: View {
                             .monospacedDigit()
                         if r.vatReclaimable > 0 {
                             Text(Money.figure(-r.vatReclaimable))
-                                .font(.caption).foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                 .help(shop.words.callIt("exp.vat_reclaimed"))
                         }
                     }
@@ -520,7 +520,7 @@ struct Reports: View {
             }
             TableColumn(shop.words.callIt("an.pnl_net"), value: \.net) { r in
                 Text(Money.figure(r.net))
-                    .font(.body.weight(.semibold)).monospacedDigit()
+                    .font(TypeScale.body(weight: .semibold)).monospacedDigit()
                     .foregroundStyle(r.net >= 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(Khayt.late))
             }
             .width(min: 80, ideal: 80, max: 220)
@@ -1165,7 +1165,7 @@ struct Reports: View {
             var body: some View {
                 HStack(spacing: 10) {
                     Text("\(place)")
-                        .font(.callout.monospacedDigit())
+                        .font(TypeScale.body().monospacedDigit())
                         .foregroundStyle(Khayt.faint)
                         .frame(width: 18, alignment: .trailing)
                     // A record with no name filled in reads as blank in Khayt's
@@ -1183,11 +1183,11 @@ struct Reports: View {
                     // refuses to print "−0.00" for the same reason.
                     Text(row.revenue > 0 ? Money.text(row.revenue, shop.currency) : "—")
                         .monospacedDigit()
-                        .font(showing == .revenue ? .body.weight(.semibold) : .body)
+                        .font(showing == .revenue ? TypeScale.body(weight: .semibold) : TypeScale.body())
                         .foregroundStyle(revenueTint)
                     Text("\(row.count)×")
                         .monospacedDigit()
-                        .font(showing == .count ? .body.weight(.semibold) : .callout)
+                        .font(showing == .count ? TypeScale.body(weight: .semibold) : TypeScale.body())
                         .foregroundStyle(showing == .count ? AnyShapeStyle(.primary) : AnyShapeStyle(Khayt.faint))
                         .frame(width: 46, alignment: .trailing)
                 }
@@ -1227,12 +1227,12 @@ struct Reports: View {
                         ForEach(owed.buckets) { bucket in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(shop.words.callIt("an.aged_bucket_days", ["label": .string(bucket.label)]))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 Text(Money.text(bucket.total, shop.currency))
-                                    .font(.title3.weight(.semibold)).monospacedDigit()
+                                    .font(TypeScale.title(weight: .semibold)).monospacedDigit()
                                     .foregroundStyle(Self.tint(bucket.label))
                                 Text(shop.words.callIt("an.aged_orders_n", ["n": .number(Double(bucket.count))]))
-                                    .font(.caption2).foregroundStyle(Khayt.faint)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                             }
                             .card(rail: bucket.count == 0 ? nil : Self.rail(bucket.label), padding: 10)
                         }
@@ -1253,7 +1253,7 @@ struct Reports: View {
                                 // due date and shows only its own amount.
                                 if row.instalment {
                                     Image(systemName: "calendar.badge.clock")
-                                        .font(.caption).foregroundStyle(Khayt.faint)
+                                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                 }
                             }
                         }
@@ -1278,7 +1278,7 @@ struct Reports: View {
                                     .foregroundStyle(.secondary)
                                 if row.notYetDue {
                                     Text(shop.words.callIt("mac.not_yet_due"))
-                                        .font(.caption2).foregroundStyle(Khayt.faint)
+                                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                 }
                             }
                         }
@@ -1324,7 +1324,7 @@ struct Reports: View {
                                   Money.text(job.paidAfterVoid ?? 0, job.currency),
                                   JobPage.dayText(job.paidAfterVoidAt, words: shop.words) ?? ""]
                                 .filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .card(rail: Khayt.late, padding: 10)
@@ -1443,7 +1443,7 @@ struct Reports: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(shop.words.callIt("an.pnl_orders") + " \(row.orders)")
-                        .font(.caption).foregroundStyle(Khayt.faint).monospacedDigit()
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                 }
                 Waterfall(steps: steps, currency: shop.currency, height: 220)
             }
@@ -1531,10 +1531,10 @@ struct Reports: View {
                         HStack(spacing: 5) {
                             Rectangle().fill(Khayt.hairline).frame(width: 1, height: 9)
                             Text(Self.arithmetic(rows))
-                                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                         Text(shop.words.callIt("mac.pnl_title"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     .card(rail: net < 0 ? Khayt.late : nil, padding: 14)
 
@@ -1640,7 +1640,7 @@ struct Reports: View {
                                 // comparable with the finished ones beside it.
                                 if latest.fixed > 0 {
                                     Text(shop.words.callIt("mac.quarter_in_progress"))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }

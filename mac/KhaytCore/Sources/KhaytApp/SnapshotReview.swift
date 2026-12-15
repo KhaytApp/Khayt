@@ -154,6 +154,45 @@ extension Snapshot {
             notes.append("[\(lang)] \(name): \(job.reference), \(job.status)\(job.voided ? ", voided" : "")")
         }
 
+        // C2b (Figma 409:310), screen 4: Reports on the type roles. The cards
+        // load from the sample book themselves; the machine rows are drawn
+        // from a made-up report, in memory (the page's own scroll view
+        // photographs blank, so its rows are drawn alone).
+        func machine(_ id: String, _ name: String, _ colour: String, jobs: Int, hours: Double, net: Double) -> String {
+            let revenue = net / 0.9
+            return #"{"machineId":"\#(id)","name":"\#(name)","color":"\#(colour)","jobs":\#(jobs),"revenue":\#(revenue),"materialCost":\#(revenue * 0.1),"#
+                + #""linkedExpenses":0,"maintenance":0,"net":\#(net),"marginPct":\#(net > 0 ? 90 : 0),"hours":\#(hours),"measured":\#(jobs),"targetHoursPerDay":8,"utilisationPct":\#(min(120, hours / 2.4))}"#
+        }
+        let plRows = [machine("M1", "Workshop U1", "#0A84FF", jobs: 41, hours: 212, net: 6880),
+                      machine("M2", "Bench CORE One", "#FF9F0A", jobs: 29, hours: 148, net: 4310),
+                      machine("M3", "New Bambu", "#30D158", jobs: 3, hours: 0, net: 0)]
+        let plText = #"{"rows":["# + plRows.joined(separator: ",")
+            + #"],"totals":{"jobs":73,"revenue":12433,"materialCost":1243,"linkedExpenses":0,"maintenance":0,"net":11190,"hours":360,"measured":73}}"#
+        let plReport = try? JSONDecoder().decode(KhaytEngine.MachineProfitReport.self, from: Data(plText.utf8))
+        let reports: [(name: String, view: AnyView)] = [
+            ("c2b-reports-cards", AnyView(VStack(alignment: .leading, spacing: 18) {
+                BestUseOfPrinterCard(shop: shop, report: shop.profitPerHour)
+                RevenueTrendCards(shop: shop)
+                FilamentReportCards(shop: shop)
+                CompletionHeatmapCard(shop: shop)
+            }.padding(20).frame(width: 1000, alignment: .topLeading).background(Khayt.ground))),
+            ("c2b-reports-machines", AnyView(Group {
+                if let plReport { MachineProfitPage(shop: shop, report: plReport).rows(plReport) }
+            }.padding(20).frame(width: 1100, alignment: .topLeading).background(Khayt.ground))),
+        ]
+        for (name, view) in reports {
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let ok = await helpHosted(view, shop: shop, rtl: rtl, size: nil, to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            let what = name.hasSuffix("machines")
+                ? (plReport == nil ? "the made-up report did not decode" : "three made-up machines")
+                : "\(shop.orders.count) sample jobs"
+            notes.append("[\(lang)] \(name): \(what)")
+        }
+
         let url = dir.appending(path: "manifest.json")
         var manifest = (try? Data(contentsOf: url))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
