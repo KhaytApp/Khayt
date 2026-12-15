@@ -1777,18 +1777,21 @@ Body (all optional; `{}` is "another of this job, as it was"):
 
 | Key | Rule |
 |---|---|
-| `project` | 1–200 characters, trimmed; else `400 bad_project` |
+| `project` | 1–200 characters, after control and direction characters are removed and it is trimmed; else `400 bad_project` |
 | `dueDate` | `YYYY-MM-DD`, a job's copy only (`400 quote_has_no_due` on a quote's); else `400 bad_due`. Absent: estimated from the queue |
 | `machineId` | a machine in the book; else `404 Machine not found` |
 
-Any other key is `400 { code: 'bad_field', field }` and nothing is written: a copy is priced by the shop's rules (its parts costed again, the shop's default margin), never by the phone.
+Any other key — judged on the keys as sent, `__proto__` included — is `400 { code: 'bad_field', field }` and nothing is written: a copy is priced by the shop's rules (its parts costed again, the shop's default margin), never by the phone.
 
-What is carried: the parts (their run removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
+A **signed, enrolled phone only**: the PIN alone, an API token, or a token beside a signed phone is `403 { ok: false, reason: 'device-key-required' }`.
+
+What is carried: the parts (their run and delivery removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Charged as a new job is: the shop's overhead per print hour (`lib/public-quote.js` `overheadPerHourFor`, the figure both desks' sheets add). Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote still waiting (on hold too) copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
 
 - `201 { ok, order: { id, project, client, status, price, material, dueDate, quoteExpiresAt }, duplicateOf }`, and `lan-order-created` to the window.
 - `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries).
-- Role: `orders:write`; a copy of a quote still waiting is `quote:write`. An API token copying a quote: `403 insufficient_scope`.
-- Every answer to a signed request is signed (`x-khayt-reply-mac`). `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
+- `503 { ok: false, reason: 'busy' }` with `Retry-After` while the book is not read yet; never kept for the `Idempotency-Key`.
+- Role: `orders:write`; a copy of a quote still waiting is `quote:write`.
+- Every answer is signed (`x-khayt-reply-mac`), the idempotency layer's replay and refusals included, over the retry's own nonce. `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
 - `Idempotency-Key`: keyed, and a money key (kept 48 h): a retry after a lost answer replays the first copy.
 
 ### `POST /api/orders/{id}/printed-outside`

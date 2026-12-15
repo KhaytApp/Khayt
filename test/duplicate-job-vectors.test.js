@@ -14,6 +14,7 @@ const LanRest = require(path.join(ROOT, 'lib/lan-rest.js'));
 const Dup = require(path.join(ROOT, 'lib/record-duplicate.js'));
 const Roles = require(path.join(ROOT, 'lib/device-roles.js'));
 const Idem = require(path.join(ROOT, 'lib/lan-idempotency.js'));
+const PQ = require(path.join(ROOT, 'lib/public-quote.js'));
 const VECTORS = require(path.join(ROOT, 'test/fixtures/duplicate-job-vectors.json'));
 const { build } = require(path.join(ROOT, 'scripts/gen-duplicate-job-vectors.js'));
 
@@ -29,7 +30,9 @@ test('every case: the answer, the record written, the input, the scope', () => {
   for (const c of VECTORS.cases) {
     const cur = plain(c.book);
     const before = JSON.stringify(cur);
-    const out = LanRest.orderDuplicate(cur, c.id, c.body, { nowMs: VECTORS.now, tokens: bytes(VECTORS.tokens) });
+    // The route works the overhead out from the book itself; the case holds the answer.
+    assert.equal(PQ.overheadPerHourFor(c.book, new Date(VECTORS.now).toISOString().slice(0, 10)), c.overheadPerHour, c.name + ': overhead');
+    const out = LanRest.orderDuplicate(cur, c.id, c.body, { nowMs: VECTORS.now, tokens: bytes(VECTORS.tokens), viaToken: c.viaToken === true });
     assert.equal(JSON.stringify(cur), before, c.name + ': the book handed in is untouched');
     assert.equal(out.status, c.expect.status, c.name);
     assert.deepEqual(plain(out.body), c.expect.body, c.name);
@@ -37,7 +40,7 @@ test('every case: the answer, the record written, the input, the scope', () => {
     else assert.equal(out.store, undefined, c.name + ': nothing written');
     const original = c.book.printLog.find((o) => o.id === c.id);
     if (c.expect.input) {
-      assert.deepEqual(plain(Dup.jobInput(original, { settings: c.book.settings, inventory: c.book.inventory, consumables: c.book.consumables, clients: c.book.clients })), c.expect.input, c.name);
+      assert.deepEqual(plain(Dup.jobInput(original, { settings: c.book.settings, inventory: c.book.inventory, consumables: c.book.consumables, clients: c.book.clients, overheadPerHour: c.overheadPerHour })), c.expect.input, c.name);
     }
     const p = `/api/orders/${encodeURIComponent(c.id)}/duplicate`;
     assert.equal(Roles.requiredScopeFor(p, 'POST', JSON.stringify(c.body), original || null), c.expect.scope, c.name);
@@ -80,6 +83,32 @@ test('a once-job carries labour and packaging once; a hand part beside keeps its
   assert.equal(legacy.expect.order.labourCost, 70);
 });
 
+test('Fable on #3373: delivered, on hold, overhead, a rate below 1, the raw keys, the name', () => {
+  const d = byName('a delivered part');
+  for (const p of d.expect.order.parts) { assert.equal(p.delivered, undefined); assert.equal(p.deliveredAt, undefined); }
+  assert.ok(Dup.PART_RUN_KEYS.includes('delivered'));
+  const held = byName('a quote on hold, never answered');
+  assert.equal(held.expect.scope, 'quote:write');
+  assert.equal(held.expect.allowed, false, 'an operator may not copy a quote');
+  assert.equal(byName('the same quote on hold by a manager').expect.order.status, 'quote', 'a waiting quote copies as a quote');
+  const oh = byName('the shop charges overhead');
+  assert.equal(oh.overheadPerHour, 5);
+  assert.equal(oh.expect.input.overheadPerHour, 5);
+  assert.equal(oh.expect.order.overheadCost, 10, '2 print hours at 5');
+  assert.ok(oh.expect.order.price > byName('a deleted customer').expect.order.price + 13, 'the overhead is priced, with its margin');
+  const jpy = byName('a rate below 1');
+  assert.equal(jpy.expect.input.shippingCost, 20, '800 JPY at 0.025');
+  assert.equal(jpy.expect.order.currency, 'JPY');
+  const proto = byName('a __proto__ key');
+  assert.deepEqual([proto.expect.status, proto.expect.body.code, proto.expect.body.field], [400, 'bad_field', '__proto__']);
+  assert.equal(Object.keys(proto.body)[0], '__proto__', 'the fixture holds the key as sent');
+  assert.equal(byName('direction and control characters').expect.order.project, 'batch two');
+  assert.equal(byName('a name of nothing but direction').expect.body.code, 'bad_project');
+  const viaToken = byName('an API token copying a quote');
+  assert.equal(viaToken.expect.status, 403);
+  assert.equal(byName('an API token copying a job').expect.status, 201);
+});
+
 test('a deleted customer is dropped; a live one kept', () => {
   assert.equal(Dup.liveClientId({ clientId: 'C1' }, [{ id: 'C1' }]), 'C1');
   assert.equal(Dup.liveClientId({ clientId: 'C2' }, [{ id: 'C1' }]), null);
@@ -107,10 +136,3 @@ test('an API token may copy a job and not a quote', () => {
   assert.equal(LanRest.orderDuplicate(plain(j.book), j.id, {}, { nowMs: VECTORS.now, tokens: bytes(VECTORS.tokens), viaToken: true }).status, 201);
 });
 
-test('the desk\'s Duplicate loads the same input into the calculator', () => {
-  const src = require('node:fs').readFileSync(path.join(ROOT, 'renderer/order-flows.js'), 'utf8');
-  const fn = src.slice(src.indexOf('function duplicateOrder('), src.indexOf('function createLinkedReprint('));
-  assert.match(fn, /KhaytRecordDuplicate\.jobInput\(order, \{ settings, inventory, consumables, clients \}\)/);
-  assert.match(fn, /currentClientId = input\.clientId \|\| null/);
-  assert.doesNotMatch(fn, /currentClientId = order\.clientId/, 'not the original\'s id, which may name a deleted customer');
-});

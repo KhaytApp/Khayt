@@ -29,6 +29,7 @@ const x25519Public = (raw) => crypto.createPublicKey({ key: Buffer.concat([Buffe
 
 const part = { name: 'Bracket', material: 'PLA', printWeight: 40, printTime: 2, spoolCost: 90, spoolWeight: 1000, qty: 2, baseCost: 7.2, partStatus: 'done', actualGrams: 41 };
 let tmp, handlers, store, sent, writeToken, readToken;
+let sendThrows = false;
 const roles = new Map();   // deviceId → role the rule reads
 
 before(async () => {
@@ -46,7 +47,7 @@ before(async () => {
     inventory: [], machines: [{ id: 'M1', name: 'U1' }], clients: [{ id: 'C1', name: 'Sara' }], consumables: [],
     settings: { currency: 'SAR', defaultMargin: 35, lanApi: { intakeToken: 'tok', apiTokens: [w.record, r.record] } },
   };
-  const win = { isDestroyed: () => false, webContents: { send: (channel, payload) => sent.push({ channel, payload }) } };
+  const win = { isDestroyed: () => false, webContents: { send: (channel, payload) => { if (sendThrows) throw new Error('renderer gone'); sent.push({ channel, payload }); } } };
   const real = Devices.createLanDevices({ fs, keyPath: path.join(tmp, 'devices.key'), seal, unseal });
   const lanDevices = Object.assign({}, real, {
     rulesRecord: (id) => (roles.has(id) ? { role: roles.get(id), rolesVersion: 1 } : real.rulesRecord(id)),
@@ -100,10 +101,17 @@ function sign(dev, method, target, body) {
   return { 'x-khayt-device': dev.out.deviceId, 'x-khayt-time': time, 'x-khayt-nonce': nonce, 'x-khayt-mac': mac };
 }
 const dupPath = (id) => `/api/orders/${id}/duplicate`;
-const copyAs = (dev, id, obj, headers = {}) => {
+const copyAs = (dev, id, obj, headers = {}) => copySigned(dev, id, obj, headers).then((r) => r.res);
+/** The request and the nonce it went with: an answer is signed over THIS nonce. */
+async function copySigned(dev, id, obj, headers = {}) {
   const body = Buffer.from(JSON.stringify(obj || {}));
-  return fetch(BASE + dupPath(id), { method: 'POST', headers: { 'content-type': 'application/json', ...headers, ...sign(dev, 'POST', dupPath(id), body) }, body });
-};
+  const signed = sign(dev, 'POST', dupPath(id), body);
+  const res = await fetch(BASE + dupPath(id), { method: 'POST', headers: { 'content-type': 'application/json', ...headers, ...signed }, body });
+  const text = await res.text();
+  return { res: Object.assign(res, { json: async () => JSON.parse(text) }), text, nonce: signed['x-khayt-nonce'] };
+}
+/** The phone's own check: the MAC over this request's nonce, the status and the exact bytes. */
+const signedFor = (dev, r) => r.res.headers.get('x-khayt-reply-mac') === Devices.replyMac(dev.key, r.nonce, r.res.status, Buffer.from(r.text, 'utf8'));
 const count = () => store.printLog.length;
 
 test('a paired phone copies a job: 201, signed, the copy first in the book, the window told', async () => {
@@ -173,19 +181,21 @@ test('the three fields a phone may set', async () => {
   assert.equal(copy.machine, 'U1');
 });
 
-test('the owner PIN alone may copy (unsigned, as today); an API token a job but not a quote', async () => {
-  const pin = await fetch(BASE + dupPath('J1'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-pin': PIN }, body: '{}' });
-  assert.equal(pin.status, 201);
-  assert.equal(pin.headers.get('x-khayt-reply-mac'), null);
-  const tok = await fetch(`${BASE}/v1/orders/J1/duplicate`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + writeToken }, body: '{}' });
-  assert.equal(tok.status, 201);
+test('a signed phone only: the PIN, an API token, a token beside a signed phone are refused (Fable on #3373, H2)', async () => {
   const n = count();
-  const quote = await fetch(`${BASE}/v1/orders/Q1/duplicate`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + writeToken }, body: '{}' });
-  assert.equal(quote.status, 403);
-  assert.deepEqual(await quote.json(), { error: 'insufficient_scope', required: 'quotes:write' });
-  const reader = await fetch(`${BASE}/v1/orders/J1/duplicate`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + readToken }, body: '{}' });
-  assert.equal(reader.status, 403);
-  assert.equal(count(), n);
+  const pin = await fetch(BASE + dupPath('J1'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-pin': PIN }, body: '{}' });
+  assert.equal(pin.status, 403);
+  assert.equal((await pin.json()).reason, 'device-key-required');
+  for (const t of [writeToken, readToken]) {
+    const tok = await fetch(`${BASE}/v1/orders/J1/duplicate`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: '{}' });
+    assert.equal(tok.status, 403);
+  }
+  const dev = await enrolPhone('owner');
+  const beside = await copySigned(dev, 'J1', {}, { authorization: 'Bearer ' + writeToken });
+  assert.equal(beside.res.status, 403);
+  assert.equal(JSON.parse(beside.text).reason, 'device-key-required');
+  assert.ok(signedFor(dev, beside), 'the refusal is signed');
+  assert.equal(count(), n, 'nothing written');
 });
 
 test('a retry with the same Idempotency-Key replays the first copy and makes no second', async () => {
@@ -195,13 +205,20 @@ test('a retry with the same Idempotency-Key replays the first copy and makes no 
   const first = await copyAs(dev, 'J1', {}, { 'idempotency-key': key });
   assert.equal(first.status, 201);
   const a = await first.json();
-  const again = await copyAs(dev, 'J1', {}, { 'idempotency-key': key });
-  assert.equal(again.status, 201);
-  assert.equal(again.headers.get('idempotency-replayed'), 'true');
-  assert.deepEqual(await again.json(), a);
+  const again = await copySigned(dev, 'J1', {}, { 'idempotency-key': key });
+  assert.equal(again.res.status, 201);
+  assert.equal(again.res.headers.get('idempotency-replayed'), 'true');
+  assert.deepEqual(JSON.parse(again.text), a);
+  // Fable on #3373, H1: an unsigned replay read as "unknown" sent the person to
+  // press again. Signed over the RETRY's nonce, not the first request's.
+  assert.ok(signedFor(dev, again), 'the replay is signed for this request');
   assert.equal(count(), n + 1, 'one copy');
-  const other = await copyAs(dev, 'J1', { project: 'x' }, { 'idempotency-key': key });
-  assert.equal(other.status, 422);
+  const other = await copySigned(dev, 'J1', { project: 'x' }, { 'idempotency-key': key });
+  assert.equal(other.res.status, 422);
+  assert.ok(signedFor(dev, other), 'the reused-key refusal is signed');
+  const bad = await copySigned(dev, 'J1', {}, { 'idempotency-key': 'not a key!' });
+  assert.equal(bad.res.status, 400);
+  assert.ok(signedFor(dev, bad), 'the bad-key refusal is signed');
   assert.equal(count(), n + 1);
 });
 
@@ -209,4 +226,55 @@ test('"duplicate-job" is in a phone\'s can when its role may make jobs', async (
   const self = async (dev) => (await fetch(BASE + '/api/devices/self', { headers: sign(dev, 'GET', '/api/devices/self') })).json();
   assert.ok((await self(await enrolPhone('operator'))).can.includes('duplicate-job'));
   assert.ok(!((await self(await enrolPhone('viewer'))).can || []).includes('duplicate-job'));
+});
+
+test('a book not read yet: 503 busy, signed, and NOT kept for the key (Fable on #3373, M3)', async () => {
+  // A manager: the gate finds no job and asks the stricter quote:write, which
+  // an operator does not hold — its 403 comes before the key is looked at, so
+  // that one is never kept either (asserted below).
+  const dev = await enrolPhone('manager');
+  const op = await enrolPhone('operator');
+  const book = store;
+  const key = 'dup-' + crypto.randomBytes(6).toString('hex');
+  store = {};
+  let busy;
+  try { busy = await copySigned(dev, 'J1', {}, { 'idempotency-key': key }); } finally { store = book; }
+  assert.equal(busy.res.status, 503, busy.text);
+  assert.equal(busy.res.headers.get('retry-after'), '2');
+  assert.deepEqual(JSON.parse(busy.text), { ok: false, reason: 'busy' });
+  assert.ok(signedFor(dev, busy));
+  const opKey = 'dup-' + crypto.randomBytes(6).toString('hex');
+  store = {};
+  let early;
+  try { early = await copySigned(op, 'J1', {}, { 'idempotency-key': opKey }); } finally { store = book; }
+  assert.equal(early.res.status, 403);
+  const n0 = count();
+  assert.equal((await copySigned(op, 'J1', {}, { 'idempotency-key': opKey })).res.status, 201, 'the operator\'s retry runs');
+  assert.equal(count(), n0 + 1);
+  const n = count();
+  const retry = await copySigned(dev, 'J1', {}, { 'idempotency-key': key });
+  assert.equal(retry.res.status, 201, 'the retry runs: a busy answer is never replayed');
+  assert.equal(retry.res.headers.get('idempotency-replayed'), null);
+  assert.equal(count(), n + 1);
+});
+
+test('the copy charges the shop\'s overhead per print hour, read from the book', async () => {
+  const dev = await enrolPhone('operator');
+  const keep = store.settings;
+  store = { ...store, settings: { ...keep, fixedCosts: [{ name: 'Rent', amount: 2500 }], overheadPerHour: { enabled: true, monthlyHours: 500 } } };
+  try {
+    const r = await copyAs(dev, 'J1', {});
+    assert.equal(r.status, 201);
+    assert.equal(store.printLog[0].overheadCost, 20, '2 parts × 2 h at 5');
+  } finally { store = { ...store, settings: keep }; }
+});
+
+test('the window not told is not a failed copy: 201, written once', async () => {
+  const dev = await enrolPhone('operator');
+  const n = count();
+  sendThrows = true;
+  let r;
+  try { r = await copyAs(dev, 'J1', {}); } finally { sendThrows = false; }
+  assert.equal(r.status, 201);
+  assert.equal(count(), n + 1);
 });

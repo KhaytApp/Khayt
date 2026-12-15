@@ -21,6 +21,15 @@ function _ofIcoL(name, emoji, size) { const g = _ofIco(name, emoji, size); retur
 // Pending linkage stamped onto the NEXT order created via logPrint (set by
 // createLinkedReprint, consumed + cleared in logPrint via applyReprintMeta).
 let pendingReprintMeta = null;
+// What a Duplicate carries that the calculator has no field for (its notes),
+// held for the NEXT Save — only while a part of that copy is still in the cart,
+// so a cart cleared and filled again never takes another job's notes.
+let pendingCopyCarry = null;
+function copyCarryFor(build) {
+  const c = pendingCopyCarry;
+  if (!c || !Array.isArray(build) || !build.some((p) => p && c.partIds.includes(p.id))) return {};
+  return { notes: c.notes, internalNotes: c.internalNotes, invoiceNotes: c.invoiceNotes };
+}
 // Explicit qcStatus, derived on read when the field is absent (back-compat with
 // pre-QC orders that only carry qcPassedAt/qcFailedAt).
 function qcStatusOf(order) {
@@ -158,6 +167,7 @@ async function logPrintOnce(asQuote = false) {
     // showed (renderer/build.js). 0 unless the shop turned the line on.
     overheadPerHour: (typeof shopOverheadPerHour === 'function') ? shopOverheadPerHour() : 0,
     asQuote,
+    ...copyCarryFor(currentBuild),
   }, {
     settings,
     orders: printLog,
@@ -170,6 +180,7 @@ async function logPrintOnce(asQuote = false) {
   });
   const reprint = pendingReprintMeta;
   pendingReprintMeta = null;
+  pendingCopyCarry = null;
   recordNewJob(entry, asQuote, {
     // Linked reprint: stamp reprintOf/reason/cost/chain onto this new order and
     // back-reference the original (never re-deducts the original's material).
@@ -3067,6 +3078,19 @@ function duplicateOrder(orderId) {
   currentBuildFromProductId = input.productId || null;
   currentClientId = input.clientId || null;
   currentExtraLines = (input.extraLines || []).map(l => ({ ...l }));
+  // Everything the copy is priced by, so Save prices what the phone's copy is
+  // priced at (Fable on #3373, M1: the cart's stale components priced a copy
+  // at 4.86 that the route made 15.66). A reprint leaves, as does any figure
+  // typed for the original: a copy is priced by the shop's rules.
+  currentComponents = (input.components || []).map(c => ({ ...c }));
+  currentAssemblyQty = input.assemblyQty > 0 ? input.assemblyQty : 1;
+  pendingReprintMeta = null;
+  pendingCopyCarry = { partIds: currentBuild.map(p => p.id), notes: input.notes || '', internalNotes: input.internalNotes || '', invoiceNotes: input.invoiceNotes || '' };
+  if ($('#margin'))         $('#margin').value         = String(input.margin);
+  if ($('#priceOverride'))  $('#priceOverride').value  = '';
+  if ($('#priceRoundStep')) $('#priceRoundStep').value = '0';
+  if ($('#depositAmount'))  $('#depositAmount').value  = '0';
+  if ($('#calcRushFee'))    $('#calcRushFee').checked  = false;
   if ($('#discountPct'))   $('#discountPct').value   = String(input.discountPct   || 0);
   if ($('#shippingCost'))  $('#shippingCost').value  = String(input.shippingCost  || 0);
   if ($('#calcClientRef')) $('#calcClientRef').value = order.clientRef || '';

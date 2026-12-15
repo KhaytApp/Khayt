@@ -18,6 +18,12 @@
  * book has); `expect.order` is the whole record written (201 only);
  * `expect.scope` is lib/device-roles.js requiredScopeFor for the request, and
  * `expect.allowed` whether `role` holds it.
+ *
+ * `overheadPerHour` on a case is the shop's overhead per print hour as
+ * lib/overhead-rate.js reads that book today (lib/public-quote.js
+ * overheadPerHourFor): the route works it out itself, and jobInput is handed
+ * it. `viaToken` on a case is a request an API token made (lib-level: the
+ * route itself takes a signed phone only).
  */
 const fs = require('fs');
 const path = require('path');
@@ -27,6 +33,7 @@ const OUT = path.join(ROOT, 'test/fixtures/duplicate-job-vectors.json');
 const LanRest = require(path.join(ROOT, 'lib/lan-rest.js'));
 const Dup = require(path.join(ROOT, 'lib/record-duplicate.js'));
 const Roles = require(path.join(ROOT, 'lib/device-roles.js'));
+const PQ = require(path.join(ROOT, 'lib/public-quote.js'));
 
 const NOW = Date.UTC(2025, 11, 15, 9, 0, 0);
 const TOKENS = {
@@ -106,6 +113,23 @@ const CASES = [
   { name: 'a machine the book does not have', role: 'operator', body: { machineId: 'M9' }, book: book([job()]) },
   { name: 'a job with no parts (a thin phone job, priced by a typed figure): no_parts', role: 'operator', body: {},
     book: book([job({ parts: [], priceOverride: 50 })]) },
+  { name: 'a delivered part: the copy\'s part is not delivered, so it can be edited', role: 'operator', body: {},
+    book: book([job({ parts: [part({ delivered: true, deliveredAt: '2025-11-06' }), part({ id: 'P-y', name: 'Lid' })] })]) },
+  { name: 'a quote on hold, never answered: still a quote to copy (quote:write)', role: 'operator', body: {},
+    book: book([job({ status: 'on_hold', hasQuote: true, invoiceNum: null })]) },
+  { name: 'the same quote on hold by a manager', role: 'manager', body: {},
+    book: book([job({ status: 'on_hold', hasQuote: true, invoiceNum: null })]) },
+  { name: 'the shop charges overhead (2500 a month over 500 hours: 5 an hour): the copy does too', role: 'operator', body: {},
+    book: book([job()], { settings: Object.assign({}, SETTINGS, { fixedCosts: [{ name: 'Rent', amount: 2500 }], overheadPerHour: { enabled: true, monthlyHours: 500 } }) }) },
+  { name: 'a rate below 1 (JPY at 0.025): back in SAR, then converted again', role: 'operator', body: {},
+    book: book([job({ currency: 'JPY', fxRate: 0.025, shippingCost: 800, extraLines: [{ label: 'Setup', amount: 400 }], parts: [part({ agreedPrice: 600 })] })],
+      { settings: Object.assign({}, SETTINGS, { exchangeRates: { EUR: 4.1, JPY: 0.025 } }) }) },
+  { name: 'an API token copying a job', role: 'owner', body: {}, viaToken: true, book: book([job()]) },
+  { name: 'an API token copying a quote: insufficient_scope', role: 'owner', body: {}, viaToken: true,
+    book: book([job({ id: 'QUO-2025-0003-bbbb', jobNumber: 'QUO-2025-0003', invoiceNum: null, status: 'quote' })]) },
+  { name: 'a __proto__ key is a key the copy does not take: bad_field', role: 'operator', body: JSON.parse('{"__proto__":{"price":1}}'), book: book([job()]) },
+  { name: 'direction and control characters are taken out of a name', role: 'operator', body: { project: '\u202Ebatch\u0007 two\u2066' }, book: book([job()]) },
+  { name: 'a name of nothing but direction characters: bad_project', role: 'operator', body: { project: '\u202E\u200F' }, book: book([job()]) },
   { name: 'an unknown id', role: 'operator', body: {}, book: book([job()]), id: 'nope' },
   { name: 'a viewer may not copy a job', role: 'viewer', body: {}, book: book([job()]) },
 ];
@@ -116,13 +140,16 @@ function run(c) {
   const p = `/api/orders/${encodeURIComponent(id)}/duplicate`;
   const scope = Roles.requiredScopeFor(p, 'POST', JSON.stringify(c.body), original);
   const allowed = Roles.allowsRequest(c.role, p, 'POST', JSON.stringify(c.body), original).ok;
-  const out = LanRest.orderDuplicate(JSON.parse(JSON.stringify(c.book)), id, c.body, { nowMs: NOW, tokens: bytes(TOKENS) });
+  const out = LanRest.orderDuplicate(JSON.parse(JSON.stringify(c.book)), id, c.body, { nowMs: NOW, tokens: bytes(TOKENS), viaToken: c.viaToken === true });
   const expect = { status: out.status, body: out.body, scope, allowed };
+  const overheadPerHour = PQ.overheadPerHourFor(c.book, new Date(NOW).toISOString().slice(0, 10));
   if (original) {
-    expect.input = Dup.jobInput(original, { settings: c.book.settings, inventory: c.book.inventory, consumables: c.book.consumables, clients: c.book.clients });
+    expect.input = Dup.jobInput(original, { settings: c.book.settings, inventory: c.book.inventory, consumables: c.book.consumables, clients: c.book.clients, overheadPerHour });
   }
   if (out.status === 201) expect.order = out.store.printLog[0];
-  return JSON.parse(JSON.stringify(Object.assign({ name: c.name, book: c.book, id, body: c.body, role: c.role }, { expect })));
+  const head = { name: c.name, book: c.book, id, body: c.body, role: c.role, overheadPerHour };
+  if (c.viaToken === true) head.viaToken = true;
+  return JSON.parse(JSON.stringify(Object.assign(head, { expect })));
 }
 
 function build() {

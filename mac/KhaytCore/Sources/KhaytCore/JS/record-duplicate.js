@@ -44,6 +44,9 @@
   const PART_RUN_KEYS = [
     'id', 'partStatus', 'partMachineId', 'startedAt', 'completedAt', 'printedAt',
     'actualWeight', 'actualPrintTime', 'actualGrams', 'failedAt', 'qcStatus',
+    // Handed to the customer (partial delivery): order-edit locks a delivered
+    // part, so a copy carrying it could not be edited (Fable on #3373, M2).
+    'delivered', 'deliveredAt',
   ];
 
   /** The fields a job copy takes from its original, as `newOrder` reads them. */
@@ -90,7 +93,11 @@
       return c;
     });
     if (extras.length) input.extraLines = extras;
-    input.asQuote = o.status === 'quote';
+    // A quote still waiting for its answer — on hold too, as lib/device-roles.js
+    // awaitingQuote reads it, so the copy is what the gate asked a quote's
+    // scope for (Fable on #3373: an on-hold quote copied as a numbered job).
+    input.asQuote = o.status === 'quote'
+      || (o.status === 'on_hold' && !!o.hasQuote && !o.quoteAcceptedAt && !o.clientApprovedAt);
     return input;
   }
 
@@ -140,6 +147,8 @@
    *  5. Never: a typed or rounded price, rush, a deposit, a priority, "from
    *     stock". A copy is priced by the shop's rules.
    *  6. A customer the book no longer has is dropped: a walk-in.
+   *  7. `ctx.overheadPerHour`, the shop's figure today, is charged as a new
+   *     job is; none handed in, none charged.
    *
    * No due date and no machine: a host adds them when asked for them.
    */
@@ -183,6 +192,12 @@
     input.margin = typeof m === 'number' && Number.isFinite(m) && m >= 0 ? m : 30;
     input.rushEnabled = false;
     input.depositAmount = 0;
+    // The shop's overhead per print hour, worked out by the host from the book
+    // (lib/public-quote.js overheadPerHourFor) — both desks charge it on a new
+    // job, so a copy does too. newOrder decides which hours it falls on.
+    const oh = +c.overheadPerHour;
+    if (c.overheadPerHour != null && Number.isFinite(oh) && oh > 0) input.overheadPerHour = oh;
+    else delete input.overheadPerHour;
     const clientId = liveClientId(o, c.clients);
     if (clientId === null) delete input.clientId; else input.clientId = clientId;
     return input;
