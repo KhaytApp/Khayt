@@ -140,6 +140,17 @@ enum L10n {
     /// way, in error).
     static var locale: Locale { latinDigits(currentLanguage.locale ?? Locale.current) }
 
+    /// The calendar every date the app shows or counts is written in:
+    /// Gregorian, in this phone's time zone, whatever calendar the phone's
+    /// region uses (a Saudi phone's is Umm al-Qura). Khayt's rule on every
+    /// app: Gregorian everywhere, with Western digits (the Mac's
+    /// `Calendar.book`, #1568; prints use `ar-SA-u-ca-gregory-nu-latn`).
+    static var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = .current
+        return c
+    }
+
     /// `base`, with the `latn` numbering system: month names and plural rules
     /// stay the language's own, the digits are 0–9.
     static func latinDigits(_ base: Locale) -> Locale {
@@ -182,5 +193,19 @@ struct CompanionLocaleModifier: ViewModifier {
 extension View {
     func companionLocale(_ settings: ConnectionSettings) -> some View {
         modifier(CompanionLocaleModifier(settings: settings))
+    }
+}
+
+extension Date.FormatStyle {
+    /// Written in the Gregorian calendar (`L10n.calendar`), in this style's
+    /// own time zone. A `Date.FormatStyle` takes the phone's calendar unless
+    /// told, whatever its locale: "Jmd. II 26, 1448 AH" on a phone set to
+    /// Umm al-Qura (Dec 15). `GregorianDatesTests` holds every display to it.
+    func gregorian() -> Self {
+        var style = self
+        var calendar = L10n.calendar
+        calendar.timeZone = style.timeZone
+        style.calendar = calendar
+        return style
     }
 }

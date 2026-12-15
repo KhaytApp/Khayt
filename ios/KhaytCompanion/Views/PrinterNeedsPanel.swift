@@ -183,6 +183,6 @@ struct PrinterNeedsPanel: View {
         guard let at = w.sinceDate else { return nil }
         let style = Calendar.current.isDateInToday(at)
             ? Date.FormatStyle(date: .omitted, time: .shortened) : Date.FormatStyle(date: .abbreviated, time: .shortened)
-        return L10n.format("waiting.since", at.formatted(style.locale(L10n.locale)))
+        return L10n.format("waiting.since", at.formatted(style.locale(L10n.locale).gregorian()))
     }
 }

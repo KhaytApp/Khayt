@@ -136,7 +136,7 @@ struct WaitingEditsSection: View {
     }
 
     static func time(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale).gregorian())
     }
 
     static func dot(_ state: EditJournal.State) -> Color {

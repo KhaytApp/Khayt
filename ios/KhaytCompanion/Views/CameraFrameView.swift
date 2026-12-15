@@ -55,7 +55,7 @@ struct CameraLiveView: View {
                 CameraFrameView(image: frame, rotate: rotate, flipH: flipH, flipV: flipV, corner: 0, ground: .black)
                     .accessibilityLabel(L10n.format("camera.live.label", name))
                 if let at {
-                    Text(name + " · " + at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale)))
+                    Text(name + " · " + at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale).gregorian()))
                         .font(.khayt(12, relativeTo: .caption)).foregroundStyle(.white.opacity(0.75))
                 }
                 Spacer(minLength: 0)

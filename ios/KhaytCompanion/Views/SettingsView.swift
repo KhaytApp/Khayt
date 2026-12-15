@@ -589,7 +589,7 @@ struct SettingsShopPage: View {
         } else if health.macInReach {
             headline = L10n.tr("settings.mac_in_reach")
         } else if let asOf = api.bookAsOf {
-            headline = L10n.format("settings.mac_away_since", asOf.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))
+            headline = L10n.format("settings.mac_away_since", asOf.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale).gregorian()))
         } else {
             headline = L10n.tr("settings.mac_away")
         }
@@ -854,7 +854,7 @@ struct SettingsCloudPage: View {
                     SettingsPieces.row(L10n.tr("cloud.role")) { SettingsPieces.value(session.role) }
                     if let mark = api.lastSync {
                         SettingsPieces.row(L10n.tr("cloud.last_sync")) {
-                            SettingsPieces.value(L10n.format(mark.route == .cloud ? "cloud.via_cloud" : "cloud.via_mac", mark.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
+                            SettingsPieces.value(L10n.format(mark.route == .cloud ? "cloud.via_cloud" : "cloud.via_mac", mark.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale).gregorian())))
                         }
                     }
                     if let problem = api.cloudProblem {

@@ -42,7 +42,7 @@ struct MachineCameraPage: View {
                 .accessibilityHint(L10n.tr("camera.live.hint"))
                 if let problem { V2Note(text: problem, tone: KhaytDesign.attention) }
                 if let at {
-                    Text(L10n.format("camera.at", at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale))))
+                    Text(L10n.format("camera.at", at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale).gregorian())))
                         .font(.khayt(12, relativeTo: .caption)).foregroundStyle(KhaytDesign.note)
                 }
             }

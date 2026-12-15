@@ -76,7 +76,7 @@ private struct FeedRow: View {
 
     private var when: String {
         Calendar.current.isDateInToday(item.at)
-            ? item.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
+            ? item.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale).gregorian())
             : item.at.formatted(.relative(presentation: .named).locale(L10n.locale))
     }
 

@@ -25,7 +25,7 @@ struct WhatsAppCard: View {
                             .foregroundStyle(KhaytDesign.ink)
                         if let sent = offer.sentAt, let day = DueDateParser.parse(sent) {
                             Text(L10n.format("wa.update_sent", milestoneName,
-                                             day.formatted(.dateTime.day().month().locale(L10n.locale))))
+                                             day.formatted(.dateTime.day().month().locale(L10n.locale).gregorian())))
                                 .font(.khayt(12, relativeTo: .caption))
                                 .foregroundStyle(KhaytDesign.note)
                         }
