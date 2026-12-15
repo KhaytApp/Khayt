@@ -973,6 +973,33 @@
       "words": null
     },
     {
+      "name": "a job made OFFLINE (newOrder, ctx.offline): no number, so no stamp and no marker",
+      "path": "newOrderOffline",
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "DE",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ]
+        },
+        "vat": "DE136695976"
+      },
+      "stamped": false,
+      "ownWords": false,
+      "words": null
+    },
+    {
       "name": "a job made as an invoice (newOrder): marked",
       "path": "newOrder",
       "settings": {

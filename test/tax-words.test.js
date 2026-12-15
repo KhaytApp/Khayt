@@ -85,6 +85,7 @@ function runPath(v) {
   const order = v.order ? JSON.parse(JSON.stringify(v.order)) : null;
   switch (v.path) {
     case 'firstNumber': N.ensureInvoiceNumber(order, settings, 2026, [], []); return order;
+    case 'newOrderOffline': return N.newOrder({ name: 'Bracket', price: 119 }, { settings, clients: [], orders: [], now: new Date('2026-12-15T09:00:00Z'), tokens: {}, offline: true });
     case 'newOrder': return N.newOrder({ name: 'Bracket', price: 119 }, { settings, clients: [], orders: [], now: new Date('2026-12-15T09:00:00Z'), tokens: {} });
     // renderer/invoicing.js and the Mac's KhaytEngine: an invoice from before stamps is stamped at its first note.
     case 'firstCreditNote': D.stampInvoiceTax(order, settings); return order;
@@ -100,6 +101,12 @@ test('every way a stamp is written: only a first issue without ZATCA marks it', 
   for (const p of ['firstCreditNote', 'releaseHeld', 'heldNumberAgain', 'renumber']) assert.ok(V.paths.some((v) => v.path === p), p);
   for (const v of V.paths) {
     const order = runPath(v);
+    // #3392: an offline job has no number, so it carries no issue stamp at all.
+    if (v.stamped === false) {
+      assert.equal(order.invoiceTax, undefined, `${v.name}: no stamp`);
+      assert.ok(!order.invoiceNumber && !order.invoiceNum, `${v.name}: no number`);
+      continue;
+    }
     assert.ok(order.invoiceTax && typeof order.invoiceTax === 'object', `${v.name}: stamped`);
     assert.equal(order.invoiceTax.ownWords === true, v.ownWords, `${v.name}: marked`);
     // Read with today's ZATCA switch turned the other way: the stamp alone decides.
