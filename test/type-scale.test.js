@@ -41,7 +41,7 @@ const INLINE_CEILING = {
   'renderer/app-security.js': 3,
   'renderer/build.js': 38,
   'renderer/calibration.js': 6,
-  'renderer/clients.js': 77,
+  'renderer/clients.js': 15,
   'renderer/cloud-shop-data.js': 6,
   'renderer/colorstudio.js': 2,
   'renderer/converter.js': 1,
