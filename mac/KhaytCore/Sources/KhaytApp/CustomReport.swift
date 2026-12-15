@@ -83,7 +83,7 @@ struct CustomReportPage: View {
                     Spacer()
                     if let report {
                         Text(words.callIt("rb.matches", ["n": .number(Double(report.total))]))
-                            .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                            .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
                     }
                     Button(words.callIt("rb.save")) { newName = ""; naming = true }
                         .disabled(chosen.isEmpty)
@@ -279,7 +279,7 @@ struct ReportTable: View {
             // was simply no space where a reader needs one.
             HStack(spacing: Self.gutter) {
                 ForEach(Array(report.headers.enumerated()), id: \.offset) { column, head in
-                    Text(head).font(.caption.weight(.semibold))
+                    Text(head).font(TypeScale.caption(weight: .semibold))
                         .frame(maxWidth: .infinity,
                                alignment: Self.money.contains(key(column)) ? .trailing : .leading)
                         .foregroundStyle(.secondary)
@@ -292,7 +292,7 @@ struct ReportTable: View {
                     ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
                         let isMoney = Self.money.contains(key(column))
                         Text(isMoney ? Money.text(Double(cell) ?? 0, currency) : say(column, cell))
-                            .font(.callout).monospacedDigit()
+                            .font(TypeScale.body()).monospacedDigit()
                             .frame(maxWidth: .infinity, alignment: isMoney ? .trailing : .leading)
                             .lineLimit(1)
                     }
@@ -334,7 +334,7 @@ struct FlowChips: View {
         FlowLayout(spacing: 7) {
             ForEach(items, id: \.0) { key, title in
                 HStack(spacing: 4) {
-                    Button { toggle(key) } label: { Text(title).font(.callout) }
+                    Button { toggle(key) } label: { Text(title).font(TypeScale.body()) }
                         .buttonStyle(.plain)
                     if let remove {
                         Button { remove(key) } label: {
@@ -365,7 +365,7 @@ struct DayField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(TypeScale.caption()).foregroundStyle(.secondary)
             TextField(hint, text: $text)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 130)

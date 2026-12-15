@@ -115,7 +115,7 @@ private struct MonthlyTrendChart: View {
                             Text(m.revenue > 0 || m.expenses > 0 ? Money.figure(m.profit) : " ")
                                 .font(TypeScale.caption(weight: .semibold)).monospacedDigit()
                                 .foregroundStyle(m.profit >= 0 ? Khayt.done : Khayt.late)
-                                .lineLimit(1).minimumScaleFactor(0.6)
+                                .lineLimit(1).minimumScaleFactor(0.91)   // never under the label role (ShrinkFloorTests)
                             HStack(alignment: .bottom, spacing: 3) {
                                 TrendBar(value: m.revenue, peak: peak, colour: Khayt.done)
                                 TrendBar(value: m.expenses, peak: peak, colour: Khayt.late)

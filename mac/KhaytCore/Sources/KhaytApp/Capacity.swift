@@ -33,7 +33,7 @@ struct CapacityCard: View {
                 Spacer()
                 if let pct = report?.totals.loadPct {
                     Text(words.callIt("dash.capacity_booked", ["pct": .number(pct.rounded())]))
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
 
@@ -43,7 +43,7 @@ struct CapacityCard: View {
                     // Nothing can be a percentage of that, so it says which
                     // field to fill in rather than drawing an empty panel.
                     Text(words.callIt("dash.capacity_no_targets"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(spacing: 9) {
@@ -54,12 +54,12 @@ struct CapacityCard: View {
                 if report.totals.untargeted > 0, !report.totals.noTargets {
                     Text(words.callIt("mac.cap_untargeted",
                                       ["h": .number(report.totals.untargeted.rounded())]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text(words.callIt("dash.capacity_no_targets"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -76,9 +76,9 @@ struct CapacityCard: View {
                     // The machine's own colour, so a row here and the same
                     // machine elsewhere are recognisably one thing.
                     Swatch(rgb: Swatch.rgb(fromHex: row.color), size: 7)
-                    Text(row.name).font(.callout).lineLimit(1)
+                    Text(row.name).font(TypeScale.body()).lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(said(words)).font(.caption).monospacedDigit()
+                    Text(said(words)).font(TypeScale.caption()).monospacedDigit()
                         .foregroundStyle(tint ?? .secondary)
                 }
                 Meter(fraction: (row.loadPct ?? 0) / 100, over: row.overbooked)

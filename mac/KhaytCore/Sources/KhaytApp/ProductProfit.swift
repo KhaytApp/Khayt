@@ -33,7 +33,7 @@ struct ProductProfitTable: View {
                         "name": .string(best.name),
                         "amount": .string(Money.text(rate, shop.currency)),
                     ]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -57,14 +57,14 @@ struct ProductProfitTable: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.name).font(.callout).lineLimit(1)
-                            Text(detail(row, words)).font(.caption)
+                            Text(row.name).font(TypeScale.body()).lineLimit(1)
+                            Text(detail(row, words)).font(TypeScale.caption())
                                 .foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 8)
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(Money.text(row.profit, shop.currency))
-                                .font(.callout.weight(.medium)).monospacedDigit()
+                                .font(TypeScale.body(weight: .medium)).monospacedDigit()
                                 // Red for a product that loses money, and
                                 // nothing for one that does not: every other
                                 // row is the ordinary case.
