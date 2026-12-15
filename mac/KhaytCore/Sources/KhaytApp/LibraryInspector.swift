@@ -158,7 +158,7 @@ struct LibraryInspector: View {
             }
             if let notes = file.testedNotes, !notes.isEmpty {
                 InspectorSection(id: "notes", title: w.callIt("mac.li_sec_notes"), symbol: "note.text") {
-                    Text(notes).font(.callout).textSelection(.enabled)
+                    Text(notes).font(TypeScale.body()).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -233,7 +233,7 @@ struct LibraryInspector: View {
     private func archiveButton(_ file: LibraryFile) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(shop.words.callIt("mac.archive_help"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button { shop.archive([file.id]) } label: {
                 Label(shop.words.callIt("mac.archive_model"), systemImage: "archivebox")
@@ -301,7 +301,7 @@ struct LibraryInspector: View {
             // What the slicer said about the OLD bytes (review M1): said so.
             if file.figuresStale {
                 Text(w.callIt("mac.figures_stale_reason"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(plates, id: \.index) { plate in
@@ -309,18 +309,18 @@ struct LibraryInspector: View {
                     HStack(spacing: 8) {
                         Text(plate.name.map { w.callIt("mac.plate_named", ["n": .number(Double(plate.index)), "name": .string($0)]) }
                              ?? w.callIt("mac.plate_n", ["n": .number(Double(plate.index))]))
-                            .font(.callout.weight(.medium)).lineLimit(1)
+                            .font(TypeScale.body(weight: .medium)).lineLimit(1)
                         Spacer(minLength: 8)
                         Text(hours(plate.minutes) + " · " + g(plate.grams))
-                            .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                            .font(TypeScale.body()).monospacedDigit().foregroundStyle(.secondary)
                     }
                     ForEach(Array(plate.filaments.enumerated()), id: \.offset) { _, f in
                         HStack(spacing: 6) {
                             Swatch(rgb: Swatch.rgb(fromHex: f.hex), size: 10)
                             Text(Self.slotLabel(f, words: w))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                             Spacer(minLength: 8)
-                            Text(g(f.grams)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text(g(f.grams)).font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                         .padding(.leading, 12)
                     }
@@ -377,11 +377,11 @@ struct LibraryInspector: View {
                 HStack(spacing: 8) {
                     Swatch(rgb: colour.rgb)
                     Text(Self.colourLabel(colour.label, index: i, words: shop.words))
-                        .font(.callout)
+                        .font(TypeScale.body())
                     Spacer(minLength: 8)
                     if let g = colour.grams {
                         Text(PrintFigures.weight(g, shop.words))
-                            .font(.callout)
+                            .font(TypeScale.body())
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
@@ -465,7 +465,7 @@ struct LibraryInspector: View {
                     DetailLine(shop.words.callIt("plib.source"), standing.source)
                 }
                 if let link = file.remixOf.flatMap(WebSave.https), let url = URL(string: link) {
-                    Link(shop.words.callIt("mac.remix_of"), destination: url).font(.callout)
+                    Link(shop.words.callIt("mac.remix_of"), destination: url).font(TypeScale.body())
                 }
                 if standing.known {
                     // ONE ROW, in the licence's own name: every language spells
@@ -483,7 +483,7 @@ struct LibraryInspector: View {
                 // says yes (`Shop.applyLicenceProof`).
                 if standing.known, standing.sellable == false, shop.canMoveJobs {
                     Button(shop.words.callIt("mac.licence_have") + "…") { proofFor = file }
-                        .buttonStyle(.link).font(.callout)
+                        .buttonStyle(.link).font(TypeScale.body())
                 }
                 if standing.licence == "commercial" {
                     if let until = file.licenceExpires, !until.isEmpty {
@@ -500,11 +500,11 @@ struct LibraryInspector: View {
                     // stranger's bundle (or typed long ago) must not open a
                     // `file:`, `smb:` or app URL through one click.
                     if let link = file.licenceUrl.flatMap(WebSave.https), let url = URL(string: link) {
-                        Link(shop.words.callIt("mac.licence_verify"), destination: url).font(.callout)
+                        Link(shop.words.callIt("mac.licence_verify"), destination: url).font(TypeScale.body())
                     }
                     if shop.canMoveJobs {
                         Button(shop.words.callIt("mac.licence_proof") + "…") { proofFor = file }
-                            .buttonStyle(.link).font(.callout)
+                            .buttonStyle(.link).font(TypeScale.body())
                     }
                 }
             }
@@ -552,18 +552,18 @@ struct LibraryInspector: View {
                 Text(shop.words.callIt("mac.est_learned",
                                        ["jobs": .number(Double(n)),
                                         "rate": .string(Money.figure(rate))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(shop.words.callIt("mac.est_default"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // The rule is explicit that a caller showing this number must check
             // `reliable` and say so.
             if e.shellUnreliable {
                 Text(shop.words.callIt("mac.est_thin_walled"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -587,7 +587,7 @@ struct LibraryInspector: View {
             } else if let report = shop.risks[file.id] {
                 if report.note.isEmpty {
                     Text(shop.words.callIt("risk.clear"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
@@ -596,7 +596,7 @@ struct LibraryInspector: View {
                         ForEach(Array(report.note.enumerated()), id: \.offset) { _, line in
                             if line.key != "risk.head" {
                                 Text(shop.words.callIt(line.key, line.vars ?? [:]))
-                                    .font(line.strong == true ? .callout.weight(.medium) : .callout)
+                                    .font(line.strong == true ? TypeScale.body(weight: .medium) : TypeScale.body())
                                     .foregroundStyle(line.strong == true ? .primary : .secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -608,7 +608,7 @@ struct LibraryInspector: View {
                 // and a button that cannot work is worse than saying so —
                 // but say WHAT is missing and what to do.
                 Text(shop.words.callIt(shop.isInCloudOnly(file) ? "mac.li_risk_online" : "mac.li_risk_no_file"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
@@ -624,7 +624,7 @@ struct LibraryInspector: View {
                 }
             }
             if let problem = shop.riskProblem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
         }
     }
@@ -657,17 +657,17 @@ struct InspectorSection<Content: View>: View {
             Button { open.toggle() } label: {
                 HStack(spacing: 8) {
                     Image(systemName: symbol)
-                        .font(.callout)
+                        .font(TypeScale.body())
                         .foregroundStyle(.secondary)
                         .frame(width: 18)
                     Text(title)
-                        .font(.headline)
+                        .font(TypeScale.title())
                         .foregroundStyle(.primary)
                     Spacer(minLength: 8)
                     // Forward when folded — mirrors itself in Arabic — and
                     // down when open, in both.
                     Image(systemName: open ? "chevron.down" : "chevron.forward")
-                        .font(.caption.weight(.semibold))
+                        .font(TypeScale.caption(weight: .semibold))
                         .foregroundStyle(Khayt.faint)
                 }
                 .padding(.vertical, 2)
@@ -741,7 +741,7 @@ struct ModelSummaryCard: View {
             .overlay(alignment: .bottom) {
                 if dropTarget {
                     Text(w.callIt("mac.li_drop_photo"))
-                        .font(.caption.weight(.medium))
+                        .font(TypeScale.caption(weight: .medium))
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(.regularMaterial, in: Capsule())
                         .padding(10)
@@ -767,7 +767,7 @@ struct ModelSummaryCard: View {
             }
         } label: {
             Image(systemName: has ? "photo.fill" : "camera")
-                .font(.callout)
+                .font(TypeScale.body())
                 .padding(6)
                 .background(.regularMaterial, in: Circle())
         }
@@ -806,7 +806,7 @@ struct ModelSummaryCard: View {
             // and its tags.
             if let meta = metaLine {
                 Text(meta)
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -814,7 +814,7 @@ struct ModelSummaryCard: View {
             if file.isArchived { archivedNote }
             if let problem = shop.writeProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(Khayt.attention)
                     .textSelection(.enabled)
             }
@@ -833,7 +833,7 @@ struct ModelSummaryCard: View {
     private var archivedNote: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(archivedSentence, systemImage: "archivebox")
-                .font(.callout)
+                .font(TypeScale.body())
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button { shop.unarchive([file.id]) } label: {
@@ -861,12 +861,12 @@ struct ModelSummaryCard: View {
                                     ["name": .string((path as NSString).lastPathComponent),
                                      "path": .string(((path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath)]),
                   systemImage: "doc.zipper")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(2)
         } else if file.isLinked, let path = file.externalPath {
             Label(shop.words.callIt("mac.linked_where",
                                     ["path": .string(((path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath)]),
                   systemImage: "link")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(2)
         }
         if let creator = file.creator {
             Button {
@@ -876,7 +876,7 @@ struct ModelSummaryCard: View {
                 Label(shop.words.callIt("mac.by_creator", ["name": .string(creator)]), systemImage: "person")
             }
             .buttonStyle(.link)
-            .font(.callout)
+            .font(TypeScale.body())
             .help(shop.words.callIt("mac.creator_show_all"))
         }
         let copies = shop.duplicates(of: file)
@@ -884,7 +884,7 @@ struct ModelSummaryCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Label(shop.words.callIt("mac.duplicate_of", ["n": .number(Double(copies.count))]),
                       systemImage: "square.on.square")
-                    .font(.callout.weight(.medium)).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body(weight: .medium)).foregroundStyle(Khayt.attention)
                 ForEach(copies) { copy in
                     Button(copy.title) { shop.select(copy, modifiers: .replace) }
                         .buttonStyle(.link).lineLimit(1)
@@ -953,20 +953,20 @@ struct ModelSummaryCard: View {
             }
             if let said = Self.bundleFiguresLine(file, words: w) {
                 Text(said)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if file.figuresStale {
                 Text(w.callIt("mac.li_figures_stale"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else if hours == nil && grams == nil {
                 Text(w.callIt("mac.li_no_figures"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if estimated {
                 Text(w.callIt("mac.li_estimated_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -977,21 +977,21 @@ struct ModelSummaryCard: View {
     private func fact(_ label: String, _ value: String, unit: String?, approximate: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 if approximate {
-                    Text(verbatim: "\u{2248}").font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: "\u{2248}").font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 Text(value)
-                    .font(.headline)
+                    .font(TypeScale.title())
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 if let unit {
-                    Text(unit).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(unit).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
@@ -1005,7 +1005,7 @@ struct ModelSummaryCard: View {
     @ViewBuilder private var catalogueLine: some View {
         if let product = summary?.product {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "tag").foregroundStyle(.secondary).font(.callout)
+                Image(systemName: "tag").foregroundStyle(.secondary).font(TypeScale.body())
                 VStack(alignment: .leading, spacing: 2) {
                     Button {
                         Task { shop.editingProduct = await shop.productForEditing(product.id) }
@@ -1014,29 +1014,29 @@ struct ModelSummaryCard: View {
                             .lineLimit(1)
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .help(w.callIt("mac.li_open_product"))
                     HStack(spacing: 6) {
                         Text(Money.text(product.price, shop.currency))
-                            .font(.callout.weight(.semibold)).monospacedDigit()
+                            .font(TypeScale.body(weight: .semibold)).monospacedDigit()
                         if let margin = product.margin {
                             Text(verbatim: "·").foregroundStyle(Khayt.faint)
                             Text(w.callIt("mac.li_margin_pct", ["pct": .string(Money.quantity(margin * 100, decimals: 0))]))
-                                .font(.callout).monospacedDigit()
+                                .font(TypeScale.body()).monospacedDigit()
                                 .foregroundStyle(product.belowFloor || margin < 0 ? AnyShapeStyle(Khayt.late)
                                                                                   : AnyShapeStyle(.secondary))
                         }
                     }
                     if product.belowFloor, let floor = Shop.plainNumber(shop.settingsDict["minMarginPct"]) {
                         Text(w.callIt("mac.li_margin_below", ["min": .string(Money.quantity(floor, decimals: 0))]))
-                            .font(.caption).foregroundStyle(Khayt.late)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.late)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         } else if summary != nil {
             Label(w.callIt("mac.li_not_in_catalogue"), systemImage: "tag")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
         }
     }
 
@@ -1048,10 +1048,10 @@ struct ModelSummaryCard: View {
         if !machines.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text(w.callIt("mac.li_where"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 if machines.allSatisfy({ $0.state == .tooBig }) {
                     Label(w.callIt("mac.li_too_big_all"), systemImage: "arrow.up.left.and.arrow.down.right")
-                        .font(.callout).foregroundStyle(Khayt.late)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.late)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     FlowLayout(spacing: 6) {
@@ -1065,9 +1065,9 @@ struct ModelSummaryCard: View {
     private func machineChip(_ m: ModelSummary.MachineFit) -> some View {
         let (word, colour, mark) = Self.chip(m.state)
         return HStack(spacing: 4) {
-            Image(systemName: mark).font(.caption2.weight(.bold)).foregroundStyle(colour)
-            Text(Figure.isolated(m.name)).font(.caption.weight(.medium))
-            Text(w.callIt(word)).font(.caption).foregroundStyle(colour == .secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(colour))
+            Image(systemName: mark).font(TypeScale.caption(weight: .bold)).foregroundStyle(colour)
+            Text(Figure.isolated(m.name)).font(TypeScale.caption(weight: .medium))
+            Text(w.callIt(word)).font(TypeScale.caption()).foregroundStyle(colour == .secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(colour))
         }
         .padding(.horizontal, 7).padding(.vertical, 4)
         .background(Khayt.recessed, in: RoundedRectangle(cornerRadius: Radius.chip))
@@ -1091,7 +1091,7 @@ struct ModelSummaryCard: View {
         if shop.isInCloudOnly(file) {
             VStack(alignment: .leading, spacing: 6) {
                 Label(w.callIt("mac.li_online_only"), systemImage: "icloud")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button { Task { await shop.bringBack(file) } } label: {
@@ -1103,20 +1103,20 @@ struct ModelSummaryCard: View {
                 }
                 .controlSize(.small)
                 if let problem = shop.cloudLibraryProblem {
-                    Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         } else if file.isWebOnly {
             // Saved from a page, not downloaded yet: nothing is lost.
             Label(w.callIt("mac.sfw_download_hint"), systemImage: "safari")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else if !shop.fileIsPresent(file) && !file.inArchive {
             // Not for a model inside a compressed file: "reconnect its drive"
             // was said to a password-locked member, whose own note is the answer.
             Label(w.callIt("mac.li_missing_file"), systemImage: "questionmark.folder")
-                .font(.caption).foregroundStyle(Khayt.attention)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -1184,7 +1184,7 @@ struct SetupsSection: View {
                     Row(setup: best, shop: shop, recommended: true)
                 } else {
                     Text(shop.words.callIt("setup.none_good"))
-                        .font(.callout).foregroundStyle(Khayt.late)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.late)
                 }
                 ForEach(setups.setups.filter { $0.id != setups.recommendedId }) {
                     Row(setup: $0, shop: shop, recommended: false)
@@ -1208,23 +1208,23 @@ struct SetupsSection: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(setup.name.isEmpty ? shop.words.callIt("mac.unnamed") : setup.name)
-                            .font(.callout)
+                            .font(TypeScale.body())
                             .foregroundStyle(setup.name.isEmpty ? AnyShapeStyle(.secondary)
                                                                 : AnyShapeStyle(.primary))
                             .lineLimit(1)
                         if recommended {
                             Image(systemName: "star.fill")
-                                .font(.caption2).foregroundStyle(Khayt.done)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.done)
                         }
                     }
-                    if let line { Text(line).font(.caption2).foregroundStyle(Khayt.faint) }
+                    if let line { Text(line).font(TypeScale.caption()).foregroundStyle(Khayt.faint) }
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(shop.words.callIt(Self.word(setup.status)))
-                        .font(.caption.weight(.semibold))
+                        .font(TypeScale.caption(weight: .semibold))
                         .foregroundStyle(Self.colour(setup.status))
-                    Text(tally).font(.caption2).foregroundStyle(Khayt.faint).monospacedDigit()
+                    Text(tally).font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                 }
             }
         }
@@ -1293,20 +1293,20 @@ struct VersionsSection: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if version.id == versions.activeId {
                             Image(systemName: "largecircle.fill.circle")
-                                .font(.caption2).foregroundStyle(Khayt.brand)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.brand)
                         } else {
                             Image(systemName: "circle")
-                                .font(.caption2).foregroundStyle(.quaternary)
+                                .font(TypeScale.caption()).foregroundStyle(.quaternary)
                         }
                         Text(version.name.isEmpty ? shop.words.callIt("mac.unnamed") : version.name)
-                            .font(.callout).lineLimit(1)
+                            .font(TypeScale.body()).lineLimit(1)
                             .foregroundStyle(version.name.isEmpty ? AnyShapeStyle(.secondary)
                                                                   : AnyShapeStyle(.primary))
                         Spacer(minLength: 6)
                         // Its own weight and time, which is the whole reason a
                         // version is modelled rather than filed as a second print.
                         if let text = size(version) {
-                            Text(text).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            Text(text).font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
                 }
@@ -1339,7 +1339,7 @@ struct PartsSection: View {
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(parts.parts) { part in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(part.filename).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Text(part.filename).font(TypeScale.body()).lineLimit(1).truncationMode(.middle)
                         // The one the card speaks for: its icon, its thumbnail,
                         // what "Open in slicer" resolves to.
                         if part.filename == parts.primary {
@@ -1354,7 +1354,7 @@ struct PartsSection: View {
                         // visible cause — which is the one thing a reader has
                         // to be able to work out from this list.
                         Text(part.size.map(Self.bytes) ?? "—")
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             .foregroundStyle(part.size == nil ? AnyShapeStyle(Khayt.faint)
                                                               : AnyShapeStyle(.secondary))
                             .monospacedDigit()
@@ -1366,10 +1366,10 @@ struct PartsSection: View {
                 if let total = parts.totalSize {
                     Divider().padding(.vertical, 1)
                     HStack {
-                        Text(shop.words.callIt("common.total")).font(.caption)
+                        Text(shop.words.callIt("common.total")).font(TypeScale.caption())
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text(Self.bytes(total)).font(.caption.weight(.semibold))
+                        Text(Self.bytes(total)).font(TypeScale.caption(weight: .semibold))
                             .monospacedDigit()
                     }
                 }
@@ -1401,7 +1401,7 @@ private struct ModelTitle: View {
             if editing {
                 TextField(shop.words.callIt("mac.rename_model"), text: $draft)
                     .textFieldStyle(.roundedBorder)
-                    .font(.title3.weight(.semibold))
+                    .font(TypeScale.title(weight: .semibold))
                     .focused($focused)
                     .onSubmit { save() }
                     .onExitCommand { shop.renamingFileId = nil }
@@ -1414,7 +1414,7 @@ private struct ModelTitle: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(file.title)
-                        .font(.title3.weight(.semibold))
+                        .font(TypeScale.title(weight: .semibold))
                         .textSelection(.enabled)
                     if shop.canWrite {
                         Button { shop.renamingFileId = file.id } label: {
@@ -1455,7 +1455,7 @@ private struct StorageSection: View {
         DetailSection(shop.words.callIt("mac.storage_section")) {
             VStack(alignment: .leading, spacing: 8) {
                 Label(shop.words.callIt(Shop.storageWordKey(state)), systemImage: Shop.storageSymbol(state))
-                    .font(.callout)
+                    .font(TypeScale.body())
                 HStack(spacing: 8) {
                     // A vault model on this Mac, with somewhere to go.
                     if !file.isLinked, state != .online, shop.libraryHasRemote {
@@ -1475,7 +1475,7 @@ private struct StorageSection: View {
                 }
                 .controlSize(.small)
                 if let note = shop.cloudLibraryNote {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1532,7 +1532,7 @@ struct PrintNextRow: View {
             .help(w.callIt("mac.print_next_help"))
             if file.isPrintNext {
                 HStack(spacing: 6) {
-                    Text(w.callIt("mac.print_next_for")).font(.caption).foregroundStyle(.secondary)
+                    Text(w.callIt("mac.print_next_for")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     TextField(w.callIt("mac.print_next_for_hint"), text: $typed)
                         .textFieldStyle(.roundedBorder)
                         .controlSize(.small)
@@ -1577,23 +1577,23 @@ struct ArchiveMemberNote: View {
         VStack(alignment: .leading, spacing: 4) {
             if file.isLocked {
                 Label(w.callIt("mac.arc_locked"), systemImage: "lock.fill")
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                 Text(w.callIt("mac.arc_locked_says"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if shop.archiveExtracting.contains(file.id) {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text(w.callIt("mac.arc_extracting")).font(.caption).foregroundStyle(.secondary)
+                    Text(w.callIt("mac.arc_extracting")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             } else if !here {
                 Text(w.callIt("mac.arc_not_here"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !file.isLocked {
                 Text(w.callIt("mac.arc_untouched"))
-                    .font(.caption).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

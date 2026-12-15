@@ -69,8 +69,8 @@ struct LibraryRangesPopover: View {
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
                     Text("")
-                    Text(shop.words.callIt("mac.ls_min")).font(.caption).foregroundStyle(.secondary)
-                    Text(shop.words.callIt("mac.ls_max")).font(.caption).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.ls_min")).font(TypeScale.caption()).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.ls_max")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 ForEach(LibraryRangeKind.allCases) { kind in
                     let (b, scale) = bound(kind)
@@ -109,7 +109,7 @@ struct LibraryRangesPopover: View {
             Divider()
             HStack {
                 Text(shop.words.callIt("mac.ls_unknown_rule"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button(shop.words.callIt("mac.ls_clear_ranges")) { shop.libraryRanges = LibraryQuery.Ranges() }
@@ -126,7 +126,7 @@ struct LibraryRangesPopover: View {
         if n > 0 {
             Label(shop.words.callIt(date ? "mac.ls_unknown_date_n" : "mac.ls_unknown_n", ["n": .string(shop.words.numeral(n))]),
                   systemImage: "questionmark.circle")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }
@@ -362,14 +362,14 @@ struct SearchNamePopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(shop.words.callIt("mac.ls_name")).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("mac.ls_name")).font(TypeScale.caption()).foregroundStyle(.secondary)
             TextField(shop.words.callIt("mac.ls_name_prompt"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit(commit)
             if clash, !cleaned.isEmpty {
                 Text(shop.words.callIt(original == nil ? "mac.ls_replaces" : "mac.ls_rename_taken"))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(original == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -580,7 +580,7 @@ struct ClassicSmartFolderRows: View {
                 Label(row.title, systemImage: row.symbol)
                     .foregroundStyle(count == 0 && row.saved == nil ? AnyShapeStyle(Khayt.faint) : AnyShapeStyle(.primary))
                 Spacer(minLength: 8)
-                Text(shop.words.numeral(count)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text(shop.words.numeral(count)).font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
             }
             .padding(.leading, 14)
             .contentShape(Rectangle())

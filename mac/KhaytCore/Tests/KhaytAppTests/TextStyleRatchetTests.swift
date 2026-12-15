@@ -86,7 +86,11 @@ struct TextStyleRatchetTests {
     static let moved = ["Dashboard.swift", "TodayCards.swift", "TodayPieces.swift", "JobPage.swift",
                         "JobActions.swift", "OrderInspector.swift", "InvoiceBlock.swift", "Sidebar.swift",
                         // Screen 2: the shop floor (Machines, Upkeep, Inventory).
-                        "ShopFloor.swift", "MachineBand.swift"]
+                        "ShopFloor.swift", "MachineBand.swift",
+                        // Screen 3: the Library (grid, list, inspector, stacks, smart folders, health).
+                        "LibraryInspector.swift", "LibraryGrid.swift", "LibraryList.swift", "LibraryFilterBar.swift",
+                        "LibraryPhoto.swift", "LibraryStackSection.swift", "LibrarySmartFolders.swift",
+                        "LibraryGroupMove.swift", "LibraryHealthView.swift"]
 
     static let allowed: [String: Int] = [
         "ActiveCountSender.swift": 2,
@@ -176,16 +180,7 @@ struct TextStyleRatchetTests {
         "KhaytApp.swift": 4,
         "Kiosk.swift": 2,
         "Kits.swift": 10,
-        "LibraryFilterBar.swift": 1,
-        "LibraryGrid.swift": 6,
-        "LibraryGroupMove.swift": 10,
-        "LibraryHealthView.swift": 20,
-        "LibraryInspector.swift": 80,
-        "LibraryList.swift": 4,
         "LibraryLocationSettings.swift": 12,
-        "LibraryPhoto.swift": 4,
-        "LibrarySmartFolders.swift": 7,
-        "LibraryStackSection.swift": 8,
         "LicenceProofSheet.swift": 5,
         "LicenceWarning.swift": 5,
         "LocationPl.swift": 3,

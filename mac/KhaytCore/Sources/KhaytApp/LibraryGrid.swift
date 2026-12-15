@@ -64,7 +64,7 @@ struct LibraryGrid: View {
             // same-shape match may be a mirrored twin (`LibraryHealthFocus.note`).
             if let note = shop.libraryHealthFocus?.note {
                 Label(shop.words.callIt(note), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -393,7 +393,7 @@ struct GroupCrumb: View {
                 shop.shelf = .library(above.last?.path)
             } label: {
                 HStack(spacing: 3) {
-                    Image(systemName: "chevron.backward").font(.caption2.weight(.semibold))
+                    Image(systemName: "chevron.backward").font(TypeScale.caption(weight: .semibold))
                     Text(above.last?.name ?? shop.words.callIt("mac.all_models"))
                 }
             }
@@ -442,7 +442,7 @@ struct GroupCrumb: View {
                 HStack(spacing: 3) {
                     Image(systemName: shop.groupKind(group).symbol)
                     Text(shop.words.callIt(shop.groupKind(group).wordKey)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    Image(systemName: "chevron.down").font(TypeScale.caption(weight: .semibold))
                 }
                 .foregroundStyle(shop.canWrite ? AnyShapeStyle(Khayt.brand) : AnyShapeStyle(.secondary))
                 .contentShape(Rectangle())
@@ -460,7 +460,7 @@ struct GroupCrumb: View {
                 .foregroundStyle(Khayt.faint)
             Spacer(minLength: 0)
         }
-        .font(.callout)
+        .font(TypeScale.body())
         .padding(.horizontal, Metric.screen)
         .padding(.vertical, 7)
     }
@@ -531,7 +531,7 @@ struct FolderCell: View {
                 Text(archive != nil
                      ? words.callIt("mac.arc_tile") + " \u{00B7} " + words.counting(count, "mac.n_models")
                      : Self.caption(kind: kind, count: count, words: words))
-                    .font(.caption2)
+                    .font(TypeScale.caption())
                     .monospacedDigit()
                     .foregroundStyle(Cell.secondaryInk(selected: selected))
                     .lineLimit(1)
@@ -912,7 +912,7 @@ struct Cell: View {
                             .help(facts.isEmpty ? line : facts)
                     }
                 }
-                .font(.caption2)
+                .font(TypeScale.caption())
                 .monospacedDigit()
                 .lineLimit(1)
                 // WHERE IT PRINTS, per printer — Medium and Large only.

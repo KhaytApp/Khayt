@@ -95,6 +95,30 @@ extension Snapshot {
         }
         shop.printers.clearReadingsForTesting()
 
+        // C2b, screen 3: the Library — its grid, and the inspector on one
+        // model (the sample's falcon), as the help pass selects it.
+        shop.clearLibraryFilter()
+        shop.libraryFlat = true
+        shop.shelf = .library(nil)
+        shop.fileSelection = ["PF-sample-falcon"]
+        await shop.settleLibraryFacets()
+        await settle(); await settle()
+        let library: [(name: String, view: AnyView, size: CGSize)] = [
+            ("c2b-library-grid", AnyView(LibraryGrid(shop: shop)), CGSize(width: 1000, height: 700)),
+            ("c2b-library-inspector", AnyView(LibraryInspector(shop: shop).background(Khayt.surface)),
+             CGSize(width: 340, height: 1000)),
+        ]
+        for (name, view, size) in library {
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let ok = await helpHosted(view, shop: shop, rtl: rtl, size: size, to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): \(shop.selectedFile?.id ?? "no model selected")")
+        }
+        shop.fileSelection = []
+
         // C4 (Figma 410:327): the job page's bar, and its three menus drawn
         // open from the same items (a real menu cannot be photographed
         // offscreen). A job being worked on with an invoice, then one whose

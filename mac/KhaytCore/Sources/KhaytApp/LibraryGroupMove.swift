@@ -409,7 +409,7 @@ struct GroupMoveSheet: View {
                  ? shop.words.callIt("mac.rename_group_title")
                  : shop.words.callIt("mac.move_groups_title",
                                      ["groups": .string(shop.words.counting(request.paths.count, "mac.n_groups_of"))]))
-                .font(.headline)
+                .font(TypeScale.title())
             if request.renaming { renameField } else { destinationChoice }
             if makesNewParent { GroupKindChoice(words: shop.words, kind: $kind) }
             planList(plan)
@@ -417,7 +417,7 @@ struct GroupMoveSheet: View {
             HStack {
                 if let problem = shop.writeProblem, plan.refusal == nil {
                     Label(problem, systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.movingGroups = nil }
@@ -442,7 +442,7 @@ struct GroupMoveSheet: View {
                 .focused($focused)
                 .onSubmit { commit() }
             Text(shop.words.callIt("mac.rename_group_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -472,7 +472,7 @@ struct GroupMoveSheet: View {
                     Text(shop.folderPaths.contains(d)
                          ? shop.words.callIt("mac.move_groups_is_existing", ["name": .string(d)])
                          : shop.words.callIt("mac.group_slash_flattened", ["name": .string(d)]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -482,7 +482,7 @@ struct GroupMoveSheet: View {
     @ViewBuilder private func planList(_ plan: GroupMovePlan) -> some View {
         if let refusal = plan.refusal {
             Label(shop.say(refusal), systemImage: "exclamationmark.octagon")
-                .font(.callout)
+                .font(TypeScale.body())
                 .foregroundStyle(Khayt.late)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -500,11 +500,11 @@ struct GroupMoveSheet: View {
                             // `arrow.forward` turns round in a right-to-left
                             // window, so the arrow always points at the new
                             // path.
-                            Image(systemName: "arrow.forward").font(.caption).foregroundStyle(.secondary)
+                            Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(.secondary)
                             Text(move.to)
                             Spacer(minLength: 0)
                             Text(shop.words.counting(move.ids.count, "mac.n_models"))
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                         if move.joins {
                             // The words in the text colour, the mark in
@@ -515,7 +515,7 @@ struct GroupMoveSheet: View {
                             } icon: {
                                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Khayt.attention)
                             }
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -530,7 +530,7 @@ struct GroupMoveSheet: View {
                 }
                 if plan.canMove {
                     Text(shop.words.callIt("mac.move_groups_undo_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -541,7 +541,7 @@ struct GroupMoveSheet: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(.secondary)
+        Text(text).font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
