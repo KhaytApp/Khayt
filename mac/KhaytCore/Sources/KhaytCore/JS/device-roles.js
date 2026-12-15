@@ -205,6 +205,10 @@ const ROUTES = Object.freeze([
   { path: ['orders', 'id', 'timelapse', 'keep'], write: 'orders:write' },
   // Keep a print from the printer's history with the job: the job's printer and time-lapse.
   { path: ['orders', 'id', 'printed-outside'], write: 'orders:write' },
+  // Another of a job, built by the computer from the job itself: priced by
+  // the shop's rules, never typed, so a job's copy is whoever may make jobs.
+  // A quote's copy is a new quote: pricing (requiredScopeFor).
+  { path: ['orders', 'id', 'duplicate'], write: 'orders:write' },
   { path: ['orders', 'id', 'quote-url'], read: 'quote:write' },
   { path: ['orders', 'id', 'approve'], write: 'quote:write' },
   // The manager phone's routes (Dec 3, manager-routes-contract.md): edits a
@@ -304,6 +308,12 @@ function requiredScopeFor(path, method, body, job) {
   const base = requiredScope(path, method);
   if (base !== 'orders:write') return base;
   const segs = segmentsOf(path);
+  // A copy of a quote still waiting is a new quote, and with no job to judge
+  // it is taken as one (duplicate-job-lan.md §4).
+  if (segs && segs.length === 3 && segs[0] === 'orders' && segs[2] === 'duplicate') {
+    const j = job && typeof job === 'object' ? job : null;
+    return !j || awaitingQuote(j) ? 'quote:write' : base;
+  }
   if (!segs || segs[0] !== 'orders' || segs.length > 2) return base;   // photos: orders:write as routed
   const b = bodyOf(body);
   if (!b) return 'quote:write';                                       // unreadable: pricing
