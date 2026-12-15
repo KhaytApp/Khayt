@@ -49,7 +49,7 @@ if (typeof fetch === 'function' && typeof document !== 'undefined') {
     console.warn('filament catalogue not loaded:', e);
     filamentsDB = null;
     const catalogEl = document.getElementById('filamentCatalog') || document.getElementById('filamentDbSection');
-    if (catalogEl) catalogEl.innerHTML = html`<p style="color:var(--text-muted);padding:12px;font-size:13px;">${_iIcoL('alert', '⚠', 12)}${t('inv.catalog_unavailable') || 'Filament catalog unavailable'}</p>`;
+    if (catalogEl) catalogEl.innerHTML = html`<p style="color:var(--text-muted);padding:12px;font-size:var(--fs-body, 13px);">${_iIcoL('alert', '⚠', 12)}${t('inv.catalog_unavailable') || 'Filament catalog unavailable'}</p>`;
   });
 }
 
@@ -206,10 +206,10 @@ function openSpoolmanImport() {
     saveLabel: t('inv.spoolman_go'),
     sizeLg: false,
     bodyHtml: html`
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;text-align:start;">${t('inv.spoolman_hint')}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;text-align:start;">${t('inv.spoolman_hint')}</p>
       <label for="smAddress">${t('inv.spoolman_address')}</label>
       <input id="smAddress" type="text" spellcheck="false" placeholder="192.168.1.20:7912" value="${saved}" dir="ltr">
-      <p id="smStatus" aria-live="polite" style="font-size:13px;margin-top:10px;min-height:16px;text-align:start;"></p>`,
+      <p id="smStatus" aria-live="polite" style="font-size:var(--fs-body, 13px);margin-top:10px;min-height:16px;text-align:start;"></p>`,
     onMount(modal) {
       // A changed address is a new question: back to "Import".
       modal.querySelector('#smAddress')?.addEventListener('input', () => {
@@ -284,17 +284,17 @@ function openFilamentCatalog() {
   const bodyHtml = html`
     <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">
       <input type="search" id="catSearch" placeholder="${t('inv.catalog_search_ph') || 'Search brand, color, type…'}"
-        style="flex:1; min-width:160px; padding:7px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:13px;">
-      <select id="catBrand" style="padding:7px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:13px;">
+        style="flex:1; min-width:160px; padding:7px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:var(--fs-body, 13px);">
+      <select id="catBrand" style="padding:7px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:var(--fs-body, 13px);">
         <option value="">${t('inv.catalog_all_brands') || 'All brands'}</option>
         ${brands.map(b => html`<option value="${b}">${b}</option>`)}
       </select>
-      <select id="catType" style="padding:7px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:13px;">
+      <select id="catType" style="padding:7px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:var(--fs-body, 13px);">
         <option value="">${t('inv.catalog_all_types') || 'All types'}</option>
         ${types.map(tp => html`<option value="${tp}">${tp}</option>`)}
       </select>
     </div>
-    <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">${t('inv.catalog_hint') || 'Click a filament to fill the add form.'}</p>
+    <p style="font-size:var(--fs-meta, 12px); color:var(--text-muted); margin-bottom:10px;">${t('inv.catalog_hint') || 'Click a filament to fill the add form.'}</p>
     <div id="catGrid" class="filament-cat-grid"></div>
   `;
 
@@ -332,7 +332,7 @@ function openFilamentCatalog() {
         }
 
         const more = all.length > CAP
-          ? html`<div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--text-muted); font-size:12px;">${t('inv.catalog_more', { n: String(all.length - CAP) }) || `${all.length - CAP} more — type a brand or colour to narrow`}</div>`
+          ? html`<div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--text-muted); font-size:var(--fs-meta, 12px);">${t('inv.catalog_more', { n: String(all.length - CAP) }) || `${all.length - CAP} more — type a brand or colour to narrow`}</div>`
           : '';
         grid.innerHTML = html`${filtered.map((f, i) => html`
           <button type="button" class="fil-card" data-idx="${i}" aria-label="${`${f.brand} ${f.line} ${f.color} ${f.type}`}">
@@ -725,36 +725,36 @@ async function openFilamentScanner() {
           <div style="position:absolute;bottom:0;right:0;width:20px;height:20px;border-bottom:3px solid var(--primary);border-inline-end:3px solid var(--primary);border-radius:0 0 2px 0;"></div>
         </div>
       </div>
-      <p id="scanStatus" style="margin:8px 0 4px; font-size:12.5px; color:var(--text-muted); text-align:center;">
+      <p id="scanStatus" style="margin:8px 0 4px; font-size:var(--fs-meta, 12.5px); color:var(--text-muted); text-align:center;">
         ${t('scan.aim') || 'Point camera at the QR code or barcode on the spool…'}
       </p>
       <div id="scanResultCamera" style="display:none; margin-top:10px; padding:14px; background:var(--surface-2); border:1px solid var(--primary); border-radius:var(--radius); text-align:start;"></div>
       <div style="display:flex; gap:6px; margin-top:12px;">
         <input id="scanManual" type="text" autocomplete="off" placeholder="${t('scan.manual_ph') || 'or scan / type a code (spool · order)'}"
-          style="flex:1; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:13px;">
+          style="flex:1; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:var(--fs-body, 13px);">
         <button class="btn small primary" id="scanManualGo">${t('scan.go') || 'Go'}</button>
       </div>
-      <p style="font-size:11px; color:var(--text-muted); margin-top:5px;">${t('scan.manual_hint') || 'Works with a USB/Bluetooth barcode scanner, or scan a Khayt label QR with the camera.'}</p>
+      <p style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-top:5px;">${t('scan.manual_hint') || 'Works with a USB/Bluetooth barcode scanner, or scan a Khayt label QR with the camera.'}</p>
     </div>
 
     <!-- ── NFC paste panel ── -->
     <div id="scanPanelNFC" style="display:none;">
-      <p style="font-size:12.5px; color:var(--text-dim); margin-bottom:10px;">
+      <p style="font-size:var(--fs-meta, 12.5px); color:var(--text-dim); margin-bottom:10px;">
         ${t('scan.nfc_paste_hint') || 'Use an NFC reader app on your phone (e.g. NFC Tools) to read the spool tag, then copy the raw hex dump and paste it here.'}
       </p>
-      <textarea id="scanHexInput" rows="6" style="width:100%; font-family:monospace; font-size:11px; padding:8px;
+      <textarea id="scanHexInput" rows="6" style="width:100%; font-family:monospace; font-size:var(--fs-eyebrow, 11px); padding:8px;
         border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text);
         resize:vertical;" placeholder="04 A1 B2 C3 D4 E5 F6 07 …&#10;(raw hex dump from NFC Tools or similar)"></textarea>
       <div style="display:flex; gap:8px; margin-top:8px; align-items:center;">
         <button class="btn small primary" id="btnParseHex">${t('scan.parse_hex') || 'Parse NFC Data'}</button>
-        <span style="font-size:11px; color:var(--text-muted);">
+        <span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">
           ${t('scan.nfc_standards') || 'Supports: OpenTag3D · OpenPrintTag (Prusa)'}
         </span>
       </div>
       <div id="scanResultNFC" style="display:none; margin-top:12px; padding:14px; background:var(--surface-2); border:1px solid var(--primary); border-radius:var(--radius);"></div>
 
       <div style="margin-top:14px; padding:10px 12px; background:rgba(91,156,240,0.06);
-        border:1px solid rgba(91,156,240,0.2); border-radius:var(--radius-sm); font-size:11.5px; color:var(--text-muted);">
+        border:1px solid rgba(91,156,240,0.2); border-radius:var(--radius-sm); font-size:var(--fs-meta, 11.5px); color:var(--text-muted);">
         <strong style="color:var(--primary);">iOS (coming soon):</strong>
         ${t('scan.nfc_ios_note') || 'The iOS version will read NFC tags automatically — just tap the spool. Both OpenTag3D and OpenPrintTag (Prusa) are fully supported.'}
       </div>
@@ -787,14 +787,14 @@ async function openFilamentScanner() {
       function applyNFCResult(nfcData, resultEl) {
         if (nfcData.error) {
           resultEl.style.display = 'block';
-          resultEl.innerHTML = html`<div style="color:var(--danger); font-size:12.5px;">${_iIcoL('alert', '⚠', 12)}${nfcData.error}</div>`;
+          resultEl.innerHTML = html`<div style="color:var(--danger); font-size:var(--fs-meta, 12.5px);">${_iIcoL('alert', '⚠', 12)}${nfcData.error}</div>`;
           return;
         }
 
         const colorDot = nfcData.hex ? /* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(nfcData.hex, 22)) : '';
         // The tag's own colour name, else the nearest everyday one; never the code.
         const tagColour = spoolColourWord({ hex: nfcData.hex, known: nfcData.colorName || '' });
-        const stdBadge = html`<span style="font-size:10px;padding:2px 7px;border-radius:20px;background:rgba(91,156,240,0.18);color:var(--primary);font-weight:600;">${nfcData.standard}</span>`;
+        const stdBadge = html`<span style="font-size:var(--fs-eyebrow, 10px);padding:2px 7px;border-radius:var(--r-lg, 20px);background:rgba(91,156,240,0.18);color:var(--primary);font-weight:600;">${nfcData.standard}</span>`;
 
         // The parsers coerce these to numbers, and this escapes them anyway: the
         // panel is built from a stranger's tag, and one parser forgetting a
@@ -814,12 +814,12 @@ async function openFilamentScanner() {
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
             ${colorDot}
             <div style="flex:1;">
-              <div style="font-weight:600;font-size:13px;">${tagColour || nfcData.material || '—'}</div>
-              <div style="font-size:11px;color:var(--text-muted);">${nfcData.manufacturer||''} · ${nfcData.material||''} ${stdBadge}</div>
+              <div style="font-weight:600;font-size:var(--fs-body, 13px);">${tagColour || nfcData.material || '—'}</div>
+              <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${nfcData.manufacturer||''} · ${nfcData.material||''} ${stdBadge}</div>
             </div>
             <button class="btn small primary" id="btnUseNFC">${t('scan.use')||'Use this'}</button>
           </div>
-          ${metaRows.length ? html`<div style="font-size:11px;color:var(--text-dim);display:flex;flex-wrap:wrap;gap:8px 16px;">${metaRows.map(r=>html`<span>${r}</span>`)}</div>` : ''}`;
+          ${metaRows.length ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-dim);display:flex;flex-wrap:wrap;gap:8px 16px;">${metaRows.map(r=>html`<span>${r}</span>`)}</div>` : ''}`;
 
         document.getElementById('btnUseNFC').addEventListener('click', () => {
           const parts = [nfcData.manufacturer, nfcData.material, nfcData.colorName].filter(Boolean);
@@ -884,17 +884,17 @@ async function openFilamentScanner() {
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
               <span style="width:26px;height:26px;border-radius:50%;background:${safeCssColor(top.hex)};border:2px solid rgba(255,255,255,0.2);flex-shrink:0;"></span>
               <div style="flex:1;">
-                <div style="font-weight:600;font-size:13px;">${top.color}</div>
-                <div style="font-size:11px;color:var(--text-muted);">${top.brand} · ${top.line} · ${top.type}</div>
+                <div style="font-weight:600;font-size:var(--fs-body, 13px);">${top.color}</div>
+                <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${top.brand} · ${top.line} · ${top.type}</div>
               </div>
               <button class="btn small primary" id="btnUseScan">${t('scan.use')||'Use this'}</button>
             </div>
-            ${matches.length > 1 ? html`<div style="font-size:11px;color:var(--text-muted);margin-bottom:5px;">${t('scan.other_matches')||'Other matches:'}</div>
+            ${matches.length > 1 ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:5px;">${t('scan.other_matches')||'Other matches:'}</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;">${matches.slice(1,6).map((m,i)=>html`
-              <button class="btn ghost small scan-alt" data-idx="${i+1}" style="display:flex;align-items:center;gap:5px;font-size:11px;">
+              <button class="btn ghost small scan-alt" data-idx="${i+1}" style="display:flex;align-items:center;gap:5px;font-size:var(--fs-eyebrow, 11px);">
                 <span style="width:10px;height:10px;border-radius:50%;background:${safeCssColor(m.hex)};flex-shrink:0;"></span>
                 ${m.color} (${m.type})</button>`)}</div>` : ''}
-            <div style="margin-top:8px;font-size:10.5px;color:var(--text-muted);">
+            <div style="margin-top:8px;font-size:var(--fs-eyebrow, 10.5px);color:var(--text-muted);">
               ${t('scan.raw')||'Scanned:'} <code>${rawText.slice(0,80)}</code></div>`;
 
           document.getElementById('btnUseScan').addEventListener('click', () => {
@@ -915,8 +915,8 @@ async function openFilamentScanner() {
         } else {
           resultC.style.display = 'block';
           resultC.innerHTML = html`
-            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">${t('scan.no_match')||'Not found in catalog:'}</div>
-            <code style="font-size:11px;word-break:break-all;">${rawText.slice(0,200)}</code>
+            <div style="font-size:var(--fs-meta, 12px);color:var(--text-dim);margin-bottom:8px;">${t('scan.no_match')||'Not found in catalog:'}</div>
+            <code style="font-size:var(--fs-eyebrow, 11px);word-break:break-all;">${rawText.slice(0,200)}</code>
             <div style="display:flex;gap:8px;margin-top:10px;">
               <button class="btn small primary" id="btnScanManual">${t('scan.fill_manual')||'Fill from text'}</button>
               <button class="btn ghost small"   id="btnScanRetry">${t('scan.retry')||'Scan again'}</button>
@@ -1070,7 +1070,7 @@ function openInventoryEditor(id) {
         <div style="display:flex; gap:6px; align-items:center;">
           <input type="color" id="ieColorInput" value="${item.color || '#888888'}" style="width:46px; height:38px; padding:3px 4px; border-radius:var(--radius-sm); border:1px solid var(--border); cursor:pointer; background:var(--bg-elev); flex-shrink:0;"
             oninput="var h=document.getElementById('ieColorHex'); if(h) h.value=this.value.toUpperCase();">
-          <input type="text" id="ieColorHex" value="${(item.color || '#888888').toUpperCase()}" spellcheck="false" maxlength="7" aria-label="Hex" style="flex:1; min-width:0; font-family:ui-monospace,Menlo,monospace; text-transform:uppercase; height:38px; padding:0 8px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:13px;"
+          <input type="text" id="ieColorHex" value="${(item.color || '#888888').toUpperCase()}" spellcheck="false" maxlength="7" aria-label="Hex" style="flex:1; min-width:0; font-family:ui-monospace,Menlo,monospace; text-transform:uppercase; height:38px; padding:0 8px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:var(--fs-body, 13px);"
             oninput="var v=this.value.trim(); if(/^#?[0-9a-fA-F]{6}$/.test(v)){ if(v[0]!=='#') v='#'+v; document.getElementById('ieColorInput').value=v; }">
         </div>
       </div>
@@ -1086,7 +1086,7 @@ function openInventoryEditor(id) {
          it. lib/spool-edit.js already accepts it; blank leaves it as stored. -->
     <label style="margin-top:14px;" for="ieSpoolWeightInput">${t(item.materialType === 'resin' ? 'inv.spool_size_ml' : 'inv.spool_size')}</label>
     <input type="number" id="ieSpoolWeightInput" value="${+item.spoolWeight > 0 ? Math.round(item.spoolWeight) : ''}" placeholder="1000" min="1" step="1">
-    <p class="hint" style="margin:4px 0 0;font-size:11px;color:var(--text-muted);">${t('inv.spool_size_hint')}</p>
+    <p class="hint" style="margin:4px 0 0;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('inv.spool_size_hint')}</p>
     <div class="inline-pair" style="margin-top:14px;">
       <div>
         <label style="margin-top:0;">${t('inv.purchased_on')}</label>
@@ -1121,18 +1121,18 @@ function openInventoryEditor(id) {
       </div>
     </div>
     <div style="margin-top:14px; padding:10px 12px; background:rgba(255,255,255,0.04); border-radius:var(--radius-sm); border:1px solid var(--border-soft);">
-      <label style="margin-top:0; font-size:12px; font-weight:600;">${_iIcoL('thermo', '🌡')}${t('inv.print_settings')}</label>
+      <label style="margin-top:0; font-size:var(--fs-meta, 12px); font-weight:600;">${_iIcoL('thermo', '🌡')}${t('inv.print_settings')}</label>
       <div class="inline-pair" style="margin-top:8px;">
         <div>
-          <label style="margin-top:0; font-size:11.5px;">${t('inv.print_temp')}</label>
+          <label style="margin-top:0; font-size:var(--fs-meta, 11.5px);">${t('inv.print_temp')}</label>
           <input type="number" id="iePrintTemp" value="${item.printTemp || ''}" min="0" step="1" placeholder="e.g. 215">
         </div>
         <div>
-          <label style="margin-top:0; font-size:11.5px;">${t('inv.bed_temp')}</label>
+          <label style="margin-top:0; font-size:var(--fs-meta, 11.5px);">${t('inv.bed_temp')}</label>
           <input type="number" id="ieBedTemp" value="${item.bedTemp || ''}" min="0" step="1" placeholder="e.g. 60">
         </div>
         <div>
-          <label style="margin-top:0; font-size:11.5px;">${t('inv.max_speed')}</label>
+          <label style="margin-top:0; font-size:var(--fs-meta, 11.5px);">${t('inv.max_speed')}</label>
           <input type="number" id="ieMaxSpeed" value="${item.maxSpeed || ''}" min="0" step="1" placeholder="e.g. 200">
         </div>
       </div>
@@ -1196,14 +1196,14 @@ function openPriceHistory(itemId) {
       changePct = html`<span style="color:${color}; font-weight:600;">${arrow} ${Math.abs(+diff)}%</span>`;
     }
     return html`<tr>
-      <td style="font-size:12px; color:var(--text-muted);">${h.date || ''}</td>
+      <td style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${h.date || ''}</td>
       <td style="font-weight:600;">${fmtPrice(h.cost)}</td>
       <td>${changePct}</td>
     </tr>`;
   });
   // Add current cost as the most recent entry
   const currentRow = html`<tr style="background:rgba(91,156,240,0.08);">
-    <td style="font-size:12px; color:var(--primary); font-weight:600;">${t('inv.current_stock')}</td>
+    <td style="font-size:var(--fs-meta, 12px); color:var(--primary); font-weight:600;">${t('inv.current_stock')}</td>
     <td style="font-weight:700; color:var(--primary);">${fmtPrice(item.cost)}</td>
     <td></td>
   </tr>`;
@@ -1387,8 +1387,8 @@ function openReorderSuggestions() {
     noSave: true,
     bodyHtml: (sug.length || csug.length) ? html`
       ${sug.length ? html`
-      <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('reorder.hint2') || 'Based on the last 30 days of usage and grams already committed to open orders. “Days left” projects available stock at that rate.'}</p>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 10px;">${t('reorder.hint2') || 'Based on the last 30 days of usage and grams already committed to open orders. “Days left” projects available stock at that rate.'}</p>
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-body, 13px);">
         <thead><tr style="text-align:start;color:var(--text-muted);border-bottom:1px solid var(--border,#eee);">
           <th style="padding:6px 8px;text-align:start;">${t('reorder.material') || 'Material'}</th>
           <th style="padding:6px 8px;text-align:end;">${t('reorder.in_stock') || 'In stock'}</th>
@@ -1400,8 +1400,8 @@ function openReorderSuggestions() {
         <tbody>${rows}</tbody>
       </table>` : ''}
       ${csug.length ? html`
-      <h4 style="margin:16px 0 6px;font-size:13px;">${t('reorder.consumables') || 'Consumables'}</h4>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <h4 style="margin:16px 0 6px;font-size:var(--fs-body, 13px);">${t('reorder.consumables') || 'Consumables'}</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-body, 13px);">
         <thead><tr style="text-align:start;color:var(--text-muted);border-bottom:1px solid var(--border,#eee);">
           <th style="padding:6px 8px;text-align:start;">${t('cons.name') || 'Item'}</th>
           <th style="padding:6px 8px;text-align:end;">${t('reorder.in_stock') || 'In stock'}</th>
@@ -1533,7 +1533,7 @@ function renderMaterialCostCard() {
   // Spools with a price but no full weight cannot be priced per kilo; say what
   // to fill in rather than leaving them silently out.
   const unpriced = inventory.filter((sp) => sp && +sp.cost > 0 && M.rateOf(sp) == null).length;
-  const hint = unpriced ? html`<p style="font-size:12px;color:var(--text-muted);margin:8px 0 0;">${t('mcost.needs_full')}</p>` : '';
+  const hint = unpriced ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:8px 0 0;">${t('mcost.needs_full')}</p>` : '';
   if (!rows.length && !unpriced) { el.innerHTML = ''; return; }
   const tot = report.totals || {};
   const lead = tot.steepest && tot.steepest.changePct != null
@@ -1542,15 +1542,15 @@ function renderMaterialCostCard() {
   const line = (r) => {
     const count = r.spoolCount < 2 ? t('mcost.one_buy') : t(r.spoolCount === 1 ? 'mcost.spools_one' : 'mcost.spools', { n: r.spoolCount });
     const pct = r.changePct != null && Math.abs(r.changePct) >= 1
-      ? html`<span style="font-size:12px;${r.changePct > 0 ? 'color:var(--danger,#c23b42);' : 'color:var(--text-muted);'}">${r.changePct > 0 ? '▲' : '▼'} <bdi>${Math.abs(Math.round(r.changePct))}%</bdi></span>` : '';
+      ? html`<span style="font-size:var(--fs-meta, 12px);${r.changePct > 0 ? 'color:var(--danger,#c23b42);' : 'color:var(--text-muted);'}">${r.changePct > 0 ? '▲' : '▼'} <bdi>${Math.abs(Math.round(r.changePct))}%</bdi></span>` : '';
     return html`<div style="display:flex;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--border-soft);">
       <span style="flex:1;min-width:0;"><strong>${r.material}</strong>
-        <span style="font-size:12px;color:var(--text-muted);"> · ${t('mcost.per', { unit: r.rate })} · ${count}</span></span>
+        <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);"> · ${t('mcost.per', { unit: r.rate })} · ${count}</span></span>
       ${pct}<bdi style="font-variant-numeric:tabular-nums;">${fmtPrice(r.perUnit)}</bdi></div>`;
   };
   el.innerHTML = html`<div class="card" style="padding:12px 14px;margin-top:14px;">
     <h3 class="card-head sec-title" style="margin:0;"><span class="swatch"></span>${t('mcost.title')}</h3>
-    <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${t('mcost.sub')}</p>
+    <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:4px 0 0;">${t('mcost.sub')}</p>
     ${lead}${rows.map(line)}${hint}</div>`;
 }
 
@@ -1602,13 +1602,13 @@ function renderPipelineDemand() {
     const color = deficit >= 0 ? 'var(--success)' : 'var(--danger)';
     const icon  = deficit >= 0 ? _iIco('check', '✅') : _iIco('alert', '⚠');
     return html`<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);">
-      <span style="font-size:13px;color:${color};">${icon}</span>
+      <span style="font-size:var(--fs-body, 13px);color:${color};">${icon}</span>
       <div style="flex:1;min-width:0;">
-        <span style="font-size:12.5px;font-weight:500;">${key}</span>
+        <span style="font-size:var(--fs-meta, 12.5px);font-weight:500;">${key}</span>
       </div>
-      <div style="font-size:12px;text-align:end;white-space:nowrap;">
+      <div style="font-size:var(--fs-meta, 12px);text-align:end;white-space:nowrap;">
         <span style="color:var(--text);">${d.grams.toFixed(0)}g ${t('inv.needed') || 'needed'}</span>
-        <span style="color:${color};margin-inline-start:8px;font-size:11px;">${deficit >= 0 ? `${totalStock.toFixed(0)}g ${t('inv.in_stock') || 'in stock'}` : `${Math.abs(deficit).toFixed(0)}g ${t('inv.short') || 'short'}`}</span>
+        <span style="color:${color};margin-inline-start:8px;font-size:var(--fs-eyebrow, 11px);">${deficit >= 0 ? `${totalStock.toFixed(0)}g ${t('inv.in_stock') || 'in stock'}` : `${Math.abs(deficit).toFixed(0)}g ${t('inv.short') || 'short'}`}</span>
       </div>
     </div>`;
   });
@@ -1643,15 +1643,15 @@ function renderReorderAlerts() {
   const itemRows = lowItems.map(item => {
     const daysLeft = estimateDaysRemaining(item);
     const daysHtml = daysLeft !== null
-      ? html`<span style="font-size:11px;color:${daysLeft <= 3 ? 'var(--danger)' : 'var(--warning)'};margin-inline-start:6px;" title="${t('inv.usage_prediction') || 'Usage prediction'}">${_iIcoL('clock', '⏱', 12)}${t('inv.est_days_remaining') || 'Est.'} ${daysLeft}d</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:${daysLeft <= 3 ? 'var(--danger)' : 'var(--warning)'};margin-inline-start:6px;" title="${t('inv.usage_prediction') || 'Usage prediction'}">${_iIcoL('clock', '⏱', 12)}${t('inv.est_days_remaining') || 'Est.'} ${daysLeft}d</span>`
       : '';
     const threshold = item.reorderPoint ?? settings.lowStockThreshold ?? 200;
     return html`<div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:rgba(245,166,35,0.08);border-radius:var(--radius-sm);margin-bottom:4px;flex-wrap:wrap;">
       ${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(item.color, 10))}
-      <span style="flex:1;font-size:12.5px;font-weight:600;">${item.material}${spoolColourWord(item) ? ` — ${spoolColourWord(item)}` : ''}</span>
-      <span style="font-size:11.5px;color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g / ${Math.round(threshold)}g</span>
+      <span style="flex:1;font-size:var(--fs-meta, 12.5px);font-weight:600;">${item.material}${spoolColourWord(item) ? ` — ${spoolColourWord(item)}` : ''}</span>
+      <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g / ${Math.round(threshold)}g</span>
       ${daysHtml}
-      <button class="btn small primary" data-act="reorder-alert-item" data-simple-pro="inventory" data-id="${item.id}" style="font-size:11px;padding:2px 8px;">${t('inv.draft_po') || 'Draft PO'}</button>
+      <button class="btn small primary" data-act="reorder-alert-item" data-simple-pro="inventory" data-id="${item.id}" style="font-size:var(--fs-eyebrow, 11px);padding:2px 8px;">${t('inv.draft_po') || 'Draft PO'}</button>
     </div>`;
   });
 
@@ -1660,9 +1660,9 @@ function renderReorderAlerts() {
     <div style="border:1px solid rgba(245,166,35,0.4);border-radius:var(--radius);background:rgba(245,166,35,0.06);margin-bottom:14px;overflow:hidden;">
       <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;background:rgba(245,166,35,0.1);" id="reorderAlertToggle"
         role="button" tabindex="0" aria-expanded="${collapsed ? 'false' : 'true'}" aria-label="${t('inv.low_stock_alerts') || 'Low stock alerts'}">
-        <span style="font-size:16px;color:var(--warning);">${_iIco('alert', '⚠', 17)}</span>
-        <span style="font-weight:700;color:var(--low-stock);flex:1;">${t('inv.low_stock_alert') || 'Low Stock Alert'} <span style="background:var(--low-stock);color:#000;font-size:11px;padding:1px 6px;border-radius:10px;margin-inline-start:4px;">${lowItems.length}</span></span>
-        <span style="font-size:12px;color:var(--text-muted);">${collapsed ? '▶' : '▼'}</span>
+        <span style="font-size:var(--fs-head, 16px);color:var(--warning);">${_iIco('alert', '⚠', 17)}</span>
+        <span style="font-weight:700;color:var(--low-stock);flex:1;">${t('inv.low_stock_alert') || 'Low Stock Alert'} <span style="background:var(--low-stock);color:#000;font-size:var(--fs-eyebrow, 11px);padding:1px 6px;border-radius:var(--r-md, 10px);margin-inline-start:4px;">${lowItems.length}</span></span>
+        <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${collapsed ? '▶' : '▼'}</span>
       </div>
       ${collapsed ? '' : html`<div style="padding:10px 14px;">${itemRows}</div>`}
     </div>`;
@@ -1693,7 +1693,7 @@ function renderInventoryLocationScopeBanner(activeLoc, shownCount, totalCount) {
   const hidden = Math.max(0, (totalCount || 0) - (shownCount || 0));
   host.style.display = 'flex';
   host.innerHTML = html`
-    <span style="font-size:12px;color:var(--text-muted);">
+    <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">
       ${t('inv.scoped_to') || t('loc.filtering') || 'Showing stock at'}
       <strong style="color:var(--text);">${loc.name}</strong>
       ${hidden > 0 ? html`<span style="margin-inline-start:6px;color:var(--text-dim);">(${hidden} ${t('inv.scoped_hidden') || 'hidden at other sites'})</span>` : ''}
@@ -1778,9 +1778,9 @@ function renderInventory() {
       if (refDate) {
         const ageMonths = Math.floor((todayMs - new Date(refDate + 'T00:00:00').getTime()) / (30.44 * 86400000));
         if (ageMonths >= 12) {
-          ageBadge = html` <span style="font-size:10px; color:var(--danger); font-weight:600;" title="${t('inv.spool_old_tip')}">${_iIcoL('alert', '⚠', 12)}${ageMonths}mo</span>`;
+          ageBadge = html` <span style="font-size:var(--fs-eyebrow, 10px); color:var(--danger); font-weight:600;" title="${t('inv.spool_old_tip')}">${_iIcoL('alert', '⚠', 12)}${ageMonths}mo</span>`;
         } else if (ageMonths >= 6) {
-          ageBadge = html` <span style="font-size:10px; color:var(--warning);" title="${t('inv.spool_age_tip')}">${_iIcoL('clock', '📅', 12)}${ageMonths}mo</span>`;
+          ageBadge = html` <span style="font-size:var(--fs-eyebrow, 10px); color:var(--warning);" title="${t('inv.spool_age_tip')}">${_iIcoL('clock', '📅', 12)}${ageMonths}mo</span>`;
         }
       }
       const reserved = Math.round(getSpoolReservedGrams(item.id, reservedIndex));
@@ -1789,19 +1789,19 @@ function renderInventory() {
         ? html` <span class="spool-reserved-badge">${t('inv.reserved')}: ${reserved}${t('common.grams')}</span>`
         : '';
       const overcommitBadge = isOvercommit
-        ? html` <span style="background:var(--danger);color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${t('inv.overcommit_warn')}</span>`
+        ? html` <span style="background:var(--danger);color:#fff;font-size:var(--fs-eyebrow, 10px);padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${t('inv.overcommit_warn')}</span>`
         : '';
       // Feature 7: Test prints badge
       const spoolTestCount = testCountOf.get(item.id) || 0;
       const testBadge = spoolTestCount > 0
-        ? html` <span style="font-size:10px;color:var(--primary);">${_iIcoL('flask', '🧪', 12)}${spoolTestCount}</span>`
+        ? html` <span style="font-size:var(--fs-eyebrow, 10px);color:var(--primary);">${_iIcoL('flask', '🧪', 12)}${spoolTestCount}</span>`
         : '';
       // Run-out forecast badge
       const fc = forecastMap[item.material];
       const runoutBadge = fc
         ? fc.available < 0
-          ? html` <span style="font-size:10px;background:var(--danger);color:#fff;padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${t('inv.overcommit_warn')}</span>`
-          : html` <span style="font-size:10px;color:${fc.urgent ? 'var(--danger)' : 'var(--warning)'};font-weight:600;" title="${t('inv.runout_in') || 'Run-out in'} ${fc.daysRemaining} ${t('common.days') || 'days'}">${_iIcoL('trend', '📉', 12)}${fc.daysRemaining}d</span>`
+          ? html` <span style="font-size:var(--fs-eyebrow, 10px);background:var(--danger);color:#fff;padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${t('inv.overcommit_warn')}</span>`
+          : html` <span style="font-size:var(--fs-eyebrow, 10px);color:${fc.urgent ? 'var(--danger)' : 'var(--warning)'};font-weight:600;" title="${t('inv.runout_in') || 'Run-out in'} ${fc.daysRemaining} ${t('common.days') || 'days'}">${_iIcoL('trend', '📉', 12)}${fc.daysRemaining}d</span>`
         : '';
       const isResin = item.materialType === 'resin';
       const weightUnit = isResin ? 'mL' : t('common.grams');
@@ -1809,7 +1809,7 @@ function renderInventory() {
       // The colour by NAME: its own (colourVariant) or the nearest everyday one; never its code.
       const colourWord = spoolColourWord(item);
       const colourChip = colourWord ? html` <span class="variant-chip">${colourWord}</span>` : '';
-      const lotChip = item.lot ? html` <span style="font-size:10px; color:var(--text-dim); background:var(--bg-elev); border:1px solid var(--border-soft); border-radius:3px; padding:0 4px;" title="${t('inv.lot') || 'Lot'}">${item.lot}</span>` : '';
+      const lotChip = item.lot ? html` <span style="font-size:var(--fs-eyebrow, 10px); color:var(--text-dim); background:var(--bg-elev); border:1px solid var(--border-soft); border-radius:3px; padding:0 4px;" title="${t('inv.lot') || 'Lot'}">${item.lot}</span>` : '';
       // Per-location: show which branch a spool belongs to (legacy/unassigned hidden).
       const locChip = (item.locationId && typeof locationBadgeHtml === 'function')
         ? html` ${/* vouched: ops-locations.js escapes the name */ rawHtml(locationBadgeHtml(item.locationId))}`
@@ -1819,15 +1819,15 @@ function renderInventory() {
           ${UI ? /* vouched: inventory-list-ui.js escapes the id and label */ rawHtml(UI.checkCell(item)) : ''}
           <td style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             ${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(item.color, 12))}
-            <strong>${item.material}</strong>${low ? html` <span style="color:var(--low-stock); font-size:11px;">· low</span>` : ''}${resinBadge}${colourChip}${lotChip}${locChip}${ageBadge}${reservedBadge}${overcommitBadge}${testBadge}${runoutBadge}
-            ${item.printTemp || item.bedTemp ? html`<span style="font-size:10px; color:var(--primary);">${_iIcoL('thermo', '🌡', 12)}${item.printTemp ? item.printTemp + '°C print' : ''}${item.printTemp && item.bedTemp ? ' / ' : ''}${item.bedTemp ? item.bedTemp + '°C bed' : ''}</span>` : ''}
+            <strong>${item.material}</strong>${low ? html` <span style="color:var(--low-stock); font-size:var(--fs-eyebrow, 11px);">· low</span>` : ''}${resinBadge}${colourChip}${lotChip}${locChip}${ageBadge}${reservedBadge}${overcommitBadge}${testBadge}${runoutBadge}
+            ${item.printTemp || item.bedTemp ? html`<span style="font-size:var(--fs-eyebrow, 10px); color:var(--primary);">${_iIcoL('thermo', '🌡', 12)}${item.printTemp ? item.printTemp + '°C print' : ''}${item.printTemp && item.bedTemp ? ' / ' : ''}${item.bedTemp ? item.bedTemp + '°C bed' : ''}</span>` : ''}
           </td>
           <td style="font-variant-numeric: tabular-nums;">${fmtPrice(item.cost)}</td>
           <td style="font-variant-numeric: tabular-nums;">
             ${window.KhaytBedReadyUI?.useHandoffScreens?.() ? /* vouched: bedready/ui.js builds the meter from numbers */ rawHtml(window.KhaytBedReadyUI.invStockMeterHtml(item)) : `${Math.round(item.weight)} ${weightUnit}`}
           </td>
           <td style="font-variant-numeric: tabular-nums; color:${queued > 0 ? (warn ? 'var(--danger)' : 'var(--text-dim)') : 'var(--text-muted)'};">
-            ${queued > 0 ? Math.round(queued) + ' ' + weightUnit : '—'}${warn ? html` <span style="color:var(--danger); font-size:11px;">${_iIco('alert', '⚠', 12)}</span>` : ''}
+            ${queued > 0 ? Math.round(queued) + ' ' + weightUnit : '—'}${warn ? html` <span style="color:var(--danger); font-size:var(--fs-eyebrow, 11px);">${_iIco('alert', '⚠', 12)}</span>` : ''}
           </td>
           <td style="white-space:nowrap;">
             ${(() => {
@@ -1888,10 +1888,10 @@ function openStockAdjustModal(itemId) {
   const histHtml = recentAdjs.length === 0
     ? ''
     : html`<div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
-        <label style="margin-top:0; font-size:12px; font-weight:600; color:var(--text-muted);">${t('inv.adj_history')}</label>
+        <label style="margin-top:0; font-size:var(--fs-meta, 12px); font-weight:600; color:var(--text-muted);">${t('inv.adj_history')}</label>
         <div style="margin-top:6px;">
           ${recentAdjs.map(adj => html`
-            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-dim); padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.04);">
+            <div style="display:flex; justify-content:space-between; font-size:var(--fs-meta, 12px); color:var(--text-dim); padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.04);">
               <span>${adj.date}</span>
               <span style="color:${adj.type === 'add' ? 'var(--success)' : 'var(--danger)'};">${adj.type === 'add' ? '+' : '-'}${String(adj.amount)}g</span>
               <span style="flex:1; text-align:end; color:var(--text-muted);">${adj.reason || ''}</span>
@@ -1903,7 +1903,7 @@ function openStockAdjustModal(itemId) {
     title: `${t('inv.adjust_title')} — ${item.material}`,
     saveLabel: t('common.save'),
     bodyHtml: html`
-      <p style="font-size:13px; color:var(--text-muted); margin:0 0 12px;">
+      <p style="font-size:var(--fs-body, 13px); color:var(--text-muted); margin:0 0 12px;">
         ${t('inv.current_stock')}: <strong>${Math.round(item.weight)}g</strong>
       </p>
       <label>${t('inv.adj_amount')} </label>
@@ -1949,7 +1949,7 @@ function openSpoolHistory(itemId) {
   // Receipts are rows of minus what arrived; only what left the shelf is consumed.
   const totalConsumed = history.reduce((s, h) => s + Math.max(0, +h.weightUsed || 0), 0);
   const tableHtml = history.length === 0
-    ? html`<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:16px 0;">${t('inv.spool_hist_empty')}</p>`
+    ? html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); text-align:center; padding:16px 0;">${t('inv.spool_hist_empty')}</p>`
     : html`<div class="table-wrap"><table style="width:100%;">
         <thead><tr>
           <th>${t('common.date')}</th>
@@ -1959,12 +1959,12 @@ function openSpoolHistory(itemId) {
         </tr></thead>
         <tbody>${history.map(h => {
           const orderLabel = h.orderId
-            ? html`<a class="spool-hist-order-link" href="#" data-order-id="${h.orderId}" style="color:var(--primary); text-decoration:none; font-size:12px;">${h.project || h.orderId}</a>`
+            ? html`<a class="spool-hist-order-link" href="#" data-order-id="${h.orderId}" style="color:var(--primary); text-decoration:none; font-size:var(--fs-meta, 12px);">${h.project || h.orderId}</a>`
             : (h.project || '');
           return html`<tr>
-            <td style="font-family:var(--font-num); font-size:12px; color:var(--text-dim); white-space:nowrap;">${h.date || ''}</td>
+            <td style="font-family:var(--font-num); font-size:var(--fs-meta, 12px); color:var(--text-dim); white-space:nowrap;">${h.date || ''}</td>
             <td>${orderLabel}</td>
-            <td dir="auto" style="font-size:12px; color:var(--text-dim);">${h.lot || ''}</td>
+            <td dir="auto" style="font-size:var(--fs-meta, 12px); color:var(--text-dim);">${h.lot || ''}</td>
             <td style="text-align:end; font-variant-numeric:tabular-nums;">${(+h.weightUsed || 0).toFixed(0)}g</td>
           </tr>`;
         })}</tbody>
@@ -1974,7 +1974,7 @@ function openSpoolHistory(itemId) {
     noSave: true,
     sizeLg: true,
     bodyHtml: html`
-      <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:14px; font-size:13px;">
+      <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:14px; font-size:var(--fs-body, 13px);">
         <span>${t('inv.current_stock')}: <strong>${Math.round(item.weight)}g</strong></span>
         <span>${t('inv.spool_consumed')}: <strong>${totalConsumed.toFixed(0)}g</strong></span>
         ${item.lot ? html`<span>${t('inv.lot')}: <strong dir="auto">${item.lot}</strong></span>
@@ -2045,7 +2045,7 @@ function openLotRecall(lot) {
   function listHtml() {
     jobs = lotRecallJobs(current, book);
     if (!jobs.length) {
-      return html`<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:16px 0;">${t('inv.lot_recall_none')}</p>`;
+      return html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); text-align:center; padding:16px 0;">${t('inv.lot_recall_none')}</p>`;
     }
     const grams = jobs.reduce((s, j) => s + (+j.grams || 0), 0);
     const summary = jobs.length === 1
@@ -2053,7 +2053,7 @@ function openLotRecall(lot) {
       : t('inv.lot_recall_summary', { n: jobs.length, g: Math.round(grams) });
     const anyInferred = jobs.some(j => j.inferred);
     return html`
-      <p style="font-size:13px; margin:0 0 10px;">${summary}</p>
+      <p style="font-size:var(--fs-body, 13px); margin:0 0 10px;">${summary}</p>
       <div class="table-wrap"><table style="width:100%;">
         <thead><tr>
           <th>${t('common.date')}</th>
@@ -2072,19 +2072,19 @@ function openLotRecall(lot) {
             j.inferred ? html`<span title="${t('inv.lot_inferred_hint')}">${t('inv.lot_inferred')}</span>` : '',
           ].filter(Boolean).map((x, i) => (i ? html` ${x}` : x));
           return html`<tr>
-            <td style="font-family:var(--font-num); font-size:12px; color:var(--text-dim); white-space:nowrap;">${j.date || ''}</td>
+            <td style="font-family:var(--font-num); font-size:var(--fs-meta, 12px); color:var(--text-dim); white-space:nowrap;">${j.date || ''}</td>
             <td>${jobCell}</td>
             <td>${j.client || ''}</td>
             <td style="text-align:end; font-variant-numeric:tabular-nums;">${(+j.grams || 0).toFixed(0)}g</td>
-            <td style="font-size:12px; color:var(--text-dim);">${notes}</td>
+            <td style="font-size:var(--fs-meta, 12px); color:var(--text-dim);">${notes}</td>
           </tr>`;
         })}</tbody>
       </table></div>
-      ${anyInferred ? html`<p style="font-size:12px; color:var(--text-dim); margin:8px 0 0;">${t('inv.lot_inferred_hint')}</p>` : ''}`;
+      ${anyInferred ? html`<p style="font-size:var(--fs-meta, 12px); color:var(--text-dim); margin:8px 0 0;">${t('inv.lot_inferred_hint')}</p>` : ''}`;
   }
 
   const bodyHtml = !lots.length
-    ? html`<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:16px 0;">${t('inv.lot_recall_no_lots')}</p>`
+    ? html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); text-align:center; padding:16px 0;">${t('inv.lot_recall_no_lots')}</p>`
     : html`<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
         <label for="lotRecallPick" style="margin:0;">${t('inv.lot')}</label>
         <select id="lotRecallPick" dir="auto" style="min-width:180px;">${lots.map(l =>
@@ -2132,7 +2132,7 @@ function openDryingLog(itemId) {
   function listHtml() {
     const log = [...item.dryingLog].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     if (log.length === 0)
-      return html`<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:10px 0;">${t('inv.dry_log')} — ${t('inv.spool_hist_empty')}</p>`;
+      return html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); text-align:center; padding:10px 0;">${t('inv.dry_log')} — ${t('inv.spool_hist_empty')}</p>`;
     return html`<div class="table-wrap"><table style="width:100%;">
       <thead><tr>
         <th>${t('inv.dry_date')}</th>
@@ -2142,10 +2142,10 @@ function openDryingLog(itemId) {
         <th></th>
       </tr></thead>
       <tbody>${log.map(e => html`<tr>
-        <td style="white-space:nowrap; font-size:12px; color:var(--text-dim);">${e.date || ''}</td>
+        <td style="white-space:nowrap; font-size:var(--fs-meta, 12px); color:var(--text-dim);">${e.date || ''}</td>
         <td style="text-align:center;">${e.tempC ? String(e.tempC) + '°C' : '—'}</td>
         <td style="text-align:center;">${e.durationH ? String(e.durationH) + 'h' : '—'}</td>
-        <td style="color:var(--text-muted); font-size:12.5px;">${e.notes || ''}</td>
+        <td style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px);">${e.notes || ''}</td>
         <td><button class="btn danger small" data-act="del-dry" data-dry-id="${e.id}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button></td>
       </tr>`)}
       </tbody>
@@ -2225,8 +2225,8 @@ function openTestPrintLog(itemId) {
   function listHtml() {
     const entries = TP.forSpool(testPrints, itemId);
     if (entries.length === 0)
-      return html`<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:10px 0;">${t('inv.spool_hist_empty')}</p>`;
-    return html`<div class="table-wrap"><table style="width:100%; font-size:12px;">
+      return html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); text-align:center; padding:10px 0;">${t('inv.spool_hist_empty')}</p>`;
+    return html`<div class="table-wrap"><table style="width:100%; font-size:var(--fs-meta, 12px);">
       <thead><tr>
         <th>${t('common.date')}</th>
         <th>${t('inv.test_machine')}</th>
@@ -2524,18 +2524,18 @@ function renderConsumables() {
   el.innerHTML = html`${shown.map(c => {
     const low = c.minStock > 0 && c.stock <= c.minStock;
     const usageHint = c.usagePerHour > 0
-      ? html`<div style="font-size:10.5px; color:var(--primary); margin-top:1px;">${t('cons.usage_per_hour')}: ${c.usagePerHour} / h</div>`
+      ? html`<div style="font-size:var(--fs-eyebrow, 10.5px); color:var(--primary); margin-top:1px;">${t('cons.usage_per_hour')}: ${c.usagePerHour} / h</div>`
       : '';
     // Shown only when not already filtered to it — the heading says it otherwise.
     const catChip = (c.category && !consCategoryFilter)
-      ? html`<span style="font-size:10px; background:var(--bg-elev); color:var(--text-dim); padding:1px 6px; border-radius:6px; margin-inline-start:6px; vertical-align:middle;">${c.category}</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 10px); background:var(--bg-elev); color:var(--text-dim); padding:1px 6px; border-radius:var(--r-sm, 6px); margin-inline-start:6px; vertical-align:middle;">${c.category}</span>`
       : '';
     const packagingBadge = c.isPackaging
-      ? html`<span style="font-size:10px; background:rgba(251,146,60,0.18); color:var(--warning); padding:1px 6px; border-radius:6px; margin-inline-start:6px; vertical-align:middle;">${_iIcoL('box', '', 12)}${t('cons.packaging_badge')}</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 10px); background:rgba(251,146,60,0.18); color:var(--warning); padding:1px 6px; border-radius:var(--r-sm, 6px); margin-inline-start:6px; vertical-align:middle;">${_iIcoL('box', '', 12)}${t('cons.packaging_badge')}</span>`
       : '';
     return html`
       <tr${low ? html` style="background:rgba(245,166,35,0.08);"` : ''}>
-        <td><strong>${c.name}</strong>${catChip}${packagingBadge}${low ? html` <span style="color:var(--low-stock); font-size:11px;">· ${t('cons.low')}</span>` : ''}${usageHint}</td>
+        <td><strong>${c.name}</strong>${catChip}${packagingBadge}${low ? html` <span style="color:var(--low-stock); font-size:var(--fs-eyebrow, 11px);">· ${t('cons.low')}</span>` : ''}${usageHint}</td>
         <td style="font-variant-numeric:tabular-nums;">${c.stock} ${c.unit || ''}</td>
         <td style="font-variant-numeric:tabular-nums;">${c.minStock > 0 ? c.minStock + ' ' + c.unit || '' : '—'}</td>
         <td style="font-variant-numeric:tabular-nums;">${c.cost > 0 ? fmtPrice(c.cost) : '—'}</td>
@@ -2591,7 +2591,7 @@ function openConsumableEditor(id) {
       </div>
     </div>
     <div style="margin-top:12px; padding:10px 12px; background:rgba(255,255,255,0.04); border-radius:var(--radius-sm); border:1px solid var(--border-soft);">
-      <label style="margin-top:0; font-size:12px; font-weight:600;">${t('cons.usage_per_hour')} <span style="font-weight:400; color:var(--text-muted);">(${t('cons.auto_deducted')})</span></label>
+      <label style="margin-top:0; font-size:var(--fs-meta, 12px); font-weight:600;">${t('cons.usage_per_hour')} <span style="font-weight:400; color:var(--text-muted);">(${t('cons.auto_deducted')})</span></label>
       <input type="number" id="consUsagePerHour" data-f="usagePerHour" value="${draft.usagePerHour || 0}" min="0" step="0.01" placeholder="0 = disabled">
     </div>
     <label style="margin-top:12px; display:flex; align-items:center; gap:8px; cursor:pointer;">
@@ -2667,7 +2667,7 @@ function renderSupplierReorderList() {
   const lowItems = inventory.filter(isLowStock);
 
   if (lowItems.length === 0) {
-    el.innerHTML = html`<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(34,197,94,0.08);border-radius:var(--radius);border:1px solid rgba(34,197,94,0.2);margin-bottom:12px;font-size:13px;color:var(--success);">
+    el.innerHTML = html`<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(34,197,94,0.08);border-radius:var(--radius);border:1px solid rgba(34,197,94,0.2);margin-bottom:12px;font-size:var(--fs-body, 13px);color:var(--success);">
       ${_iIcoL('check', '✅')}${t('inv.stock_ok') || 'All materials are above reorder levels'}
     </div>`;
     return;
@@ -2684,26 +2684,26 @@ function renderSupplierReorderList() {
     const sup = supId !== '__unknown__' ? suppliers.find(s => s.id === supId) : null;
     const supName = sup ? sup.name : (t('sup.unknown') || 'Unknown supplier');
     const phoneBtn = sup?.phone
-      ? html`<a href="https://wa.me/${encodeURIComponent(sup.phone.replace(/\D/g, ''))}" target="_blank" class="btn small ghost" style="font-size:11px;">${_iIcoL('message', '', 16)}<span dir="ltr">${sup.phone}</span></a>`
+      ? html`<a href="https://wa.me/${encodeURIComponent(sup.phone.replace(/\D/g, ''))}" target="_blank" class="btn small ghost" style="font-size:var(--fs-eyebrow, 11px);">${_iIcoL('message', '', 16)}<span dir="ltr">${sup.phone}</span></a>`
       : '';
     const webBtn = sup?.website && safeHttpUrl(sup.website)
-      ? html`<a href="${/* vouched: util.js safeHttpUrl returns the checked http(s) URL already escaped */ rawHtml(safeHttpUrl(sup.website))}" target="_blank" rel="noopener noreferrer" class="btn small ghost" style="font-size:11px;">${_iIcoL('globe', '', 16)}${t('sup.website') || 'Website'}</a>`
+      ? html`<a href="${/* vouched: util.js safeHttpUrl returns the checked http(s) URL already escaped */ rawHtml(safeHttpUrl(sup.website))}" target="_blank" rel="noopener noreferrer" class="btn small ghost" style="font-size:var(--fs-eyebrow, 11px);">${_iIcoL('globe', '', 16)}${t('sup.website') || 'Website'}</a>`
       : '';
     const itemRows = items.map(item => {
       const needed = Math.max(0, (item.reorderPoint ?? settings.lowStockThreshold ?? 200) * 2 - item.weight);
       return html`<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--bg-elev);border-radius:var(--radius-sm);margin-bottom:4px;">
         ${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(item.color, 10))}
-        <span style="flex:1;font-size:12.5px;">${[item.material, spoolColourWord(item)].filter(Boolean).join(' · ')}${item.brand ? ` — ${item.brand}` : ''}</span>
-        <span style="font-size:11.5px;color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g left</span>
-        <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">need ~${Math.round(needed)}g</span>
-        <button class="btn small primary" data-act="reorder-item" data-id="${item.id}" style="font-size:11px;padding:2px 8px;">${t('inv.reorder') || 'Order'}</button>
+        <span style="flex:1;font-size:var(--fs-meta, 12.5px);">${[item.material, spoolColourWord(item)].filter(Boolean).join(' · ')}${item.brand ? ` — ${item.brand}` : ''}</span>
+        <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g left</span>
+        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);white-space:nowrap;">need ~${Math.round(needed)}g</span>
+        <button class="btn small primary" data-act="reorder-item" data-id="${item.id}" style="font-size:var(--fs-eyebrow, 11px);padding:2px 8px;">${t('inv.reorder') || 'Order'}</button>
       </div>`;
     });
 
     return html`<div style="margin-bottom:10px;">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-        <span style="font-size:12px;font-weight:700;color:var(--text);display:inline-flex;align-items:center;">${_iIcoL('factory', '🏭')}${supName}</span>
-        ${sup?.leadDays ? html`<span style="font-size:11px;color:var(--text-muted);">${sup.leadDays}d lead time</span>` : ''}
+        <span style="font-size:var(--fs-meta, 12px);font-weight:700;color:var(--text);display:inline-flex;align-items:center;">${_iIcoL('factory', '🏭')}${supName}</span>
+        ${sup?.leadDays ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${sup.leadDays}d lead time</span>` : ''}
         ${phoneBtn}${webBtn}
       </div>
       ${itemRows}
@@ -2714,7 +2714,7 @@ function renderSupplierReorderList() {
     <div class="card" style="border-inline-start:3px solid var(--warning);">
       <h3 class="card-head" style="margin-bottom:10px;color:var(--warning);">
         <span class="swatch" style="background:var(--warning);"></span>
-        ${_iIcoL('alert', '⚠')}${t('inv.reorder_list') || 'Reorder list'} <span style="background:var(--low-stock);color:#000;font-size:11px;padding:1px 6px;border-radius:10px;margin-inline-start:6px;">${lowItems.length}</span>
+        ${_iIcoL('alert', '⚠')}${t('inv.reorder_list') || 'Reorder list'} <span style="background:var(--low-stock);color:#000;font-size:var(--fs-eyebrow, 11px);padding:1px 6px;border-radius:10px;margin-inline-start:6px;">${lowItems.length}</span>
       </h3>
       ${groupHtml}
     </div>`;
@@ -2746,7 +2746,7 @@ function renderSuppliers() {
   tbody.innerHTML = html`${filtered.map(s => {
     const totalSpent = s.purchases ? s.purchases.reduce((sum, p) => sum + (+p.amount || 0), 0) : 0;
     return html`<tr data-supplier-id="${s.id}">
-      <td><strong>${s.name}</strong>${s.notes ? html`<div style="font-size:11px;color:var(--text-muted);">${s.notes}</div>` : ''}</td>
+      <td><strong>${s.name}</strong>${s.notes ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${s.notes}</div>` : ''}</td>
       <td>${t('sup.cat.' + (s.category || 'other'))}</td>
       <td>${s.phone ? html`<button class="btn small ghost" data-act="sup-wa" data-id="${s.id}" title="WhatsApp">${_iIcoL('message', '', 16)}<span dir="ltr">${s.phone}</span></button>` : '—'}</td>
       <td>${s.leadDays ? `${String(s.leadDays)} ${t('common.days')}` : '—'}</td>
@@ -2807,9 +2807,9 @@ function openSupplierEditor(id) {
         r.className = 'supPriceRow';
         r.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;';
         r.innerHTML = html`
-          <input class="spMat" type="text" maxlength="60" placeholder="${t('sup.price_material_ph') || 'Material (e.g. PLA)'}" value="${p.material || ''}" style="flex:1;font-size:12.5px;">
-          <input class="spPk" type="number" min="0" step="0.01" placeholder="0" value="${p.pricePerKg != null && p.pricePerKg !== '' ? String(p.pricePerKg) : ''}" style="width:90px;font-size:12.5px;text-align:end;" title="${cur}/kg">
-          <button type="button" class="btn danger small spDel" style="font-size:11px;" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
+          <input class="spMat" type="text" maxlength="60" placeholder="${t('sup.price_material_ph') || 'Material (e.g. PLA)'}" value="${p.material || ''}" style="flex:1;font-size:var(--fs-meta, 12.5px);">
+          <input class="spPk" type="number" min="0" step="0.01" placeholder="0" value="${p.pricePerKg != null && p.pricePerKg !== '' ? String(p.pricePerKg) : ''}" style="width:90px;font-size:var(--fs-meta, 12.5px);text-align:end;" title="${cur}/kg">
+          <button type="button" class="btn danger small spDel" style="font-size:var(--fs-eyebrow, 11px);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
         r.querySelector('.spDel').addEventListener('click', () => r.remove());
         return r;
       };
@@ -2851,7 +2851,7 @@ function openLogPurchaseModal(supplierId) {
   const today = localDateStr();
 
   const bodyHtml = html`
-    <p style="font-size:13px; font-weight:600; margin:0 0 12px;">${sup.name}</p>
+    <p style="font-size:var(--fs-body, 13px); font-weight:600; margin:0 0 12px;">${sup.name}</p>
     <label>${t('sup.purchase_date')}</label>
     <input type="date" id="purchDateInput" value="${today}">
     <label style="margin-top:12px;">${t('sup.purchase_amount')} (${currencySymbol()})</label>
@@ -2917,7 +2917,7 @@ function openSupplierHistory(supplierId) {
   const totalSpent = purchases.reduce((sum, p) => sum + (+p.amount || 0), 0);
 
   const rowsHtml = purchases.length === 0
-    ? html`<p style="color:var(--text-muted); font-size:13px; margin:12px 0;">${t('sup.history_empty')}</p>`
+    ? html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); margin:12px 0;">${t('sup.history_empty')}</p>`
     : html`<div class="table-wrap" style="margin-top:12px;">
         <table>
           <thead><tr>
@@ -2929,15 +2929,15 @@ function openSupplierHistory(supplierId) {
           <tbody>
             ${purchases.map(p => html`
               <tr>
-                <td style="white-space:nowrap; font-size:12px; color:var(--text-dim);">${p.date || ''}</td>
+                <td style="white-space:nowrap; font-size:var(--fs-meta, 12px); color:var(--text-dim);">${p.date || ''}</td>
                 <td>${p.item || ''}</td>
                 <td style="font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;">${fmtPrice(p.amount || 0)}</td>
-                <td style="font-size:12px; color:var(--text-muted);">${p.notes || ''}</td>
+                <td style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${p.notes || ''}</td>
               </tr>`)}
           </tbody>
         </table>
       </div>
-      <div style="margin-top:10px; text-align:end; font-weight:600; font-size:14px;">
+      <div style="margin-top:10px; text-align:end; font-weight:600; font-size:var(--fs-body, 14px);">
         ${t('sup.hist_total')}: ${fmtPrice(totalSpent)}
       </div>`;
 
@@ -2946,7 +2946,7 @@ function openSupplierHistory(supplierId) {
     noSave: true,
     sizeLg: true,
     bodyHtml: html`
-      <p style="font-size:12px; color:var(--text-muted); margin:0 0 4px;">${t('sup.cat.' + (sup.category || 'other'))}</p>
+      <p style="font-size:var(--fs-meta, 12px); color:var(--text-muted); margin:0 0 4px;">${t('sup.cat.' + (sup.category || 'other'))}</p>
       ${rowsHtml}`,
   });
 }
@@ -3077,7 +3077,7 @@ function renderCatalog() {
              */
             const imgs = KhaytProductImages.normalise(p).images;
             if (!imgs.length || KhaytProductImages.hasRealPhoto(p)) return '';
-            return html`<span class="product-norealphoto" title="${t('pe.no_real_photo_hint') || 'None of these pictures is marked as a photo of the printed part.'}" style="position:absolute;inset-inline-start:6px;top:6px;background:var(--warning,#d97706);color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;">${t('pe.no_real_photo') || 'render only'}</span>`;
+            return html`<span class="product-norealphoto" title="${t('pe.no_real_photo_hint') || 'None of these pictures is marked as a photo of the printed part.'}" style="position:absolute;inset-inline-start:6px;top:6px;background:var(--warning,#d97706);color:#fff;font-size:var(--fs-eyebrow, 10px);padding:1px 5px;border-radius:var(--r-sm, 4px);">${t('pe.no_real_photo') || 'render only'}</span>`;
           })()}
         </div>
         <div class="product-body">
@@ -3282,8 +3282,8 @@ function openBundlesModal() {
     const names = members.map((p) => localName(p) || p.nameEn || p.id).filter(Boolean).join(' · ');
     return html`
     <div class="card" data-bid="${b.id}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;margin-bottom:6px;">
-      <div><div style="font-size:13px;font-weight:600;">${b.name}${b.group ? html` <span class="pf-part-tag">${t('bundle.follows', { name: b.group })}</span>` : ''}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${names || (t('bundle.empty') || 'empty')}</div></div>
+      <div><div style="font-size:var(--fs-body, 13px);font-weight:600;">${b.name}${b.group ? html` <span class="pf-part-tag">${t('bundle.follows', { name: b.group })}</span>` : ''}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${names || (t('bundle.empty') || 'empty')}</div></div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button class="btn small success" data-bq="${b.id}">${t('cat.quote') || 'Quote'}</button>
         <button class="btn small danger" data-bd="${b.id}">${t('common.delete') || 'Delete'}</button>
@@ -3291,7 +3291,7 @@ function openBundlesModal() {
     </div>`;
   });
   // An array is truthy even when empty: ask its length, or "No bundles yet" never shows (and the list is empty).
-  const rows = bundleRows.length ? bundleRows : html`<p style="font-size:12px;color:var(--text-muted);">${t('bundle.none') || 'No bundles yet.'}</p>`;
+  const rows = bundleRows.length ? bundleRows : html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('bundle.none') || 'No bundles yet.'}</p>`;
 
   /* THE GROUPS THAT ARE ALREADY PACKAGES AND NOBODY HAS SAID SO.
    *
@@ -3307,13 +3307,13 @@ function openBundlesModal() {
     <label style="margin-top:14px;">${t('bundle.from_groups') || 'Your groups'}</label>
     <div id="bundleGroups">${offerable.map(([name, n]) => html`
       <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;margin-bottom:6px;">
-        <div><div style="font-size:13px;font-weight:600;">${name}</div>
-          <div style="font-size:11px;color:var(--text-muted);">${t('bundle.n_products', { n: String(n) })}</div></div>
+        <div><div style="font-size:var(--fs-body, 13px);font-weight:600;">${name}</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('bundle.n_products', { n: String(n) })}</div></div>
         <button class="btn small" data-bgroup="${name}">${t('bundle.make_package') || 'Make a package'}</button>
       </div>`)}</div>` : '';
-  const prodOptRows = (products || []).map((p) => html`<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;padding:2px 0;cursor:pointer;"><input type="checkbox" class="bundleProd" value="${p.id}" style="width:auto;margin:0;"> ${localName(p) || p.nameEn || p.id}</label>`);
+  const prodOptRows = (products || []).map((p) => html`<label style="display:flex;align-items:center;gap:6px;font-size:var(--fs-meta, 12.5px);padding:2px 0;cursor:pointer;"><input type="checkbox" class="bundleProd" value="${p.id}" style="width:auto;margin:0;"> ${localName(p) || p.nameEn || p.id}</label>`);
   const prodOpts = prodOptRows.length ? prodOptRows
-    : html`<p style="font-size:12px;color:var(--text-muted);">${t('store.no_products') || 'Add products first'}</p>`;
+    : html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('store.no_products') || 'Add products first'}</p>`;
   openFormModal({
     title: `${t('bundle.title') || 'Bundles'}`,
     noSave: true,
@@ -3323,9 +3323,9 @@ function openBundlesModal() {
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:12px 0;">
       <label>${t('bundle.new') || 'New bundle'}</label>
       <input id="bundleName" type="text" maxlength="80" placeholder="${t('bundle.name_ph') || 'e.g. Desk set'}">
-      <div style="max-height:180px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:8px;padding:8px;margin-top:8px;">${prodOpts}</div>
+      <div style="max-height:180px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm, 8px);padding:8px;margin-top:8px;">${prodOpts}</div>
       <button id="bundleCreate" class="btn primary small" type="button" style="margin-top:10px;">${t('bundle.create') || 'Create bundle'}</button>
-      <span id="bundleResult" style="font-size:12px;display:block;margin-top:8px;"></span>`,
+      <span id="bundleResult" style="font-size:var(--fs-meta, 12px);display:block;margin-top:8px;"></span>`,
     onMount(modal) {
       modal.querySelectorAll('[data-bq]').forEach((b) => b.addEventListener('click', () => {
         const id = b.dataset.bq;
@@ -3677,12 +3677,12 @@ function openProductEditor(productId = null) {
   if (!Array.isArray(draft.docs)) draft.docs = [];
   const docsHtml = () => {
     if (!draft.docs.length) {
-      return html`<div class="empty-state" style="padding:12px;font-size:12px;">${t('pdoc.none') || 'No documents. Assembly instructions or a safety sheet added here travel with every order for this product.'}</div>`;
+      return html`<div class="empty-state" style="padding:12px;font-size:var(--fs-meta, 12px);">${t('pdoc.none') || 'No documents. Assembly instructions or a safety sheet added here travel with every order for this product.'}</div>`;
     }
     return draft.docs.map((d, i) => html`
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
-        <span style="flex:1;font-size:12.5px;">${d.originalName || d.filename}</span>
-        <label style="display:flex;align-items:center;gap:5px;margin:0;font-size:11.5px;color:var(--text-muted);white-space:nowrap;cursor:pointer;">
+        <span style="flex:1;font-size:var(--fs-meta, 12.5px);">${d.originalName || d.filename}</span>
+        <label style="display:flex;align-items:center;gap:5px;margin:0;font-size:var(--fs-meta, 11.5px);color:var(--text-muted);white-space:nowrap;cursor:pointer;">
           <input type="checkbox" class="pdocPack" data-di="${i}" style="width:auto;margin:0;" ${d.packWithOrder === false ? '' : 'checked'}>
           ${t('pdoc.pack') || 'include when shipped'}
         </label>
@@ -3694,7 +3694,7 @@ function openProductEditor(productId = null) {
   // BOM: non-printed component rows (magnets, screws, inserts, packaging) referencing
   // consumables. One <select> of consumables + a per-assembly quantity.
   const componentsHtml = () => {
-    if (!draft.components.length) return html`<div class="empty-state" style="padding:12px;font-size:12px;">${t('bom.no_components') || 'No components — this is a single printed item.'}</div>`;
+    if (!draft.components.length) return html`<div class="empty-state" style="padding:12px;font-size:var(--fs-meta, 12px);">${t('bom.no_components') || 'No components — this is a single printed item.'}</div>`;
     const opts = (cid) => (typeof consumables !== 'undefined' ? consumables : []).map(c =>
       html`<option value="${c.id}"${c.id === cid ? ' selected' : ''}>${c.name}${c.unit ? ' (' + c.unit + ')' : ''}</option>`);
     return draft.components.map((comp, i) => html`
@@ -3806,20 +3806,20 @@ function openProductEditor(productId = null) {
     ${stagedImages.length ? html`
     <div id="productImageStrip" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
       ${stagedImages.map((img, i) => html`
-        <div style="width:120px;border:1px solid var(--border);border-radius:8px;padding:6px;${i === 0 ? 'outline:2px solid var(--primary);' : ''}">
-          <img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(safeImageSrc(img.thumbnail))}" alt="" style="width:100%;height:74px;object-fit:cover;border-radius:5px;display:block;">
-          <select class="pi-kind" data-id="${img.id}" style="width:100%;font-size:11px;margin-top:5px;padding:2px;">
+        <div style="width:120px;border:1px solid var(--border);border-radius:var(--r-sm, 8px);padding:6px;${i === 0 ? 'outline:2px solid var(--primary);' : ''}">
+          <img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(safeImageSrc(img.thumbnail))}" alt="" style="width:100%;height:74px;object-fit:cover;border-radius:var(--r-sm, 5px);display:block;">
+          <select class="pi-kind" data-id="${img.id}" style="width:100%;font-size:var(--fs-eyebrow, 11px);margin-top:5px;padding:2px;">
             ${KhaytProductImages.KINDS.map((k) => html`<option value="${k.key}"${img.kind === k.key ? ' selected' : ''} title="${k.hint}">${t('pe.kind_' + k.key) || k.label}</option>`)}
           </select>
           <div style="display:flex;gap:4px;margin-top:4px;">
             ${i === 0
-              ? html`<span style="font-size:10px;color:var(--primary);flex:1;text-align:center;padding-top:3px;">${t('pe.primary') || 'Main'}</span>`
-              : html`<button class="btn ghost small pi-primary" data-id="${img.id}" style="flex:1;font-size:10px;padding:2px;">${t('pe.make_primary') || 'Make main'}</button>`}
-            <button class="btn danger small pi-remove" data-id="${img.id}" style="font-size:10px;padding:2px 6px;" aria-label="${t('pe.photo_remove')}" title="${t('pe.photo_remove')}">×</button>
+              ? html`<span style="font-size:var(--fs-eyebrow, 10px);color:var(--primary);flex:1;text-align:center;padding-top:3px;">${t('pe.primary') || 'Main'}</span>`
+              : html`<button class="btn ghost small pi-primary" data-id="${img.id}" style="flex:1;font-size:var(--fs-eyebrow, 10px);padding:2px;">${t('pe.make_primary') || 'Make main'}</button>`}
+            <button class="btn danger small pi-remove" data-id="${img.id}" style="font-size:var(--fs-eyebrow, 10px);padding:2px 6px;" aria-label="${t('pe.photo_remove')}" title="${t('pe.photo_remove')}">×</button>
           </div>
         </div>`)}
     </div>
-    <p style="font-size:11px;color:var(--text-muted);margin:6px 0 0;">${t('pe.kind_hint') || 'Say which pictures are photos of the real printed part. Customers are asking, and a render that looks like a photo is a refund.'}</p>` : ''}
+    <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:6px 0 0;">${t('pe.kind_hint') || 'Say which pictures are photos of the real printed part. Customers are asking, and a render that looks like a photo is a refund.'}</p>` : ''}
     <input type="file" id="productPhotoInput" accept="image/jpeg,image/png,image/webp" multiple style="display:none;">
 `;
 
@@ -3883,31 +3883,31 @@ function openProductEditor(productId = null) {
     ${KhaytProductPricing.usesProductRates(draft) && draft.labourPerPart !== true ? html`
     <label for="pePerBox">${t('pe.per_box')}</label>
     <input type="number" id="pePerBox" min="1" step="1" placeholder="1" value="${draft.perBox != null ? String(draft.perBox) : ''}">
-    <div class="hint" style="font-size:11px;color:var(--text-muted);">${t('pe.per_box_hint')}</div>` : ''}
+    <div class="hint" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('pe.per_box_hint')}</div>` : ''}
 
     <div id="prodPriceSummary" style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; padding:10px 12px; background:var(--surface-2); border:1px solid var(--border-soft); border-radius:var(--radius);">
-      <span style="font-size:12px; color:var(--text-muted);">${t('pe.cost') || 'Cost'}: <b id="prodCostVal">—</b></span>
-      <span style="font-size:13px;">${t('pe.default_price') || 'Default price'}: <b id="prodPriceVal" style="color:var(--primary);">—</b>
-        <span id="prodPriceWhy" style="font-size:11px;color:var(--text-muted);margin-inline-start:6px;"></span></span>
+      <span style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${t('pe.cost') || 'Cost'}: <b id="prodCostVal">—</b></span>
+      <span style="font-size:var(--fs-body, 13px);">${t('pe.default_price') || 'Default price'}: <b id="prodPriceVal" style="color:var(--primary);">—</b>
+        <span id="prodPriceWhy" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-inline-start:6px;"></span></span>
     </div>
 
     <!-- The calculated price is arithmetic; the price on the shelf is a decision.
          The calculated figure stays on screen either way, because it is what
          tells a shop whether its margin is working. -->
     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
-      <label style="margin:0; font-size:12px; color:var(--text-muted);">${t('pe.round_to') || 'Round to'}</label>
-      <select id="prodRoundStep" style="width:auto; font-size:12.5px;">
+      <label style="margin:0; font-size:var(--fs-meta, 12px); color:var(--text-muted);">${t('pe.round_to') || 'Round to'}</label>
+      <select id="prodRoundStep" style="width:auto; font-size:var(--fs-meta, 12.5px);">
         ${KhaytProductPrice.STEPS.map((st) => html`<option value="${st}"${(+(draft.priceRound?.step) || 0) === st ? ' selected' : ''}>${st === 0 ? t('pe.round_off') || 'No rounding' : st}</option>`)}
       </select>
-      <select id="prodRoundMode" style="width:auto; font-size:12.5px;">
+      <select id="prodRoundMode" style="width:auto; font-size:var(--fs-meta, 12.5px);">
         ${KhaytProductPrice.MODES.map((md) => html`<option value="${md}"${(draft.priceRound?.mode || 'nearest') === md ? ' selected' : ''}>${t('pe.round_' + md) || md}</option>`)}
       </select>
-      <label style="margin:0; font-size:12px; color:var(--text-muted); margin-inline-start:8px;">${t('pe.price_override') || 'Or set the price'}</label>
+      <label style="margin:0; font-size:var(--fs-meta, 12px); color:var(--text-muted); margin-inline-start:8px;">${t('pe.price_override') || 'Or set the price'}</label>
       <input type="number" min="0" step="0.01" inputmode="decimal" id="prodPriceOverride"
              placeholder="${t('pe.price_override_ph') || 'auto'}"
              title="${t('pe.price_override_hint') || 'A price you type here is used as-is and ignores the rounding above. Clear it to go back to the calculated price.'}"
              value="${draft.priceOverride != null ? String(draft.priceOverride) : ''}"
-             style="width:96px; font-size:12.5px; text-align:end;">
+             style="width:96px; font-size:var(--fs-meta, 12.5px); text-align:end;">
     </div>
 
     <div style="display:flex; align-items:center; margin-top:14px; gap:10px;">
@@ -3915,7 +3915,7 @@ function openProductEditor(productId = null) {
       <button class="btn small" data-act="add-tier">${t('cat.add_tier')}</button>
     </div>
     <div id="tiersEditor" style="margin-top:6px;"></div>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${t('cat.tiers_hint')}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:4px 0 0;">${t('cat.tiers_hint')}</p>
 
     <div style="display:flex; align-items:center; margin: 18px 0 8px; gap:10px;">
       <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span>${t('pe.parts')}</h3>
@@ -3929,14 +3929,14 @@ function openProductEditor(productId = null) {
       <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span>${t('bom.components') || 'Components (non-printed)'}</h3>
       <button class="btn small" data-act="add-component" ${(typeof consumables === 'undefined' || !consumables.length) ? html`disabled title="Add consumables first"` : ''}>${t('bom.add_component') || 'Add component'}</button>
     </div>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 8px;">${t('bom.components_hint') || 'Magnets, screws, inserts, packaging — drawn from your consumables when the order completes.'}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0 0 8px;">${t('bom.components_hint') || 'Magnets, screws, inserts, packaging — drawn from your consumables when the order completes.'}</p>
     <div id="componentsEditor">${componentsHtml()}</div>
 
     <div style="display:flex; align-items:center; margin: 18px 0 8px; gap:10px;">
       <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span>${t("pdoc.title") || "Documents"}</h3>
       <button class="btn small" data-act="add-pdoc">${t("pdoc.add") || "Attach document"}</button>
     </div>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 8px;">${t("pdoc.hint") || "Assembly instructions, safety sheets, drawings. Listed on the work order, and on the delivery note when marked to ship."}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0 0 8px;">${t("pdoc.hint") || "Assembly instructions, safety sheets, drawings. Listed on the work order, and on the delivery note when marked to ship."}</p>
     <div id="pdocEditor">${docsHtml()}</div>
   `;
 
@@ -3949,12 +3949,12 @@ function openProductEditor(productId = null) {
       const tiersContainer = modal.querySelector('#tiersEditor');
       const tiersHtml = () => {
         if (!draft.priceTiers || draft.priceTiers.length === 0)
-          return html`<p style="font-size:12px;color:var(--text-muted);margin:0;">${t('cat.no_tiers')}</p>`;
+          return html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0;">${t('cat.no_tiers')}</p>`;
         return draft.priceTiers.map((tier, i) => html`
           <div class="tier-row" data-ti="${i}" style="display:flex;gap:8px;margin-bottom:6px;align-items:center;">
             <input type="text" class="tier-lbl" value="${tier.label}" placeholder="${t('cat.tier_label')}" style="flex:1;margin:0;">
             <input type="number" class="tier-mg" value="${tier.margin}" min="0" step="1" style="width:70px;margin:0;">
-            <span style="font-size:12px;color:var(--text-muted);">%</span>
+            <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">%</span>
             <button class="btn danger small" data-act="rm-tier" data-ti="${i}" style="margin:0;" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
           </div>`);
       };
@@ -4496,7 +4496,7 @@ function renderProductTierChips(product) {
   }
   strip.style.display = 'flex';
   strip.innerHTML = html`
-    <span style="font-size:12px;color:var(--text-muted);align-self:center;">${t('cat.pick_tier')}</span>
+    <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);align-self:center;">${t('cat.pick_tier')}</span>
     ${product.priceTiers.map(tier => html`
       <button class="tier-chip" data-margin="${+tier.margin}" data-act="pick-tier">
         ${tier.label} <span class="tier-margin">${tier.margin}%</span>
@@ -4545,7 +4545,7 @@ async function batchGenPOs() {
       sizeLg: false,
       bodyHtml: html`
         <div style="overflow-x:auto;max-height:280px;overflow-y:auto;">
-          <table style="width:100%;font-size:12px;border-collapse:collapse;">
+          <table style="width:100%;font-size:var(--fs-meta, 12px);border-collapse:collapse;">
             <thead><tr style="color:var(--text-muted);">
               <th style="text-align:start;padding:4px 6px;">${t('po.supplier')}</th>
               <th style="text-align:start;padding:4px 6px;">${t('po.item')}</th>
@@ -4665,7 +4665,7 @@ function renderPurchaseOrders() {
     else aging.d60++;
   }
   const agingHtml = unpaidPOs.length > 0 ? html`
-    <div class="ap-aging-bar" style="display:flex;gap:12px;flex-wrap:wrap;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius);margin-bottom:12px;font-size:12.5px;align-items:center;">
+    <div class="ap-aging-bar" style="display:flex;gap:12px;flex-wrap:wrap;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius);margin-bottom:12px;font-size:var(--fs-meta, 12.5px);align-items:center;">
       <span style="font-weight:600;color:var(--text-muted);">${t('po.ap_aging')}</span>
       <span style="color:var(--success);">● ${aging.current} ${t('po.aging_lt30')}</span>
       <span style="color:var(--warning);">● ${aging.d30} ${t('po.aging_30_60')}</span>
@@ -4678,7 +4678,7 @@ function renderPurchaseOrders() {
     <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
       <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span>${t('po.title')}</span></h3>
       <input type="search" id="poSearch" class="search-input" aria-label="${t('a11y.search_pos')}" placeholder="${t('po.search_ph')}" value="${poSearchTerm}" style="max-width:200px;">
-      <select id="poStatusSel" style="background:var(--bg-elev);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
+      <select id="poStatusSel" style="background:var(--bg-elev);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm, 6px);padding:4px 8px;font-size:var(--fs-meta, 12px);">
         <option value=""${poStatusFilter===''?' selected':''}>${t('common.all')}</option>
         <option value="draft"${poStatusFilter==='draft'?' selected':''}>${t('po.status.draft')}</option>
         <option value="ordered"${poStatusFilter==='ordered'?' selected':''}>${t('po.status.ordered')}</option>
@@ -4689,7 +4689,7 @@ function renderPurchaseOrders() {
     </div>
     ${agingHtml}
     ${relevant.length === 0
-      ? html`<p style="color:var(--text-muted); font-size:13px;">${t('po.empty')}</p>`
+      ? html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px);">${t('po.empty')}</p>`
       : (() => {
           const page = relevant.slice(0, poDisplayLimit);
           const loadMoreRow = relevant.length > poDisplayLimit
@@ -4720,13 +4720,13 @@ function renderPurchaseOrders() {
             const progressPct = ordered > 0 ? Math.min(100, (receivedSoFar / ordered) * 100) : 0;
             const isPartial = po.status === 'partial';
             const progressHtml = isPartial && ordered > 0 ? html`
-              <div style="margin-top:4px; font-size:11px; color:var(--text-muted);">${t('po.received_so_far')}: ${receivedSoFar}${poUnit} / ${ordered}${poUnit}</div>
+              <div style="margin-top:4px; font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">${t('po.received_so_far')}: ${receivedSoFar}${poUnit} / ${ordered}${poUnit}</div>
               <div class="po-progress-bar"><div style="width:${progressPct.toFixed(1)}%;background:var(--primary);height:100%;border-radius:2px;"></div></div>` : '';
             return html`
             <tr>
               <td><strong>${po.itemName || po.id}</strong>${progressHtml}</td>
               <td style="color:var(--text-dim);">${po.supplierName || '—'}</td>
-              <td style="font-size:12px; color:var(--text-muted);">${po.orderedAt || ''}</td>
+              <td style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${po.orderedAt || ''}</td>
               <td>
                 <span class="po-badge ${po.status}">${isPartial ? t('po.partial') : t('po.status.' + po.status)}</span>
                 ${po.supplierInvoice ? (po.invoiceDiscrepancy
@@ -4734,7 +4734,7 @@ function renderPurchaseOrders() {
                   : html`<span class="ap-matched-badge" title="${t('po.ap_matched')}">✔ ${t('po.ap_matched')}</span>`) : ''}
               </td>
               <td style="white-space:nowrap;">
-                ${(po.status === 'ordered' || isPartial) ? html`<button class="btn small success" data-act="po-receive" data-id="${po.id}">${isPartial ? t('po.receive_more') : t('po.receive')}</button>` : html`<span style="font-size:11px; color:var(--text-muted);">${po.receivedAt || ''}</span>`}
+                ${(po.status === 'ordered' || isPartial) ? html`<button class="btn small success" data-act="po-receive" data-id="${po.id}">${isPartial ? t('po.receive_more') : t('po.receive')}</button>` : html`<span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">${po.receivedAt || ''}</span>`}
                 ${isPartial ? html`<button class="btn small ghost" data-act="po-close" data-id="${po.id}" style="margin-inline-start:4px;">${t('po.close_po')}</button>` : ''}
                 ${(po.status === 'received' || isPartial) ? html`<button class="btn small ghost pro-only" data-act="po-record-invoice" data-id="${po.id}" style="margin-inline-start:4px;" title="${t('po.ap_record')}">${_iIcoL('receipt', '', 16)}${t('po.ap_record')}</button>` : ''}
                 <button class="btn danger small" data-act="po-del" data-id="${po.id}" style="margin-inline-start:4px;" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
@@ -4988,7 +4988,7 @@ async function openStockTransferModal(itemId) {
     saveLabel: t('inv.transfer_confirm') || 'Transfer',
     sizeLg: false,
     bodyHtml: html`
-      <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">
+      <p style="font-size:var(--fs-body, 13px);color:var(--text-muted);margin:0 0 12px;">
         ${t('inv.transfer_from') || 'From'}: <strong>${curLoc}</strong>
         · ${t('inv.current_stock') || 'In stock'}: <strong>${maxQty} ${unit}</strong>
       </p>
@@ -4999,7 +4999,7 @@ async function openStockTransferModal(itemId) {
       </select>
       <label style="margin-top:12px;">${t('inv.transfer_qty') || 'Quantity to move'} (${unit})</label>
       <input type="number" id="stQty" min="1" max="${maxQty}" step="1" value="${maxQty}">
-      <p style="font-size:11.5px;color:var(--text-dim);margin-top:6px;">
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-dim);margin-top:6px;">
         ${t('inv.transfer_split_hint') || 'Moving less than the full amount splits the spool: a new spool is created at the destination.'}
       </p>`,
     async onSave(modal) {

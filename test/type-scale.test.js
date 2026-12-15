@@ -50,7 +50,7 @@ const INLINE_CEILING = {
   'renderer/expenses.js': 28,
   'renderer/index.html': 149,
   'renderer/integrations.js': 17,
-  'renderer/inventory.js': 153,
+  'renderer/inventory.js': 2,
   'renderer/invoicing.js': 8,
   'renderer/kanban.js': 33,
   'renderer/logs.js': 16,
