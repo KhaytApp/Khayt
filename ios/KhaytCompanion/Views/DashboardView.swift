@@ -514,7 +514,7 @@ struct DashboardView: View {
                     TodayRow(id: order.id, dot: order.isOverdue ? KhaytDesign.late : KhaytDesign.note,
                              title: (order.project?.isEmpty == false ? order.project : nil) ?? order.reference,
                              detail: DueDateParser.parse(order.dueDate ?? "").map {
-                                 $0.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale))
+                                 $0.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale).gregorian())
                              } ?? "") { openOrder = order }
                 },
                 footer: TodayRow(id: "all", title: L10n.tr("today.all_jobs")) { ordersNav.openOrders() })

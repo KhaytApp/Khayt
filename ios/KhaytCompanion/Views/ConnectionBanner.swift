@@ -359,13 +359,15 @@ struct ConnectionBanner: View {
     /// When the book was copied: the time alone today, the date with it on
     /// any other day (UI review Dec 13: "as of 11:11 AM" on a copy from last
     /// week read as today's).
-    nonisolated static func asOfWhen(_ date: Date?, now: Date = Date(), calendar: Calendar = .current,
+    nonisolated static func asOfWhen(_ date: Date?, now: Date = Date(), calendar: Calendar = L10n.calendar,
                                      locale: Locale = L10n.locale) -> String {
         guard let date else { return "—" }
-        var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(locale)
+        // In the calendar it was given (Gregorian): a style left to itself
+        // writes the phone's own ("Jmd. II 26, 1448 AH").
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar).locale(locale)
         style.timeZone = calendar.timeZone
         if !calendar.isDate(date, inSameDayAs: now) {
-            style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)
+            style = Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: calendar).locale(locale)
             style.timeZone = calendar.timeZone
         }
         return date.formatted(style)

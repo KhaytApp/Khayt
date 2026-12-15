@@ -57,7 +57,7 @@ enum CareWords {
     static func day(_ iso: String) -> String {
         guard let ms = CareRules.parseISO(iso) else { return iso }
         let d = Date(timeIntervalSince1970: ms / 1000)
-        return "\u{2068}" + d.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.locale)) + "\u{2069}"
+        return "\u{2068}" + d.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.locale).gregorian()) + "\u{2069}"
     }
 
     static func orderBy(_ row: CareRules.BuyRow) -> String {

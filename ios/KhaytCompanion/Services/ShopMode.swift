@@ -210,9 +210,5 @@ enum MonthSpend {
 extension Calendar {
     /// Gregorian, in this phone's time zone: the shop's month as its wall
     /// calendar has it, whatever calendar the phone is set to.
-    static var gregorianHere: Calendar {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = .current
-        return c
-    }
+    static var gregorianHere: Calendar { L10n.calendar }
 }
