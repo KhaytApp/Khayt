@@ -1,0 +1,2 @@
+- Groundwork for linked folders on Windows and Linux: the desktop now follows the Mac's rules for which linked folders in a shared book belong to which computer, so a link or unlink on one computer never removes another's.
+- A NAS or shared folder linked on two computers will count as one set of models: two files are the same model when they sit at the same place inside the linked folder and have the same contents. A file with no fingerprint yet is always shown.
