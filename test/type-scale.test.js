@@ -60,7 +60,7 @@ const INLINE_CEILING = {
   'renderer/online.js': 19,
   'renderer/operations-extras.js': 20,
   'renderer/ops-locations.js': 22,
-  'renderer/order-flows.js': 86,
+  'renderer/order-flows.js': 3,
   'renderer/plugins.js': 30,
   'renderer/printfiles.js': 22,
   'renderer/settings.js': 333,
