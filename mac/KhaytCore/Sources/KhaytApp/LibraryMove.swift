@@ -19,14 +19,9 @@ enum LibraryMove {
     /// Room left over after the move, so the destination is not filled to 0.
     static let headroom: Double = 256 * 1024 * 1024
 
-    private static func norm(_ p: String) -> String {
-        URL(fileURLWithPath: p.trimmingCharacters(in: .whitespacesAndNewlines)).standardizedFileURL.path
-    }
-
     /// `convert-paths.js under`: the folder itself, or inside it.
     static func under(_ child: String, _ dir: String) -> Bool {
-        let c = norm(child), d = norm(dir)
-        return c == d || c.hasPrefix(d.hasSuffix("/") ? d : d + "/")
+        LinkedFolderList.under(child, dir)
     }
 
     /// The folders to move files OUT of: every root this install has used,
