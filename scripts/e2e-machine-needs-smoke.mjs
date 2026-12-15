@@ -19,7 +19,11 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT FAILED: ' + m); console.l
 const shot = process.env.KHAYT_SHOT_DIR || '';
 
 const now = Date.now();
-const today = new Date(); today.setHours(0, 5, 0, 0);
+// The CORE One's print finished at 00:05 today, or a minute ago when the run starts before 00:05.
+// A fixed 00:05 was in the FUTURE for a run between midnight and 00:05: "Bed is clear" then
+// stamped a moment before the finish, the bed stayed waiting (waiting-at-machine wants the clear
+// AFTER the finish), and the merge queue failed at 00:04 UTC on Dec 15 (run 49423885991).
+const today = new Date(Math.min(new Date(now).setHours(0, 5, 0, 0), now - 60000));
 const yest = new Date(now - 86400000); yest.setHours(18, 40, 0, 0);
 // 192.0.2.x: documentation addresses, so main's polls never reach a device.
 const machines = [
