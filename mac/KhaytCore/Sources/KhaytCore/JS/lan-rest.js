@@ -344,6 +344,100 @@
     };
   }
 
+  /** What a phone may change on a copy (docs/LAN_API.md). Anything else is refused. */
+  const DUPLICATE_FIELDS = ['project', 'dueDate', 'machineId'];
+
+  /**
+   * `POST /api/orders/:id/duplicate` — another of a job, built by the computer
+   * that holds the book (~/Khayt-proposals/duplicate-job-lan.md). The phone
+   * names the job and nothing else about its money: the input is
+   * `lib/record-duplicate.js jobInput` (the desk's Duplicate and the Mac's ⌘D
+   * save the same), the record `newOrder`'s, numbered like `orderCreate`'s.
+   *
+   * `raw` may set `project`, `dueDate` (a job copy only) and `machineId`; any
+   * other key is 400 `bad_field` and nothing is written — a price, a margin
+   * or a customer is never the phone's to give. A voided original copies like
+   * any other: the desk's own "New invoice" after a void is this copy.
+   *
+   * `ctx`: `{ nowMs, rand, tokens, viaToken }`, as `orderCreate`'s. Pure.
+   */
+  function orderDuplicate(cur, orderId, raw, ctx) {
+    const original = list(cur, 'printLog').find((o) => o && o.id === orderId);
+    if (!original) return { status: 404, body: { error: 'Order not found', code: 'gone' } };
+    const parsed = cleanBody(raw);
+    if (!parsed) return { status: 400, body: { error: 'Invalid body', code: 'bad_body' } };
+    for (const k of Object.keys(parsed)) {
+      if (!DUPLICATE_FIELDS.includes(k)) return { status: 400, body: { error: 'Not a field a copy takes', code: 'bad_field', field: k.slice(0, 64) } };
+    }
+    // A quote copies as a quote, and a new quote is pricing: an API token holds
+    // no quote scope (orderPatch's rule, the same answer).
+    const waiting = original.status === 'quote'
+      || (original.status === 'on_hold' && !!original.hasQuote && !original.quoteAcceptedAt && !original.clientApprovedAt);
+    if (ctx && ctx.viaToken === true && waiting) {
+      return { status: 403, body: { error: 'insufficient_scope', required: 'quotes:write' } };
+    }
+    const asQuote = original.status === 'quote';
+    let project = null;
+    if (parsed.project !== undefined) {
+      project = typeof parsed.project === 'string' ? parsed.project.trim() : '';
+      if (!project || project.length > 200) return { status: 400, body: { error: 'The name must be 1 to 200 characters', code: 'bad_project' } };
+    }
+    let dueDate = null;
+    if (parsed.dueDate !== undefined) {
+      if (asQuote) return { status: 400, body: { error: 'A quote has no due date', code: 'quote_has_no_due' } };
+      const d = typeof parsed.dueDate === 'string' ? parsed.dueDate : '';
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+      const real = m && (() => { const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return t.getUTCFullYear() === +m[1] && t.getUTCMonth() === +m[2] - 1 && t.getUTCDate() === +m[3]; })();
+      if (!real) return { status: 400, body: { error: 'The due date must be YYYY-MM-DD', code: 'bad_due' } };
+      dueDate = d;
+    }
+    let machine = null;
+    if (parsed.machineId !== undefined) {
+      const machineId = wireId(parsed.machineId);
+      machine = machineId ? list(cur, 'machines').find((x) => x && String(x.id) === machineId) : null;
+      if (!machine) return err(404, 'Machine not found');
+    }
+    const N = OrderNew();
+    const D = req('KhaytRecordDuplicate', './record-duplicate.js');
+    if (!N || typeof N.newOrder !== 'function' || !D || typeof D.jobInput !== 'function') return err(500, 'The order rules could not be loaded');
+    const settings = deepCopy((cur && cur.settings) || {});
+    const clients = list(cur, 'clients');
+    const input = D.jobInput(deepCopy(original), {
+      settings, inventory: list(cur, 'inventory'), consumables: list(cur, 'consumables'), clients,
+    });
+    // A job with no parts was priced by a typed figure (a phone's thin job),
+    // which a copy never carries: it would be a new invoice for 0. Refused.
+    if (!input.parts.length) return { status: 409, body: { error: 'A job with no parts cannot be priced again', code: 'no_parts' } };
+    // `onceGroup` is the cart's bookkeeping, not the job's (the desk's Save strips it too).
+    input.parts = input.parts.map((p) => { if (!p.onceGroup) return p; const { onceGroup, ...rest } = p; return rest; });
+    if (project) input.project = project;
+    if (dueDate) input.dueDate = dueDate;
+    if (machine) input.machineId = String(machine.id);
+    const tok = (ctx && ctx.tokens) || {};
+    const order = N.newOrder(input, {
+      settings, orders: list(cur, 'printLog'), clients, consumables: list(cur, 'consumables'),
+      now: nowOf(ctx), tokens: tok,
+    });
+    if (!tok.id && ctx && typeof ctx.rand === 'string' && /^[0-9a-z]{4}$/.test(ctx.rand)) order.id = `${order.jobNumber}-${ctx.rand}`;
+    const cl = order.clientId ? clients.find((c) => c && c.id === order.clientId) : null;
+    order.client = cl ? (ContentLanguages().read(cl, 'name', settings.lang || 'en', settings) || null) : null;
+    order.machine = machine ? (machine.name || null) : null;
+    return {
+      status: 201,
+      body: {
+        ok: true,
+        order: {
+          id: order.id, project: order.project, client: order.client,
+          status: order.status, price: order.price, material: order.material || null,
+          dueDate: order.dueDate, quoteExpiresAt: order.quoteExpiresAt,
+        },
+        duplicateOf: original.id,
+      },
+      store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
+      emit: { channel: 'lan-order-created', payload: { order, settingsChanged: changedKeys((cur && cur.settings) || {}, settings) } },
+    };
+  }
+
   /**
    * "Import once" (lib/import-once.js): a job a phone made before the H1 fix,
    * created here as the owner approves it. AT A PRE-PRODUCTION STAGE — a quote
@@ -1334,7 +1428,7 @@
     LAN_SPOOL_FIELDS, LAN_SPOOL_READ_FIELDS, pickLanSpoolFields, pickLanSpoolRead,
     ORDER_STATUSES, WAITING_STATUSES,
     ordersList, machinesList, inventoryList, waitingList, clientsList, orderQuoteUrl, quotePart,
-    orderCreate, orderImport, orderPatch, orderApprove,
+    orderCreate, orderDuplicate, orderImport, orderPatch, orderApprove,
     inventoryCreate, inventoryPatch, inventoryDelete,
     waitingListPatch, wasteCreate, machineBedClear,
     historyTarget, historyBody, printedOutside,

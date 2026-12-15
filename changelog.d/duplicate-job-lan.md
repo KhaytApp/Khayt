@@ -1,0 +1,2 @@
+- A phone paired to the Windows or Linux app can duplicate a job: the computer makes the copy by its own Duplicate rule, priced again by the shop's rules, with nothing the phone types touching the price. A retry after a lost answer never makes a second copy.
+- Duplicate on the desktop no longer links the copy to a customer who has been deleted: it starts as a walk-in. A hand-made part in a job with one-off labour now keeps its own labour cost in the copy, as a reprint already did.

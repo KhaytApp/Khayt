@@ -1769,6 +1769,28 @@ A Klipper printer's own recent prints, read by the computer for the phone (Figma
 | 409 | `{"error":"This printer does not keep a history Khayt can read. …","code":"no-history"}`: not a Klipper (Moonraker) printer, or under service |
 | 502 | `{"error":"Could not read the printer's history.","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`). One fixed sentence; the printer's own error stays in this computer's log |
 
+### `POST /api/orders/{id}/duplicate`
+
+**Windows/Linux** (the Mac: its own PR). Another of a job, built by this computer from the job itself — the rule the desk's Duplicate and the Mac's ⌘D save by (`lib/record-duplicate.js` `jobInput`, then `lib/order-new.js` `newOrder`; `lib/lan-rest.js` `orderDuplicate`). Held to `test/fixtures/duplicate-job-vectors.json`.
+
+Body (all optional; `{}` is "another of this job, as it was"):
+
+| Key | Rule |
+|---|---|
+| `project` | 1–200 characters, trimmed; else `400 bad_project` |
+| `dueDate` | `YYYY-MM-DD`, a job's copy only (`400 quote_has_no_due` on a quote's); else `400 bad_due`. Absent: estimated from the queue |
+| `machineId` | a machine in the book; else `404 Machine not found` |
+
+Any other key is `400 { code: 'bad_field', field }` and nothing is written: a copy is priced by the shop's rules (its parts costed again, the shop's default margin), never by the phone.
+
+What is carried: the parts (their run removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
+
+- `201 { ok, order: { id, project, client, status, price, material, dueDate, quoteExpiresAt }, duplicateOf }`, and `lan-order-created` to the window.
+- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries).
+- Role: `orders:write`; a copy of a quote still waiting is `quote:write`. An API token copying a quote: `403 insufficient_scope`.
+- Every answer to a signed request is signed (`x-khayt-reply-mac`). `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
+- `Idempotency-Key`: keyed, and a money key (kept 48 h): a retry after a lost answer replays the first copy.
+
 ### `POST /api/orders/{id}/printed-outside`
 
 > **Served by both apps** (Nov 2026, drafts), through the shared rule
