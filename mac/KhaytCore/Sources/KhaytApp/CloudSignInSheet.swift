@@ -90,7 +90,7 @@ struct CloudSignInSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.cloud_sign_in")).font(.headline)
+            Text(shop.words.callIt("mac.cloud_sign_in")).font(TypeScale.title())
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
@@ -114,7 +114,7 @@ struct CloudSignInSheet: View {
             }
 
             Text(shop.words.callIt("mac.cloud_passphrase_why"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             // Keeping the unlocked key is what lets the next launch open signed
@@ -122,7 +122,7 @@ struct CloudSignInSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Toggle(shop.words.callIt("mac.cloud_remember"), isOn: $remember)
                 Text(shop.words.callIt("mac.cloud_remember_why"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -143,14 +143,14 @@ struct CloudSignInSheet: View {
                             .focused($focused, equals: .url)
                     }
                     Text(shop.words.callIt("mac.cloud_own_server_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     // The address can come from the BOOK (a book carried in from elsewhere), and the
                     // password goes wherever it points: said plainly, with the host, whenever it is
                     // not Khayt Cloud (Mac audit LOW, Dec 9).
                     if let host = Self.foreignHost(url) {
                         Text(shop.words.callIt("mac.cloud_not_official", ["host": .string(host)]))
-                            .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption(weight: .medium)).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -161,7 +161,7 @@ struct CloudSignInSheet: View {
 
             if let problem = shop.cloudProblem {
                 Text(problem)
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -198,10 +198,10 @@ struct CloudSignInSheet: View {
     /// can recover.
     private var reset: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.cloud_reset_title")).font(.headline)
+            Text(shop.words.callIt("mac.cloud_reset_title")).font(TypeScale.title())
 
             Text(shop.words.callIt("mac.cloud_reset_note"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
@@ -229,11 +229,11 @@ struct CloudSignInSheet: View {
             }
 
             if let said = shop.moveNotices.first {
-                Text(said).font(.callout).foregroundStyle(.secondary)
+                Text(said).font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = shop.cloudProblem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

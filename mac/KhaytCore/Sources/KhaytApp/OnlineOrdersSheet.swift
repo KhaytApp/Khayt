@@ -20,14 +20,14 @@ struct OnlineOrdersSheet: View {
     var body: some View {
         SheetFrame(width: 520) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("mac.online_orders")).font(.headline)
+                Text(shop.words.callIt("mac.online_orders")).font(TypeScale.title())
                 Text(shop.words.callIt("mac.online_orders_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let problem = shop.onlineProblem ?? shop.webStoreAutoProblem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // GOOD NEWS IS NOT A WARNING: what an import did, and the quote it
@@ -38,14 +38,14 @@ struct OnlineOrdersSheet: View {
                     Text(shop.words.callIt("mac.qfe_made", [
                         "job": .string(Figure.isolated(made.jobId)),
                         "name": .string(made.customer.isEmpty ? "—" : Figure.isolated(made.customer))]))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                     Spacer()
                     Button(shop.words.callIt("mac.qfe_open_job")) { shop.openOnlineMade() }
                         .controlSize(.small)
                 }
             }
             if let notice = shop.onlineNotice {
-                Text(notice).font(.caption).foregroundStyle(.secondary)
+                Text(notice).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -56,7 +56,7 @@ struct OnlineOrdersSheet: View {
                 // designs: nothing is wrong, the storefront simply has not
                 // sent anything since the last look.
                 Text(shop.words.callIt("mac.online_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 ForEach(shop.onlineOrders) { order in
                     OnlineOrderCard(shop: shop, order: order)
@@ -73,14 +73,14 @@ struct OnlineOrdersSheet: View {
             let jobs = shop.webStoreJobs()
             if !jobs.isEmpty {
                 Divider().padding(.vertical, 4)
-                Text(shop.words.callIt("mac.webstore_became_jobs")).font(.subheadline.weight(.medium))
+                Text(shop.words.callIt("mac.webstore_became_jobs")).font(TypeScale.caption(weight: .medium))
                 ForEach(jobs) { job in
                     WebStoreJobRow(shop: shop, job: job,
                                    isNew: shop.webStoreArrived.contains { $0.jobId == job.jobId })
                 }
             }
             if let said = shop.webStoreStatusSaid {
-                Text(said).font(.caption).foregroundStyle(.secondary)
+                Text(said).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
@@ -113,22 +113,22 @@ private struct WebStoreJobRow: View {
             // back to front.
             Text(Figure.isolated(job.reference)).font(TypeScale.figure(.caption))
                 .foregroundStyle(.secondary)
-            Image(systemName: "arrow.forward").font(.caption2).foregroundStyle(Khayt.faint)
+            Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 .flipsForRightToLeftLayoutDirection(true)
             Text(Figure.isolated(job.jobId)).font(TypeScale.figure(.caption))
             if !job.customer.isEmpty {
-                Text(job.customer).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(job.customer).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 6)
             if isNew {
-                Text(shop.words.callIt("mac.webstore_new")).font(.caption2.weight(.semibold))
+                Text(shop.words.callIt("mac.webstore_new")).font(TypeScale.caption(weight: .semibold))
                     .foregroundStyle(Khayt.brand)
             }
             if let stage = job.stage {
-                Text(shop.words.callIt(stage.key)).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt(stage.key)).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             if job.paid {
-                Text(shop.words.callIt("mac.webstore_paid")).font(.caption)
+                Text(shop.words.callIt("mac.webstore_paid")).font(TypeScale.caption())
                     .foregroundStyle(Khayt.done)
             }
         }
@@ -145,7 +145,7 @@ private struct OnlineOrderCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(order.title).font(.body.weight(.medium)).lineLimit(1)
+                Text(order.title).font(TypeScale.body(weight: .medium)).lineLimit(1)
                 Spacer()
                 // ONLY WHEN THE TITLE DOES NOT ALREADY SAY IT. khayt-cloud
                 // titles a storefront order "Salla order — SL-2291", so the
@@ -153,11 +153,11 @@ private struct OnlineOrderCard: View {
                 // hand-typed customer request has no platform in its title and
                 // still needs one.
                 if let chip = platformChip {
-                    Text(chip).font(.caption).foregroundStyle(Khayt.faint)
+                    Text(chip).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
             }
             if !order.customer.isEmpty {
-                Text(order.customer).font(.caption).foregroundStyle(.secondary)
+                Text(order.customer).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             // THE VISITOR'S MODEL, from the quote form: what it is, and how
             // long the cloud keeps it. Imported with the request; after the
@@ -186,15 +186,15 @@ private struct OnlineOrderCard: View {
                     Text(Figure.isolated("\(line.qty)×")).font(TypeScale.figure(.caption))
                         .foregroundStyle(Khayt.faint)
                         .frame(width: 28, alignment: .trailing)
-                    Text(line.name).font(.callout).lineLimit(1)
+                    Text(line.name).font(TypeScale.body()).lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(reading(line)).font(.caption)
+                    Text(reading(line)).font(TypeScale.caption())
                         .foregroundStyle(line.unmatched ? Khayt.attention : .secondary)
                 }
                 // What the customer chose. The storefront's own words, so
                 // they are shown as sent rather than translated.
                 if !line.options.isEmpty {
-                    Text(verbatim: line.optionText).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: line.optionText).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .padding(.leading, 36)
                 }
             }
@@ -206,7 +206,7 @@ private struct OnlineOrderCard: View {
             // wonder why the others went and this did not.
             if let key = waitingKey {
                 Text(shop.words.callIt(key))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -321,16 +321,16 @@ private struct QuoteRequestDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let qty = order.lines.first?.qty, qty > 1 {
-                Text(shop.words.callIt("mac.qfe_qty", ["n": .number(Double(qty))])).font(.caption)
+                Text(shop.words.callIt("mac.qfe_qty", ["n": .number(Double(qty))])).font(TypeScale.caption())
             }
             if let notes = order.item.text("description"), !notes.isEmpty {
                 // The visitor's own words, shown as sent.
-                Text(verbatim: notes).font(.callout).lineLimit(4)
+                Text(verbatim: notes).font(TypeScale.body()).lineLimit(4)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let contact = order.item.text("contact"), !contact.isEmpty {
                 Label { Text(verbatim: contact).textSelection(.enabled) } icon: { Image(systemName: "person") }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .environment(\.layoutDirection, .leftToRight)
             }
             if let link = order.item.text("link"), let url = URL(string: link),
@@ -338,7 +338,7 @@ private struct QuoteRequestDetails: View {
                 Link(destination: url) {
                     Label { Text(verbatim: link).lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: "link") }
                 }
-                .font(.caption)
+                .font(TypeScale.caption())
                 // A model site's page: whoever downloads it is bound by its
                 // licence, and a print of a NonCommercial or personal-use
                 // model may not be sold — the quote is that sale.
@@ -346,12 +346,12 @@ private struct QuoteRequestDetails: View {
                 if site != .web {
                     Label(shop.words.callIt("mac.qfe_link_licence", ["site": .string(site.displayName)]),
                           systemImage: "exclamationmark.shield")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let shown = QuoteFormFile.Shown(order.item.payload) {
-                Text(shown.note(shop.words)).font(.caption).foregroundStyle(.secondary)
+                Text(shown.note(shop.words)).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -365,10 +365,10 @@ private struct QuoteFormFileRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "cube").font(.caption).foregroundStyle(.secondary)
-            Text(verbatim: file.name).font(.caption).lineLimit(1).truncationMode(.middle)
+            Image(systemName: "cube").font(TypeScale.caption()).foregroundStyle(.secondary)
+            Text(verbatim: file.name).font(TypeScale.caption()).lineLimit(1).truncationMode(.middle)
             if file.bytes >= 0 {
-                Text(Figure.isolated(Format.fileSize(Int64(file.bytes)))).font(.caption)
+                Text(Figure.isolated(Format.fileSize(Int64(file.bytes)))).font(TypeScale.caption())
                     .foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 6)
@@ -377,7 +377,7 @@ private struct QuoteFormFileRow: View {
                      ? shop.words.callIt("mac.qfe_file_gone")
                      : shop.words.callIt("mac.qfe_file_until", [
                          "day": .string(shop.words.say(until, Date.FormatStyle(date: .abbreviated, time: .shortened)))]))
-                    .font(.caption).foregroundStyle(until < Date() ? Khayt.attention : .secondary)
+                    .font(TypeScale.caption()).foregroundStyle(until < Date() ? Khayt.attention : .secondary)
             }
         }
     }

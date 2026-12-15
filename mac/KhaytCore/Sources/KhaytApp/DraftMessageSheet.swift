@@ -36,11 +36,11 @@ struct DraftMessageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("mac.draft_a_message")).font(.headline)
+                Text(shop.words.callIt("mac.draft_a_message")).font(TypeScale.title())
                 Text(job.client.isEmpty
                      ? job.project
                      : "\(job.project) · \(job.client)")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
 
             Picker(shop.words.callIt("mac.what_about"), selection: $intent) {
@@ -77,7 +77,7 @@ struct DraftMessageSheet: View {
                 // EDITABLE. It is the shop's message, in the shop's name, and
                 // a draft nobody can change is a draft nobody should send.
                 TextEditor(text: $drafted)
-                    .font(.body)
+                    .font(TypeScale.body())
                     .frame(height: 150)
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
                 HStack {
@@ -87,18 +87,18 @@ struct DraftMessageSheet: View {
                         copied = true
                     }
                     if copied {
-                        Text(shop.words.callIt("mac.copied")).font(.caption)
+                        Text(shop.words.callIt("mac.copied")).font(TypeScale.caption())
                             .foregroundStyle(Khayt.done)
                     }
                     Spacer()
                 }
                 Text(shop.words.callIt("mac.draft_not_sent"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

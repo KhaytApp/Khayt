@@ -105,7 +105,7 @@ struct IntegrationsPane: View {
                     Section {
                         Label(shop.words.callIt("mac.owed_for_desktop", ["n": .number(Double(shop.owedForDesktop))]),
                               systemImage: "tray.full")
-                            .font(.callout)
+                            .font(TypeScale.body())
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -125,7 +125,7 @@ struct IntegrationsPane: View {
                         // "Settings → Cloud", which is the other app's pane —
                         // this Mac has none, and signs in from the Book menu.
                         Text(Self.cloudHint(shop.words))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(showing?.storefronts ?? []) { store in
@@ -149,7 +149,7 @@ struct IntegrationsPane: View {
                 Section(shop.words.callIt("mac.la_section")) {
                     Toggle(shop.words.callIt("mac.la_toggle"), isOn: $liveActivities)
                     Text(shop.words.callIt("mac.la_hint"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -165,7 +165,7 @@ struct IntegrationsPane: View {
                                 TextField("", text: payLink(system.id),
                                           prompt: Text(shop.words.callIt("integ.pay_link_ph")))
                                     .textFieldStyle(.roundedBorder)
-                                    .font(.callout)
+                                    .font(TypeScale.body())
                             }
                         }
                     }
@@ -227,7 +227,7 @@ struct IntegrationsPane: View {
                 Section { TemplatesSection(shop: shop) }
 
                 if let copied {
-                    Section { Text(copied).font(.callout).foregroundStyle(Khayt.done) }
+                    Section { Text(copied).font(TypeScale.body()).foregroundStyle(Khayt.done) }
                 }
             }
             .formStyle(.grouped)
@@ -295,9 +295,9 @@ private struct StorefrontRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
-                Text(store.name).font(.body.weight(.medium))
+                Text(store.name).font(TypeScale.body(weight: .medium))
                 Spacer()
-                Text(directions).font(.caption).foregroundStyle(.secondary)
+                Text(directions).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             if shop.cloudConnected {
                 HStack(spacing: 8) {
@@ -321,7 +321,7 @@ private struct StorefrontRow: View {
                     }
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
             }
         }
         .padding(.vertical, 2)
