@@ -2183,3 +2183,8 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "复制编号";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "放弃更改？";
+"common.discard" = "放弃更改";
+"common.keep_editing" = "继续编辑";

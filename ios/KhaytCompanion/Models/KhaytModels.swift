@@ -413,7 +413,7 @@ struct Client: Codable, Identifiable, Sendable {
 }
 
 /// Draft for creating an order or quote via POST /api/orders.
-struct NewOrderDraft {
+struct NewOrderDraft: Hashable {
     var project = ""
     var client = ""
     var material = ""

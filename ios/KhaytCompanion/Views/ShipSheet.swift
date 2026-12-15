@@ -69,8 +69,8 @@ struct ShipSheet: View {
             .editsShop()
             .navigationTitle(L10n.tr("ship.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges([carrier, service, tracking], cancel: "common.cancel")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.tr("ship.create")) { Task { await save() } }.disabled(saving || !api.canWrite)
                 }
