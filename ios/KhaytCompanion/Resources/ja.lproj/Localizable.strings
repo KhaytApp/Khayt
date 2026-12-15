@@ -2225,3 +2225,14 @@
 "waiting.kind.change" = "変更";
 "waiting.unchecked" = "未確認：ジョブを開く";
 "waiting.undo.kept" = "お金や、ショップが保持するジョブは、それぞれのページで変更します。何も変更されていません。";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Mac から応答がありません。何も保存されていません。";
+"error.mac_no_answer_maybe" = "Mac から時間内に応答がありません。もう一度試す前に、保存されたか確認してください。";
+"error.cloud_no_answer" = "Khayt Cloud から応答がありません。何も保存されていません。";
+"error.cloud_no_answer_maybe" = "Khayt Cloud から時間内に応答がありません。もう一度試す前に、保存されたか確認してください。";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "変更を破棄しますか？";
+"common.discard" = "変更を破棄";
+"common.keep_editing" = "編集を続ける";

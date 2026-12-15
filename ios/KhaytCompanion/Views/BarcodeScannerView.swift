@@ -184,7 +184,7 @@ struct BarcodeScannerView: View {
             accumulator.value.ingestPhotoText(text)
             syncLines()
         } catch {
-            photoError = error.localizedDescription
+            photoError = ErrorWords.say(error)
         }
     }
 

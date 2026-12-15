@@ -2225,3 +2225,14 @@
 "waiting.kind.change" = "Modification";
 "waiting.unchecked" = "non vérifié : ouvrez la commande";
 "waiting.undo.kept" = "L'argent, ou une commande que l'atelier conserve, se modifie sur sa propre page. Rien n'a été modifié.";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Le Mac n'a pas répondu. Rien n'a été enregistré.";
+"error.mac_no_answer_maybe" = "Le Mac n'a pas répondu à temps. Vérifiez si c'est enregistré avant de réessayer.";
+"error.cloud_no_answer" = "Khayt Cloud n'a pas répondu. Rien n'a été enregistré.";
+"error.cloud_no_answer_maybe" = "Khayt Cloud n'a pas répondu à temps. Vérifiez si c'est enregistré avant de réessayer.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "Abandonner les modifications ?";
+"common.discard" = "Abandonner les modifications";
+"common.keep_editing" = "Continuer les modifications";

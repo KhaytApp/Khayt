@@ -30,6 +30,48 @@ enum MoneyBlock {
 
 /// One row of the block: a label, its figure on the trailing edge. `indent`
 /// is the VAT line inside the Total; `tone` colours the figure.
+/// A label (and its note) on the leading side and a figure on the trailing
+/// one, side by side; the figure under the label when they do not fit (UI
+/// review Dec 13, J9): at accessibility sizes always, and, with `fits`, any
+/// time the side-by-side row is wider than the card (a long German label).
+/// Side by side, the figure keeps its width and the label wraps: a figure is
+/// never clipped.
+struct SideOrStacked<Label: View, Value: View>: View {
+    var alignment: VerticalAlignment = .firstTextBaseline
+    /// Also stack when the row does not fit, at any size. Only for a label
+    /// that is one line: a note meant to wrap would always stack it.
+    var fits = false
+    @ViewBuilder let label: Label
+    @ViewBuilder let value: Value
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        if size.isAccessibilitySize {
+            stacked
+        } else if fits {
+            ViewThatFits(in: .horizontal) { side; stacked }
+        } else {
+            side
+        }
+    }
+
+    private var side: some View {
+        HStack(alignment: alignment, spacing: 12) {
+            label
+            Spacer(minLength: 12)
+            value.layoutPriority(1)
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            label
+            value.multilineTextAlignment(.leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct MoneyBlockRow: View {
     let label: String
     let value: String
@@ -37,12 +79,12 @@ struct MoneyBlockRow: View {
     var indent = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        SideOrStacked(fits: true) {
             Text(label)
                 .font(.khayt(indent ? .footnote : .body))
                 .foregroundStyle(indent ? KhaytDesign.note : KhaytDesign.ink)
                 .padding(.leading, indent ? 12 : 0)
-            Spacer(minLength: 12)
+        } value: {
             Text(value)
                 .font((indent ? Font.khayt(.footnote) : Font.khayt(15, .medium, relativeTo: .body)).monospacedDigit())
                 .foregroundStyle(indent ? KhaytDesign.note : tone)
@@ -56,13 +98,14 @@ struct MoneyBlockRow: View {
 /// The large figure: "Owed" (or "Owed after this"), its note beneath, and
 /// the amount in the figure style (Archivo 22) on the trailing edge.
 struct MoneyBlockHero: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let label: String
     var note: String? = nil
     let value: String
     let tone: Color
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        SideOrStacked(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.khayt(.headline))
@@ -71,14 +114,17 @@ struct MoneyBlockHero: View {
                     Text(note)
                         .font(.khayt(.footnote))
                         .foregroundStyle(tone == KhaytDesign.ink ? KhaytDesign.note : tone)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 12)
+        } value: {
             Text(value)
                 .font(Font.khayt(.figure).monospacedDigit())
                 .foregroundStyle(tone)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                // Shrunk to one line beside its label; stacked at accessibility
+                // sizes it has the card's width, and is drawn at its full size.
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)
         }
         .padding(.top, 10)
         .overlay(alignment: .top) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }

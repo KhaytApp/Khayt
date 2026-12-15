@@ -76,7 +76,7 @@ struct Machines: View {
                     // printer it finds does, and the sheet still refuses that —
                     // with the reason, under the list.
                     if let why = Shop.findPrintersCaveat(shop) {
-                        Text(why).font(.caption).foregroundStyle(.secondary)
+                        Text(why).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
@@ -287,10 +287,10 @@ struct MachineCard: View {
         VStack(alignment: .leading, spacing: 6) {
             // Plain, not the attention colour: nothing is wrong (Dev Hub).
             Text(shop.words.callIt("mac.cam_card_none"))
-                .font(.caption).foregroundStyle(.secondary)
-            Text(shop.words.callIt("mac.cam_card_found")).font(.callout).foregroundStyle(.primary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
+            Text(shop.words.callIt("mac.cam_card_found")).font(TypeScale.body()).foregroundStyle(.primary)
             Text(shop.words.callIt("mac.cam_card_note"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Button(shop.words.callIt("mac.cam_card_turn_on")) {
@@ -310,19 +310,19 @@ struct MachineCard: View {
         VStack(alignment: .leading, spacing: 6) {
             if let move {
                 Text(shop.words.callIt("mac.moved_here", ["host": .string(move.to)]))
-                    .font(.callout).foregroundStyle(.primary)
+                    .font(TypeScale.body()).foregroundStyle(.primary)
                 // Why Khayt is sure, in the shop's language. The rule's own
                 // `why` is English, and an Arabic shop saw it on this card
                 // (#2448 review). A guess says nothing here: `mac.moved_maybe`
                 // below already says check before you apply.
                 if let why = Self.relocationWhyKey(move.confidence) {
                     Text(shop.words.callIt(why))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !move.isIdentity {
                     Text(shop.words.callIt("mac.moved_maybe"))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 8) {
@@ -371,18 +371,18 @@ struct MachineCard: View {
             // only the second has a fix the shop can make.
             if move == nil, shop.movedNotFound.contains(machine.id), shop.relocateNote == nil {
                 Text(shop.words.callIt("mac.moved_dhcp_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = shop.relocateProblem {
                 Text(problem)
-                    .font(.caption).foregroundStyle(Khayt.late)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let note = shop.relocateNote {
                 // Not an alarm. "Nothing answered" is a real answer to a
                 // question the shop asked, and so is "moved to .56".
                 Text(note)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -426,7 +426,7 @@ struct MachineCard: View {
                     .fill(swatch)
                     .frame(width: 4, height: 30)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(machine.name).font(.title3.weight(.semibold)).lineLimit(1)
+                    Text(machine.name).font(TypeScale.title(weight: .semibold)).lineLimit(1)
                         // The name is the handle: clicking it opens the printer,
                         // the way clicking a job's name opens the job.
                         .onTapGesture(count: 2) {
@@ -439,13 +439,13 @@ struct MachineCard: View {
                     // ragged. It earns its place on the third: "Bambu X1C" is
                     // the shop's name for a Bambu Lab X1 Carbon.
                     if !machine.model.isEmpty, !machine.model.caseInsensitiveEquals(machine.name) {
-                        Text(machine.model).font(.caption).foregroundStyle(.secondary)
+                        Text(machine.model).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     // Which site it stands in, for a shop with more than one.
                     // Nothing for a machine with none: most shops have one site.
                     if let site = shop.locationName(machine.locationId) {
                         Label(site, systemImage: "mappin.and.ellipse")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .labelStyle(.titleAndIcon).lineLimit(1)
                     }
                 }
@@ -480,14 +480,14 @@ struct MachineCard: View {
                         BedPlan(x: x, y: y, widest: shop.widestBed, deepest: shop.deepestBed)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(shop.words.callIt("mac.bed"))
-                                .font(.caption).foregroundStyle(.secondary)
-                            Text(verbatim: "\(bed) \(shop.words.callIt("mac.unit_mm"))").font(.callout.weight(.semibold)).monospacedDigit()
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
+                            Text(verbatim: "\(bed) \(shop.words.callIt("mac.unit_mm"))").font(TypeScale.body(weight: .semibold)).monospacedDigit()
                             // The dashed rectangle needs naming, or a small
                             // square inside a big one reads as a rendering
                             // fault rather than as a comparison.
                             Text(shop.words.callIt("mac.bed_against",
                                  ["w": .string("\(Int(saturating: shop.widestBed))"), "d": .string("\(Int(saturating: shop.deepestBed))")]))
-                                .font(.caption2).foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                 // It wrapped to one truncated line — "dashed:
                                 // the largest bed…" says nothing at all.
                                 .fixedSize(horizontal: false, vertical: true)
@@ -542,10 +542,10 @@ struct MachineCard: View {
                             // Isolated: "8,419 / 8,000" is used / limit, and in
                             // an Arabic line the two swapped places.
                             Text(verbatim: Figure.isolated(shop.words.numeral(Int(saturating: wear.wear)) + " / " + shop.words.numeral(Int(saturating: wear.threshold))) + " " + shop.words.callIt("common.grams"))
-                                .font(.callout).monospacedDigit()
+                                .font(TypeScale.body()).monospacedDigit()
                             if wear.over {
                                 Text(shop.words.callIt("mac.nozzle_due"))
-                                    .font(.caption.weight(.semibold))
+                                    .font(TypeScale.caption(weight: .semibold))
                                     .foregroundStyle(Khayt.attention)
                             }
                         }
@@ -565,7 +565,7 @@ struct MachineCard: View {
                     // whose source is not stated is a number nobody can check.
                     if machine.hasPrinterHistory {
                         Text(shop.words.callIt("mac.wear_from_printer"))
-                            .font(.caption2).foregroundStyle(Khayt.faint)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     }
                 }
             }
@@ -583,7 +583,7 @@ struct MachineCard: View {
             if let materials = machine.compatMaterials, !materials.isEmpty {
                 DetailSection(shop.words.callIt("mac.takes")) {
                     Text(materials.joined(separator: " · "))
-                        .font(.callout)
+                        .font(TypeScale.body())
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -609,7 +609,7 @@ struct MachineCard: View {
                     VStack(alignment: .leading, spacing: 7) {
                         if upkeep.tasks.isEmpty {
                             Text(shop.words.callIt("maint.no_tasks"))
-                                .font(.caption).foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         }
                         ForEach(upkeep.tasks) { task in
                             Upkeep(task: task, machine: machine, shop: shop)
@@ -623,7 +623,7 @@ struct MachineCard: View {
                                 Button(shop.words.callIt("mac.pb_title")) {
                                     Task { await shop.askForPartsList() }
                                 }
-                                .buttonStyle(.borderless).font(.caption)
+                                .buttonStyle(.borderless).font(TypeScale.caption())
                             }
                         }
                     }
@@ -699,26 +699,26 @@ struct Upkeep: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(task.name.isEmpty ? shop.words.callIt("mac.unnamed") : task.name)
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(task.name.isEmpty ? AnyShapeStyle(.secondary)
                                                        : AnyShapeStyle(.primary))
                     .lineLimit(1)
                 if let every {
                     Text(verbatim: "\(shop.words.callIt("maint.every")) \(every)")
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(shop.words.callIt("maint.status_" + task.status))
-                    .font(.caption.weight(.semibold))
+                    .font(TypeScale.caption(weight: .semibold))
                     .foregroundStyle(colour)
                 if let left {
-                    Text(left).font(.caption2).foregroundStyle(Khayt.faint).monospacedDigit()
+                    Text(left).font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                 }
                 if task.deferred == true {
                     Text(shop.words.callIt("mac.mt_deferred"))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
             }
             Button(shop.words.callIt("maint.mark_done")) {
@@ -729,7 +729,7 @@ struct Upkeep: View {
                 }
             }
             .buttonStyle(.borderless)
-            .font(.caption)
+            .font(TypeScale.caption())
             // A sample book is not the shop's to write to.
             .disabled(working || !shop.canMoveJobs)
             // ── INSPECTED, NOT NEEDED ─────────────────────────────────────
@@ -747,7 +747,7 @@ struct Upkeep: View {
                     }
                 }
                 .buttonStyle(.borderless)
-                .font(.caption)
+                .font(TypeScale.caption())
                 .help(shop.words.callIt("mac.mt_not_needed_help"))
                 .disabled(working || !shop.canMoveJobs)
             }
@@ -770,7 +770,7 @@ struct Upkeep: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .font(.caption)
+            .font(TypeScale.caption())
             .foregroundStyle(Khayt.faint)
             .disabled(!shop.canMoveJobs)
             .accessibilityLabel(shop.words.callIt("common.edit"))
@@ -962,7 +962,7 @@ struct Inventory: View {
                             // screen on a shop whose spools carried no full
                             // weight, and gave no hint why.
                             Label(shop.words.callIt("mac.mc_needs_full"), systemImage: "scalemass")
-                                .font(.callout).foregroundStyle(.secondary)
+                                .font(TypeScale.body()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 // Leading, like the cards under it: the column
                                 // centres its children, and a centred sentence
@@ -1217,11 +1217,11 @@ private struct ToOrderRow: View {
         HStack(spacing: 10) {
             Image(systemName: "shippingbox").foregroundStyle(Khayt.attention)
             Text(shop.words.counting(shop.needsOrdering.count, "mac.to_order"))
-                .font(.callout)
+                .font(TypeScale.body())
             Spacer(minLength: 8)
             if let drafted {
                 Text(shop.words.callIt("po.batch_done", ["n": .number(Double(drafted))]))
-                    .font(.caption).foregroundStyle(Khayt.done)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.done)
             }
             Button(shop.words.callIt("mac.draft_them")) { confirming = true }
                 .disabled(!shop.canMoveJobs)
@@ -1312,7 +1312,7 @@ struct ConsumablesCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(shop.words.callIt("cons.title")).font(.headline)
+                Text(shop.words.callIt("cons.title")).font(TypeScale.title())
                 // How many of them are already out or below their minimum, as
                 // against merely forecast to be. The two are different jobs:
                 // one is a trip to the shop today. Counted over the WHOLE
@@ -1321,7 +1321,7 @@ struct ConsumablesCard: View {
                 let low = shop.consumables.filter(\.isLow).count
                 if low > 0 {
                     Text(verbatim: shop.words.numeral(low) + " " + shop.words.callIt("cons.low"))
-                        .font(.caption.weight(.semibold))
+                        .font(TypeScale.caption(weight: .semibold))
                         .foregroundStyle(Khayt.attention)
                 }
                 Spacer()
@@ -1332,7 +1332,7 @@ struct ConsumablesCard: View {
                     Button {
                         shop.addingConsumable = true
                     } label: {
-                        Image(systemName: "plus").font(.caption.weight(.semibold))
+                        Image(systemName: "plus").font(TypeScale.caption(weight: .semibold))
                     }
                     .buttonStyle(.borderless)
                     .help(shop.words.callIt("cons.add_title"))
@@ -1345,16 +1345,16 @@ struct ConsumablesCard: View {
                 // track consumables should not be nagged by a card; the way
                 // in is the button in the header above.
                 Text(shop.words.callIt("cons.empty"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             } else if rows.isEmpty {
                 // Only reachable with a filter on, since the rule drops a
                 // selection whose shelf has been emptied — but say which, and
                 // offer the way out, rather than showing a blank.
                 HStack(spacing: 8) {
                     Text(shop.words.callIt("cons.cat_empty"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                     Button(shop.words.callIt("cons.cat_all")) { choose("") }
-                        .buttonStyle(.link).font(.caption)
+                        .buttonStyle(.link).font(TypeScale.caption())
                 }
             } else {
                 VStack(alignment: .leading, spacing: 7) {
@@ -1382,7 +1382,7 @@ struct ConsumablesCard: View {
                 }
             }
         } label: {
-            Text(chosenLabel).font(.caption)
+            Text(chosenLabel).font(TypeScale.caption())
         }
         .menuStyle(.borderlessButton).fixedSize()
     }
@@ -1458,39 +1458,39 @@ struct ConsumablesCard: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
                         Text(item.title(shop.words))
-                            .font(.callout).lineLimit(1)
+                            .font(TypeScale.body()).lineLimit(1)
                         if showCategory, let category = shelfChip {
                             Text(category)
-                                .font(.caption2)
+                                .font(TypeScale.caption())
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Khayt.recessed, in: Capsule())
                                 .foregroundStyle(.secondary)
                         }
                         if item.isPackaging == true {
                             Text(shop.words.callIt("cons.packaging_badge"))
-                                .font(.caption2)
+                                .font(TypeScale.caption())
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Khayt.attention.opacity(0.16), in: Capsule())
                                 .foregroundStyle(Khayt.attention)
                         }
                     }
-                    Text(stockLine).font(.caption2).foregroundStyle(Khayt.faint)
+                    Text(stockLine).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 1) {
                     if item.isLow {
                         Text(shop.words.callIt("cons.low"))
-                            .font(.caption.weight(.semibold))
+                            .font(TypeScale.caption(weight: .semibold))
                             .foregroundStyle(Khayt.attention)
                     } else if let cover {
-                        Text(cover).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        Text(cover).font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                     }
                     // What to buy, where the RULE was willing to commit to a
                     // figure. It refuses when there is no rate and no minimum,
                     // and an invented number there lands on a purchase order.
                     if let need, need.suggestQty > 0 {
                         Text(verbatim: "\(shop.words.callIt("reorder.suggest")) \(shop.words.amount(Self.qty(need.suggestQty), need.unit))")
-                            .font(.caption2).foregroundStyle(Khayt.faint).monospacedDigit()
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                     }
                 }
             }
@@ -1607,11 +1607,11 @@ struct SpoolCard: View {
             face
             VStack(spacing: 2) {
                 Text(spool.material.isEmpty ? "—" : spool.material)
-                    .font(.callout.weight(.medium)).lineLimit(1)
+                    .font(TypeScale.body(weight: .medium)).lineLimit(1)
                 // The shop's own name for the colour, which is what it is
                 // called out loud. Absent for a spool nobody has named.
                 if let variant = spool.colourVariant, !variant.isEmpty {
-                    Text(variant).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(variant).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             HStack(spacing: 6) {
@@ -1619,7 +1619,7 @@ struct SpoolCard: View {
                 // stack of ply said "6 g", because the only unit this screen
                 // knew was the only unit anything could be recorded in.
                 Text(spool.weight.map { Quantity.say($0, unit, shop.words) } ?? "—")
-                    .font(.callout).monospacedDigit()
+                    .font(TypeScale.body()).monospacedDigit()
                     // A JOB FINISHING TAKES GRAMS OFF THIS SPOOL, and that is
                     // the most physical thing that happens in the whole app —
                     // the shelf is the screen that says what the shop has. It
@@ -1658,10 +1658,10 @@ struct SpoolCard: View {
             if let rate = unit?.rate {
                 Text(Money.text(rate, shop.currency) + " / "
                      + shop.words.callIt(unit?.rateKey ?? "unit.per_kg"))
-                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             } else if let cost = spool.cost {
                 Text(Money.text(cost, shop.currency))
-                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             }
             // How long it has got. Amber only once it is inside a fortnight —
             // the colour is the app's "wants a person", and a spool with six
@@ -1678,7 +1678,7 @@ struct SpoolCard: View {
                      ? shop.words.callIt("mac.empty_now")
                      : shop.words.callIt("mac.empty_in") + " "
                        + shop.words.counting(shown, "mac.days_word"))
-                    .font(.caption2).monospacedDigit()
+                    .font(TypeScale.caption()).monospacedDigit()
                     .foregroundStyle(shown <= 14 ? AnyShapeStyle(Khayt.attention)
                                                  : AnyShapeStyle(Khayt.faint))
             }
@@ -1689,7 +1689,7 @@ struct SpoolCard: View {
             // nobody has recorded drying is not a spool that is wet.
             if let state = dryness?.state, state == "overdue" || state == "due" {
                 Text(shop.words.callIt(state == "overdue" ? "mac.dry_overdue" : "mac.dry_due"))
-                    .font(.caption2)
+                    .font(TypeScale.caption())
                     .foregroundStyle(state == "overdue" ? AnyShapeStyle(Khayt.attention)
                                                         : AnyShapeStyle(Khayt.faint))
             }
@@ -1907,7 +1907,7 @@ private struct Live: View {
         case .otherProtocol(let name):
             DetailSection(shop.words.callIt("mac.live")) {
                 Text(shop.words.callIt("mac.not_polled", ["protocol": .string(name)]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         // Under service or retired: not asked, and the card says so in words
@@ -1916,7 +1916,7 @@ private struct Live: View {
             DetailSection(shop.words.callIt("mac.live")) {
                 Text(shop.words.callIt(machine.isRetired ? "mac.life_not_polled_retired"
                                                          : "mac.life_not_polled_service"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         case nil:
@@ -1940,9 +1940,9 @@ private struct Live: View {
                     .foregroundStyle(state?.on == true ? Khayt.done : .secondary)
                 Text(shop.words.callIt(state?.on == true ? "plug.on"
                                        : state?.on == false ? "plug.off" : "plug.unknown"))
-                    .font(.callout)
+                    .font(TypeScale.body())
                 if let watts = state?.watts {
-                    Text(verbatim: "\(Money.quantity(watts)) \(shop.words.callIt("mac.unit_watts"))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    Text(verbatim: "\(Money.quantity(watts)) \(shop.words.callIt("mac.unit_watts"))").font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 }
                 Spacer()
                 if state?.on == true {
@@ -1958,7 +1958,7 @@ private struct Live: View {
             .buttonStyle(.bordered).controlSize(.small)
             .disabled(!shop.canMoveJobs || !shop.printerAllows("control"))
             if let problem = shop.plugProblem[machine.id] {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1973,12 +1973,12 @@ private struct Live: View {
                 // In the vocabulary of the person who has to fix it, not the
                 // socket's. `explainPrinterHttp` exists for the same reason.
                 Text(problem)
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
             Text(shop.words.callIt("mac.asking"))
-                .font(.caption).foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
         }
     }
 
@@ -2062,7 +2062,7 @@ private struct Live: View {
                 // Said, not left blank: a card with no buttons under a running
                 // print reads as a missing feature somebody forgot to draw.
                 Text(shop.words.callIt("mac.printer_no_control"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -2070,7 +2070,7 @@ private struct Live: View {
                 // The printer's refusal in the vocabulary of somebody who has to
                 // act on it — a sentence, not a status code.
                 Text(problem)
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -2084,15 +2084,15 @@ private struct Live: View {
     @ViewBuilder private func printing(_ status: KhaytEngine.PrinterStatus) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(state(status.state)).font(.callout.weight(.semibold))
+                Text(state(status.state)).font(TypeScale.body(weight: .semibold))
                 Spacer()
                 if let left = status.timeRemaining, left > 0 {
                     Text(shop.words.callIt("mac.eta") + " " + PrinterWatch.spell(left, shop.words))
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
             if let ends = EndsAtText.reading(status, words: shop.words) {
-                Text(verbatim: ends).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text(verbatim: ends).font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             // WHY it is paused or failed, when the printer says (a Bambu's
@@ -2101,7 +2101,7 @@ private struct Live: View {
             // printer's screen and Bambu's wiki use, in any language.
             if let fault = status.fault, !fault.isEmpty {
                 Label { Text(verbatim: fault) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if isRunning(status.state) || isPaused(status.state) {
@@ -2125,7 +2125,7 @@ private struct Live: View {
                         }
                         Text(verbatim: shop.words.numeral(status.progress) + "%").monospacedDigit()
                     }
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     // A BAR, BUT THE RIGHT ONE.
                     //
                     // What a printer is doing is laying layers, and how far
@@ -2171,7 +2171,7 @@ private struct Live: View {
                 if let caption = PrinterWatch.progressCaption(type: status.type,
                                                               source: status.progressSource) {
                     Text(shop.words.callIt(caption))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
             }
             // PAGE 29, FRAME 2: the heads as nozzles in their spools' colours,
@@ -2189,14 +2189,14 @@ private struct Live: View {
             // with no sensor, and neither is something to look at.
             if status.filamentOut == true, isRunning(status.state) {
                 Label(shop.words.callIt("mac.filament_out"), systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption(weight: .semibold)).foregroundStyle(Khayt.attention)
             }
             // The printer's own word — Klippy's fault, a macro's reason for
             // pausing, PrusaLink's attention text. Its language, not ours: it
             // is the firmware's sentence and translating it would be a guess.
             if let said = status.message {
                 Text(verbatim: said)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .help(shop.words.callIt("mac.printer_says"))
@@ -2217,7 +2217,7 @@ private struct Live: View {
                         .help(shop.words.callIt("mac.chamber_temp"))
                 }
             }
-            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
             // FAN, SPEED AND FLOW: only while a job runs, and speed and flow
             // only when somebody has changed them. 100% is "as sliced", and a
             // row of 100%s on every card is noise that hides the one that is not.
@@ -2229,7 +2229,7 @@ private struct Live: View {
                             .help(shop.words.callIt(item.key))
                     }
                 }
-                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
             }
         }
     }
@@ -2277,9 +2277,9 @@ struct FloorHeads: View {
                     NozzleMark(hex: slot.map(\.hex))
                         .scaleEffect(0.7, anchor: .top)
                         .frame(width: 24, height: 33, alignment: .top)
-                    Text(words.numeral(i + 1)).font(.caption2).foregroundStyle(.secondary)
+                    Text(words.numeral(i + 1)).font(TypeScale.caption()).foregroundStyle(.secondary)
                     if let slot, !slot.material.isEmpty {
-                        Text(Self.type(slot.material)).font(.caption.weight(.semibold))
+                        Text(Self.type(slot.material)).font(TypeScale.caption(weight: .semibold))
                     }
                 }
                 .accessibilityElement(children: .combine)

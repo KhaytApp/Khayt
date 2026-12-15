@@ -555,7 +555,7 @@ struct DashboardView: View {
             queueError = nil
         case .failure(let error):
             // Keep what was last shown; say why it is not fresh.
-            queueError = error.localizedDescription
+            queueError = ErrorWords.say(error)
         }
         spools = await inventoryTask ?? []
         waiting = await waitingTask ?? []
@@ -630,7 +630,7 @@ struct DashboardView: View {
             await load()
         } catch {
             // A failed move used to be a haptic and nothing else (F4).
-            moveNotes = [error.localizedDescription]
+            moveNotes = [ErrorWords.say(error)]
             CompanionHaptics.warning()
             // No answer to the move: show the list as the Mac has it now.
             if error is MoveUnconfirmed { await load() }

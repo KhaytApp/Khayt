@@ -225,7 +225,7 @@ struct VaultFilePage: View {
             saved = url
             CompanionHaptics.success()
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -259,7 +259,7 @@ struct VaultLinkSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr(made == nil ? "vault.link.title" : "vault.link.ready"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } } }
+            .guardsUnsavedChanges([days, downloads, usePassword, password] as [AnyHashable], cancel: "common.close")
         }
     }
 
@@ -329,7 +329,7 @@ struct VaultLinkSheet: View {
             password = ""
             CompanionHaptics.success()
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -385,7 +385,7 @@ struct VaultLinksPage: View {
         do {
             links = try await api.vaultLinkList(names: Dictionary(files.map { ($0.fileId, $0.name) }, uniquingKeysWith: { a, _ in a }))
         } catch {
-            problem = error.localizedDescription; links = []
+            problem = ErrorWords.say(error); links = []
         }
     }
 
@@ -442,7 +442,7 @@ struct VaultLinksPage: View {
     }
 
     private func turnOff(_ link: PhoneVaultLink) async {
-        do { try await api.turnOffVaultLink(link.grantId); await load() } catch { problem = error.localizedDescription }
+        do { try await api.turnOffVaultLink(link.grantId); await load() } catch { problem = ErrorWords.say(error) }
     }
 
     /// WhatsApp with the link as the message; the link is spelt out only here.

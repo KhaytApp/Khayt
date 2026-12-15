@@ -86,11 +86,7 @@ struct QuoteSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("quote.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges([printWeight, printTime, qty, margin, spoolCost, laborRate, rush] as [AnyHashable], cancel: "common.close")
         }
     }
 
@@ -214,7 +210,7 @@ struct QuoteSheet: View {
             // shop's current prices, and a cached one could be honoured in front
             // of a customer at the wrong number.
             result = nil
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
         }
     }
 }

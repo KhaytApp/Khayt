@@ -832,7 +832,7 @@ struct SettingsMacPage: View {
             await health.refresh()
         } catch {
             testOK = false
-            testResult = error.localizedDescription
+            testResult = ErrorWords.say(error)
         }
     }
 }

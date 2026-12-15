@@ -2225,3 +2225,14 @@
 "waiting.kind.change" = "تغيير";
 "waiting.unchecked" = "لم يُتحقَّق منه: افتح الطلب";
 "waiting.undo.kept" = "المال، أو طلب تحتفظ به الورشة، يُغيَّر في صفحته. لم يتغيّر شيء.";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "لم يردّ الماك. لم يُحفظ شيء.";
+"error.mac_no_answer_maybe" = "لم يردّ الماك في الوقت المناسب. تحقّق هل حُفظ قبل أن تحاول مرة أخرى.";
+"error.cloud_no_answer" = "لم تردّ سحابة خيط. لم يُحفظ شيء.";
+"error.cloud_no_answer_maybe" = "لم تردّ سحابة خيط في الوقت المناسب. تحقّق هل حُفظ قبل أن تحاول مرة أخرى.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "تجاهل التغييرات؟";
+"common.discard" = "تجاهل التغييرات";
+"common.keep_editing" = "متابعة التعديل";

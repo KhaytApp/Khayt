@@ -147,7 +147,7 @@ struct PairingView: View {
             foot(L10n.tr("pair.use_cloud.footer"))
             quietLink(L10n.tr("pair.sample")) {
                 Task {
-                    do { try await api.openSampleShopIfNothingUnsent() } catch { sampleFailure = error.localizedDescription }
+                    do { try await api.openSampleShopIfNothingUnsent() } catch { sampleFailure = ErrorWords.say(error) }
                 }
             }
             .padding(.top, 10)
@@ -571,7 +571,7 @@ struct PairingView: View {
     nonisolated static func copyFailureReason(_ error: Error) -> String? {
         if error is KhaytAPIClient.BookNotServed { return nil }
         if case KhaytAPIError.notConfigured = error { return nil }
-        return error.localizedDescription
+        return ErrorWords.say(error)
     }
 
     private var copyFailedStep: some View {
@@ -728,7 +728,7 @@ struct PairingView: View {
             CompanionHaptics.warning()
             return
         } catch {
-            failure = error.localizedDescription
+            failure = ErrorWords.say(error)
             CompanionHaptics.warning()
             return
         }

@@ -295,7 +295,8 @@ test('a phone pairs by code: the numbers agree, the person approves with a role,
   assert.equal(orders.status, 200);
   const self = await signed(dev, 'GET', '/api/devices/self');
   assert.equal(self.status, 200);
-  assert.deepEqual(self.json, { deviceId: dev.out.deviceId, role: 'operator', scopes: [...Roles.scopesFor('operator')] });
+  // `can`: an operator may make jobs, so it is offered Duplicate job (POST /api/orders/:id/duplicate).
+  assert.deepEqual(self.json, { deviceId: dev.out.deviceId, role: 'operator', scopes: [...Roles.scopesFor('operator')], can: ['duplicate-job'] });
   assert.ok(macOk(dev, self), '/api/devices/self is signed back');
 });
 
@@ -613,7 +614,7 @@ test('POST /api/network/switch: an owner\'s phone turns the switch on and off, e
   try {
     const owner = await enrolWithPin();
     const self = await signed(owner, 'GET', '/api/devices/self');
-    assert.deepEqual(self.json.can, ['network-switch'], 'an owner\'s phone is told the route is here');
+    assert.deepEqual(self.json.can, ['network-switch', 'duplicate-job'], 'an owner\'s phone is told the route is here');
     // ON, keeping cloud: published FIRST (the book still off), then written, then the window told.
     const on = await signed(owner, 'POST', '/api/network/switch', { offline: true, keep: ['cloud'], seen: '2026-11-20T10:00:00Z', seenKeep: ['storefront'] });
     assert.equal(on.status, 200, on.text);
@@ -669,7 +670,7 @@ test('POST /api/network/switch: stale, refused and malformed requests change not
     assert.deepEqual([op.status, op.json], [403, { reason: 'role-scope', required: 'owner' }]);
     assert.ok(macOk(operator, op));
     const opSelf = await signed(operator, 'GET', '/api/devices/self');
-    assert.equal(opSelf.json.can, undefined, 'no control offered to a phone that may not use it');
+    assert.ok(!(opSelf.json.can || []).includes('network-switch'), 'no control offered to a phone that may not use it');
     // The PIN alone is not a phone.
     const bare = await call('POST', '/api/network/switch', { headers: { 'x-khayt-pin': PIN }, body: { offline: true } });
     assert.deepEqual([bare.status, bare.json], [403, { ok: false, reason: 'device-key-required' }]);

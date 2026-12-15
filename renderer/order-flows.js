@@ -21,6 +21,15 @@ function _ofIcoL(name, emoji, size) { const g = _ofIco(name, emoji, size); retur
 // Pending linkage stamped onto the NEXT order created via logPrint (set by
 // createLinkedReprint, consumed + cleared in logPrint via applyReprintMeta).
 let pendingReprintMeta = null;
+// What a Duplicate carries that the calculator has no field for (its notes),
+// held for the NEXT Save — only while a part of that copy is still in the cart,
+// so a cart cleared and filled again never takes another job's notes.
+let pendingCopyCarry = null;
+function copyCarryFor(build) {
+  const c = pendingCopyCarry;
+  if (!c || !Array.isArray(build) || !build.some((p) => p && c.partIds.includes(p.id))) return {};
+  return { notes: c.notes, internalNotes: c.internalNotes, invoiceNotes: c.invoiceNotes };
+}
 // Explicit qcStatus, derived on read when the field is absent (back-compat with
 // pre-QC orders that only carry qcPassedAt/qcFailedAt).
 function qcStatusOf(order) {
@@ -158,6 +167,7 @@ async function logPrintOnce(asQuote = false) {
     // showed (renderer/build.js). 0 unless the shop turned the line on.
     overheadPerHour: (typeof shopOverheadPerHour === 'function') ? shopOverheadPerHour() : 0,
     asQuote,
+    ...copyCarryFor(currentBuild),
   }, {
     settings,
     orders: printLog,
@@ -170,6 +180,7 @@ async function logPrintOnce(asQuote = false) {
   });
   const reprint = pendingReprintMeta;
   pendingReprintMeta = null;
+  pendingCopyCarry = null;
   recordNewJob(entry, asQuote, {
     // Linked reprint: stamp reprintOf/reason/cost/chain onto this new order and
     // back-reference the original (never re-deducts the original's material).
@@ -3050,33 +3061,38 @@ function openOrderTimeline(orderId) {
 function duplicateOrder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
-  // A job billed in another currency carries its figures in that currency;
-  // the calculator reads the shop's (lib/order-new.js inShopCurrency).
-  const shop = NewOrderRules() ? NewOrderRules().inShopCurrency(order, settings)
-    : { shippingCost: order.shippingCost, extraLines: order.extraLines || [], parts: order.parts || [] };
-  // A once-labour job (labourCost / packagingCost at the order level) keeps
-  // them there: its parts are costed without labour and packaging, which would
-  // otherwise come back in every part.
-  const srcJob = order;
-  const onceJob = +srcJob.labourCost > 0 || +srcJob.packagingCost > 0;
-  if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = onceJob
-    ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
+  // WHAT A COPY IS lives in lib/record-duplicate.js jobInput — the one a
+  // paired phone's "Duplicate job" is saved by (POST /api/orders/:id/duplicate)
+  // and the Mac's ⌘D: back in the shop's currency, parts costed again as LINE
+  // totals each by its own once-cost mark (a hand part keeps its labour,
+  // #2599), the order's once-costs carried, and a customer the book no longer
+  // has dropped — the cart pointed at a deleted customer and looked linked.
+  const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients });
+  const once = { labourCost: +input.labourCost || 0, packagingCost: +input.packagingCost || 0 };
+  if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = (once.labourCost > 0 || once.packagingCost > 0)
+    ? { ...once, groups: { JOB: { ...once } } }
     : { labourCost: 0, packagingCost: 0 };
-  currentBuild = (shop.parts || []).map(p => {
-    const copy = { ...p, id: uid('PRT') };
-    // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
-    // when the part is first added. Using the per-unit cost here re-quoted a duplicated
-    // or reprinted order at 1/qty of its real cost while still printing every unit.
-    copy.baseCost = onceJob ? partTotalCost(copy, undefined, { labour: false, packaging: false }) : partTotalCost(copy);
-    // The source job's once-costs leave with its parts (build.js syncFixedCosts).
-    if (onceJob) { copy.orderLevelCosts = true; copy.onceGroup = 'JOB'; }
-    return copy;
-  });
-  currentBuildFromProductId = order.productId || null;
-  currentClientId = order.clientId || null;
-  currentExtraLines = (shop.extraLines || []).map(l => ({ ...l }));
-  if ($('#discountPct'))   $('#discountPct').value   = String(order.discountPct   || 0);
-  if ($('#shippingCost'))  $('#shippingCost').value  = String(shop.shippingCost  || 0);
+  // The cart's own part ids; `onceGroup: 'JOB'` ties a part to the once-costs
+  // (build.js syncFixedCosts), and is stripped again at Save.
+  currentBuild = input.parts.map(p => ({ ...p, id: uid('PRT') }));
+  currentBuildFromProductId = input.productId || null;
+  currentClientId = input.clientId || null;
+  currentExtraLines = (input.extraLines || []).map(l => ({ ...l }));
+  // Everything the copy is priced by, so Save prices what the phone's copy is
+  // priced at (Fable on #3373, M1: the cart's stale components priced a copy
+  // at 4.86 that the route made 15.66). A reprint leaves, as does any figure
+  // typed for the original: a copy is priced by the shop's rules.
+  currentComponents = (input.components || []).map(c => ({ ...c }));
+  currentAssemblyQty = input.assemblyQty > 0 ? input.assemblyQty : 1;
+  pendingReprintMeta = null;
+  pendingCopyCarry = { partIds: currentBuild.map(p => p.id), notes: input.notes || '', internalNotes: input.internalNotes || '', invoiceNotes: input.invoiceNotes || '' };
+  if ($('#margin'))         $('#margin').value         = String(input.margin);
+  if ($('#priceOverride'))  $('#priceOverride').value  = '';
+  if ($('#priceRoundStep')) $('#priceRoundStep').value = '0';
+  if ($('#depositAmount'))  $('#depositAmount').value  = '0';
+  if ($('#calcRushFee'))    $('#calcRushFee').checked  = false;
+  if ($('#discountPct'))   $('#discountPct').value   = String(input.discountPct   || 0);
+  if ($('#shippingCost'))  $('#shippingCost').value  = String(input.shippingCost  || 0);
   if ($('#calcClientRef')) $('#calcClientRef').value = order.clientRef || '';
   // Pre-fill client field with the order's client display name
   $('#clientInput').value = order.project || '';

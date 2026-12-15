@@ -286,7 +286,7 @@ test('guard: no money call or money ctx in the desktop is built without the book
   const FN = /(statusOf|cashDue|clearPayment|orderOwedRaw|orderOwedBase|carriedInOf|payStatus)\(\s*[^,()]+?,\s*(\{[^{}]*\})/g;
   const VAR = /(?:const|let|var)\s+(\w*[cC]tx\w*)\s*=\s*(\{[^{}]*\bsettings\b[^{}]*\})/g;
   // Contexts that never read what is owed (cost, revenue, inventory): no carry to count.
-  const ALLOW = new Set(['lib/lan-library.js ctx', 'lib/lan-rest.js costCtx', 'lib/loyalty.js ctx', 'lib/reprint.js ctx', 'lib/simple-screens.js topCtx']);
+  const ALLOW = new Set(['lib/lan-library.js ctx', 'lib/lan-rest.js costCtx', 'lib/loyalty.js ctx', 'lib/record-duplicate.js costCtx', 'lib/reprint.js ctx', 'lib/simple-screens.js topCtx']);
   const files = [...fs.readdirSync(path.join(ROOT, 'lib')).filter((f) => f.endsWith('.js')).map((f) => 'lib/' + f),
     ...fs.readdirSync(path.join(ROOT, 'lib/main')).filter((f) => f.endsWith('.js')).map((f) => 'lib/main/' + f),
     ...fs.readdirSync(path.join(ROOT, 'renderer')).filter((f) => f.endsWith('.js')).map((f) => 'renderer/' + f), 'main.js'];

@@ -82,9 +82,11 @@ struct TextStyleRatchetTests {
         }
     }
 
-    /// Today, the job page and the sidebar: the screens reviewed in C1, C3 and C4.
+    /// Screen 1: Today, the job page and the sidebar (reviewed in C1, C3 and C4).
     static let moved = ["Dashboard.swift", "TodayCards.swift", "TodayPieces.swift", "JobPage.swift",
-                        "JobActions.swift", "OrderInspector.swift", "InvoiceBlock.swift", "Sidebar.swift"]
+                        "JobActions.swift", "OrderInspector.swift", "InvoiceBlock.swift", "Sidebar.swift",
+                        // Screen 2: the shop floor (Machines, Upkeep, Inventory).
+                        "ShopFloor.swift", "MachineBand.swift"]
 
     static let allowed: [String: Int] = [
         "ActiveCountSender.swift": 2,
@@ -188,7 +190,6 @@ struct TextStyleRatchetTests {
         "LicenceWarning.swift": 5,
         "LocationPl.swift": 3,
         "LocationsSection.swift": 7,
-        "MachineBand.swift": 22,
         "MachineHeads.swift": 4,
         "MachineLifeViews.swift": 4,
         "MachineProfit.swift": 40,
@@ -281,7 +282,6 @@ struct TextStyleRatchetTests {
         "Shop+PinPhones.swift": 6,
         "Shop+VaultLapse.swift": 5,
         "Shop+VaultOnly.swift": 3,
-        "ShopFloor.swift": 75,
         "ShopPagesSettings.swift": 24,
         "ShopSetupSheet.swift": 7,
         "ShoppingListSheet.swift": 1,

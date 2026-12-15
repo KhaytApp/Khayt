@@ -259,10 +259,8 @@ struct ConnectorFieldSheet: View {
             }
             .navigationTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges([text, flag, choice, day] as [AnyHashable], cancel: "common.cancel")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.tr("common.save")) { save(draft ?? .null) }
                         .disabled(saving || invalid)
@@ -330,7 +328,7 @@ struct ConnectorFieldSheet: View {
                 onSaved()
                 dismiss()
             } catch {
-                failure = error.localizedDescription
+                failure = ErrorWords.say(error)
             }
         }
     }
@@ -768,10 +766,8 @@ struct ConnectorKeySheet: View {
             }
             .navigationTitle(secret.label)
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges(value, cancel: "common.cancel")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.tr("common.save")) {
                         ConnectorKeys.set(connector.id, secret.name, value.trimmingCharacters(in: .whitespacesAndNewlines))

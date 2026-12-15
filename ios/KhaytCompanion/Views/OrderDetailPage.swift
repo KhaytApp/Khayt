@@ -227,7 +227,7 @@ struct OrderDetailPage: View {
                         guard try await api.quoteShareEnded(orderId: order.id, completed: completed) else { return }
                         rule = await api.nextSteps(orderId: order.id)
                         await onChanged()
-                    } catch { errorMessage = error.localizedDescription }
+                    } catch { errorMessage = ErrorWords.say(error) }
                 }
             }
             .presentationDetents([.medium, .large])
@@ -462,7 +462,7 @@ struct OrderDetailPage: View {
                 errorMessage = nil
                 CompanionHaptics.success()
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ErrorWords.say(error)
                 CompanionHaptics.warning()
             }
             await loadPayment()
@@ -512,7 +512,7 @@ struct OrderDetailPage: View {
                     recordingRefund = true
                 }
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ErrorWords.say(error)
                 CompanionHaptics.warning()
                 await loadPayment()
             }
@@ -959,7 +959,7 @@ struct OrderDetailPage: View {
             quoteState = await api.quoteState(orderId: order.id)
             await onChanged()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -1005,7 +1005,7 @@ struct OrderDetailPage: View {
             errorMessage = nil
             await refresh(status: status, machineId: order.machineId, machine: order.machine)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
             // No answer to the move: show the job as the Mac has it now.
             if error is MoveUnconfirmed {
@@ -1026,7 +1026,7 @@ struct OrderDetailPage: View {
             let name = machines.first { $0.id == machineId }?.name
             await refresh(status: order.status, machineId: machineId, machine: machineId == nil ? nil : name)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
             // It stopped printing since the page was drawn: show it as it is,
             // so the picker goes away with the stage that offered it.
@@ -1218,7 +1218,8 @@ struct OrderDetailHeader: View {
                 .font(.khayt(13.5, relativeTo: .subheadline))
                 .foregroundStyle(KhaytDesign.note)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
+            // J9: the pills wrap onto a second row at large sizes and in German.
+            FlowLayout(spacing: 8) {
                 let stage = pillStage ?? order.status
                 let look = JobStageLook.pill(stage)
                 HStack(spacing: 6) {
@@ -1493,6 +1494,7 @@ struct OrderDetailContent: View {
 /// payment date (`PastPaymentDate`, not the delivery date). A
 /// quote shows its price, when it was made and how long it stands.
 struct JobMoneyCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let order: QueueOrder
     let payment: BookWriter.PaymentState?
     var quote: OrderLogEntry? = nil
@@ -1569,7 +1571,10 @@ struct JobMoneyCard: View {
                                    tone: MoneyBlock.owedTone(owed: payment.owed, overdue: overdue))
                         .padding(.top, 6)
                     if payment.owed > 0.005, onRecord != nil || onRemind != nil {
-                        HStack(spacing: 10) {
+                        // J9: one above the other at accessibility sizes.
+                        let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
+                            : AnyLayout(HStackLayout(spacing: 10))
+                        buttons {
                             if let onRecord {
                                 V2PrimaryButton(title: L10n.tr("pay.modal_title"), busy: false, disabled: false, action: onRecord)
                                     .accessibilityIdentifier("money.record")
@@ -1762,11 +1767,13 @@ struct JobMoneyCard: View {
     private func line<V: View>(_ label: String, sub: String = "", @ViewBuilder value: () -> V) -> some View {
         VStack(spacing: 0) {
             Divider().overlay(KhaytDesign.hairline)
-            HStack(spacing: 12) {
+            // J9: the figure under its label at accessibility sizes.
+            SideOrStacked(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label)
                         .font(.khayt(14.5, relativeTo: .subheadline))
                         .foregroundStyle(KhaytDesign.note)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !sub.isEmpty {
                         Text(sub)
                             .font(.khayt(12, relativeTo: .caption))
@@ -1774,11 +1781,12 @@ struct JobMoneyCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Spacer(minLength: 12)
+            } value: {
                 value()
                     .font(.khayt(14.5, .medium, relativeTo: .subheadline).monospacedDigit())
                     .multilineTextAlignment(.trailing)
             }
+            .padding(.vertical, 6)
             .padding(.horizontal, 14)
             .frame(minHeight: 46)
         }

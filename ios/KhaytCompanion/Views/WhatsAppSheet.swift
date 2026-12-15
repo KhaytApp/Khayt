@@ -52,6 +52,8 @@ struct WhatsAppSheet: View {
 
     @State private var update: WhatsAppUpdate?
     @State private var text = ""
+    /// The message written for the first time: the baseline.
+    @State private var filled = false
     @State private var lang = "ar"
     @State private var problem: String?
     @State private var opening = false
@@ -103,10 +105,8 @@ struct WhatsAppSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("wa.update"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
-            }
-            .task { await fill(lang: api.whatsAppStartLanguage(orderId: orderId)) }
+            .guardsUnsavedChanges([text, lang, photo] as [AnyHashable], ready: filled, cancel: "common.close")
+            .task { await fill(lang: api.whatsAppStartLanguage(orderId: orderId)); filled = true }
             .sheet(isPresented: $showCamera) { LabelCameraPicker(image: $photo) }
             .sheet(isPresented: $sharing) {
                 ShareSheet(items: [photo as Any, text].compactMap { $0 }) { activity, completed in

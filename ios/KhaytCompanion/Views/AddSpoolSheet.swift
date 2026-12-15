@@ -67,10 +67,8 @@ struct AddSpoolSheet: View {
             .editsShop()
             .navigationTitle(navTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges([draft] as [AnyHashable], cancel: "common.close")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
                 if step != .chooseMethod && step != .review {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(L10n.tr("pair.back")) { goBack() }
@@ -329,7 +327,7 @@ struct AddSpoolSheet: View {
             onAdded()
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 }

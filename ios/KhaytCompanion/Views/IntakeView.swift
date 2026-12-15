@@ -93,7 +93,7 @@ struct IntakeView: View {
             CompanionHaptics.success()
             await load()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -104,7 +104,7 @@ struct IntakeView: View {
             items = try await api.fetchWaitingList()
         } catch {
             items = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 
@@ -123,7 +123,7 @@ struct IntakeView: View {
             CompanionHaptics.success()
             await load()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -137,7 +137,7 @@ struct IntakeView: View {
             CompanionHaptics.success()
             await load()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
