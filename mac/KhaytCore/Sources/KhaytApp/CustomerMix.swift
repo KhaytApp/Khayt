@@ -41,12 +41,12 @@ struct CustomerMixCard: View {
                 if let first = report.totals.firstOrderValue {
                     Text(words.callIt("mac.cm_first",
                                       ["amount": .string(Money.text(first, shop.currency))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -56,14 +56,14 @@ struct CustomerMixCard: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 8, height: 8)
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             Text(Money.text(side.revenue, shop.currency))
-                .font(.title3.weight(.medium)).monospacedDigit()
+                .font(TypeScale.title(weight: .medium)).monospacedDigit()
             // People, not orders — twelve sales to one person is not twelve
             // customers, and the other app could not tell them apart.
             Text(shop.words.counting(side.clients, "mac.cm_people"))
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 

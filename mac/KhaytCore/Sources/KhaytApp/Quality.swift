@@ -36,28 +36,28 @@ struct QualityCard: View {
                 let reprinted = max(0, report.roots - report.firstPass)
                 if reprinted > 0 {
                     Text(words.callIt("mac.qc_gap", ["n": .number(Double(reprinted))]))
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let worst = report.worstDefect {
                     Text(words.callIt("mac.qc_worst", [
                         "fault": .string(MachineReliabilityCard.fault(worst.type, words)),
                     ]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if report.rmaCount > 0 {
                     Text(words.callIt("mac.qc_rma", [
                         "n": .number(Double(report.rmaCount)),
                         "amount": .string(Money.text(report.rmaCost, shop.currency)),
                     ]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 // Not "0%". A shop that has never inspected anything has not
                 // failed everything, which is what a nought here would claim.
                 Text(words.callIt("mac.qc_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -72,7 +72,7 @@ struct QualityCard: View {
                       // point, and a continuous colour has none.
                       tint: (value ?? 1) < 0.75 ? Khayt.late : nil,
                       role: big ? .hero : .title)
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 }

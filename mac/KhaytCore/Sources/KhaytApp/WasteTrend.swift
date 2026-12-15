@@ -45,7 +45,7 @@ struct WasteTrendCard: View {
                 Spacer()
                 if let trend, trend.total > 0 {
                     Text(Money.grams(month?.total ?? trend.total) + " " + words.callIt("common.grams"))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                         .contentTransition(.numericText())
                 }
             }
@@ -58,10 +58,10 @@ struct WasteTrendCard: View {
                 // of a span the reader had to work out from the axis.
                 Text(MonthLabel.span(trend.months.map(\.key), pointingAt: pointingAt,
                                      language: words.language))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(pointingAt == nil ? AnyShapeStyle(.secondary)
                                                        : AnyShapeStyle(.primary))
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .lineLimit(1).minimumScaleFactor(0.91)   // never under the label role (ShrinkFloorTests)
                 // The key, one type per line in stacking order, with its grams.
                 // A line each rather than a row of chips: this pane is 240 to
                 // 360 points wide and "Bed Adhesion" beside "Operator Error"
@@ -71,7 +71,7 @@ struct WasteTrendCard: View {
                         HStack(spacing: 6) {
                             RoundedRectangle(cornerRadius: 2).fill(Self.tint(i, of: trend.types))
                                 .frame(width: 9, height: 9)
-                            Text(words.callIt("waste.ft." + type)).font(.caption)
+                            Text(words.callIt("waste.ft." + type)).font(TypeScale.caption())
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             Spacer(minLength: 8)
@@ -81,14 +81,14 @@ struct WasteTrendCard: View {
                             // fact a reader is hunting for.
                             Text(Money.grams((month?.byType ?? trend.byType)[type] ?? 0)
                                  + " " + words.callIt("common.grams"))
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                 .contentTransition(.numericText())
                         }
                     }
                 }
             } else {
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -110,7 +110,7 @@ struct WasteTrendCard: View {
                         Spacer(minLength: 0)
                         if month.total > 0 {
                             Text(Money.grams(month.total))
-                                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                 .padding(.bottom, 2)
                             // Stacked heaviest type at the bottom, so the
                             // stripe that matters most sits on the baseline.
@@ -132,7 +132,7 @@ struct WasteTrendCard: View {
                             Rectangle().fill(Khayt.hairline).frame(height: 1)
                         }
                         Text(MonthLabel.short(month.key))
-                            .font(.caption2).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             .foregroundStyle(here ? AnyShapeStyle(.primary)
                                                   : AnyShapeStyle(.secondary))
                             .padding(.top, 4)

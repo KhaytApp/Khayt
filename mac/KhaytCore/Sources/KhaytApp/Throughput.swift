@@ -45,13 +45,13 @@ struct ThroughputCard: View {
                         "day": .string(Self.dayName(day, shop.words.language)),
                         "hour": .string(Self.oclock(hour)),
                     ]))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 if let share = report.totals.closedDayShare, share > 0 {
                     Text(words.callIt("mac.tp_closed",
                                       ["pct": .number((share * 100).rounded())]))
-                        .font(.callout)
+                        .font(TypeScale.body())
                         .foregroundStyle(share >= 0.25 ? Khayt.attention : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -64,12 +64,12 @@ struct ThroughputCard: View {
                     // pattern in it regardless.
                     Text(words.callIt("mac.tp_thin",
                                       ["n": .number(Double(report.totals.jobs))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -90,7 +90,7 @@ struct ThroughputCard: View {
                 ForEach(report.byDay) { day in
                     HStack(spacing: 2) {
                         Text(ThroughputCard.dayName(day.day, shop.words.language))
-                            .font(.caption2).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             // A day the shop does not work is dimmed rather
                             // than hidden — work still finishes on it, and that
                             // is the point of the line above.
