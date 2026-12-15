@@ -6126,6 +6126,8 @@ registerLanServer({
   phoneTimelapse: {
     copying: (id) => timelapseKeep.isCopying(id),
     keep: (id) => timelapseKeep.keep(id),
+    // A book from a newer Khayt is never written (restoreSnapshotForWindow), so no copy is made for it.
+    readOnly: () => typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION,
     discard: (filename) => {
       const name = path.basename(String(filename || ''));
       if (name !== filename || !/^[A-Za-z0-9_-]+-timelapse-[a-z0-9]+\.mp4$/.test(name)) return;

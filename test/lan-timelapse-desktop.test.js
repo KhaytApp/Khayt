@@ -78,7 +78,8 @@ const x25519Public = (raw) => crypto.createPublicKey({ key: Buffer.concat([Buffe
 const U1 = { id: 'M1', name: 'U1', printerApi: { type: 'moonraker', host: '192.168.1.50', port: 7125 } };
 const REC = { machineId: 'M1', video: 'plate_1.mp4', bytes: 2048, at: '2026-12-01T10:00:00.000Z' };
 
-let tmp, handlers, store, sent, readToken, keepResult, keepCalls, discarded, copyingNow;
+let tmp, handlers, store, sent, readToken, keepResult, keepCalls, discarded, copyingNow, historyReads;
+let readOnlyNow = false;
 const demoted = new Set();
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-lan-timelapse-'));
@@ -87,6 +88,7 @@ before(async () => {
   keepCalls = [];
   discarded = [];
   copyingNow = new Set();
+  historyReads = 0;
   const minted = ApiTokens.generateToken({ label: 'reader', scopes: ['orders:read', 'orders:write'] });
   readToken = minted.token;
   store = {
@@ -126,7 +128,10 @@ before(async () => {
     getPrinterStatusCache: () => ({}),
     lanIdentity: createLanIdentity({ fs, keyPath: path.join(tmp, 'id.key'), seal, unseal }),
     lanDevices,
+    // Present so POST /api/orders/:id/printed-outside is served: the same door.
+    printedOutsideReads: async () => { historyReads += 1; return []; },
     phoneTimelapse: {
+      readOnly: () => readOnlyNow,
       copying: (id) => copyingNow.has(id),
       keep: async (id) => { keepCalls.push(id); return typeof keepResult === 'function' ? keepResult(id) : keepResult; },
       discard: (filename) => discarded.push(filename),
@@ -266,11 +271,17 @@ test('Keep as proof: copied, put on the job in the book\'s write, the window tol
   assert.ok(told && told.payload.quiet === true && told.payload.id === 'J1');
   assert.deepEqual(discarded, []);
   // Asked again: the record says kept, and a second copy the book does not take is removed.
+  keepResult = { ok: true, row: { ...row, filename: 'J1-timelapse-mj3k9.mp4' } };
   const again = await keepIt(dev, 'J1');
   assert.equal(again.status, 200);
   assert.deepEqual(await again.json(), { ok: true, state: 'kept' });
-  assert.deepEqual(discarded, ['J1-timelapse-mj3k2.mp4']);
+  assert.deepEqual(discarded, ['J1-timelapse-mj3k9.mp4']);
   assert.equal(job('J1').attachedFiles.length, 1);
+  // A copy under a name the book already holds is that job's proof: never removed.
+  keepResult = { ok: true, row };
+  const same = await keepIt(dev, 'J1');
+  assert.equal(same.status, 200);
+  assert.deepEqual(discarded, ['J1-timelapse-mj3k9.mp4'], 'the kept file stays');
   const state = await (await ask(dev, 'J1')).json();
   assert.deepEqual(state, { ok: true, state: 'kept', bytes: 2000 });
 });
@@ -307,4 +318,59 @@ test('the copy\'s refusals reach the phone as the Mac words them', async () => {
   keepResult = () => { throw new Error('socket hang up'); };
   const threw = await keepIt(dev, 'J2');
   assert.equal(threw.status, 502);
+});
+
+test('an API token beside a signed phone is refused on every signed-phone route (Fable #3370 M1)', async () => {
+  const dev = await enrolPhone();
+  const bearer = { authorization: 'Bearer ' + readToken }; // orders:read + orders:write
+  const routes = [
+    ['GET', target('J1')],
+    ['POST', target('J1', true)],
+    ['POST', '/api/orders/J1/printed-outside'],
+    ['POST', '/api/orders/J1/photos'],
+  ];
+  for (const viewer of [true, false]) {
+    if (viewer) demoted.add(dev.out.deviceId); else demoted.delete(dev.out.deviceId);
+    for (const [method, p] of routes) {
+      keepCalls.length = 0; historyReads = 0;
+      const before = JSON.stringify(store.printLog);
+      const res = await fetch(BASE + p, { method, headers: { ...bearer, ...sign(dev, method, p) } });
+      const who = (viewer ? 'viewer ' : 'owner ') + method + ' ' + p;
+      assert.equal(res.status, 403, who);
+      assert.deepEqual(await res.json(), { ok: false, reason: 'device-key-required' }, who);
+      assert.deepEqual(keepCalls, [], who + ': the copy was never asked');
+      assert.equal(historyReads, 0, who + ': the printer was never asked');
+      assert.equal(JSON.stringify(store.printLog), before, who + ': the book is unchanged');
+    }
+  }
+  demoted.delete(dev.out.deviceId);
+  // The same phone without the token is served as before.
+  assert.equal((await ask(dev, 'J1')).status, 200);
+});
+
+test('a book this computer may not write gets no copy: refused before the printer is asked', async () => {
+  const dev = await enrolPhone();
+  keepCalls.length = 0;
+  readOnlyNow = true;
+  try {
+    const res = await keepIt(dev, 'J1');
+    assert.equal(res.status, 409);
+    assert.ok(res.headers.get('x-khayt-reply-mac'));
+    assert.deepEqual(await res.json(), { ok: false, reason: 'read-only' });
+    assert.deepEqual(keepCalls, []);
+  } finally { readOnlyNow = false; }
+});
+
+test('a retired printer is asked nothing (lib/main/timelapse-keep.js)', async () => {
+  const { createTimelapseKeep } = require(path.join(ROOT, 'lib/main/timelapse-keep.js'));
+  let asked = 0;
+  const book = (m) => ({ machines: [m], printLog: [{ id: 'J9', status: 'completed', printerTimelapse: { ...REC } }] });
+  for (const m of [{ ...U1, status: 'retired' }, { ...U1, retiredAt: '2026-11-01' }]) {
+    const k = createTimelapseKeep({
+      read: async () => { asked += 1; return {}; }, stream: async () => { asked += 1; return null; },
+      readBook: () => book(m), updateStoreOnDisk: async () => {}, filesDir: () => tmp, fs,
+    });
+    assert.deepEqual(await k.keep('J9'), { ok: false, reason: 'no-machine' });
+  }
+  assert.equal(asked, 0);
 });
