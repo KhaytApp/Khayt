@@ -493,6 +493,10 @@ struct OrdersView: View {
             Button { openOrder = order } label: {
                 Label(order.displayTitle, systemImage: "doc.text")
             }
+            // C4 C (Figma 455:372): the reference, to paste into a message.
+            Button { LocalPasteboard.copy(order.reference) } label: {
+                Label(L10n.tr("job.copy_reference"), systemImage: "doc.on.doc")
+            }
         }
         .cardRow(top: 4, bottom: 4)
     }
