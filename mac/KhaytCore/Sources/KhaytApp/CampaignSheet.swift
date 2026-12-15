@@ -42,7 +42,7 @@ struct CampaignSheet: View {
 
     var body: some View {
         SheetFrame(width: Self.width) {
-            Text(shop.words.callIt("camp.title")).font(.headline)
+            Text(shop.words.callIt("camp.title")).font(TypeScale.title())
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
@@ -60,7 +60,7 @@ struct CampaignSheet: View {
                     HStack(spacing: 6) {
                         TextField(shop.words.callIt("camp.any"), text: $minSpendText)
                             .textFieldStyle(.roundedBorder).frame(width: 90).monospacedDigit()
-                        Text(Money.mark(shop.currency)).font(.caption).foregroundStyle(.secondary)
+                        Text(Money.mark(shop.currency)).font(TypeScale.caption()).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                     }
                 }
@@ -120,7 +120,7 @@ struct CampaignSheet: View {
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(3...6)
                 Text(shop.words.callIt("camp.merge_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -152,7 +152,7 @@ struct CampaignSheet: View {
                                     .monospacedDigit().foregroundStyle(Khayt.attention)
                             }
                         }
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -165,18 +165,18 @@ struct CampaignSheet: View {
             // out empty is the fault this rule's own comments are about.
             VStack(alignment: .leading, spacing: 8) {
                 Text(shop.words.counting(recipients.count, "mac.campaign_reach"))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(recipients.isEmpty ? Khayt.attention : Role.text)
 
                 if recipients.isEmpty {
                     Text(shop.words.callIt("camp.none"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 } else {
                     if !preview.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             CapsLabel(shop.words.callIt("camp.preview"), tint: Role.text3)
                             Text(preview)
-                                .font(.callout)
+                                .font(TypeScale.body())
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                         }
@@ -186,21 +186,21 @@ struct CampaignSheet: View {
                     // The first few by name, so a shop recognises the list
                     // rather than trusting a number.
                     Text(recipients.prefix(6).map(\.contact).joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
             }
         } footer: {
             HStack {
                 if !result.isEmpty {
-                    Text(result).font(.caption).foregroundStyle(.secondary)
+                    Text(result).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if !sendable {
                     // SAID, NOT HIDDEN. A shop on SMTP has a Send button that
                     // would always fail; it is told why, by name, rather than
                     // shown a control that does nothing.
                     Text(shop.words.callIt("mac.campaign_needs_email"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()

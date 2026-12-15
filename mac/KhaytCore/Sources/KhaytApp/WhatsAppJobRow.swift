@@ -44,7 +44,7 @@ struct WhatsAppJobRow: View {
             if let offer, offer.sentAt == nil {
                 Text(shop.words.callIt("mac.wa_update_due",
                                        ["m": .string(shop.whatsAppMilestoneName(offer.milestone))]))
-                    .font(.callout.weight(.medium))
+                    .font(TypeScale.body(weight: .medium))
                 if let business, business.send {
                     // The shop's approved template, sent for it — the same
                     // send a move makes, for a job that reached this step
@@ -65,7 +65,7 @@ struct WhatsAppJobRow: View {
                         .disabled(sending)
                         Button(shop.words.callIt("mac.wab_write_myself")) { shop.messagingFor = job }
                             .buttonStyle(.link)
-                            .font(.callout)
+                            .font(TypeScale.body())
                     }
                 } else {
                     Button(shop.words.callIt("mac.send_on_whatsapp")) { shop.messagingFor = job }
@@ -78,7 +78,7 @@ struct WhatsAppJobRow: View {
                         "m": .string(shop.whatsAppMilestoneName(offer.milestone)),
                         "day": .string(Calendar.localDay(ofInstant: at)),
                     ]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 // Also for a quote when the book has saved messages: the sheet
@@ -86,7 +86,7 @@ struct WhatsAppJobRow: View {
                 if offer != nil || !shop.messageTemplates.isEmpty {
                     Button(shop.words.callIt("mac.send_on_whatsapp")) { shop.messagingFor = job }
                         .buttonStyle(.link)
-                        .font(.callout)
+                        .font(TypeScale.body())
                 }
             }
             // The same update as a TEXT, through the shop's own SMS provider —
@@ -102,11 +102,11 @@ struct WhatsAppJobRow: View {
                         }
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .disabled(texting)
                     if let at = textedAt {
                         Text(shop.words.callIt("mac.sms_update_sent", ["day": .string(Calendar.localDay(ofInstant: at))]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
             }

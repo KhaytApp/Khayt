@@ -53,7 +53,7 @@ struct CustomerLinkSection: View {
                     // An erase asked for this page to come down and the cloud
                     // has not confirmed it: the way to try again, never Publish.
                     Text(shop.words.callIt("mac.portal_takedown_pending"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if mayWrite {
                         Button(shop.words.callIt("cloud.portal_unpublish"), role: .destructive) {
@@ -68,12 +68,12 @@ struct CustomerLinkSection: View {
                     .disabled(busy)
                 }
                 if let said {
-                    Text(said).font(.caption).foregroundStyle(.secondary)
+                    Text(said).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .buttonStyle(.link)
-            .font(.callout)
+            .font(TypeScale.body())
             .shopSheet(isPresented: $asking) {
                 QuoteLinkSheet(shop: shop, job: job) { deposit, payUrl in
                     Task { await publish(deposit, payUrl) }
@@ -197,7 +197,7 @@ struct QuoteLinkSheet: View {
     var body: some View {
         let words = shop.words
         SheetFrame(width: 420) {
-            Text(words.callIt("cloud.portal_quote_title")).font(.headline)
+            Text(words.callIt("cloud.portal_quote_title")).font(TypeScale.title())
             VStack(alignment: .leading, spacing: 6) {
                 Text(words.callIt("cloud.deposit_amount"))
                 PortalField(placeholder: "", text: $deposit)
@@ -208,7 +208,7 @@ struct QuoteLinkSheet: View {
                     .environment(\.layoutDirection, .leftToRight)   // an address reads left to right
             }
             Text(words.callIt("mac.deposit_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } footer: {
             HStack {
@@ -258,12 +258,12 @@ struct PortalMessagesSheet: View {
     var body: some View {
         let words = shop.words
         SheetFrame(width: 440) {
-            Text(words.callIt("mac.portal_messages") + " · " + Figure.isolated(job.id)).font(.headline)
+            Text(words.callIt("mac.portal_messages") + " · " + Figure.isolated(job.id)).font(TypeScale.title())
             if let problem {
-                Text(problem).foregroundStyle(Khayt.late).font(.callout)
+                Text(problem).foregroundStyle(Khayt.late).font(TypeScale.body())
                     .fixedSize(horizontal: false, vertical: true)
             } else if loaded && thread.isEmpty {
-                Text(words.callIt("pm.empty")).foregroundStyle(.secondary).font(.callout)
+                Text(words.callIt("pm.empty")).foregroundStyle(.secondary).font(TypeScale.body())
             }
             // The sheet's own scroll (SheetFrame) carries a long thread; a
             // second scroll view inside it would draw blank in a picture.
@@ -272,7 +272,7 @@ struct PortalMessagesSheet: View {
                 HStack {
                     if mine { Spacer(minLength: 40) }
                     Text(m.text)
-                        .font(.callout)
+                        .font(TypeScale.body())
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .foregroundStyle(mine ? Color.white : Color.primary)
                         // The DEEP step in both modes: the brand's dark-mode

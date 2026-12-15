@@ -144,7 +144,7 @@ struct OnlinePane: View {
                 // The cloud team and its devices are in Settings › Team & Access.
                 Section(shop.words.callIt("mac.online_title")) {
                     Text(shop.words.callIt("mac.online_desc"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Toggle(shop.words.callIt("lan.enabled"), isOn: $draft.enabled)
                     LabeledContent(shop.words.callIt("lan.port")) {
@@ -155,7 +155,7 @@ struct OnlinePane: View {
                     }
                     Toggle(shop.words.callIt("lan.bind_lan"), isOn: $draft.bindLan)
                     Text(shop.words.callIt(draft.bindLan ? "lan.bind_lan_hint" : "lan.loopback_warn"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Section {
@@ -188,12 +188,12 @@ struct OnlinePane: View {
                 if Shop.cloudConnected(shop.settingsDict) {
                     Section(shop.words.callIt("mac.alert_title")) {
                         Text(shop.words.callIt("mac.alert_desc"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack {
                             Button(shop.words.callIt("mac.alert_test")) { Task { await shop.sendTestAlert() } }
                             if let said = shop.testAlertSaid {
-                                Text(said).font(.caption).foregroundStyle(.secondary)
+                                Text(said).font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -221,7 +221,7 @@ struct OnlinePane: View {
                     }
                     Text(shop.words.callIt("mac.storefront_hooks_hint",
                                            ["url": .string((shop.lanURL ?? "http://…/") + "api/webhook/")]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -248,7 +248,7 @@ struct OnlinePane: View {
                     DisclosureGroup(isExpanded: $showQuote) {
                         Toggle(shop.words.callIt("lan.iq_enable"), isOn: $draft.quoteOn)
                         Text(shop.words.callIt("lan.iq_enable_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         // WHERE THE STOREFRONT'S PRICES WENT. The sheet is sent to
                         // Khayt Cloud for a storefront to read, on a timer and on
@@ -257,14 +257,14 @@ struct OnlinePane: View {
                         // had heard. Said here, like the lead time below.
                         if draft.quoteOn && !Shop.cloudConnected(shop.settingsDict) {
                             Label(shop.words.callIt("mac.qs_needs_cloud"), systemImage: "icloud.slash")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else if let said = shop.quoteSheetSaid {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Text(shop.words.callIt("mac.qs_last"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 Text(said)
-                                    .font(.caption)
+                                    .font(TypeScale.caption())
                                     .foregroundStyle(shop.quoteSheetProblem
                                                      ? AnyShapeStyle(Khayt.attention)
                                                      : AnyShapeStyle(.secondary))
@@ -272,7 +272,7 @@ struct OnlinePane: View {
                                 Spacer(minLength: 0)
                                 if let at = shop.quoteSheetAt {
                                     Text(shop.words.say(at, Date.FormatStyle(date: .omitted, time: .shortened)))
-                                        .font(.caption2).foregroundStyle(Khayt.faint).monospacedDigit()
+                                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                                 }
                             }
                         }
@@ -291,7 +291,7 @@ struct OnlinePane: View {
                         // than left to wonder why the form never answers.
                         if shop.presets.isEmpty {
                             Label(shop.words.callIt("mac.iq_no_preset"), systemImage: "exclamationmark.triangle")
-                                .font(.caption).foregroundStyle(Khayt.attention)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         LabeledContent(shop.words.callIt("lan.iq_filament")) {
@@ -312,7 +312,7 @@ struct OnlinePane: View {
                             quoteRow("lan.iq_limit", $draft.limit, unit: "")
                         }
                         Text(shop.words.callIt("lan.iq_note"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
 
                         // ── PRICED BY THE SLICER, NOT BY THE SHAPE ────────
@@ -331,7 +331,7 @@ struct OnlinePane: View {
                         Divider()
                         Toggle(shop.words.callIt("mac.iq_slice"), isOn: $draft.sliceUploads)
                         Text(shop.words.callIt("mac.iq_slice_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if draft.sliceUploads {
                             LabeledContent(shop.words.callIt("mac.iq_slice_with")) {
@@ -345,13 +345,13 @@ struct OnlinePane: View {
                             }
                             if shop.slicers.isEmpty {
                                 Label(shop.words.callIt("slicer.none"), systemImage: "exclamationmark.triangle")
-                                    .font(.caption).foregroundStyle(Khayt.attention)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         presetMaker
                     } label: {
-                        Text(shop.words.callIt("lan.iq_enable")).font(.callout)
+                        Text(shop.words.callIt("lan.iq_enable")).font(TypeScale.body())
                     }
                 }
                 // ── THE QUOTE FORM ON THE SHOP'S OWN STORE ────────────────
@@ -361,20 +361,20 @@ struct OnlinePane: View {
                 QuoteFormEmbedSection(shop: shop)
                 Section {
                     if let url = shop.lanURL {
-                        Text(shop.words.callIt("mac.lan_open")).font(.callout)
+                        Text(shop.words.callIt("mac.lan_open")).font(TypeScale.body())
                         Text(url)
-                            .font(.body.monospaced())
+                            .font(TypeScale.body().monospaced())
                             .textSelection(.enabled)
                             .accessibilityIdentifier("lan-url")
                         // "…Customer form: /intake" — true here now.
                         Text(shop.words.callIt("lan.same_wifi_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         // The calendar subscription, in the other app's words.
                         if let calendar = shop.calendarLink {
-                            Text(shop.words.callIt("icalDescription")).font(.callout).padding(.top, 6)
+                            Text(shop.words.callIt("icalDescription")).font(TypeScale.body()).padding(.top, 6)
                             Text(calendar)
-                                .font(.caption.monospaced())
+                                .font(TypeScale.caption().monospaced())
                                 .textSelection(.enabled)
                                 .accessibilityIdentifier("calendar-url")
                         }
@@ -383,11 +383,11 @@ struct OnlinePane: View {
                     }
                     if let problem = shop.lanProblem {
                         Label(problem, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(Khayt.attention).font(.callout)
+                            .foregroundStyle(Khayt.attention).font(TypeScale.body())
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(shop.words.callIt("mac.lan_restart_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     PairedPhones(shop: shop)
                     // Phones still on the PIN, and the date they must pair by number by (item 67).
@@ -417,9 +417,9 @@ struct OnlinePane: View {
                         Divider()
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(shop.words.callIt("mac.lead_time_last"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                             Text(said)
-                                .font(.caption)
+                                .font(TypeScale.caption())
                                 .foregroundStyle(shop.leadTimeProblem == nil
                                                  ? AnyShapeStyle(.secondary)
                                                  : AnyShapeStyle(Khayt.attention))
@@ -427,7 +427,7 @@ struct OnlinePane: View {
                             Spacer(minLength: 0)
                             if let at = shop.leadTimeAt {
                                 Text(shop.words.say(at, Date.FormatStyle(date: .omitted, time: .shortened)))
-                                    .font(.caption2).foregroundStyle(Khayt.faint).monospacedDigit()
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                             }
                         }
                     }
@@ -460,7 +460,7 @@ struct OnlinePane: View {
     private var presetMaker: some View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
-            Text(shop.words.callIt("mac.iq_new_preset")).font(.caption.weight(.semibold))
+            Text(shop.words.callIt("mac.iq_new_preset")).font(TypeScale.caption(weight: .semibold))
             HStack(spacing: 8) {
                 TextField("", text: $newPresetName,
                           prompt: Text(shop.words.callIt("calc.machine.preset_name_ph")))
@@ -507,11 +507,11 @@ struct OnlinePane: View {
     private func quoteRow(_ key: String, _ text: Binding<String>, unit: String) -> some View {
         GridRow {
             Text(shop.words.callIt(key)).gridColumnAlignment(.trailing)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 TextField("", text: text)
                     .textFieldStyle(.roundedBorder).frame(width: 80).monospacedDigit()
-                if !unit.isEmpty { Text(unit).font(.caption2).foregroundStyle(Khayt.faint) }
+                if !unit.isEmpty { Text(unit).font(TypeScale.caption()).foregroundStyle(Khayt.faint) }
                 Spacer()
             }
         }
@@ -543,11 +543,11 @@ struct LanPinNotes: View {
         if tooShort {
             Label(words.callIt("mac.lan_pin_short", ["n": .number(Double(OnlinePane.Draft.minimumPin))]),
                   systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Khayt.attention)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
         }
         if missing {
             Label(words.callIt("mac.lan_pin_missing"), systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Khayt.attention)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
         }
     }
 }

@@ -123,17 +123,17 @@ struct DigestSettings: View {
                     Toggle(shop.words.callIt("mac.digest_toggle"), isOn: Binding(
                         get: { digest.enabled }, set: { value in Task { await save(value) } }))
                         .disabled(busy)
-                    Text(shop.words.callIt("mac.digest_hint")).font(.caption).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.digest_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !digest.serverEnabled {
-                        Text(shop.words.callIt("mac.digest_not_sent")).font(.callout)
+                        Text(shop.words.callIt("mac.digest_not_sent")).font(TypeScale.body())
                             .fixedSize(horizontal: false, vertical: true)
                     } else if let week = digest.lastSentWeek, !week.isEmpty {
                         Text(shop.words.callIt("mac.digest_last", ["day": .string(Calendar.localDay(ofInstant: week))]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     if failed {
-                        Text(shop.words.callIt("mac.digest_failed")).font(.callout).foregroundStyle(Khayt.attention)
+                        Text(shop.words.callIt("mac.digest_failed")).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     }
                 }
             }
@@ -214,7 +214,7 @@ struct PlanPaySheet: View {
                 Text(shop.quoteText(q)).fontWeight(.medium)
             }
         }
-        .font(.callout)
+        .font(TypeScale.body())
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -234,7 +234,7 @@ struct PlanPaySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(shop.words.callIt("mac.pay_title", ["plan": .string(CloudPlanSettings.planName(plan.name, plan.label, shop.words))]))
-                .font(.headline)
+                .font(TypeScale.title())
             if periods.count > 1 {
                 Picker(shop.words.callIt("mac.pay_period"), selection: $period) {
                     ForEach(periods, id: \.self) { p in
@@ -248,7 +248,7 @@ struct PlanPaySheet: View {
                 Text(line)
             }
             if vatNote {
-                Text(shop.words.callIt("mac.plan_vat_note")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.plan_vat_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             LabeledContent(shop.words.callIt("mac.pay_country")) {
                 Picker("", selection: $country) {
@@ -266,7 +266,7 @@ struct PlanPaySheet: View {
                 }
             }
             if let result {
-                Text(result).font(.callout).foregroundStyle(paid ? Color.primary : Khayt.attention)
+                Text(result).font(TypeScale.body()).foregroundStyle(paid ? Color.primary : Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

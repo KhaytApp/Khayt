@@ -90,9 +90,9 @@ struct MessageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("mac.send_on_whatsapp")).font(.headline)
+                Text(shop.words.callIt("mac.send_on_whatsapp")).font(TypeScale.title())
                 Text(job.client.isEmpty ? job.project : "\(job.project) · \(job.client)")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
 
             HStack(spacing: 12) {
@@ -122,11 +122,11 @@ struct MessageSheet: View {
                 // broken. The templates are written in Settings, and saying so
                 // is the difference between a dead end and a next step.
                 Label(shop.words.callIt("wa.no_templates"), systemImage: "text.bubble")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
 
             TextEditor(text: $text)
-                .font(.body)
+                .font(TypeScale.body())
                 // A floor so an empty message is still a box worth typing in,
                 // and a ceiling so a shop with a long template does not get a
                 // sheet taller than its screen — a sheet cannot be moved, so
@@ -140,7 +140,7 @@ struct MessageSheet: View {
 
             if milestone != nil, isDefault, !edited {
                 Text(shop.words.callIt("mac.wa_default_words"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -148,7 +148,7 @@ struct MessageSheet: View {
 
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -191,16 +191,16 @@ struct MessageSheet: View {
                     // to the wrong end of the number.
                     Label(shop.words.callIt("mac.wa_to", ["number": .string("\u{2066}" + recipient.e164 + "\u{2069}")]),
                           systemImage: "phone")
-                        .font(.callout)
+                        .font(TypeScale.body())
                     if shop.clientRecord(for: job) != nil {
                         Text(shop.words.callIt("mac.wa_logged_note"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             } else {
                 Label(shop.whatsAppReason(recipient.reason), systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
