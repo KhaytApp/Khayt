@@ -47,12 +47,16 @@ test('the linked check is defined once, and a linked file is never fetched back 
 test('the folders the renderer may read come from main\'s copy of the book, not from the renderer', () => {
   assert.match(src, /createLinkedFolders\(\{[\s\S]{0,200}settings: printLibSettings,/);
   const scan = blockOf('hub:linked-scan');
-  assert.match(scan, /linkedFolders\.scan\(\{ only, known,/);
+  assert.match(scan, /linkedFolders\.scan\(\{ only, stop:/);
+  assert.ok(!/known/.test(scan), 'what is already in the library comes from main\'s book, not the renderer');
+  assert.match(src, /book: \(\) => \{\s*if \(lanServerStore/);
+  assert.match(blockOf('hub:linked-located'), /=> linkedFolders\.located\(\)\)/);
+  assert.ok(!/saveLocated|linked-located\.json/.test(src), 'only lib/main/linked-folders.js writes the located map');
   assert.ok(!/readable|ownFolders\s*=/.test(scan));
 });
 
 test('preload exposes the four calls and the progress listener', () => {
-  for (const ch of ['hub:linked-computer', 'hub:linked-pick', 'hub:linked-scan', 'hub:linked-scan-stop', 'hub:linked-scan-progress']) {
+  for (const ch of ['hub:linked-computer', 'hub:linked-pick', 'hub:linked-located', 'hub:linked-scan', 'hub:linked-scan-stop', 'hub:linked-scan-progress']) {
     assert.ok(preload.includes(`'${ch}'`), ch);
   }
 });

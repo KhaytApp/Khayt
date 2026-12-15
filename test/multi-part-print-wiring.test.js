@@ -139,7 +139,8 @@ test('no part launches before every part has been checked', () => {
   // only after the slicer had already opened with the rest.
   const at = mainJs.indexOf("ipcMain.handle('hub:printlib-open-in-slicer'");
   const body = mainJs.slice(at, mainJs.indexOf('\nipcMain.handle(', at + 10));
-  const lastCheck = Math.max(body.lastIndexOf('printLibContains(safe)'), body.lastIndexOf('printLibRehydrate(safe)'));
+  // printLibReadable / printLibReadyToRead: the library's checks, plus linked folders (read only).
+  const lastCheck = Math.max(...['printLibContains(safe)', 'printLibRehydrate(safe)', 'printLibReadable(safe)', 'printLibReadyToRead(safe)'].map((c) => body.lastIndexOf(c)));
   assert.ok(lastCheck > -1 && lastCheck < body.indexOf('spawn('),
     'a part is launched before the others have been confined and fetched back');
 });

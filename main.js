@@ -3602,10 +3602,17 @@ const linkedFolders = require('./lib/main/linked-folders').createLinkedFolders({
   fs, path, crypto: require('crypto'),
   userDataDir: () => app.getPath('userData'),
   settings: printLibSettings,
+  // The one-set rule reads printFiles from main's own copy of the book, never the renderer's.
+  book: () => {
+    if (lanServerStore && Array.isArray(lanServerStore.printFiles)) return lanServerStore;
+    try { return readStoreDecryptedFromDisk() || {}; } catch (_) { return {}; }
+  },
   libraryRoots: () => printLibRoots().roots,
   hashFile: (p) => require('./lib/main/stream-hash').hashFile(p),
   platform: process.platform,
   hostname: () => require('os').hostname(),
+  home: require('os').homedir(),
+  env: process.env,
 });
 /** READ only: the library, or a file in one of this computer's linked folders. Never for a
  *  write, a move or a delete: those stay printLibContains, so no linked file is ever changed. */
@@ -4629,14 +4636,16 @@ ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {
   const send = (p) => { try { if (!event.sender.isDestroyed()) event.sender.send('hub:linked-scan-progress', p); } catch (_) { /* window gone */ } };
   try {
     const only = Array.isArray(opts.only) ? opts.only.filter((p) => typeof p === 'string') : undefined;
-    const known = Array.isArray(opts.known) ? opts.known.filter((p) => typeof p === 'string') : [];
-    const r = await linkedFolders.scan({ only, known, stop: () => flag.stopped, progress: send });
+    const r = await linkedFolders.scan({ only, stop: () => flag.stopped, progress: send });
     return { ok: true, ...r };
   } catch (e) {
     return { ok: false, reason: 'failed', error: String((e && e.message) || e) };
   } finally { linkedScanStop = null; }
 });
 ipcMain.handle('hub:linked-scan-stop', () => { if (linkedScanStop) linkedScanStop.stopped = true; return true; });
+/* Another computer's records found here (recordId → this computer's path). Main's file; the
+ * renderer reads it and never writes it. */
+ipcMain.handle('hub:linked-located', () => linkedFolders.located());
 
 ipcMain.handle('hub:printlib-pick-folder', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);

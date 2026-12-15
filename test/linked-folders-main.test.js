@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { createLinkedFolders } = require('../lib/main/linked-folders.js');
+const { createLinkedFolders, systemFolders } = require('../lib/main/linked-folders.js');
 const { hashFile } = require('../lib/main/stream-hash.js');
 
 function world() {
@@ -19,13 +19,19 @@ function world() {
   const vault = path.join(base, 'Khayt Library'); fs.mkdirSync(vault);
   const nas = path.join(base, 'NAS', 'prints'); fs.mkdirSync(nas, { recursive: true });
   const book = { linked: [] };
-  const lf = createLinkedFolders({
-    fs, path, crypto, userDataDir: () => userData, settings: () => book,
+  const store = { printFiles: [] };
+  // The temp folder is under /var (macOS: /private/var), itself a system folder: the real list
+  // is tested on its own below, and each world names the ones it guards.
+  const deps = {
+    fs, path, crypto, userDataDir: () => userData, settings: () => book, book: () => store,
     libraryRoots: () => [vault], hashFile, platform: 'linux', hostname: () => 'Workshop PC.local',
-  });
+    systemFolders: { exact: ['/'], tree: [] },
+  };
+  const make = (over) => createLinkedFolders(Object.assign({}, deps, over));
+  const lf = make();
   const put = (rel, body = 'solid x\nendsolid x\n') => { const p = path.join(base, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
   const link = (p) => book.linked.push({ path: p, computer: lf.computerId(), label: lf.computerLabel() });
-  return { base, userData, vault, nas, book, lf, put, link, done: () => fs.rmSync(base, { recursive: true, force: true }) };
+  return { base, userData, vault, nas, book, store, lf, make, put, link, done: () => fs.rmSync(base, { recursive: true, force: true }) };
 }
 
 test('this computer\'s id is made once, kept outside the book, and a bad one is replaced', () => {
@@ -35,10 +41,10 @@ test('this computer\'s id is made once, kept outside the book, and a bad one is 
     assert.match(id, /^pc-[0-9a-f]{16}$/);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.userData, 'linked-computer.json'), 'utf8')), { id });
     assert.equal(JSON.stringify(w.book).includes(id), false, 'never written into the book by itself');
-    const again = createLinkedFolders({ fs, path, crypto, userDataDir: () => w.userData, settings: () => w.book, libraryRoots: () => [w.vault], hashFile, platform: 'linux' });
+    const again = w.make({ hostname: undefined });
     assert.equal(again.computerId(), id, 'the same id next launch');
     fs.writeFileSync(path.join(w.userData, 'linked-computer.json'), '{"id":"mac-0000"}');
-    const fresh = createLinkedFolders({ fs, path, crypto, userDataDir: () => w.userData, settings: () => w.book, libraryRoots: () => [w.vault], hashFile, platform: 'linux' });
+    const fresh = w.make({ hostname: undefined });
     assert.notEqual(fresh.computerId(), 'mac-0000');
     assert.match(fresh.computerId(), /^pc-[0-9a-f]{16}$/);
     assert.equal(w.lf.computerLabel(), 'Workshop PC');
@@ -50,7 +56,9 @@ test('a folder inside the library or around it is refused, each with its own rea
   try {
     assert.deepEqual(w.lf.checkPick(path.join(w.vault, 'Models')), { ok: false, reason: 'inside' });
     assert.deepEqual(w.lf.checkPick(w.vault), { ok: false, reason: 'inside' });
-    assert.deepEqual(w.lf.checkPick(w.base), { ok: false, reason: 'around' });
+    const shelf = path.join(w.base, 'Shelf'); fs.mkdirSync(path.join(shelf, 'Lib'), { recursive: true });
+    assert.deepEqual(w.make({ libraryRoots: () => [path.join(shelf, 'Lib')] }).checkPick(shelf), { ok: false, reason: 'around' });
+    assert.deepEqual(w.lf.checkPick(w.base), { ok: false, reason: 'system' }, 'around the library AND userData: the stronger reason');
     assert.deepEqual(w.lf.checkPick('relative/prints'), { ok: false, reason: 'not-absolute' });
     assert.deepEqual(w.lf.checkPick(path.join(w.base, 'nope')), { ok: false, reason: 'unreadable' });
     const ok = w.lf.checkPick(w.nas);
@@ -69,7 +77,7 @@ test('only THIS computer\'s entries are its folders: not another\'s, not the Mac
     w.book.linked.push({ path: w.base, computer: w.lf.computerId(), label: 'x' });    // around the library
     w.book.linked.push({ path: mine, computer: w.lf.computerId(), label: 'x' });
     assert.deepEqual(w.lf.ownFolders(), [mine]);
-    const onMac = createLinkedFolders({ fs, path, crypto, userDataDir: () => w.userData, settings: () => w.book, libraryRoots: () => [w.vault], hashFile, platform: 'darwin' });
+    const onMac = w.make({ platform: 'darwin' });
     assert.deepEqual(onMac.ownFolders(), [mine], 'the desktop on a Mac does not take the Mac app\'s plain strings');
   } finally { w.done(); }
 });
@@ -123,7 +131,10 @@ test('the walk: models only, hidden and the library skipped, symlinks not follow
     const known = w.put('NAS/prints/known.stl', 'three');
     fs.symlinkSync(w.put('Downloads/x.stl'), path.join(w.nas, 'link.stl'));
     w.link(w.nas);
-    const r = await w.lf.scan({ known: [known] });
+    w.store.printFiles.push({ id: 'r1', externalPath: known });   // already this computer's record
+    const hashed = [];
+    const r = await w.lf.scan({ progress: (p) => { if (p.phase === 'hash') hashed.push(p.name); } });
+    assert.deepEqual(hashed.sort(), ['a.3mf', 'b.STL'], 'a symlink is never found, so never fingerprinted');
     assert.equal(r.stopped, false);
     assert.deepEqual(r.folders, [w.nas]);
     const byPath = Object.fromEntries(r.found.map((f) => [f.path, f]));
@@ -142,7 +153,7 @@ test('a linked folder that comes to hold the library stops counting: nothing in 
     const m = w.put('NAS/prints/m.stl');
     w.link(w.nas);
     assert.equal(w.lf.readable(m), true);
-    const lf = createLinkedFolders({ fs, path, crypto, userDataDir: () => w.userData, settings: () => w.book, libraryRoots: () => [w.vault, nested], hashFile, platform: 'linux' });
+    const lf = w.make({ libraryRoots: () => [w.vault, nested] });
     assert.deepEqual(lf.ownFolders(), []);
     assert.deepEqual((await lf.scan({})).found, []);
     assert.equal(lf.readable(m), false);
@@ -156,7 +167,7 @@ test('Stop: nothing found before the fingerprints is kept; a stop part-way keeps
     for (let i = 0; i < 6; i++) w.put(`NAS/prints/m${i}.stl`, `m${i}`);
     w.link(w.nas);
     const now = await w.lf.scan({ stop: () => true });
-    assert.deepEqual(now, { stopped: true, folders: [w.nas], found: [] });
+    assert.deepEqual(now, { stopped: true, folders: [w.nas], found: [], same: 0 });
     let hashed = 0;
     const r = await w.lf.scan({ stop: () => hashed >= 2, progress: (p) => { if (p.phase === 'hash') hashed = p.done; } });
     assert.equal(r.stopped, true);
@@ -172,6 +183,164 @@ test('only: one folder of this computer\'s, never one it does not own', async ()
     const other = path.join(w.base, 'Other');
     w.link(w.nas); w.link(other);
     assert.deepEqual((await w.lf.scan({ only: [other] })).found.map((f) => path.basename(f.path)), ['b.stl']);
-    assert.deepEqual((await w.lf.scan({ only: [path.join(w.base, 'Downloads')] })).found, []);
+    const notMine = await w.lf.scan({ only: [path.join(w.base, 'Downloads')] });
+    assert.deepEqual(notMine.found, []);
+    assert.deepEqual(notMine.folders, [], 'a folder this computer did not link is not walked at all');
+  } finally { w.done(); }
+});
+
+test('a system folder, the user\'s private folders, or the app\'s userData — or a folder around one — is refused', () => {
+  const w = world();
+  try {
+    const sys = path.join(w.base, 'System'); fs.mkdirSync(path.join(sys, 'Fonts'), { recursive: true });
+    const lf = w.make({ systemFolders: { exact: ['/'], tree: [sys] } });
+    assert.deepEqual(lf.checkPick('/'), { ok: false, reason: 'system' });
+    assert.deepEqual(lf.checkPick(sys), { ok: false, reason: 'system' });
+    assert.deepEqual(lf.checkPick(path.join(sys, 'Fonts')), { ok: false, reason: 'system' });
+    assert.deepEqual(lf.checkPick(w.userData), { ok: false, reason: 'system' }, 'the app\'s own settings');
+    fs.mkdirSync(path.join(w.userData, 'sub'));
+    assert.deepEqual(lf.checkPick(path.join(w.userData, 'sub')), { ok: false, reason: 'system' });
+    const holder = path.join(w.base, 'Home'); fs.mkdirSync(path.join(holder, 'Data'), { recursive: true });
+    const around = w.make({ userDataDir: () => path.join(holder, 'Data') });
+    assert.deepEqual(around.checkPick(holder), { ok: false, reason: 'system' }, 'a folder around userData exposes it');
+    assert.equal(lf.checkPick(w.nas).ok, true);
+  } finally { w.done(); }
+});
+
+test('refusals are asked of the REAL path: a link that leads into the library, the system or userData is refused', () => {
+  const w = world();
+  try {
+    const sys = path.join(w.base, 'System'); fs.mkdirSync(sys);
+    const lf = w.make({ systemFolders: { exact: ['/'], tree: [sys] } });
+    const toLib = path.join(w.base, 'nice-name'); fs.symlinkSync(w.vault, toLib);
+    const toSys = path.join(w.base, 'models'); fs.symlinkSync(sys, toSys);
+    const toData = path.join(w.base, 'prints2'); fs.symlinkSync(w.userData, toData);
+    const toRoot = path.join(w.base, 'all'); fs.symlinkSync('/', toRoot);
+    assert.deepEqual(lf.checkPick(toLib), { ok: false, reason: 'inside' });
+    assert.deepEqual(lf.checkPick(toSys), { ok: false, reason: 'system' });
+    assert.deepEqual(lf.checkPick(toData), { ok: false, reason: 'system' });
+    assert.deepEqual(lf.checkPick(toRoot), { ok: false, reason: 'system' });
+    // Written into the book anyway (by hand, or by an older build): it grants nothing.
+    w.book.linked.push({ path: toData, computer: lf.computerId(), label: 'x' });
+    fs.writeFileSync(path.join(w.userData, 'secret.stl'), 'k');
+    assert.deepEqual(lf.ownFolders(), []);
+    assert.equal(lf.readable(path.join(toData, 'secret.stl')), false);
+  } finally { w.done(); }
+});
+
+test('READ is asked again at open time: a file swapped for a symlink after it was found is refused', async () => {
+  const w = world();
+  try {
+    const f = w.put('NAS/prints/a.stl', 'one');
+    const outside = w.put('Downloads/secret.stl', 'two');
+    w.link(w.nas);
+    assert.equal(w.lf.readable(f), true);
+    fs.rmSync(f); fs.symlinkSync(outside, f);
+    assert.equal(w.lf.readable(f), false);
+  } finally { w.done(); }
+});
+
+test('the real system list: Windows, macOS and Linux each guard their own', () => {
+  const win = systemFolders('win', 'C:\\Users\\ana', { SystemDrive: 'D:', windir: 'D:\\Windows' });
+  assert.deepEqual(win.exact, ['D:\\']);
+  assert.ok(win.tree.includes('D:\\Windows') && win.tree.includes('C:\\Users\\ana\\AppData'));
+  assert.ok(win.tree.includes('D:\\Program Files'));
+  assert.deepEqual(systemFolders('win', '', {}).exact, ['C:\\'], 'C: when the system says nothing');
+  const mac = systemFolders('mac', '/Users/ana', {});
+  assert.deepEqual(mac.exact, ['/']);
+  for (const p of ['/System', '/Library', '/private', '/Users/ana/Library']) assert.ok(mac.tree.includes(p), p);
+  const lin = systemFolders('linux', '/home/ana', {});
+  for (const p of ['/etc', '/proc', '/home/ana/.config', '/home/ana/.ssh']) assert.ok(lin.tree.includes(p), p);
+  assert.ok(!lin.tree.includes('/mnt') && !lin.tree.includes('/media') && !mac.tree.includes('/Volumes'), 'where a NAS is mounted stays linkable');
+});
+
+test('one set of models: a file the Mac already indexed is remembered here, in userData, and not added again', async () => {
+  const w = world();
+  try {
+    const body = 'same bytes';
+    const hash = crypto.createHash('sha256').update(body).digest('hex');
+    const here = w.put('NAS/prints/Bins/Hook.3mf', body);
+    const fresh = w.put('NAS/prints/new.stl', 'new');
+    w.book.linked.push('/Volumes/prints');                                         // the Mac app's
+    w.store.printFiles.push({ id: 'mac1', externalPath: '/Volumes/prints/bins/hook.3mf', contentHash: hash });
+    w.store.printFiles.push({ id: 'mac2', externalPath: '/Volumes/prints/other.stl', contentHash: hash });
+    w.link(w.nas);
+    const r = await w.lf.scan({});
+    assert.deepEqual(r.found.map((f) => f.path), [fresh]);
+    assert.equal(r.same, 1);
+    assert.deepEqual(w.lf.located(), { mac1: here });
+    const file = JSON.parse(fs.readFileSync(path.join(w.userData, 'linked-located.json'), 'utf8'));
+    assert.deepEqual(file, { version: 1, located: { mac1: here } });
+    assert.equal(JSON.stringify(w.store).includes(here), false, 'nothing about this computer goes into the book');
+    // Looked through again: neither is new, nothing changes.
+    w.store.printFiles.push({ id: 'pc1', externalPath: fresh, contentHash: 'x' });
+    const again = await w.lf.scan({});
+    assert.deepEqual(again.found, []);
+    assert.equal(again.same, 0);
+    // The Mac's record deleted: forgotten here at the next look.
+    w.store.printFiles = w.store.printFiles.filter((x) => x.id !== 'mac1');
+    await w.lf.scan({});
+    assert.deepEqual(w.lf.located(), {});
+  } finally { w.done(); }
+});
+
+test('one set: a different file at the same place, or the same bytes elsewhere, is a model of its own', async () => {
+  const w = world();
+  try {
+    const a = w.put('NAS/prints/a.stl', 'changed');
+    const b = w.put('NAS/prints/moved/b.stl', 'b');
+    const hb = crypto.createHash('sha256').update('b').digest('hex');
+    w.book.linked.push('/Volumes/prints');
+    w.store.printFiles.push({ id: 'm1', externalPath: '/Volumes/prints/a.stl', contentHash: crypto.createHash('sha256').update('old').digest('hex') });
+    w.store.printFiles.push({ id: 'm2', externalPath: '/Volumes/prints/b.stl', contentHash: hb });
+    w.store.printFiles.push({ id: 'm3', externalPath: '/Elsewhere/moved/b.stl', contentHash: hb }); // under no link
+    w.link(w.nas);
+    const r = await w.lf.scan({});
+    assert.deepEqual(r.found.map((f) => f.path).sort(), [a, b].sort());
+    assert.deepEqual(w.lf.located(), {});
+  } finally { w.done(); }
+});
+
+test('the located map is main\'s: a broken file reads as empty, and only string paths come back', () => {
+  const w = world();
+  try {
+    fs.writeFileSync(path.join(w.userData, 'linked-located.json'), '{oops');
+    assert.deepEqual(w.lf.located(), {});
+    fs.writeFileSync(path.join(w.userData, 'linked-located.json'), JSON.stringify({ version: 1, located: { a: '/x/y.stl', b: 3, c: '' } }));
+    assert.deepEqual(w.lf.located(), { a: '/x/y.stl' });
+  } finally { w.done(); }
+});
+
+test('a whole system drive is refused, another drive is not (Windows)', () => {
+  const w = world();
+  try {
+    const lf = w.make({ platform: 'win32', systemFolders: { exact: ['D:\\'], tree: [] },
+      userDataDir: () => w.userData, libraryRoots: () => ['C:\\Khayt Library'] });
+    assert.equal(lf.refusal('D:\\'), 'system');
+    assert.equal(lf.refusal('d:\\'), 'system');
+    assert.equal(lf.refusal('D:\\Prints'), null);
+    assert.equal(lf.refusal('E:\\'), null, 'a NAS as a whole drive is fine');
+    assert.equal(lf.refusal('C:\\Khayt Library\\x'), 'inside');
+  } finally { w.done(); }
+});
+
+test('a file swapped for a symlink between the walk and its fingerprint is not read', async () => {
+  const w = world();
+  try {
+    const a = w.put('NAS/prints/a.stl', 'a');
+    const b = w.put('NAS/prints/b.stl', 'b');
+    const outside = w.put('Downloads/secret.stl', 'secret');
+    w.link(w.nas);
+    const read = [];
+    let victim = null;
+    // Whichever is fingerprinted first, the OTHER is swapped for a link out of the folder.
+    const lf = w.make({ hashFile: (p) => {
+      if (!victim) { victim = p === a ? b : a; fs.rmSync(victim); fs.symlinkSync(outside, victim); }
+      read.push(p); return hashFile(p);
+    } });
+    const r = await lf.scan({});
+    assert.ok(victim && !read.includes(victim), 'never opened');
+    assert.equal(read.length, 1);
+    assert.ok(!r.found.some((f) => f.path === victim));
   } finally { w.done(); }
 });
