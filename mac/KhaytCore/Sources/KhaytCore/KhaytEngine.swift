@@ -15021,7 +15021,8 @@ public actor KhaytEngine {
                          settings: [String: JSONValue], now: Date,
                          tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
                          consumables: [JSONValue] = [],
-                         clients: [JSONValue] = []) throws -> NewOrder {
+                         clients: [JSONValue] = [],
+                         idTag: [UInt8]? = nil) throws -> NewOrder {
         let bytes = { (b: [UInt8]) in JSONValue.array(b.map { .number(Double($0)) }) }
         return try runtime.call2(NEW_ORDER_SCRIPT,
                                  [.object(input), .array(orders), .object(settings),
@@ -15030,7 +15031,8 @@ public actor KhaytEngine {
                                   // unique across computers (`mintOrderId`).
                                   .object(["tracking": bytes(tokens.tracking),
                                            "quoteApproval": bytes(tokens.quoteApproval),
-                                           "id": bytes((0..<4).map { _ in UInt8.random(in: .min ... .max) })]),
+                                           // Handed in only by a test that pins the id.
+                                           "id": bytes(idTag ?? (0..<4).map { _ in UInt8.random(in: .min ... .max) })]),
                                   .array(consumables), .array(clients)],
                                  as: NewOrder.self)
     }
@@ -15081,13 +15083,6 @@ public actor KhaytEngine {
     public func inShopCurrency(_ order: JSONValue, settings: [String: JSONValue]) throws -> [String: JSONValue] {
         try runtime.call2("KhaytOrderNew.inShopCurrency(ARG0, ARG1)", [order, .object(settings)],
                           as: [String: JSONValue].self)
-    }
-
-    /// `lib/record-duplicate.js`'s `job`: the new-job input for another of
-    /// `order` — the customer, the parts without their run, the notes — which
-    /// `newOrder` turns into a job with a fresh id and number.
-    public func duplicateJobInput(_ order: JSONValue) throws -> [String: JSONValue] {
-        try runtime.call2("KhaytRecordDuplicate.job(ARG0)", [order], as: [String: JSONValue].self)
     }
 
     /// `lib/record-duplicate.js`'s `product`: another of `product` under `id`,

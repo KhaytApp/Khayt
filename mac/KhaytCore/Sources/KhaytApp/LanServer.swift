@@ -238,6 +238,9 @@ final class LanServer {
         /// routes are not here (404).
         var timelapse: (@MainActor (_ jobId: String) async -> (Int, String))? = nil
         var keepTimelapse: (@MainActor (_ jobId: String) async -> (Int, String))? = nil
+        /// Another of a job, built here by the shop's rule (`Shop.phoneDuplicate`,
+        /// `DuplicateJob`). Unset, the route is not here (404).
+        var duplicate: (@MainActor (_ jobId: String, _ body: Data, _ viaToken: Bool) async -> (Int, String))? = nil
         /// The spool tags a printer's heads read, and saying which of the
         /// shop's spools is in a head (`Shop.phoneTrays`, `Shop.phoneLinkTray`).
         /// Unset, the routes are not here (404).
@@ -1842,6 +1845,30 @@ final class LanServer {
             let (status, body) = await host.keepTimelapse!(Self.timelapseKeepPath(path)!)
             return signedForPhone(.json(status, body), request)
 
+        // `POST /api/orders/{id}/duplicate`: another of a job, built HERE by
+        // the shop's own rule (`DuplicateJob`), the phone naming only the job
+        // and at most its name, due day and machine. A signed, enrolled phone
+        // only: the PIN alone or an API token is 403 device-key-required.
+        // The gate asks `orders:write`, or `quote:write` for a quote's copy
+        // (and for a job it cannot find). EVERY answer is signed over this
+        // request's nonce, the idempotency layer's own too: a replayed 201
+        // must read as the copy made, never as "unknown" (Fable H1 on #3373).
+        // A book not read yet is 503 busy, never kept for the key.
+        case (_, false) where request.method == "POST" && host.duplicate != nil && Self.duplicatePath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let jobId = Self.duplicatePath(path)!
+            let copy = host.duplicate!
+            let answer = await once(request, path: path) {
+                let (status, body) = await copy(jobId, request.body, request.tokenScoped)
+                var response = Response.json(status, body)
+                if status == 503 { response.headers["Retry-After"] = "2" }
+                return response
+            }
+            return signedForPhone(answer, request)
+
         // `GET /api/printer/{machineId}/trays`: the spool tags the heads
         // read, each matched against the shelf. SIGNED PHONES ONLY (never an
         // API token, never the PIN alone): the answer names the shop's
@@ -3312,8 +3339,16 @@ final class LanServer {
     /// A write to `/api/orders` or `/api/orders/<id>`: the stored job the
     /// path names (nil for a create, or an id the book does not have). Nil
     /// for every other request, whose body the rule does not read.
+    ///
+    /// And `/api/orders/<id>/duplicate`: whether the copy is a job or a quote
+    /// is the ORIGINAL's, so the rule is handed it (`requiredScopeFor` asks
+    /// `quote:write` for a quote's copy, and for a job it cannot find).
     func jobWrite(_ request: Request) -> (job: JSONValue?, Void)? {
         guard ["POST", "PATCH", "PUT"].contains(request.method) else { return nil }
+        if request.method == "POST", let id = Self.duplicatePath(Self.routePath(request.path)) {
+            guard case .array(let orders)? = host.store()["printLog"] else { return (nil, ()) }
+            return (orders.first { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }, ())
+        }
         let parts = Self.routePath(request.path).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         // ["", "api", "orders"] or ["", "api", "orders", "<id>"]
         guard parts.count == 3 || parts.count == 4, parts[1] == "api", parts[2] == "orders" else { return nil }
@@ -3439,6 +3474,9 @@ final class LanServer {
         if host.networkSwitch != nil, role == "owner" { can.append(.string("network-switch")) }
         // "Keep as proof": said when this Mac serves it, to a phone whose role may ask.
         if host.keepTimelapse != nil, scopes.contains("orders:write") { can.append(.string("timelapse-keep")) }
+        // "Duplicate job": this Mac builds the copy by the shop's rule (`DuplicateJob`).
+        // A phone whose role also holds `quote:write` may copy a quote.
+        if host.duplicate != nil, scopes.contains("orders:write") { can.append(.string("duplicate-job")) }
         // The spool-tag routes: said when this Mac serves them, to a phone
         // whose role may at least read them.
         if host.trays != nil, scopes.contains("inventory:read") { can.append(.string("trays")) }
@@ -4285,6 +4323,9 @@ extension Shop {
         }
         host.keepTimelapse = { [weak self] id in
             await self?.phoneKeepTimelapse(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.duplicate = { [weak self] id, body, viaToken in
+            await self?.phoneDuplicate(id, body: body, viaToken: viaToken) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.trays = { [weak self] id in
             await self?.phoneTrays(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)

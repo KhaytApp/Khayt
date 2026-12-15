@@ -144,14 +144,13 @@ struct PaidAfterVoidTests {
     /// "New invoice" copies the job for the same customer and parts — and
     /// none of its money: no paid amount, no receipts, no refunds.
     @Test("the new invoice's seed carries no money from the voided job")
-    func reinvoiceCarriesNoMoney() async throws {
-        let engine = try KhaytEngine()
+    func reinvoiceCarriesNoMoney() {
         guard case .object(var row) = Self.flagged(300, refunded: 100) else { return }
         row["project"] = .string("Desk organiser")
         row["paidAt"] = .string("2026-11-20")
         row["paymentMethod"] = .string("tabby")
         row["carriedFrom"] = .object(["jobId": .string("V0"), "amount": .number(50), "id": .string("c0")])
-        let input = try await engine.duplicateJobInput(.object(row))
+        let input = DuplicateJob.job(.object(row))
         #expect(input["project"] == .string("Desk organiser"))
         for money in ["paidAmount", "paidAfterVoid", "paidAt", "paymentMethod", "voidedAt", "receipts", "refunds", "carriedFrom"] {
             #expect(input[money] == nil || input[money] == .null || input[money] == .number(0),

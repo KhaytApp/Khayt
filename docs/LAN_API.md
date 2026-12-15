@@ -1364,7 +1364,7 @@ A phone paired with this Mac carries a **role**: owner, manager, operator or vie
 
 Signed by a paired device. Answers what that device is: `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`. A request with the owner PIN and no device signature is 403 `device-auth`. A role change takes effect on the next request; nothing is re-keyed.
 
-`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today three values: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, the desktop's). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today three values: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
 
 #### A signed `device-revoked` (Mac only)
 
@@ -1773,7 +1773,7 @@ A Klipper printer's own recent prints, read by the computer for the phone (Figma
 
 ### `POST /api/orders/{id}/duplicate`
 
-**Windows/Linux** (the Mac: its own PR). Another of a job, built by this computer from the job itself — the rule the desk's Duplicate and the Mac's ⌘D save by (`lib/record-duplicate.js` `jobInput`, then `lib/order-new.js` `newOrder`; `lib/lan-rest.js` `orderDuplicate`). Held to `test/fixtures/duplicate-job-vectors.json`.
+**Both** (Windows/Linux, and the Mac since its port). Another of a job, built by this computer from the job itself — the rule the desk's Duplicate and the Mac's ⌘D save by (`lib/record-duplicate.js` `jobInput`, then `lib/order-new.js` `newOrder`; `lib/lan-rest.js` `orderDuplicate`). On the Mac the same rule is Swift (`KhaytCore` `DuplicateJob`, which the phone's offline path calls too), with the money (today's rate, part costs, `newOrder`) through one seam (`KhaytEngine.duplicateMoney`). Both are held to `test/fixtures/duplicate-job-vectors.json`.
 
 Body (all optional; `{}` is "another of this job, as it was"):
 
