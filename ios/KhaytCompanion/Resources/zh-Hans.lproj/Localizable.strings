@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "等候名单";
 "waiting.kind.plan" = "付款计划";
 "waiting.kind.change" = "更改";
+"waiting.unchecked" = "未检查：打开订单";
+"waiting.undo.kept" = "金额或店铺保留的订单需在其页面修改。未做任何更改。";

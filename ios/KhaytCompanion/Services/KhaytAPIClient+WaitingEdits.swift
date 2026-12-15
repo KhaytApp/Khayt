@@ -10,21 +10,35 @@ extension KhaytAPIClient {
     /// carried one is voided instead, never taken out.
     func waitingEdits() async -> EditJournal.Listing {
         guard let book, settings.mayHoldBook else { return EditJournal.Listing() }
-        var verdicts: [String: String] = [:]
-        if let local = try? book.read(), let engine = try? await reader?.sharedEngine() {
+        var jobs: [JSONValue] = []
+        if let local = try? book.read() {
             let here = EditJournal.records(local)
-            for entry in EditJournal.read(book) {
-                for key in entry.created {
-                    guard let job = here[key]?.value, verdicts[key] == nil else { continue }
-                    if let why = try? await engine.deleteReason(order: job) { verdicts[key] = why }
-                }
+            jobs = EditJournal.read(book).flatMap(\.created).compactMap { here[$0]?.value }
+        }
+        return book.waitingEdits(keeps: await deleteVerdicts(jobs))
+    }
+
+    /// Words when the shop's delete rule keeps a job this phone created, by
+    /// the job exactly as asked about. An engine that could not be reached or
+    /// could not answer KEEPS it (fail closed, #3376 4): `unchecked`.
+    nonisolated static let unchecked = "unchecked"
+
+    func deleteVerdicts(_ jobs: [JSONValue]) async -> (JSONValue) -> String? {
+        var verdicts: [String: String?] = [:]
+        let engine = try? await reader?.sharedEngine()
+        for job in jobs {
+            let print = EditJournal.fingerprint(job)
+            guard verdicts[print] == nil else { continue }
+            guard let engine else { verdicts[print] = .some(Self.unchecked); continue }
+            do { verdicts[print] = .some(try await engine.deleteReason(order: job)) } catch {
+                verdicts[print] = .some(Self.unchecked)
             }
         }
-        let keeps: (JSONValue) -> String? = { job in
-            guard case .object(let o) = job, case .string(let id)? = o["id"] else { return nil }
-            return verdicts["printLog/" + id]
+        return { job in
+            // A job not asked about is kept, never let go unasked.
+            guard let verdict = verdicts[EditJournal.fingerprint(job)] else { return Self.unchecked }
+            return verdict
         }
-        return book.waitingEdits(keeps: keeps)
     }
 
     /// Why an Undo did not happen, in the person's words.
@@ -33,6 +47,8 @@ extension KhaytAPIClient {
         case busy
         case changed
         case sent
+        /// Money, or a job the delete rule keeps: never undone here.
+        case kept
         case failed(String)
 
         var message: String {
@@ -40,6 +56,7 @@ extension KhaytAPIClient {
             case .busy: return L10n.tr("waiting.undo.busy")
             case .changed: return L10n.tr("waiting.undo.changed")
             case .sent: return L10n.tr("waiting.undo.sent")
+            case .kept: return L10n.tr("waiting.undo.kept")
             case .failed(let why): return why
             }
         }
@@ -54,7 +71,10 @@ extension KhaytAPIClient {
         let problem: UndoProblem?
         do {
             let done: Bool? = try await holdingTheBook(wait: wait) { _ in
-                try book.undo(row.entry)
+                // Asked again with the book held: the jobs as they are now.
+                let here = EditJournal.records(try book.read())
+                let keeps = await deleteVerdicts(row.entry.created.compactMap { here[$0]?.value })
+                try book.undo(row.entry, keeps: keeps)
                 return true
             }
             problem = done == nil ? .busy : nil
@@ -62,6 +82,10 @@ extension KhaytAPIClient {
             problem = .changed
         } catch CompanionBook.UndoRefused.sent {
             problem = .sent
+        } catch CompanionBook.UndoRefused.money {
+            problem = .kept
+        } catch CompanionBook.UndoRefused.keeps {
+            problem = .kept
         } catch {
             problem = .failed(error.localizedDescription)
         }

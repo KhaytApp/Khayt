@@ -88,7 +88,7 @@ struct WaitingEditsSection: View {
         case .laterFirst(let when): why = L10n.format("waiting.later_first", Self.time(when))
         case .changed: return L10n.tr("waiting.changed")
         case .sent: return L10n.tr("waiting.sent")
-        case .keeps: why = L10n.tr("waiting.keeps")
+        case .keeps(let reason): why = L10n.tr(reason == KhaytAPIClient.unchecked ? "waiting.unchecked" : "waiting.keeps")
         }
         return why.map { at + " · " + $0 } ?? at
     }

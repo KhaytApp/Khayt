@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "順番待ち";
 "waiting.kind.plan" = "支払いプラン";
 "waiting.kind.change" = "変更";
+"waiting.unchecked" = "未確認：ジョブを開く";
+"waiting.undo.kept" = "お金や、ショップが保持するジョブは、それぞれのページで変更します。何も変更されていません。";

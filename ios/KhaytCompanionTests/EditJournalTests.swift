@@ -45,7 +45,7 @@ final class EditJournalTests: XCTestCase {
         XCTAssertEqual(rows.first?.entry.name, "Cable clips")
         XCTAssertEqual(rows.first?.entry.detail, "printing")
         XCTAssertEqual(WaitingEditsSection.title(rows[0].entry).hasSuffix("→ " + L10n.tr("status.printing")), true)
-        try book.undo(rows[0].entry)
+        try book.undo(rows[0].entry, keeps: { _ in nil })
         XCTAssertEqual(try book.read(), start, "record for record, rev and updatedAt too")
         XCTAssertFalse(try waiting(), "nothing waits: the record is the baseline's again")
         XCTAssertEqual(EditJournal.read(book), [], "an undone edit leaves the journal")
@@ -57,7 +57,7 @@ final class EditJournalTests: XCTestCase {
                               record: ["id": .string("J-9"), "status": .string("pending"), "project": .string("Gear housing")])
         let row = try XCTUnwrap(listing().rows.first)
         XCTAssertEqual(row.entry.created, ["printLog/J-9"])
-        try book.undo(row.entry)
+        try book.undo(row.entry, keeps: { _ in nil })
         let after = try book.read()
         XCTAssertEqual(after, start)
         XCTAssertNil(after["tombstones"], "the Mac never had it: nothing to tell it was deleted")
@@ -75,7 +75,7 @@ final class EditJournalTests: XCTestCase {
         }
         XCTAssertNotNil(try book.read()["tombstones"], "a delete is tombstoned")
         let row = try XCTUnwrap(listing().rows.first)
-        try book.undo(row.entry)
+        try book.undo(row.entry, keeps: { _ in nil })
         XCTAssertEqual(try book.read(), start, "S-1 first again, and no tombstone")
     }
 
@@ -84,7 +84,7 @@ final class EditJournalTests: XCTestCase {
         XCTAssertNil(start["wasteLog"])
         try book.appendRecord(BookEdit(.logWaste), collection: "wasteLog",
                               record: ["id": .string("W-1"), "grams": .number(42)])
-        try book.undo(try XCTUnwrap(listing().rows.first).entry)
+        try book.undo(try XCTUnwrap(listing().rows.first).entry, keeps: { _ in nil })
         XCTAssertEqual(try book.read(), start)
     }
 
@@ -105,7 +105,7 @@ final class EditJournalTests: XCTestCase {
         let rows = listing().rows
         XCTAssertEqual(rows.count, 1, "one edit, one row")
         XCTAssertEqual(rows[0].entry.keys, ["wasteLog/W-1", "inventory/S-1", "@settings"])
-        try book.undo(rows[0].entry)
+        try book.undo(rows[0].entry, keeps: { _ in nil })
         XCTAssertEqual(try book.read(), start, "the grams back on the roll and the counter back, together")
     }
 
@@ -120,13 +120,13 @@ final class EditJournalTests: XCTestCase {
         XCTAssertEqual(rows[0].state, .undoable)
         guard case .laterFirst(let when) = rows[1].state else { return XCTFail("older: \(rows[1].state)") }
         XCTAssertEqual(when, rows[0].entry.at)
-        XCTAssertThrowsError(try book.undo(rows[1].entry)) {
+        XCTAssertThrowsError(try book.undo(rows[1].entry, keeps: { _ in nil })) {
             XCTAssertEqual($0 as? CompanionBook.UndoRefused, .changed, "re-checked inside the write")
         }
-        try book.undo(rows[0].entry)
+        try book.undo(rows[0].entry, keeps: { _ in nil })
         rows = listing().rows
         XCTAssertEqual(rows.map(\.state), [.undoable])
-        try book.undo(rows[0].entry)
+        try book.undo(rows[0].entry, keeps: { _ in nil })
         XCTAssertEqual(try book.read(), start)
     }
 
@@ -136,11 +136,11 @@ final class EditJournalTests: XCTestCase {
         try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
         let row = try XCTUnwrap(listing().rows.first)
         try book.markSynced(try book.read())
-        XCTAssertThrowsError(try book.undo(row.entry)) {
+        XCTAssertEqual(EditJournal.read(book), [], "delivered entries are dropped by the send itself, sheet or not")
+        XCTAssertThrowsError(try book.undo(row.entry, keeps: { _ in nil })) {
             XCTAssertEqual($0 as? CompanionBook.UndoRefused, .sent, "a send that landed first: Already sent, nothing changed")
         }
         XCTAssertEqual(listing().rows, [])
-        XCTAssertEqual(EditJournal.read(book), [], "delivered entries are dropped")
     }
 
     func testAPullThatTookTheRecordMakesItNotUndoable() throws {
@@ -163,7 +163,7 @@ final class EditJournalTests: XCTestCase {
         try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
         let row = try XCTUnwrap(listing().rows.first)
         try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("meanwhile") }
-        XCTAssertThrowsError(try book.undo(row.entry)) { XCTAssertEqual($0 as? CompanionBook.UndoRefused, .changed) }
+        XCTAssertThrowsError(try book.undo(row.entry, keeps: { _ in nil })) { XCTAssertEqual($0 as? CompanionBook.UndoRefused, .changed) }
         guard case .array(let jobs)? = try book.read()["printLog"], case .object(let j) = jobs[0] else { return XCTFail() }
         XCTAssertEqual(j["notes"], .string("meanwhile"), "nothing was put back")
     }
@@ -241,6 +241,189 @@ final class EditJournalTests: XCTestCase {
         let all = EditJournal.read(book)
         XCTAssertEqual(all.count, EditJournal.maxEntries)
         XCTAssertEqual(all.map(\.seq), all.map(\.seq).sorted())
+    }
+
+    // ── Fable review of #3376 ────────────────────────────────────────────
+
+    /// 1 (H): an edit's write (gate, then the journal's lock for its seq) and
+    /// the journal's own writes (append, remove, the send's mark) run at once
+    /// on many threads. One lock order: nothing hangs.
+    func testEditsAndJournalWritesAtOnceDoNotDeadlock() throws {
+        let book = self.book!
+        let done = expectation(description: "all finished")
+        DispatchQueue.global().async {
+            DispatchQueue.concurrentPerform(iterations: 60) { i in
+                switch i % 3 {
+                case 0:
+                    try? book.updateRecord(BookEdit(.customerNote, "C-1"), collection: "clients", id: "C-1") {
+                        $0["notes"] = .string("note \(i)")
+                    }
+                case 1:
+                    let ids = EditJournal.markAttempted(book)
+                    EditJournal.unmarkAttempted(ids, in: book)
+                default:
+                    EditJournal.remove(["not-there-\(i)"], from: book)
+                    _ = book.waitingEdits()
+                }
+            }
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+        XCTAssertFalse(EditJournal.read(book).isEmpty)
+    }
+
+    /// 2a: the phone and the Mac both changed J-1; the fold kept the phone's
+    /// copy pending and moved the baseline to the Mac's. The edit no longer
+    /// starts from the baseline: putting the old copy back would go out at a
+    /// lower rev over the Mac's. No Undo.
+    func testAConflictFoldThatMovedTheBaselineRefusesUndo() throws {
+        try book.updateRecord(BookEdit(.editJob, "J-1"), collection: "printLog", id: "J-1") { $0["project"] = .string("Clips v2") }
+        var mac = try XCTUnwrap(book.baseline())
+        guard case .array(var jobs)? = mac["printLog"], case .object(var j) = jobs[0] else { return XCTFail() }
+        j["notes"] = .string("from the Mac"); j["rev"] = .number(4)
+        jobs[0] = .object(j); mac["printLog"] = .array(jobs)
+        try book.replaceBaseline(with: mac)
+        let row = try XCTUnwrap(listing().rows.first)
+        XCTAssertEqual(row.state, .sent)
+        let before = try book.read()
+        XCTAssertThrowsError(try book.undo(row.entry, keeps: { _ in nil })) {
+            XCTAssertEqual($0 as? CompanionBook.UndoRefused, .sent)
+        }
+        XCTAssertEqual(try book.read(), before)
+    }
+
+    /// 2a, the other way: two edits on one job, both here. The newer started
+    /// from the older's copy, not the baseline's, and is still undoable.
+    func testASecondEditOnOneJobStartsFromTheFirst() throws {
+        try book.updateRecord(BookEdit(.editJob, "J-1"), collection: "printLog", id: "J-1") { $0["project"] = .string("A") }
+        let first = try book.read()
+        try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
+        let rows = listing().rows
+        XCTAssertEqual(rows.first?.state, .undoable)
+        try book.undo(rows[0].entry, keeps: { _ in nil })
+        XCTAssertEqual(try book.read(), first)
+        XCTAssertEqual(listing().rows.first?.state, .undoable)
+    }
+
+    /// 2b: no baseline (or one that cannot be read): fail closed.
+    func testNoBaselineMeansNoUndo() throws {
+        try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
+        let entry = try XCTUnwrap(EditJournal.read(book).first)
+        try FileManager.default.removeItem(at: book.baselineURL)
+        XCTAssertNotEqual(listing().rows.first?.state, .undoable)
+        XCTAssertThrowsError(try book.undo(entry, keeps: { _ in nil })) {
+            XCTAssertEqual($0 as? CompanionBook.UndoRefused, .sent)
+        }
+    }
+
+    /// 3a: a send carried it and its reply was lost (the baseline never
+    /// moved). The Mac may hold the job: no Undo, ever. A send that provably
+    /// never left (no route to the host) takes the mark back.
+    func testAnEditASendCarriedIsNeverUndone() throws {
+        try book.appendRecord(BookEdit(.newJob), collection: "printLog",
+                              record: ["id": .string("J-9"), "status": .string("pending"), "project": .string("Gear")])
+        let entry = try XCTUnwrap(EditJournal.read(book).first)
+        let marked = EditJournal.markAttempted(book)
+        XCTAssertEqual(marked, [entry.id])
+        XCTAssertEqual(listing().rows.first?.state, .sent)
+        XCTAssertThrowsError(try book.undo(entry, keeps: { _ in nil }), "the screen's stale copy is not believed") {
+            XCTAssertEqual($0 as? CompanionBook.UndoRefused, .sent)
+        }
+        XCTAssertNotNil(EditJournal.records(try book.read())["printLog/J-9"], "the job stays")
+        XCTAssertTrue(EditJournal.neverLeft(URLError(.cannotConnectToHost)))
+        XCTAssertTrue(EditJournal.neverLeft(KhaytAPIError.transport(URLError(.notConnectedToInternet))))
+        XCTAssertFalse(EditJournal.neverLeft(URLError(.timedOut)), "a timeout may have arrived")
+        EditJournal.unmarkAttempted(marked, in: book)
+        XCTAssertEqual(listing().rows.first?.state, .undoable)
+    }
+
+    /// 3b: an edit handed to the owner (item 12) is the Mac's to decide.
+    func testAnEditHeldForTheOwnerIsNotUndone() throws {
+        try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
+        let local = try book.read()
+        let listed = EditJournal.listing(EditJournal.read(book), local: local, baseline: book.baseline(),
+                                         held: ["printLog/J-1"], keeps: { _ in nil })
+        XCTAssertEqual(listed.rows.first?.state, .sent)
+    }
+
+    /// 4: the delete rule could not answer: the job is kept, on the screen
+    /// and again inside the undo itself.
+    @MainActor
+    func testADeleteRuleThatCannotAnswerKeepsTheJob() async throws {
+        try book.appendRecord(BookEdit(.newJob), collection: "printLog",
+                              record: ["id": .string("J-9"), "status": .string("pending"), "project": .string("Gear")])
+        let row = try XCTUnwrap(book.waitingEdits(keeps: { _ in KhaytAPIClient.unchecked }).rows.first)
+        XCTAssertEqual(row.state, .keeps(KhaytAPIClient.unchecked))
+        XCTAssertTrue(WaitingEditsSection.opens(row))
+        let undoable = try XCTUnwrap(book.waitingEdits().rows.first)
+        XCTAssertEqual(undoable.state, .undoable)
+        XCTAssertThrowsError(try book.undo(undoable.entry, keeps: { _ in KhaytAPIClient.unchecked }),
+                             "the undo asks again itself; the screen's verdict is not enough") {
+            XCTAssertEqual($0 as? CompanionBook.UndoRefused, .keeps)
+        }
+        XCTAssertNotNil(EditJournal.records(try book.read())["printLog/J-9"])
+        // A job never asked about is kept, not let go.
+        let api = KhaytAPIClient(settings: ConnectionSettings(), book: book)
+        let verdicts = await api.deleteVerdicts([])
+        XCTAssertEqual(verdicts(.object(["id": .string("J-9")])), KhaytAPIClient.unchecked)
+    }
+
+    /// 5: a job edit that changes a money field is money, whatever its kind;
+    /// a kind this build does not know is money.
+    func testAPriceEditHasNoUndo() throws {
+        try book.updateRecord(BookEdit(.editJob, "J-1"), collection: "printLog", id: "J-1") { $0["price"] = .number(95) }
+        let row = try XCTUnwrap(listing().rows.first)
+        XCTAssertEqual(row.state, .money)
+        XCTAssertThrowsError(try book.undo(row.entry, keeps: { _ in nil })) {
+            XCTAssertEqual($0 as? CompanionBook.UndoRefused, .money)
+        }
+        try book.updateRecord(BookEdit(.editJob, "J-2"), collection: "printLog", id: "J-2") { $0["project"] = .string("Tiles B") }
+        XCTAssertEqual(listing().rows.first?.state, .undoable, "a name is not money")
+
+        XCTAssertTrue(EditJournal.moneyChanged(.object(["parts": .array([.object(["unitPrice": .number(3)])])]),
+                                               .object(["parts": .array([.object(["unitPrice": .number(4)])])])))
+        XCTAssertTrue(EditJournal.moneyChanged(.object(["vatRate": .number(15)]), .object(["vatRate": .number(0)])))
+        XCTAssertTrue(EditJournal.moneyChanged(.object(["amountPaid": .number(0)]), .object([:])))
+        XCTAssertFalse(EditJournal.moneyChanged(.object(["displayName": .string("a")]), .object(["displayName": .string("b")])))
+        XCTAssertFalse(EditJournal.moneyChanged(.object(["dueDate": .string("2026-12-20")]), .object(["dueDate": .string("2026-12-21")])))
+
+        var unknown = try XCTUnwrap(EditJournal.read(book).last)
+        unknown = EditJournal.Entry(id: "u", seq: 99, at: Date(), kind: "aKindFromLater", subject: nil, name: nil, detail: nil, before: unknown.before,
+                                    after: unknown.after, created: [], money: false)
+        XCTAssertTrue(unknown.isMoney)
+    }
+
+    /// 6: a pull that adopts another shop's book takes the journal with it.
+    func testAdoptingAnotherShopsBookEmptiesTheJournal() throws {
+        func owned(_ store: [String: JSONValue], _ id: String) -> [String: JSONValue] {
+            var out = store
+            guard case .object(var settings)? = out["settings"] else { return out }
+            settings["bookId"] = .string(id)
+            out["settings"] = .object(settings)
+            return out
+        }
+        let mine = owned(try book.read(), "shop-A")
+        try book.replace(with: mine, scope: nil)
+        try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
+        XCTAssertFalse(EditJournal.read(book).isEmpty)
+        let other = owned(shop(), "shop-B")
+        XCTAssertTrue(try book.swapWithBaseline(from: try book.read(), to: other, baseline: other, notes: [:]))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: EditJournal.url(book).path))
+    }
+
+    /// 7: one id twice in a list: the edit is not journalled (it would be
+    /// kept whole, on every edit, with no new-job check). Earlier, no Undo.
+    func testAListWithADuplicateIdIsNotJournalled() throws {
+        var dup = shop()
+        guard case .array(var jobs)? = dup["printLog"] else { return XCTFail() }
+        jobs.append(jobs[0])
+        dup["printLog"] = .array(jobs)
+        try book.replace(with: dup, scope: nil)
+        try book.updateRecord(BookEdit(.moveJob, "J-2"), collection: "printLog", id: "J-2") { $0["status"] = .string("packed") }
+        XCTAssertEqual(EditJournal.read(book), [])
+        let listed = listing()
+        XCTAssertEqual(listed.rows, [])
+        XCTAssertEqual(listed.earlier, 1)
     }
 
     // ── The send race ────────────────────────────────────────────────────

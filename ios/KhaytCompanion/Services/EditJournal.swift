@@ -31,8 +31,13 @@ import KhaytCore
 /// cannot be undone. Nothing is ever undone that was not journalled.
 ///
 /// Shop data (the records' copies), so it lives and dies with the book:
-/// the book's protection class, removed by `CompanionBook.forget` and by
-/// `ShopTraces.forget` and its launch retry.
+/// the book's protection class, removed with the book by `CompanionBook
+/// .forget` and `replace(with:)`, and when a pull adopts another shop's book.
+///
+/// One lock order (Fable, #3376 H): the shop's gate (`ShopGate`) first, then
+/// this file's lock. A write takes its `seq` inside the gate; the file is
+/// written inside the gate too, so nothing here ever waits for the gate while
+/// holding the lock.
 enum EditJournal {
 
     /// A record's place in the book: `collection/id` for a record in a list,
@@ -67,7 +72,17 @@ enum EditJournal {
         /// Top-level lists the edit brought into being: an undo takes them out
         /// again, so the book ends byte for byte as it was.
         var absent: [String]? = nil
+        /// A job field that is money (price, discount, VAT, payments, deposit,
+        /// refund…) changed: no Undo here, as for the money kinds (Dev Hub,
+        /// #3376 5). Nil, from a file without it: judged money.
+        var money: Bool? = nil
+        /// A send carried it, or may have (the Mac may hold it even though
+        /// the baseline never moved: a reply lost). Never undone (#3376 3).
+        var attempted: Bool? = nil
 
+        /// No Undo: a money kind, a kind this build does not know, or a money
+        /// field changed.
+        var isMoney: Bool { money ?? true || (bookEdit?.isMoney ?? true) }
         var bookEdit: BookEdit.Kind? { BookEdit.Kind(rawValue: kind) }
         var keys: Set<Key> { Set(after.keys) }
     }
@@ -111,6 +126,65 @@ enum EditJournal {
         return out
     }
 
+    /// A non-empty list of records that cannot be read by id (one id twice,
+    /// a row without one): an edit to it is not journalled (#3376 7), so it
+    /// is listed with the earlier changes and never undone.
+    private static func unkeyed(_ root: [String: JSONValue]) -> Set<String> {
+        var out = Set<String>()
+        for (top, value) in root {
+            guard case .array(let rows) = value, !rows.isEmpty,
+                  rows.contains(where: { if case .object = $0 { return true }; return false }),
+                  ids(rows, tombstones: top == "tombstones") == nil else { continue }
+            out.insert(top)
+        }
+        return out
+    }
+
+    /// The words of a field name (`amountPaid`: amount, paid; `vat_rate`).
+    private static func words(_ name: String) -> [String] {
+        var out: [String] = [], cur = ""
+        for ch in name {
+            if ch == "_" || ch == "-" || ch == " " { if !cur.isEmpty { out.append(cur) }; cur = ""; continue }
+            if ch.isUppercase, !cur.isEmpty, !(cur.last?.isUppercase ?? false) { out.append(cur); cur = "" }
+            cur.append(ch)
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out.map { $0.lowercased() }
+    }
+
+    /// Field-name words that are money on a job.
+    static let moneyWords: Set<String> = [
+        "price", "prices", "priced", "discount", "discounts", "vat", "tax", "taxes", "payment", "payments", "paid",
+        "deposit", "deposits", "refund", "refunds", "refunded", "total", "totals", "subtotal", "cost", "costs",
+        "fee", "fees", "amount", "amounts", "invoice", "invoiced", "invoices", "credit", "credits", "overhead",
+        "markup", "margin", "currency", "charge", "charges", "balance", "owed", "milestones", "plan", "tip",
+    ]
+
+    /// Whether a field on any path that differs between `a` and `b` is money.
+    static func moneyChanged(_ a: JSONValue?, _ b: JSONValue?) -> Bool {
+        func names(_ v: JSONValue?, into out: inout Set<String>) {
+            switch v {
+            case .object(let o)?: for (k, x) in o { out.insert(k); names(x, into: &out) }
+            case .array(let xs)?: for x in xs { names(x, into: &out) }
+            default: break
+            }
+        }
+        func differing(_ a: JSONValue?, _ b: JSONValue?, _ out: inout Set<String>) {
+            guard a != b else { return }
+            switch (a, b) {
+            case (.object(let x)?, .object(let y)?):
+                for k in Set(x.keys).union(y.keys) where x[k] != y[k] { out.insert(k); differing(x[k], y[k], &out) }
+            case (.array(let x)?, .array(let y)?) where x.count == y.count:
+                for (p, q) in zip(x, y) { differing(p, q, &out) }
+            default:
+                names(a, into: &out); names(b, into: &out)
+            }
+        }
+        var changed = Set<String>()
+        differing(a, b, &changed)
+        return changed.contains { !moneyWords.isDisjoint(with: words($0)) }
+    }
+
     static func fingerprint(_ value: JSONValue) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -121,6 +195,7 @@ enum EditJournal {
     /// What one write changed, as an entry (nil when it changed nothing).
     static func entry(for edit: BookEdit, before: [String: JSONValue], after: [String: JSONValue],
                       seq: Int, now: Date = Date()) -> Entry? {
+        if !unkeyed(before).union(unkeyed(after)).isEmpty { return nil }
         let was = records(before), now0 = records(after)
         var slots: [Key: Slot] = [:]
         var prints: [Key: String?] = [:]
@@ -133,9 +208,14 @@ enum EditJournal {
         guard !slots.isEmpty else { return nil }
         let absent = Set(after.keys).subtracting(before.keys).sorted()
         let created = slots.filter { $0.key.hasPrefix("printLog/") && $0.value.value == nil }.map(\.key).sorted()
+        // A job edited (not made, not removed): judged by the fields it changed.
+        let money = edit.kind.isMoney || slots.contains { key, slot in
+            key.hasPrefix("printLog/") && slot.value != nil && now0[key] != nil
+                && moneyChanged(slot.value, now0[key]?.value)
+        }
         var entry = Entry(id: UUID().uuidString.lowercased(), seq: seq, at: now, kind: edit.kind.rawValue,
                           subject: edit.subject, name: nil, detail: nil, before: slots, after: prints, created: created,
-                          absent: absent.isEmpty ? nil : absent)
+                          absent: absent.isEmpty ? nil : absent, money: money, attempted: nil)
         let subjectRecord: [String: JSONValue]? = {
             let keys = slots.keys.sorted()
             let pick = keys.first { k in edit.subject.map { k.hasSuffix("/" + $0) } ?? false } ?? keys.first { !$0.hasPrefix("@") && !$0.hasPrefix("tombstones/") }
@@ -168,14 +248,26 @@ enum EditJournal {
         return entries.sorted { $0.seq < $1.seq }
     }
 
+    /// Called with the lock held, inside the shop's gate.
     private static func writeUnlocked(_ entries: [Entry], _ book: CompanionBook) throws {
         let data = try encoder.encode(entries)
-        try ShopGate.write(requiring: book.url) {
-            try data.write(to: url(book), options: [.atomic, CompanionBook.baselineProtection])
-        }
+        try data.write(to: url(book), options: [.atomic, CompanionBook.baselineProtection])
     }
 
-    /// The next write's place in the order. Taken inside the book's write.
+    /// Read, change and write the file: the gate first, then the lock.
+    @discardableResult
+    private static func change(_ book: CompanionBook, _ body: (inout [Entry]) -> Bool) -> Bool {
+        (try? ShopGate.write(requiring: book.url) {
+            lock.lock(); defer { lock.unlock() }
+            var all = readUnlocked(book)
+            guard body(&all) else { return false }
+            try writeUnlocked(all, book)
+            return true
+        }) ?? false
+    }
+
+    /// The next write's place in the order. Taken inside the book's write
+    /// (the gate held): the lock only.
     static func nextSeq(_ book: CompanionBook) -> Int {
         lock.lock(); defer { lock.unlock() }
         let last = max(readUnlocked(book).last?.seq ?? 0, lastSeq)
@@ -185,21 +277,59 @@ enum EditJournal {
     nonisolated(unsafe) private static var lastSeq = 0
 
     static func append(_ entry: Entry, to book: CompanionBook) {
-        lock.lock(); defer { lock.unlock() }
-        var all = readUnlocked(book)
-        all.append(entry)
-        all.sort { $0.seq < $1.seq }
-        if all.count > maxEntries { all.removeFirst(all.count - maxEntries) }
-        try? writeUnlocked(all, book)
+        change(book) { all in
+            all.append(entry)
+            all.sort { $0.seq < $1.seq }
+            if all.count > maxEntries { all.removeFirst(all.count - maxEntries) }
+            return true
+        }
     }
 
     /// Take out `ids` (undone, or no longer waiting).
     static func remove(_ ids: Set<String>, from book: CompanionBook) {
         guard !ids.isEmpty else { return }
-        lock.lock(); defer { lock.unlock() }
-        let all = readUnlocked(book)
-        let kept = all.filter { !ids.contains($0.id) }
-        if kept.count != all.count { try? writeUnlocked(kept, book) }
+        change(book) { all in
+            let before = all.count
+            all.removeAll { ids.contains($0.id) }
+            return all.count != before
+        }
+    }
+
+    /// Before a send goes: every entry in the journal may now be on the Mac,
+    /// whatever the baseline says after (a reply lost). Returns the entries
+    /// newly marked, so a send that provably never left can take it back.
+    @discardableResult
+    static func markAttempted(_ book: CompanionBook) -> Set<String> {
+        var marked = Set<String>()
+        change(book) { all in
+            for i in all.indices where all[i].attempted != true {
+                all[i].attempted = true
+                marked.insert(all[i].id)
+            }
+            return !marked.isEmpty
+        }
+        return marked
+    }
+
+    /// The send never reached anyone (no route to the host): not attempted.
+    static func unmarkAttempted(_ ids: Set<String>, in book: CompanionBook) {
+        guard !ids.isEmpty else { return }
+        change(book) { all in
+            var any = false
+            for i in all.indices where ids.contains(all[i].id) { all[i].attempted = nil; any = true }
+            return any
+        }
+    }
+
+    /// An error that proves the request never reached the host.
+    static func neverLeft(_ error: Error) -> Bool {
+        let url: URLError? = (error as? URLError) ?? {
+            if case KhaytAPIError.transport(let inner)? = error as? KhaytAPIError { return inner as? URLError }
+            return nil
+        }()
+        guard let url else { return false }
+        return [.cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .notConnectedToInternet,
+                .internationalRoamingOff, .dataNotAllowed].contains(url.code)
     }
 
     private static let encoder: JSONEncoder = {
@@ -308,17 +438,31 @@ enum EditJournal {
         var gone: Set<String> = []
     }
 
-    /// Whether none of `entry`'s records has reached the baseline as it wrote it.
-    static func unsent(_ entry: Entry, baseline: [String: JSONValue]?) -> Bool {
-        guard let baseline else { return true }
+    /// Whether the baseline still holds, record for record, what this edit
+    /// started from (#3376 2): its own `before`, or, where earlier journalled
+    /// edits touched the record first, the earliest one's `before`, with each
+    /// edit in the chain having started from the one before it. A conflict
+    /// fold that moved the baseline to the Mac's copy, a missing or unreadable
+    /// baseline: false, and no Undo.
+    static func startedFrom(_ entry: Entry, among entries: [Entry], baseline: [String: JSONValue]?) -> Bool {
+        guard let baseline else { return false }
         let there = records(baseline)
-        return !entry.after.contains { key, print in there[key].map { fingerprint($0.value) } == print }
+        for key in entry.keys {
+            let chain = (entries.filter { $0.seq < entry.seq && $0.after[key] != nil } + [entry])
+                .sorted { $0.seq < $1.seq }
+            for (a, b) in zip(chain, chain.dropFirst()) {
+                guard let wrote = a.after[key], wrote == b.before[key]?.value.map(fingerprint) else { return false }
+            }
+            guard let first = chain.first?.before[key] else { return false }
+            if there[key].map({ fingerprint($0.value) }) != first.value.map(fingerprint) { return false }
+        }
+        return true
     }
 
     /// The waiting edits, newest first, each with what may be done about it.
     /// `keeps` asks the delete rule about a job an edit created (nil: it may go).
     static func listing(_ entries: [Entry], local: [String: JSONValue], baseline: [String: JSONValue]?,
-                        keeps: (JSONValue) -> String?) -> Listing {
+                        held: Set<Key> = [], keeps: (JSONValue) -> String?) -> Listing {
         var out = Listing()
         let waiting = pending(local: local, baseline: baseline)
         let here = records(local)
@@ -334,11 +478,12 @@ enum EditJournal {
         for (i, entry) in live.enumerated() {
             let state: State
             let later = live[(i + 1)...].first { !$0.keys.isDisjoint(with: entry.keys) }
-            if entry.bookEdit?.isMoney ?? false {
+            if entry.isMoney {
                 state = .money
             } else if !untouched(entry, in: local) {
                 state = later.map { .laterFirst($0.at) } ?? .changed
-            } else if !unsent(entry, baseline: baseline) || !entry.keys.isSubset(of: waiting) {
+            } else if entry.attempted == true || !entry.keys.isDisjoint(with: held)
+                        || !startedFrom(entry, among: live, baseline: baseline) || !entry.keys.isSubset(of: waiting) {
                 state = .sent
             } else if let why = entry.created.compactMap({ here[$0].flatMap { keeps($0.value) } }).first {
                 state = .keeps(why)

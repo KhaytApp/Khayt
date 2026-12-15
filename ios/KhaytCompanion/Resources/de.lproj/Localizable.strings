@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "Warteliste";
 "waiting.kind.plan" = "Zahlungsplan";
 "waiting.kind.change" = "Änderung";
+"waiting.unchecked" = "nicht geprüft: Auftrag öffnen";
+"waiting.undo.kept" = "Geld oder ein Auftrag, den der Shop behält, wird auf seiner eigenen Seite geändert. Nichts wurde geändert.";

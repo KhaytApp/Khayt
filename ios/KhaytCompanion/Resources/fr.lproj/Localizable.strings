@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "Liste d'attente";
 "waiting.kind.plan" = "Échéancier";
 "waiting.kind.change" = "Modification";
+"waiting.unchecked" = "non vérifié : ouvrez la commande";
+"waiting.undo.kept" = "L'argent, ou une commande que l'atelier conserve, se modifie sur sa propre page. Rien n'a été modifié.";

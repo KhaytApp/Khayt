@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "قائمة الانتظار";
 "waiting.kind.plan" = "خطة الدفع";
 "waiting.kind.change" = "تغيير";
+"waiting.unchecked" = "لم يُتحقَّق منه: افتح الطلب";
+"waiting.undo.kept" = "المال، أو طلب يحتفظ به المتجر، يُغيَّر في صفحته. لم يتغيّر شيء.";

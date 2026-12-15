@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "Lista de espera";
 "waiting.kind.plan" = "Plan de pagos";
 "waiting.kind.change" = "Cambio";
+"waiting.unchecked" = "sin comprobar: abre el trabajo";
+"waiting.undo.kept" = "El dinero, o un trabajo que el taller conserva, se cambia en su propia página. No se cambió nada.";

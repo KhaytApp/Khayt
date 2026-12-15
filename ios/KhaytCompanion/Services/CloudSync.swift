@@ -623,10 +623,18 @@ struct CloudSync {
             }
             if macPaired { withheldForMac(stale) }
             guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
+            // The cloud may hold these edits from here (#3376 3): no Undo.
+            let attempted = EditJournal.markAttempted(book)
             do {
-                let sent = try await CloudWriter.send(connection(s), token: s.token,
+                let sent: CloudWriter.Sent
+                do {
+                    sent = try await CloudWriter.send(connection(s), token: s.token,
                                                       payload: BookReader.annotated(payload, baseRevs: revs),
                                                       dek: s.dek, baseRev: base, fetch: fetch)
+                } catch {
+                    if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
+                    throw error
+                }
                 // A withheld edit keeps the rev it was made from, so the Mac still sees it stale.
                 try book.markSynced(sending, keepingNotesOf: macPaired ? stale : [])
                 s.seenRev = sent.rev

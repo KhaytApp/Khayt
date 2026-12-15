@@ -517,12 +517,36 @@ struct CompanionBook {
     /// waiting (sent, or put back by a pull) are dropped from the journal here.
     func waitingEdits(keeps: (JSONValue) -> String? = { _ in nil }) -> EditJournal.Listing {
         guard let local = try? read() else { return EditJournal.Listing() }
-        let listing = EditJournal.listing(EditJournal.read(self), local: local, baseline: baseline(), keeps: keeps)
+        let listing = EditJournal.listing(EditJournal.read(self), local: local, baseline: heldBaseline(),
+                                          held: heldForOwner(), keeps: keeps)
         EditJournal.remove(listing.gone, from: self)
         return listing
     }
 
-    enum UndoRefused: Error, Equatable { case changed, sent }
+    /// The baseline, or nil when there is none or it cannot be read: then
+    /// nothing is undone (fail closed, #3376 2b).
+    private func heldBaseline() -> [String: JSONValue]? {
+        if case .held(let store) = readBaseline() { return store }
+        return nil
+    }
+
+    /// Keys handed to the owner (item 12): the Mac has them. Unreadable: the
+    /// whole journal counts as held (no Undo).
+    private func heldForOwner() -> Set<String> {
+        guard let held = try? ImportHold.read(self) else {
+            return EditJournal.read(self).reduce(into: Set<String>()) { $0.formUnion($1.keys) }
+        }
+        return ImportHold.heldKeys(held)
+    }
+
+    /// Drop the entries no longer waiting: after a send landed, after a pull.
+    func pruneJournal() {
+        guard FileManager.default.fileExists(atPath: EditJournal.url(self).path), let local = try? read() else { return }
+        EditJournal.remove(EditJournal.listing(EditJournal.read(self), local: local, baseline: heldBaseline(),
+                                               keeps: { _ in nil }).gone, from: self)
+    }
+
+    enum UndoRefused: Error, Equatable { case changed, sent, money, keeps }
 
     /// Put one waiting edit back: every record it touched exactly as it was,
     /// in one write. Checked again INSIDE the write: every record still as the
@@ -531,13 +555,31 @@ struct CompanionBook {
     /// Mac never had it), so the records end as the baseline has them and no
     /// longer wait. The caller holds the book's traffic (`KhaytAPIClient
     /// .undoWaitingEdit`): no send measures the book while this writes.
-    func undo(_ entry: EditJournal.Entry) throws {
+    ///
+    /// Everything is judged here again, not taken from the screen (#3376 4):
+    /// money, a send that carried it, keys held for the owner, the baseline
+    /// still what the edit started from, and, for a job it created, the
+    /// delete rule's verdict on that job as it is (`keeps`, asked before; nil:
+    /// it may go; any words, an engine that could not answer included: kept).
+    func undo(_ entry: EditJournal.Entry, keeps: (JSONValue) -> String?) throws {
         try refuseIfReadOnly()
         var after: [String: JSONValue]?
         try storeUpdate(recordingDeletes: false) { root in
-            guard EditJournal.untouched(entry, in: root) else { throw UndoRefused.changed }
-            guard EditJournal.unsent(entry, baseline: baseline()) else { throw UndoRefused.sent }
-            root = EditJournal.restoring(entry, in: root)
+            let journal = EditJournal.read(self)
+            // The journal's own copy: a send may have marked it since the screen read it.
+            // Gone from it: delivered (pruned after a send) or undone already.
+            guard let current = journal.first(where: { $0.id == entry.id }) else { throw UndoRefused.sent }
+            guard !current.isMoney else { throw UndoRefused.money }
+            guard current.attempted != true else { throw UndoRefused.sent }
+            guard EditJournal.untouched(current, in: root) else { throw UndoRefused.changed }
+            guard current.keys.isDisjoint(with: heldForOwner()),
+                  EditJournal.startedFrom(current, among: journal, baseline: heldBaseline()) else { throw UndoRefused.sent }
+            let here = EditJournal.records(root)
+            for key in current.created {
+                guard let job = here[key]?.value else { throw UndoRefused.changed }
+                if keeps(job) != nil { throw UndoRefused.keeps }
+            }
+            root = EditJournal.restoring(current, in: root)
             after = root
         }
         EditJournal.remove([entry.id], from: self)
@@ -739,6 +781,8 @@ struct CompanionBook {
         let frozen = ImportHold.frozen(try read(), held: held)
         try writeBaseRevs(try baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
         if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
+        // Sent edits leave the journal now, not only when the sheet opens.
+        pruneJournal()
     }
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.

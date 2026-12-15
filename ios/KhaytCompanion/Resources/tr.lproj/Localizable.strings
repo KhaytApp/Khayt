@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "Bekleme listesi";
 "waiting.kind.plan" = "Ödeme planı";
 "waiting.kind.change" = "Değişiklik";
+"waiting.unchecked" = "denetlenmedi: işi aç";
+"waiting.undo.kept" = "Para veya atölyenin tuttuğu bir iş kendi sayfasında değiştirilir. Hiçbir şey değişmedi.";

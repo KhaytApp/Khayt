@@ -2223,3 +2223,5 @@
 "waiting.kind.waiting_list" = "Waiting list";
 "waiting.kind.plan" = "Payment plan";
 "waiting.kind.change" = "Change";
+"waiting.unchecked" = "not checked: open the job";
+"waiting.undo.kept" = "Money, or a job the shop keeps, is changed on its own page. Nothing was changed.";
