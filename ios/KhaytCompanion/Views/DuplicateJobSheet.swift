@@ -54,7 +54,10 @@ struct DuplicateJobSheet: View {
                         Section {
                             Toggle(L10n.tr("dup.set_due"), isOn: $setDue)
                             if setDue {
+                                // Gregorian, as every picker here: a Saudi phone's own calendar
+                                // is Umm al-Qura, and the book keeps Gregorian days.
                                 DatePicker(L10n.tr("dup.due"), selection: $due, displayedComponents: .date)
+                                    .environment(\.calendar, Calendar(identifier: .gregorian))
                             }
                         }
                     }

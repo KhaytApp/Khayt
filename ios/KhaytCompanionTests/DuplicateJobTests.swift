@@ -27,6 +27,8 @@ final class DuplicateJobTests: XCTestCase {
         PendingRoutes.clearAll()
         savedDup = UserDefaults.standard.string(forKey: KhaytAPIClient.duplicatesKey)
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.duplicatesKey)
+        // Once per launch: each test is a launch of its own.
+        KhaytAPIClient(settings: ConnectionSettings()).askedDuplicates = nil
     }
 
     override func tearDownWithError() throws {
