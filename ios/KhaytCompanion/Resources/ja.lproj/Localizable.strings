@@ -2194,3 +2194,36 @@
 "common.discard_changes" = "変更を破棄しますか？";
 "common.discard" = "変更を破棄";
 "common.keep_editing" = "編集を続ける";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "ジョブを複製";
+"dup.title" = "ジョブを複製";
+"dup.title.quote" = "見積もりを複製";
+"dup.project" = "プロジェクト";
+"dup.footer.job" = "Mac 上のショップのルールで価格を再計算します。パーツ・追加項目・メモは引き継ぎ、支払いと日付は引き継ぎません。";
+"dup.footer.quote" = "見積もりの複製は新しい見積もりで、Mac 上のショップのルールで価格を再計算します。";
+"dup.set_due" = "納期を設定";
+"dup.due" = "納期";
+"dup.machine" = "マシン";
+"dup.machine.none" = "未定";
+"dup.save" = "複製";
+"dup.saving" = "複製中…";
+"dup.made.title" = "複製しました";
+"dup.made.total" = "合計";
+"dup.made.note" = "Mac が価格を計算しました。ジョブに追加されています。";
+"dup.made.quote_note" = "Mac が価格を計算しました。見積もりに追加されています。";
+"dup.open_copy" = "複製を開く";
+"dup.bad_project" = "複製の名前は200文字以内にしてください。";
+"dup.bad_due" = "その納期は実在する日付ではありません。";
+"dup.quote_has_no_due" = "見積もりには納期がありません。";
+"dup.needs_role" = "この iPhone の役割ではその複製はできません。";
+"dup.needs_key" = "ジョブを複製するには、この iPhone を番号でペアリングしてください。";
+"dup.gone" = "そのジョブはもう台帳にありません。";
+"dup.voided" = "このジョブは無効化されたため複製できません。";
+"dup.no_parts" = "このジョブには複製するパーツがありません。";
+"dup.no_machine" = "そのマシンはもうショップにありません。";
+"dup.bad_field" = "Mac が複製を拒否しました。この iPhone の Khayt をアップデートしてください。";
+"dup.no_route" = "Mac はまだジョブを複製できません。Mac の Khayt をアップデートしてください。";
+"dup.refused" = "Mac が複製を拒否しました。";
+"dup.unknown" = "Mac から明確な応答がありません。複製は作成された可能性があります。もう一度複製すると同じリクエストが送られ、Mac が二重に作ることはありません。";
+"dup.key_reused" = "Mac が繰り返しのリクエストを拒否しました。何も複製されていません。もう一度お試しください。";

@@ -2194,3 +2194,36 @@
 "common.discard_changes" = "¿Descartar los cambios?";
 "common.discard" = "Descartar cambios";
 "common.keep_editing" = "Seguir editando";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "Duplicar trabajo";
+"dup.title" = "Duplicar trabajo";
+"dup.title.quote" = "Duplicar presupuesto";
+"dup.project" = "Proyecto";
+"dup.footer.job" = "Se vuelve a calcular con las reglas del taller en el Mac. Se copian piezas, extras y notas; pagos y fechas no.";
+"dup.footer.quote" = "La copia de un presupuesto es un presupuesto nuevo, calculado de nuevo con las reglas del taller en el Mac.";
+"dup.set_due" = "Poner fecha de entrega";
+"dup.due" = "Entrega";
+"dup.machine" = "Máquina";
+"dup.machine.none" = "Todavía no";
+"dup.save" = "Duplicar";
+"dup.saving" = "Duplicando…";
+"dup.made.title" = "Copia hecha";
+"dup.made.total" = "Total";
+"dup.made.note" = "Calculado por el Mac. Ya está en Trabajos.";
+"dup.made.quote_note" = "Calculado por el Mac. Ya está en Presupuestos.";
+"dup.open_copy" = "Abrir la copia";
+"dup.bad_project" = "Dale a la copia un nombre de hasta 200 caracteres.";
+"dup.bad_due" = "Esa fecha de entrega no es un día válido.";
+"dup.quote_has_no_due" = "Un presupuesto no tiene fecha de entrega.";
+"dup.needs_role" = "El rol de este teléfono no permite esa copia.";
+"dup.needs_key" = "Vincula este teléfono por número para duplicar trabajos.";
+"dup.gone" = "Ese trabajo ya no está en el libro.";
+"dup.voided" = "Este trabajo se anuló y no se puede copiar.";
+"dup.no_parts" = "Este trabajo no tiene piezas que copiar.";
+"dup.no_machine" = "Esa máquina ya no está en el taller.";
+"dup.bad_field" = "El Mac rechazó la copia. Actualiza Khayt en este teléfono.";
+"dup.no_route" = "El Mac aún no duplica trabajos. Actualiza Khayt en el Mac.";
+"dup.refused" = "El Mac rechazó la copia.";
+"dup.unknown" = "Sin respuesta clara del Mac. Puede que la copia se hiciera: duplicar de nuevo envía la misma petición y el Mac no la hará dos veces.";
+"dup.key_reused" = "El Mac rechazó una petición repetida. No se copió nada; inténtalo de nuevo.";

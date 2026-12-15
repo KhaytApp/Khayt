@@ -78,6 +78,8 @@ struct OrderDetailPage: View {
     @State private var reversal: InvoiceReversalState?
     @State private var crediting = false
     @State private var voiding = false
+    /// "Duplicate job" (Figma 455:372), built by the host (duplicate-job-lan.md).
+    @State private var duplicating = false
     @State private var creditPaper: CreditPaperSubject?
     #if DEBUG
     private static var reversalShown = false
@@ -255,6 +257,10 @@ struct OrderDetailPage: View {
                 .presentationDetents([.medium, .large])
             }
         }
+        .sheet(isPresented: $duplicating) {
+            DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency)
+                .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $voiding) {
             VoidInvoiceSheet(order: order) {
                 await loadPayment()
@@ -359,6 +365,7 @@ struct OrderDetailPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             machines = (try? await api.fetchMachines()) ?? []
+            await api.learnDuplicates()
             await loadPayment()
             whatsApp = await api.whatsAppOffer(orderId: order.id)
             shipChoices = await api.shipChoices(orderId: order.id)
@@ -664,6 +671,12 @@ struct OrderDetailPage: View {
         }
         if !settings.isFloorPhone, !isQuote, !isCancelled {
             Button { showingInvoice = true } label: { Label(L10n.tr("invoice.open"), systemImage: "doc.text") }
+        }
+        // Only once the host has said, signed, that it builds copies.
+        if api.mayDuplicate(isQuote: isQuote) {
+            Button { duplicating = true } label: {
+                Label(L10n.tr("dup.menu"), systemImage: "plus.square.on.square")
+            }
         }
     }
 

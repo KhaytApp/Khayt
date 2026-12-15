@@ -5278,6 +5278,8 @@ extension KhaytAPIClient {
         // under the identity the verifying key was enrolled with.
         let can = PhoneNetworkSwitch.can(.object(o))
         noteSignsDeltas(can.contains(Self.signsDeltasCapability), identity: credential.identityKey)
+        // Verified: whether the host builds a copy of a job for this phone.
+        noteDuplicates(can.contains(DuplicateJob.capability), identity: credential.identityKey)
         // Verified: the Mac's own word that it seals the book. Only ever SET,
         // and under the identity the verifying key was enrolled with.
         if can.contains(Self.storeSealCapability) {
@@ -5312,6 +5314,43 @@ extension KhaytAPIClient {
         else if UserDefaults.standard.string(forKey: Self.signsDeltasKey) == key {
             UserDefaults.standard.removeObject(forKey: Self.signsDeltasKey)
         }
+    }
+
+    // MARK: - Duplicate a job (duplicate-job-lan.md §5)
+
+    /// The host identity that said, verified, that it serves
+    /// `POST /api/orders/:id/duplicate`. Sticky as `signs-deltas`: only a
+    /// VERIFIED answer without it clears it; another host never matches.
+    nonisolated static let duplicatesKey = "khayt.macDuplicates"
+
+    var macDuplicates: Bool {
+        let key = settings.macIdentityKey
+        return !key.isEmpty && UserDefaults.standard.string(forKey: Self.duplicatesKey) == key
+    }
+
+    private func noteDuplicates(_ serves: Bool, identity: String) {
+        let key = settings.macIdentityKey
+        guard !key.isEmpty, identity == key else { return }
+        if serves { UserDefaults.standard.set(key, forKey: Self.duplicatesKey) }
+        else if UserDefaults.standard.string(forKey: Self.duplicatesKey) == key {
+            UserDefaults.standard.removeObject(forKey: Self.duplicatesKey)
+        }
+    }
+
+    /// The host this launch already asked whether it duplicates.
+    var askedDuplicates: String? {
+        get { Self.askedDuplicatesStore }
+        set { Self.askedDuplicatesStore = newValue }
+    }
+    private static var askedDuplicatesStore: String?
+
+    /// Once per launch per host, before the menu offers Duplicate: the signed
+    /// `/api/devices/self`. A dropped or forged answer leaves it open.
+    func learnDuplicates() async {
+        guard !settings.isSampleShop, let device = usableDevice,
+              askedDuplicates != settings.macIdentityKey else { return }
+        let identity = settings.macIdentityKey
+        if await deviceSelfAnswer(device) != nil { askedDuplicates = identity }
     }
 
     /// Before a send: once per launch per Mac, a key-paired phone asks the
