@@ -36,20 +36,20 @@ struct CloudDeletionSettings: View {
                     Button(w.callIt("mac.cdel_cancel")) { Task { await cancel() } }
                         .disabled(working)
                 } else {
-                    Text(w.callIt("mac.cdel_owner_cancels")).font(.caption).foregroundStyle(.secondary)
+                    Text(w.callIt("mac.cdel_owner_cancels")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
             Text(w.callIt(shop.cloudIsOwner ? "mac.cdel_export_note" : "mac.cdel_export_member"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(w.callIt("mac.cdel_download")) { Task { await download() } }
                 .disabled(working)
             if let note {
-                Label(note, systemImage: "checkmark.circle").font(.caption)
+                Label(note, systemImage: "checkmark.circle").font(TypeScale.caption())
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Khayt.attention)
+                Label(problem, systemImage: "exclamationmark.triangle").font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -66,7 +66,7 @@ struct CloudDeletionSettings: View {
         if shop.cloudIsOwner, status?.pending != true {
             Section(w.callIt("mac.cdel_delete_head")) {
                 Text(w.callIt("mac.cdel_delete_intro"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(role: .destructive) { deleting = true } label: { Text(w.callIt("mac.cdel_delete_button") + "\u{2026}") }
                     .disabled(working)
@@ -116,9 +116,9 @@ struct DeleteShopSheet: View {
     var body: some View {
         let w = shop.words
         VStack(alignment: .leading, spacing: 12) {
-            Text(w.callIt("mac.cdel_delete_button")).font(.headline)
+            Text(w.callIt("mac.cdel_delete_button")).font(TypeScale.title())
             Text(w.callIt("mac.cdel_delete_intro"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Form {
                 TextField(w.callIt("mac.cdel_shop_name"), text: $name)
@@ -127,7 +127,7 @@ struct DeleteShopSheet: View {
             }
             .formStyle(.grouped)
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

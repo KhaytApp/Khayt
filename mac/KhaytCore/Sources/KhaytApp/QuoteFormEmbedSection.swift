@@ -55,7 +55,7 @@ struct QuoteFormEmbedSection: View {
         Group {
             if flat {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(words.callIt("mac.qfe_title")).font(.headline)
+                    Text(words.callIt("mac.qfe_title")).font(TypeScale.title())
                     rows
                 }
             } else {
@@ -67,22 +67,22 @@ struct QuoteFormEmbedSection: View {
 
     @ViewBuilder private var rows: some View {
         Text(words.callIt("mac.qfe_desc"))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         switch pane {
         case nil:
             ProgressView().controlSize(.small)
         case .needsCloud?:
             Label(words.callIt("mac.qfe_needs_cloud"), systemImage: "icloud.slash")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .notAvailable?:
             // Calm, not an error: the cloud has it switched off on purpose.
             Label(words.callIt("mac.qfe_not_available"), systemImage: "clock")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .problem(let said)?:
-            Text(said).font(.caption).foregroundStyle(Khayt.attention)
+            Text(said).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
             Button(words.callIt("mac.qfe_try_again")) { Task { await load() } }
                 .controlSize(.small)
@@ -101,7 +101,7 @@ struct QuoteFormEmbedSection: View {
             }
         // WHERE REQUESTS ARRIVE, and the form as a visitor sees it.
         HStack {
-            Text(words.callIt("mac.qfe_where")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("mac.qfe_where")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button(words.callIt("mac.qfe_open_requests")) {
@@ -118,7 +118,7 @@ struct QuoteFormEmbedSection: View {
         // IN BY THEMSELVES, as quotes — off unless the shop asks. Per Mac:
         // only the Mac holding the book runs the pass that imports them.
         Toggle(words.callIt("mac.qfe_auto_import"), isOn: $autoImport)
-        Text(words.callIt("mac.qfe_auto_import_hint")).font(.caption).foregroundStyle(.secondary)
+        Text(words.callIt("mac.qfe_auto_import_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
         // ── "QUOTES BY KHAYT" ON THE STANDALONE PAGE ────────────────────
@@ -132,10 +132,10 @@ struct QuoteFormEmbedSection: View {
                 .onChange(of: hideFooter) { _, now in
                     if now != footer.hide, canChange { Task { await saveFooter(now) } }
                 }
-            Text(words.callIt("mac.qfe_hide_footer_hint")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("mac.qfe_hide_footer_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let footerProblem {
-                Text(footerProblem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(footerProblem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -143,17 +143,17 @@ struct QuoteFormEmbedSection: View {
         // ── WHAT IT CAN AND CANNOT DO RIGHT NOW ─────────────────────────
         if state.priceAvailable == false {
             Label(words.callIt("mac.qfe_no_price"), systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Khayt.attention)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if state.keepsFiles == false {
             Label(words.callIt("mac.qfe_no_files"), systemImage: "doc.badge.ellipsis")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let files = state.files, let line = filesLine(files) {
             LabeledContent(words.callIt("mac.qfe_files")) {
-                Text(line).font(.caption).monospacedDigit()
+                Text(line).font(TypeScale.caption()).monospacedDigit()
             }
         }
         if let month = state.month, month.quotes != nil || month.requests != nil {
@@ -161,46 +161,46 @@ struct QuoteFormEmbedSection: View {
                 Text(words.callIt("mac.qfe_month_line", [
                     "quotes": .number(Double(month.quotes ?? 0)),
                     "requests": .number(Double(month.requests ?? 0)),
-                ])).font(.caption).monospacedDigit()
+                ])).font(TypeScale.caption()).monospacedDigit()
             }
         }
 
         // ── WHERE IT MAY BE FRAMED ───────────────────────────────────────
         VStack(alignment: .leading, spacing: 4) {
-            Text(words.callIt("mac.qfe_origins")).font(.callout)
+            Text(words.callIt("mac.qfe_origins")).font(TypeScale.body())
             // An editor only for a sign-in that may change the list (and
             // never in a photograph, which cannot draw one); everybody else
             // reads it.
             if canChange && !flat {
                 TextEditor(text: $originsText)
-                    .font(.body.monospaced())
+                    .font(TypeScale.body().monospaced())
                     .frame(minHeight: 54, maxHeight: 110)
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(.separator))
                     .disabled(busy)
             } else {
                 Text(verbatim: state.origins.isEmpty ? "—" : state.origins.joined(separator: "\n"))
-                    .font(.body.monospaced())
+                    .font(TypeScale.body().monospaced())
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, .leftToRight)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(words.callIt("mac.qfe_origins_hint", ["n": .number(Double(QuoteFormEmbed.maxOrigins))]))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // A PLATFORM'S OWN ADDRESS IS EVERY STORE ON IT. Allowing it lets
             // any Salla or Zid store frame this shop's form.
             ForEach(QuoteFormEmbed.sharedPlatformOrigins(QuoteFormEmbed.tidy(originsText.components(separatedBy: .newlines))), id: \.self) { origin in
                 Label(words.callIt("mac.qfe_origins_shared", ["origin": .string(origin)]),
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         if canChange {
             HStack {
                 if let problem {
-                    Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
@@ -208,7 +208,7 @@ struct QuoteFormEmbedSection: View {
                     .disabled(busy || !changed(state))
             }
         } else {
-            Text(words.callIt("mac.qfe_managers_only")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("mac.qfe_managers_only")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
 
@@ -254,7 +254,7 @@ struct QuoteFormEmbedSection: View {
     @ViewBuilder private func snippet(_ title: String, hint: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(words.callIt(title)).font(.callout.weight(.medium))
+                Text(words.callIt(title)).font(TypeScale.body(weight: .medium))
                 Spacer()
                 Button(copied == text ? words.callIt("mac.qfe_copied") : words.callIt("mac.qfe_copy")) {
                     NSPasteboard.general.clearContents()
@@ -266,12 +266,12 @@ struct QuoteFormEmbedSection: View {
             // An address and markup are not words: kept left-to-right inside
             // an Arabic pane.
             Text(verbatim: text)
-                .font(.caption.monospaced())
+                .font(TypeScale.caption().monospaced())
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .leftToRight)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(words.callIt(hint)).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt(hint)).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

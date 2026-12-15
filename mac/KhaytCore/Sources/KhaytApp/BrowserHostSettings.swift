@@ -65,7 +65,7 @@ struct BrowserHostRows: View {
         Group {
             if installed.isEmpty {
                 Text(w.callIt("mac.sfw_host_none"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             ForEach(installed) { browser in
                 LabeledContent(browser.displayName) {
@@ -79,17 +79,17 @@ struct BrowserHostRows: View {
             }
             if !installed.isEmpty {
                 Text(w.callIt(Self.hostPath == nil ? "mac.sfw_host_no_program" : "mac.sfw_host_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // The minutes as a figure in this Mac's digits, not a literal "10"
             // inside Arabic text that ignored the Arabic-Indic setting.
             Text(w.callIt("mac.sfw_downloads_note", ["min": .string(w.numeral(10))]))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear(perform: refresh)

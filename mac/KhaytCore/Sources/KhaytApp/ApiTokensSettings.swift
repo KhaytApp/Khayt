@@ -131,14 +131,14 @@ struct ApiTokensSection: View {
     var body: some View {
         Section(shop.words.callIt("api.section")) {
             Text(shop.words.callIt("api.hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(whereLine)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             if rows.isEmpty {
-                Text(shop.words.callIt("api.none")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("api.none")).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             ForEach(rows) { row in
                 ApiTokenLine(row: row, words: shop.words, canRevoke: shop.mayManageApiTokens) { revoking = row }
@@ -154,7 +154,7 @@ struct ApiTokensSection: View {
                         ForEach(scopes, id: \.self) { scope in
                             Toggle(isOn: Binding(get: { chosen.contains(scope) },
                                                  set: { on in if on { chosen.insert(scope) } else { chosen.remove(scope) } })) {
-                                Text(verbatim: scope).font(.callout.monospaced())
+                                Text(verbatim: scope).font(TypeScale.body().monospaced())
                             }
                             .toggleStyle(.checkbox)
                         }
@@ -163,13 +163,13 @@ struct ApiTokensSection: View {
                 HStack {
                     Button(shop.words.callIt("api.mint")) { Task { await mint() } }
                         .disabled(chosen.isEmpty)
-                    if let note { Text(note).font(.callout).foregroundStyle(Khayt.done) }
+                    if let note { Text(note).font(TypeScale.body()).foregroundStyle(Khayt.done) }
                 }
             } else {
-                Text(shop.words.callIt("mac.api_owner_only")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.api_owner_only")).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             if let problem = shop.apiTokenProblem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -220,11 +220,11 @@ private struct ApiTokenLine: View {
         let scopes: String = row.scopes.isEmpty ? "—" : row.scopes.joined(separator: ", ")
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name).font(.callout.weight(.semibold))
-                Text(verbatim: scopes).font(.caption.monospaced()).foregroundStyle(.secondary)
+                Text(verbatim: name).font(TypeScale.body(weight: .semibold))
+                Text(verbatim: scopes).font(TypeScale.caption().monospaced()).foregroundStyle(.secondary)
             }
             Spacer(minLength: Space.md)
-            Text(verbatim: row.createdAt).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            Text(verbatim: row.createdAt).font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             if canRevoke {
                 Button(words.callIt("api.revoke"), role: .destructive, action: revoke)
             }
@@ -242,12 +242,12 @@ private struct ApiTokenShownSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(words.callIt("api.created")).font(.headline)
+            Text(words.callIt("api.created")).font(TypeScale.title())
             Text(words.callIt("api.copy_now"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: token)
-                .font(.callout.monospaced())
+                .font(TypeScale.body().monospaced())
                 .textSelection(.enabled)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -258,7 +258,7 @@ private struct ApiTokenShownSheet: View {
                     NSPasteboard.general.setString(token, forType: .string)
                     copied = true
                 }
-                if copied { Text(words.callIt("mac.copied")).font(.callout).foregroundStyle(Khayt.done) }
+                if copied { Text(words.callIt("mac.copied")).font(TypeScale.body()).foregroundStyle(Khayt.done) }
                 Spacer()
                 Button(words.callIt("common.done"), action: done).keyboardShortcut(.defaultAction)
             }

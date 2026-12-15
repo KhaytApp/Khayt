@@ -43,27 +43,27 @@ struct LocationsSection: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 8) {
-            Text(words.callIt("set.locations")).font(.headline)
+            Text(words.callIt("set.locations")).font(TypeScale.title())
             Text(words.callIt("mac.locations_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if shop.locations.isEmpty {
                 Text(words.callIt("mac.no_locations"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 ForEach(shop.locations) { loc in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(loc.name)
                             if !loc.address.isEmpty {
-                                Text(loc.address).font(.caption).foregroundStyle(.secondary)
+                                Text(loc.address).font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .lineLimit(1).truncationMode(.tail)
                             }
                             let here = shop.machinesInUse.filter { $0.locationId == loc.id }.map(\.name)
                             if !here.isEmpty {
                                 Text(here.joined(separator: words.language == "ar" ? "، " : ", "))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .lineLimit(1).truncationMode(.tail)
                             }
                         }
@@ -120,14 +120,14 @@ struct LocationEditor: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 14) {
             Text(words.callIt(location.id.isEmpty ? "mac.location_new" : "mac.location_edit"))
-                .font(.headline)
+                .font(TypeScale.title())
             Form {
                 TextField(words.callIt("set.location_name"), text: $name)
                 TextField(words.callIt("set.location_addr"), text: $address)
             }
             .formStyle(.grouped)
             if let problem = shop.moveProblem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.late)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.late)
             }
             HStack {
                 Spacer()

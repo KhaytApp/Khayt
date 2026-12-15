@@ -80,12 +80,12 @@ struct PrinterWebhookSection: View {
     var body: some View {
         Section(words.callIt("mac.ph_title")) {
             Text(words.callIt("mac.ph_lead"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let stored, typedTrimmed.isEmpty, stored.count < LanServer.webhookTokenMinimum {
                 Label(words.callIt("mac.ph_short", ["n": .number(Double(stored.count))]),
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             LabeledContent(words.callIt("mac.ph_token")) {
@@ -115,10 +115,10 @@ struct PrinterWebhookSection: View {
             }
             if typedTooShort {
                 Text(words.callIt("mac.ph_too_short"))
-                    .font(.caption).foregroundStyle(Khayt.late)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.late)
             }
             Text(words.callIt(copied ? "mac.ph_copied" : "mac.ph_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

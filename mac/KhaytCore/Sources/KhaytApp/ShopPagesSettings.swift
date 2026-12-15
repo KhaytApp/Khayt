@@ -30,7 +30,7 @@ struct EnvironmentLogSection: View {
     var body: some View {
         Section {
             Text(words.callIt("mac.env_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             LabeledContent(words.callIt("mac.env_temp")) {
                 TextField("", text: $temperature, prompt: Text(verbatim: "22"))
@@ -59,27 +59,27 @@ struct EnvironmentLogSection: View {
                 if busy { ProgressView().controlSize(.small) }
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let trend = view?.trend {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(words.callIt("mac.env_trend", ["n": .number(Double(trend.readings.count))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                     TemperatureLine(readings: trend.readings, min: trend.min, max: trend.max)
                         .stroke(Khayt.brand, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                         .frame(maxWidth: 260)
                         .frame(height: 44)
                     Text(verbatim: degrees(trend.min) + " – " + degrees(trend.max))
-                        .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                 }
             }
 
             if let recent = view?.recent {
                 if recent.isEmpty {
                     Text(words.callIt("mac.env_none"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     ForEach(recent) { reading in row(reading) }
@@ -102,16 +102,16 @@ struct EnvironmentLogSection: View {
     private func row(_ reading: KhaytEngine.EnvReading) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(verbatim: when(reading.timestamp))
-                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 .frame(minWidth: 120, alignment: .leading)
             Text(verbatim: reading.temperature.map(degrees) ?? "—")
                 .monospacedDigit().frame(width: 64, alignment: .trailing)
             Text(verbatim: reading.humidity.map { number($0) + "%" } ?? "—")
                 .monospacedDigit().frame(width: 52, alignment: .trailing)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: machineName(reading.machineId)).font(.callout)
+                Text(verbatim: machineName(reading.machineId)).font(TypeScale.body())
                 if !reading.notes.isEmpty {
-                    Text(verbatim: reading.notes).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: reading.notes).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
             }
@@ -199,7 +199,7 @@ struct HolidaysSection: View {
                 }
             }
             if holidays.isEmpty {
-                Text(shop.words.callIt("mac.holidays_none")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.holidays_none")).font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 ForEach(holidays, id: \.self) { day in
                     HStack {
@@ -252,7 +252,7 @@ struct AiSpendSection: View {
                             Text(shop.words.callIt("set.ai_spend_calls")).gridColumnAlignment(.trailing)
                             Text(shop.words.callIt("set.ai_spend_cost")).gridColumnAlignment(.trailing)
                         }
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         ForEach(spend.rows, id: \.task) { row in
                             GridRow {
                                 Text(row.labelKey.map { shop.words.callIt($0) } ?? row.task)
@@ -263,7 +263,7 @@ struct AiSpendSection: View {
                     }
                     Text(shop.words.callIt("set.ai_spend_note") + " " + shop.words.callIt("set.ai_spend_device")
                          + (spend.estimated ? " " + shop.words.callIt("set.ai_spend_unknown_model") : ""))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } header: {
                     HStack {
@@ -310,13 +310,13 @@ struct ShopSlugSettings: View {
                     if busy { ProgressView().controlSize(.small) }
                 }
                 if let problem {
-                    Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if let note {
-                    Text(note).font(.callout).foregroundStyle(.secondary)
+                    Text(note).font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 Text(shop.words.callIt("cloud.slug_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .task { await load() }
@@ -376,11 +376,11 @@ struct StorefrontInsightsSection: View {
                         Spacer()
                         Text(verbatim: shop.words.numeral(item.orders) + " " + shop.words.callIt("store.ins_orders")
                              + " · " + shop.words.numeral(item.carts) + " " + shop.words.callIt("store.ins_carts"))
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
             } else if loaded {
-                Text(shop.words.callIt("store.insights_empty")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("store.insights_empty")).font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -390,8 +390,8 @@ struct StorefrontInsightsSection: View {
 
     private func stat(_ value: String, _ key: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(verbatim: value).font(.body.weight(.semibold)).monospacedDigit()
-            Text(shop.words.callIt(key)).font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: value).font(TypeScale.body(weight: .semibold)).monospacedDigit()
+            Text(shop.words.callIt(key)).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 
@@ -427,10 +427,10 @@ struct CustomerReviewsSection: View {
     var body: some View {
         Section {
             Text(words.callIt("store.reviews_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !link.isEmpty {
-                Text(verbatim: link).font(.caption.monospaced()).textSelection(.enabled)
+                Text(verbatim: link).font(TypeScale.caption().monospaced()).textSelection(.enabled)
                 Button(words.callIt(copied ? "store.copied" : "store.review_link")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(link, forType: .string)
@@ -438,14 +438,14 @@ struct CustomerReviewsSection: View {
                 }
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(.secondary)
+                Text(problem).font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !shop.cloudIsOwner {
-                Text(words.callIt("mac.rv_owner_only")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("mac.rv_owner_only")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let rows {
                 if rows.isEmpty {
-                    Text(words.callIt("store.reviews_none")).font(.callout).foregroundStyle(.secondary)
+                    Text(words.callIt("store.reviews_none")).font(TypeScale.body()).foregroundStyle(.secondary)
                 } else {
                     ForEach(rows) { review in row(review) }
                 }
@@ -486,7 +486,7 @@ struct CustomerReviewsSection: View {
                 Text(verbatim: (review.name.isEmpty ? words.callIt("store.review_anon") : review.name)
                      + (review.day.isEmpty ? "" : " · " + HolidaysSection.say(review.day, words))
                      + " · " + words.callIt(review.verified ? "store.review_verified" : "store.review_unverified"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
             if mayDelete {

@@ -59,7 +59,7 @@ struct LibraryLocationSettings: View {
                 switch Self.now(path: here, isReal: shop.source.isReal) {
                 case .path(let path):
                     Text(verbatim: path)
-                        .font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                        .font(TypeScale.body().monospaced()).lineLimit(1).truncationMode(.middle)
                         .textSelection(.enabled)
                 case .word(let key):
                     Text(shop.words.callIt(key)).foregroundStyle(.secondary)
@@ -67,7 +67,7 @@ struct LibraryLocationSettings: View {
             }
             if inICloud {
                 Label(shop.words.callIt("mac.libmove_in_icloud"), systemImage: "icloud")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             HStack {
                 if let cloud = Shop.iCloudDrive, !inICloud {
@@ -86,7 +86,7 @@ struct LibraryLocationSettings: View {
             .disabled(shop.libraryMoveBusy || !shop.canMoveJobs)
             if !shop.canMoveJobs { BookLockedNote(shop: shop) }
             Text(shop.words.callIt("mac.libmove_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // ── WHAT ADDING A MODEL DOES TO THE ORIGINAL ─────────────────
             Picker(shop.words.callIt("mac.import_originals_title"), selection: $movesOriginals) {
@@ -94,7 +94,7 @@ struct LibraryLocationSettings: View {
                 Text(shop.words.callIt("mac.import_move_originals")).tag(true)
             }
             Text(shop.words.callIt("mac.import_originals_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // ── FOLDERS INDEXED WHERE THEY ARE ───────────────────────────
             LabeledContent(shop.words.callIt("mac.linked_title")) {
@@ -105,7 +105,7 @@ struct LibraryLocationSettings: View {
                             Image(systemName: here ? "folder" : "externaldrive.badge.exclamationmark")
                                 .foregroundStyle(here ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
                             Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
-                                .font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                                .font(TypeScale.body().monospaced()).lineLimit(1).truncationMode(.middle)
                             // Not during a scan: one that walked this folder
                             // would add its models back after the unlink.
                             Button(shop.words.callIt("mac.linked_unlink") + "\u{2026}") { unlinking = path }
@@ -127,7 +127,7 @@ struct LibraryLocationSettings: View {
                 }
             }
             Text(shop.words.callIt("mac.linked_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // ── MODELS THE DRIVE KEEPS ONLINE ONLY ───────────────────────
             // Unmeasured, so unpriced — on the Mac and on the phone. Hidden
@@ -142,7 +142,7 @@ struct LibraryLocationSettings: View {
                     Text(shop.words.callIt(due.count == 1 ? "mac.measure_online_hint_single" : "mac.measure_online_hint",
                                            ["n": .string(Format.count(due.count)),
                                             "size": .string(Format.bytes(Double(due.bytes)))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -153,13 +153,13 @@ struct LibraryLocationSettings: View {
                     ProgressView(value: Double(p.done), total: Double(max(p.total, 1))) {
                         Text(shop.words.callIt("mac.cloudlib_progress", ["name": .string(p.name), "done": .number(Double(p.done)),
                                                                          "total": .number(Double(p.total))]))
-                            .font(.caption).lineLimit(1).truncationMode(.middle)
+                            .font(TypeScale.caption()).lineLimit(1).truncationMode(.middle)
                     }
                 } else if shop.libraryMoveBusy {
                     ProgressView().controlSize(.small)
                     if shop.libraryScanStop != nil {
                         Text(shop.words.callIt(shop.librarySortAsking ? "mac.sort_asking" : "mac.library_looking"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
@@ -172,12 +172,12 @@ struct LibraryLocationSettings: View {
             }
             }
             if let note = shop.libraryMoveNote {
-                Label(note, systemImage: "checkmark.circle").font(.caption).foregroundStyle(Khayt.done)
+                Label(note, systemImage: "checkmark.circle").font(TypeScale.caption()).foregroundStyle(Khayt.done)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = shop.libraryMoveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -251,7 +251,7 @@ struct BookLockedNote: View {
     var body: some View {
         Label(shop.words.callIt(shop.source.isReal ? "mac.group_locked" : "mac.settings_sample"),
               systemImage: "lock")
-            .font(.caption).foregroundStyle(.secondary)
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
