@@ -43,7 +43,7 @@ final class CloudPushGrantTests: XCTestCase {
         // earlier in the same test (a viewer's) must not refuse this one's edit.
         CompanionBook.editsRefused = nil
         try book.replace(with: Self.shop, scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
         let s = ConnectionSettings()
         settings = s
         // Once per test: a second phone in the same test must not save the

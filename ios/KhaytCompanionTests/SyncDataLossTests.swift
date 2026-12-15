@@ -54,14 +54,14 @@ final class SyncDataLossTests: XCTestCase {
 
     func testAnEditMadeWhileTheSendWasInFlightStaysPending() async throws {
         try book.replace(with: pulled(), scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Sara A.") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["name"] = .string("Sara A.") }
 
         // The sender measures its outbox…
         let snapshot = try await reader.pendingSnapshot()
         let measured = try XCTUnwrap(snapshot)
         XCTAssertEqual(measured.outbox.count, 1)
         // …and while it waits on the network, another screen saves.
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["name"] = .string("Nora K.") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["name"] = .string("Nora K.") }
         // The reply comes back: what was SENT is synced.
         try book.markSynced(measured.book)
 
@@ -77,7 +77,7 @@ final class SyncDataLossTests: XCTestCase {
 
     func testAPullThatCannotReadTheBaselineDoesNotReplaceTheBook() async throws {
         try book.replace(with: pulled(), scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Offline edit") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["name"] = .string("Offline edit") }
         let before = try book.read()
 
         // There, but unreadable — what a `.complete` file is on a locked phone.
@@ -97,7 +97,7 @@ final class SyncDataLossTests: XCTestCase {
 
     func testABookWithNoBaselineKeepsItsEditsThroughAPull() async throws {
         try book.replace(with: pulled(), scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Offline edit") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["name"] = .string("Offline edit") }
         try FileManager.default.removeItem(at: book.baselineURL)
         guard case .absent = book.readBaseline() else { return XCTFail("not read as absent") }
 
@@ -120,7 +120,7 @@ final class SyncDataLossTests: XCTestCase {
         try book.replace(with: pulled(), scope: nil)
         let before = try Data(contentsOf: book.url)
 
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Sara") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["name"] = .string("Sara") }
 
         XCTAssertEqual(try client("C-1")?["rev"], .number(1), "a no-op save bumped the revision")
         XCTAssertEqual(try Data(contentsOf: book.url), before, "and was written")
@@ -128,7 +128,7 @@ final class SyncDataLossTests: XCTestCase {
         XCTAssertEqual(pending?.count, 0)
 
         // A real change is still stamped.
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Sara A.") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["name"] = .string("Sara A.") }
         XCTAssertEqual(try client("C-1")?["rev"], .number(2))
     }
 }

@@ -49,7 +49,7 @@ final class OutboxBatchTests: XCTestCase {
     private func offline(_ n: Int, each: Int) throws {
         let note = String(repeating: "x", count: each)
         for i in 0..<n {
-            try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-\(i)"), "date": .string("2026-12-09"),
+            try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-\(i)"), "date": .string("2026-12-09"),
                                                                     "notes": .string(note)])
         }
     }

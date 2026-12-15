@@ -83,7 +83,7 @@ final class MacDoorReplyTests: XCTestCase {
     }
 
     private func waste(_ id: String, notes: String = "offcut") throws {
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string(id), "date": .string("2026-12-10"), "notes": .string(notes)])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string(id), "date": .string("2026-12-10"), "notes": .string(notes)])
     }
 
     private func wasteIds() throws -> [String] {
@@ -319,7 +319,7 @@ final class MacDoorReplyTests: XCTestCase {
             signingMac()
             RoleMac.unsigned = ["POST /api/store/deltas"]
             if collection == "wasteLog" { try waste(id) } else {
-                try book.appendRecord(collection: "expenses", record: ["id": .string(id), "date": .string("2026-12-10"),
+                try book.appendRecord(.test, collection: "expenses", record: ["id": .string(id), "date": .string("2026-12-10"),
                                                                       "amount": .number(40), "category": .string("other")])
             }
             let before = try book.read()
@@ -395,7 +395,7 @@ final class MacDoorReplyTests: XCTestCase {
         let book = self.book!
         RoleMac.respond["POST /api/store/deltas"] = { _ in
             // The shop edits the row while the answer is on its way.
-            try? book.updateRecord(collection: "wasteLog", id: "W-2") { $0["notes"] = .string("edited meanwhile") }
+            try? book.updateRecord(.test, collection: "wasteLog", id: "W-2") { $0["notes"] = .string("edited meanwhile") }
             return (200, #"{"applied":0,"skipped":1,"removed":0,"dropped":0,"ledgerRefused":[{"collection":"wasteLog","id":"W-2","reason":"kind_mismatch"}]}"#)
         }
         _ = try? await api.sendPendingChanges()

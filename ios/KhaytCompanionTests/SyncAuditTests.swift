@@ -73,7 +73,7 @@ final class SyncAuditTests: XCTestCase {
     /// refuses it stale and the phone takes the payment and names the loss.
     func testAnEqualRevTieKeepsThePhonesEditPendingFromItsOwnBase() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("phone note") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("phone note") }
         let mine = try XCTUnwrap(try local())
         XCTAssertEqual(mine["rev"], .number(5), "the phone's edit is rev 5 too")
         try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T09:00:00.000Z")))
@@ -96,11 +96,11 @@ final class SyncAuditTests: XCTestCase {
     /// it can never pass the Mac's stale check and replace the payment.
     func testASecondEditAfterTheTieStillCarriesTheOriginalBase() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("phone note") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("phone note") }
         try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T09:00:00.000Z")))
         let api = client()
         _ = try await api.pullBook(into: book)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("second edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("second edit") }
         let pending = try await XCTUnwrapAsync(await api.reader?.pendingSnapshot())
         XCTAssertEqual(pending.baseRevs["printLog/J-1"], 4)
     }
@@ -119,7 +119,7 @@ final class SyncAuditTests: XCTestCase {
     /// unsent edit: the pull folds nothing, the edit is not sent, and it is said.
     func testAnotherShopsMacGetsNothingOfThisShopsEdits() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
         try macHolds(shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"), bookId: "book-B"))
         let api = client()
         do { _ = try await api.pullBook(into: book); XCTFail("refused") } catch {
@@ -141,7 +141,7 @@ final class SyncAuditTests: XCTestCase {
         var noId = shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z"))
         noId["settings"] = .object(["currency": .string("SAR")])
         try book.replace(with: noId, scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
         var theirs = shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"))
         theirs["settings"] = .object(["currency": .string("SAR")])
         try macHolds(theirs)
@@ -172,7 +172,7 @@ final class SyncAuditTests: XCTestCase {
         var noId = shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z"))
         noId["settings"] = .object(["currency": .string("SAR")])
         try book.replace(with: noId, scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         try macHolds(noId)
         let api = client()
         settings?.macIdentityKey = ""
@@ -213,7 +213,7 @@ final class SyncAuditTests: XCTestCase {
     /// nothing is sent.
     func testTheGuardDoesNotUndoItselfThroughSettings() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
         try macHolds(shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"), bookId: "book-B"))
         StaleMac.settingsBody = #"{"settings":{"currency":"SAR","bookId":"book-A"},"servedAt":"2026-12-06T10:00:00.000Z"}"#
         let api = client()
@@ -232,7 +232,7 @@ final class SyncAuditTests: XCTestCase {
     /// A floor phone cannot pull: blocked at a different Mac, and SAID.
     func testAFloorPhoneBlockedAtAnotherMacIsTold() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         let api = client()
         settings?.pairedByCode = true
         settings?.deviceRole = "operator"
@@ -253,7 +253,7 @@ final class SyncAuditTests: XCTestCase {
     /// A phone demoted after editing still counts its edits (review item 3).
     func testADemotedPhoneStillCountsItsEdits() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         let api = client()
         settings?.pairedByCode = true
         settings?.deviceRole = "viewer"
@@ -278,7 +278,7 @@ final class SyncAuditTests: XCTestCase {
     /// whose book it keeps.
     func testNothingIsSentToAMacJustPairedBeforeAPull() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         let api = client()
         settings?.pullBeforeSend = true
         settings?.macIdentityKey = "mac-B"
@@ -294,7 +294,7 @@ final class SyncAuditTests: XCTestCase {
     /// The sample shop never opens over undelivered edits.
     func testTheSampleShopNeverOpensOverUnsentEdits() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         let api = client()
         do { try await api.openSampleShopIfNothingUnsent(); XCTFail("refused") } catch {
             XCTAssertEqual(error.localizedDescription, L10n.count("pair.sample.unsent", 1))
@@ -314,7 +314,7 @@ final class SyncAuditTests: XCTestCase {
     /// shop is told, and sync goes on.
     func testACorruptNotesFileHandsEveryEditToTheOwner() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         try Data("not json".utf8).write(to: book.baseRevsURL)
         XCTAssertEqual(book.baseRevsState, .corrupt)
         XCTAssertThrowsError(try book.baseRevs(), "fails closed until healed")
@@ -391,7 +391,7 @@ final class SyncAuditTests: XCTestCase {
 
     func testAnUnreadable2xxMarksNothingDelivered() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         StaleMac.replies = [(200, "<html>captive portal</html>")]
         let api = client()
         do { _ = try await api.sendPendingChanges(); XCTFail("not a receipt") } catch {

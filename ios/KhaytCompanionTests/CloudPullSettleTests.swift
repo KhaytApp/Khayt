@@ -310,7 +310,7 @@ final class CloudPullSettleTests: XCTestCase {
         let book = book!
         during.afterSettleRuleForTesting = {
             // 50 more taken on the phone, on the copy the rule did not see.
-            try book.updateRecord(collection: "printLog", id: "A") { r in
+            try book.updateRecord(.test, collection: "printLog", id: "A") { r in
                 r["paidAmount"] = .number(1200)
                 if case .array(var log)? = r["paymentLog"] {
                     log.append(.object(["at": .string("2026-12-09"), "amount": .number(50), "method": .string("cash")]))
@@ -352,7 +352,7 @@ final class CloudPullSettleTests: XCTestCase {
         var during = sync()
         let book = book!
         during.afterSettleRuleForTesting = {
-            try book.updateRecord(collection: "printLog", id: "A") { $0["notes"] = .string("changed here") }
+            try book.updateRecord(.test, collection: "printLog", id: "A") { $0["notes"] = .string("changed here") }
         }
         (s, _) = try await during.pull(s, now: now)
         _ = s

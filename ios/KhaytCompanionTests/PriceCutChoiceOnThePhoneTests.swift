@@ -136,7 +136,7 @@ final class PriceCutChoiceOnThePhoneTests: XCTestCase {
     /// refused with the new 350, nothing written (the sheet goes back to Save).
     func testAPriceMovedSinceTheQuestionIsSaidAndNothingWritten() async throws {
         guard case .asked = try await save(1150) else { return XCTFail("not asked") }
-        try book.updateRecord(collection: "printLog", id: "J1") { $0["price"] = .number(800) }
+        try book.updateRecord(.test, collection: "printLog", id: "J1") { $0["price"] = .number(800) }
         let before = try job()
         do {
             _ = try await save(1150, .init(choice: .keep, excess: 150))
@@ -151,7 +151,7 @@ final class PriceCutChoiceOnThePhoneTests: XCTestCase {
     /// The sheet's plain save keeps the shared rule's payment log row, which
     /// the phone used to drop (it copied five named fields).
     func testAPlainPaymentKeepsItsLogRow() async throws {
-        try book.updateRecord(collection: "printLog", id: "J1") {
+        try book.updateRecord(.test, collection: "printLog", id: "J1") {
             $0["price"] = .number(1000); $0["paidAmount"] = .number(400)
         }
         let outcome = try await save(1000)

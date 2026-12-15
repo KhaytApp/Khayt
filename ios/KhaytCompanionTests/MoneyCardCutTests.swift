@@ -37,7 +37,7 @@ final class MoneyCardCutTests: XCTestCase {
     }
 
     private func change(_ edit: (inout [String: JSONValue]) -> Void) throws {
-        try book.updateRecord(collection: "printLog", id: "O-1") { edit(&$0) }
+        try book.updateRecord(.test, collection: "printLog", id: "O-1") { edit(&$0) }
     }
 
     /// As `KhaytAPIClient.paymentState` reads it.
