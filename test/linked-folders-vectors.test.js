@@ -13,7 +13,11 @@ const V = require('./fixtures/linked-folders-vectors.json');
 const SECTIONS = {
   under: (c) => assert.equal(LF.under(c.path, c.folder, c.platform), c.under),
   linkedHere: (c) => assert.equal(LF.linkedHere(c.path, c.linked, c.platform), c.here),
-  notVault: (c) => assert.equal(LF.refusedAsVault(c.folder, c.roots, c.platform), c.refused),
+  notVault: (c) => {
+    assert.equal(LF.refusedAsVault(c.folder, c.roots, c.platform), c.refused);
+    assert.equal(LF.vaultRefusal(c.folder, c.roots, c.platform), c.why);
+    assert.equal(c.why !== null, c.refused, 'a reason exactly when refused');
+  },
   own: (c) => assert.deepEqual(LF.own(c.rows, c.computer, c.platform), c.paths),
   write: (c) => {
     const rows = structuredClone(c.rows);

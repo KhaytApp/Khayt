@@ -1412,6 +1412,7 @@
  "mac.linked_hint": "Um NAS, um disco externo ou uma pasta compartilhada: os modelos dele aparecem na biblioteca, medidos e com imagem, e continuam exatamente onde estão — nada é copiado, movido ou excluído. Desvincular os tira da biblioteca e deixa os arquivos em paz.",
  "mac.linked_link": "Vincular uma pasta",
  "mac.linked_not_vault": "Essa pasta é a própria da biblioteca — já está indexada.",
+ "mac.linked_holds_library": "Essa pasta contém a pasta da biblioteca. Vincule uma pasta dentro dela.",
  "mac.linked_online": "Somente online, adicionados sem baixar: {online}. Cada um é baixado quando você o abre.",
  "mac.linked_regroup": "Reagrupar a partir das pastas",
  "mac.linked_regroup_help": "Arquiva de novo os modelos vinculados por suas pastas, com as regras atuais. Os grupos que você definiu são mantidos.",

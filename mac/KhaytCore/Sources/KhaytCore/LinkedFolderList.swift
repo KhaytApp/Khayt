@@ -124,6 +124,23 @@ public enum LinkedFolderList {
         roots.contains { !$0.isEmpty && (under(folder, $0, platform: platform) || under($0, folder, platform: platform)) }
     }
 
+    /// Why a folder is refused, for the sentence the shop reads (Turki, Dec 15).
+    public enum VaultRefusal: String, Sendable {
+        /// The library's own folder, or one in it: "it is indexed already".
+        case inside
+        /// A folder around the library's: "link a folder inside it instead".
+        case holds
+    }
+
+    /// `lib/linked-folders.js vaultRefusal`: refused exactly when
+    /// `refusedAsVault` is; inside wins when both hold (the same folder).
+    public static func vaultRefusal(_ folder: String, roots: [String], platform: Platform = .mac) -> VaultRefusal? {
+        let list = roots.filter { !$0.isEmpty }
+        if list.contains(where: { under(folder, $0, platform: platform) }) { return .inside }
+        if list.contains(where: { under($0, folder, platform: platform) }) { return .holds }
+        return nil
+    }
+
     /// The folder a linked entry names: a plain string (the Mac's) or an object's `path`.
     public static func root(of link: JSONValue?) -> String? {
         switch link {
