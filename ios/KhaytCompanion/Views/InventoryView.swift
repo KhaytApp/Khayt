@@ -235,7 +235,7 @@ struct InventoryView: View {
             #endif
         } catch {
             spools = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
         loaded = true
     }

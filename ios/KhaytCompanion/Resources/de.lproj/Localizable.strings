@@ -2184,6 +2184,12 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Referenz kopieren";
 
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Der Mac hat nicht geantwortet. Nichts wurde gespeichert.";
+"error.mac_no_answer_maybe" = "Der Mac hat nicht rechtzeitig geantwortet. Prüfe, ob es gespeichert wurde, bevor du es erneut versuchst.";
+"error.cloud_no_answer" = "Khayt Cloud hat nicht geantwortet. Nichts wurde gespeichert.";
+"error.cloud_no_answer_maybe" = "Khayt Cloud hat nicht rechtzeitig geantwortet. Prüfe, ob es gespeichert wurde, bevor du es erneut versuchst.";
+
 /* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
 "common.discard_changes" = "Änderungen verwerfen?";
 "common.discard" = "Änderungen verwerfen";

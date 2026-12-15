@@ -136,7 +136,7 @@ struct LogWasteSheet: View {
             try await api.logWaste(entry, form: form)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
         }
     }
 }

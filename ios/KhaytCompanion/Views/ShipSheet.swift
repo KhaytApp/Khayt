@@ -99,7 +99,7 @@ struct ShipSheet: View {
             await onShipped()
             dismiss()
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
             pendingTry = api.mayWriteBook ? nil : api.pendingRoute(form: "ship:\(orderId)")
         }

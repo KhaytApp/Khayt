@@ -141,9 +141,9 @@ struct CreditNoteSheet: View {
             // room that already holds it. Closed, and said on the job.
             CompanionHaptics.warning()
             dismiss()
-            await onStuck(stuck.localizedDescription)
+            await onStuck(ErrorWords.say(stuck))
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
             // The job as the book holds it now. A different room clears the
             // amount: the next note is typed against what is really left.
@@ -231,7 +231,7 @@ struct VoidInvoiceSheet: View {
             dismiss()
             await onVoided()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

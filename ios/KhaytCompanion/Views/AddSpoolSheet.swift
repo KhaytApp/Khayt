@@ -327,7 +327,7 @@ struct AddSpoolSheet: View {
             onAdded()
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 }

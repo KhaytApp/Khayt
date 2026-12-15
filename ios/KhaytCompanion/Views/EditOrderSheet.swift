@@ -196,7 +196,7 @@ struct EditOrderSheet: View {
             newTotal = total; markupProblem = nil
         } catch {
             guard !Task.isCancelled else { return }
-            newTotal = nil; markupProblem = error.localizedDescription
+            newTotal = nil; markupProblem = ErrorWords.say(error)
         }
     }
 
@@ -309,10 +309,10 @@ struct EditOrderSheet: View {
             // Seen since the sheet opened (shared from the Mac): ask now.
             askingMarkup = true
         } catch let refused as BookWriter.JobEditRefused where refused.isMarkup {
-            markupProblem = refused.localizedDescription
+            markupProblem = ErrorWords.say(refused)
             CompanionHaptics.warning()
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

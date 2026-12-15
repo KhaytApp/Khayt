@@ -289,7 +289,7 @@ struct NewOrderSheet: View {
             onCreated()
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

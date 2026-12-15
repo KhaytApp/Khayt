@@ -301,7 +301,7 @@ struct ExpenseSheet: View {
         do {
             try await api.addSupplier(name: seller.name, vatNumber: seller.vatNumber)
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -403,7 +403,7 @@ struct ExpenseSheet: View {
             try await api.addExpense(payload, form: form)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
         }
     }
 

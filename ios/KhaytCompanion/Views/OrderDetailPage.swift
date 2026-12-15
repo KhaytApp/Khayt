@@ -227,7 +227,7 @@ struct OrderDetailPage: View {
                         guard try await api.quoteShareEnded(orderId: order.id, completed: completed) else { return }
                         rule = await api.nextSteps(orderId: order.id)
                         await onChanged()
-                    } catch { errorMessage = error.localizedDescription }
+                    } catch { errorMessage = ErrorWords.say(error) }
                 }
             }
             .presentationDetents([.medium, .large])
@@ -462,7 +462,7 @@ struct OrderDetailPage: View {
                 errorMessage = nil
                 CompanionHaptics.success()
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ErrorWords.say(error)
                 CompanionHaptics.warning()
             }
             await loadPayment()
@@ -512,7 +512,7 @@ struct OrderDetailPage: View {
                     recordingRefund = true
                 }
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ErrorWords.say(error)
                 CompanionHaptics.warning()
                 await loadPayment()
             }
@@ -959,7 +959,7 @@ struct OrderDetailPage: View {
             quoteState = await api.quoteState(orderId: order.id)
             await onChanged()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -1005,7 +1005,7 @@ struct OrderDetailPage: View {
             errorMessage = nil
             await refresh(status: status, machineId: order.machineId, machine: order.machine)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
             // No answer to the move: show the job as the Mac has it now.
             if error is MoveUnconfirmed {
@@ -1026,7 +1026,7 @@ struct OrderDetailPage: View {
             let name = machines.first { $0.id == machineId }?.name
             await refresh(status: order.status, machineId: machineId, machine: machineId == nil ? nil : name)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
             // It stopped printing since the page was drawn: show it as it is,
             // so the picker goes away with the stage that offered it.

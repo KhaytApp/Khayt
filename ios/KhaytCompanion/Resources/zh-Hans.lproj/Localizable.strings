@@ -2184,6 +2184,12 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "复制编号";
 
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Mac 没有响应。未保存任何内容。";
+"error.mac_no_answer_maybe" = "Mac 未及时响应。再试之前，请先确认是否已保存。";
+"error.cloud_no_answer" = "Khayt Cloud 没有响应。未保存任何内容。";
+"error.cloud_no_answer_maybe" = "Khayt Cloud 未及时响应。再试之前，请先确认是否已保存。";
+
 /* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
 "common.discard_changes" = "放弃更改？";
 "common.discard" = "放弃更改";

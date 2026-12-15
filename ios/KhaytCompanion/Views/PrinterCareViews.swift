@@ -315,7 +315,7 @@ struct CareCard: View {
             working = task.id
             problem = nil
             Task {
-                do { try await run() } catch { problem = error.localizedDescription }
+                do { try await run() } catch { problem = ErrorWords.say(error) }
                 working = nil
                 await changed()
             }

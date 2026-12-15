@@ -75,7 +75,7 @@ struct QuoteFileSheet: View {
             if !a.ok { problem = Self.reason(a.reason) }
         } catch {
             answer = nil
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
         }
     }
 

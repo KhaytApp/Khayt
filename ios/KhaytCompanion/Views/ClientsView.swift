@@ -202,7 +202,7 @@ struct ClientsView: View {
             }
         } catch {
             clients = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 }
