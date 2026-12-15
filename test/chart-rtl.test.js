@@ -42,6 +42,9 @@ function draw(dir) {
     localeTag: () => (dir === 'rtl' ? 'ar' : 'en'),
   };
   vm.createContext(ctx);
+  // The chart's text sizes come from the type-scale roles (analytics.js _anFs); with none defined
+  // here it keeps the sizes it always drew.
+  vm.runInContext(src.match(/const _anFs = [\s\S]*?\n\};\n/)[0], ctx);
   vm.runInContext(fnSource('renderMonthlyTrendChart'), ctx);
   ctx.renderMonthlyTrendChart();
   const svg = el.innerHTML;
