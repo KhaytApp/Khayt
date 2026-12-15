@@ -49,7 +49,7 @@ struct NtfySettings: View {
         Section(shop.words.callIt("mac.ntfy_section")) {
             Toggle(shop.words.callIt("mac.ntfy_enable"), isOn: $draft.enabled)
             Text(shop.words.callIt("mac.ntfy_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if draft.enabled {
                 LabeledContent(shop.words.callIt("mac.ntfy_topic")) {
@@ -73,10 +73,10 @@ struct NtfySettings: View {
                         .textFieldStyle(.roundedBorder).frame(width: 240)
                 }
                 if storedToken && draft.token.isEmpty {
-                    Toggle(shop.words.callIt("mac.tg_forget"), isOn: $draft.clearToken).font(.caption)
+                    Toggle(shop.words.callIt("mac.tg_forget"), isOn: $draft.clearToken).font(TypeScale.caption())
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(shop.words.callIt("mac.tg_when")).font(.callout.weight(.medium))
+                    Text(shop.words.callIt("mac.tg_when")).font(TypeScale.body(weight: .medium))
                     Toggle(shop.words.callIt("mac.tg_printer_error"), isOn: $draft.error)
                     Toggle(shop.words.callIt("mac.tg_printer_offline"), isOn: $draft.offline)
                     Toggle(shop.words.callIt("mac.ntfy_runout"), isOn: $draft.runout)
@@ -90,7 +90,7 @@ struct NtfySettings: View {
                 Button(shop.words.callIt("mac.tg_test")) { Task { await test() } }
                     .disabled(testing || draft != original || !original.enabled || original.topic.isEmpty)
                 if let result {
-                    Text(result).font(.callout)
+                    Text(result).font(TypeScale.body())
                         .foregroundStyle(result.hasPrefix("✓") ? Khayt.done : Khayt.attention)
                         .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }
@@ -100,7 +100,7 @@ struct NtfySettings: View {
             // look after a phone stayed quiet.
             if let problem = shop.ntfyProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -176,7 +176,7 @@ struct PrintNoticeSwitches: View {
             Toggle(shop.words.callIt("mac.notice_names"), isOn: $names)
                 .padding(.leading, 18)
             Text(shop.words.callIt("mac.notice_names_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 18)
         }

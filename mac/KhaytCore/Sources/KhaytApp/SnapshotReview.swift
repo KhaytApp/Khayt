@@ -223,6 +223,31 @@ extension Snapshot {
             notes.append("[\(lang)] \(name): \(what)")
         }
 
+        // C2b batch 6: Settings. The panes' densest sections in a grouped
+        // Form of their own, at a fixed size (a Form left to size itself
+        // photographs blank), as the help pass shoots the backup section.
+        let settings: [(name: String, size: CGSize, view: AnyView)] = [
+            ("c2b-settings-money", CGSize(width: 680, height: 1100), AnyView(Form {
+                Section { ExchangeRatesSection(shop: shop) }
+                Section { InvoiceNumberingSection(shop: shop) }
+                Section { LoyaltyTiersSection(shop: shop) }
+                Section { FixedCostsSettings(shop: shop) }
+            }.formStyle(.grouped))),
+            ("c2b-settings-team", CGSize(width: 680, height: 760), AnyView(Form {
+                Section { TeamSettings(shop: shop) }
+                Section { ApiTokensSection(shop: shop) }
+            }.formStyle(.grouped))),
+        ]
+        for (name, size, view) in settings {
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let ok = await helpHosted(view, shop: shop, rtl: rtl, size: size, to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): the sample shop's settings")
+        }
+
         let url = dir.appending(path: "manifest.json")
         var manifest = (try? Data(contentsOf: url))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]

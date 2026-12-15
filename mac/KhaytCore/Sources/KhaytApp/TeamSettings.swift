@@ -63,7 +63,7 @@ struct TeamSettings: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: m.email).lineLimit(1).truncationMode(.middle)
                         Text(roleName(m.role) + (m.verified == false ? " · " + shop.words.callIt("mac.team_unverified") : ""))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     Spacer()
                     if manages && m.role != "owner" {
@@ -84,21 +84,21 @@ struct TeamSettings: View {
                     Button(shop.words.callIt("mac.team_invite")) { Task { await invite() } }
                         .disabled(busy || !email.contains("@"))
                 }
-                Text(shop.words.callIt("mac.team_invite_hint")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.team_invite_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let note {
-                Text(note).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(note).font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
             }
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         if manages && !devices.isEmpty {
             Section(shop.words.callIt("mac.devices_title")) {
-                Text(shop.words.callIt("mac.devices_explain")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.devices_explain")).font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(devices) { d in
                     HStack {
@@ -106,11 +106,11 @@ struct TeamSettings: View {
                             Text(verbatim: d.isShopKey ? shop.words.callIt("mac.devices_shop_key")
                                                        : (d.account ?? shop.words.callIt("mac.devices_owner")))
                                 .lineLimit(1).truncationMode(.middle)
-                            Text(deviceLine(d)).font(.caption).foregroundStyle(.secondary)
+                            Text(deviceLine(d)).font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                         Spacer()
                         if d.current == true {
-                            Text(shop.words.callIt("mac.devices_this_mac")).font(.caption).foregroundStyle(.secondary)
+                            Text(shop.words.callIt("mac.devices_this_mac")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         } else if !d.isShopKey {
                             Button(shop.words.callIt("mac.devices_sign_out"), role: .destructive) { signingOut = d }
                                 .disabled(busy)

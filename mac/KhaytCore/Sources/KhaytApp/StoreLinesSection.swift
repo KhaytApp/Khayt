@@ -18,7 +18,7 @@ struct StoreLinesSection: View {
         DetailSection(shop.words.callIt("store.pick_title")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(shop.words.callIt("store.pick_hint"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(Array(job.storeLines.enumerated()), id: \.offset) { index, line in
                     if line.productId == nil {
@@ -62,7 +62,7 @@ struct ReprintLinks: View {
                 link(shop.words.callIt("qc.reprinted_as"), id)
             }
         }
-        .font(.callout)
+        .font(TypeScale.body())
     }
 
     private func link(_ label: String, _ id: String) -> some View {
