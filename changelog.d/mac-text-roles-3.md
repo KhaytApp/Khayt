@@ -1,0 +1,1 @@
+- Mac: the Library (its grid, list, inspector, smart folders and health) sets its text in Khayt's five type roles: small print at 11, rows at 13, headings at 15.

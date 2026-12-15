@@ -181,7 +181,7 @@ struct LibraryList: View {
                 HStack(spacing: 4) {
                     if row.isFolder { Image(systemName: "folder.fill").foregroundStyle(Khayt.brand) }
                     if row.file?.isFavourite == true {
-                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(Khayt.marked)
+                        Image(systemName: "star.fill").font(TypeScale.caption()).foregroundStyle(Khayt.marked)
                     }
                     // A stack's cover: the variants it stands for, as the tile's badge.
                     if let file = row.file, let stack = shop.libraryStackTile(file.id), stack.isStack {
@@ -191,14 +191,14 @@ struct LibraryList: View {
                                 Image(systemName: "square.stack.fill")
                                 Text(verbatim: Cell.stackBadge(stack, words: shop.words))
                             }
-                            .font(.caption2).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                         }
                         .buttonStyle(.plain)
                         .help(said)
                         .accessibilityLabel(said)
                     }
                     if let file = row.file, file.isPrintNext {
-                        Image(systemName: "bookmark.fill").font(.caption2).foregroundStyle(Khayt.brand)
+                        Image(systemName: "bookmark.fill").font(TypeScale.caption()).foregroundStyle(Khayt.brand)
                             .help(Cell.printNextSaid(file, words: shop.words))
                     }
                     Text(row.name).lineLimit(1).truncationMode(.middle)
@@ -429,7 +429,7 @@ struct LibraryList: View {
         if let state = row.storage {
             let said = shop.words.callIt(Shop.storageWordKey(state))
             HStack(spacing: 4) {
-                if row.kept { Image(systemName: "pin.fill").font(.caption2) }
+                if row.kept { Image(systemName: "pin.fill").font(TypeScale.caption()) }
                 Image(systemName: Shop.storageSymbol(state))
                     .foregroundStyle(state == .online ? AnyShapeStyle(Khayt.brand) : AnyShapeStyle(.secondary))
                 Text(said).lineLimit(1).foregroundStyle(.secondary)

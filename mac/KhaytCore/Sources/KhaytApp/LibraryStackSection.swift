@@ -17,7 +17,7 @@ struct StackSection: View {
             if let s = shop.stackOf(file) {
                 let members = shop.stackMembers(s)
                 Text(w.callIt("mac.stk_in_stack", ["variants": .string(w.counting(members.count, "mac.stk_n_variants"))]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                 memberList(members, cover: members.first?.id)
                 FlowLayout(spacing: 8) {
                     Button(w.callIt(shop.isStackOpen(s) ? "mac.stk_hide" : "mac.stk_show")) { shop.toggleStackOpen(s) }
@@ -35,12 +35,12 @@ struct StackSection: View {
                 let others = suggestion.ids.filter { $0 != file.id }.compactMap(shop.libraryFile(id:))
                 Text(w.counting(others.count, "mac.stk_suggest")
                     .replacingOccurrences(of: "{why}", with: w.callIt(Shop.stackReasonKey(suggestion.reason))))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .fixedSize(horizontal: false, vertical: true)
                 memberList(others, cover: nil)
                 if suggestion.reason == .sameShape {
                     Label(w.callIt("mac.lh_mirror_note"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -50,7 +50,7 @@ struct StackSection: View {
                 .controlSize(.small)
                 .disabled(!shop.canWrite)
             } else {
-                Text(w.callIt("mac.stk_none")).font(.callout).foregroundStyle(.secondary)
+                Text(w.callIt("mac.stk_none")).font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
@@ -72,12 +72,12 @@ struct StackSection: View {
                 Button { shop.fileSelection = [m.id] } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "square.stack.fill")
-                            .font(.caption2)
+                            .font(TypeScale.caption())
                             .foregroundStyle(Khayt.brand)
                             .opacity(m.id == cover ? 1 : 0)
                             .accessibilityHidden(true)
                         Text(m.title)
-                            .font(m.id == file.id ? .caption.weight(.semibold) : .caption)
+                            .font(m.id == file.id ? TypeScale.caption(weight: .semibold) : TypeScale.caption())
                             .foregroundStyle(m.id == file.id ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                             .lineLimit(1).truncationMode(.middle)
                     }
@@ -89,7 +89,7 @@ struct StackSection: View {
             }
             if members.count > 12 {
                 Text(shop.words.callIt("mac.stk_more", ["n": .string(shop.words.numeral(members.count - 12))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
     }
