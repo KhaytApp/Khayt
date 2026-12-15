@@ -54,7 +54,6 @@ const INLINE_CEILING = {
   'renderer/invoicing.js': 8,
   'renderer/kanban.js': 32,
   'renderer/logs.js': 16,
-  'renderer/machines.js': 100,
   'renderer/marlin-usb-ui.js': 3,
   'renderer/notifications.js': 12,
   'renderer/online.js': 19,
