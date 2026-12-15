@@ -59,7 +59,16 @@ extension KhaytAPIClient {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
         // The phone that keeps the book: the copy is made in it, and sent on (§6).
         if let book = writableBook, book.exists {
-            let out = try await BookWriter(book: book).duplicate(id, body: bytes, engine: BookReader.appWideEngine())
+            let out: DuplicateJob.Outcome
+            do {
+                out = try await BookWriter(book: book).duplicate(id, body: bytes, engine: BookReader.appWideEngine())
+            } catch BookWriter.Refusal.noSuchOrder {
+                // Gone from the book between the rule and the write: nothing was added.
+                throw DuplicateProblem.refused(L10n.tr("dup.gone"))
+            } catch {
+                // The rules (its overhead included) or the write failed: refused, the book unchanged.
+                throw DuplicateProblem.refused(L10n.tr("error.record_not_added"))
+            }
             // The route's own answer, read as the host's would be: the same words for the same refusal.
             let said = DuplicateAsk.outcome(status: out.status, body: try Self.sortedEncoder.encode(out.body),
                                             verified: true, retryAfter: nil)

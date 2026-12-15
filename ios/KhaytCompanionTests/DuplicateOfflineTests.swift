@@ -149,6 +149,34 @@ final class DuplicateOfflineTests: XCTestCase {
         }
     }
 
+    /// Money fails closed: an overhead rate that cannot be worked out refuses the
+    /// copy (never one priced without it, cheaper than the Mac's), book unchanged.
+    func testAnOverheadThatCannotBeWorkedOutRefusesTheCopy() async throws {
+        struct RateFailed: Error {}
+        let before = try bytes()
+        do {
+            _ = try await BookWriter(book: book).duplicate("KH-2026-0040-ab12", body: Data(),
+                                                            engine: try BookReader.appWideEngine(),
+                                                            overheadPerHour: { _, _, _, _ in throw RateFailed() })
+            XCTFail("a copy was made without its overhead")
+        } catch is RateFailed {}
+        XCTAssertEqual(try bytes(), before, "the book changed")
+        // And the rate the engine gives is the one the copy is priced at.
+        let out = try await BookWriter(book: book).duplicate("KH-2026-0040-ab12", body: Data(),
+                                                              engine: try BookReader.appWideEngine(),
+                                                              overheadPerHour: { _, _, _, _ in 0 })
+        XCTAssertEqual(out.status, 201)
+        let plain = try log()[0]["price"]
+        try book.replace(with: try book.read(), scope: nil)
+        let charged = try await BookWriter(book: book).duplicate("KH-2026-0040-ab12", body: Data(),
+                                                                  engine: try BookReader.appWideEngine(),
+                                                                  overheadPerHour: { _, _, _, _ in 10 })
+        XCTAssertEqual(charged.status, 201)
+        if case .number(let a)? = plain, case .number(let b)? = try log()[0]["price"] {
+            XCTAssertGreaterThan(b, a, "the overhead is charged on the copy's print hours")
+        } else { XCTFail("unpriced") }
+    }
+
     /// Through the client, as the sheet's Save calls it: made here, no request to any host.
     func testTheOwnersPhoneMakesTheCopyItself() async throws {
         let api = ownerPhone()

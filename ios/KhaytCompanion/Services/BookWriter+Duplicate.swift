@@ -18,9 +18,16 @@ extension BookWriter {
     /// The copy of `id`, as `POST /api/orders/:id/duplicate` would answer.
     /// `body` is the request's bytes (`DuplicateAsk.body`). A refusal writes
     /// nothing; a copy is written first in `printLog` and nothing else changes.
+    ///
+    /// `overheadPerHour` is the shop's rate today, `lib/overhead-rate.js` through
+    /// the engine unless a test hands in its own. It FAILS CLOSED: a copy is
+    /// priced with the overhead the Mac and the desktop include, or not made.
     func duplicate(_ id: String, body: Data, engine: KhaytEngine, now: Date = Date(),
                    language: String = Locale.current.language.languageCode?.identifier ?? "en",
-                   zone: TimeZone = .current) async throws -> DuplicateJob.Outcome {
+                   zone: TimeZone = .current,
+                   overheadPerHour: ((_ settings: [String: JSONValue], _ machines: [JSONValue],
+                                      _ orders: [JSONValue], _ today: String) async throws -> Double)? = nil)
+        async throws -> DuplicateJob.Outcome {
         let store = try book.read()
         func rows(_ key: String) -> [JSONValue] {
             if case .array(let r)? = store[key] { return r }
@@ -28,9 +35,12 @@ extension BookWriter {
         }
         var settings: [String: JSONValue] = [:]
         if case .object(let s)? = store["settings"] { settings = s }
-        // The shop's overhead per print hour today, as the Mac's route charges a copy.
-        let overhead = try? await engine.overhead(settings: .object(settings), machines: rows("machines"),
-                                                  orders: rows("printLog"), today: Self.localDay(now, in: zone))
+        // The shop's overhead per print hour today, as the Mac's route charges a copy. No `try?`:
+        // a rate that cannot be worked out refuses the copy, never prices it without overhead.
+        let rate = overheadPerHour ?? { settings, machines, orders, today in
+            try await engine.overhead(settings: .object(settings), machines: machines, orders: orders, today: today).perHour
+        }
+        let overhead = try await rate(settings, rows("machines"), rows("printLog"), Self.localDay(now, in: zone))
         // The shop's own name for each customer (`lib/content-languages.js`).
         let records = rows("clients").compactMap { row -> [String: JSONValue]? in
             if case .object(let o) = row { return o }
@@ -48,7 +58,7 @@ extension BookWriter {
                                                tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16),
                                                idTag: Self.randomBytes(4), offline: true)
         let out = try await DuplicateJob.answer(book: store, id: id, body: body, viaToken: false,
-                                                overheadPerHour: overhead?.perHour, newOrder: tokens,
+                                                overheadPerHour: overhead, newOrder: tokens,
                                                 clientName: { cid in
                                                     if case .string(let k) = cid { return held[k] }
                                                     return nil
