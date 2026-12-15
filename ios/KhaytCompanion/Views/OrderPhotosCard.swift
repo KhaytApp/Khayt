@@ -95,7 +95,7 @@ struct OrderPhotosCard: View {
                 }
                 if let refusedTap {
                     // Frame B: the tap was refused before anything was sent.
-                    RefusalNote(text: refusedTap.localizedDescription,
+                    RefusalNote(text: ErrorWords.say(refusedTap),
                                 detail: refusedTap.reason == "settings-unknown" ? nil : L10n.tr("photos.blocked.nothing_sent"),
                                 starting: refusedTap.reason == "settings-unknown")
                 } else if let problem {
@@ -187,7 +187,7 @@ struct OrderPhotosCard: View {
             problem = nil
             return
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             refusedTap = nil
         }
         loaded = true
@@ -213,7 +213,7 @@ struct OrderPhotosCard: View {
             CompanionHaptics.warning()
         } catch {
             refusedTap = nil
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -246,7 +246,7 @@ struct OrderPhotosCard: View {
             problem = nil
         } catch {
             refusedTap = nil
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
         }
     }
 }

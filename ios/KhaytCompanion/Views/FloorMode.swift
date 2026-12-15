@@ -230,7 +230,7 @@ struct FloorTodayView: View {
             queue = try await q
             problem = nil
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
         }
     }
 }

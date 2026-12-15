@@ -330,7 +330,7 @@ struct ConnectorFieldSheet: View {
                 onSaved()
                 dismiss()
             } catch {
-                failure = error.localizedDescription
+                failure = ErrorWords.say(error)
             }
         }
     }

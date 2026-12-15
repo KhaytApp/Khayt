@@ -2183,3 +2183,9 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copiar referência";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "O Mac não respondeu. Nada foi salvo.";
+"error.mac_no_answer_maybe" = "O Mac não respondeu a tempo. Confira se foi salvo antes de tentar de novo.";
+"error.cloud_no_answer" = "O Khayt Cloud não respondeu. Nada foi salvo.";
+"error.cloud_no_answer_maybe" = "O Khayt Cloud não respondeu a tempo. Confira se foi salvo antes de tentar de novo.";

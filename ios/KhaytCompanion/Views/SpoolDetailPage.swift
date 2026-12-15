@@ -248,7 +248,7 @@ struct SpoolDetailPage: View {
             CompanionHaptics.success()
             await onChanged()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -264,7 +264,7 @@ struct SpoolDetailPage: View {
             await onChanged()
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

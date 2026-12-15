@@ -214,7 +214,7 @@ struct QuoteSheet: View {
             // shop's current prices, and a cached one could be honoured in front
             // of a customer at the wrong number.
             result = nil
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
         }
     }
 }

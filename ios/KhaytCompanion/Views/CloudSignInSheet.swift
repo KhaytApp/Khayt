@@ -158,7 +158,7 @@ struct CloudSignInSheet: View {
             if case SyncCrypto.Failure.wrongKey = error {
                 problem = L10n.tr("cloud.signin.wrong_passphrase")
             } else {
-                problem = error.localizedDescription
+                problem = ErrorWords.say(error)
             }
             CompanionHaptics.warning()
         }

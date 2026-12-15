@@ -630,7 +630,7 @@ struct OrdersView: View {
             case .history: history = []
             case .quotes: quotes = []
             }
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
         facts = await factsTask
         loaded = true
@@ -655,7 +655,7 @@ struct OrdersView: View {
         } catch {
             // Said where the move was made, not in the empty state (which a
             // list with rows never draws): F4.
-            moveNotes = [error.localizedDescription]
+            moveNotes = [ErrorWords.say(error)]
             CompanionHaptics.warning()
             // No answer to the move: show the list as the Mac has it now.
             if error is MoveUnconfirmed { await load() }

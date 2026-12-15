@@ -2183,3 +2183,9 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Referansı kopyala";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Mac yanıt vermedi. Hiçbir şey kaydedilmedi.";
+"error.mac_no_answer_maybe" = "Mac zamanında yanıt vermedi. Yeniden denemeden önce kaydedilip kaydedilmediğine bak.";
+"error.cloud_no_answer" = "Khayt Cloud yanıt vermedi. Hiçbir şey kaydedilmedi.";
+"error.cloud_no_answer_maybe" = "Khayt Cloud zamanında yanıt vermedi. Yeniden denemeden önce kaydedilip kaydedilmediğine bak.";

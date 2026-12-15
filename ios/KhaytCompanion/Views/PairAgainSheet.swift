@@ -120,7 +120,7 @@ struct PairAgainSheet: View {
             problem = L10n.tr("pair.pin.wrong")
             CompanionHaptics.warning()
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

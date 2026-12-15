@@ -2183,3 +2183,9 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "参照番号をコピー";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Mac から応答がありません。何も保存されていません。";
+"error.mac_no_answer_maybe" = "Mac から時間内に応答がありません。もう一度試す前に、保存されたか確認してください。";
+"error.cloud_no_answer" = "Khayt Cloud から応答がありません。何も保存されていません。";
+"error.cloud_no_answer_maybe" = "Khayt Cloud から時間内に応答がありません。もう一度試す前に、保存されたか確認してください。";
