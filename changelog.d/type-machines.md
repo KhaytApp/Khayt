@@ -1,0 +1,1 @@
+- Machines is on the type scale: every text size on the printer pages and cards is one of the six sizes, and its corners use the four radii.
