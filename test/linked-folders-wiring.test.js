@@ -20,9 +20,13 @@ const blockOf = (name) => {
   return src.slice(a, close < 0 ? undefined : close + 4);
 };
 
-test('only the five READ handlers take linked files', () => {
-  const readers = handlers.filter((h) => /printLibReadable\(/.test(blockOf(h)));
-  assert.deepEqual(readers.sort(), ['hub:printlib-facts', 'hub:printlib-load-image', 'hub:printlib-mesh', 'hub:printlib-open-in-slicer', 'hub:printlib-read-bytes']);
+test('only the seven READ handlers take linked files', () => {
+  const readers = handlers.filter((h) => /printLibReadable\(|linkedFolders\.readable\(/.test(blockOf(h)));
+  assert.deepEqual(readers.sort(), ['hub:extract-thumbnail', 'hub:parse-print-file', 'hub:printlib-facts', 'hub:printlib-load-image', 'hub:printlib-mesh', 'hub:printlib-open-in-slicer', 'hub:printlib-read-bytes']);
+  // The two parse handlers add it beside their own folders, and write nothing.
+  for (const h of ['hub:parse-print-file', 'hub:extract-thumbnail']) {
+    assert.ok(!/\b(unlink|rm|rename|copyFile|writeFile)(Sync)?\(/.test(blockOf(h)), h + ' writes');
+  }
 });
 
 test('every write, move and delete stays inside the library', () => {
@@ -38,7 +42,8 @@ test('every write, move and delete stays inside the library', () => {
 });
 
 test('the linked check is defined once, and a linked file is never fetched back from online storage', () => {
-  assert.equal((src.match(/linkedFolders\.readable\(/g) || []).length, 1);
+  // printLibReadable, and the two parse handlers: nowhere else.
+  assert.equal((src.match(/linkedFolders\.readable\(/g) || []).length, 3);
   assert.match(src, /const printLibReadable = \(p\) => printLibContains\(p\) \|\| linkedFolders\.readable\(p\);/);
   // Rehydrating would write into the linked folder: only the library's own files come back.
   assert.match(src, /const printLibReadyToRead = \(p\) => \(printLibContains\(p\)\s*\? printLibRehydrate\(p\)/);
@@ -56,7 +61,7 @@ test('the folders the renderer may read come from main\'s copy of the book, not 
 });
 
 test('preload exposes the four calls and the progress listener', () => {
-  for (const ch of ['hub:linked-computer', 'hub:linked-pick', 'hub:linked-located', 'hub:linked-scan', 'hub:linked-scan-stop', 'hub:linked-scan-progress']) {
+  for (const ch of ['hub:linked-computer', 'hub:linked-pick', 'hub:linked-located', 'hub:linked-state', 'hub:linked-scan', 'hub:linked-scan-stop', 'hub:linked-scan-progress']) {
     assert.ok(preload.includes(`'${ch}'`), ch);
   }
 });

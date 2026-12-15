@@ -4661,6 +4661,13 @@ ipcMain.handle('hub:linked-scan-stop', () => { if (linkedScanStop) linkedScanSto
 /* Another computer's records found here (recordId → this computer's path). Main's file; the
  * renderer reads it and never writes it. */
 ipcMain.handle('hub:linked-located', () => linkedFolders.located());
+/* What the Settings card and the library need at once: who this computer is, which of its entries
+ * are confirmed here (picked in its own dialog), and another computer's records found here. */
+ipcMain.handle('hub:linked-state', () => ({
+  computer: { id: linkedFolders.computerId(), label: linkedFolders.computerLabel(), platform: linkedFolders.platform },
+  here: linkedFolders.ownFolders(),
+  located: linkedFolders.located(),
+}));
 
 ipcMain.handle('hub:printlib-pick-folder', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -5879,7 +5886,9 @@ ipcMain.handle('hub:extract-thumbnail', async (_e, filePath) => {
   const empty = { pngBase64: null, colors: [], swapCount: 0, source: null };
   const safe = path.resolve(String(filePath || ''));
   const allowed = [app.getPath('userData'), app.getPath('documents'), app.getPath('downloads'), app.getPath('desktop'), app.getPath('temp')];
-  if (!allowed.some(d => safe.startsWith(path.resolve(d) + path.sep) || safe === path.resolve(d))) return empty;
+  // Or a model in one of this computer's own linked folders (parity item 7): read only, pictured where it is.
+  if (!allowed.some(d => safe.startsWith(path.resolve(d) + path.sep) || safe === path.resolve(d))
+      && !linkedFolders.readable(safe)) return empty;
   try {
     const ext = path.extname(safe).slice(1).toLowerCase();
     if (ext === 'gcode' || ext === 'gco') {
@@ -6468,7 +6477,9 @@ ipcMain.handle('hub:parse-print-file', async (_e, arg) => {
     app.getPath('desktop'),
     app.getPath('temp'),
   ];
-  if (!allowedParseDirs.some(d => resolvedParse.startsWith(path.resolve(d) + path.sep) || resolvedParse === path.resolve(d))) {
+  // Or a model in one of this computer's own linked folders (parity item 7): read only, measured where it is.
+  if (!allowedParseDirs.some(d => resolvedParse.startsWith(path.resolve(d) + path.sep) || resolvedParse === path.resolve(d))
+      && !linkedFolders.readable(resolvedParse)) {
     return { ok: false, error: 'Path outside allowed directories' };
   }
   const result = { printTimeMins: null, filamentGrams: null, filename: path.basename(filePath) };
