@@ -66,10 +66,6 @@ struct ClientsView: View {
     private var listPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                KhaytSearchField(text: $searchText, prompt: L10n.tr("clients.search"))
-                    .padding(.horizontal, 16)
-                    .padding(.top, 14)
-                    .padding(.bottom, 10)
                 content
                 if api.holdsAll("clients"), !clients.isEmpty {
                     windowLine
@@ -80,6 +76,9 @@ struct ClientsView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
         .refreshable { await load() }
+        // O1: the system search field, as Jobs has it (C4).
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: L10n.tr("clients.search"))
         .khaytScreen(title: L10n.tr("tab.clients"))
         .background(KhaytDesign.ground.ignoresSafeArea())
         .task {
