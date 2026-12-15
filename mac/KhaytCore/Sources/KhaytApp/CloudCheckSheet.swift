@@ -21,7 +21,7 @@ struct CloudCheckSheet: View {
         // apart. A sheet cannot be moved, so without a cap its own buttons go
         // off the bottom of the screen. See `SheetFrame`.
         SheetFrame(width: 520) {
-            Text(shop.words.callIt("mac.check_cloud")).font(.headline)
+            Text(shop.words.callIt("mac.check_cloud")).font(TypeScale.title())
 
             if let result = shop.cloudCheck {
                 answer(result)
@@ -31,7 +31,7 @@ struct CloudCheckSheet: View {
 
             if let problem = shop.cloudProblem {
                 Text(problem)
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
                 // The cloud answered below a revision this Mac has seen and
                 // nothing was applied. Only the shop knows whether it reset or
@@ -93,13 +93,13 @@ struct CloudCheckSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             // Said before the field, not after it.
             Text(shop.words.callIt("mac.check_cloud_reads"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             SecureField(shop.words.callIt("mac.cloud_passphrase"), text: $passphrase)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
             Text(shop.words.callIt("mac.cloud_passphrase_why"))
-                .font(.caption).foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 .fixedSize(horizontal: false, vertical: true)
             if shop.cloudBusy {
                 // Unwrapping the key is scrypt at N=32768 — deliberately slow,
@@ -125,7 +125,7 @@ struct CloudCheckSheet: View {
                  + " · " + shop.words.callIt("mac.cloud_folded",
                                              ["chain": .number(Double(result.chain)),
                                               "applied": .number(Double(result.applied))]))
-                .font(.caption).foregroundStyle(Khayt.faint).monospacedDigit()
+                .font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
 
             if !result.differing.isEmpty {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
@@ -135,10 +135,10 @@ struct CloudCheckSheet: View {
                         Text(shop.words.callIt("mac.only_there")).gridColumnAlignment(.trailing)
                         Text(shop.words.callIt("mac.newer_here")).gridColumnAlignment(.trailing)
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     ForEach(result.differing) { line in
                         GridRow {
-                            Text(line.collection).font(.body)
+                            Text(line.collection).font(TypeScale.body())
                             Text(line.onlyHere == 0 ? "—" : "\(line.onlyHere)").monospacedDigit()
                             Text(line.onlyThere == 0 ? "—" : "\(line.onlyThere)").monospacedDigit()
                             Text(line.newerHere == 0 ? "—" : "\(line.newerHere)").monospacedDigit()
@@ -146,7 +146,7 @@ struct CloudCheckSheet: View {
                     }
                 }
                 Text(shop.words.callIt("mac.cloud_apart_why"))
-                    .font(.caption).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Said whether or not there is anything else to send: a setting
@@ -154,14 +154,14 @@ struct CloudCheckSheet: View {
             // assume had gone up with the rest.
             if shop.cloudSettingsStay {
                 Label(shop.words.callIt("mac.cloud_settings_stay"), systemImage: "gearshape")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Said BEFORE the button is pressed, not after. This is the one
             // action in the app that rewrites records the shop did not touch.
             if shop.canPullFromCloud {
                 Text(shop.words.callIt("mac.cloud_pull_why"))
-                    .font(.caption).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let pulled = shop.cloudPulled {
@@ -169,7 +169,7 @@ struct CloudCheckSheet: View {
                                         ["applied": .number(Double(pulled.applied)),
                                          "removed": .number(Double(pulled.removed))]),
                       systemImage: "arrow.down.circle")
-                    .font(.callout).foregroundStyle(Khayt.done)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.done)
                     .fixedSize(horizontal: false, vertical: true)
                 // Delete wins over a local edit — and a shop is told, because a
                 // merge that threw somebody's work away in silence is the
@@ -182,13 +182,13 @@ struct CloudCheckSheet: View {
                 if lost > 0 {
                     Label(shop.words.counting(lost, "mac.cloud_lost_edits"),
                           systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if twins > 0 {
                     Label(shop.words.counting(twins, "mac.cloud_twin_jobs"),
                           systemImage: "doc.on.doc")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -200,7 +200,7 @@ struct CloudCheckSheet: View {
                                           ["n": .number(Double(sent.count)),
                                            "rev": .number(Double(sent.rev))]),
                       systemImage: "arrow.up.circle")
-                    .font(.callout).foregroundStyle(Khayt.done)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.done)
                     .fixedSize(horizontal: false, vertical: true)
                 // The cause, under the result that reports it. A shop in this
                 // state stays in it — the whole book goes up on every sync,
@@ -208,7 +208,7 @@ struct CloudCheckSheet: View {
                 // said why or how it ends.
                 if sent.wholeStore {
                     Text(shop.words.callIt("mac.cloud_sent_whole_why"))
-                        .font(.caption).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

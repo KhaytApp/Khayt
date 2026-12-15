@@ -22,11 +22,11 @@ struct PortalQuestionAsk: View {
             // What the last answer did; the buttons stay while the question
             // still waits (#92: a reply that kept it open hid them for good).
             if let answer {
-                Text(answer).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(answer).font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
             }
             if let q = current {
                 Text(Self.line(q, words: shop.words))
-                    .font(.callout.weight(.medium)).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body(weight: .medium)).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     if jobGone {
@@ -113,21 +113,21 @@ struct PortalQuestionsSheet: View {
     var body: some View {
         SheetFrame(width: 460) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(shop.words.callIt("portalq.review_title")).font(.headline)
+                Text(shop.words.callIt("portalq.review_title")).font(TypeScale.title())
                 Text(shop.words.callIt("portalq.review_intro"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(shop.portalQuestions) { entry in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(title(entry.jobId)).font(.body.weight(.medium))
+                    Text(title(entry.jobId)).font(TypeScale.body(weight: .medium))
                     PortalQuestionAsk(shop: shop, entry: entry)
                 }
                 .padding(.vertical, 6)
                 Divider()
             }
             if let problem = shop.moveProblem {
-                Label(problem, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Khayt.attention)
+                Label(problem, systemImage: "exclamationmark.triangle").font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
         } footer: {
             HStack {

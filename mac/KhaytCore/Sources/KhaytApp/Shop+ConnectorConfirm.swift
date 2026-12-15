@@ -262,8 +262,8 @@ struct ConnectorFirstSendSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("plg.first_title", ["name": .string(name)])).font(.headline)
-            Text(shop.words.callIt("plg.first_lead", ["name": .string(name)])).font(.callout)
+            Text(shop.words.callIt("plg.first_title", ["name": .string(name)])).font(TypeScale.title())
+            Text(shop.words.callIt("plg.first_lead", ["name": .string(name)])).font(TypeScale.body())
                 .fixedSize(horizontal: false, vertical: true)
             if let offer {
                 ScrollView {
@@ -271,11 +271,11 @@ struct ConnectorFirstSendSheet: View {
                         // What this Mac is about to agree to send, host by host.
                         ForEach(offer.rows) { row in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(row.host).font(.body.monospaced().weight(.medium))
+                                Text(row.host).font(TypeScale.body().monospaced().weight(.medium))
                                 if row.fields.isEmpty {
-                                    Text(shop.words.callIt("plg.consent_link_only")).font(.callout).foregroundStyle(.secondary)
+                                    Text(shop.words.callIt("plg.consent_link_only")).font(TypeScale.body()).foregroundStyle(.secondary)
                                 } else {
-                                    Text(row.fields.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary)
+                                    Text(row.fields.joined(separator: " · ")).font(TypeScale.body()).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -292,19 +292,19 @@ struct ConnectorFirstSendSheet: View {
                          ? shop.words.callIt("plg.first_keys_any", ["host": .string(line.host)])
                          : shop.words.callIt("plg.first_keys", ["names": .string(line.names.map { "“\($0)”" }.joined(separator: ", ")),
                                                                 "host": .string(line.host)]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // What else it may do: confirmed with the rest.
                 if !offer.scopes.isEmpty {
                     Text(shop.words.callIt("plg.consent_scopes") + ": "
                          + offer.scopes.map { shop.words.callIt("plg.scope." + $0) }.joined(separator: ", "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Confirming turns its refresh on, so it is said here too.
                 if let line = offer.refreshLine {
-                    Text(line).font(.caption).foregroundStyle(.secondary)
+                    Text(line).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
@@ -312,7 +312,7 @@ struct ConnectorFirstSendSheet: View {
                 ProgressView().controlSize(.small)
             }
             Text(shop.words.callIt("plg.first_once", ["name": .string(name)]) + " " + Shop.agreedLine(entry, words: shop.words))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()

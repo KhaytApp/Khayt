@@ -784,6 +784,7 @@
 "calc.cost" = "Te cuesta";
 "calc.keeps" = "Te queda";
 "calc.overhead" = "Gastos generales (costes fijos)";
+"calc.overhead_unknown" = "No se pudieron calcular los gastos generales del taller, así que aún no hay precio. Sin ellos sería demasiado bajo. Inténtalo de nuevo.";
 "calc.per_piece" = "Adónde va el coste de una pieza";
 "calc.add_colour" = "Añadir filamento / color";
 "calc.remove_colour" = "Eliminar este color";
@@ -2269,4 +2270,7 @@
 "dup.refused" = "El Mac rechazó la copia.";
 "dup.unknown" = "Sin respuesta clara del Mac. Puede que la copia se hiciera: duplicar de nuevo envía la misma petición y el Mac no la hará dos veces.";
 "dup.key_reused" = "El Mac rechazó una petición repetida. No se copió nada; inténtalo de nuevo.";
-"calc.overhead_unknown" = "No se pudieron calcular los gastos generales del taller, así que aún no hay precio. Sin ellos sería demasiado bajo. Inténtalo de nuevo.";
+"dup.footer.job.here" = "Se vuelve a calcular con las reglas del taller en este teléfono. Se copian las piezas, los extras y las notas; los pagos y las fechas no.";
+"dup.footer.quote.here" = "La copia de un presupuesto es un presupuesto nuevo, calculado de nuevo con las reglas del taller en este teléfono.";
+"dup.made.note.here" = "Calculado en este teléfono. Ya está en Trabajos y llega al Mac con tus otros cambios.";
+"dup.made.quote_note.here" = "Calculado en este teléfono. Ya está en Presupuestos y llega al Mac con tus otros cambios.";

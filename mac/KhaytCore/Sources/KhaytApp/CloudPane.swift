@@ -44,15 +44,15 @@ struct CloudPane: View {
                     // same, so Sign in stays first), or it waits to be deleted and is read-only.
                     if shop.cloudShopSeemsDeleted {
                         Text(words.callIt("mac.cdel_seems_deleted"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if shop.cloudNeedsSignIn {
                         Text(words.callIt("mac.cloud_sign_in_again"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if shop.cloudShopReadOnly {
                         Text(words.callIt("mac.cdel_read_only"))
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(spacing: 8) {

@@ -59,7 +59,7 @@ private struct SecretRow: View {
                 .frame(maxWidth: 260)
         }
         if stored && text.isEmpty {
-            Toggle(shop.words.callIt("mac.bnpl_forget"), isOn: $forget).font(.caption)
+            Toggle(shop.words.callIt("mac.bnpl_forget"), isOn: $forget).font(TypeScale.caption())
         }
     }
 }
@@ -69,7 +69,7 @@ private struct ResultLine: View {
     let text: String?
     var body: some View {
         if let text {
-            Text(text).font(.callout)
+            Text(text).font(TypeScale.body())
                 .foregroundStyle(text.hasPrefix("✓") ? Khayt.done : Khayt.attention)
                 .lineLimit(3).fixedSize(horizontal: false, vertical: true)
         }
@@ -130,7 +130,7 @@ struct SmsSettings: View {
     var body: some View {
         Section(shop.words.callIt("sms.title")) {
             Text(shop.words.callIt("mac.sms_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker(shop.words.callIt("sms.provider"), selection: $draft.provider) {
                 Text(shop.words.callIt("sms.none")).tag("none")
@@ -143,7 +143,7 @@ struct SmsSettings: View {
             }
             if original.provider == "whatsapp_cloud" && draft.provider != "whatsapp_cloud" {
                 Text(shop.words.callIt("mac.sms_replaces_wab"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if ["twilio", "unifonic", "webhook"].contains(draft.provider) {
@@ -170,7 +170,7 @@ struct SmsSettings: View {
                 EmptyView()
             }
             if let problem = invalid {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
             HStack {
                 Button(shop.words.callIt("common.save")) { Task { await save() } }
@@ -306,13 +306,13 @@ struct WebhookSettings: View {
     var body: some View {
         Section(shop.words.callIt("set.webhooks_title")) {
             Text(shop.words.callIt("set.webhooks_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(shop.words.callIt("whk.enabled"), isOn: $draft.enabled)
             SecretRow(shop: shop, label: shop.words.callIt("whk.secret"), text: $draft.secret,
                       forget: $draft.forgetSecret, stored: storedSecret)
             Text(shop.words.callIt("mac.hook_secret_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach($draft.subs.byID) { $sub in
                 subscriptionRow($sub)
@@ -324,7 +324,7 @@ struct WebhookSettings: View {
                 Spacer()
             }
             if let problem = invalid {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
             HStack {
                 Button(shop.words.callIt("common.save")) { Task { await save() } }
@@ -350,7 +350,7 @@ struct WebhookSettings: View {
                     .toggleStyle(.switch).controlSize(.small)
             }
             if sub.wrappedValue.gone && !sub.wrappedValue.enabled {
-                Text(shop.words.callIt("mac.hook_gone")).font(.caption).foregroundStyle(Khayt.attention)
+                Text(shop.words.callIt("mac.hook_gone")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading, spacing: 4) {
                 ForEach(events, id: \.self) { event in
@@ -359,7 +359,7 @@ struct WebhookSettings: View {
                         set: { on in
                             if on { sub.wrappedValue.events.insert(event) } else { sub.wrappedValue.events.remove(event) }
                         }))
-                    .toggleStyle(.checkbox).font(.caption)
+                    .toggleStyle(.checkbox).font(TypeScale.caption())
                 }
             }
             HStack {
@@ -420,17 +420,17 @@ private struct WebhookLogList: View {
     var body: some View {
         let lines = Array(shop.webhookLog.prefix(20))
         VStack(alignment: .leading, spacing: 4) {
-            Text(shop.words.callIt("mac.hook_log")).font(.callout.weight(.medium))
+            Text(shop.words.callIt("mac.hook_log")).font(TypeScale.body(weight: .medium))
             if lines.isEmpty {
-                Text(shop.words.callIt("mac.hook_log_empty")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.hook_log_empty")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             ForEach(lines) { line in
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(shop.words.callIt("mac.hook_ev_" + line.event, fallback: line.event)
                              + " · " + where_(line))
-                            .font(.caption)
-                        Text(said(line)).font(.caption2)
+                            .font(TypeScale.caption())
+                        Text(said(line)).font(TypeScale.caption())
                             .foregroundStyle(line.status == "ok" ? Khayt.done
                                              : line.status == "retrying" ? Color.secondary : Khayt.attention)
                             .lineLimit(2)
@@ -512,14 +512,14 @@ struct EventWebhookSettings: View {
             FieldRow(label: shop.words.callIt("ewh.url"), text: $draft.url, prompt: "https://api.example.com/khayt/webhook")
             SecretRow(shop: shop, label: shop.words.callIt("ewh.secret"), text: $draft.secret,
                       forget: $draft.forget, stored: stored)
-            Text(shop.words.callIt("ewh.events")).font(.callout.weight(.medium))
+            Text(shop.words.callIt("ewh.events")).font(TypeScale.body(weight: .medium))
             ForEach(Self.events, id: \.self) { k in
                 Toggle(shop.words.callIt("ewh.ev_" + k), isOn: Binding(
                     get: { draft.isOn(k) }, set: { draft.on[k] = $0 }))
                     .toggleStyle(.checkbox)
             }
             if !draft.url.isEmpty && !draft.url.lowercased().hasPrefix("https://") {
-                Text(shop.words.callIt("ewh.enter_url")).font(.caption).foregroundStyle(Khayt.attention)
+                Text(shop.words.callIt("ewh.enter_url")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
             HStack {
                 Button(shop.words.callIt("common.save")) { Task { await save() } }
@@ -611,7 +611,7 @@ struct AccountingSyncSettings: View {
     var body: some View {
         Section(shop.words.callIt("acct.title")) {
             Text(shop.words.callIt("acct.intro"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(shop.words.callIt("acct.enable"), isOn: $draft.enabled)
             Picker(shop.words.callIt("acct.format"), selection: $draft.format) {
@@ -627,11 +627,11 @@ struct AccountingSyncSettings: View {
             FieldRow(label: shop.words.callIt("acct.tax_code"), text: $draft.taxCode,
                      prompt: shop.words.callIt("acct.tax_code_ph"))
             Text(shop.words.callIt("acct.mapping_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(shop.words.callIt("acct.push_on_paid"), isOn: $draft.pushOnPaid)
             if badUrl {
-                Text(shop.words.callIt("mac.acct_https_only")).font(.caption).foregroundStyle(Khayt.attention)
+                Text(shop.words.callIt("mac.acct_https_only")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
             HStack {
                 Button(shop.words.callIt("common.save")) { Task { await save() } }
@@ -648,10 +648,10 @@ struct AccountingSyncSettings: View {
             if original.enabled && !stuck.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("mac.acct_stuck", ["n": .string(String(stuck.count))]))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     ForEach(stuck.prefix(8)) { invoice in
                         Text(verbatim: "\u{2068}" + invoice.id + "\u{2069} · " + invoice.error)
-                            .font(.caption).foregroundStyle(Khayt.attention).lineLimit(2)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention).lineLimit(2)
                     }
                     Button(shop.words.callIt("mac.acct_retry")) {
                         busy = true
@@ -760,7 +760,7 @@ struct EmailSummarySettings: View {
     var body: some View {
         Section(shop.words.callIt("mac.summary_title")) {
             Text(shop.words.callIt("mac.summary_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker(shop.words.callIt("mac.summary_choice"), selection: choice) {
                 Text(shop.words.callIt("mac.summary_none")).tag("none")
@@ -771,22 +771,22 @@ struct EmailSummarySettings: View {
                 }
             }
             if let cloudProblem {
-                Text(cloudProblem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(cloudProblem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !cloudChoosable {
                 Text(shop.words.callIt("mac.summary_cloud_needs"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !cloudLive {
                 // Said whatever is picked: the cloud's summary is not sent by
                 // anyone yet, and an option that looked active would be a
                 // promise the cloud is not keeping.
-                Text(shop.words.callIt("mac.summary_cloud_not_yet")).font(.caption)
+                Text(shop.words.callIt("mac.summary_cloud_not_yet")).font(TypeScale.caption())
                     .foregroundStyle(cloudWanted ? Khayt.attention : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let week = cloud?.lastSentWeek, !week.isEmpty, cloudWanted {
                 Text(shop.words.callIt("mac.digest_last", ["day": .string(Calendar.localDay(ofInstant: week))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             if local.enabled {
                 Picker(shop.words.callIt("digest.frequency"), selection: $local.frequency) {
@@ -814,7 +814,7 @@ struct EmailSummarySettings: View {
                          prompt: Shop.plainString(shop.settingsDict["email"]) ?? "")
                 if let sent = lastLocal {
                     Text(shop.words.callIt("mac.summary_last_local", ["period": .string(sent)]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
             HStack {

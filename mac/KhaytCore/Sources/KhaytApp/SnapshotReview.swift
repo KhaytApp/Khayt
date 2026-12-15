@@ -237,6 +237,16 @@ extension Snapshot {
                 Section { TeamSettings(shop: shop) }
                 Section { ApiTokensSection(shop: shop) }
             }.formStyle(.grouped))),
+            // The money scene's exchange-rate list fills its frame (#3391's
+            // shots), so the sections under it have one of their own.
+            ("c2b-settings-numbering", CGSize(width: 680, height: 900), AnyView(Form {
+                Section { InvoiceNumberingSection(shop: shop) }
+                Section { LoyaltyTiersSection(shop: shop) }
+                Section { FixedCostsSettings(shop: shop) }
+            }.formStyle(.grouped))),
+            // C2b batch 7: online. The two panes whole, as Settings shows them.
+            ("c2b-online-pane", CGSize(width: 680, height: 1400), AnyView(OnlinePane(shop: shop))),
+            ("c2b-online-integrations", CGSize(width: 680, height: 1100), AnyView(IntegrationsPane(shop: shop))),
         ]
         for (name, size, view) in settings {
             let url = langDir.appending(path: "review-\(name).png")

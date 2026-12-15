@@ -784,6 +784,7 @@
 "calc.cost" = "Size maliyeti";
 "calc.keeps" = "Kalan kâr";
 "calc.overhead" = "Genel gider (sabit maliyetler)";
+"calc.overhead_unknown" = "Atölyenin genel giderleri hesaplanamadı, bu yüzden henüz fiyat yok. Onlarsız fiyat fazla düşük olurdu. Tekrar dene.";
 "calc.per_piece" = "Bir parçanın maliyeti nereye gidiyor";
 "calc.add_colour" = "Filament / renk ekle";
 "calc.remove_colour" = "Bu rengi kaldır";
@@ -2269,4 +2270,7 @@
 "dup.refused" = "Mac kopyayı reddetti.";
 "dup.unknown" = "Mac'ten net yanıt yok. Kopya oluşmuş olabilir: yeniden çoğaltmak aynı isteği gönderir ve Mac onu iki kez oluşturmaz.";
 "dup.key_reused" = "Mac tekrarlanan bir isteği reddetti. Hiçbir şey kopyalanmadı; yeniden dene.";
-"calc.overhead_unknown" = "Atölyenin genel giderleri hesaplanamadı, bu yüzden henüz fiyat yok. Onlarsız fiyat fazla düşük olurdu. Tekrar dene.";
+"dup.footer.job.here" = "Atölyenin kurallarıyla bu telefonda yeniden fiyatlandırılır. Parçalar, ekler ve notlar kopyalanır; ödemeler ve tarihler kopyalanmaz.";
+"dup.footer.quote.here" = "Bir teklifin kopyası yeni bir tekliftir; atölyenin kurallarıyla bu telefonda yeniden fiyatlandırılır.";
+"dup.made.note.here" = "Bu telefonda fiyatlandırıldı. Artık İşler'de; diğer değişikliklerinle birlikte Mac'e gider.";
+"dup.made.quote_note.here" = "Bu telefonda fiyatlandırıldı. Artık Teklifler'de; diğer değişikliklerinle birlikte Mac'e gider.";

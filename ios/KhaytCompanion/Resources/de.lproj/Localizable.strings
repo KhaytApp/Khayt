@@ -784,6 +784,7 @@
 "calc.cost" = "Kosten für dich";
 "calc.keeps" = "Du behältst";
 "calc.overhead" = "Gemeinkosten (Fixkosten)";
+"calc.overhead_unknown" = "Die Gemeinkosten des Shops ließen sich nicht berechnen, daher noch kein Preis. Ohne sie wäre er zu niedrig. Versuch es noch einmal.";
 "calc.per_piece" = "Wohin die Kosten eines Stücks fließen";
 "calc.add_colour" = "Filament / Farbe hinzufügen";
 "calc.remove_colour" = "Diese Farbe entfernen";
@@ -2269,4 +2270,7 @@
 "dup.refused" = "Der Mac hat die Kopie abgelehnt.";
 "dup.unknown" = "Keine klare Antwort vom Mac. Die Kopie wurde vielleicht erstellt: Erneutes Duplizieren sendet dieselbe Anfrage, und der Mac erstellt sie nicht zweimal.";
 "dup.key_reused" = "Der Mac hat eine wiederholte Anfrage abgelehnt. Nichts wurde kopiert; versuch es erneut.";
-"calc.overhead_unknown" = "Die Gemeinkosten des Shops ließen sich nicht berechnen, daher noch kein Preis. Ohne sie wäre er zu niedrig. Versuch es noch einmal.";
+"dup.footer.job.here" = "Neu berechnet nach den Regeln des Shops auf diesem iPhone. Teile, Extras und Notizen kommen mit; Zahlungen und Daten nicht.";
+"dup.footer.quote.here" = "Die Kopie eines Angebots ist ein neues Angebot, neu berechnet nach den Regeln des Shops auf diesem iPhone.";
+"dup.made.note.here" = "Auf diesem iPhone berechnet. Jetzt unter Aufträge; es geht mit deinen anderen Änderungen an den Mac.";
+"dup.made.quote_note.here" = "Auf diesem iPhone berechnet. Jetzt unter Angebote; es geht mit deinen anderen Änderungen an den Mac.";

@@ -784,6 +784,7 @@
 "calc.cost" = "你的成本";
 "calc.keeps" = "你的利润";
 "calc.overhead" = "间接费用（固定成本）";
+"calc.overhead_unknown" = "无法计算店铺的间接费用，因此暂时没有价格。不计间接费用的价格会过低。请重试。";
 "calc.per_piece" = "单件成本构成";
 "calc.add_colour" = "添加耗材/颜色";
 "calc.remove_colour" = "移除此颜色";
@@ -2269,4 +2270,7 @@
 "dup.refused" = "Mac 拒绝了复制。";
 "dup.unknown" = "Mac 未给出明确答复。副本可能已创建：再次复制会发送同一请求，Mac 不会重复创建。";
 "dup.key_reused" = "Mac 拒绝了重复的请求。未复制任何内容；请重试。";
-"calc.overhead_unknown" = "无法计算店铺的间接费用，因此暂时没有价格。不计间接费用的价格会过低。请重试。";
+"dup.footer.job.here" = "在这部手机上按店铺规则重新计价。零件、附加项和备注会一并复制；付款和日期不会。";
+"dup.footer.quote.here" = "报价的副本是一份新报价，在这部手机上按店铺规则重新计价。";
+"dup.made.note.here" = "已在这部手机上计价，现在在订单中，会随你的其他更改一起发送到 Mac。";
+"dup.made.quote_note.here" = "已在这部手机上计价，现在在报价中，会随你的其他更改一起发送到 Mac。";

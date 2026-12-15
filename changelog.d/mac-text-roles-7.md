@@ -1,0 +1,1 @@
+- Mac: the online screens set their text in Khayt's five type roles: connectors and connected apps, storefronts and payments, Khayt Cloud sign-in and plans, the customer portal, and WhatsApp messages and campaigns.
