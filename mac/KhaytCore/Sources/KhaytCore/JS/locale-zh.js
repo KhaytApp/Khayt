@@ -833,6 +833,7 @@
   "common.confirm": "确认",
   "queue.board_view": "看板",
   "queue.list_view": "列表",
+  "queue.table_view": "表格",
   "queue.view_group": "队列视图",
   "flt.save_preset": "保存筛选",
   "flt.save_preset_hint": "将当前筛选保存为预设",

@@ -834,6 +834,7 @@
   "common.confirm": "Confirmar",
   "queue.board_view": "Quadro",
   "queue.list_view": "Lista",
+  "queue.table_view": "Tabela",
   "queue.view_group": "Visualização da fila",
   "flt.save_preset": "Salvar filtro",
   "flt.save_preset_hint": "Salvar o filtro atual como predefinição",

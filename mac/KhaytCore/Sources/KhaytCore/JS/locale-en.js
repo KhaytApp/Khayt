@@ -833,6 +833,7 @@
   "common.confirm": "Confirm",
   "queue.board_view": "Board",
   "queue.list_view": "List",
+  "queue.table_view": "Table",
   "queue.view_group": "Queue view",
   "flt.save_preset": "Save filter",
   "flt.save_preset_hint": "Save current filter as a preset",

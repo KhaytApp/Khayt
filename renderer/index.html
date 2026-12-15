@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/ends-at.css" />
   <link rel="stylesheet" href="css/inventory-list.css" />
   <link rel="stylesheet" href="css/job-money.css" />
+  <link rel="stylesheet" href="css/jobs-views.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
   <link rel="stylesheet" href="css/today.css" />
@@ -82,7 +83,7 @@
           <div class="eyebrow khayt-navhead nav-group-label" data-i18n="nav.group.production">Production</div>
           <button type="button" class="tab-btn khayt-navitem" data-tab="queue-tab" role="tab" id="tabbtn-queue-tab" aria-selected="false" aria-controls="queue-tab" tabindex="-1">
             <span class="nav-icon" aria-hidden="true">▤</span>
-            <span class="nav-label grow" data-i18n="tab.queue">Production Queue</span>
+            <span class="nav-label grow" data-i18n="tab.queue">Jobs</span>
             <span class="khayt-live" aria-hidden="true"></span>
           </button>
           <button type="button" class="tab-btn khayt-navitem" data-tab="calculator-tab" role="tab" id="tabbtn-calculator-tab" aria-selected="false" aria-controls="calculator-tab" tabindex="-1">
@@ -127,7 +128,7 @@
           <div class="eyebrow khayt-navhead nav-group-label" data-i18n="nav.group.sales">Sales</div>
           <button type="button" class="tab-btn khayt-navitem biz-only" data-tab="logs-tab" role="tab" id="tabbtn-logs-tab" aria-selected="false" aria-controls="logs-tab" tabindex="-1">
             <span class="nav-icon" aria-hidden="true">☰</span>
-            <span class="nav-label grow" data-i18n="tab.logs">Orders Log</span>
+            <span class="nav-label grow" data-i18n="tab.logs">Jobs Log</span>
           </button>
           <button type="button" class="tab-btn khayt-navitem biz-only" data-tab="clients-tab" role="tab" id="tabbtn-clients-tab" aria-selected="false" aria-controls="clients-tab" tabindex="-1">
             <span class="nav-icon" aria-hidden="true">◈</span>
@@ -693,7 +694,7 @@
       </details>
 
       <div class="khayt-queue-toolbar row between wrap gap12" style="margin-bottom:16px;">
-        <h3 class="card-head sec-title" style="margin:0; flex:1; min-width:120px;"><span class="swatch"></span><span data-i18n="queue.title">Active Production Queue</span></h3>
+        <h3 class="card-head sec-title" style="margin:0; flex:1; min-width:120px;"><span class="swatch"></span><span data-i18n="tab.queue">Jobs</span></h3>
         <!-- Every control here used to carry its own size vocabulary —
              `btn-sm btn ghost small` stacks two size classes, and the menu below
              held three different combinations of them. One class each now, and
@@ -701,12 +702,14 @@
              be buttons in a row. -->
         <div class="khayt-queue-toolbar-actions">
           <input type="search" id="kanSearch" aria-label="Search the board" data-i18n-aria="a11y.search_board" class="toolbar-search" data-i18n-placeholder="kan.search_ph" placeholder="Filter by client, project…" style="max-width:200px;">
-          <!-- List and Board are two ways of looking at ONE queue, so they are
-               one control. As two loose buttons, "Board view" read as a command
-               and gave no hint that a list view was what you were already in. -->
-          <div class="seg" role="group" data-i18n-aria="queue.view_group" aria-label="Queue view">
-            <button type="button" id="btnQueueViewList" aria-pressed="true"><span data-khayt-icon="list"></span> <span data-i18n="queue.list_view">List</span></button>
-            <button type="button" id="btnQueueView" aria-pressed="false"><span data-khayt-icon="board"></span> <span data-i18n="queue.board_view">Board</span></button>
+          <!-- Board, List and Table are three ways of looking at the same jobs, so
+               they are one control (Figma 302:151, A: words, no icons). Board and
+               List draw this tab; Table is the jobs table (#logs-tab), which carries
+               the same control with Table pressed. Business shops only, as before. -->
+          <div class="seg jobs-views" role="group" data-i18n-aria="queue.view_group" aria-label="Queue view">
+            <button type="button" id="btnQueueView" aria-pressed="false"><span data-i18n="queue.board_view">Board</span></button>
+            <button type="button" id="btnQueueViewList" aria-pressed="true"><span data-i18n="queue.list_view">List</span></button>
+            <button type="button" id="btnQueueViewTable" class="biz-only" aria-pressed="false"><span data-i18n="queue.table_view">Table</span></button>
           </div>
           <button id="btnKanbanSort" class="btn ghost small" data-i18n-title="queue.sort_btn" title="Sort cards by urgency"><span data-khayt-icon="sort"></span> <span data-i18n="queue.sort_btn">Sort</span></button>
           <!-- Quiet at rest, loud when production is actually paused: a button
@@ -842,7 +845,12 @@
         </div>
         <div id="kitStrip" style="display:none;margin-bottom:12px;"></div>
         <div class="toolbar" style="margin-bottom: 14px;">
-          <h3 class="card-head" style="margin: 0;"><span class="swatch"></span><span data-i18n="log.title">Orders Database</span></h3>
+          <h3 class="card-head" style="margin: 0;"><span class="swatch"></span><span data-i18n="tab.queue">Jobs</span></h3>
+          <div class="seg jobs-views" role="group" data-i18n-aria="queue.view_group" aria-label="Queue view">
+            <button type="button" id="btnLogsViewBoard" aria-pressed="false"><span data-i18n="queue.board_view">Board</span></button>
+            <button type="button" id="btnLogsViewList" aria-pressed="false"><span data-i18n="queue.list_view">List</span></button>
+            <button type="button" id="btnLogsViewTable" aria-pressed="true"><span data-i18n="queue.table_view">Table</span></button>
+          </div>
           <button type="button" class="btn primary small" id="btnNewJobSheet" data-i18n="js.new_job">New job</button>
           <span style="flex:1;"></span>
           <input type="search" id="logSearch" aria-label="Search orders" data-i18n-aria="a11y.search_orders" class="toolbar-search" data-i18n-placeholder="log.search_ph">

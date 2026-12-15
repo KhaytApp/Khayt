@@ -960,6 +960,7 @@
   "common.confirm": "تأكيد",
   "queue.board_view": "لوحة",
   "queue.list_view": "قائمة",
+  "queue.table_view": "جدول",
   "queue.view_group": "عرض الطابور",
   "flt.save_preset": "حفظ الفلتر",
   "flt.save_preset_hint": "احفظ الفلتر الحالي كإعداد مسبق",
