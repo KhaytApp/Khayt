@@ -1,0 +1,1 @@
+- Customers is on the type scale: every text size on its screens and windows is one of the six sizes, and its corners use the four radii. The printed intake form and the exported customer portal keep their own sizes.

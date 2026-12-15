@@ -147,10 +147,10 @@ function machineLiveDetailHtml(m) {
   // ShopFloor card draws the same line.
   const fault = typeof s.fault === 'string' ? s.fault.trim().slice(0, 200) : '';
   const faultHtml = fault
-    ? html`<div class="machine-fault" style="font-size:11px;color:var(--warning);text-align:start;">⚠ <bdi>${fault}</bdi></div>`
+    ? html`<div class="machine-fault" style="font-size:var(--fs-eyebrow, 11px);color:var(--warning);text-align:start;">⚠ <bdi>${fault}</bdi></div>`
     : '';
   if (!bits.length && !msg) return faultHtml;
-  return html`${faultHtml}<div style="font-size:11px;color:var(--text-muted);">${bits.map((b, i) => (i ? html` · ${b}` : b))}${msg ? html`${bits.length ? ' · ' : ''}<span style="font-style:italic;">${msg}</span>` : ''}</div>`;
+  return html`${faultHtml}<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${bits.map((b, i) => (i ? html` · ${b}` : b))}${msg ? html`${bits.length ? ' · ' : ''}<span style="font-style:italic;">${msg}</span>` : ''}</div>`;
 }
 
 /* ── JOB CONTROL on the machine card ──────────────────────────────────────────
@@ -187,7 +187,7 @@ function measuredPowerHtml(draft) {
   if (!PE || !draft || !draft.id) return '';
   const s = PE.suggestPowerDraw(printLog, draft.id);
   if (!s || Math.round(Number(draft.powerDraw)) === s.watts) return '';
-  return html`<div id="machPowerMeasured" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--text-muted);margin-top:5px;">
+  return html`<div id="machPowerMeasured" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:5px;">
         <span>${t('mach.power_measured', { watts: s.watts, n: s.basedOn })}</span>
         <button class="btn ghost small" id="machPowerUse" type="button" data-watts="${String(s.watts)}">${t('mach.power_use')}</button>
       </div>`;
@@ -220,7 +220,7 @@ function smartPlugEditorHtml(draft) {
         <input type="number" id="plugDelay" min="0" max="240" value="${String(p.delayMin ?? 10)}" style="width:70px;">
         <span>${t('splug.minutes')}</span>
       </div>
-      <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0 24px;">${t('splug.why')}</div>
+      <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0 24px;">${t('splug.why')}</div>
     </div>
   </div>`;
 }
@@ -243,7 +243,7 @@ function smartPlugCardHtml(m) {
   const word = !st ? '' : st.on === true ? t('splug.on') : st.on === false ? t('splug.off') : t('splug.unknown');
   const watts = st && Number.isFinite(st.watts) ? ` · ${Math.round(st.watts)} W` : '';
   const id = m.id;
-  return html`<div class="plug-line" data-plug-line="${id}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;">
+  return html`<div class="plug-line" data-plug-line="${id}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:var(--fs-meta, 12px);">
     <span style="color:var(--text-muted);">🔌 ${word}${watts}</span>
     <button class="btn small ghost" data-act="plug-on" data-id="${id}">${t('splug.turn_on')}</button>
     <button class="btn small ghost" data-act="plug-off" data-id="${id}">${t('splug.turn_off')}</button>
@@ -459,9 +459,9 @@ async function openDropObject(machineId) {
       <label style="display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer;">
         <input type="radio" name="dropObj" value="${i}" style="width:auto;margin:0;">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</span>
-        ${name === plate.current ? html`<span style="font-size:11px;color:var(--text-muted);">${t('mach.drop_printing_now')}</span>` : ''}
+        ${name === plate.current ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('mach.drop_printing_now')}</span>` : ''}
       </label>`)}</div>
-      <p style="margin:10px 0 0;font-size:12px;color:var(--warning);">${t('mach.drop_forever')}</p>`;
+      <p style="margin:10px 0 0;font-size:var(--fs-meta, 12px);color:var(--warning);">${t('mach.drop_forever')}</p>`;
   }
   const canDrop = plate.supported && remaining.length > 0;
   openFormModal({
@@ -840,9 +840,9 @@ function camLookable(m) {
 }
 function camFoundHtml(id) {
   return html`<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;">
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${t('cam.found_none')}</div>
-    <div style="font-weight:600;font-size:13px;">${t('cam.found_title')}</div>
-    <div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px;">${t('cam.found_note')}</div>
+    <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:6px;">${t('cam.found_none')}</div>
+    <div style="font-weight:600;font-size:var(--fs-body, 13px);">${t('cam.found_title')}</div>
+    <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:2px 0 8px;">${t('cam.found_note')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="btn small primary" data-act="cam-found-on" data-id="${id}">${t('cam.found_turn_on')}</button>
       <button class="btn small" data-act="cam-found-not-now" data-id="${id}">${t('cam.found_not_now')}</button>
@@ -917,7 +917,7 @@ function renderMachines() {
   const list = $('#machinesList');
   if (!list) return;
   if (machines.length === 0) {
-    list.innerHTML = html`<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">${t('mach.empty')}</div>`;
+    list.innerHTML = html`<div style="color:var(--text-muted);font-size:var(--fs-body, 13px);padding:8px 0;">${t('mach.empty')}</div>`;
     return;
   }
   // Retired printers last: still listed, for their history and to be
@@ -957,7 +957,7 @@ function renderMachines() {
       ? html` <span title="${t('mach.nozzle_abrasive_hint') || 'Abrasive filament wears a nozzle faster than its weight suggests.'}">· ${nz.grams.toFixed(0)}g ${t('mach.nozzle_printed') || 'printed'} · ${nz.worst.material} ${nz.worst.mult}×</span>`
       : '';
     const nozzleHtml = m.nozzle?.installedAt ? html`
-      <div style="margin-top:4px; font-size:11px; color:var(--text-muted);">
+      <div style="margin-top:4px; font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">
         ${_mIcoL('nozzle', '🔩', 13)}${m.nozzle.material || 'brass'} nozzle${m.nozzleDiameter ? ` · ${m.nozzleDiameter}mm` : ''}${m.extruderType ? ` · ${m.extruderType}` : ''}
         · ${nozzleCount}${nozzleWhy}
         ${nozzleOver ? html`<span class="machine-jobs-badge" style="background:var(--danger);color:#fff;">${_mIcoL('nozzle', '🔩', 12)}${t('mach.nozzle_replace')}</span>` : ''}
@@ -986,13 +986,13 @@ function renderMachines() {
     if (m.lcdK) specBits.push(`${m.lcdK} ${t('mach.screen') || 'screen'}`);
     if (m.xyMicrons) specBits.push(`${m.xyMicrons} µm XY`);
     const specsHtml = (specBits.length || m.support) ? html`
-      <div style="margin-top:4px; font-size:11px; color:var(--text-muted);">
+      <div style="margin-top:4px; font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">
         ${specBits.join(' · ')}
         ${m.support ? html`${specBits.length ? ' · ' : ''}<a href="#" class="mach-support" data-url="${m.support}" style="color:var(--primary);">${t('mach.support') || 'Support'} ↗</a>` : ''}
       </div>` : '';
     // Feature 3: compat materials
     const compatHtml = (m.compatMaterials && m.compatMaterials.length > 0)
-      ? html`<span style="font-size:10.5px;color:var(--text-muted);margin-inline-start:6px;">[${m.compatMaterials.join(', ')}]</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 10.5px);color:var(--text-muted);margin-inline-start:6px;">[${m.compatMaterials.join(', ')}]</span>`
       : '';
     return html`
       <div class="machine-row" data-machine-id="${m.id}" style="flex-wrap:wrap;">
@@ -1008,10 +1008,10 @@ function renderMachines() {
         ${svcBadge ? html`<span class="pro-only">${svcBadge}</span>` : ''}
         ${downtimeBadge ? html`<span class="pro-only">${downtimeBadge}</span>` : ''}
         ${hrsLine}
-        ${(m.printerApi && m.printerApi.type && m.printerApi.type !== 'none') ? html`<button class="btn small ghost" data-act="slice-print" data-id="${m.id}" title="${t('slicer.send_title') || 'Slice & print'}" style="font-size:11px;">${_mIco('printer', '🖨')}</button>` : ''}
+        ${(m.printerApi && m.printerApi.type && m.printerApi.type !== 'none') ? html`<button class="btn small ghost" data-act="slice-print" data-id="${m.id}" title="${t('slicer.send_title') || 'Slice & print'}" style="font-size:var(--fs-eyebrow, 11px);">${_mIco('printer', '🖨')}</button>` : ''}
         <button class="btn small pro-only" data-act="maint-log" data-id="${m.id}" title="${t('maint.btn')}" aria-label="${t('maint.btn')}"><span aria-hidden="true">🔧</span></button>
-        <button class="btn small ghost pro-only" data-act="log-nozzle-change" data-id="${m.id}" title="${t('mach.log_nozzle')}" style="font-size:11px;" aria-label="${t('mach.log_nozzle')}"><span aria-hidden="true">🔩</span></button>
-        ${m.printerApi?.type === 'moonraker' ? html`<button class="btn small ghost pro-only" data-act="import-history" data-id="${m.id}" title="${t('mach.import_history_hint') || 'Read every job this printer has run. Read-only — safe while it is printing.'}" style="font-size:11px;" aria-label="${t('mach.import_history') || 'Import print history'}"><span aria-hidden="true">📥</span></button>` : ''}
+        <button class="btn small ghost pro-only" data-act="log-nozzle-change" data-id="${m.id}" title="${t('mach.log_nozzle')}" style="font-size:var(--fs-eyebrow, 11px);" aria-label="${t('mach.log_nozzle')}"><span aria-hidden="true">🔩</span></button>
+        ${m.printerApi?.type === 'moonraker' ? html`<button class="btn small ghost pro-only" data-act="import-history" data-id="${m.id}" title="${t('mach.import_history_hint') || 'Read every job this printer has run. Read-only — safe while it is printing.'}" style="font-size:var(--fs-eyebrow, 11px);" aria-label="${t('mach.import_history') || 'Import print history'}"><span aria-hidden="true">📥</span></button>` : ''}
         <button class="btn small" data-act="edit-mach" data-id="${m.id}">${t('common.edit')}</button>
         ${retired
           ? html`<button class="btn small" data-act="unretire-mach" data-id="${m.id}">${t('mach.unretire')}</button>`
@@ -1023,8 +1023,8 @@ function renderMachines() {
         ${nozzleHtml}
         ${specsHtml}
         ${(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m)) ? html`
-        <div class="mach-cam" data-cam="${m.id}" role="button" tabindex="0" title="${t('cam.open_live')}" aria-label="${t('cam.open_live')}" style="margin-top:8px;position:relative;width:160px;height:90px;background:var(--bg-elev);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;">
-          <span style="font-size:11px;color:var(--text-muted);">${t('cam.loading') || 'Camera…'}</span>
+        <div class="mach-cam" data-cam="${m.id}" role="button" tabindex="0" title="${t('cam.open_live')}" aria-label="${t('cam.open_live')}" style="margin-top:8px;position:relative;width:160px;height:90px;background:var(--bg-elev);border-radius:var(--r-sm, 8px);overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;">
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('cam.loading') || 'Camera…'}</span>
         </div>` : ''}
         ${(!retired && camLookable(m)) ? html`<div class="mach-cam-found" data-cam-found="${m.id}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
       </div>`;
@@ -1148,7 +1148,7 @@ async function refreshMachineCameras() {
         const msg = noFrame
           ? (t('cam.no_frame') || 'No picture yet')
           : (t('cam.offline') || 'Camera offline');
-        el.innerHTML = html`<span style="font-size:11px;color:var(--text-muted);">${msg}</span>`;
+        el.innerHTML = html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${msg}</span>`;
       }
     } catch (e) {
       // Still must not break the machines view — but the tile was left reading "Camera…"
@@ -1156,7 +1156,7 @@ async function refreshMachineCameras() {
       // Never the camera's address (#3201 review): the error's name only.
       console.error('webcamSnapshot failed:', e && e.name ? e.name : 'error');
       try {
-        el.innerHTML = html`<span style="font-size:11px;color:var(--text-muted);">${t('cam.offline') || 'Camera offline'}</span>`;
+        el.innerHTML = html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('cam.offline') || 'Camera offline'}</span>`;
       } catch (_) { /* element gone — nothing to show */ }
     }
   }
@@ -1302,10 +1302,10 @@ function openMachineEditor(machineId = null) {
       <datalist id="machPrinterModelList"></datalist>
       <div style="display:flex;align-items:center;gap:8px;margin-top:5px;">
         <button class="btn ghost small" id="btnScanNetwork" type="button">${t('mach.scan_network')}</button>
-        <span id="machScanStatus" style="font-size:11px;color:var(--text-muted);"></span>
+        <span id="machScanStatus" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"></span>
       </div>
       <div id="machScanResults" style="display:none;margin-top:6px;"></div>
-      <div id="machPrinterModelHint" style="font-size:11px;color:var(--text-muted);margin-top:3px;">${t('mach.printer_model_hint') || 'Pick a model to auto-fill nozzle, build volume, colours and power.'}</div>
+      <div id="machPrinterModelHint" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:3px;">${t('mach.printer_model_hint') || 'Pick a model to auto-fill nozzle, build volume, colours and power.'}</div>
       <div id="machAccessories"></div>
       ${measuredPowerHtml(draft)}
       <label style="margin-top:12px;">${t('mach.color')}</label>
@@ -1321,7 +1321,7 @@ function openMachineEditor(machineId = null) {
           <label style="margin-top:0;">${t('mach.target_hours')}</label>
           <input type="number" id="machTargetHours" value="${draft.targetHoursPerDay || ''}" min="0" step="0.5" placeholder="8">
         </div>
-        <div style="padding-top:20px; font-size:11.5px; color:var(--text-muted);">${t('mach.target_hours_hint')}</div>
+        <div style="padding-top:20px; font-size:var(--fs-meta, 11.5px); color:var(--text-muted);">${t('mach.target_hours_hint')}</div>
       </div>
       <div class="inline-pair" data-simple-pro="machineUpkeep" style="margin-top:14px;">
         <div>
@@ -1343,7 +1343,7 @@ function openMachineEditor(machineId = null) {
         const sel = (a, b) => (a === b ? ' selected' : '');
         return html`<div data-simple-pro="machineUpkeep" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
         <label style="margin-top:0; font-weight:600;">${t('mach.dep_title')}</label>
-        <div style="font-size:11.5px; color:var(--text-muted); margin:2px 0 8px;">${t(document.documentElement.dataset.app === 'bedready' ? 'mach.dep_hint_maker' : 'mach.dep_hint')}</div>
+        <div style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin:2px 0 8px;">${t(document.documentElement.dataset.app === 'bedready' ? 'mach.dep_hint_maker' : 'mach.dep_hint')}</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 12px;">
           <div><label style="margin-top:0;">${t('mach.dep_price')}</label>
             <input type="number" id="machDepPrice" min="0" step="0.01" value="${v(dep.price)}"></div>
@@ -1384,33 +1384,33 @@ function openMachineEditor(machineId = null) {
         <input type="checkbox" id="machClearsOwnBed" style="width:auto; margin:0;" ${draft.clearsOwnBed === true ? 'checked' : ''}>
         <span>${t('mach.clears_own_bed')}</span>
       </label>
-      <div style="font-size:11.5px; color:var(--text-muted); margin:4px 0 0 24px; line-height:1.45;">
+      <div style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin:4px 0 0 24px; line-height:1.45;">
         ${t('mach.clears_own_bed_hint')} ${t('mach.clears_own_bed_mac')}
       </div>
 
       ${smartPlugEditorHtml(draft)}
 
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
-        <label style="font-size:12.5px; font-weight:600; margin-bottom:8px;">${t('mach.compat_materials')}</label>
+        <label style="font-size:var(--fs-meta, 12.5px); font-weight:600; margin-bottom:8px;">${t('mach.compat_materials')}</label>
         <div id="machCompatMaterialsSection" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
           <div>
             <label style="margin:0;">${t('mach.nozzle_diameter')}</label>
-            <input type="number" id="machNozzleDiameter" value="${draft.nozzleDiameter || ''}" step="0.1" min="0.1" placeholder="0.4" style="font-size:12.5px;">
+            <input type="number" id="machNozzleDiameter" value="${draft.nozzleDiameter || ''}" step="0.1" min="0.1" placeholder="0.4" style="font-size:var(--fs-meta, 12.5px);">
           </div>
           <div>
             <label style="margin:0;">${t('mach.extruder_type')}</label>
-            <input type="text" id="machExtruderType" value="${draft.extruderType || ''}" placeholder="Bowden / Direct Drive" style="font-size:12.5px;">
+            <input type="text" id="machExtruderType" value="${draft.extruderType || ''}" placeholder="Bowden / Direct Drive" style="font-size:var(--fs-meta, 12.5px);">
           </div>
         </div>
       </div>
 
       <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-soft);">
-        <label style="font-size:12.5px; font-weight:600; margin:0 0 8px;">${t('mach.nozzle')}</label>
+        <label style="font-size:var(--fs-meta, 12.5px); font-weight:600; margin:0 0 8px;">${t('mach.nozzle')}</label>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
           <div>
             <label style="margin:0;">${t('mach.nozzle_material')}</label>
-            <select id="machNozzleMaterial" style="font-size:12.5px;">
+            <select id="machNozzleMaterial" style="font-size:var(--fs-meta, 12.5px);">
               <option value="brass"${(draft.nozzle?.material||'brass') === 'brass' ? ' selected' : ''}>${t('mach.nozzle_brass')}</option>
               <option value="hardened"${draft.nozzle?.material === 'hardened' ? ' selected' : ''}>${t('mach.nozzle_hardened')}</option>
               <option value="ruby"${draft.nozzle?.material === 'ruby' ? ' selected' : ''}>${t('mach.nozzle_ruby')}</option>
@@ -1420,45 +1420,45 @@ function openMachineEditor(machineId = null) {
           </div>
           <div>
             <label style="margin:0;">${t('mach.nozzle_installed')}</label>
-            <input type="date" id="machNozzleInstalledAt" value="${draft.nozzle?.installedAt || ''}" style="font-size:12.5px;">
+            <input type="date" id="machNozzleInstalledAt" value="${draft.nozzle?.installedAt || ''}" style="font-size:var(--fs-meta, 12.5px);">
           </div>
           <div>
             <label style="margin:0;">${t('mach.nozzle_threshold')}</label>
-            <input type="number" id="machNozzleGramsThreshold" value="${draft.nozzle?.gramsThreshold || KhaytNozzleWear.defaultThresholdFor(draft.nozzle?.material, settings)}" min="0" step="100" style="font-size:12.5px;">
-            <p id="machNozzleHint" style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
+            <input type="number" id="machNozzleGramsThreshold" value="${draft.nozzle?.gramsThreshold || KhaytNozzleWear.defaultThresholdFor(draft.nozzle?.material, settings)}" min="0" step="100" style="font-size:var(--fs-meta, 12.5px);">
+            <p id="machNozzleHint" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
           </div>
           <div>
             <label style="margin:0;">${'Lifetime grams at install'}</label>
-            <input type="number" id="machNozzleGramsAtInstall" value="${draft.nozzle?.gramsAtInstall || 0}" min="0" step="1" style="font-size:12.5px;">
+            <input type="number" id="machNozzleGramsAtInstall" value="${draft.nozzle?.gramsAtInstall || 0}" min="0" step="1" style="font-size:var(--fs-meta, 12.5px);">
           </div>
         </div>
       </div>
 
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
-        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-meta, 12.5px);font-weight:600;cursor:pointer;">
           <input type="checkbox" id="machWebcamEnabled" style="width:auto;margin:0;" ${draft.webcam?.enabled ? 'checked' : ''}>
           ${t('cam.section') || 'Camera'}
         </label>
-        <p style="font-size:11px;color:var(--text-muted);margin:6px 0 8px;">${t('cam.hint') || 'Show a live view of this printer. The camera stays on your network — Khayt only reads it from the printer’s own address.'}</p>
+        <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:6px 0 8px;">${t('cam.hint') || 'Show a live view of this printer. The camera stays on your network — Khayt only reads it from the printer’s own address.'}</p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
             <label style="margin:0;">${t('cam.snapshot_url') || 'Snapshot URL'}</label>
-            <input type="text" id="machWebcamSnapshot" value="${draft.webcam?.snapshotUrl || ''}" placeholder="/webcam/?action=snapshot" style="font-size:12px;">
+            <input type="text" id="machWebcamSnapshot" value="${draft.webcam?.snapshotUrl || ''}" placeholder="/webcam/?action=snapshot" style="font-size:var(--fs-meta, 12px);">
           </div>
           <div>
             <label style="margin:0;">${t('cam.stream_url') || 'Stream URL'}</label>
-            <input type="text" id="machWebcamStream" value="${draft.webcam?.streamUrl || ''}" placeholder="/webcam/?action=stream" style="font-size:12px;">
+            <input type="text" id="machWebcamStream" value="${draft.webcam?.streamUrl || ''}" placeholder="/webcam/?action=stream" style="font-size:var(--fs-meta, 12px);">
           </div>
           <div>
             <label style="margin:0;">${t('cam.rotate') || 'Rotate'}</label>
-            <select id="machWebcamRotate" style="font-size:12px;">
+            <select id="machWebcamRotate" style="font-size:var(--fs-meta, 12px);">
               ${[0, 90, 180, 270].map(r => html`<option value="${r}"${(+(draft.webcam?.rotate || 0)) === r ? ' selected' : ''}>${r}°</option>`)}
             </select>
           </div>
           <div style="display:flex;align-items:end;gap:12px;padding-bottom:4px;">
-            <label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px;cursor:pointer;margin:0;">
+            <label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:var(--fs-meta, 12px);cursor:pointer;margin:0;">
               <input type="checkbox" id="machWebcamFlipH" style="width:auto;margin:0;" ${draft.webcam?.flipH ? 'checked' : ''}> ${t('cam.flip_h') || 'Flip H'}</label>
-            <label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px;cursor:pointer;margin:0;">
+            <label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:var(--fs-meta, 12px);cursor:pointer;margin:0;">
               <input type="checkbox" id="machWebcamFlipV" style="width:auto;margin:0;" ${draft.webcam?.flipV ? 'checked' : ''}> ${t('cam.flip_v') || 'Flip V'}</label>
           </div>
         </div>
@@ -1467,7 +1467,7 @@ function openMachineEditor(machineId = null) {
 
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);" class="pro-only">
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-          <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${t('mach.downtime')}</label>
+          <label style="margin:0; flex:1; font-size:var(--fs-meta, 12.5px); font-weight:600;">${t('mach.downtime')}</label>
           <button class="btn ghost small" id="btnAddDowntime" type="button">${t('mach.downtime_add')}</button>
         </div>
         <div id="downtimeBlocksList"></div>
@@ -1476,10 +1476,10 @@ function openMachineEditor(machineId = null) {
       ${typeof KhaytMarlinUsbUi !== 'undefined' ? KhaytMarlinUsbUi.formHtml(draft, t, usbOn()) : ''}
 
       <details style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);" class="pro-only">
-        <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-dim); user-select:none; padding:2px 0;">${t('mach.api_live')}</summary>
+        <summary style="cursor:pointer; font-size:var(--fs-meta, 12.5px); font-weight:600; color:var(--text-dim); user-select:none; padding:2px 0;">${t('mach.api_live')}</summary>
         <div style="margin-top:10px;">
           <label style="margin-top:0;">${t('mach.api_type')}</label>
-          <select id="machApiType" style="font-size:12.5px;">
+          <select id="machApiType" style="font-size:var(--fs-meta, 12.5px);">
             <option value="none">${t('common.none')}</option>
             <option value="octoprint">OctoPrint</option>
             <option value="moonraker">Moonraker / Klipper</option>
@@ -1493,15 +1493,15 @@ function openMachineEditor(machineId = null) {
             <div class="inline-pair">
               <div>
                 <label style="margin-top:0;">${t('mach.api_host')}</label>
-                <input id="machApiHost" placeholder="192.168.1.50" style="font-size:12.5px;" value="${draft.printerApi?.host || ''}">
+                <input id="machApiHost" placeholder="192.168.1.50" style="font-size:var(--fs-meta, 12.5px);" value="${draft.printerApi?.host || ''}">
               </div>
               <div>
                 <label style="margin-top:0;">${t('mach.api_port')}</label>
-                <input id="machApiPort" type="number" placeholder="default" style="font-size:12.5px;" value="${draft.printerApi?.port || ''}">
+                <input id="machApiPort" type="number" placeholder="default" style="font-size:var(--fs-meta, 12.5px);" value="${draft.printerApi?.port || ''}">
               </div>
             </div>
             <label style="margin-top:8px;">${t('mach.api_key')}</label>
-            <input id="machApiKey" type="password" placeholder="API key / token" style="font-size:12.5px;" value="${secretInputValue(draft.printerApi?.apiKey)}" autocomplete="off">
+            <input id="machApiKey" type="password" placeholder="API key / token" style="font-size:var(--fs-meta, 12.5px);" value="${secretInputValue(draft.printerApi?.apiKey)}" autocomplete="off">
             <!-- One field, several names. A Duet has no API key: it has a machine
                  password (M551), and until now there was nowhere to put it, so a
                  password-protected Duet could not be polled at all — every
@@ -1509,17 +1509,17 @@ function openMachineEditor(machineId = null) {
                  field, because it is the same thing from Khayt's side: the secret
                  that gets you in. Said out loud because "API key" is exactly what
                  stops someone typing their Duet password here. -->
-            <div class="muted" style="font-size:11px;margin-top:4px;line-height:1.45;">
+            <div class="muted" style="font-size:var(--fs-eyebrow, 11px);margin-top:4px;line-height:1.45;">
               ${t('mach.api_key_hint') || 'PrusaLink calls this the Password (Settings → Network → PrusaLink). On a Duet it is the machine password from M551 — leave it empty if you have not set one.'}
             </div>
             <label style="margin-top:8px;">Access code (Bambu)</label>
-            <input id="machApiAccessCode" type="password" placeholder="Bambu access code" style="font-size:12.5px;" value="${secretInputValue(draft.printerApi?.accessCode)}" autocomplete="off">
+            <input id="machApiAccessCode" type="password" placeholder="Bambu access code" style="font-size:var(--fs-meta, 12.5px);" value="${secretInputValue(draft.printerApi?.accessCode)}" autocomplete="off">
             <!-- Said here rather than only in the error, because the error only
                  arrives after an eight-second wait that looks like a dead
                  printer. Developer Mode is a SEPARATE toggle from LAN-only Mode
                  and it is what actually opens MQTT; with it off the printer
                  accepts the connection and then answers nothing. -->
-            <div class="muted" style="font-size:11px;margin-top:4px;line-height:1.45;">
+            <div class="muted" style="font-size:var(--fs-eyebrow, 11px);margin-top:4px;line-height:1.45;">
               On the printer, turn on <b>LAN-only Mode</b> <i>and</i> <b>Developer Mode</b> — the access code is shown in that same screen. Developer Mode is what opens the connection Khayt uses; it also takes the printer off Bambu Cloud.
             </div>
             <!-- One field, two protocols: Bambu addresses a printer by its serial
@@ -1528,12 +1528,12 @@ function openMachineEditor(machineId = null) {
                  A network scan fills either one in, which matters more for SDCP
                  because a mainboard id is not printed anywhere on the printer. -->
             <label style="margin-top:8px;">Serial number (Bambu) / Mainboard ID (Elegoo SDCP)</label>
-            <input id="machApiSerial" placeholder="e.g. 00M00A000000000" style="font-size:12.5px;" value="${draft.printerApi?.serial || ''}" autocomplete="off">
+            <input id="machApiSerial" placeholder="e.g. 00M00A000000000" style="font-size:var(--fs-meta, 12.5px);" value="${draft.printerApi?.serial || ''}" autocomplete="off">
             <label style="margin-top:8px;">Printer slug (Repetier)</label>
-            <input id="machApiSlug" placeholder="default" style="font-size:12.5px;" value="${draft.printerApi?.printerSlug || ''}">
+            <input id="machApiSlug" placeholder="default" style="font-size:var(--fs-meta, 12.5px);" value="${draft.printerApi?.printerSlug || ''}">
             <div style="display:flex; align-items:center; gap:8px; margin-top:10px;">
               <button type="button" id="btnTestApi" class="btn small">${t('mach.api_test')}</button>
-              <span id="apiTestResult" style="font-size:12px;"></span>
+              <span id="apiTestResult" style="font-size:var(--fs-meta, 12px);"></span>
             </div>
           </div>
         </div>
@@ -1700,15 +1700,15 @@ function openMachineEditor(machineId = null) {
               // The old address is shown alongside the new one because that is the
               // whole explanation: nothing is broken, it is somewhere else.
               const movedBadge = isMoved
-                ? html`<div style="font-size:11px;color:var(--warning);margin-top:2px;">${_mIcoL('alert', '⚠', 12)}${t('mach.scan_moved')} — ${moved.from} → ${moved.to}</div>`
+                ? html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--warning);margin-top:2px;">${_mIcoL('alert', '⚠', 12)}${t('mach.scan_moved')} — ${moved.from} → ${moved.to}</div>`
                 : '';
               // NOTE: no cloud-mode warning. link_mode=wan means the printer is bound to
               // its vendor cloud, but that does NOT stop local control — the Snapmaker U1
               // serves a full Moonraker API on the LAN while in wan mode (verified).
               return html`<div class="card" style="padding:7px 9px;margin-bottom:5px;display:flex;align-items:center;gap:9px;">
                 <div style="flex:1;min-width:0;">
-                  <div style="font-size:12.5px;font-weight:600;">${p.name}</div>
-                  <div style="font-size:11px;color:var(--text-muted);">${note}</div>
+                  <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;">${p.name}</div>
+                  <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${note}</div>
                   ${movedBadge}
                 </div>
                 <button class="btn ${isMoved ? '' : 'ghost'} small" type="button" data-scan-pick="${i}">${t('mach.scan_use')}</button>
@@ -1881,7 +1881,7 @@ function openMachineEditor(machineId = null) {
         const allMats = [...new Set([...COMMON_MATS, ...inventory.map(i => i.material).filter(Boolean)])];
         compatEl.innerHTML = html`${allMats.map(mat => {
           const checked = draft.compatMaterials.includes(mat);
-          return html`<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:var(--surface-2);padding:3px 8px;border-radius:4px;border:1px solid ${checked ? 'var(--primary)' : 'var(--border)'};">
+          return html`<label style="display:flex;align-items:center;gap:4px;font-size:var(--fs-meta, 12px);cursor:pointer;background:var(--surface-2);padding:3px 8px;border-radius:var(--r-sm, 4px);border:1px solid ${checked ? 'var(--primary)' : 'var(--border)'};">
             <input type="checkbox" class="compat-mat-cb" data-mat="${mat}" style="width:auto;margin:0;" ${checked ? 'checked' : ''}>
             ${mat}
           </label>`;
@@ -1942,14 +1942,14 @@ function openMachineEditor(machineId = null) {
         const el = modal.querySelector('#downtimeBlocksList');
         if (!el) return;
         if (!draft.downtimeBlocks || draft.downtimeBlocks.length === 0) {
-          el.innerHTML = html`<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${t('mach.empty') || 'No downtime blocks.'}</div>`;
+          el.innerHTML = html`<div style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);padding:4px 0;">${t('mach.empty') || 'No downtime blocks.'}</div>`;
           return;
         }
         el.innerHTML = html`${draft.downtimeBlocks.map((b, i) => html`
-          <div style="display:grid; grid-template-columns:1fr 1fr auto auto; gap:6px; align-items:center; margin-bottom:6px; font-size:12px;">
-            <input type="datetime-local" class="dt-from" data-dti="${i}" value="${b.from || ''}" style="font-size:11.5px;">
-            <input type="datetime-local" class="dt-to" data-dti="${i}" value="${b.to || ''}" style="font-size:11.5px;">
-            <input type="text" class="dt-reason" data-dti="${i}" value="${b.reason || ''}" placeholder="${t('mach.downtime_reason')}" style="font-size:11.5px; min-width:80px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr auto auto; gap:6px; align-items:center; margin-bottom:6px; font-size:var(--fs-meta, 12px);">
+            <input type="datetime-local" class="dt-from" data-dti="${i}" value="${b.from || ''}" style="font-size:var(--fs-meta, 11.5px);">
+            <input type="datetime-local" class="dt-to" data-dti="${i}" value="${b.to || ''}" style="font-size:var(--fs-meta, 11.5px);">
+            <input type="text" class="dt-reason" data-dti="${i}" value="${b.reason || ''}" placeholder="${t('mach.downtime_reason')}" style="font-size:var(--fs-meta, 11.5px); min-width:80px;">
             <button class="btn danger small dt-rm" data-dti="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
           </div>`)}`;
         el.querySelectorAll('.dt-from').forEach(inp => { inp.addEventListener('change', () => { draft.downtimeBlocks[+inp.dataset.dti].from = inp.value; }); });
@@ -2124,8 +2124,8 @@ function logNozzleChange(machineId) {
       <input type="date" id="nlInstalledAt" value="${localDateStr()}">
       <label style="margin-top:10px;">${t('mach.nozzle_threshold')}</label>
       <input type="number" id="nlThreshold" value="${machine.nozzle?.gramsThreshold || KhaytNozzleWear.defaultThresholdFor(machine.nozzle?.material, settings)}" min="0" step="100">
-      <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
-      <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">
+      <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;">${t('mach.nozzle_threshold_hint') || 'A starting point for this nozzle material — set your own once you know how yours wears.'}</p>
+      <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:8px;">
         Lifetime grams at install: <strong>${totalGrams.toFixed(0)}g</strong>
       </p>`,
     onMount(modal) {
@@ -2220,7 +2220,7 @@ function openMaintLog(machineId) {
   function listHtml() {
     const list = getEntries();
     if (list.length === 0)
-      return html`<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px 0;">${t('maint.empty')}</p>`;
+      return html`<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);text-align:center;padding:16px 0;">${t('maint.empty')}</p>`;
     return html`<div class="table-wrap"><table>
       <thead><tr>
         <th>${t('maint.date')}</th>
@@ -2244,7 +2244,7 @@ function openMaintLog(machineId) {
   function taskListHtml() {
     const tasks = (typeof machMaintTasks !== 'undefined' ? machMaintTasks : []).filter(tk => tk.machineId === machineId);
     if (!tasks.length)
-      return html`<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:10px 0;">${t('maint.no_tasks') || 'No recurring tasks'}</p>`;
+      return html`<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);text-align:center;padding:10px 0;">${t('maint.no_tasks') || 'No recurring tasks'}</p>`;
     const hours = machineHoursMeter(machineId);
     return html`<div class="table-wrap"><table><tbody>${tasks.map(tk => {
       const st = (typeof KhaytMaintenance !== 'undefined') ? KhaytMaintenance.taskStatus(tk, hours, Date.now()) : { status: 'ok' };
@@ -2258,8 +2258,8 @@ function openMaintLog(machineId) {
         ? html`<button class="btn small" data-act="mt-defer" data-id="${tk.id}" title="${t('maint.not_needed_help')}">${t('maint.not_needed')}</button> `
         : '';
       return html`<tr>
-        <td><strong>${tk.name || ''}</strong><br><span style="font-size:11px;color:var(--text-muted);">${t('maint.every') || 'every'} ${every}</span></td>
-        <td style="white-space:nowrap;color:${STATUS_COLOR[st.status] || 'var(--text-muted)'};font-weight:600;font-size:12px;" data-status="${st.status}"${st.deferred ? html` data-deferred="1"` : ''}>${label}</td>
+        <td><strong>${tk.name || ''}</strong><br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('maint.every') || 'every'} ${every}</span></td>
+        <td style="white-space:nowrap;color:${STATUS_COLOR[st.status] || 'var(--text-muted)'};font-weight:600;font-size:var(--fs-meta, 12px);" data-status="${st.status}"${st.deferred ? html` data-deferred="1"` : ''}>${label}</td>
         <td style="white-space:nowrap;text-align:end;">
           ${notNeeded}<button class="btn small" data-act="mt-done" data-id="${tk.id}">${t('maint.mark_done') || 'Done'}</button>
           <button class="btn danger small" data-act="mt-del" data-id="${tk.id}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
@@ -2280,7 +2280,7 @@ function openMaintLog(machineId) {
     const list = M.starterTasks(machine.kind).filter(st => !have.has(t('maint.t_' + st.id).trim().toLowerCase()));
     if (!list.length) return '';
     return html`<div style="margin-bottom:10px;">
-      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">${t('maint.common')}</div>
+      <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-bottom:6px;">${t('maint.common')}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">${list.map(st =>
         html`<button type="button" class="btn small" data-act="mt-starter" data-id="${st.id}" data-h="${st.intervalHours || ''}" data-d="${st.intervalDays || ''}">${t('maint.t_' + st.id)}</button>`)}</div>
     </div>`;
@@ -2315,14 +2315,14 @@ function openMaintLog(machineId) {
     if (p) {
       const cmp = CP.comparePlan(machMaintTasks, machineId, p.id, cpNamesById(p.id));
       const source = p.source === 'starter'
-        ? html`<p style="font-size:12px;color:var(--text-muted);margin:8px 0;">${t('maint.cp_source_starter')}</p>`
-        : html`<p style="font-size:12px;color:var(--text-muted);margin:8px 0;">${t('maint.cp_source')} <a href="#" data-act="cp-source" data-url="${p.source}">${t('maint.cp_open_source')}</a></p>`;
-      const row = (task, extra) => html`<li style="margin:4px 0;"><strong>${t('maint.t_' + task.id)}</strong> · ${cpEvery(task.intervalHours, task.intervalDays)}${task.parts && task.parts.length ? html`<br><span style="font-size:11px;color:var(--text-muted);">${t('maint.cp_parts_used').replace('{parts}', cpPartsText(task))}</span>` : ''}${task.source === 'starter' && p.source !== 'starter' ? html`<br><span style="font-size:11px;color:var(--text-muted);">${t('maint.cp_task_starter')}</span>` : ''}${extra || ''}</li>`;
-      body = html`${source}${cmp.add.length ? html`<ul id="cpAddList" style="margin:6px 0;padding-inline-start:18px;font-size:12.5px;">${cmp.add.map(x => row(x))}</ul>`
-          : html`<p id="cpNothing" style="font-size:12.5px;margin:6px 0;">${t('maint.cp_nothing')}</p>`}${cmp.same.length ? html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('maint.cp_have')}: ${cmp.same.map(r => t('maint.t_' + r.task.id)).join(', ')}</div>` : ''}${cmp.differ.length ? html`<div style="margin-top:10px;font-size:12.5px;">${t('maint.cp_differ_title')}
+        ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:8px 0;">${t('maint.cp_source_starter')}</p>`
+        : html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:8px 0;">${t('maint.cp_source')} <a href="#" data-act="cp-source" data-url="${p.source}">${t('maint.cp_open_source')}</a></p>`;
+      const row = (task, extra) => html`<li style="margin:4px 0;"><strong>${t('maint.t_' + task.id)}</strong> · ${cpEvery(task.intervalHours, task.intervalDays)}${task.parts && task.parts.length ? html`<br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('maint.cp_parts_used').replace('{parts}', cpPartsText(task))}</span>` : ''}${task.source === 'starter' && p.source !== 'starter' ? html`<br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('maint.cp_task_starter')}</span>` : ''}${extra || ''}</li>`;
+      body = html`${source}${cmp.add.length ? html`<ul id="cpAddList" style="margin:6px 0;padding-inline-start:18px;font-size:var(--fs-meta, 12.5px);">${cmp.add.map(x => row(x))}</ul>`
+          : html`<p id="cpNothing" style="font-size:var(--fs-meta, 12.5px);margin:6px 0;">${t('maint.cp_nothing')}</p>`}${cmp.same.length ? html`<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${t('maint.cp_have')}: ${cmp.same.map(r => t('maint.t_' + r.task.id)).join(', ')}</div>` : ''}${cmp.differ.length ? html`<div style="margin-top:10px;font-size:var(--fs-meta, 12.5px);">${t('maint.cp_differ_title')}
             <ul style="margin:4px 0;padding-inline-start:18px;">${cmp.differ.map(r => html`<li>${t('maint.t_' + r.task.id)}: ${cpEvery(r.hadHours, r.hadDays)} → ${cpEvery(r.task.intervalHours, r.task.intervalDays)}</li>`)}</ul>
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0;font-size:12.5px;"><input type="checkbox" id="cpUsePlan" style="width:auto;margin:0;"> <span>${t('maint.cp_use_plan')}</span></label>
-            <div style="font-size:11px;color:var(--text-muted);">${t('maint.cp_differ_keep')}</div></div>` : ''}`;
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0;font-size:var(--fs-meta, 12.5px);"><input type="checkbox" id="cpUsePlan" style="width:auto;margin:0;"> <span>${t('maint.cp_use_plan')}</span></label>
+            <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('maint.cp_differ_keep')}</div></div>` : ''}`;
     }
     return html`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div><label style="margin:0;">${t('maint.cp_brand')}</label><select id="cpBrand">${CP.brands().map(b => opt(b, b, b === cpBrand))}</select></div>
@@ -2355,7 +2355,7 @@ function openMaintLog(machineId) {
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:12.5px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:var(--fs-meta, 12.5px);">
             <input type="checkbox" id="maintAddExpense" style="width:auto;margin:0;">
             <span>${t('maint.expense_q')}</span>
           </label>
@@ -2363,7 +2363,7 @@ function openMaintLog(machineId) {
         </div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-        <span style="font-weight:600;font-size:13px;">${t('maint.recurring') || 'Recurring maintenance'}</span>
+        <span style="font-weight:600;font-size:var(--fs-body, 13px);">${t('maint.recurring') || 'Recurring maintenance'}</span>
         ${CP ? html`<button type="button" class="btn small" id="btnCarePlan">${t('maint.cp_apply')}</button>` : ''}
       </div>
       <div id="cpPanel" hidden style="background:var(--surface-2);padding:12px;border-radius:var(--radius);margin-bottom:8px;border:1px solid var(--border);"></div>
@@ -2557,16 +2557,16 @@ function openPartsToBuy() {
   const day = (iso) => new Date(iso).toLocaleDateString(localeTag());
   const table = rows.length ? html`<div class="table-wrap"><table id="pbTable"><tbody>${rows.map(r => html`
       <tr data-part="${r.partId}">
-        <td><strong>${t('maint.part_' + r.partId)}</strong> ×${r.qty}<br><span style="font-size:11px;color:var(--text-muted);">${r.machineName} · ${r.taskName}</span></td>
-        <td style="white-space:nowrap;font-size:12px;${r.late ? 'color:var(--danger);font-weight:600;' : ''}">${r.late ? t('maint.pb_late') : t('maint.pb_order_by').replace('{date}', day(r.orderBy))}</td>
-        <td style="white-space:nowrap;font-size:12px;color:var(--text-muted);">${t('maint.pb_due').replace('{date}', day(r.dueAt))}</td>
+        <td><strong>${t('maint.part_' + r.partId)}</strong> ×${r.qty}<br><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${r.machineName} · ${r.taskName}</span></td>
+        <td style="white-space:nowrap;font-size:var(--fs-meta, 12px);${r.late ? 'color:var(--danger);font-weight:600;' : ''}">${r.late ? t('maint.pb_late') : t('maint.pb_order_by').replace('{date}', day(r.orderBy))}</td>
+        <td style="white-space:nowrap;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('maint.pb_due').replace('{date}', day(r.dueAt))}</td>
       </tr>`)}</tbody></table></div>`
-    : html`<p id="pbNone" style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px 0;">${t('maint.pb_none')}</p>`;
+    : html`<p id="pbNone" style="color:var(--text-muted);font-size:var(--fs-body, 13px);text-align:center;padding:16px 0;">${t('maint.pb_none')}</p>`;
   openFormModal({
     title: t('maint.pb_title'),
     noSave: true,
     sizeLg: true,
-    bodyHtml: html`<p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('maint.pb_hint')}</p>
+    bodyHtml: html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 10px;">${t('maint.pb_hint')}</p>
       ${table}
       ${rows.length ? html`<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
         <button type="button" class="btn small" id="pbCopy">${t('maint.pb_copy')}</button>
@@ -2630,7 +2630,7 @@ function logMachineService(machineId) {
     bodyHtml: html`
       <label>${t('mach.service_note')}</label>
       <input type="text" id="svcNoteInput" placeholder="${t('maint.note_ph')}">
-      <p style="font-size:12px; color:var(--text-muted); margin:8px 0 0;">
+      <p style="font-size:var(--fs-meta, 12px); color:var(--text-muted); margin:8px 0 0;">
         ${t('mach.hours_total')}: <strong>${machineHoursMeter(machineId).toFixed(1)}h</strong>
       </p>`,
     onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#svcNoteInput'), 40); },
@@ -2660,7 +2660,7 @@ function renderWaTemplates() {
   const el = $('#waTemplatesList');
   if (!el) return;
   if (waTemplates.length === 0) {
-    el.innerHTML = html`<p class="empty-state" style="padding:8px 0; font-size:13px;">${t('wa.no_templates_hint')}</p>`;
+    el.innerHTML = html`<p class="empty-state" style="padding:8px 0; font-size:var(--fs-body, 13px);">${t('wa.no_templates_hint')}</p>`;
     return;
   }
   el.innerHTML = html`${waTemplates.map(tpl => html`
@@ -2684,8 +2684,8 @@ function openWaTemplateEditor(tplId = null) {
     <input type="text" id="waTplName" value="${draft.name}" placeholder="${t('wa.tpl_name_ph')}">
     <label style="margin-top:10px;">${t('wa.tpl_body')}</label>
     <textarea id="waTplBody" rows="5" style="resize:vertical;">${draft.body}</textarea>
-    <p style="font-size:11.5px; color:var(--text-muted); margin:6px 0 0;" data-i18n="wa.tpl_hint"></p>
-    <p style="font-size:11px; color:var(--text-muted); margin:2px 0 0; font-family:monospace;">{{client}} · {{id}} · {{price}} · {{due}} · {{status}}</p>
+    <p style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin:6px 0 0;" data-i18n="wa.tpl_hint"></p>
+    <p style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin:2px 0 0; font-family:monospace;">{{client}} · {{id}} · {{price}} · {{due}} · {{status}}</p>
   `;
   openFormModal({
     title: existing ? t('wa.edit_tpl') : t('wa.new_tpl'),
@@ -2729,7 +2729,7 @@ function openWaSendModal(orderId) {
     <label>${t('wa.template')}</label>
     <select id="waTplSelect">${tplOptions}</select>
     <label style="margin-top:12px;">${t('wa.preview')}</label>
-    <textarea id="waMsgPreview" rows="5" style="resize:vertical; font-size:12.5px;" readonly></textarea>
+    <textarea id="waMsgPreview" rows="5" style="resize:vertical; font-size:var(--fs-meta, 12.5px);" readonly></textarea>
   `;
   openFormModal({
     title: t('wa.send_title'),
@@ -2856,23 +2856,23 @@ function renderNozzleWearSettings() {
       <td style="padding:4px 8px 4px 0;white-space:nowrap;">
         <input type="number" class="nw-input" data-kind="${kind}" data-key="${row.key}"
                value="${row.override != null ? row.override : ''}" placeholder="${kind === 'life' ? row.grams : row.multiplier}"
-               min="0" step="${kind === 'life' ? '500' : '0.5'}" style="width:88px;font-size:12px;padding:2px 6px;">
-        <span style="color:var(--text-muted);font-size:11px;">${unit}</span>
+               min="0" step="${kind === 'life' ? '500' : '0.5'}" style="width:88px;font-size:var(--fs-meta, 12px);padding:2px 6px;">
+        <span style="color:var(--text-muted);font-size:var(--fs-eyebrow, 11px);">${unit}</span>
       </td>
-      <td style="padding:4px 8px 4px 0;font-size:11.5px;color:var(--text-muted);">${sourceCell(row)}</td>
-      <td style="padding:4px 0;font-size:11px;color:var(--text-muted);">${row.note}</td>
+      <td style="padding:4px 8px 4px 0;font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${sourceCell(row)}</td>
+      <td style="padding:4px 0;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${row.note}</td>
     </tr>`);
 
   el.innerHTML = html`
-    <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;line-height:1.55;">
+    <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 10px;line-height:1.55;">
       ${t('nw.intro') || 'These figures decide when Khayt says a nozzle is due for replacement. They come from published tests, which disagree with each other — so treat them as a starting point and put your own numbers in once you know how your filament wears yours. Leave a box empty to use the published figure.'}
-      <br><span style="font-size:11px;">${t('nw.checked') || 'Sources checked'}: ${s.checkedOn}</span>
+      <br><span style="font-size:var(--fs-eyebrow, 11px);">${t('nw.checked') || 'Sources checked'}: ${s.checkedOn}</span>
     </p>
     <div style="overflow-x:auto;">
-      <table style="font-size:12px;border-collapse:collapse;min-width:520px;">
-        <tr><th colspan="4" style="text-align:start;padding:6px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${t('nw.life') || 'Nozzle life on ordinary filament'}</th></tr>
+      <table style="font-size:var(--fs-meta, 12px);border-collapse:collapse;min-width:520px;">
+        <tr><th colspan="4" style="text-align:start;padding:6px 0 2px;font-size:var(--fs-meta, 11.5px);text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${t('nw.life') || 'Nozzle life on ordinary filament'}</th></tr>
         ${rows(s.life, 'life', 'g')}
-        <tr><th colspan="4" style="text-align:start;padding:12px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${t('nw.abrasive') || 'How much faster filled filament wears it'}</th></tr>
+        <tr><th colspan="4" style="text-align:start;padding:12px 0 2px;font-size:var(--fs-meta, 11.5px);text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);">${t('nw.abrasive') || 'How much faster filled filament wears it'}</th></tr>
         ${rows(s.abrasive, 'abrasive', '×')}
       </table>
     </div>

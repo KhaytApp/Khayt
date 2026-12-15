@@ -545,7 +545,8 @@ struct JobDetail: View {
                 }
                 // A reminder for money still owed on real work — never a
                 // quote, which is chased by its own follow-up.
-                if job.status != "quote", !job.isSettled {
+                // On the job page it is in the bar's Invoice menu (C4).
+                if !embedded, job.status != "quote", !job.isSettled {
                     Button(shop.words.callIt("mac.send_reminder")) {
                         Task { await shop.sendPaymentReminder(job.id) }
                     }
@@ -574,7 +575,8 @@ struct JobDetail: View {
             // block of its own (`InvoiceBlock`, Figma page 31). A quote, and a
             // job with no invoice yet, keep the plain link.
             if job.status != "quote", Shop.hasInvoice(job) {
-                InvoiceBlock(shop: shop, job: job)
+                // The job page draws its actions in the bar's menus (C4).
+                InvoiceBlock(shop: shop, job: job, actions: !embedded)
             } else {
                 Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
                     .buttonStyle(.link)
@@ -582,7 +584,8 @@ struct JobDetail: View {
             }
             // Before the work is invoiced: the same paper as a request for
             // payment, which numbers nothing (`showProforma`).
-            if Shop.offersProforma(job), !shop.professionalOnly("proforma") {
+            // On the job page these and the papers are the Documents menu (C4).
+            if !embedded, Shop.offersProforma(job), !shop.professionalOnly("proforma") {
                 Button(shop.words.callIt("ord.gen_proforma")) { shop.showProforma(job.id) }
                     .buttonStyle(.link)
                     .font(.callout)
@@ -596,7 +599,7 @@ struct JobDetail: View {
             // The papers that go with the work — what goes in the box, what
             // the customer signs for, the floor's sheet. Showing one writes
             // nothing, so they are offered as the invoice is.
-            if job.status != "quote" {
+            if !embedded, job.status != "quote" {
                 JobPaperButtons(shop: shop, job: job)
             }
             // A quote's other answers: chase it, change it, or turn it down.

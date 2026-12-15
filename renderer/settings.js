@@ -29,7 +29,7 @@ function renderLocationsSettings() {
   el.innerHTML = html`${locations.map(loc => html`
     <div class="machine-row">
       <span class="machine-name">${loc.name}</span>
-      ${loc.address ? html`<span style="font-size:12px;color:var(--text-muted);margin-inline-start:8px;">${loc.address}</span>` : ''}
+      ${loc.address ? html`<span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-inline-start:8px;">${loc.address}</span>` : ''}
       <button class="btn small" data-act="edit-loc" data-id="${loc.id}">${t('common.edit')}</button>
       ${locations.length > 1 ? html`<button class="btn danger small" data-act="del-loc" data-id="${loc.id}">${t('common.delete')}</button>` : ''}
     </div>`)}`;
@@ -46,7 +46,7 @@ function renderEmailNotificationSettings() {
   el.innerHTML = html`
     <div style="margin-bottom:12px;">
       <label style="margin-top:0;">${t('set.email_provider')}</label>
-      <select id="emailProviderSel" style="font-size:12.5px;">
+      <select id="emailProviderSel" style="font-size:var(--fs-meta, 12.5px);">
         <option value="none"${cfg.provider === 'none' || !cfg.provider ? ' selected' : ''}>${t('set.smtp_none')}</option>
         <option value="sendgrid"${cfg.provider === 'sendgrid' ? ' selected' : ''}>${t('set.smtp_sendgrid')}</option>
         <option value="mailgun"${cfg.provider === 'mailgun' ? ' selected' : ''}>${t('set.smtp_mailgun')}</option>
@@ -59,11 +59,11 @@ function renderEmailNotificationSettings() {
       <div class="inline-pair">
         <div>
           <label style="margin-top:0;">${t('set.email_api_key')}</label>
-          <input type="text" id="emailApiKey" value="${cfg.apiKey || ''}" placeholder="sk-..." style="font-size:12.5px;">
+          <input type="text" id="emailApiKey" value="${cfg.apiKey || ''}" placeholder="sk-..." style="font-size:var(--fs-meta, 12.5px);">
         </div>
         <div>
           <label style="margin-top:0;">${t('set.email_domain')} (Mailgun)</label>
-          <input type="text" id="emailDomain" value="${cfg.domain || ''}" placeholder="mg.yourshop.com" style="font-size:12.5px;">
+          <input type="text" id="emailDomain" value="${cfg.domain || ''}" placeholder="mg.yourshop.com" style="font-size:var(--fs-meta, 12.5px);">
         </div>
       </div>
       </div>
@@ -71,21 +71,21 @@ function renderEmailNotificationSettings() {
         <div class="inline-pair">
           <div>
             <label style="margin-top:0;">${t('set.smtp_host')}</label>
-            <input type="text" id="emailSmtpHost" value="${cfg.smtpHost || ''}" placeholder="smtp.yourshop.com" style="font-size:12.5px;">
+            <input type="text" id="emailSmtpHost" value="${cfg.smtpHost || ''}" placeholder="smtp.yourshop.com" style="font-size:var(--fs-meta, 12.5px);">
           </div>
           <div>
             <label style="margin-top:0;">${t('set.smtp_port')}</label>
-            <input type="number" id="emailSmtpPort" value="${cfg.smtpPort || 587}" min="1" max="65535" style="font-size:12.5px;">
+            <input type="number" id="emailSmtpPort" value="${cfg.smtpPort || 587}" min="1" max="65535" style="font-size:var(--fs-meta, 12.5px);">
           </div>
         </div>
         <div class="inline-pair">
           <div>
             <label style="margin-top:0;">${t('set.smtp_user')}</label>
-            <input type="text" id="emailSmtpUser" value="${cfg.smtpUser || ''}" placeholder="orders@yourshop.com" style="font-size:12.5px;">
+            <input type="text" id="emailSmtpUser" value="${cfg.smtpUser || ''}" placeholder="orders@yourshop.com" style="font-size:var(--fs-meta, 12.5px);">
           </div>
           <div>
             <label style="margin-top:0;">${t('set.smtp_pass')}</label>
-            <input type="password" id="emailSmtpPass" value="${cfg.smtpPassword || ''}" placeholder="••••••••" style="font-size:12.5px;">
+            <input type="password" id="emailSmtpPass" value="${cfg.smtpPassword || ''}" placeholder="••••••••" style="font-size:var(--fs-meta, 12.5px);">
           </div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:400;">
@@ -96,19 +96,19 @@ function renderEmailNotificationSettings() {
       <div class="inline-pair">
         <div>
           <label style="margin-top:0;">${t('set.email_from')}</label>
-          <input type="email" id="emailFrom" value="${cfg.fromEmail || ''}" placeholder="orders@yourshop.com" style="font-size:12.5px;">
+          <input type="email" id="emailFrom" value="${cfg.fromEmail || ''}" placeholder="orders@yourshop.com" style="font-size:var(--fs-meta, 12.5px);">
         </div>
         <div>
           <label style="margin-top:0;">${t('set.email_from_name')}</label>
-          <input type="text" id="emailFromName" value="${cfg.fromName || ''}" placeholder="${shopName() || 'Khayt'}" style="font-size:12.5px;">
+          <input type="text" id="emailFromName" value="${cfg.fromName || ''}" placeholder="${shopName() || 'Khayt'}" style="font-size:var(--fs-meta, 12.5px);">
         </div>
       </div>
     </div>
     <div style="margin-top:10px;">
-      <label style="margin-top:0;font-size:12.5px;font-weight:600;">${t('set.email_triggers')}</label>
+      <label style="margin-top:0;font-size:var(--fs-meta, 12.5px);font-weight:600;">${t('set.email_triggers')}</label>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
         ${triggers.map(tr => html`
-          <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-meta, 12px);cursor:pointer;">
             <input type="checkbox" class="email-trigger-cb" data-trigger="${tr.key}" style="width:auto;margin:0;" ${(cfg.triggers || []).includes(tr.key) ? 'checked' : ''}>
             <span>${tr.label}</span>
           </label>`)}
@@ -117,7 +117,7 @@ function renderEmailNotificationSettings() {
     <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
       <button id="btnSaveEmailCfg" class="btn small primary">${t('common.save')}</button>
       <button id="btnTestEmail" class="btn small">${t('set.email_test')}</button>
-      <span id="emailTestResult" style="font-size:12px;color:var(--text-muted);"></span>
+      <span id="emailTestResult" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);"></span>
     </div>`;
 
   el.querySelector('#emailProviderSel')?.addEventListener('change', (e) => {
@@ -207,7 +207,7 @@ function renderIntegrationsSettings() {
   // reports as delivered and the cloud never sees.
   const importUrl = (pid) => KhaytIntegrations.importUrl(cloud.url, cloud.shopId, pid);
   const feedUrl = (pid) => KhaytIntegrations.feedUrl(cloud.url, cloud.shopId, pid);
-  const pill = (label) => html`<span style="font-size:10px;color:var(--text-muted);border:1px solid var(--border-soft);border-radius:999px;padding:1px 7px;">${label}</span>`;
+  const pill = (label) => html`<span style="font-size:var(--fs-eyebrow, 10px);color:var(--text-muted);border:1px solid var(--border-soft);border-radius:var(--r-pill, 999px);padding:1px 7px;">${label}</span>`;
   const linkBtn = (url, label) => html`<button class="btn small ghost integCopy" type="button" data-url="${url}">${label}</button>`;
   const codeBtn = (label) => html`<button class="btn small ghost integCode" type="button">${label}</button>`;
   const storefrontRows = m.storefronts.map((sf) => {
@@ -219,8 +219,8 @@ function renderIntegrationsSettings() {
     if (sf.dir.includes('out')) actions.push(cloudReady ? linkBtn(feedUrl(sf.id), t('integ.copy_feed') || 'Copy feed link') : pill(t('integ.connect_cloud') || 'connect cloud'));
     if (!actions.length) actions.push(pill(t('integ.soon') || 'soon'));
     return html`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-soft);flex-wrap:wrap;">
-      <span style="flex:1;font-size:13px;font-weight:600;">${sf.name}</span>
-      <span style="font-size:10.5px;color:var(--text-muted);">${sf.dir.map(dirLabel).map(escapeHtml).join(' · ')}</span>
+      <span style="flex:1;font-size:var(--fs-body, 13px);font-weight:600;">${sf.name}</span>
+      <span style="font-size:var(--fs-eyebrow, 10.5px);color:var(--text-muted);">${sf.dir.map(dirLabel).map(escapeHtml).join(' · ')}</span>
       ${actions}
     </div>`;
   });
@@ -228,30 +228,30 @@ function renderIntegrationsSettings() {
   const payRows = m.payments.map((p) => {
     const cfg = settings.paymentProviders[p.id] || {};
     return html`<div style="padding:7px 0;border-bottom:1px solid var(--border-soft);">
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:var(--fs-body, 13px);">
         <input type="checkbox" class="payEnable" data-pid="${p.id}" style="width:auto;margin:0;" ${cfg.enabled ? 'checked' : ''}>
         <span style="font-weight:600;flex:1;">${p.name}</span>
       </label>
       <input class="payLink" data-pid="${p.id}" type="url" placeholder="${t('integ.pay_link_ph') || 'your payment link (optional) — use {amount}'}"
-        value="${cfg.payLink || ''}" style="font-size:12px;margin-top:5px;${cfg.enabled ? '' : 'opacity:.5;'}">
+        value="${cfg.payLink || ''}" style="font-size:var(--fs-meta, 12px);margin-top:5px;${cfg.enabled ? '' : 'opacity:.5;'}">
     </div>`;
   });
 
   el.innerHTML = html`
     <label style="margin-top:0;">${t('integ.market') || 'Market'}</label>
-    <select id="integMarket" style="font-size:12.5px;">
+    <select id="integMarket" style="font-size:var(--fs-meta, 12.5px);">
       ${markets.map((loc) => html`<option value="${loc}"${loc === viewLoc ? ' selected' : ''}>${KhaytIntegrations.forLocale(loc).country[lang] || KhaytIntegrations.forLocale(loc).country.en}</option>`)}
     </select>
-    <div style="margin-top:14px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${t('integ.storefronts') || 'Storefronts'} — ${country(lang)}</div>
+    <div style="margin-top:14px;font-size:var(--fs-meta, 12px);font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${t('integ.storefronts') || 'Storefronts'} — ${country(lang)}</div>
     ${cloudReady
-      ? html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.5;"><strong>${t('integ.import') || 'Import orders'}:</strong> ${t('integ.import_help') || 'paste the import link as an order webhook in your store — new orders arrive in Order requests.'}<br><strong>${t('integ.publish') || 'Publish catalog'}:</strong> ${t('integ.feed_help') || 'add the feed link as a product import URL in your store — it mirrors your published storefront catalog.'}</div>`
-      : html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.5;">${t('integ.cloud_hint') || 'Connect cloud sync (Settings → Cloud) to get import & feed links for these storefronts.'}</div>`}
+      ? html`<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:4px;line-height:1.5;"><strong>${t('integ.import') || 'Import orders'}:</strong> ${t('integ.import_help') || 'paste the import link as an order webhook in your store — new orders arrive in Order requests.'}<br><strong>${t('integ.publish') || 'Publish catalog'}:</strong> ${t('integ.feed_help') || 'add the feed link as a product import URL in your store — it mirrors your published storefront catalog.'}</div>`
+      : html`<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:4px;line-height:1.5;">${t('integ.cloud_hint') || 'Connect cloud sync (Settings → Cloud) to get import & feed links for these storefronts.'}</div>`}
     <div style="margin-top:4px;">${storefrontRows}</div>
-    <div style="margin-top:16px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${t('integ.payments') || 'Payment systems'}</div>
+    <div style="margin-top:16px;font-size:var(--fs-meta, 12px);font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${t('integ.payments') || 'Payment systems'}</div>
     <div style="margin-top:4px;">${payRows}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
       <button id="btnSavePayProviders" class="btn small primary">${t('common.save')}</button>
-      <span id="integResult" style="font-size:12px;color:var(--text-muted);"></span>
+      <span id="integResult" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);"></span>
     </div>`;
 
   el.querySelector('#integMarket')?.addEventListener('change', (e) => { el.dataset.market = e.target.value; renderIntegrationsSettings(); });
@@ -308,17 +308,17 @@ function renderAccountingSyncSettings() {
     <div class="inline-pair" style="margin-top:10px;">
       <div>
         <label style="margin-top:0;">${t('acct.format') || 'Format'}</label>
-        <select id="acctFormat" style="font-size:12.5px;">
+        <select id="acctFormat" style="font-size:var(--fs-meta, 12.5px);">
           ${fmtOpt('generic', t('acct.fmt_generic') || 'Generic')}${fmtOpt('quickbooks', 'QuickBooks')}${fmtOpt('xero', 'Xero')}${fmtOpt('zoho', 'Zoho Books')}
         </select>
       </div>
       <div>
         <label style="margin-top:0;">${t('acct.secret') || 'Shared secret (optional)'}</label>
-        <input type="password" id="acctSecret" value="${v(cfg.secret)}" placeholder="••••••••" style="font-size:12.5px;">
+        <input type="password" id="acctSecret" value="${v(cfg.secret)}" placeholder="••••••••" style="font-size:var(--fs-meta, 12.5px);">
       </div>
     </div>
     <label style="margin-top:8px;">${t('acct.url') || 'Webhook URL'}</label>
-    <input type="url" id="acctUrl" value="${v(cfg.webhookUrl)}" placeholder="https://hooks…/khayt" style="font-size:12.5px;">
+    <input type="url" id="acctUrl" value="${v(cfg.webhookUrl)}" placeholder="https://hooks…/khayt" style="font-size:var(--fs-meta, 12.5px);">
     <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
       <input type="checkbox" id="acctPushOnPaid" style="width:auto;margin:0;" ${cfg.pushOnPaid !== false ? 'checked' : ''}>
       <span>${t('acct.push_on_paid') || 'Push automatically when an invoice is marked paid'}</span>
@@ -326,7 +326,7 @@ function renderAccountingSyncSettings() {
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
       <button id="btnSaveAcct" class="btn small primary">${t('common.save')}</button>
       <button id="btnTestAcct" class="btn small">${t('acct.test') || 'Send test'}</button>
-      <span id="acctTestResult" style="font-size:12px;color:var(--text-muted);"></span>
+      <span id="acctTestResult" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);"></span>
     </div>`;
 
   // Keep what this form does not edit: the export dialog stores the sales
@@ -365,7 +365,7 @@ function renderSmsNotificationSettings() {
     <div class="inline-pair">
       <div>
         <label style="margin-top:0;">${t('sms.provider') || 'Provider'}</label>
-        <select id="smsProvider" style="font-size:12.5px;">
+        <select id="smsProvider" style="font-size:var(--fs-meta, 12.5px);">
           ${opt('none', t('sms.none') || 'Off')}
           ${opt('twilio', 'Twilio (SMS + WhatsApp)')}
           ${opt('whatsapp_cloud', 'WhatsApp Cloud API')}
@@ -375,7 +375,7 @@ function renderSmsNotificationSettings() {
       </div>
       <div>
         <label style="margin-top:0;">${t('sms.channel') || 'Channel'}</label>
-        <select id="smsChannel" style="font-size:12.5px;">
+        <select id="smsChannel" style="font-size:var(--fs-meta, 12.5px);">
           <option value="whatsapp"${(cfg.channel || 'whatsapp') === 'whatsapp' ? ' selected' : ''}>WhatsApp</option>
           <option value="sms"${cfg.channel === 'sms' ? ' selected' : ''}>SMS</option>
         </select>
@@ -384,18 +384,18 @@ function renderSmsNotificationSettings() {
     <div id="smsProviderFields" style="${prov !== 'none' ? '' : 'display:none;'}margin-top:8px;">
       <div data-prov="twilio" style="${prov === 'twilio' ? '' : 'display:none;'}">
         <div class="inline-pair">
-          <div><label style="margin-top:0;">Account SID</label><input id="smsTwSid" value="${v(cfg.accountSid)}" placeholder="AC…" style="font-size:12.5px;"></div>
-          <div><label style="margin-top:0;">Auth Token</label><input id="smsTwToken" type="password" value="${v(cfg.authToken)}" placeholder="••••••••" style="font-size:12.5px;"></div>
+          <div><label style="margin-top:0;">Account SID</label><input id="smsTwSid" value="${v(cfg.accountSid)}" placeholder="AC…" style="font-size:var(--fs-meta, 12.5px);"></div>
+          <div><label style="margin-top:0;">Auth Token</label><input id="smsTwToken" type="password" value="${v(cfg.authToken)}" placeholder="••••••••" style="font-size:var(--fs-meta, 12.5px);"></div>
         </div>
         <label style="margin-top:8px;">${t('sms.from') || 'From number'}</label>
-        <input id="smsTwFrom" value="${v(cfg.from)}" placeholder="+1 555…" style="font-size:12.5px;">
+        <input id="smsTwFrom" value="${v(cfg.from)}" placeholder="+1 555…" style="font-size:var(--fs-meta, 12.5px);">
       </div>
       <div data-prov="whatsapp_cloud" style="${prov === 'whatsapp_cloud' ? '' : 'display:none;'}">
         <div class="inline-pair">
-          <div><label style="margin-top:0;">Phone Number ID</label><input id="smsWaId" value="${v(cfg.phoneNumberId)}" placeholder="1234567890" style="font-size:12.5px;"></div>
-          <div><label style="margin-top:0;">Access Token</label><input id="smsWaToken" type="password" value="${v(cfg.token)}" placeholder="EAA…" style="font-size:12.5px;"></div>
+          <div><label style="margin-top:0;">Phone Number ID</label><input id="smsWaId" value="${v(cfg.phoneNumberId)}" placeholder="1234567890" style="font-size:var(--fs-meta, 12.5px);"></div>
+          <div><label style="margin-top:0;">Access Token</label><input id="smsWaToken" type="password" value="${v(cfg.token)}" placeholder="EAA…" style="font-size:var(--fs-meta, 12.5px);"></div>
         </div>
-        <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('wab.hint')}</p>
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${t('wab.hint')}</p>
         ${(() => {
           // Which approved template each milestone sends by itself — the
           // Mac's WhatsAppBusinessSettings, writing the same
@@ -406,37 +406,37 @@ function renderSmsNotificationSettings() {
           const rows = WMsg.MILESTONES.map((m) => {
             const tp = map[m] || {};
             const langs = Array.isArray(tp.langs) ? tp.langs.join(', ') : '';
-            return html`<span style="font-size:12px;align-self:center;">${t('cu.m_' + m)}</span>
-              <input data-wab-name="${m}" value="${v(tp.name)}" placeholder="${v(WMsg.SUGGESTED_TEMPLATES[m])}" style="font-size:12.5px;">
-              <input data-wab-langs="${m}" value="${v(langs)}" placeholder="ar, en" style="font-size:12.5px;">`;
+            return html`<span style="font-size:var(--fs-meta, 12px);align-self:center;">${t('cu.m_' + m)}</span>
+              <input data-wab-name="${m}" value="${v(tp.name)}" placeholder="${v(WMsg.SUGGESTED_TEMPLATES[m])}" style="font-size:var(--fs-meta, 12.5px);">
+              <input data-wab-langs="${m}" value="${v(langs)}" placeholder="ar, en" style="font-size:var(--fs-meta, 12.5px);">`;
           });
           return html`<label style="margin-top:12px;">${t('cu.templates')}</label>
-            <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 4px;">${t('cu.templates_hint')}</p>
-            <p style="font-size:11.5px;color:var(--text-muted);margin:0;">${t('cu.params_basic')}</p>
-            <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 6px;">${t('cu.m_shipped')}: ${t('cu.params_shipped')}</p>
+            <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:2px 0 4px;">${t('cu.templates_hint')}</p>
+            <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0;">${t('cu.params_basic')}</p>
+            <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0 0 6px;">${t('cu.m_shipped')}: ${t('cu.params_shipped')}</p>
             <div id="wabTemplates" style="display:grid;grid-template-columns:auto minmax(0,1fr) 110px;gap:6px 8px;">
-              <span></span><span style="font-size:11.5px;color:var(--text-muted);">${t('cu.template_name')}</span><span style="font-size:11.5px;color:var(--text-muted);">${t('cu.langs')}</span>
+              <span></span><span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${t('cu.template_name')}</span><span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${t('cu.langs')}</span>
               ${rows}
             </div>`;
         })()}
       </div>
       <div data-prov="unifonic" style="${prov === 'unifonic' ? '' : 'display:none;'}">
         <div class="inline-pair">
-          <div><label style="margin-top:0;">AppSid</label><input id="smsUnSid" type="password" value="${v(cfg.appSid)}" placeholder="••••••••" style="font-size:12.5px;"></div>
-          <div><label style="margin-top:0;">${t('sms.sender') || 'Sender ID'}</label><input id="smsUnSender" value="${v(cfg.senderId)}" placeholder="Acme" style="font-size:12.5px;"></div>
+          <div><label style="margin-top:0;">AppSid</label><input id="smsUnSid" type="password" value="${v(cfg.appSid)}" placeholder="••••••••" style="font-size:var(--fs-meta, 12.5px);"></div>
+          <div><label style="margin-top:0;">${t('sms.sender') || 'Sender ID'}</label><input id="smsUnSender" value="${v(cfg.senderId)}" placeholder="Acme" style="font-size:var(--fs-meta, 12.5px);"></div>
         </div>
       </div>
       <div data-prov="webhook" style="${prov === 'webhook' ? '' : 'display:none;'}">
         <label style="margin-top:0;">${t('sms.url') || 'Webhook URL'}</label>
-        <input id="smsHookUrl" value="${v(cfg.url)}" placeholder="https://…" style="font-size:12.5px;">
+        <input id="smsHookUrl" value="${v(cfg.url)}" placeholder="https://…" style="font-size:var(--fs-meta, 12.5px);">
         <label style="margin-top:8px;">${t('sms.secret') || 'Shared secret (optional)'}</label>
-        <input id="smsHookSecret" type="password" value="${v(cfg.secret)}" placeholder="••••••••" style="font-size:12.5px;">
+        <input id="smsHookSecret" type="password" value="${v(cfg.secret)}" placeholder="••••••••" style="font-size:var(--fs-meta, 12.5px);">
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
       <button id="btnSaveSmsCfg" class="btn small primary">${t('common.save')}</button>
       <button id="btnTestSms" class="btn small">${t('sms.test') || 'Send test'}</button>
-      <span id="smsTestResult" style="font-size:12px;color:var(--text-muted);"></span>
+      <span id="smsTestResult" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);"></span>
     </div>`;
 
   const refreshProvFields = () => {
@@ -616,7 +616,7 @@ function renderAiSettings() {
   el.innerHTML = html`
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:0;">
       <input type="checkbox" id="aiEnabled" style="width:auto;margin:0;" ${ai.enabled ? 'checked' : ''}>
-      <span style="font-weight:600;font-size:13px;">${t('set.ai_master') || 'AI assist'}</span>
+      <span style="font-weight:600;font-size:var(--fs-body, 13px);">${t('set.ai_master') || 'AI assist'}</span>
     </label>
     <p class="ai-master-hint">${t('set.ai_hint') || ''}</p>
     <div class="ai-feats" id="aiFeatureList">${featureRows}</div>
@@ -634,7 +634,7 @@ function renderAiSettings() {
     <div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
       <button id="btnSaveAiSettings" class="btn primary small">${t('common.save') || 'Save'}</button>
       <button id="btnTestAiSettings" class="btn small">${t('calc.ai_test') || 'Test connection'}</button>
-      <span id="aiSettingsTestResult" style="font-size:12px;"></span>
+      <span id="aiSettingsTestResult" style="font-size:var(--fs-meta, 12px);"></span>
     </div>`;
 
   // The master switch only greys the per-feature rows out — it never rewrites
@@ -799,31 +799,31 @@ function renderSlicerSettings() {
     </div>`);
 
   el.innerHTML = html`
-    <p class="slicer-intro" style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${t('slicer.multi_intro') || 'Add the slicers you use. When you open a print file you can pick which one to launch; the default is used for slice-and-print elsewhere.'}</p>
+    <p class="slicer-intro" style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${t('slicer.multi_intro') || 'Add the slicers you use. When you open a print file you can pick which one to launch; the default is used for slice-and-print elsewhere.'}</p>
     <div style="display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap;">
       <button id="btnDetectSlicers" class="btn small" type="button">${_sIcoL('search', '🔍')}${t('slicer.detect') || 'Detect installed slicers'}</button>
-      <span id="slicerDetectResult" style="font-size:12px;color:var(--text-muted);"></span>
+      <span id="slicerDetectResult" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);"></span>
     </div>
-    <div class="slicer-list">${list.length ? rows : html`<p class="slicer-empty" style="font-size:12.5px;color:var(--text-muted);">${t('slicer.none') || 'No slicers configured yet.'}</p>`}</div>
+    <div class="slicer-list">${list.length ? rows : html`<p class="slicer-empty" style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);">${t('slicer.none') || 'No slicers configured yet.'}</p>`}</div>
     <details class="slicer-add" ${list.length ? '' : 'open'}>
-      <summary style="cursor:pointer;font-size:12.5px;font-weight:600;margin-top:12px;">＋ ${t('slicer.add') || 'Add a slicer'}</summary>
+      <summary style="cursor:pointer;font-size:var(--fs-meta, 12.5px);font-weight:600;margin-top:12px;">＋ ${t('slicer.add') || 'Add a slicer'}</summary>
       <div style="margin-top:10px;">
         <label style="margin-top:0;">${t('slicer.name_label') || 'Name (optional)'}</label>
-        <input type="text" id="slicerName" placeholder="PrusaSlicer" style="font-size:12.5px;">
+        <input type="text" id="slicerName" placeholder="PrusaSlicer" style="font-size:var(--fs-meta, 12.5px);">
         <label style="margin-top:10px;">${t('slicer.path_label') || 'Slicer program'}</label>
         <div style="display:flex;gap:8px;">
-          <input type="text" id="slicerPath" placeholder="/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer" style="flex:1;font-size:12.5px;">
+          <input type="text" id="slicerPath" placeholder="/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer" style="flex:1;font-size:var(--fs-meta, 12.5px);">
           <button id="btnSlicerBrowse" class="btn small" type="button">${t('slicer.browse') || 'Browse…'}</button>
         </div>
         <label style="margin-top:10px;">${t('slicer.args_label') || 'Slice command (advanced)'}</label>
-        <textarea id="slicerArgs" rows="2" style="font-size:12px;font-family:var(--mono,monospace);" placeholder="--export-gcode -o {output} {model}"></textarea>
-        <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${t('slicer.args_help') || 'Used for slice-and-print. Leave blank to just open the file in the slicer.'}</p>
+        <textarea id="slicerArgs" rows="2" style="font-size:var(--fs-meta, 12px);font-family:var(--mono,monospace);" placeholder="--export-gcode -o {output} {model}"></textarea>
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:4px 0 0;">${t('slicer.args_help') || 'Used for slice-and-print. Leave blank to just open the file in the slicer.'}</p>
         <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;color:var(--text-muted);">${t('slicer.preset') || 'Preset:'}</span>
+          <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('slicer.preset') || 'Preset:'}</span>
           <button class="btn ghost small" type="button" data-slicer-preset="prusa">PrusaSlicer</button>
           <button class="btn ghost small" type="button" data-slicer-preset="orca">OrcaSlicer</button>
           <button id="btnAddSlicer" class="btn primary small" type="button">＋ ${t('slicer.add') || 'Add slicer'}</button>
-          <span id="slicerAddResult" style="font-size:12px;"></span>
+          <span id="slicerAddResult" style="font-size:var(--fs-meta, 12px);"></span>
         </div>
       </div>
     </details>`;
@@ -904,8 +904,8 @@ async function openTeamModal() {
   const roleLabel = (r) => t('role.' + r) || r;
   const rolesOpts = ['manager', 'operator', 'viewer'].map((r) => html`<option value="${r}">${roleLabel(r)}</option>`);
   const rows = members.map((m) => html`<div class="card" data-mem="${m.email}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-bottom:6px;">
-      <div><div style="font-size:13px;">${m.email}</div><div style="font-size:11px;color:var(--text-muted);">${roleLabel(m.role)}${m.verified ? '' : ' · ' + t('team.unverified') || 'unverified'}</div></div>
-      ${m.role === 'owner' ? html`<span style="font-size:11px;color:var(--text-muted);">${t('team.owner') || 'owner'}</span>` : html`<button class="btn danger small" data-rm="${m.email}">${t('common.remove') || 'Remove'}</button>`}
+      <div><div style="font-size:var(--fs-body, 13px);">${m.email}</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${roleLabel(m.role)}${m.verified ? '' : ' · ' + t('team.unverified') || 'unverified'}</div></div>
+      ${m.role === 'owner' ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('team.owner') || 'owner'}</span>` : html`<button class="btn danger small" data-rm="${m.email}">${t('common.remove') || 'Remove'}</button>`}
     </div>`);
   openFormModal({
     title: t('team.title') || 'Team',
@@ -918,8 +918,8 @@ async function openTeamModal() {
         <select id="invRole">${rolesOpts}</select>
         <button id="invBtn" class="btn primary small" type="button">${t('team.send_invite') || 'Send invite'}</button>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('team.invite_hint') || 'They get an emailed code, choose “Join a team” in Khayt, and unlock with the shop’s shared sync passphrase.'}</p>
-      <span id="teamResult" style="font-size:12px;"></span>`,
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${t('team.invite_hint') || 'They get an emailed code, choose “Join a team” in Khayt, and unlock with the shop’s shared sync passphrase.'}</p>
+      <span id="teamResult" style="font-size:var(--fs-meta, 12px);"></span>`,
     onMount(modal) {
       modal.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
         const email = b.dataset.rm;
@@ -978,7 +978,7 @@ async function openOrgModal() {
     if (m.ok) members = m.members || [];
   }
 
-  const memberRows = members.map((id) => html`<div style="font-size:12.5px;padding:3px 0;font-family:monospace;">
+  const memberRows = members.map((id) => html`<div style="font-size:var(--fs-meta, 12.5px);padding:3px 0;font-family:monospace;">
       ${id}${id === c.shopId ? html` <span style="color:var(--text-muted);font-family:inherit;">· ${t('org.this_branch') || 'this branch'}</span>` : ''}
     </div>`);
 
@@ -987,25 +987,25 @@ async function openOrgModal() {
     title: t('org.title') || 'Organisation',
     noSave: true,
     bodyHtml: inOrg ? html`
-      <p style="font-size:13px;margin:0 0 8px;">${t('org.in_org') || 'This branch is part of an organisation. One organisation passphrase opens every branch in it.'}</p>
+      <p style="font-size:var(--fs-body, 13px);margin:0 0 8px;">${t('org.in_org') || 'This branch is part of an organisation. One organisation passphrase opens every branch in it.'}</p>
 
       <label>${t('org.branches') || 'Branches'}</label>
-      <div style="max-height:150px;overflow:auto;border:1px solid var(--border-soft);border-radius:6px;padding:6px 8px;">${memberRows}</div>
+      <div style="max-height:150px;overflow:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm, 6px);padding:6px 8px;">${memberRows}</div>
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
         <button id="orgOverviewBtn" class="btn primary small" type="button">${t('org.overview') || 'Across the branches'}</button>
         <button id="orgInviteBtn" class="btn small" type="button">${t('org.add_branch') || 'Add a branch'}</button>
         <button id="orgLeaveBtn" class="btn danger small" type="button">${t('org.leave') || 'Remove this branch'}</button>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('org.leave_note') || 'Removing this branch only closes the organisation’s way in. This branch’s own passphrase and recovery key keep working exactly as before.'}</p>
-      <span id="orgResult" style="font-size:12px;"></span>`
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${t('org.leave_note') || 'Removing this branch only closes the organisation’s way in. This branch’s own passphrase and recovery key keep working exactly as before.'}</p>
+      <span id="orgResult" style="font-size:var(--fs-meta, 12px);"></span>`
     : html`
-      <p style="font-size:13px;margin:0 0 8px;">${t('org.intro') || 'Run several branches? An organisation lets one passphrase open all of them, so you don’t keep a separate one per branch.'}</p>
+      <p style="font-size:var(--fs-body, 13px);margin:0 0 8px;">${t('org.intro') || 'Run several branches? An organisation lets one passphrase open all of them, so you don’t keep a separate one per branch.'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <button id="orgCreateBtn" class="btn primary small" type="button">${t('org.create') || 'Create an organisation'}</button>
         <button id="orgJoinBtn" class="btn small" type="button">${t('org.join') || 'Join with a code'}</button>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);">${t('org.own_pass_note') || 'The organisation gets its own passphrase and its own recovery key. This branch keeps the passphrase and recovery key it already has.'}</p>
-      <span id="orgResult" style="font-size:12px;"></span>`,
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${t('org.own_pass_note') || 'The organisation gets its own passphrase and its own recovery key. This branch keeps the passphrase and recovery key it already has.'}</p>
+      <span id="orgResult" style="font-size:var(--fs-meta, 12px);"></span>`,
     onMount(modal) {
       const res = modal.querySelector('#orgResult');
       const say = (msg, colour) => { res.textContent = msg; res.style.color = colour; };
@@ -1081,10 +1081,10 @@ function promptOrgUnlock(c) {
       title: t('org.unlock_title') || 'Open your branches',
       saveLabel: t('org.unlock_do') || 'Open',
       bodyHtml: html`
-        <p style="font-size:13px;">${t('org.unlock_hint') || 'Enter the organisation passphrase to read your other branches. It is not stored — Khayt asks again next time.'}</p>
+        <p style="font-size:var(--fs-body, 13px);">${t('org.unlock_hint') || 'Enter the organisation passphrase to read your other branches. It is not stored — Khayt asks again next time.'}</p>
         <label>${t('org.org_pass') || 'Organisation passphrase'}</label>
         <input type="password" id="orgUnlockPass" autocomplete="off">
-        <p id="orgUnlockErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
+        <p id="orgUnlockErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:14px;margin:6px 0 0;"></p>`,
       onSave: async (modal) => {
         const err = modal.querySelector('#orgUnlockErr');
         const got = await window.hubAPI.orgGet({ url: c.url, shopId: c.shopId, token: c.token });
@@ -1120,7 +1120,7 @@ function orgLateLine(su) {
     bits.push(html`<strong>${String(su.dueToday)}</strong> ${t('org.due_today') || 'due today'}`);
   }
   if (!bits.length) return '';
-  return html`<div style="font-size:12px;margin-top:1px;">${bits.map((b, i) => (i ? html` · ${b}` : b))}</div>`;
+  return html`<div style="font-size:var(--fs-meta, 12px);margin-top:1px;">${bits.map((b, i) => (i ? html` · ${b}` : b))}</div>`;
 }
 
 /**
@@ -1136,7 +1136,7 @@ function orgMoneyLine(m) {
   const owed = m.outstanding > 0
     ? html` · <span style="color:var(--warning,#d97706);">${fmtMoneyIn(m.outstanding, m.currency)} ${t('org.outstanding') || 'outstanding'}</span>`
     : '';
-  return html`<div style="font-size:12px;margin-top:1px;">${rev} ${t('org.earned') || 'earned'}${owed}</div>`;
+  return html`<div style="font-size:var(--fs-meta, 12px);margin-top:1px;">${rev} ${t('org.earned') || 'earned'}${owed}</div>`;
 }
 
 /**
@@ -1149,7 +1149,7 @@ function orgTotalMoneyLine(m) {
   if (!m || typeof m !== 'object') return '';
   if (m.mixed) {
     const list = (m.currencies || []).join(', ');
-    return html`<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">${(t('org.money_mixed') || 'Branches price in {list}, so there is no single chain total to show.').replace('{list}', list)}</div>`;
+    return html`<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:4px;">${(t('org.money_mixed') || 'Branches price in {list}, so there is no single chain total to show.').replace('{list}', list)}</div>`;
   }
   const owed = m.outstanding > 0
     ? html` · <strong>${fmtMoneyIn(m.outstanding, m.currency)}</strong> ${t('org.outstanding') || 'outstanding'}`
@@ -1157,7 +1157,7 @@ function orgTotalMoneyLine(m) {
   const partial = m.partial
     ? html` <span style="color:var(--warning,#d97706);">${t('org.money_partial') || '(some branches left out)'}</span>`
     : '';
-  return html`<div style="font-size:12.5px;margin-top:4px;">
+  return html`<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;">
     <strong>${fmtMoneyIn(m.revenue || 0, m.currency)}</strong> ${t('org.earned') || 'earned'}${owed}${partial}
   </div>`;
 }
@@ -1166,7 +1166,7 @@ async function renderOrgOverview(c) {
   openFormModal({
     title: t('org.overview') || 'Across the branches',
     noSave: true,
-    bodyHtml: html`<p id="orgOvLoading" style="font-size:13px;color:var(--text-muted);">${t('org.loading') || 'Reading your branches…'}</p>
+    bodyHtml: html`<p id="orgOvLoading" style="font-size:var(--fs-body, 13px);color:var(--text-muted);">${t('org.loading') || 'Reading your branches…'}</p>
       <div id="orgOvBody"></div>`,
     onMount: async (modal) => {
       // The day that decides what is late is the day of the person reading, not
@@ -1180,7 +1180,7 @@ async function renderOrgOverview(c) {
       const body = modal.querySelector('#orgOvBody');
       if (loading) loading.remove();
       if (!r.ok) {
-        body.innerHTML = html`<p style="color:var(--danger);font-size:13px;">✗ ${r.error || 'failed'}</p>`;
+        body.innerHTML = html`<p style="color:var(--danger);font-size:var(--fs-body, 13px);">✗ ${r.error || 'failed'}</p>`;
         return;
       }
       const n = (v) => String(v ?? 0);
@@ -1188,13 +1188,13 @@ async function renderOrgOverview(c) {
         const name = html`${b.shopId}${b.isSelf ? html` <span style="color:var(--text-muted);">· ${t('org.this_branch') || 'this branch'}</span>` : ''}`;
         if (b.error) {
           return html`<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
-            <div style="font-family:monospace;font-size:12.5px;">${name}</div>
-            <div style="font-size:12px;color:var(--danger);">✗ ${b.error}</div></div>`;
+            <div style="font-family:monospace;font-size:var(--fs-meta, 12.5px);">${name}</div>
+            <div style="font-size:var(--fs-meta, 12px);color:var(--danger);">✗ ${b.error}</div></div>`;
         }
         if (b.empty) {
           return html`<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
-            <div style="font-family:monospace;font-size:12.5px;">${name}</div>
-            <div style="font-size:12px;color:var(--text-muted);">${t('org.never_synced') || 'has not synced anything yet'}</div></div>`;
+            <div style="font-family:monospace;font-size:var(--fs-meta, 12.5px);">${name}</div>
+            <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('org.never_synced') || 'has not synced anything yet'}</div></div>`;
         }
         const su = b.summary || {};
         // localeTag() is what every other date in the app formats through, so a
@@ -1204,8 +1204,8 @@ async function renderOrgOverview(c) {
           ? new Date(su.lastActivity).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' })
           : '—';
         return html`<div style="padding:8px 0;border-bottom:1px solid var(--border-soft);">
-          <div style="font-family:monospace;font-size:12.5px;">${name}</div>
-          <div style="font-size:12.5px;margin-top:2px;">
+          <div style="font-family:monospace;font-size:var(--fs-meta, 12.5px);">${name}</div>
+          <div style="font-size:var(--fs-meta, 12.5px);margin-top:2px;">
             <strong>${n(su.inFlight)}</strong> ${t('org.in_flight') || 'in flight'}
             · <strong>${n(su.printing)}</strong> ${t('org.printing') || 'printing'}
             ${su.onHold ? html` · <strong>${n(su.onHold)}</strong> ${t('org.on_hold') || 'on hold'}` : ''}
@@ -1213,24 +1213,24 @@ async function renderOrgOverview(c) {
           </div>
           ${orgLateLine(su)}
           ${orgMoneyLine(su.money)}
-          <div style="font-size:11.5px;color:var(--text-muted);">${t('org.last_activity') || 'last change'}: ${when}</div>
+          <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${t('org.last_activity') || 'last change'}: ${when}</div>
         </div>`;
       });
 
       const tot = r.total || {};
       const unreachable = (tot.branches || 0) - (tot.reachable || 0);
       body.innerHTML = html`
-        <div style="padding:8px 10px;background:var(--bg-soft,rgba(127,127,127,.08));border-radius:6px;margin-bottom:8px;font-size:13px;">
+        <div style="padding:8px 10px;background:var(--bg-soft,rgba(127,127,127,.08));border-radius:var(--r-sm, 6px);margin-bottom:8px;font-size:var(--fs-body, 13px);">
           <strong>${n(tot.inFlight)}</strong> ${t('org.in_flight') || 'in flight'}
           · <strong>${n(tot.printing)}</strong> ${t('org.printing') || 'printing'}
           ${((tot.reachable === 1 ? t('org.across_one') : t('org.across_many'))
               || (tot.reachable === 1 ? 'across one branch' : 'across {n} branches')).replace('{n}', String(tot.reachable || 0))}
-          ${tot.overdue > 0 ? html`<div style="font-size:12.5px;margin-top:2px;"><strong style="color:var(--danger);">${n(tot.overdue)}</strong> ${t('org.overdue') || 'late'}${tot.dueToday > 0 ? html` · <strong>${n(tot.dueToday)}</strong> ${t('org.due_today') || 'due today'}` : ''}</div>` : ''}
+          ${tot.overdue > 0 ? html`<div style="font-size:var(--fs-meta, 12.5px);margin-top:2px;"><strong style="color:var(--danger);">${n(tot.overdue)}</strong> ${t('org.overdue') || 'late'}${tot.dueToday > 0 ? html` · <strong>${n(tot.dueToday)}</strong> ${t('org.due_today') || 'due today'}` : ''}</div>` : ''}
           ${orgTotalMoneyLine(tot.money)}
         </div>
         ${rows}
-        ${unreachable > 0 ? html`<p style="font-size:11.5px;color:var(--warning,#d97706);margin-top:8px;">${(t('org.n_unreadable') || '{n} branch(es) could not be read — the totals above leave them out.').replace('{n}', String(unreachable))}</p>` : ''}
-        <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('org.from_last_sync') || 'These figures come from each branch’s last sync, not from its screen right now.'}</p>`;
+        ${unreachable > 0 ? html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--warning,#d97706);margin-top:8px;">${(t('org.n_unreadable') || '{n} branch(es) could not be read — the totals above leave them out.').replace('{n}', String(unreachable))}</p>` : ''}
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${t('org.from_last_sync') || 'These figures come from each branch’s last sync, not from its screen right now.'}</p>`;
     },
   });
 }
@@ -1242,8 +1242,8 @@ function showOrgJoinCodeModal(code, expiresInSeconds) {
     title: t('org.code_title') || 'Add a branch',
     saveLabel: t('common.done') || 'Done',
     bodyHtml: html`
-      <p style="font-size:13px;">${(t('org.code_hint') || 'On the other branch’s computer, open Khayt Cloud → Organisation → “Join with a code” and enter this. It works once, and expires in {h} hours.').replace('{h}', String(hours))}</p>
-      <input type="text" readonly value="${code}" style="font-family:monospace;font-size:15px;letter-spacing:1px;" onclick="this.select()">`,
+      <p style="font-size:var(--fs-body, 13px);">${(t('org.code_hint') || 'On the other branch’s computer, open Khayt Cloud → Organisation → “Join with a code” and enter this. It works once, and expires in {h} hours.').replace('{h}', String(hours))}</p>
+      <input type="text" readonly value="${code}" style="font-family:monospace;font-size:var(--fs-body, 15px);letter-spacing:1px;" onclick="this.select()">`,
     onSave: () => {},
   });
 }
@@ -1261,8 +1261,8 @@ function createOrganisation(c) {
       <input type="password" id="orgPass2">
       <label style="margin-top:8px;">${t('org.this_pass') || 'This branch’s sync passphrase'}</label>
       <input type="password" id="orgShopPass" placeholder="${t('org.this_pass_ph') || 'so this branch can be added to the organisation'}">
-      <p style="font-size:11.5px;color:var(--text-muted);margin:8px 0 0;">${t('org.create_note') || 'This branch keeps its own passphrase and recovery key. The organisation passphrase is a second way in, not a replacement.'}</p>
-      <p id="orgErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:8px 0 0;">${t('org.create_note') || 'This branch keeps its own passphrase and recovery key. The organisation passphrase is a second way in, not a replacement.'}</p>
+      <p id="orgErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:14px;margin:6px 0 0;"></p>`,
     onSave: async (modal) => {
       const pass = modal.querySelector('#orgPass').value;
       const pass2 = modal.querySelector('#orgPass2').value;
@@ -1311,7 +1311,7 @@ function joinOrganisation(c) {
       <input type="password" id="orgJoinPass">
       <label style="margin-top:8px;">${t('org.this_pass') || 'This branch’s sync passphrase'}</label>
       <input type="password" id="orgJoinShopPass" placeholder="${t('org.this_pass_ph') || 'so this branch can be added to the organisation'}">
-      <p id="orgJoinErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
+      <p id="orgJoinErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:14px;margin:6px 0 0;"></p>`,
     onSave: async (modal) => {
       const code = modal.querySelector('#orgJoinCode').value.trim().toUpperCase();
       const orgPass = modal.querySelector('#orgJoinPass').value;
@@ -1345,8 +1345,8 @@ function showOrgRecoveryKeyModal(recoveryKey) {
     title: t('org.recovery_title') || 'Save the organisation recovery key',
     saveLabel: t('cloud.recovery_saved') || 'I saved it',
     bodyHtml: html`
-      <p style="font-size:13px;">${t('org.recovery_hint') || 'This opens the organisation if the organisation passphrase is forgotten. There is one for the whole organisation, and it is shown ONCE. Each branch also keeps its own recovery key, which still works.'}</p>
-      <input type="text" readonly value="${recoveryKey}" style="font-family:monospace;font-size:13px;" onclick="this.select()">`,
+      <p style="font-size:var(--fs-body, 13px);">${t('org.recovery_hint') || 'This opens the organisation if the organisation passphrase is forgotten. There is one for the whole organisation, and it is shown ONCE. Each branch also keeps its own recovery key, which still works.'}</p>
+      <input type="text" readonly value="${recoveryKey}" style="font-family:monospace;font-size:var(--fs-body, 13px);" onclick="this.select()">`,
     onSave: () => {},
   });
 }
@@ -1457,21 +1457,21 @@ async function openStorefrontModal() {
   const priceRowList = pubProducts.map((p) => {
     const nm = (p.nameEn || (typeof localName === 'function' ? localName(p) : '') || '').trim();
     return html`<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
-      <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${t('store.on_store_hint')}">
+      <label style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${t('store.on_store_hint')}">
         <input class="sfShow" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.on_store')}" type="checkbox" style="width:auto;margin:0;" ${p.storefrontHidden ? '' : 'checked'}>${t('store.on_store')}
       </label>
-      <span style="flex:1;min-width:90px;font-size:12.5px;">${nm}</span>
-      <input class="sfPrice" data-pid="${p.id}" aria-label="${nm || p.id} — ${cur}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${p.price != null ? String(p.price) : (p.basePrice != null ? String(p.basePrice) : '0')}" value="${sf.prices[p.id] != null ? String(sf.prices[p.id]) : ''}" style="width:72px;font-size:12.5px;text-align:end;" title="${cur}">
-      <input class="sfCat" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.category_ph') || 'category'}" type="text" maxlength="60" placeholder="${(typeof productCategoryOf === 'function' ? productCategoryOf(p) : (p.category || '')) || t('store.category_ph') || 'category'}" value="${sf.categories[p.id] || ''}" list="sfCatList" style="width:96px;font-size:12px;">
-      <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${t('store.sold_out') || 'Sold out'}">
+      <span style="flex:1;min-width:90px;font-size:var(--fs-meta, 12.5px);">${nm}</span>
+      <input class="sfPrice" data-pid="${p.id}" aria-label="${nm || p.id} — ${cur}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${p.price != null ? String(p.price) : (p.basePrice != null ? String(p.basePrice) : '0')}" value="${sf.prices[p.id] != null ? String(sf.prices[p.id]) : ''}" style="width:72px;font-size:var(--fs-meta, 12.5px);text-align:end;" title="${cur}">
+      <input class="sfCat" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.category_ph') || 'category'}" type="text" maxlength="60" placeholder="${(typeof productCategoryOf === 'function' ? productCategoryOf(p) : (p.category || '')) || t('store.category_ph') || 'category'}" value="${sf.categories[p.id] || ''}" list="sfCatList" style="width:96px;font-size:var(--fs-meta, 12px);">
+      <label style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);display:flex;align-items:center;gap:3px;cursor:pointer;" title="${t('store.sold_out') || 'Sold out'}">
         <input class="sfSold" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.sold_out') || 'Sold out'}" type="checkbox" style="width:auto;margin:0;" ${sf.soldOut[p.id] ? 'checked' : ''}>${t('store.sold_out') || 'Sold out'}
       </label>
-      <input class="sfStock" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.stock_qty')}" type="number" min="0" step="1" inputmode="numeric" placeholder="${t('store.stock_qty')}" value="${sf.stockQty[p.id] != null ? String(sf.stockQty[p.id]) : ''}" title="${t('store.stock_hint')}" style="width:64px;font-size:12.5px;text-align:end;">
-      <input class="sfOpts" data-pid="${p.id}" type="text" maxlength="240" placeholder="${t('store.options_ph') || 'Options — Color: Black, White; Size: S, M'}" value="${sf.options[p.id] || ''}" title="${t('store.options_hint') || 'Optional product choices. Format: Group: value, value; Group: value'}" style="flex-basis:100%;font-size:12px;">
+      <input class="sfStock" data-pid="${p.id}" aria-label="${nm || p.id} — ${t('store.stock_qty')}" type="number" min="0" step="1" inputmode="numeric" placeholder="${t('store.stock_qty')}" value="${sf.stockQty[p.id] != null ? String(sf.stockQty[p.id]) : ''}" title="${t('store.stock_hint')}" style="width:64px;font-size:var(--fs-meta, 12.5px);text-align:end;">
+      <input class="sfOpts" data-pid="${p.id}" type="text" maxlength="240" placeholder="${t('store.options_ph') || 'Options — Color: Black, White; Size: S, M'}" value="${sf.options[p.id] || ''}" title="${t('store.options_hint') || 'Optional product choices. Format: Group: value, value; Group: value'}" style="flex-basis:100%;font-size:var(--fs-meta, 12px);">
     </div>`;
   });
   // An array is truthy even when empty: ask its length (the empty catalogue says so).
-  const priceRows = priceRowList.length ? priceRowList : html`<p style="font-size:12px;color:var(--text-muted);">${t('store.no_products') || 'Add products to your catalog first'}</p>`;
+  const priceRows = priceRowList.length ? priceRowList : html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('store.no_products') || 'Add products to your catalog first'}</p>`;
   /* Offer the categories the CATALOGUE already uses, not only the ones typed
    * into this dialog before — otherwise the box that is meant to stop drift is
    * the one place that cannot see it. */
@@ -1483,11 +1483,11 @@ async function openStorefrontModal() {
     title: t('store.title') || 'Storefront',
     noSave: true,
     bodyHtml: html`
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 12px;">${t('store.intro') || 'Publish your product catalog as a public page customers can browse. Their selections arrive in Order requests as draft quotes.'}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 12px;">${t('store.intro') || 'Publish your product catalog as a public page customers can browse. Their selections arrive in Order requests as draft quotes.'}</p>
       <label>${t('store.note_label') || 'Shop note (optional)'}</label>
       <input id="storeNote" type="text" maxlength="200" placeholder="${t('store.note_ph') || 'e.g. Lead time ~3 days · Riyadh pickup'}" value="${sf.note || ''}">
       <label style="margin-top:14px;">${t('store.prices_label') || 'Prices (leave blank to hide)'}</label>
-      <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:8px;padding:8px;">${priceRows}</div>
+      <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm, 8px);padding:8px;">${priceRows}</div>
       <datalist id="sfCatList">${catList.map((c) => html`<option value="${c}">`)}</datalist>
       <div class="inline-pair" style="margin-top:12px;">
         <div>
@@ -1509,7 +1509,7 @@ async function openStorefrontModal() {
           <input id="storePayUrl" type="url" placeholder="https://pay…/{amount}" value="${sf.payUrl || ''}">
         </div>
       </div>
-      <p style="font-size:11px;color:var(--text-muted);margin-top:4px;">${t('store.pay_url_hint') || 'Paste a payment link from any provider; use {amount} or {total} where the figure goes. The customer pays there before sending the order.'}</p>
+      <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">${t('store.pay_url_hint') || 'Paste a payment link from any provider; use {amount} or {total} where the figure goes. The customer pays there before sending the order.'}</p>
       <div class="inline-pair" style="margin-top:12px;">
         <div>
           <label style="margin-top:0;">${t('store.tax_rate') || 'Tax / VAT %'}</label>
@@ -1531,17 +1531,17 @@ async function openStorefrontModal() {
         <button id="storeCopy" class="btn ghost small" type="button">${t('store.copy_link') || 'Copy link'}</button>
         <button id="storeUnpublish" class="btn danger small" type="button">${t('store.unpublish') || 'Unpublish'}</button>
       </div>
-      <div style="margin-top:10px;font-size:11.5px;color:var(--text-muted);word-break:break-all;">${link}</div>
-      <span id="storeResult" style="font-size:12px;display:block;margin-top:8px;"></span>
+      <div style="margin-top:10px;font-size:var(--fs-meta, 11.5px);color:var(--text-muted);word-break:break-all;">${link}</div>
+      <span id="storeResult" style="font-size:var(--fs-meta, 12px);display:block;margin-top:8px;"></span>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:14px 0;">
       <label style="margin-top:0;">${t('store.insights') || 'Storefront insights'}</label>
-      <div id="storeInsights" style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">${t('common.loading') || '…'}</div>
+      <div id="storeInsights" style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-top:4px;">${t('common.loading') || '…'}</div>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:14px 0;">
       <label style="margin-top:0;">${t('store.reviews') || 'Customer reviews'} <span id="storeRating" style="color:var(--accent);font-weight:600;"></span></label>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 6px;">${t('store.reviews_hint') || 'Share this link after an order to collect a rating; the average shows on your storefront.'}</p>
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:2px 0 6px;">${t('store.reviews_hint') || 'Share this link after an order to collect a rating; the average shows on your storefront.'}</p>
       <button id="storeReviewCopy" class="btn ghost small" type="button">${t('store.review_link') || 'Copy review link'}</button>
-      <div style="margin-top:6px;font-size:11.5px;color:var(--text-muted);word-break:break-all;">${reviewLink}</div>
-      <div id="storeReviewList" style="margin-top:10px;font-size:12px;"></div>`,
+      <div style="margin-top:6px;font-size:var(--fs-meta, 11.5px);color:var(--text-muted);word-break:break-all;">${reviewLink}</div>
+      <div id="storeReviewList" style="margin-top:10px;font-size:var(--fs-meta, 12px);"></div>`,
     onMount(modal) {
       /* Remember that a human TOUCHED a stock box, not merely that the number
        * ended up different.
@@ -1571,12 +1571,12 @@ async function openStorefrontModal() {
         row.className = 'sfPromoRow';
         row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;';
         row.innerHTML = html`
-          <input class="pCode" type="text" maxlength="32" placeholder="${t('store.promo_code') || 'CODE'}" value="${p.code || ''}" style="flex:1;min-width:90px;font-size:12px;text-transform:uppercase;">
-          <select class="pType" style="font-size:12px;width:auto;"><option value="pct"${p.type !== 'fixed' ? ' selected' : ''}>%</option><option value="fixed"${p.type === 'fixed' ? ' selected' : ''}>${cur}</option></select>
-          <input class="pValue" type="number" min="0" step="0.01" placeholder="0" value="${p.value != null ? String(p.value) : ''}" style="width:62px;font-size:12px;">
-          <input class="pExpires" type="date" value="${p.expires || ''}" title="${t('store.promo_expires') || 'Expires (optional)'}" style="width:130px;font-size:12px;">
-          <input class="pMax" type="number" min="0" step="1" placeholder="∞" value="${p.maxUses ? String(p.maxUses) : ''}" title="${t('store.promo_max') || 'Max uses (blank = unlimited)'}" style="width:54px;font-size:12px;">
-          <button type="button" class="btn danger small pDel" style="font-size:11px;" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
+          <input class="pCode" type="text" maxlength="32" placeholder="${t('store.promo_code') || 'CODE'}" value="${p.code || ''}" style="flex:1;min-width:90px;font-size:var(--fs-meta, 12px);text-transform:uppercase;">
+          <select class="pType" style="font-size:var(--fs-meta, 12px);width:auto;"><option value="pct"${p.type !== 'fixed' ? ' selected' : ''}>%</option><option value="fixed"${p.type === 'fixed' ? ' selected' : ''}>${cur}</option></select>
+          <input class="pValue" type="number" min="0" step="0.01" placeholder="0" value="${p.value != null ? String(p.value) : ''}" style="width:62px;font-size:var(--fs-meta, 12px);">
+          <input class="pExpires" type="date" value="${p.expires || ''}" title="${t('store.promo_expires') || 'Expires (optional)'}" style="width:130px;font-size:var(--fs-meta, 12px);">
+          <input class="pMax" type="number" min="0" step="1" placeholder="∞" value="${p.maxUses ? String(p.maxUses) : ''}" title="${t('store.promo_max') || 'Max uses (blank = unlimited)'}" style="width:54px;font-size:var(--fs-meta, 12px);">
+          <button type="button" class="btn danger small pDel" style="font-size:var(--fs-eyebrow, 11px);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
         row.querySelector('.pDel').addEventListener('click', () => row.remove());
         return row;
       };
@@ -1597,9 +1597,9 @@ async function openStorefrontModal() {
         row.className = 'sfShipRow';
         row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;';
         row.innerHTML = html`
-          <input class="shLabel" type="text" maxlength="60" placeholder="${t('store.ship_label_ph') || 'e.g. Courier, Pickup'}" value="${m.label || ''}" style="flex:1;font-size:12.5px;">
-          <input class="shPrice" type="number" min="0" step="0.01" placeholder="0" value="${m.price != null && m.price !== '' ? String(m.price) : ''}" style="width:80px;font-size:12.5px;text-align:end;" title="${cur}">
-          <button type="button" class="btn danger small shDel" style="font-size:11px;" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
+          <input class="shLabel" type="text" maxlength="60" placeholder="${t('store.ship_label_ph') || 'e.g. Courier, Pickup'}" value="${m.label || ''}" style="flex:1;font-size:var(--fs-meta, 12.5px);">
+          <input class="shPrice" type="number" min="0" step="0.01" placeholder="0" value="${m.price != null && m.price !== '' ? String(m.price) : ''}" style="width:80px;font-size:var(--fs-meta, 12.5px);text-align:end;" title="${cur}">
+          <button type="button" class="btn danger small shDel" style="font-size:var(--fs-eyebrow, 11px);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>`;
         row.querySelector('.shDel').addEventListener('click', () => row.remove());
         return row;
       };
@@ -1723,7 +1723,7 @@ async function openStorefrontModal() {
             <span style="color:var(--accent);white-space:nowrap;">${'★'.repeat(rv.stars)}</span>
             <div style="flex:1;min-width:0;">
               <div style="word-break:break-word;">${rv.comment}</div>
-              <div style="font-size:11px;color:var(--text-muted);">${rv.name || t('store.review_anon') || 'Anonymous'}
+              <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${rv.name || t('store.review_anon') || 'Anonymous'}
                 · ${rv.day}
                 · ${rv.verified ? t('store.review_verified') || 'verified customer' : t('store.review_unverified') || 'unverified'}</div>
             </div>
@@ -1747,7 +1747,7 @@ async function openStorefrontModal() {
         const s = SI.insights(r && r.ok && r.stats);
         if (s.empty) { insEl.textContent = t('store.insights_empty') || 'No storefront activity yet.'; return; }
         const conv = s.conversionPct;
-        const stat = (n, lbl) => html`<span style="display:inline-block;margin-inline-end:14px;"><b style="color:var(--text);font-size:15px;">${n}</b> ${lbl}</span>`;
+        const stat = (n, lbl) => html`<span style="display:inline-block;margin-inline-end:14px;"><b style="color:var(--text);font-size:var(--fs-head, 15px);">${n}</b> ${lbl}</span>`;
         // An array, never +: adding html`` pieces makes one plain string that the tag escapes as text.
         const funnel = [stat(s.views, t('store.ins_views') || 'views'), stat(s.carts, t('store.ins_carts') || 'carts'),
           stat(s.orders, t('store.ins_orders') || 'orders'), stat(conv + '%', t('store.ins_conv') || 'conversion')];
@@ -1850,12 +1850,12 @@ function openCloudSignInAgain(c) {
     saveLabel: t('cloud.signin_again'),
     sizeLg: false,
     bodyHtml: html`
-      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${t('cloud.signin_body')}</p>
+      <p class="muted" style="font-size:var(--fs-meta, 12.5px);margin:0 0 12px;">${t('cloud.signin_body')}</p>
       <label>${t('cloud.email') || 'Email'}</label>
       <input type="email" value="${c.email || ''}" disabled>
       <label style="margin-top:8px;">${t('cloud.password') || 'Account password'}</label>
       <input type="password" id="signInAgainPass" autocomplete="current-password">
-      <p id="signInAgainError" role="alert" style="color:var(--danger);font-size:12.5px;margin:10px 0 0;" hidden></p>`,
+      <p id="signInAgainError" role="alert" style="color:var(--danger);font-size:var(--fs-meta, 12.5px);margin:10px 0 0;" hidden></p>`,
     async onSave(modal) {
       const say = (msg) => { const p = modal.querySelector('#signInAgainError'); p.textContent = msg; p.hidden = false; return false; };
       const password = modal.querySelector('#signInAgainPass').value;
@@ -1899,15 +1899,15 @@ function openCloudRecovery(c) {
     saveLabel: t('cloud.recover_save'),
     sizeLg: false,
     bodyHtml: html`
-      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${t('cloud.recover_body')}</p>
+      <p class="muted" style="font-size:var(--fs-meta, 12.5px);margin:0 0 12px;">${t('cloud.recover_body')}</p>
       <label>${t('cloud.recover_key')}</label>
       <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="${t('cloud.recover_key_ph')}" dir="ltr">
       <label style="margin-top:8px;">${t('cloud.recover_new')}</label>
       <input type="password" id="recoverPass" autocomplete="new-password">
       <label style="margin-top:8px;">${t('cloud.recover_again')}</label>
       <input type="password" id="recoverPass2" autocomplete="new-password">
-      <p id="recoverError" role="alert" style="color:var(--danger);background:color-mix(in srgb, var(--danger) 10%, transparent);border-radius:6px;padding:8px 10px;font-size:12.5px;margin:10px 0 0;" hidden></p>
-      <p class="muted" style="font-size:11.5px;margin:12px 0 0;">${t('cloud.recover_keeps')}</p>`,
+      <p id="recoverError" role="alert" style="color:var(--danger);background:color-mix(in srgb, var(--danger) 10%, transparent);border-radius:var(--r-sm, 6px);padding:8px 10px;font-size:var(--fs-meta, 12.5px);margin:10px 0 0;" hidden></p>
+      <p class="muted" style="font-size:var(--fs-meta, 11.5px);margin:12px 0 0;">${t('cloud.recover_keeps')}</p>`,
     async onSave(modal) {
       const say = (key) => { const p = modal.querySelector('#recoverError'); p.textContent = t(key); p.hidden = false; return false; };
       // Spaces, dashes and line breaks as it was written down do not matter.
@@ -1938,8 +1938,8 @@ function showRecoveryKeyModal(recoveryKey, onDone) {
     title: t('cloud.recovery_title') || 'Save your recovery key',
     saveLabel: t('cloud.recovery_saved') || 'I saved it',
     bodyHtml: html`
-      <p style="font-size:13px;">${t('cloud.recovery_hint') || 'This recovers your cloud data if you forget your passphrase. Shown ONCE — store it safely; it cannot be recovered for you.'}</p>
-      <input type="text" readonly value="${recoveryKey}" style="font-family:monospace;font-size:13px;" onclick="this.select()">`,
+      <p style="font-size:var(--fs-body, 13px);">${t('cloud.recovery_hint') || 'This recovers your cloud data if you forget your passphrase. Shown ONCE — store it safely; it cannot be recovered for you.'}</p>
+      <input type="text" readonly value="${recoveryKey}" style="font-family:monospace;font-size:var(--fs-body, 13px);" onclick="this.select()">`,
     onSave: () => { if (typeof onDone === 'function') setTimeout(onDone, 0); },
   });
 }
@@ -1950,13 +1950,13 @@ function showResetPasswordModal(url, email) {
     title: t('cloud.reset_title') || 'Reset password',
     saveLabel: t('cloud.reset_do') || 'Reset password',
     bodyHtml: html`
-      <p style="font-size:13px;">${t('cloud.reset_sent') || 'If that email has an account, we sent a reset code to'} <strong>${email}</strong>. ${t('cloud.reset_enter') || 'Enter it below with your new account password.'}</p>
+      <p style="font-size:var(--fs-body, 13px);">${t('cloud.reset_sent') || 'If that email has an account, we sent a reset code to'} <strong>${email}</strong>. ${t('cloud.reset_enter') || 'Enter it below with your new account password.'}</p>
       <label>${t('cloud.reset_code') || 'Reset code'}</label>
       <input type="text" id="rpCode" autocomplete="one-time-code" style="font-family:monospace;text-transform:uppercase;">
       <label style="margin-top:8px;">${t('cloud.reset_newpw') || 'New account password'}</label>
       <input type="password" id="rpPass" placeholder="${t('cloud.password_ph') || 'signs you in on any device (8+ chars)'}">
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.reset_note') || 'This changes your account password only — your data stays encrypted; you’ll still unlock with your sync passphrase.'}</p>
-      <p id="rpErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${t('cloud.reset_note') || 'This changes your account password only — your data stays encrypted; you’ll still unlock with your sync passphrase.'}</p>
+      <p id="rpErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:14px;margin:6px 0 0;"></p>`,
     onSave: async (modal) => {
       const code = modal.querySelector('#rpCode').value.trim().toUpperCase();
       const newPassword = modal.querySelector('#rpPass').value;
@@ -2001,19 +2001,19 @@ function showVerifyEmailModal(url, email, sender) {
   // take, name the address it comes from when the server tells us, and offer a
   // resend without making them close the dialog and start again.
   const fromLine = sender
-    ? html`<p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${t('cloud.verify_from', { sender }) || `It is sent from ${sender}.`}</p>`
+    ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:4px 0 0;">${t('cloud.verify_from', { sender }) || `It is sent from ${sender}.`}</p>`
     : '';
   openFormModal({
     title: t('cloud.verify_title') || 'Verify your email',
     saveLabel: t('cloud.verify_do') || 'Verify',
     bodyHtml: html`
-      <p style="font-size:13px;">${t('cloud.verify_sent') || 'We emailed a verification code to'} <strong>${email}</strong>.</p>
-      <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${t('cloud.verify_spam') || 'It can take a minute. If it does not arrive, check your spam or junk folder.'}</p>
+      <p style="font-size:var(--fs-body, 13px);">${t('cloud.verify_sent') || 'We emailed a verification code to'} <strong>${email}</strong>.</p>
+      <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:4px 0 0;">${t('cloud.verify_spam') || 'It can take a minute. If it does not arrive, check your spam or junk folder.'}</p>
       ${fromLine}
       <label style="margin-top:8px;">${t('cloud.verify_code') || 'Verification code'}</label>
       <input type="text" id="veCode" autocomplete="one-time-code" style="font-family:monospace;text-transform:uppercase;">
       <button type="button" id="veResend" class="btn ghost small" style="margin-top:6px;">${t('cloud.verify_resend') || 'Send it again'}</button>
-      <p id="veErr" style="color:var(--danger);font-size:12px;min-height:14px;margin:6px 0 0;"></p>`,
+      <p id="veErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:14px;margin:6px 0 0;"></p>`,
     onMount: (modal) => {
       modal.querySelector('#veResend')?.addEventListener('click', async (ev) => {
         const btn = ev.currentTarget;
@@ -2168,7 +2168,7 @@ function openDuplicateNumbers() {
   // left the shop (not printed, not sent): a number on a customer's paper is never changed (#3075 review).
   const action = (g, j) => {
     if (g.kind !== 'credit_note') return html`<button type="button" class="btn ghost small dupRenumber" data-id="${j.id}" data-number="${g.number}" data-year="${g.year}">${t('dupnum.renumber')}</button>`;
-    if (j.sent) return html`<span style="font-size:11px;color:var(--text-muted);">${t('dupnum.cn_out')}</span>`;
+    if (j.sent) return html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('dupnum.cn_out')}</span>`;
     return html`<button type="button" class="btn ghost small dupRenumberCn" data-id="${j.id}" data-note="${j.noteId}" data-number="${g.number}">${t('dupnum.renumber')}</button>`;
   };
   const rows = dups.map((g) => html`
@@ -2177,7 +2177,7 @@ function openDuplicateNumbers() {
         ${g.jobs.map((j) => html`
           <div style="display:flex;gap:8px;align-items:center;padding:3px 0;">
             <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${j.project || j.ref}</span>
-            <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-num);">${j.date}</span>
+            <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);font-family:var(--font-num);">${j.date}</span>
             ${action(g, j)}
           </div>`)}
       </div>`);
@@ -2188,7 +2188,7 @@ function openDuplicateNumbers() {
           <button class="btn ghost small" id="dupNumbersClose" aria-label="Close" title="Close">×</button>
         </div>
         <div class="modal-body">
-          <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">${t('dupnum.why')}</p>
+          <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-top:0;">${t('dupnum.why')}</p>
           ${rows}
         </div>
       </div>`);
@@ -2608,7 +2608,7 @@ async function showCloudPlanPicker(c, billing) {
     const per = p.period === 'year' ? t('cplan.per_year') : t('plans.per_month');
     const usd = Number(p.priceUsd) || (lp && lp.price && Number(lp.price.USD)) || 0;
     const price = sar
-      ? html`<span style="font-weight:700;">${`${sar} SAR`}</span><span style="font-size:11px;color:var(--text-muted);">${per}${usd ? ` · $${usd}` : ''}</span>`
+      ? html`<span style="font-weight:700;">${`${sar} SAR`}</span><span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${per}${usd ? ` · $${usd}` : ''}</span>`
       : html`<span style="font-weight:700;">${t('plans.price_free')}</span>`;
     // The catalogue's own words when this app knows the plan; otherwise the
     // server's limits, so a plan added on the server is still described.
@@ -2618,21 +2618,21 @@ async function showCloudPlanPicker(c, billing) {
       L.maxActiveLinks ? t('cplan.links', { n: L.maxActiveLinks }) : (L.maxVaultBytes ? t('cplan.no_links') : ''),
       L.publishing ? t('cplan.selling') : '',
     ].filter(Boolean);
-    const chip = (text, tint) => html`<div style="display:inline-block;font-size:11.5px;font-weight:700;margin-top:3px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb, ${tint} 18%, transparent);">${text}</div>`;
+    const chip = (text, tint) => html`<div style="display:inline-block;font-size:var(--fs-meta, 11.5px);font-weight:700;margin-top:3px;padding:1px 7px;border-radius:var(--r-pill, 999px);background:color-mix(in srgb, ${tint} 18%, transparent);">${text}</div>`;
     const btn = {
       current: chip(t('cplan.current'), 'var(--accent,#3b82f6)'),
       upgrade: html`<button type="button" class="btn small primary" data-plan-pick="${p.name}">${t('cplan.upgrade_free')}</button>`,
       downgrade: html`<button type="button" class="btn small" data-plan-pick="${p.name}">${t('cplan.switch_to', { plan: label })}</button>`,
       soon: html`<button type="button" class="btn small" disabled>${t('cplan.opens_soon')}</button>`,
-      paid: html`<span style="font-size:11.5px;color:var(--text-muted);">${t('cplan.paid_elsewhere')}</span>`,
+      paid: html`<span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${t('cplan.paid_elsewhere')}</span>`,
       none: '',
     }[a.action] || '';
     return html`
-      <div data-plan-card="${p.name}" style="flex:1 1 180px;min-width:170px;border:1px solid ${a.action === 'current' ? 'var(--accent,#3b82f6)' : 'var(--border,#3a3a3a)'};border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;">
-        <div style="font-weight:600;font-size:13px;">${label}</div>
+      <div data-plan-card="${p.name}" style="flex:1 1 180px;min-width:170px;border:1px solid ${a.action === 'current' ? 'var(--accent,#3b82f6)' : 'var(--border,#3a3a3a)'};border-radius:var(--r-sm, 8px);padding:10px 12px;display:flex;flex-direction:column;gap:2px;">
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);">${label}</div>
         <div style="display:flex;align-items:baseline;gap:3px;flex-wrap:wrap;">${price}</div>
         ${sar && betaFree ? chip(t('plans.free_during_beta'), 'var(--success,#16a34a)') : ''}
-        <ul style="margin:6px 0 8px;padding-inline-start:16px;font-size:11.5px;line-height:1.55;flex:1;">
+        <ul style="margin:6px 0 8px;padding-inline-start:16px;font-size:var(--fs-meta, 11.5px);line-height:1.55;flex:1;">
           ${lines.map((x) => html`<li>${x}</li>`)}
         </ul>
         <div>${btn}</div>
@@ -2905,7 +2905,7 @@ function renderPrintLibProviderFields(preset) {
     input.value = seed[v.key] || '';
     input.placeholder = v.hint || '';
     const hint = document.createElement('p');
-    hint.style.cssText = 'font-size:11px;color:var(--text-muted);margin:4px 0 0;';
+    hint.style.cssText = 'font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;';
     hint.textContent = v.hint || '';
     wrap.appendChild(label); wrap.appendChild(input); wrap.appendChild(hint);
     box.appendChild(wrap);
@@ -3488,7 +3488,7 @@ function cloudPortalTrialHtml() {
   // it cannot fail contrast in a light theme the way a coloured text token can.
   const tint = over ? 'var(--danger,#dc2626)' : 'var(--warning,#d97706)';
   return html`
-    <p style="font-size:11.5px;margin:0 0 10px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb, ${tint} 12%, transparent);border:1px solid color-mix(in srgb, ${tint} 55%, transparent);">
+    <p style="font-size:var(--fs-meta, 11.5px);margin:0 0 10px;padding:6px 9px;border-radius:var(--r-sm, 6px);background:color-mix(in srgb, ${tint} 12%, transparent);border:1px solid color-mix(in srgb, ${tint} 55%, transparent);">
       ${msg}
     </p>`;
 }
@@ -3508,25 +3508,25 @@ function cloudPlansHtml() {
       ? html`<s style="color:var(--text-muted);font-weight:600;">${priceText}</s>`
       : html`<span style="font-weight:700;">${priceText}</span>`;
     const per = p.price.free ? '' :
-      html`<span style="font-size:11px;color:var(--text-muted);">${t('plans.per_month') || '/mo'}</span>`;
+      html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('plans.per_month') || '/mo'}</span>`;
     // Colour carries meaning through the TINT, never through the text colour.
     // --success and --warning are not defined by every theme (flow defines
     // neither), so they fall back to the styles.css defaults — and #f5a623 as
     // text on a light background is the 1.77:1 contrast failure that shipped in
     // beta.18. A tinted panel with normal-coloured text cannot fail that way.
     const now = p.price.strike
-      ? html`<div style="display:inline-block;font-size:11.5px;font-weight:700;margin-top:3px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb, var(--success,#16a34a) 18%, transparent);">${t('plans.free_during_beta') || 'Free during beta'}</div>`
+      ? html`<div style="display:inline-block;font-size:var(--fs-meta, 11.5px);font-weight:700;margin-top:3px;padding:1px 7px;border-radius:var(--r-pill, 999px);background:color-mix(in srgb, var(--success,#16a34a) 18%, transparent);">${t('plans.free_during_beta') || 'Free during beta'}</div>`
       : '';
     const soon = p.soon
-      ? html`<span style="font-size:10.5px;font-weight:600;color:var(--text-muted);border:1px solid var(--border,#3a3a3a);border-radius:999px;padding:1px 6px;margin-inline-start:6px;">${t('plans.soon') || 'Not built yet'}</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 10.5px);font-weight:600;color:var(--text-muted);border:1px solid var(--border,#3a3a3a);border-radius:var(--r-pill, 999px);padding:1px 6px;margin-inline-start:6px;">${t('plans.soon') || 'Not built yet'}</span>`
       : '';
     return html`
-      <div style="flex:1 1 180px;min-width:170px;border:1px solid var(--border,#3a3a3a);border-radius:8px;padding:10px 12px;">
-        <div style="font-weight:600;font-size:13px;margin-bottom:2px;">${p.label}${soon}</div>
+      <div style="flex:1 1 180px;min-width:170px;border:1px solid var(--border,#3a3a3a);border-radius:var(--r-sm, 8px);padding:10px 12px;">
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:2px;">${p.label}${soon}</div>
         <div style="display:flex;align-items:baseline;gap:3px;">${price}${per}</div>
         ${now}
-        <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${p.tagline}</div>
-        <ul style="margin:0;padding-inline-start:16px;font-size:11.5px;line-height:1.55;">
+        <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 8px;">${p.tagline}</div>
+        <ul style="margin:0;padding-inline-start:16px;font-size:var(--fs-meta, 11.5px);line-height:1.55;">
           ${p.features.map((f) => html`<li>${f.label}</li>`)}
         </ul>
       </div>`;
@@ -3535,10 +3535,10 @@ function cloudPlansHtml() {
   return html`
     <div style="margin-top:14px;border-top:1px solid var(--border,#3a3a3a);padding-top:12px;">
       ${cloudPortalTrialHtml()}
-      <p style="font-size:12.5px;font-weight:600;margin:0 0 2px;">${t('plans.title') || 'What Khayt Cloud costs'}</p>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 10px;">${t('plans.intro') || 'The desktop app is free forever and works with no account. These prices are only for the hosted service.'}</p>
-      ${betaFree ? html`<p style="font-size:11.5px;margin:0 0 10px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb, var(--success,#16a34a) 12%, transparent);border:1px solid color-mix(in srgb, var(--success,#16a34a) 55%, transparent);">${t('plans.beta_note') || 'Khayt Cloud is in beta, so every plan is free right now. The prices below are what they will cost, shown early so nothing comes as a surprise later.'}</p>` : ''}
-      <p id="cloudPlanPickNote" style="display:none;font-size:11.5px;margin:0 0 10px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb, var(--warning,#d97706) 12%, transparent);border:1px solid color-mix(in srgb, var(--warning,#d97706) 55%, transparent);"></p>
+      <p style="font-size:var(--fs-meta, 12.5px);font-weight:600;margin:0 0 2px;">${t('plans.title') || 'What Khayt Cloud costs'}</p>
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0 0 10px;">${t('plans.intro') || 'The desktop app is free forever and works with no account. These prices are only for the hosted service.'}</p>
+      ${betaFree ? html`<p style="font-size:var(--fs-meta, 11.5px);margin:0 0 10px;padding:6px 9px;border-radius:var(--r-sm, 6px);background:color-mix(in srgb, var(--success,#16a34a) 12%, transparent);border:1px solid color-mix(in srgb, var(--success,#16a34a) 55%, transparent);">${t('plans.beta_note') || 'Khayt Cloud is in beta, so every plan is free right now. The prices below are what they will cost, shown early so nothing comes as a surprise later.'}</p>` : ''}
+      <p id="cloudPlanPickNote" style="display:none;font-size:var(--fs-meta, 11.5px);margin:0 0 10px;padding:6px 9px;border-radius:var(--r-sm, 6px);background:color-mix(in srgb, var(--warning,#d97706) 12%, transparent);border:1px solid color-mix(in srgb, var(--warning,#d97706) 55%, transparent);"></p>
       <div id="cloudPlanCards" style="display:flex;gap:8px;flex-wrap:wrap;">${rows.map(card)}</div>
     </div>`;
 }
@@ -3578,9 +3578,9 @@ function renderCloudSettings() {
   const syncStatus = (connected && window.KhaytCloudSync) ? cloudSyncStatusLabel(KhaytCloudSync.status()) : '';
   const showUnverified = connected && c.email && c.verified === false;
   el.innerHTML = html`
-    ${connected ? html`<p style="font-size:12.5px;margin:0 0 8px;">${t('cloud.signed_in_as') || 'Signed in as'}: <strong>${c.email || c.shopId}</strong> · <span style="color:var(--text-muted);">${c.url || ''}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${syncStatus}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${t('cloud.accept_rollback') || "Trust the cloud's older copy"}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${t('cloud.signin_again')}</button></p>` : ''}
-    ${showUnverified ? html`<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:12.5px;">⚠ ${t('cloud.unverified') || 'Email not verified.'} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${t('cloud.verify_email') || 'Verify email'}</button></div>` : ''}
-    ${connected ? html`<p id="cloudPlan" style="font-size:12.5px;margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
+    ${connected ? html`<p style="font-size:var(--fs-meta, 12.5px);margin:0 0 8px;">${t('cloud.signed_in_as') || 'Signed in as'}: <strong>${c.email || c.shopId}</strong> · <span style="color:var(--text-muted);">${c.url || ''}</span> <span id="cloudSyncStatus" style="font-size:var(--fs-meta, 12px);margin-inline-start:6px;color:var(--text-muted);">${syncStatus}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${t('cloud.accept_rollback') || "Trust the cloud's older copy"}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${t('cloud.signin_again')}</button></p>` : ''}
+    ${showUnverified ? html`<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:var(--r-sm, 6px);padding:8px 10px;margin:0 0 8px;font-size:var(--fs-meta, 12.5px);">⚠ ${t('cloud.unverified') || 'Email not verified.'} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${t('cloud.verify_email') || 'Verify email'}</button></div>` : ''}
+    ${connected ? html`<p id="cloudPlan" style="font-size:var(--fs-meta, 12.5px);margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
     <label>${t('cloud.url') || 'Server URL'}</label>
     <input type="text" id="cloudUrl" value="${c.url || 'https://cloud.khaytapp.com'}" ${connected ? 'disabled' : ''} placeholder="https://cloud.khaytapp.com">
     ${!connected ? html`
@@ -3590,7 +3590,7 @@ function renderCloudSettings() {
       <input type="password" id="cloudAcctPass" placeholder="${t('cloud.password_ph') || 'signs you in on any device (8+ chars)'}" autocomplete="current-password">
       <label style="margin-top:8px;">${t('cloud.passphrase') || 'Sync passphrase'}</label>
       <input type="password" id="cloudPass" placeholder="${t('cloud.passphrase_ph') || 'encrypts your data — never uploaded'}">
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.passphrase_explain') || 'The sync passphrase encrypts your data and is never sent to the server. Same passphrase on every device.'}</p>
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${t('cloud.passphrase_explain') || 'The sync passphrase encrypts your data and is never sent to the server. Same passphrase on every device.'}</p>
       <label style="margin-top:8px;">${t('cloud.secret') || 'Invite secret (optional)'}</label>
       <input type="password" id="cloudSecret" placeholder="${t('cloud.secret_ph') || 'only if your server requires one for sign-up'}">
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -3598,7 +3598,7 @@ function renderCloudSettings() {
         <button id="btnCloudLogin" class="btn small">${t('cloud.login') || 'Log in (existing)'}</button>
         <button id="btnCloudJoin" class="btn small">${t('team.join') || 'Join a team'}</button>
         <button id="btnCloudForgot" class="btn ghost small">${t('cloud.forgot') || 'Forgot password?'}</button>
-        <span id="cloudResult" style="font-size:12px;"></span>
+        <span id="cloudResult" style="font-size:var(--fs-meta, 12px);"></span>
       </div>`
     : html`
       <label style="margin-top:8px;">${t('cloud.passphrase') || 'Sync passphrase'}</label>
@@ -3615,20 +3615,20 @@ function renderCloudSettings() {
         ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudOrg" class="btn small">${t('org.title') || 'Organisation'}</button>` : ''}
         ${(settings.cloud?.role || 'owner') === 'owner' ? html`<button id="btnCloudStorefront" class="btn small">${t('store.title') || 'Storefront'}</button>` : ''}
         <button id="btnCloudDisconnect" class="btn danger small">${t('cloud.disconnect') || 'Sign out'}</button>
-        <span id="cloudResult" style="font-size:12px;"></span>
+        <span id="cloudResult" style="font-size:var(--fs-meta, 12px);"></span>
       </div>
       ${window.KhaytCloudShopData ? /* vouched: cloud-shop-data.js escapes its values (esc) */ rawHtml(window.KhaytCloudShopData.html(c)) : ''}
       ${(settings.cloud?.role || 'owner') === 'owner' ? html`
       <!-- A shop id is shop_282eb707… — not something anyone puts on a card. -->
       <label style="margin-top:12px;">${t('cloud.slug_label') || 'Public web address'}</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <span style="font-size:12px;color:var(--text-muted);" dir="ltr">${String(settings.cloud?.url || '').replace(/\/+$/, '')}/shop/</span>
+        <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);" dir="ltr">${String(settings.cloud?.url || '').replace(/\/+$/, '')}/shop/</span>
         <input type="text" id="cloudSlug" dir="ltr" spellcheck="false" maxlength="32" style="width:180px;"
                placeholder="${t('cloud.slug_ph') || 'your-shop-name'}">
         <button id="btnCloudSlug" class="btn small">${t('common.save') || 'Save'}</button>
-        <span id="cloudSlugResult" style="font-size:12px;"></span>
+        <span id="cloudSlugResult" style="font-size:var(--fs-meta, 12px);"></span>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.slug_hint') || 'Lower case letters, numbers and hyphens. Your old address keeps working for 90 days if you change it, and the original link never stops working.'}</p>` : ''}
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${t('cloud.slug_hint') || 'Lower case letters, numbers and hyphens. Your old address keeps working for 90 days if you change it, and the original link never stops working.'}</p>` : ''}
       ${['owner', 'manager'].includes(settings.cloud?.role || 'owner') ? html`
       <!-- Cloud #155: the shop's own payment link, shown on its customer pages. -->
       <label style="margin-top:12px;">${t('cloud.paylink_title')}</label>
@@ -3639,15 +3639,15 @@ function renderCloudSettings() {
                placeholder="${t('cloud.paylink_label')}" aria-label="${t('cloud.paylink_label')}">
         <button id="btnCloudPayLink" class="btn small">${t('common.save')}</button>
         <button id="btnCloudPayLinkRemove" class="btn ghost small" style="display:none;">${t('cloud.paylink_remove')}</button>
-        <span id="cloudPayLinkResult" style="font-size:12px;"></span>
+        <span id="cloudPayLinkResult" style="font-size:var(--fs-meta, 12px);"></span>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('cloud.paylink_note')}</p>` : ''}
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${t('cloud.paylink_note')}</p>` : ''}
       <!-- Cloud "portal crossShop": this shop's orders beside other Khayt shops in a customer's portal. -->
       <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;">
         <input type="checkbox" id="cloudCrossShop" style="width:auto;margin:0;" checked disabled>
         <span>${t('cloud.cross_shop')}</span>
       </label>
-      <p id="cloudCrossShopNote" style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${t('cloud.cross_shop_note')}</p>`}
+      <p id="cloudCrossShopNote" style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:4px 0 0;">${t('cloud.cross_shop_note')}</p>`}
     ${cloudPlansHtml()}`;
 
   const result = (msg, color) => { const r = el.querySelector('#cloudResult'); if (r) { r.textContent = msg; r.style.color = color || 'var(--text-muted)'; } };
@@ -3765,7 +3765,7 @@ function renderCloudSettings() {
     openFormModal({
       title: t('team.join') || 'Join a team',
       saveLabel: t('team.join') || 'Join',
-      bodyHtml: html`<p style="color:var(--text-muted);font-size:12.5px;margin:0 0 10px;">${t('team.join_hint') || 'Enter the invite code from your shop owner. Use your own email + password (above) and the shop’s shared sync passphrase.'}</p>
+      bodyHtml: html`<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin:0 0 10px;">${t('team.join_hint') || 'Enter the invite code from your shop owner. Use your own email + password (above) and the shop’s shared sync passphrase.'}</p>
         <label>${t('team.code') || 'Invite code'}</label><input id="joinCode" autocomplete="off" style="text-transform:uppercase;">`,
       onSave: async (modal) => {
         const code = modal.querySelector('#joinCode').value.trim();
@@ -4105,7 +4105,7 @@ function renderContentLangsPicker() {
   const CL = KhaytContentLanguages;
   const chosen = CL.contentLangs(settings);
   el.innerHTML = html`${CL.SUPPORTED.map((code) => html`
-    <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:400;margin:0;">
+    <label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-meta, 12.5px);font-weight:400;margin:0;">
       <input type="checkbox" class="content-lang" value="${code}"
              ${chosen.includes(code) ? 'checked' : ''} style="width:auto;margin:0;">
       ${CL.languageName(code)}
@@ -4156,7 +4156,7 @@ function renderDigestSettings() {
     <div style="margin-bottom:12px;">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:0;">
         <input type="checkbox" id="digestEnabled" style="width:auto;margin:0;" ${d.enabled ? 'checked' : ''}>
-        <span style="font-weight:600;font-size:13px;">${t('digest.enable') || 'Enable automated email digest'}</span>
+        <span style="font-weight:600;font-size:var(--fs-body, 13px);">${t('digest.enable') || 'Enable automated email digest'}</span>
       </label>
     </div>
     <div id="digestFields" style="${d.enabled ? '' : 'opacity:.5;pointer-events:none;'}">
@@ -4180,26 +4180,26 @@ function renderDigestSettings() {
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
           <label style="margin-top:0;">${t('digest.send_hour') || 'Send at hour'}</label>
-          <select id="digestHour" style="font-size:12.5px;">${hourOpts}</select>
+          <select id="digestHour" style="font-size:var(--fs-meta, 12.5px);">${hourOpts}</select>
         </div>
         <div id="digestWeekdayWrap" style="${d.frequency === 'weekly' ? '' : 'display:none;'}">
           <label style="margin-top:0;">${t('digest.weekday') || 'Day of week'}</label>
-          <select id="digestWeekday" style="font-size:12.5px;">${dayOpts}</select>
+          <select id="digestWeekday" style="font-size:var(--fs-meta, 12.5px);">${dayOpts}</select>
         </div>
         <div id="digestMonthdayWrap" style="${d.frequency === 'monthly' ? '' : 'display:none;'}">
           <label style="margin-top:0;">${t('digest.monthday') || 'Day of month'}</label>
-          <select id="digestMonthday" style="font-size:12.5px;">${Array.from({ length: 28 }, (_, i) => html`<option value="${i + 1}" ${(d.monthday ?? 1) === i + 1 ? 'selected' : ''}>${i + 1}</option>`)}</select>
+          <select id="digestMonthday" style="font-size:var(--fs-meta, 12.5px);">${Array.from({ length: 28 }, (_, i) => html`<option value="${i + 1}" ${(d.monthday ?? 1) === i + 1 ? 'selected' : ''}>${i + 1}</option>`)}</select>
         </div>
       </div>
       <div style="margin-bottom:10px;">
         <label style="margin-top:0;">${t('digest.recipient') || 'Recipient email'}</label>
-        <input type="email" id="digestRecipient" value="${d.recipientEmail || ''}" placeholder="${settings.email || 'defaults to shop email'}" style="font-size:12.5px;">
+        <input type="email" id="digestRecipient" value="${d.recipientEmail || ''}" placeholder="${settings.email || 'defaults to shop email'}" style="font-size:var(--fs-meta, 12.5px);">
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
       <button id="btnSaveDigest" class="btn small primary">${t('common.save')}</button>
       <button id="btnTestDigest" class="btn small">${t('digest.send_test') || 'Send Test Now'}</button>
-      <span id="digestTestResult" style="font-size:12px;color:var(--text-muted);"></span>
+      <span id="digestTestResult" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);"></span>
     </div>`;
 
   el.querySelector('#digestEnabled')?.addEventListener('change', (e) => {
@@ -4272,8 +4272,8 @@ async function renderCloudDigest() {
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
         <input type="checkbox" id="cloudDigestOn" style="width:auto;margin:0;" ${r.enabled ? 'checked' : ''}> ${t('cdigest.toggle')}
       </label>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">${t('cdigest.hint')}</p>
-      ${status ? html`<p style="font-size:11.5px;color:var(--text-dim);margin:4px 0 0;">${status}</p>` : ''}
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:4px 0 0;">${t('cdigest.hint')}</p>
+      ${status ? html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--text-dim);margin:4px 0 0;">${status}</p>` : ''}
     </div>`;
   box.querySelector('#cloudDigestOn')?.addEventListener('change', async (e) => {
     e.target.disabled = true;
@@ -4288,7 +4288,7 @@ function renderOperatorLockSettings() {
   if (!el) return;
   const activeOp = settings.activeOperatorId ? operators.find(o => o.id === settings.activeOperatorId) : null;
   el.innerHTML = html`
-    <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
+    <div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:10px;">
       ${activeOp
         ? html`${t('op.active_label')}: <strong>${activeOp.name}</strong> (${activeOp.role || t('op.no_role')})`
         : t('op.none_active')}
@@ -4298,17 +4298,17 @@ function renderOperatorLockSettings() {
       ${activeOp ? html`<button id="btnLockNow" class="btn small">${t('op.lock') || 'Lock now'}</button>` : ''}
     </div>
     ${operators.length === 0
-      ? html`<p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${t('op.add_hint')}</p>`
-      : html`<div style="margin-top:12px;font-size:12.5px;font-weight:600;margin-bottom:6px;">${t('op.pins')}</div>
+      ? html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${t('op.add_hint')}</p>`
+      : html`<div style="margin-top:12px;font-size:var(--fs-meta, 12.5px);font-weight:600;margin-bottom:6px;">${t('op.pins')}</div>
          <div style="display:flex;flex-direction:column;gap:6px;">
            ${operators.map(op => html`
              <div style="display:flex;align-items:center;gap:10px;">
-               <span style="flex:1;font-size:13px;">${op.name}</span>
-               <span style="font-size:11px;color:var(--text-muted);">${op.role || ''}</span>
+               <span style="flex:1;font-size:var(--fs-body, 13px);">${op.name}</span>
+               <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${op.role || ''}</span>
                <input type="password" class="op-pin-input" data-op-id="${op.id}" aria-label="${t('ops.pin_for') || 'PIN for'} ${op.name || op.id}"
                  value="${op.pinHash ? '****' : ''}"
                  placeholder="${op.pinHash ? t('op.pin_set_ph') : t('op.pin_new_ph')}"
-                 maxlength="8" style="width:80px;font-size:12px;">
+                 maxlength="8" style="width:80px;font-size:var(--fs-meta, 12px);">
                <button class="btn small op-save-pin" data-op-id="${op.id}">${t('op.save_pin')}</button>
              </div>`)}
          </div>`}`;
@@ -4358,14 +4358,14 @@ function renderLoyaltyTiersSettings() {
     <div id="loyaltyTiersList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
       ${tiers.map((tier, idx) => html`
         <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2);">
-          <input type="text" class="tier-name" data-idx="${idx}" value="${tier.name || ''}" placeholder="e.g. Gold" style="flex:1.5;font-size:12.5px;">
-          <input type="number" class="tier-min-orders" data-idx="${idx}" value="${tier.minOrders || ''}" placeholder="${t('set.loyalty_min_orders') || 'Min orders'}" min="0" style="flex:1;font-size:12.5px;">
-          <input type="number" class="tier-min-spend" data-idx="${idx}" value="${tier.minSpend || ''}" placeholder="${t('set.loyalty_min_spend') || 'Min spend'}" min="0" style="flex:1;font-size:12.5px;">
-          <input type="number" class="tier-discount" data-idx="${idx}" value="${tier.discountPct || ''}" placeholder="${t('set.loyalty_benefit') || 'Discount %'}" min="0" max="100" style="flex:1;font-size:12.5px;">
+          <input type="text" class="tier-name" data-idx="${idx}" value="${tier.name || ''}" placeholder="e.g. Gold" style="flex:1.5;font-size:var(--fs-meta, 12.5px);">
+          <input type="number" class="tier-min-orders" data-idx="${idx}" value="${tier.minOrders || ''}" placeholder="${t('set.loyalty_min_orders') || 'Min orders'}" min="0" style="flex:1;font-size:var(--fs-meta, 12.5px);">
+          <input type="number" class="tier-min-spend" data-idx="${idx}" value="${tier.minSpend || ''}" placeholder="${t('set.loyalty_min_spend') || 'Min spend'}" min="0" style="flex:1;font-size:var(--fs-meta, 12.5px);">
+          <input type="number" class="tier-discount" data-idx="${idx}" value="${tier.discountPct || ''}" placeholder="${t('set.loyalty_benefit') || 'Discount %'}" min="0" max="100" style="flex:1;font-size:var(--fs-meta, 12.5px);">
           <button class="btn small danger tier-del" data-idx="${idx}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
         </div>`)}
     </div>
-    <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">Name · Min completed orders · Min total spend (${currencySymbol()}) · Auto-discount %</div>
+    <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:8px;">Name · Min completed orders · Min total spend (${currencySymbol()}) · Auto-discount %</div>
     <div style="display:flex;gap:8px;">
       <button id="btnAddLoyaltyTier" class="btn small primary">${t('set.loyalty_add_tier') || '+ Add tier'}</button>
       <button id="btnSaveLoyaltyTiers" class="btn small">${t('common.save')}</button>
@@ -4430,11 +4430,11 @@ function openWebhookDeliveryLog() {
     const result = d.status === 'ok' ? (d.httpStatus ? `HTTP ${d.httpStatus}` : 'OK')
       : `${d.status}${d.httpStatus ? ' · HTTP ' + d.httpStatus : ''}${d.error && String(d.error) !== `HTTP ${d.httpStatus}` ? ' · ' + String(d.error).slice(0, 80) : ''}`;
     return html`<tr>
-      <td style="font-size:11.5px;white-space:nowrap;">${fmt(d.at)}</td>
-      <td style="font-family:var(--font-mono,monospace);font-size:12px;">${d.event || ''}</td>
-      <td style="font-size:12px;">${sub ? host(sub.url) : '—'}</td>
-      <td style="font-size:12px;color:${tone};">${result}</td>
-      <td style="font-size:12px;text-align:center;">${String(d.attempts || 1)}</td>
+      <td style="font-size:var(--fs-meta, 11.5px);white-space:nowrap;">${fmt(d.at)}</td>
+      <td style="font-family:var(--font-mono,monospace);font-size:var(--fs-meta, 12px);">${d.event || ''}</td>
+      <td style="font-size:var(--fs-meta, 12px);">${sub ? host(sub.url) : '—'}</td>
+      <td style="font-size:var(--fs-meta, 12px);color:${tone};">${result}</td>
+      <td style="font-size:var(--fs-meta, 12px);text-align:center;">${String(d.attempts || 1)}</td>
       <td>${sub ? html`<button type="button" class="btn small ghost" data-resend="${d.id}">${t('whklog.resend')}</button>` : ''}</td>
     </tr>`;
   });
@@ -4443,7 +4443,7 @@ function openWebhookDeliveryLog() {
     sizeLg: true,
     noSave: true,
     bodyHtml: rows.length
-      ? html`<p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('whklog.hint')}</p>
+      ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 10px;">${t('whklog.hint')}</p>
          <div class="table-wrap"><table><thead><tr><th>${t('whklog.when')}</th><th>${t('whklog.event')}</th><th>${t('whklog.to')}</th><th>${t('whklog.result')}</th><th>#</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : html`<p style="color:var(--text-muted);">${t('whklog.none')}</p>`,
     onMount(modal) {
@@ -4479,10 +4479,10 @@ function renderWebhookSettings() {
       <label data-i18n="whk.secret">Signing secret (HMAC-SHA256, optional)</label>
       <input type="text" id="whk_secret" value="${wh.secret||''}" placeholder="my-secret-key" style="font-family:var(--font-mono,monospace);">
     </div>
-    <h4 style="margin:0 0 10px;font-size:13px;font-weight:600;" data-i18n="whk.event_urls">Webhook URLs per event</h4>
+    <h4 style="margin:0 0 10px;font-size:var(--fs-body, 13px);font-weight:600;" data-i18n="whk.event_urls">Webhook URLs per event</h4>
     ${events.map(ev => html`
       <div style="margin-bottom:10px;">
-        <label style="font-size:12px;color:var(--text-dim);">${ev.label}</label>
+        <label style="font-size:var(--fs-meta, 12px);color:var(--text-dim);">${ev.label}</label>
         <input type="url" id="whk_${ev.key}" value="${(wh.events||{})[ev.key]||''}" placeholder="https://hooks.zapier.com/...">
       </div>`)}
     <button class="btn primary" id="btnSaveWebhooks" data-i18n="common.save">Save</button>
@@ -4539,9 +4539,9 @@ function renderEventWebhookSettings() {
       <label data-i18n="ewh.secret">Signing secret (HMAC-SHA256)</label>
       <input type="text" id="ewh_secret" value="${w.secret || ''}" placeholder="whsec_…" style="font-family:var(--font-mono,monospace);">
     </div>
-    <h4 style="margin:0 0 10px;font-size:13px;font-weight:600;" data-i18n="ewh.events">Events to send</h4>
+    <h4 style="margin:0 0 10px;font-size:var(--fs-body, 13px);font-weight:600;" data-i18n="ewh.events">Events to send</h4>
     ${events.map(e => html`
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;font-size:12.5px;">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;font-size:var(--fs-meta, 12.5px);">
         <input type="checkbox" id="ewh_ev_${e.key}" style="width:auto;margin:0;" ${ev[e.key] === false ? '' : 'checked'}>
         <span>${e.label}</span>
       </label>`)}
@@ -4585,7 +4585,7 @@ function renderFixedCostSettings() {
   const fixedCosts = settings.fixedCosts || [];
   el.innerHTML = html`
     <div id="fixedCostList" style="margin-bottom:12px;">
-      ${fixedCosts.length === 0 ? html`<p style="color:var(--text-muted);font-size:12.5px;margin:0;">No fixed costs added yet.</p>` :
+      ${fixedCosts.length === 0 ? html`<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin:0;">No fixed costs added yet.</p>` :
         fixedCosts.map((c, i) => html`
           <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
             <span style="flex:1;">${c.name}</span>
@@ -4661,22 +4661,22 @@ function overheadSettingsHtml() {
     ? KhaytOverheadRate.clean(settings.overheadPerHour) : { enabled: false, monthlyHours: 0 };
   const r = overheadResolved();
   const left = r && r.left.length
-    ? html`<p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${t('set.overhead_left', { names: r.left.map((x) => x.name).join(', ') })}</p>` : '';
+    ? html`<p style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin:4px 0 0;">${t('set.overhead_left', { names: r.left.map((x) => x.name).join(', ') })}</p>` : '';
   return html`
     <div id="overheadSettings" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
-      <div class="settings-section-head" style="font-size:13px;">${t('set.overhead_title')}</div>
+      <div class="settings-section-head" style="font-size:var(--fs-body, 13px);">${t('set.overhead_title')}</div>
       <label style="display:flex;gap:8px;align-items:center;margin:6px 0;">
         <input type="checkbox" id="ohEnabled" ${oh.enabled ? 'checked' : ''}>
         <span>${t('set.overhead_on')}</span>
       </label>
-      <p style="color:var(--text-muted);font-size:12px;margin:0 0 8px;">${t('set.overhead_hint')}</p>
+      <p style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin:0 0 8px;">${t('set.overhead_hint')}</p>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <label for="ohHours" style="font-size:12.5px;">${t('set.overhead_hours')}</label>
+        <label for="ohHours" style="font-size:var(--fs-meta, 12.5px);">${t('set.overhead_hours')}</label>
         <input type="number" id="ohHours" min="0" step="1" style="width:110px;"
           placeholder="${t('set.overhead_hours_ph')}" value="${oh.monthlyHours > 0 ? oh.monthlyHours : ''}">
       </div>
-      <p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${t('set.overhead_hours_hint')}</p>
-      <p id="ohRateLine" style="font-size:12.5px;margin:8px 0 0;font-weight:600;">${overheadExplanation(r)}</p>
+      <p style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin:4px 0 0;">${t('set.overhead_hours_hint')}</p>
+      <p id="ohRateLine" style="font-size:var(--fs-meta, 12.5px);margin:8px 0 0;font-weight:600;">${overheadExplanation(r)}</p>
       ${left}
     </div>`;
 }
@@ -4731,7 +4731,7 @@ function renderEstimatorSettings() {
       <div>
         <label data-i18n="est.wall">Wall thickness (mm)</label>
         <input type="number" id="est_wall" step="0.1" min="0.1" max="20" value="${cur.wallThicknessMm}">
-        <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="est.wall_hint">Total wall thickness — perimeters plus top and bottom skin. Khayt works out how much of a part is shell from its surface area and this.</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;" data-i18n="est.wall_hint">Total wall thickness — perimeters plus top and bottom skin. Khayt works out how much of a part is shell from its surface area and this.</div>
       </div>
       <div>
         <label data-i18n="est.waste">Waste %</label>
@@ -4741,7 +4741,7 @@ function renderEstimatorSettings() {
     <div style="margin-top:10px;">
       <label data-i18n="est.rate">How fast your printers actually run (g/hour)</label>
       <input type="number" id="est_rate" step="0.1" min="0.1" value="${Math.round(cur.densityGPerCm3 * cur.throughputMm3PerS * 3.6 * 10) / 10}"${cal ? ' disabled' : ''}>
-      <div style="font-size:11px;margin-top:4px;color:${cal ? 'var(--ok,#159d68)' : 'var(--text-muted)'};">${cal
+      <div style="font-size:var(--fs-eyebrow, 11px);margin-top:4px;color:${cal ? 'var(--ok,#159d68)' : 'var(--text-muted)'};">${cal
         ? t('est.rate_measured', { rate: cal.gramsPerHour, n: cal.jobs })
         : t('est.rate_guess')}</div>
     </div>`;
@@ -4814,17 +4814,17 @@ async function renderLanPinPhones() {
   const date = day(res.pairBy);
   box.innerHTML = html`
     <label>${t('lan.pinphones_head')}</label>
-    <div role="status" style="background:color-mix(in srgb, var(--warning, #d97706) 14%, transparent);color:var(--warning-text, #92400e);border-radius:8px;padding:10px 12px;margin:6px 0 8px;font-size:12.5px;">
+    <div role="status" style="background:color-mix(in srgb, var(--warning, #d97706) 14%, transparent);color:var(--warning-text, #92400e);border-radius:var(--r-sm, 8px);padding:10px 12px;margin:6px 0 8px;font-size:var(--fs-meta, 12.5px);">
       <b>${t(after ? 'lan.pinphones_since' : 'lan.pinphones_by', { date })}</b>
       <div style="margin-top:3px;">${t(after ? 'lan.pinphones_since_body' : 'lan.pinphones_by_body')}</div>
     </div>
     ${phones.map((ph) => html`
-      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;padding:4px 0;">
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-body, 13px);padding:4px 0;">
         <span dir="ltr" style="font-variant-numeric:tabular-nums;">${ph.address}</span>
         ${ph.build ? html`<span style="color:var(--text-muted);">${t('lan.pinphones_build', { build: ph.build })}</span>` : ''}
         <span style="color:var(--text-muted);">${t('lan.pinphones_seen', { when: when(ph.lastSeen) })}</span>
       </div>`)}
-    <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${t('lan.pinphones_how')}</div>
+    <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 8px;">${t('lan.pinphones_how')}</div>
     <button type="button" class="btn primary small" id="btnPinPhonesPair">${t('pp.pair_btn')}…</button>`;
   box.hidden = false;
   box.querySelector('#btnPinPhonesPair')?.addEventListener('click', () => {
@@ -4857,7 +4857,7 @@ async function renderLanPairedPhones() {
     <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
       <div style="flex:1;min-width:0;">
         <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${d.name || t('lan.phones_unnamed')}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${t('lan.phones_seen', { date: day(d.lastSeenAt) })}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('lan.phones_seen', { date: day(d.lastSeenAt) })}</div>
       </div>
       ${canSignOut ? html`<button type="button" class="btn ghost small" data-sign-out="${d.deviceId}" data-name="${d.name || ''}">${t('lan.phones_sign_out')}…</button>` : ''}
     </div>`)}`;
@@ -4893,30 +4893,30 @@ function renderLanApiSettings() {
       <div>
         <label data-i18n="lan.intake_pin">Intake form PIN (customers)</label>
         <input type="text" id="lan_intake_pin" value="${secretInputValue(lan.intakePin)}" maxlength="12" placeholder="${secretFieldPlaceholder(lan.intakePin) || 'Auto-generated on start'}" autocomplete="off" style="font-family:monospace;letter-spacing:.1em;">
-        <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.intake_pin_hint">Optional legacy PIN — customers open /intake directly; no PIN required on current versions</div>
-        <div id="lanIntakePinLive" style="font-size:11px;color:var(--text-muted);margin-top:4px;display:none;"></div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;" data-i18n="lan.intake_pin_hint">Optional legacy PIN — customers open /intake directly; no PIN required on current versions</div>
+        <div id="lanIntakePinLive" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;display:none;"></div>
       </div>
     </div>
     <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:10px;">
       <input type="checkbox" id="lan_bind_lan" style="width:auto;margin:3px 0 0;" ${lan.bindLan || settings.onlineEnabled ? 'checked' : ''}>
       <span>
         <span data-i18n="lan.bind_lan">Listen on all network interfaces (LAN)</span>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-weight:400;" data-i18n="lan.bind_lan_hint">Required for phones and other computers on your shop Wi‑Fi. Off = this computer only.</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;font-weight:400;" data-i18n="lan.bind_lan_hint">Required for phones and other computers on your shop Wi‑Fi. Off = this computer only.</div>
       </span>
     </label>
-    <div style="font-size:11px;color:var(--text-muted);margin:4px 0 10px;padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);word-break:break-all;">
-      Customer intake form: <code style="font-size:11px;">/intake</code> — scan the QR or open this path on your shop Wi‑Fi (no PIN required).
+    <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 10px;padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);word-break:break-all;">
+      Customer intake form: <code style="font-size:var(--fs-eyebrow, 11px);">/intake</code> — scan the QR or open this path on your shop Wi‑Fi (no PIN required).
     </div>
     <div style="margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);">
       <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
         <input type="checkbox" id="lan_iq_enabled" style="width:auto;margin:3px 0 0;" ${lan.intakeQuote?.enabled ? 'checked' : ''}>
         <span>
           <span data-i18n="lan.iq_enable">Let customers price their own model</span>
-          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-weight:400;" data-i18n="lan.iq_enable_hint">Adds a file upload to the intake form. The file is priced in memory and never stored, and the customer is told the figure is not a confirmed quote.</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;font-weight:400;" data-i18n="lan.iq_enable_hint">Adds a file upload to the intake form. The file is priced in memory and never stored, and the customer is told the figure is not a confirmed quote.</div>
         </span>
       </label>
       <!-- What this computer last sent the storefront (the quote sheet; Figma 167:495). -->
-      <div id="lanQsLine" style="display:none;font-size:11px;margin:6px 0 0;margin-inline-start:21px;"></div>
+      <div id="lanQsLine" style="display:none;font-size:var(--fs-eyebrow, 11px);margin:6px 0 0;margin-inline-start:21px;"></div>
       <div id="lanIqFields" style="margin-top:10px;${lan.intakeQuote?.enabled ? '' : 'display:none;'}">
         <div class="inline-pair">
           <div>
@@ -4964,7 +4964,7 @@ function renderLanApiSettings() {
             <input type="number" id="lan_iq_limit" min="1" max="10000" value="${+(lan.intakeQuote?.hourlyLimit) || 12}">
           </div>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:8px;" data-i18n="lan.iq_note">A model nobody has sliced is priced from its shape alone, which can be well out on a sparse or heavily supported part. The customer is always shown which of the two they are looking at.</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:8px;" data-i18n="lan.iq_note">A model nobody has sliced is priced from its shape alone, which can be well out on a sparse or heavily supported part. The customer is always shown which of the two they are looking at.</div>
       </div>
     </div>
     <div class="inline-pair lan-dev${devOnly(!!lan.webhookToken)}" style="margin-top:10px;">
@@ -4974,8 +4974,8 @@ function renderLanApiSettings() {
           <input type="password" id="lan_wh_token" value="${secretInputValue(lan.webhookToken)}" placeholder="${secretFieldPlaceholder(lan.webhookToken) || 'e.g. secret123'}" style="flex:1;" autocomplete="off">
           <button class="btn ghost small" id="btnGenWebhookToken" data-i18n="lan.wh_generate">Generate</button>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_token_hint">Used to authenticate printer webhook calls</div>
-        <div id="lanWhShort" role="status" style="font-size:11px;color:var(--warning, #b45309);margin-top:4px;" hidden></div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_token_hint">Used to authenticate printer webhook calls</div>
+        <div id="lanWhShort" role="status" style="font-size:var(--fs-eyebrow, 11px);color:var(--warning, #b45309);margin-top:4px;" hidden></div>
       </div>
     </div>
     <div class="inline-pair lan-dev${devOnly(!!(lan.sallaWebhookSecret || lan.zidWebhookSecret))}" style="margin-top:10px;">
@@ -4988,20 +4988,20 @@ function renderLanApiSettings() {
         <input type="password" id="lan_zid_secret" value="${secretInputValue(lan.zidWebhookSecret)}" placeholder="${secretFieldPlaceholder(lan.zidWebhookSecret) || 'From Zid dashboard'}" autocomplete="off">
       </div>
     </div>
-    <div id="lanStatusRow" class="st-row" data-state="${lan.enabled ? 'on' : 'off'}" style="margin:12px 0;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);font-size:13px;">${lan.enabled ? 'Server active' : 'Server stopped'}</div>
+    <div id="lanStatusRow" class="st-row" data-state="${lan.enabled ? 'on' : 'off'}" style="margin:12px 0;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);font-size:var(--fs-body, 13px);">${lan.enabled ? 'Server active' : 'Server stopped'}</div>
     <div id="lanQrWrap" style="margin-bottom:12px;display:${lan.enabled ? 'block' : 'none'};"></div>
     <div style="margin:12px 0;">
       <label>${t('lan.phones_title')}</label>
-      <div id="lanPairedPhones" style="font-size:13px;"></div>
+      <div id="lanPairedPhones" style="font-size:var(--fs-body, 13px);"></div>
       <div id="lanPairedPhonesFoot"></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${t('lan.phones_hint')}</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">${t('lan.phones_hint')}</div>
       ${global.KhaytConnectHelp ? html`<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
     </div>
     <div id="lanPinPhones" style="margin:12px 0;" hidden></div>
     <div id="lanWebhookSection" style="display:${lan.enabled && lan.webhookToken ? 'block' : 'none'};margin:10px 0;">
       <label data-i18n="lan.printer_webhook">Printer Webhook URL</label>
-      <button type="button" style="font-size:11px;color:var(--text-muted);padding:8px 10px;background:var(--bg-elev);border:none;border-radius:var(--radius);word-break:break-all;cursor:pointer;text-align:start;width:100%;" id="webhookUrlDisplay" data-i18n-title="lan.click_to_copy" data-i18n-aria="lan.click_to_copy" title="Click to copy" aria-label="Click to copy">—</button>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_url_hint">Configure this URL in OctoPrint/Moonraker webhook plugin for each machine.</div>
+      <button type="button" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);padding:8px 10px;background:var(--bg-elev);border:none;border-radius:var(--radius);word-break:break-all;cursor:pointer;text-align:start;width:100%;" id="webhookUrlDisplay" data-i18n-title="lan.click_to_copy" data-i18n-aria="lan.click_to_copy" title="Click to copy" aria-label="Click to copy">—</button>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_url_hint">Configure this URL in OctoPrint/Moonraker webhook plugin for each machine.</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="btn primary" id="btnSaveLan" data-i18n="common.save">Save</button>
@@ -5013,15 +5013,15 @@ function renderLanApiSettings() {
         <input type="checkbox" id="lan_tunnel_enabled" style="width:auto;margin:0;" ${lan.tunnelEnabled ? 'checked' : ''}>
         <span data-i18n="lan.tunnel_enable">Enable remote tunnel (via localtunnel.me)</span>
       </label>
-      <div id="tunnelStatusRow" class="st-row" data-state="off" style="font-size:13px;padding:8px 12px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:8px;">
+      <div id="tunnelStatusRow" class="st-row" data-state="off" style="font-size:var(--fs-body, 13px);padding:8px 12px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:8px;">
         Tunnel inactive
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn ghost small" id="btnStartTunnel" data-i18n="lan.tunnel_start">Start Tunnel</button>
         <button class="btn ghost small" id="btnStopTunnel" data-i18n="lan.tunnel_stop">Stop Tunnel</button>
       </div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px;" data-i18n="lan.tunnel_hint">Exposes your LAN server to the internet via a temporary URL. Requires LAN server to be running.</div>
-      <div style="font-size:11px;color:var(--danger);margin-top:8px;padding:8px 10px;background:rgba(239,68,68,0.08);border-radius:var(--radius);" data-i18n="lan.tunnel_security_warning">Warning: the tunnel exposes your full LAN API surface to the internet. Set a strong owner PIN and disable when not needed.</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:8px;" data-i18n="lan.tunnel_hint">Exposes your LAN server to the internet via a temporary URL. Requires LAN server to be running.</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--danger);margin-top:8px;padding:8px 10px;background:rgba(239,68,68,0.08);border-radius:var(--radius);" data-i18n="lan.tunnel_security_warning">Warning: the tunnel exposes your full LAN API surface to the internet. Set a strong owner PIN and disable when not needed.</div>
     </div>`;
 
   if (lan.enabled) {
@@ -5134,7 +5134,7 @@ function renderZatcaPhase2Settings() {
   // unreported, so it is said where the switch is (#2958 read, D3).
   const unreported = settings.enableZatca !== false && (hasCsid || hasPcsid) && !z2.enabled;
   el.innerHTML = html`
-    ${unreported ? html`<div class="z2-unreported" role="alert" style="margin-bottom:10px;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);color:var(--warning);font-size:12.5px;">${t('zatca2.reporting_off')}</div>` : ''}
+    ${unreported ? html`<div class="z2-unreported" role="alert" style="margin-bottom:10px;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);color:var(--warning);font-size:var(--fs-meta, 12.5px);">${t('zatca2.reporting_off')}</div>` : ''}
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:12px;">
       <input type="checkbox" id="z2_enabled" style="width:auto;margin:0;" ${z2.enabled ? 'checked' : ''}>
       <span data-i18n="zatca2.enable">Send invoices to ZATCA (Phase 2 e-invoicing)</span>
@@ -5164,27 +5164,27 @@ function renderZatcaPhase2Settings() {
         </div>
       </div>
 
-      <h4 style="margin:16px 0 10px;font-size:13px;color:var(--text-muted);" data-i18n="zatca2.steps_title">Connect this computer to ZATCA</h4>
+      <h4 style="margin:16px 0 10px;font-size:var(--fs-body, 13px);color:var(--text-muted);" data-i18n="zatca2.steps_title">Connect this computer to ZATCA</h4>
 
       <!-- Step 1: Key pair -->
       <div style="margin-bottom:12px;padding:12px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-weight:600;font-size:13px;margin-bottom:6px;">
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:6px;">
           <span ${stepClass(hasKey)}>● </span><span data-i18n="zatca2.step1">Step 1 — Create this computer’s signing key</span>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step1_hint">Khayt makes the private key that signs your invoices. It stays on this computer, encrypted.</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step1_hint">Khayt makes the private key that signs your invoices. It stays on this computer, encrypted.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn ghost small" id="btnZ2GenKey" data-i18n="zatca2.gen_key">Create signing key</button>
           <button class="btn ghost small" id="btnZ2ShowKey" data-i18n="zatca2.show_pubkey">Show Public Key</button>
         </div>
-        <div id="z2KeyStatus" style="font-size:11px;margin-top:6px;color:var(--text-muted);"></div>
+        <div id="z2KeyStatus" style="font-size:var(--fs-eyebrow, 11px);margin-top:6px;color:var(--text-muted);"></div>
       </div>
 
       <!-- Step 2: CSR -->
       <div style="margin-bottom:12px;padding:12px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-weight:600;font-size:13px;margin-bottom:6px;">
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:6px;">
           <span data-i18n="zatca2.step2">Step 2 — Register this computer with ZATCA</span>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;" data-i18n="zatca2.step2_hint">Khayt prepares a registration request. In ZATCA’s Fatoora portal, create a one-time code, enter it below, and Khayt registers this computer as your invoicing device (for testing first).</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:6px;" data-i18n="zatca2.step2_hint">Khayt prepares a registration request. In ZATCA’s Fatoora portal, create a one-time code, enter it below, and Khayt registers this computer as your invoicing device (for testing first).</div>
         <label data-i18n="zatca2.egs_cn">Device name for ZATCA (EGS serial)</label>
         <input type="text" id="z2_cn" value="${z2.cn || ''}" placeholder="1-123456789-1|MyShop|SN001" style="margin-bottom:8px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
@@ -5192,31 +5192,31 @@ function renderZatcaPhase2Settings() {
         </div>
         <div id="z2CsrOut" style="display:none;margin-bottom:8px;">
           <label data-i18n="zatca2.csr_label">Registration request (CSR), if you need to copy it</label>
-          <textarea id="z2CsrText" rows="4" style="font-family:monospace;font-size:10px;width:100%;resize:vertical;" readonly></textarea>
+          <textarea id="z2CsrText" rows="4" style="font-family:monospace;font-size:var(--fs-eyebrow, 10px);width:100%;resize:vertical;" readonly></textarea>
           <button class="btn ghost small" id="btnZ2CopyCsr" style="margin-top:4px;" data-i18n="zatca2.copy_csr">Copy request</button>
         </div>
         <label data-i18n="zatca2.otp_label">One-time code from the Fatoora portal</label>
         <input type="text" id="z2_otp" placeholder="123456" maxlength="6" style="margin-bottom:8px;">
         <button class="btn ghost small" id="btnZ2GetCsid" data-i18n="zatca2.get_csid">Register this computer (testing)</button>
-        <div id="z2CsidStatus" style="font-size:11px;margin-top:6px;"></div>
+        <div id="z2CsidStatus" style="font-size:var(--fs-eyebrow, 11px);margin-top:6px;"></div>
       </div>
 
       <!-- Step 3: Production CSID -->
       <div style="margin-bottom:12px;padding:12px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-weight:600;font-size:13px;margin-bottom:6px;">
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:6px;">
           <span ${stepClass(hasPcsid)}>● </span><span data-i18n="zatca2.step3">Step 3 — Switch to live invoicing</span>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step3_hint">Once ZATCA’s checks pass, get the live certificate. Skip this while you are only testing.</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step3_hint">Once ZATCA’s checks pass, get the live certificate. Skip this while you are only testing.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn ghost small" id="btnZ2GetPcsid" data-i18n="zatca2.get_pcsid">Get live certificate</button>
         </div>
-        <div id="z2PcsidStatus" style="font-size:11px;margin-top:6px;color:var(--text-muted);">${hasPcsid ? '✓ Production CSID stored' : hasCsid ? 'Compliance CSID ready' : '—'}</div>
+        <div id="z2PcsidStatus" style="font-size:var(--fs-eyebrow, 11px);margin-top:6px;color:var(--text-muted);">${hasPcsid ? '✓ Production CSID stored' : hasCsid ? 'Compliance CSID ready' : '—'}</div>
       </div>
 
       <!-- Step 4: Submit invoices -->
       <div style="padding:12px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-weight:600;font-size:13px;margin-bottom:6px;" data-i18n="zatca2.step4">Step 4 — Submit invoices to ZATCA</div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step4_hint">Completed invoices auto-submit when Phase 2 is enabled. Retry manually from the Orders log.</div>
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:6px;" data-i18n="zatca2.step4">Step 4 — Submit invoices to ZATCA</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step4_hint">Completed invoices auto-submit when Phase 2 is enabled. Retry manually from the Orders log.</div>
         <label style="display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:400;">
           <input type="checkbox" id="z2_autoSubmit" style="width:auto;margin:0;" ${z2.autoSubmit !== false ? 'checked' : ''}>
           <span data-i18n="zatca2.auto_submit">Auto-submit when invoice is generated</span>
@@ -5225,10 +5225,10 @@ function renderZatcaPhase2Settings() {
           <input type="checkbox" id="z2_emailAfterSubmit" style="width:auto;margin:0;" ${z2.emailAfterSubmit ? 'checked' : ''}>
           <span data-i18n="zatca2.email_after_submit">Email invoice to client after successful submission</span>
         </label>
-        <div id="z2SubmitStatus" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
+        <div id="z2SubmitStatus" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:10px;">
           ${(z2.invoiceCounter||0) > 0 ? `✓ ${z2.invoiceCounter} ${t('zatca2.invoices_submitted') || 'invoice(s) submitted'}` : t('zatca2.no_submissions')}
         </div>
-        <div id="z2SubmissionLog" style="max-height:180px;overflow:auto;font-size:11px;"></div>
+        <div id="z2SubmissionLog" style="max-height:180px;overflow:auto;font-size:var(--fs-eyebrow, 11px);"></div>
       </div>
 
       <button class="btn primary" id="btnZ2Save" style="margin-top:14px;" data-i18n="common.save">Save Phase 2 Settings</button>
@@ -5262,7 +5262,7 @@ function renderZatcaPhase2Settings() {
     const res = await window.hubAPI?.zatcaGetPubkey?.();
     const ks = el.querySelector('#z2KeyStatus');
     if (res?.ok) {
-      if (ks) ks.innerHTML = html`<details><summary>Public Key (click to expand)</summary><pre style="font-size:9px;white-space:pre-wrap;word-break:break-all;">${res.publicKey}</pre></details>`;
+      if (ks) ks.innerHTML = html`<details><summary>Public Key (click to expand)</summary><pre style="font-size:var(--fs-eyebrow, 9px);white-space:pre-wrap;word-break:break-all;">${res.publicKey}</pre></details>`;
     } else {
       if (ks) ks.textContent = 'No key pair found — generate one first';
     }
@@ -5373,15 +5373,15 @@ function renderExchangeRatesSettings() {
     // reading 0.00 said the opposite (Nov 11 review, W10).
     const rate = +rates[code] > 0 ? rates[code] : '';
     return html`<tr>
-      <td style="padding:6px 8px;font-size:12.5px;">
+      <td style="padding:6px 8px;font-size:var(--fs-meta, 12.5px);">
         <strong>${code}</strong>
-        <span style="color:var(--text-muted);margin-inline-start:4px;font-size:11px;">${cur.label}</span>
+        <span style="color:var(--text-muted);margin-inline-start:4px;font-size:var(--fs-eyebrow, 11px);">${cur.label}</span>
       </td>
       <td style="padding:6px 8px;">
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="font-size:11px;color:var(--text-muted);">1 ${code} =</span>
-          <input type="number" class="xr-input" data-code="${code}" aria-label="1 ${code} = ? ${base}" value="${String(rate)}" min="0" step="0.0001" placeholder="${t('xr.not_set')}" style="width:90px;padding:3px 6px;font-size:12px;">
-          <span style="font-size:11px;color:var(--text-muted);">${base}</span>
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">1 ${code} =</span>
+          <input type="number" class="xr-input" data-code="${code}" aria-label="1 ${code} = ? ${base}" value="${String(rate)}" min="0" step="0.0001" placeholder="${t('xr.not_set')}" style="width:90px;padding:3px 6px;font-size:var(--fs-meta, 12px);">
+          <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${base}</span>
         </div>
       </td>
     </tr>`;
@@ -5389,20 +5389,20 @@ function renderExchangeRatesSettings() {
 
   const updatedAt = settings.exchangeRatesUpdatedAt;
   const updatedHtml = updatedAt
-    ? html`<span style="font-size:11px;color:var(--text-muted);">${(t('xr.updated') || 'Updated') + ' ' + new Date(updatedAt).toLocaleString()}</span>`
+    ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${(t('xr.updated') || 'Updated') + ' ' + new Date(updatedAt).toLocaleString()}</span>`
     : '';
   el.innerHTML = html`
     <div style="margin-bottom:6px;">
-      <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('xr.hint') || 'Exchange rates are used to convert foreign-currency orders into your base currency for analytics reporting.'}</p>
+      <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 10px;">${t('xr.hint') || 'Exchange rates are used to convert foreign-currency orders into your base currency for analytics reporting.'}</p>
       <div style="display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap;">
         <button type="button" id="xrFetchBtn" class="btn small">⟳ ${t('xr.fetch') || 'Fetch live rates'}</button>
         ${updatedHtml}
       </div>
-      <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
         <thead>
           <tr style="border-bottom:1px solid var(--border);">
-            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:11px;">${t('xr.currency') || 'Currency'}</th>
-            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:11px;">${t('xr.rate') || 'Rate'} (${t('xr.rate_hint') || 'base currency units per 1 foreign unit'})</th>
+            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:var(--fs-eyebrow, 11px);">${t('xr.currency') || 'Currency'}</th>
+            <th style="padding:6px 8px;text-align:start;font-weight:600;color:var(--text-muted);font-size:var(--fs-eyebrow, 11px);">${t('xr.rate') || 'Rate'} (${t('xr.rate_hint') || 'base currency units per 1 foreign unit'})</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -5478,7 +5478,7 @@ function renderBnplSettings() {
     const cfg = b[svc.id] || {};
     const flds = svc.fields.map(f =>
       html`<div style="flex:1;min-width:140px;">
-        <label style="font-size:11px;">${f.label}</label>
+        <label style="font-size:var(--fs-eyebrow, 11px);">${f.label}</label>
         <input type="${f.type}" id="bnpl_${svc.id}_${f.key}" value="${cfg[f.key]||''}" placeholder="${f.ph}" autocomplete="off">
       </div>`
     );
@@ -5487,7 +5487,7 @@ function renderBnplSettings() {
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;font-weight:600;">
         <input type="checkbox" id="bnpl_${svc.id}_en" style="width:auto;margin:0;" ${cfg.enabled?'checked':''}>
         <span style="color:${BNPL_CATALOG.find(c=>c.id===svc.id)?.color||'inherit'}">${svc.label}</span>
-        <span style="font-size:11px;font-weight:400;color:var(--text-muted);">${BNPL_CATALOG.find(c=>c.id===svc.id)?.desc||''}</span>
+        <span style="font-size:var(--fs-eyebrow, 11px);font-weight:400;color:var(--text-muted);">${BNPL_CATALOG.find(c=>c.id===svc.id)?.desc||''}</span>
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">${flds}</div>
     </div>`;
@@ -5496,18 +5496,18 @@ function renderBnplSettings() {
   // Directory cards for info-only services
   const dirCards = BNPL_CATALOG.filter(s => !s.hasApi).map(s =>
     html`<a href="#" class="bnpl-dir-card" data-url="${s.dashUrl}" style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid ${s.color};text-decoration:none;color:inherit;cursor:pointer;">
-      <div style="font-weight:600;font-size:13px;">${s.name}</div>
-      <div style="font-size:11px;color:var(--text-muted);">${s.regions.slice(0,5).join(' · ')}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${s.desc}</div>
+      <div style="font-weight:600;font-size:var(--fs-body, 13px);">${s.name}</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${s.regions.slice(0,5).join(' · ')}</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:2px;">${s.desc}</div>
     </a>`
   );
 
   el.innerHTML = html`
-    <h4 style="margin-bottom:10px;font-size:13px;" data-i18n="bnpl.integrated">${t('bnpl.integrated')}</h4>
+    <h4 style="margin-bottom:10px;font-size:var(--fs-body, 13px);" data-i18n="bnpl.integrated">${t('bnpl.integrated')}</h4>
     ${apiRows}
     <button class="btn primary small" id="btnSaveBnpl" style="margin-bottom:18px;" data-i18n="common.save">${t('common.save')}</button>
-    <h4 style="margin-bottom:8px;font-size:13px;" data-i18n="bnpl.directory">${t('bnpl.directory')}</h4>
-    <p style="font-size:11px;color:var(--text-muted);margin-bottom:10px;" data-i18n="bnpl.directory_hint">${t('bnpl.directory_hint')}</p>
+    <h4 style="margin-bottom:8px;font-size:var(--fs-body, 13px);" data-i18n="bnpl.directory">${t('bnpl.directory')}</h4>
+    <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:10px;" data-i18n="bnpl.directory_hint">${t('bnpl.directory_hint')}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;">${dirCards}</div>`;
 
   el.querySelector('#btnSaveBnpl')?.addEventListener('click', () => {
@@ -5564,7 +5564,7 @@ function renderShippingSettings() {
     const cfg = sh[c.id] || {};
     const flds = fields.map(f => html`
       <div style="flex:1;min-width:150px;">
-        <label style="font-size:11px;">${f.label}</label>
+        <label style="font-size:var(--fs-eyebrow, 11px);">${f.label}</label>
         <input type="${f.type}" id="ship_${c.id}_${f.key}" value="${f.type === 'password' ? secretInputValue(cfg[f.key]) : (cfg[f.key] || '')}" placeholder="${f.type === 'password' ? (secretFieldPlaceholder(cfg[f.key]) || f.ph) : f.ph}" autocomplete="off">
       </div>`);
     const hookUrl = `${baseUrl}/api/webhook/${c.id}`;
@@ -5575,12 +5575,12 @@ function renderShippingSettings() {
         <span>${c.label}</span>
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">${flds}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">${t('ship.webhook_url') || 'Inbound status webhook'}: <code style="user-select:all;">${hookUrl}</code></div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:8px;">${t('ship.webhook_url') || 'Inbound status webhook'}: <code style="user-select:all;">${hookUrl}</code></div>
     </div>`;
   });
 
   el.innerHTML = html`
-    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('ship.settings_hint') || 'Optional — shipping works fully by hand. Add a carrier key to auto-create labels, and a webhook secret to receive live status updates.'}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-bottom:10px;">${t('ship.settings_hint') || 'Optional — shipping works fully by hand. Add a carrier key to auto-create labels, and a webhook secret to receive live status updates.'}</p>
     ${rows}
     <button class="btn primary small" id="btnSaveShipping" data-i18n="common.save">${t('common.save')}</button>`;
 
@@ -5745,7 +5745,7 @@ async function renderActiveCountRow(el) {
     <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;margin-top:8px;">
       <input type="checkbox" id="tel_active" style="width:auto;margin-top:3px;" ${st.on ? 'checked' : ''}>
       <span><b>${t('tel.active')}</b><br>
-      <span style="font-size:12px;color:var(--text-muted);">${t('tel.active_hint')}</span></span>
+      <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('tel.active_hint')}</span></span>
     </label>`;
   row.querySelector('#tel_active')?.addEventListener('change', async (e) => {
     const box = e.target;
@@ -5765,21 +5765,21 @@ function renderTelemetrySettings() {
   if (!el) return;
   const tm = settings.telemetry || {};
   el.innerHTML = html`
-    <p id="telHint" style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('tel.hint') || 'Khayt sends nothing by default. You can optionally share crash reports and anonymous usage counts to help fix bugs. Never your orders, customers, prices or files.'}</p>
+    <p id="telHint" style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-bottom:10px;">${t('tel.hint') || 'Khayt sends nothing by default. You can optionally share crash reports and anonymous usage counts to help fix bugs. Never your orders, customers, prices or files.'}</p>
     <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;margin-bottom:8px;">
       <input type="checkbox" id="tel_crash" style="width:auto;margin-top:3px;" ${tm.crashOptIn ? 'checked' : ''}>
       <span><b>${t('tel.crash') || 'Share crash reports'}</b><br>
-      <span style="font-size:12px;color:var(--text-muted);">${t('tel.crash_hint') || 'A scrubbed error message and stack trace when something breaks.'}</span></span>
+      <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('tel.crash_hint') || 'A scrubbed error message and stack trace when something breaks.'}</span></span>
     </label>
     <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;">
       <input type="checkbox" id="tel_usage" style="width:auto;margin-top:3px;" ${tm.usageOptIn ? 'checked' : ''}>
       <span><b>${t('tel.usage') || 'Share anonymous usage counts'}</b><br>
-      <span style="font-size:12px;color:var(--text-muted);">${t('tel.usage_hint') || 'Which features are used, as counts only — never what is in them.'}</span></span>
+      <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('tel.usage_hint') || 'Which features are used, as counts only — never what is in them.'}</span></span>
     </label>
     <div id="activeCountRow"></div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
       <button class="btn small" id="btnViewTelemetry">${t('tel.view') || 'View what’s collected'}</button>
-      ${tm.consentAt ? html`<span style="font-size:11px;color:var(--text-muted);">${t('tel.consented') || 'Consented'}: ${String(tm.consentAt).split('T')[0]}</span>` : ''}
+      ${tm.consentAt ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('tel.consented') || 'Consented'}: ${String(tm.consentAt).split('T')[0]}</span>` : ''}
     </div>`;
 
   const persist = async () => {
@@ -5813,9 +5813,9 @@ function renderTelemetrySettings() {
       });
     }
     const body = (!sample.crash && !sample.usage)
-      ? html`<p style="font-size:13px;">${t('tel.nothing') || 'Nothing is collected — both options are off.'}</p>`
-      : html`<p style="font-size:12.5px;color:var(--text-dim);margin-bottom:8px;">${t('tel.view_hint') || 'This is exactly what would be sent — nothing else.'}</p>
-         <pre style="max-height:52vh;overflow:auto;background:var(--bg-elev);padding:12px;border-radius:var(--radius);font-size:11.5px;white-space:pre-wrap;">${JSON.stringify(sample, null, 2)}</pre>`;
+      ? html`<p style="font-size:var(--fs-body, 13px);">${t('tel.nothing') || 'Nothing is collected — both options are off.'}</p>`
+      : html`<p style="font-size:var(--fs-meta, 12.5px);color:var(--text-dim);margin-bottom:8px;">${t('tel.view_hint') || 'This is exactly what would be sent — nothing else.'}</p>
+         <pre style="max-height:52vh;overflow:auto;background:var(--bg-elev);padding:12px;border-radius:var(--radius);font-size:var(--fs-meta, 11.5px);white-space:pre-wrap;">${JSON.stringify(sample, null, 2)}</pre>`;
     openFormModal({ title: t('tel.view') || 'What’s collected', sizeLg: false, noSave: true, bodyHtml: body });
   });
 }
@@ -5835,23 +5835,23 @@ function renderApiTokensSettings() {
 
   const list = toks.length ? toks.map(tk => html`
     <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);margin-bottom:6px;flex-wrap:wrap;">
-      <b style="font-size:13px;">${tk.label || tk.id}</b>
-      <span style="font-size:11px;color:var(--text-muted);">${(tk.scopes || []).join(', ') || '—'}</span>
+      <b style="font-size:var(--fs-body, 13px);">${tk.label || tk.id}</b>
+      <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${(tk.scopes || []).join(', ') || '—'}</span>
       <span class="grow" style="flex:1;"></span>
-      <span style="font-size:11px;color:var(--text-muted);">${(tk.createdAt || '').split('T')[0] || ''}</span>
-      ${tk.lastUsedAt ? html`<span style="font-size:11px;color:var(--text-muted);">${t('apitok.last_used', { date: (() => { try { return new Date(tk.lastUsedAt).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(tk.lastUsedAt).split('T')[0]; } })() })}</span>` : ''}
+      <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${(tk.createdAt || '').split('T')[0] || ''}</span>
+      ${tk.lastUsedAt ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('apitok.last_used', { date: (() => { try { return new Date(tk.lastUsedAt).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(tk.lastUsedAt).split('T')[0]; } })() })}</span>` : ''}
       ${mayManage ? html`<button class="btn danger small" data-act="revoke-api-token" data-id="${tk.id}" style="margin:0;">${t('api.revoke') || 'Revoke'}</button>` : ''}
-    </div>`) : html`<div class="empty-state" style="padding:12px;font-size:12px;">${t('api.none') || 'No API tokens yet.'}</div>`;
+    </div>`) : html`<div class="empty-state" style="padding:12px;font-size:var(--fs-meta, 12px);">${t('api.none') || 'No API tokens yet.'}</div>`;
 
   el.innerHTML = html`
-    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('api.hint') || 'Give an automation tool (Zapier, Make, a script) access to this shop over the local API. A token only gets the scopes you tick, and is shown once.'}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-bottom:10px;">${t('api.hint') || 'Give an automation tool (Zapier, Make, a script) access to this shop over the local API. A token only gets the scopes you tick, and is shown once.'}</p>
     ${list}
-    ${mayManage ? '' : html`<p style="font-size:11.5px;color:var(--text-muted);margin-top:10px;">${t('apitok.owner_only')}</p>`}
+    ${mayManage ? '' : html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:10px;">${t('apitok.owner_only')}</p>`}
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-soft);${mayManage ? '' : 'display:none;'}">
       <label>${t('api.label') || 'Label'}</label>
       <input type="text" id="apiTokLabel" placeholder="${t('api.label_ph') || 'e.g. Zapier'}" style="max-width:260px;">
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;">
-        ${API_TOKEN_SCOPES.map(sc => html`<label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px;cursor:pointer;">
+        ${API_TOKEN_SCOPES.map(sc => html`<label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:var(--fs-meta, 12px);cursor:pointer;">
           <input type="checkbox" class="apiScope" value="${sc}" style="width:auto;margin:0;"> ${sc}</label>`)}
       </div>
       <button class="btn primary small" id="btnMintApiToken" style="margin-top:12px;">${t('api.mint') || 'Create token'}</button>
@@ -5877,8 +5877,8 @@ function renderApiTokensSettings() {
       sizeLg: false,
       noSave: true,
       bodyHtml: html`
-        <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:10px;">${t('api.copy_now') || 'Copy this now — it is shown only once and cannot be recovered.'}</p>
-        <input type="text" readonly value="${r.token}" style="width:100%;font-family:monospace;font-size:12px;" onclick="this.select()">`,
+        <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-dim);margin-bottom:10px;">${t('api.copy_now') || 'Copy this now — it is shown only once and cannot be recovered.'}</p>
+        <input type="text" readonly value="${r.token}" style="width:100%;font-family:monospace;font-size:var(--fs-meta, 12px);" onclick="this.select()">`,
     });
   });
 
@@ -5919,7 +5919,7 @@ function renderPrivacySettings() {
     </p>` : '';
 
   el.innerHTML = html`
-    <p style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">${t('priv.settings_hint') || 'Customer data stays on this machine. Optionally anonymize old intake submissions after a set period — their contact details are removed, the request record is kept.'}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-bottom:10px;">${t('priv.settings_hint') || 'Customer data stays on this machine. Optionally anonymize old intake submissions after a set period — their contact details are removed, the request record is kept.'}</p>
     ${aiCaveat}
     <div style="max-width:240px;">
       <label>${t('priv.retention_months') || 'Anonymize intake data after (months)'}</label>
@@ -5928,7 +5928,7 @@ function renderPrivacySettings() {
     <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
       <button class="btn small primary" id="btnSavePrivacy">${t('common.save')}</button>
       <button class="btn small" id="btnRunRetention" ${stale ? '' : 'disabled'}>${t('priv.run_sweep') || 'Anonymize stale intake now'}</button>
-      <span style="font-size:11.5px;color:var(--text-muted);">${months > 0 ? (t('priv.stale_count', { n: stale }) || `${stale} submission(s) older than ${months} month(s)`) : (t('priv.retention_off') || 'Retention off')}</span>
+      <span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${months > 0 ? (t('priv.stale_count', { n: stale }) || `${stale} submission(s) older than ${months} month(s)`) : (t('priv.retention_off') || 'Retention off')}</span>
     </div>`;
 
   el.querySelector('#btnPrivReviewAi')?.addEventListener('click', () => {
@@ -5970,10 +5970,10 @@ function renderSavedFilterPresets() {
   }
   el.style.display = 'flex';
   el.innerHTML = html`
-    <span style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;">Saved:</span>
+    <span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);white-space:nowrap;">Saved:</span>
     ${saved.map((f, i) => html`
-      <button class="btn ghost small" data-load-filter="${i}" title="${f.name}" style="font-size:12px;">${f.name}</button>
-      <button class="btn ghost small" data-del-filter="${i}" style="font-size:10px;padding:2px 5px;color:var(--text-muted);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>
+      <button class="btn ghost small" data-load-filter="${i}" title="${f.name}" style="font-size:var(--fs-meta, 12px);">${f.name}</button>
+      <button class="btn ghost small" data-del-filter="${i}" style="font-size:var(--fs-eyebrow, 10px);padding:2px 5px;color:var(--text-muted);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>
     `)}`;
 
   el.querySelectorAll('[data-load-filter]').forEach(btn => {
@@ -6507,7 +6507,7 @@ async function renderStorageUsage() {
       <span style="font-weight:600;">${t('set.store_size') || 'Size'}:</span>
       <span style="color:${tone};">${t('set.store_of_limit', { used: sizeMB, limit: String(limitMB), pct: String(pct) })}</span>
     </div>
-    <div style="color:${tone}; font-size:12px;">${note}</div>
+    <div style="color:${tone}; font-size:var(--fs-meta, 12px);">${note}</div>
     <button id="btnRevealStoreFile" class="btn small" style="margin-top:10px;">${t('set.reveal_store') || 'Reveal data file'}</button>`;
   el.querySelector('#btnRevealStoreFile')?.addEventListener('click', () => {
     window.hubAPI?.revealStoreFile?.();
@@ -6823,11 +6823,11 @@ async function renderOffsiteBackup() {
   const opt = (v, label) => html`<option value="${v}" ${s.destination === v ? 'selected' : ''}>${label}</option>`;
   let line = status.lastAt ? t('offsite.last', { when: when(status.lastAt), size: _offsiteSize(status.lastBytes) }) : t('offsite.never');
   const failing = status.failingSince
-    ? html`<p style="font-size:12px;color:var(--danger);margin:6px 0 0;">${t('offsite.failing', { when: when(status.failingSince), why: _offsiteWords(status.lastCode, status.lastError) })}</p>` : '';
+    ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--danger);margin:6px 0 0;">${t('offsite.failing', { when: when(status.failingSince), why: _offsiteWords(status.lastCode, status.lastError) })}</p>` : '';
   const problem = !st.ready ? _offsiteWords(st.problem) : (!st.unlocked ? t('offsite.needs_unlock') : '');
   el.innerHTML = html`
     <div style="font-weight:600;margin-bottom:4px;">${t('offsite.title')}</div>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 8px;">${t('offsite.why')}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0 0 8px;">${t('offsite.why')}</p>
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
       <input type="checkbox" id="offsiteOn" style="width:auto;margin:0;" ${s.enabled ? 'checked' : ''}> ${t('offsite.on')}
     </label>
@@ -6836,10 +6836,10 @@ async function renderOffsiteBackup() {
       <select id="offsiteDest" style="width:auto;">${opt('folder', t('offsite.dest_folder'))}${opt('bucket', t('offsite.dest_bucket'))}${opt('drive', t('offsite.dest_drive'))}</select>
       ${s.destination === 'folder' ? html`<button class="btn small" id="offsiteChoose">${t('offsite.choose')}</button>` : ''}
     </div>
-    ${st.where ? html`<p style="font-size:11.5px;color:var(--text-dim);margin:6px 0 0;word-break:break-all;">${st.where}</p>` : ''}
-    ${problem ? html`<p style="font-size:12px;color:var(--warning, #b7791f);margin:6px 0 0;">${problem}</p>` : ''}
-    <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${t('offsite.encrypted')} ${t('offsite.secrets_note')}</p>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${line}</p>
+    ${st.where ? html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--text-dim);margin:6px 0 0;word-break:break-all;">${st.where}</p>` : ''}
+    ${problem ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--warning, #b7791f);margin:6px 0 0;">${problem}</p>` : ''}
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${t('offsite.encrypted')} ${t('offsite.secrets_note')}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${line}</p>
     ${failing}
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
       <button class="btn" id="offsiteNow" ${st.ready && st.unlocked ? '' : 'disabled'}>${t('offsite.now')}</button>
@@ -6873,15 +6873,15 @@ async function openOffsiteRestoreModal() {
   if (!r || !r.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(r && r.code, r && r.error), 'error'); return; }
   if (!r.entries.length) { toast(t('offsite.none'), 'info'); return; }
   const listHtml = r.entries.map((b, i) => html`
-    <label style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer;border:1px solid var(--border);margin-bottom:6px;">
+    <label style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:var(--r-sm, 6px);cursor:pointer;border:1px solid var(--border);margin-bottom:6px;">
       <input type="radio" name="offsiteChoice" value="${b.name}" ${i === 0 ? 'checked' : ''} style="width:auto;margin:0;">
-      <span style="flex:1;font-size:13px;">${b.name.replace(/^khayt-book-|\.khaytbak$/g, '')}</span>
-      <span style="font-size:11px;color:var(--text-muted);">${_offsiteSize(b.bytes)}</span>
+      <span style="flex:1;font-size:var(--fs-body, 13px);">${b.name.replace(/^khayt-book-|\.khaytbak$/g, '')}</span>
+      <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${_offsiteSize(b.bytes)}</span>
     </label>`);
   openFormModal({
     title: t('offsite.restore_title'),
     saveLabel: t('common.confirm'),
-    bodyHtml: html`<p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">${t('offsite.restore_explain')}</p>${listHtml}`,
+    bodyHtml: html`<p style="font-size:var(--fs-body, 13px);color:var(--text-muted);margin:0 0 14px;">${t('offsite.restore_explain')}</p>${listHtml}`,
     async onSave(modal) {
       const chosen = modal.querySelector('input[name="offsiteChoice"]:checked');
       if (!chosen) return false;
@@ -6942,17 +6942,17 @@ async function openRestoreBackupModal() {
     return;
   }
   const listHtml = backups.map((b, i) => html`
-    <label style="display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:6px; cursor:pointer; border:1px solid var(--border); margin-bottom:6px; ${i === 0 ? 'background:rgba(91,156,240,0.07);' : ''}">
+    <label style="display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:var(--r-sm, 6px); cursor:pointer; border:1px solid var(--border); margin-bottom:6px; ${i === 0 ? 'background:rgba(91,156,240,0.07);' : ''}">
       <input type="radio" name="backupChoice" value="${b.filename}" ${i === 0 ? 'checked' : ''} style="width:auto; margin:0;">
-      <span style="flex:1; font-size:13px; font-weight:${i === 0 ? '600' : '400'};">${b.name}</span>
-      <span style="font-size:11px; color:var(--text-muted);">${new Date(b.mtime).toLocaleDateString(localeTag())}</span>
+      <span style="flex:1; font-size:var(--fs-body, 13px); font-weight:${i === 0 ? '600' : '400'};">${b.name}</span>
+      <span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">${new Date(b.mtime).toLocaleDateString(localeTag())}</span>
     </label>`);
   openFormModal({
     title: t('set.restore_title'),
     saveLabel: t('common.confirm'),
     sizeLg: false,
     bodyHtml: html`
-      <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px;">${t('set.restore_hint')}</p>
+      <p style="font-size:var(--fs-body, 13px); color:var(--text-muted); margin:0 0 14px;">${t('set.restore_hint')}</p>
       <div id="backupList">${listHtml}</div>`,
     async onSave(modal) {
       const chosen = modal.querySelector('input[name="backupChoice"]:checked');
@@ -7017,12 +7017,12 @@ async function openRestorePointsModal() {
     try { list = await window.hubAPI.listRestorePoints() || []; } catch (e) { /* ignore */ }
     const rows = list.length ? list.map((rp) => html`
       <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border-soft);">
-        <div style="flex:1;"><div style="font-size:13px;font-weight:600;">${rp.label}</div><div style="font-size:11px;color:var(--text-muted);">${fmtWhen(rp.mtime)}</div></div>
+        <div style="flex:1;"><div style="font-size:var(--fs-body, 13px);font-weight:600;">${rp.label}</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${fmtWhen(rp.mtime)}</div></div>
         <button class="btn small primary rpRestore" data-f="${rp.filename}">${t('rp.restore') || 'Restore'}</button>
         <button class="btn small ghost rpDelete" data-f="${rp.filename}" style="color:var(--danger);" aria-label="${t('common.delete')}" title="${t('common.delete')}">✕</button>
       </div>`) : html`<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('rp.empty') || 'No restore points yet.'}</div>`;
     modal.querySelector('#rpBody').innerHTML = html`
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${t('rp.hint') || 'Save a labeled snapshot of all your data you can roll back to anytime — e.g. before a big import or month-end.'}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${t('rp.hint') || 'Save a labeled snapshot of all your data you can roll back to anytime — e.g. before a big import or month-end.'}</p>
       <div style="display:flex;gap:8px;margin-bottom:12px;">
         <input id="rpLabel" type="text" maxlength="60" placeholder="${t('rp.label_ph') || 'Label (e.g. Before June import)'}" style="flex:1;">
         <button id="rpCreate" class="btn small primary">+ ${t('rp.create') || 'Create'}</button>
@@ -7096,13 +7096,13 @@ async function openCloudSnapshotsModal() {
     const rows = list.length ? list.map((s) => html`
       <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border-soft);">
         <div style="flex:1;">
-          <div style="font-size:13px;font-weight:600;">${t('cloud.snap_rev') || 'Version'} ${Number(s.rev)}</div>
-          <div style="font-size:11px;color:var(--text-muted);">${fmtWhen(s.createdAt)} · ${fmtBytes(Number(s.bytes) || 0)}</div>
+          <div style="font-size:var(--fs-body, 13px);font-weight:600;">${t('cloud.snap_rev') || 'Version'} ${Number(s.rev)}</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${fmtWhen(s.createdAt)} · ${fmtBytes(Number(s.bytes) || 0)}</div>
         </div>
         <button class="btn small primary csRestore" data-id="${String(s.id)}" data-rev="${Number(s.rev)}">${t('cloud.restore_this') || 'Restore'}</button>
       </div>`) : html`<div style="text-align:center;color:var(--text-muted);padding:18px 0;">${t('cloud.snapshots_empty') || 'No cloud snapshots yet — Sync now first.'}</div>`;
     body.innerHTML = html`
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${t('cloud.snapshots_hint') || 'Your shop is versioned in the cloud on every sync. Restore any version here — it replaces local data on this device and syncs to the others.'}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${t('cloud.snapshots_hint') || 'Your shop is versioned in the cloud on every sync. Restore any version here — it replaces local data on this device and syncs to the others.'}</p>
       ${rows}`;
     body.querySelectorAll('.csRestore').forEach((b) => b.addEventListener('click', async () => {
       const rev = b.dataset.rev;
@@ -7142,13 +7142,13 @@ function renderHolidayList() {
   // Mac lists them from the same reader.
   const holidays = KhaytWorkingWeek.holidays(settings);
   if (holidays.length === 0) {
-    el.innerHTML = html`<span style="font-size:12px; color:var(--text-muted);">${t('set.holidays')}: none</span>`;
+    el.innerHTML = html`<span style="font-size:var(--fs-meta, 12px); color:var(--text-muted);">${t('set.holidays')}: none</span>`;
     return;
   }
   el.innerHTML = html`${holidays.map(d => html`
-    <span class="holiday-chip" style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border-soft); border-radius:16px; padding:2px 10px; font-size:12px;">
+    <span class="holiday-chip" style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border-soft); border-radius:var(--r-lg, 16px); padding:2px 10px; font-size:var(--fs-meta, 12px);">
       ${d}
-      <button type="button" data-act="rm-holiday" data-date="${d}" aria-label="${t('common.delete')}" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:13px; padding:0; line-height:1;" title="${t('common.delete')}">×</button>
+      <button type="button" data-act="rm-holiday" data-date="${d}" aria-label="${t('common.delete')}" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:var(--fs-body, 13px); padding:0; line-height:1;" title="${t('common.delete')}">×</button>
     </span>`)}`;
 }
 
@@ -7157,12 +7157,12 @@ function renderPostChecklistSettings() {
   if (!el) return;
   const list = settings.postChecklist || [];
   if (list.length === 0) {
-    el.innerHTML = html`<div style="color:var(--text-muted); font-size:12.5px; padding:6px 0;" data-i18n="post.empty">${t('post.empty')}</div>`;
+    el.innerHTML = html`<div style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px); padding:6px 0;" data-i18n="post.empty">${t('post.empty')}</div>`;
     return;
   }
   el.innerHTML = html`${list.map((ch, i) => html`
     <div class="post-check-setting-row">
-      <span style="flex:1; font-size:13px;">${ch.label}</span>
+      <span style="flex:1; font-size:var(--fs-body, 13px);">${ch.label}</span>
       <button class="btn danger small sm-pro-form" data-act="del-post-check" data-idx="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
       <button type="button" class="btn ghost small sm-simple-only sm-link-btn" data-act="del-post-check" data-idx="${i}" aria-label="${t('common.remove')}: ${ch.label}" title="${t('common.remove')}: ${ch.label}">${t('common.remove')}</button>
     </div>`)}`;
@@ -7196,13 +7196,13 @@ function renderCustomFieldsSettings() {
   if (!el) return;
   const fields = settings.customFields || [];
   if (fields.length === 0) {
-    el.innerHTML = html`<div style="color:var(--text-muted); font-size:12.5px; padding:6px 0;">${t('set.custom_fields_empty')}</div>`;
+    el.innerHTML = html`<div style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px); padding:6px 0;">${t('set.custom_fields_empty')}</div>`;
     return;
   }
   el.innerHTML = html`${fields.map((f, i) => html`
     <div class="post-check-setting-row">
-      <span style="flex:1; font-size:13px;">${f.label}<span class="sm-simple-only sm-row-sub">${t('sm.cf_text_sub')}</span></span>
-      <span class="sm-pro-form" style="font-size:11px; color:var(--text-muted); margin-inline-end:8px;">${f.type || 'text'}</span>
+      <span style="flex:1; font-size:var(--fs-body, 13px);">${f.label}<span class="sm-simple-only sm-row-sub">${t('sm.cf_text_sub')}</span></span>
+      <span class="sm-pro-form" style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-inline-end:8px;">${f.type || 'text'}</span>
       <button class="btn danger small sm-pro-form" data-act="del-custom-field" data-idx="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
       <button type="button" class="btn ghost small sm-simple-only sm-link-btn" data-act="edit-custom-field" data-idx="${i}" aria-label="${t('common.edit')}: ${f.label}" title="${t('common.edit')}: ${f.label}">${t('common.edit')}</button>
     </div>`)}`;
@@ -7508,8 +7508,8 @@ function renderSecuritySettings() {
   const enabled = securityIsEnabled();
   el.innerHTML = html`
     <div style="padding:14px 16px;background:var(--bg-soft);border:1px solid var(--border-soft);border-radius:var(--radius);">
-      <div style="font-size:13px;font-weight:600;margin-bottom:8px;" data-i18n="sec.settings_title">App security</div>
-      <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">
+      <div style="font-size:var(--fs-body, 13px);font-weight:600;margin-bottom:8px;" data-i18n="sec.settings_title">App security</div>
+      <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 10px;">
         ${enabled
           ? t('sec.settings_enabled')
           : t('sec.settings_disabled')}
@@ -7539,7 +7539,7 @@ function openEnableSecurityModal() {
       <input type="password" id="enableSecPin" inputmode="numeric" maxlength="8" class="form-control">
       <label style="margin-top:10px;">${t('sec.pin_confirm')}</label>
       <input type="password" id="enableSecPin2" inputmode="numeric" maxlength="8" class="form-control">
-      <p id="enableSecErr" style="color:var(--danger);font-size:12px;min-height:18px;margin-top:8px;"></p>`,
+      <p id="enableSecErr" style="color:var(--danger);font-size:var(--fs-meta, 12px);min-height:18px;margin-top:8px;"></p>`,
     async onSave(modal) {
       const pin = modal.querySelector('#enableSecPin').value.trim();
       const pin2 = modal.querySelector('#enableSecPin2').value.trim();
@@ -7575,8 +7575,8 @@ function showRecoveryCodeModal(code, title) {
           <button class="btn ghost small" data-act="close" aria-label="Close" title="Close">×</button>
         </div>
         <div class="modal-body">
-        <p style="font-size:13px;color:var(--text-muted);margin:0 0 8px;">${t('sec.recovery_subtitle')}</p>
-        <div style="font-family:ui-monospace,monospace;font-size:17px;text-align:center;padding:12px;background:var(--bg-soft);border-radius:8px;margin:12px 0;" id="recoveryCodeDisplay">${formatRecoveryCode(code)}</div>
+        <p style="font-size:var(--fs-body, 13px);color:var(--text-muted);margin:0 0 8px;">${t('sec.recovery_subtitle')}</p>
+        <div style="font-family:ui-monospace,monospace;font-size:var(--fs-figure, 17px);text-align:center;padding:12px;background:var(--bg-soft);border-radius:var(--r-sm, 8px);margin:12px 0;" id="recoveryCodeDisplay">${formatRecoveryCode(code)}</div>
         <div class="btn-row" style="justify-content:center;gap:8px;">
           <button class="btn" id="modalRecoveryCopy">${t('sec.copy')}</button>
           <button class="btn" id="modalRecoveryDownload">${t('sec.download')}</button>
@@ -7669,7 +7669,7 @@ function _alertSwitchesHtml(prefix, vals) {
     row('Failed', vals.failed, t('alerts.notify_failed')),
     row('Paused', vals.paused, t('alerts.notify_paused')),
     row('Names', vals.names, t('alerts.notice_names')),
-    html`<div style="font-size:11px;color:var(--text-muted);margin:3px 0 0 24px;">${t('alerts.notice_names_hint')}</div>`,
+    html`<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:3px 0 0 24px;">${t('alerts.notice_names_hint')}</div>`,
   ];
 }
 function _readAlertSwitches(el, prefix) {
@@ -7691,12 +7691,12 @@ function renderTelegramSettings() {
     <input type="password" id="tgBotToken" dir="ltr" value="${tg.botToken || ''}" placeholder="123456:ABC-...">
     <label for="tgChatId" style="margin-top:8px;">${t('tg.chat_id')}</label>
     <input type="text" id="tgChatId" dir="ltr" value="${tg.chatId || ''}" placeholder="-100123456789 · @yourchannel">
-    <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${t('tg.chat_id_hint') || 'A numeric id for a group, or the @username of a public channel.'}</div>
+    <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:3px;">${t('tg.chat_id_hint') || 'A numeric id for a group, or the @username of a public channel.'}</div>
     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
       <button class="btn small" id="btnTgTest">${t('alerts.send_test')}</button>
     </div>
     <div style="margin-top:12px;">
-      <div style="font-weight:600;font-size:13px;">${t('alerts.when')}</div>
+      <div style="font-weight:600;font-size:var(--fs-body, 13px);">${t('alerts.when')}</div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
         <input type="checkbox" id="tgNotifyComplete" style="width:auto;" ${tg.notifyOnComplete ? 'checked' : ''}> ${t('tg.notify_complete')}
       </label>
@@ -7764,7 +7764,7 @@ function renderNtfySettings() {
   const AR = (typeof KhaytAlertRoutes !== 'undefined') ? KhaytAlertRoutes : null;
   const def = (k) => ev[k] === undefined ? !!(AR && AR.DEFAULT_ON[k]) : !!ev[k];
   el.innerHTML = html`
-    <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">${t('ntfy.hint')}</p>
+    <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 10px;">${t('ntfy.hint')}</p>
     <label style="display:flex;align-items:center;gap:8px;">
       <input type="checkbox" id="ntfyEnabled" style="width:auto;" ${n.enabled ? 'checked' : ''}> ${t('ntfy.enable')}
     </label>
@@ -7778,7 +7778,7 @@ function renderNtfySettings() {
     <label style="margin-top:8px;">${t('ntfy.token')}</label>
     <input type="password" id="ntfyToken" value="" placeholder="${secretFieldPlaceholder(n.token)}" autocomplete="off">
     <div style="margin-top:12px;">
-      <div style="font-weight:600;font-size:13px;">${t('alerts.when')}</div>
+      <div style="font-weight:600;font-size:var(--fs-body, 13px);">${t('alerts.when')}</div>
       ${_alertSwitchesHtml('ntA', {
         error: def('error'), offline: def('offline'), stall: def('stall'), runout: def('runout'),
         finished: ev.finished === true, failed: ev.failed === true, paused: ev.paused === true,

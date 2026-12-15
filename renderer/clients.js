@@ -241,7 +241,7 @@ function renderClients() {
         const span = document.createElement('span');
         span.className = 'sort-arrow';
         span.textContent = clientSortDir === 'asc' ? ' ▲' : ' ▼';
-        span.style.cssText = 'font-size:10px;color:var(--primary);';
+        span.style.cssText = 'font-size:var(--fs-eyebrow, 10px);color:var(--primary);';
         th.appendChild(span);
       }
     });
@@ -275,7 +275,7 @@ function renderClients() {
     const avgRating = sv ? sv.sum / sv.count : null;
     const clientOrdersWithSurveyCount = sv ? sv.count : 0;
     const ratingBadge = avgRating !== null
-      ? html`<span style="font-size:10px;color:#f59e0b;margin-inline-start:5px;white-space:nowrap;" title="${clientOrdersWithSurveyCount} ${t('an.survey_responses') || 'survey response(s)'}">${_clIco('star', 11)}${avgRating.toFixed(1)}</span>`
+      ? html`<span style="font-size:var(--fs-eyebrow, 10px);color:#f59e0b;margin-inline-start:5px;white-space:nowrap;" title="${clientOrdersWithSurveyCount} ${t('an.survey_responses') || 'survey response(s)'}">${_clIco('star', 11)}${avgRating.toFixed(1)}</span>`
       : '';
     // Through the shared list, because an unrecognised source used to reach
     // `t('cl.source_' + c.source)` and print its own key — a customer imported
@@ -295,11 +295,11 @@ function renderClients() {
               <strong>${displayName || '—'}</strong>${ratingBadge}${sourceBadge}
               ${c.recurring?.enabled ? html`<span class="rec-badge">${t('rec.badge.' + (c.recurring.interval || 'monthly'))}</span>` : ''}
               ${c.currency && c.currency !== (settings.currency || 'SAR') ? html`<span class="currency-badge">${c.currency}</span>` : ''}
-              ${(c.addresses && c.addresses.length > 0) ? html`<span style="font-size:10px; color:var(--primary); margin-inline-start:4px;">📍 ${c.addresses.length}</span>` : ''}
-              ${isOverLimit ? html`<span class="machine-jobs-badge" style="background:var(--danger);color:#fff;font-size:10px;">⚠ ${t('cl.over_limit')}</span>` : ''}
+              ${(c.addresses && c.addresses.length > 0) ? html`<span style="font-size:var(--fs-eyebrow, 10px); color:var(--primary); margin-inline-start:4px;">📍 ${c.addresses.length}</span>` : ''}
+              ${isOverLimit ? html`<span class="machine-jobs-badge" style="background:var(--danger);color:#fff;font-size:var(--fs-eyebrow, 10px);">⚠ ${t('cl.over_limit')}</span>` : ''}
               ${tierHtml}
               ${loyaltyHtml}
-              ${altName ? html`<div style="font-size:11.5px; color:var(--text-muted);">${altName}</div>` : ''}
+              ${altName ? html`<div style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted);">${altName}</div>` : ''}
             </div>
           </div>
         </td>
@@ -460,7 +460,7 @@ function openClientHistory(clientId) {
   const statusCls = { pending:'pending', printing:'printing', post:'post', completed:'completed' };
 
   const rowsHtml = orders.length === 0
-    ? `<p style="color:var(--text-muted); font-size:13px; margin:12px 0 0;">${escapeHtml(t('cl.history_empty'))}</p>`
+    ? `<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); margin:12px 0 0;">${escapeHtml(t('cl.history_empty'))}</p>`
     : `<div class="table-wrap" style="margin-top:14px;">
         <table>
           <thead><tr>
@@ -473,8 +473,8 @@ function openClientHistory(clientId) {
           <tbody>
             ${orders.map(o => `
               <tr>
-                <td style="font-size:12px; color:var(--text-dim); white-space:nowrap;">${escapeHtml(o.date)}</td>
-                <td><strong>${escapeHtml(o.project || jobRef(o))}</strong><div style="font-size:11px; color:var(--text-muted);">${escapeHtml(jobRef(o))}</div></td>
+                <td style="font-size:var(--fs-meta, 12px); color:var(--text-dim); white-space:nowrap;">${escapeHtml(o.date)}</td>
+                <td><strong>${escapeHtml(o.project || jobRef(o))}</strong><div style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted);">${escapeHtml(jobRef(o))}</div></td>
                 <td><span class="badge ${escapeHtml(o.status)}">${escapeHtml(t('queue.' + o.status))}</span></td>
                 <td style="font-weight:600; color:var(--success); font-variant-numeric:tabular-nums; white-space:nowrap;">${fmtOrderPrice(o.price, o)}</td>
                 <td>${paymentBadge(o)}</td>
@@ -580,21 +580,21 @@ async function deleteClient(clientId) {
         sizeLg: false,
         saveLabel: t('common.delete'),
         bodyHtml: `
-          <p style="font-size:13px;color:var(--text-dim);margin-bottom:12px;">${escapeHtml(
+          <p style="font-size:var(--fs-body, 13px);color:var(--text-dim);margin-bottom:12px;">${escapeHtml(
             t('priv.erase_summary', { orders: plan.counts.orders, intake: plan.counts.intake, comms: plan.counts.communications })
             || `This customer has ${plan.counts.orders} order(s), ${plan.counts.intake} intake submission(s) and ${plan.counts.communications} logged communication(s).`)}</p>
-          ${plan.counts.keptNames ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('priv.erase_keeps_invoiced', { n: plan.counts.keptNames }))}</p>` : ''}
-          ${fullTakedowns ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('priv.erase_takes_down', { n: fullTakedowns }))}</p>` : ''}
-          ${plan.counts.keptCards ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t(plan.counts.keptCards === 1 ? 'priv.erase_keeps_cards_one' : 'priv.erase_keeps_cards', { n: plan.counts.keptCards }))}</p>` : ''}
+          ${plan.counts.keptNames ? `<p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('priv.erase_keeps_invoiced', { n: plan.counts.keptNames }))}</p>` : ''}
+          ${fullTakedowns ? `<p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('priv.erase_takes_down', { n: fullTakedowns }))}</p>` : ''}
+          ${plan.counts.keptCards ? `<p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t(plan.counts.keptCards === 1 ? 'priv.erase_keeps_cards_one' : 'priv.erase_keeps_cards', { n: plan.counts.keptCards }))}</p>` : ''}
           <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;margin-bottom:8px;">
             <input type="radio" name="eraseMode" value="unlink" checked style="width:auto;margin-top:3px;">
             <span><b>${escapeHtml(t('priv.mode_unlink') || 'Unlink (recommended)')}</b><br>
-            <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('priv.mode_unlink_hint') || 'Delete the customer record but keep the orders for your financial / ZATCA records.')}</span></span>
+            <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('priv.mode_unlink_hint') || 'Delete the customer record but keep the orders for your financial / ZATCA records.')}</span></span>
           </label>
           <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;">
             <input type="radio" name="eraseMode" value="full" style="width:auto;margin-top:3px;">
             <span><b>${escapeHtml(t('priv.mode_full') || 'Full erase')}</b><br>
-            <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('priv.mode_full_hint') || 'Also blank the customer name on their unbilled orders and purge their intake submissions and communication log. Orders with an invoice or a payment keep the name.')}</span></span>
+            <span style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('priv.mode_full_hint') || 'Also blank the customer name on their unbilled orders and purge their intake submissions and communication log. Orders with an invoice or a payment keep the name.')}</span></span>
           </label>`,
         onSave(modal) {
           resolve(modal.querySelector('input[name="eraseMode"]:checked')?.value === 'full');
@@ -835,7 +835,7 @@ function openClientEditor(clientId = null) {
         <label style="margin-top:0;">${escapeHtml(t('ce.default_discount'))} (%)</label>
         <input type="number" data-f="defaultDiscount" min="0" max="100" step="1" value="${draft.defaultDiscount || 0}" placeholder="0">
       </div>
-      <div style="flex:2; padding-top:20px; font-size:12px; color:var(--text-muted);">${escapeHtml(t('ce.default_discount_hint'))}</div>
+      <div style="flex:2; padding-top:20px; font-size:var(--fs-meta, 12px); color:var(--text-muted);">${escapeHtml(t('ce.default_discount_hint'))}</div>
     </div>
 
     <div style="margin-top:14px; display:flex; align-items:center; gap:12px;">
@@ -844,7 +844,7 @@ function openClientEditor(clientId = null) {
         <input type="number" id="cePaymentTerms" min="0" max="365" step="1" list="cePaymentTermsPresets" value="${KhaytPaymentTerms.termsDays(draft)}" placeholder="0">
         <datalist id="cePaymentTermsPresets">${KhaytPaymentTerms.PRESETS.map(n => `<option value="${n}"></option>`).join('')}</datalist>
       </div>
-      <div style="flex:2; padding-top:20px; font-size:12px; color:var(--text-muted);">${escapeHtml(t('ce.payment_terms_hint'))}</div>
+      <div style="flex:2; padding-top:20px; font-size:var(--fs-meta, 12px); color:var(--text-muted);">${escapeHtml(t('ce.payment_terms_hint'))}</div>
     </div>
 
     <div style="margin-top:14px;">
@@ -853,7 +853,7 @@ function openClientEditor(clientId = null) {
         <option value="">${escapeHtml(t('common.default') !== 'common.default' ? t('common.default') : 'Default')} (${escapeHtml(settings.currency || 'SAR')})</option>
         ${Object.entries(CURRENCIES).map(([code, c]) => `<option value="${code}"${draft.currency === code ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
       </select>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:3px 0 0;">${escapeHtml(t('ce.currency_hint'))}</p>
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:3px 0 0;">${escapeHtml(t('ce.currency_hint'))}</p>
     </div>
 
     <div style="margin-top:14px; display:flex; align-items:center; gap:12px;">
@@ -861,15 +861,15 @@ function openClientEditor(clientId = null) {
         <label style="margin-top:0;">${escapeHtml(t('ce.credit_limit'))} (${currencySymbol()})</label>
         <input type="number" id="ceCreditLimit" min="0" step="1" value="${draft.creditLimit || 0}" placeholder="0">
       </div>
-      <div style="flex:2; padding-top:20px; font-size:12px; color:var(--text-muted);">${escapeHtml(t('ce.credit_limit_hint'))}</div>
+      <div style="flex:2; padding-top:20px; font-size:var(--fs-meta, 12px); color:var(--text-muted);">${escapeHtml(t('ce.credit_limit_hint'))}</div>
     </div>
 
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-soft);">
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('ce.price_list'))}</label>
+        <label style="margin:0; flex:1; font-size:var(--fs-meta, 12.5px); font-weight:600;">${escapeHtml(t('ce.price_list'))}</label>
         <button class="btn ghost small" id="cePlAdd" type="button">${escapeHtml(t('ce.pl_add'))}</button>
       </div>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 8px;">${escapeHtml(t('ce.price_list_hint'))}</p>
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0 0 8px;">${escapeHtml(t('ce.price_list_hint'))}</p>
       <div id="cePriceListWrap"></div>
     </div>
 
@@ -902,7 +902,7 @@ function openClientEditor(clientId = null) {
           </div>
         </div>
         <button type="button" id="recSkip" class="btn ghost small" style="margin-top:8px;">${escapeHtml(t('rec.skip_next') || 'Skip next cycle')}</button>
-        <p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('rec.hint'))}</p>
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('rec.hint'))}</p>
       </div>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px;">
         <input type="checkbox" id="ceMarketingOptOut" style="width:auto;margin:0;" ${draft.marketingOptOut ? 'checked' : ''}>
@@ -923,10 +923,10 @@ function openClientEditor(clientId = null) {
             <input type="checkbox" id="ceWabUpdates" style="width:auto;margin:0;" ${o ? 'checked' : ''}>
             <span>${escapeHtml(t('cu.opt_in'))}</span>
           </label>
-          <select id="ceWabUpdatesHow" style="width:auto;font-size:12px;${o ? '' : 'display:none;'}">
+          <select id="ceWabUpdatesHow" style="width:auto;font-size:var(--fs-meta, 12px);${o ? '' : 'display:none;'}">
             ${hows.map((h) => `<option value="${escapeHtml(h)}" ${h === how ? 'selected' : ''}>${escapeHtml(HOW.includes(h) ? t('ce.wab_how_' + h) : h)}</option>`).join('')}
           </select>
-          ${o ? `<span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t('ce.wab_since', { day: localDateStr(new Date(o.at)) }))}</span>` : ''}
+          ${o ? `<span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(t('ce.wab_since', { day: localDateStr(new Date(o.at)) }))}</span>` : ''}
         </div>`;
       })()}
       ${(() => {
@@ -942,17 +942,17 @@ function openClientEditor(clientId = null) {
             <input type="checkbox" id="ceWabOffers" style="width:auto;margin:0;" ${o ? 'checked' : ''}>
             <span>${escapeHtml(t('ce.wab_offers'))}</span>
           </label>
-          <select id="ceWabOffersHow" style="width:auto;font-size:12px;${o ? '' : 'display:none;'}">
+          <select id="ceWabOffersHow" style="width:auto;font-size:var(--fs-meta, 12px);${o ? '' : 'display:none;'}">
             ${hows.map((h) => `<option value="${escapeHtml(h)}" ${h === how ? 'selected' : ''}>${escapeHtml(KhaytCampaigns.OFFERS_HOW.includes(h) ? t('ce.wab_how_' + h) : h)}</option>`).join('')}
           </select>
-          ${o ? `<span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t('ce.wab_since', { day: localDateStr(new Date(o.at)) }))}</span>` : ''}
+          ${o ? `<span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(t('ce.wab_since', { day: localDateStr(new Date(o.at)) }))}</span>` : ''}
         </div>`;
       })()}
     </div>
 
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-soft);">
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('ce.address_book'))}</label>
+        <label style="margin:0; flex:1; font-size:var(--fs-meta, 12.5px); font-weight:600;">${escapeHtml(t('ce.address_book'))}</label>
         <button class="btn ghost small" id="ceAddrAdd" type="button">${escapeHtml(t('ce.addr_add'))}</button>
       </div>
       <div id="ceAddressBookWrap"></div>
@@ -963,24 +963,24 @@ function openClientEditor(clientId = null) {
 
     <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('ce.comm_log'))}</label>
+        <label style="margin:0; flex:1; font-size:var(--fs-meta, 12.5px); font-weight:600;">${escapeHtml(t('ce.comm_log'))}</label>
       </div>
       <div style="display:flex; gap:6px; margin-bottom:8px;">
-        <select id="ceCommType" style="min-width:90px; font-size:12px;">
+        <select id="ceCommType" style="min-width:90px; font-size:var(--fs-meta, 12px);">
           <option value="call">${escapeHtml(t('ce.comm_call'))}</option>
           <option value="email">${escapeHtml(t('ce.comm_email'))}</option>
           <option value="whatsapp">${escapeHtml(t('ce.comm_wa'))}</option>
           <option value="meeting">${escapeHtml(t('ce.comm_meeting'))}</option>
           <option value="note">${escapeHtml(t('ce.comm_note'))}</option>
         </select>
-        <input type="text" id="ceCommNote" placeholder="${escapeHtml(t('ce.comm_note_ph'))}" style="flex:1; font-size:12px;">
+        <input type="text" id="ceCommNote" placeholder="${escapeHtml(t('ce.comm_note_ph'))}" style="flex:1; font-size:var(--fs-meta, 12px);">
         <button type="button" id="ceCommAdd" class="btn small primary">${escapeHtml(t('common.add'))}</button>
       </div>
       <div id="ceCommLogList" style="max-height:160px; overflow-y:auto;"></div>
     </div>
     ${existing && settings.loyaltyEnabled && clientLoyaltyAvailable(existing.id) > 0 ? `
     <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-soft); display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-      <span style="font-weight:600; font-size:12.5px;">${escapeHtml(t('loyalty.points') || 'Loyalty points')}: ${clientLoyaltyAvailable(existing.id)}</span>
+      <span style="font-weight:600; font-size:var(--fs-meta, 12.5px);">${escapeHtml(t('loyalty.points') || 'Loyalty points')}: ${clientLoyaltyAvailable(existing.id)}</span>
       <button type="button" id="btnRedeemLoyalty" class="btn small">${escapeHtml(t('loyalty.redeem_btn') || 'Redeem for store credit')}</button>
     </div>` : ''}
     ${typeof pluginEditorHtml === 'function' ? pluginEditorHtml('customer', draft) : ''}
@@ -1047,7 +1047,7 @@ function openClientEditor(clientId = null) {
       function renderPriceList() {
         if (!plWrap) return;
         if (!draft.priceList || draft.priceList.length === 0) {
-          plWrap.innerHTML = html`<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${t('ce.price_list_empty')}</div>`;
+          plWrap.innerHTML = html`<div style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);padding:4px 0;">${t('ce.price_list_empty')}</div>`;
           return;
         }
         plWrap.innerHTML = html`<div class="table-wrap"><table class="price-list-table">
@@ -1059,9 +1059,9 @@ function openClientEditor(clientId = null) {
           </tr></thead>
           <tbody>
           ${draft.priceList.map((pl, i) => html`<tr>
-            <td><input type="text" class="pl-prod" data-pli="${i}" value="${pl.product || ''}" placeholder="${t('ce.pl_product')}" style="width:100%;font-size:12px;"></td>
-            <td><input type="number" class="pl-price" data-pli="${i}" value="${pl.price || ''}" min="0" step="0.01" style="width:90px;font-size:12px;"></td>
-            <td><input type="text" class="pl-note" data-pli="${i}" value="${pl.note || ''}" placeholder="${t('ce.pl_note')}" style="width:100%;font-size:12px;"></td>
+            <td><input type="text" class="pl-prod" data-pli="${i}" value="${pl.product || ''}" placeholder="${t('ce.pl_product')}" style="width:100%;font-size:var(--fs-meta, 12px);"></td>
+            <td><input type="number" class="pl-price" data-pli="${i}" value="${pl.price || ''}" min="0" step="0.01" style="width:90px;font-size:var(--fs-meta, 12px);"></td>
+            <td><input type="text" class="pl-note" data-pli="${i}" value="${pl.note || ''}" placeholder="${t('ce.pl_note')}" style="width:100%;font-size:var(--fs-meta, 12px);"></td>
             <td><button class="btn danger small pl-rm" data-pli="${i}" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button></td>
           </tr>`)}
           </tbody></table></div>`;
@@ -1088,7 +1088,7 @@ function openClientEditor(clientId = null) {
         if (!addrWrap) return;
         const rows = draft.addresses;
         if (!rows.length) {
-          addrWrap.innerHTML = html`<div style="color:var(--text-muted);font-size:12.5px;padding:4px 0;">${t('addr.none')}</div>`;
+          addrWrap.innerHTML = html`<div style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);padding:4px 0;">${t('addr.none')}</div>`;
           return;
         }
         const def = AddrLib.defaultRow(draft, 'shipping');
@@ -1147,16 +1147,16 @@ function openClientEditor(clientId = null) {
       function renderCommLog() {
         if (!commListEl) return;
         if (draft.commLog.length === 0) {
-          commListEl.innerHTML = html`<p style="color:var(--text-muted);font-size:12px;margin:4px 0;">${t('ce.comm_empty')}</p>`;
+          commListEl.innerHTML = html`<p style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin:4px 0;">${t('ce.comm_empty')}</p>`;
           return;
         }
         const sorted = [...draft.commLog].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
         commListEl.innerHTML = html`${sorted.map((e, idx) => html`
-          <div style="display:flex;align-items:flex-start;gap:6px;padding:5px 0;border-bottom:1px solid var(--border-soft);font-size:12px;">
+          <div style="display:flex;align-items:flex-start;gap:6px;padding:5px 0;border-bottom:1px solid var(--border-soft);font-size:var(--fs-meta, 12px);">
             <span>${COMM_ICONS[e.type] || '📝'}</span>
             <div style="flex:1;">
               <span style="font-weight:600;">${t('ce.comm_' + (e.type || 'note'))}</span>
-              <span style="color:var(--text-dim);font-size:11px;margin-inline-start:6px;">${(e.at || '').slice(0, 10)}</span>
+              <span style="color:var(--text-dim);font-size:var(--fs-eyebrow, 11px);margin-inline-start:6px;">${(e.at || '').slice(0, 10)}</span>
               <div style="color:var(--text-muted);">${e.note || ''}</div>
             </div>
             <button class="btn danger small comm-del" data-ci="${idx}" style="flex-shrink:0;" aria-label="${t('common.delete')}" title="${t('common.delete')}">×</button>
@@ -1203,10 +1203,10 @@ function openClientEditor(clientId = null) {
           .filter(o => o.clientId === clientId)
           .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         if (clientOrders.length === 0) {
-          histEl.innerHTML = html`<p style="font-size:12.5px; color:var(--text-muted);">${t('ce.no_history')}</p>`;
+          histEl.innerHTML = html`<p style="font-size:var(--fs-meta, 12.5px); color:var(--text-muted);">${t('ce.no_history')}</p>`;
         } else {
           histEl.innerHTML = html`
-            <h4 style="font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.07em; margin:0 0 10px;">${t('ce.history_title')} (${clientOrders.length})</h4>
+            <h4 style="font-size:var(--fs-meta, 11.5px); font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.07em; margin:0 0 10px;">${t('ce.history_title')} (${clientOrders.length})</h4>
             <div class="client-history">
               ${clientOrders.slice(0, 30).map(o => html`
                 <div class="ch-row">
@@ -1216,7 +1216,7 @@ function openClientEditor(clientId = null) {
                   <span class="ch-price">${fmtOrderPrice(o.price, o)}</span>
                 </div>`)}
             </div>
-            ${clientOrders.length > 30 ? html`<p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">+${clientOrders.length - 30} more — see Orders log</p>` : ''}`;
+            ${clientOrders.length > 30 ? html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:6px 0 0;">+${clientOrders.length - 30} more — see Orders log</p>` : ''}`;
         }
       }
     },
@@ -1494,10 +1494,10 @@ function openSubscriptionsModal() {
       const cname = client ? localName(client) : (t('subs.no_client') || '—');
       const statusColor = s.status === 'active' ? 'var(--success)' : (s.status === 'paused' ? 'var(--warning,#d97706)' : 'var(--text-muted)');
       return html`<tr style="border-top:1px solid var(--border-soft);">
-        <td style="padding:6px 8px;">${s.planName || ''}<div style="font-size:11px;color:var(--text-muted);">${cname}</div></td>
-        <td style="padding:6px 8px;text-align:end;">${fmtMoney(+s.amount || 0)} ${cur}<div style="font-size:11px;color:var(--text-muted);">${t('rec.badge.' + s.interval) || s.interval}</div></td>
-        <td style="padding:6px 8px;text-align:end;font-size:12px;">${s.nextRunAt || '—'}</td>
-        <td style="padding:6px 8px;text-align:center;color:${statusColor};font-size:12px;">${t('subs.status_' + s.status) || s.status}</td>
+        <td style="padding:6px 8px;">${s.planName || ''}<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${cname}</div></td>
+        <td style="padding:6px 8px;text-align:end;">${fmtMoney(+s.amount || 0)} ${cur}<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('rec.badge.' + s.interval) || s.interval}</div></td>
+        <td style="padding:6px 8px;text-align:end;font-size:var(--fs-meta, 12px);">${s.nextRunAt || '—'}</td>
+        <td style="padding:6px 8px;text-align:center;color:${statusColor};font-size:var(--fs-meta, 12px);">${t('subs.status_' + s.status) || s.status}</td>
         <td style="padding:6px 8px;text-align:end;white-space:nowrap;">
           ${s.status !== 'ended' ? html`<button class="btn ghost small subToggle" data-id="${s.id}">${s.status === 'active' ? (t('subs.pause') || 'Pause') : (t('subs.resume') || 'Resume')}</button>
           <button class="btn ghost small subEnd" data-id="${s.id}" style="color:var(--danger);">${t('subs.end') || 'End'}</button>` : ''}
@@ -1510,8 +1510,8 @@ function openSubscriptionsModal() {
     const intervalOpts = intervals.map(iv => html`<option value="${iv}"${iv === 'monthly' ? ' selected' : ''}>${t('rec.badge.' + iv) || iv}</option>`);
 
     modal.querySelector('#subsBody').innerHTML = html`
-      <div style="font-size:13px;margin-bottom:10px;">${t('subs.mrr') || 'Monthly recurring revenue'}: <strong style="color:var(--success);">${fmtMoney(mrr)} ${cur}</strong></div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="color:var(--text-muted);text-align:start;">
+      <div style="font-size:var(--fs-body, 13px);margin-bottom:10px;">${t('subs.mrr') || 'Monthly recurring revenue'}: <strong style="color:var(--success);">${fmtMoney(mrr)} ${cur}</strong></div>
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-body, 13px);"><thead><tr style="color:var(--text-muted);text-align:start;">
         <th style="padding:6px 8px;text-align:start;">${t('subs.plan') || 'Plan'}</th>
         <th style="padding:6px 8px;text-align:end;">${t('subs.amount') || 'Amount'}</th>
         <th style="padding:6px 8px;text-align:end;">${t('subs.next') || 'Next bill'}</th>
@@ -1519,7 +1519,7 @@ function openSubscriptionsModal() {
         <th></th>
       </tr></thead><tbody>${rows}</tbody></table>
       <div style="margin-top:14px;border-top:1px solid var(--border-soft);padding-top:12px;">
-        <div style="font-weight:600;font-size:13px;margin-bottom:8px;">${t('subs.add') || 'New subscription'}</div>
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:8px;">${t('subs.add') || 'New subscription'}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <input id="subPlan" type="text" maxlength="80" placeholder="${t('subs.plan_ph') || 'e.g. Monthly maintenance'}">
           <select id="subClient">${clientOpts}</select>
@@ -1784,12 +1784,12 @@ function exportClientPortal(clientId) {
 
   const stepperHtml = (order) => {
     const si = statusSteps.indexOf(order.status);
-    return `<div style="display:flex;gap:4px;align-items:center;margin-top:6px;font-size:10px;">
+    return `<div style="display:flex;gap:4px;align-items:center;margin-top:6px;font-size:var(--fs-eyebrow, 10px);">
       ${statusSteps.map((st, i) => {
         const done = i < si;
         const cur  = i === si;
         const col  = cur ? (statusColors[st] || '#94a3b8') : (done ? '#22c55e' : '#374151');
-        return `<span style="background:${col};color:#fff;padding:2px 7px;border-radius:4px;opacity:${cur?1:done?0.7:0.35};">${escapeHtml(st)}</span>${i < statusSteps.length-1 ? `<span style="color:#555;font-size:9px;">›</span>` : ''}`;
+        return `<span style="background:${col};color:#fff;padding:2px 7px;border-radius:var(--r-sm, 4px);opacity:${cur?1:done?0.7:0.35};">${escapeHtml(st)}</span>${i < statusSteps.length-1 ? `<span style="color:#555;font-size:var(--fs-eyebrow, 9px);">›</span>` : ''}`;
       }).join('')}
     </div>`;
   };
@@ -1815,20 +1815,20 @@ function exportClientPortal(clientId) {
   const rowsHtml = orders.map(o => {
     const isPaid = payStatus(o) === 'paid';
     return `<tr style="border-bottom:1px solid #2a2a2a;">
-      <td style="padding:8px;font-size:12px;white-space:nowrap;color:#888;">${escapeHtml(o.date || '')}</td>
-      <td style="padding:8px;font-size:12px;"><strong style="color:#e2e8f0;">${escapeHtml(o.project || jobRef(o))}</strong><div style="font-size:10px;color:#666;">${escapeHtml(jobRef(o))}</div>
+      <td style="padding:8px;font-size:var(--fs-meta, 12px);white-space:nowrap;color:#888;">${escapeHtml(o.date || '')}</td>
+      <td style="padding:8px;font-size:var(--fs-meta, 12px);"><strong style="color:#e2e8f0;">${escapeHtml(o.project || jobRef(o))}</strong><div style="font-size:var(--fs-eyebrow, 10px);color:#666;">${escapeHtml(jobRef(o))}</div>
         ${KhaytOrderStatus.isOpen(o) ? stepperHtml(o) : ''}
       </td>
-      <td style="padding:8px;"><span style="background:${statusColors[o.status]||'#555'};color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;">${escapeHtml(o.status)}</span></td>
+      <td style="padding:8px;"><span style="background:${statusColors[o.status]||'#555'};color:#fff;padding:2px 8px;border-radius:var(--r-md, 10px);font-size:var(--fs-eyebrow, 11px);">${escapeHtml(o.status)}</span></td>
       <td style="padding:8px;text-align:end;font-weight:600;color:#4ade80;">${fmtOrderPrice(o.price, o)}</td>
-      <td style="padding:8px;text-align:center;font-size:11px;color:${isPaid?'#4ade80':'#f87171'};">${isPaid ? PL.paid : PL.outstanding}</td>
+      <td style="padding:8px;text-align:center;font-size:var(--fs-eyebrow, 11px);color:${isPaid?'#4ade80':'#f87171'};">${isPaid ? PL.paid : PL.outstanding}</td>
     </tr>`;
   }).join('');
 
   const paymentBlock = settings.paymentInstructions
-    ? `<div style="margin-top:24px;padding:16px;background:#1a1a2e;border-radius:8px;border:1px solid #2a2a3e;">
-        <h3 style="margin:0 0 8px;color:#94a3b8;font-size:13px;">${escapeHtml(PL.paymentInfo)}</h3>
-        <p style="margin:0;color:#cbd5e1;font-size:13px;white-space:pre-line;">${escapeHtml(settings.paymentInstructions)}</p>
+    ? `<div style="margin-top:24px;padding:16px;background:#1a1a2e;border-radius:var(--r-sm, 8px);border:1px solid #2a2a3e;">
+        <h3 style="margin:0 0 8px;color:#94a3b8;font-size:var(--fs-body, 13px);">${escapeHtml(PL.paymentInfo)}</h3>
+        <p style="margin:0;color:#cbd5e1;font-size:var(--fs-body, 13px);white-space:pre-line;">${escapeHtml(settings.paymentInstructions)}</p>
       </div>` : '';
 
   const html = `<!DOCTYPE html>
@@ -1955,11 +1955,11 @@ function openCampaignModal() {
       </div>
       <label style="margin-top:8px;" id="campBodyLabel">${escapeHtml(t('camp.message') || 'Message')}</label>
       <textarea id="campBody" rows="4" placeholder="${escapeHtml(t('camp.body_ph') || 'Hi {{name}}, …')}"></textarea>
-      <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;" id="campMergeHint">${escapeHtml(t('camp.merge_hint') || 'Merge fields: {{name}} {{orders}} {{spend}} {{last_order}} · opted-out customers are skipped.')}</p>
-      <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;display:none;" id="campWabHint">${escapeHtml(t('camp.wab_hint'))}</p>
-      <div style="margin-top:8px;font-size:12.5px;"><strong id="campCount">0</strong> ${escapeHtml(t('camp.recipients') || 'recipients')}</div>
-      <div id="campPreview" style="margin-top:6px;font-size:12px;color:var(--text-muted);white-space:pre-wrap;"></div>
-      <span id="campResult" style="font-size:12px;display:block;margin-top:6px;"></span>`,
+      <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;" id="campMergeHint">${escapeHtml(t('camp.merge_hint') || 'Merge fields: {{name}} {{orders}} {{spend}} {{last_order}} · opted-out customers are skipped.')}</p>
+      <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;display:none;" id="campWabHint">${escapeHtml(t('camp.wab_hint'))}</p>
+      <div style="margin-top:8px;font-size:var(--fs-meta, 12.5px);"><strong id="campCount">0</strong> ${escapeHtml(t('camp.recipients') || 'recipients')}</div>
+      <div id="campPreview" style="margin-top:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);white-space:pre-wrap;"></div>
+      <span id="campResult" style="font-size:var(--fs-meta, 12px);display:block;margin-top:6px;"></span>`,
     onMount(modal) {
       const refresh = () => {
         const ch = channelOf(modal);

@@ -19,7 +19,7 @@ struct InvoiceBlockTests {
     func wired() throws {
         let inspector = try Self.source("OrderInspector.swift")
         #expect(inspector.contains("if job.status != \"quote\", Shop.hasInvoice(job) {"))
-        #expect(inspector.contains("InvoiceBlock(shop: shop, job: job)"))
+        #expect(inspector.contains("InvoiceBlock(shop: shop, job: job, actions: !embedded)"))
         // A voided invoice offers no payment, checkout or reminder.
         #expect(inspector.contains("if shop.canMoveJobs, !job.voided {"))
     }
@@ -56,7 +56,7 @@ struct InvoiceBlockTests {
     @Test("the block: reversals only for a role that may reverse, never on a voided job; Print again prints the note as stored")
     func block() throws {
         let block = try Self.source("InvoiceBlock.swift")
-        #expect(block.contains("if !job.voided, shop.canReverseInvoices {"), "reversals shown to a role without invoicing, or on a voided job")
+        #expect(block.contains("if actions, !job.voided, shop.canReverseInvoices {"), "reversals shown to a role without invoicing, or on a voided job")
         #expect(block.contains("if job.status != \"quote\", Shop.hasInvoice(job) {"), "a block on a quote")
         // The note the book holds, not one rebuilt from the job today.
         #expect(block.contains("row[\"creditNotes\"]"))

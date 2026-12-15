@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import SwiftUI
+import KhaytCore
 
 /// Capture pass for the UI review frames, on the sample book, in memory.
 /// Nothing is written and no button is pressed.
@@ -78,6 +79,41 @@ extension Snapshot {
             notes.append("[\(lang)] \(name): Today at \(Int(width)) pt, \(TodayMoneyCard.pastPayment(shop)) past payment date")
         }
         shop.printers.clearReadingsForTesting()
+
+        // C4 (Figma 410:327): the job page's bar, and its three menus drawn
+        // open from the same items (a real menu cannot be photographed
+        // offscreen). A job being worked on with an invoice, then one whose
+        // invoice is voided, so the greyed items and their reasons show.
+        let open = shop.orders.first {
+            !$0.voided && Shop.hasInvoice($0) && $0.status == "pending" && Shop.offersProforma($0)
+        } ?? shop.orders.first { !$0.voided && Shop.hasInvoice($0) }
+        // The sample voids nothing, so the voided scene is that same job with
+        // `voidedAt` set, decoded in memory only — the book is not touched.
+        var voided = shop.orders.first { $0.voided && Shop.hasInvoice($0) }
+        if voided == nil, let open, case .object(var row)? = shop.orderRow(open.id) {
+            row["voidedAt"] = .string(Calendar.book.dayString(Date()))
+            voided = try? JSONDecoder().decode(Order.self, from: JSONEncoder().encode(JSONValue.object(row)))
+        }
+        let c4: [(name: String, job: Order?)] = [("c4-job-actions", open), ("c4-job-actions-voided", voided)]
+        for (name, job) in c4 {
+            guard let job else { notes.append("[\(lang)] \(name): the sample has no such job"); continue }
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let scene = VStack(alignment: .leading, spacing: 18) {
+                NextStepBar(job: job, steps: shop.pageSteps(for: job), shop: shop)
+                    .padding(16)
+                    .background(Khayt.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                JobActionMenusPreview(job: job, shop: shop)
+            }
+            .padding(20)
+            .frame(width: 900, alignment: .leading)
+            .background(Khayt.ground)
+            let ok = await helpHosted(scene, shop: shop, rtl: rtl, size: nil, to: url)
+            say("\(name) \(job.reference) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): \(job.reference), \(job.status)\(job.voided ? ", voided" : "")")
+        }
 
         let url = dir.appending(path: "manifest.json")
         var manifest = (try? Data(contentsOf: url))

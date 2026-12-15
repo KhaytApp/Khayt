@@ -833,6 +833,7 @@
   "common.confirm": "Onayla",
   "queue.board_view": "Pano",
   "queue.list_view": "Liste",
+  "queue.table_view": "Tablo",
   "queue.view_group": "Kuyruk görünümü",
   "flt.save_preset": "Filtreyi kaydet",
   "flt.save_preset_hint": "Geçerli filtreyi ön ayar olarak kaydet",

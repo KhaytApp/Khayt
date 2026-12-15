@@ -1740,7 +1740,7 @@ function renderInventory() {
   const _studioInv = window.KhaytBedReadyUI?.useHandoffScreens?.();
   const tbody = $('#inventoryTable tbody');
   if (inventory.length === 0) {
-    tbody.innerHTML = html`<tr><td colspan="${_studioInv ? 6 : 6}" class="empty-state">${t('inv.empty')} <button type="button" class="btn small primary" data-act="focus-inv-material" style="margin-inline-start:12px;">${t('inv.add_title') || 'Add Filament'}</button></td></tr>`;
+    tbody.innerHTML = html`<tr><td colspan="${_studioInv ? 6 : 6}" class="empty-state">${t('inv.empty')} <button type="button" class="btn small primary" data-act="focus-inv-material" style="margin-inline-start:12px;">${t('inv.add_title') || 'Add filament spool'}</button></td></tr>`;
   } else if (scopedInventory.length === 0) {
     // Stock exists but none at the active branch (and no unassigned spools).
     tbody.innerHTML = html`<tr><td colspan="${_studioInv ? 6 : 6}" class="empty-state">${t('inv.empty_location') || 'No stock at this location.'}</td></tr>`;
@@ -2714,7 +2714,7 @@ function renderSupplierReorderList() {
     <div class="card" style="border-inline-start:3px solid var(--warning);">
       <h3 class="card-head" style="margin-bottom:10px;color:var(--warning);">
         <span class="swatch" style="background:var(--warning);"></span>
-        ${_iIcoL('alert', '⚠')}${t('inv.reorder_list') || 'Reorder List'} <span style="background:var(--low-stock);color:#000;font-size:11px;padding:1px 6px;border-radius:10px;margin-inline-start:6px;">${lowItems.length}</span>
+        ${_iIcoL('alert', '⚠')}${t('inv.reorder_list') || 'Reorder list'} <span style="background:var(--low-stock);color:#000;font-size:11px;padding:1px 6px;border-radius:10px;margin-inline-start:6px;">${lowItems.length}</span>
       </h3>
       ${groupHtml}
     </div>`;

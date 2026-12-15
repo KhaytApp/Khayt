@@ -1069,7 +1069,7 @@ function renderProfitMarginChart() {
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
       <h3 class="card-head" style="margin-bottom:12px;">
-        <span class="swatch"></span>${escapeHtml(t('an.profit_margin_title') || 'Avg Profit Margin by Month')}
+        <span class="swatch"></span>${escapeHtml(t('an.profit_margin_title') || 'Avg profit margin by month')}
       </h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">
@@ -1124,7 +1124,7 @@ function renderWasteTrendChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.waste_trend') || 'Waste by Failure Type')}</h3>
+      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.waste_trend') || 'Waste by failure type')}</h3>
       <div style="margin-bottom:6px;">${legend}</div>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
@@ -1146,7 +1146,7 @@ function renderCycleTimeChart() {
 
   const hasData = vals.some(v => v !== null);
   if (!hasData) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg Cycle Time (days)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg cycle time (days)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1168,7 +1168,7 @@ function renderCycleTimeChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg Cycle Time (days)')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg cycle time (days)')}</h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
       </div>
@@ -1214,7 +1214,7 @@ function renderCashFlowChart() {
 
   const hasData = flow.totals.anyMovement;
   if (!hasData) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash Flow')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash flow')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1238,7 +1238,7 @@ function renderCashFlowChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash Flow')}</h3>
+      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash flow')}</h3>
       <div style="margin-bottom:6px;">${legend}</div>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
@@ -1254,7 +1254,7 @@ function renderExpenseCategoryChart() {
 
   const filtered = (expenses || []).filter(e => inRange(e.date, analyticsRange, 'analytics'));
   if (!filtered.length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by Category')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by category')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1283,7 +1283,7 @@ function renderExpenseCategoryChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by Category')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by category')}</h3>
       <div style="overflow-x:auto;">
         <table style="border-collapse:collapse;width:100%;"><tbody>${rows}</tbody></table>
       </div>
@@ -1300,7 +1300,7 @@ function renderLeadTimeChart() {
     top: 10, countsForBusiness: (o) => _countsForBusiness(o),
   });
   if (lead.jobs < 3) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead Time by Product')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead time by product')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
   const rows = lead.rows.map((r) => ({ name: r.name, avg: r.avgDays, fastest: r.fastest, slowest: r.slowest, count: r.jobs }));
@@ -1316,7 +1316,7 @@ function renderLeadTimeChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead Time by Product')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead time by product')}</h3>
       <div style="overflow-x:auto;">
         <table style="border-collapse:collapse;width:100%;font-size:var(--fs-meta, 12px);">
           <thead><tr style="border-bottom:1px solid var(--border);">
@@ -1351,7 +1351,7 @@ function renderNpsTrendChart() {
   // could contradict every dot above it.
   const report = KhaytRatingTrend.trend(printLog || [], months.map(m => m.key));
   if (!report.enough) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer Rating Trend')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer rating trend')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1377,7 +1377,7 @@ function renderNpsTrendChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer Rating Trend')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer rating trend')}</h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${polyline}${dots}${labels}</svg>
       </div>
@@ -1390,7 +1390,7 @@ function renderClientLtvTable() {
   if (!el) return;
 
   if (!(clients || []).length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Client Lifetime Value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Customer lifetime value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1411,7 +1411,7 @@ function renderClientLtvTable() {
   }));
 
   if (!ltvData.some(d => d.ltv > 0)) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Client Lifetime Value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Customer lifetime value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1426,7 +1426,7 @@ function renderClientLtvTable() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Client Lifetime Value')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Customer lifetime value')}</h3>
       <div style="overflow-x:auto;">
         <table style="border-collapse:collapse;width:100%;font-size:var(--fs-meta, 12px);">
           <thead><tr style="border-bottom:1px solid var(--border);">
@@ -1470,7 +1470,7 @@ function renderMachineDowntimeChart() {
   }).filter(d => d.total > 0);
 
   if (!machineData.length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine Downtime (hrs/month)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine downtime (hrs/month)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1496,7 +1496,7 @@ function renderMachineDowntimeChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine Downtime (hrs/month)')}</h3>
+      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine downtime (hrs/month)')}</h3>
       <div style="margin-bottom:6px;">${legend}</div>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:120px;">${bars}</svg>
@@ -1516,7 +1516,7 @@ function renderMaintenanceCostChart() {
   });
 
   if (!machData.length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance Cost by Machine')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance cost by machine')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1535,7 +1535,7 @@ function renderMaintenanceCostChart() {
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance Cost by Machine')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance cost by machine')}</h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:120px;">${bars}</svg>
       </div>
@@ -2183,7 +2183,7 @@ function renderSLASection() {
   });
   const completed = { length: report.promised };
   if (completed.length === 0) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.sla_title') || 'On-Time Delivery Rate')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.sla_no_data') || 'No completed orders with due dates in this period.')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.sla_title') || 'On-time delivery rate')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.sla_no_data') || 'No completed orders with due dates in this period.')}</p></div>`;
     return;
   }
   const onTime = { length: report.onTime };
