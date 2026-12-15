@@ -26,7 +26,8 @@ extension KhaytEngine {
             newOrder: { input, book in
                 try await self.newOrder(input, orders: book.orders, settings: book.settings, now: book.now,
                                         tokens: (tracking: book.tracking, quoteApproval: book.quoteApproval),
-                                        consumables: book.consumables, clients: book.clients, idTag: book.idTag)
+                                        consumables: book.consumables, clients: book.clients, idTag: book.idTag,
+                                        offline: book.offline)
             })
     }
 }
