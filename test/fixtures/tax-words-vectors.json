@@ -1,0 +1,1347 @@
+{
+  "_about": "lib/invoice-document.js taxWordsOf / ownTaxLine (Turki, Dec 15 2026, option 3): an invoice prints the shop's own tax word and registration word. `words` is taxWordsOf(order, settings) — null means today's exact words. `prints` is what the invoice says: its tax line (English primary, the rate given as `rate`), the shop's number, the buyer's. `lines` is ownTaxLine(words, today, rate): the language's own \"(rate %)\" kept, full-width brackets too. `paths`: every way a stamp is written, and whether it is marked `ownWords` (only a first issue without ZATCA). `creditNotes`: a note prints its invoice's words. Hand-written: the spec, not generated from the code.",
+  "words": [
+    {
+      "name": "Saudi Arabia: today's exact words",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "SAR",
+        "enableVat": true,
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "vat": "300000000000003"
+      },
+      "rate": 15,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (15%)",
+        "sellerNumber": "VAT 300000000000003"
+      }
+    },
+    {
+      "name": "Saudi Arabia issued with a marked stamp: still today's exact words",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "compound": false,
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ],
+          "vatNumber": "300000000000003",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          },
+          "ownWords": true
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "SAR",
+        "enableVat": true,
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "vat": "300000000000003"
+      },
+      "rate": 15,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (15%)",
+        "sellerNumber": "VAT 300000000000003"
+      }
+    },
+    {
+      "name": "ZATCA invoices keep today's words whatever the label",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57",
+        "enableZatca": true
+      },
+      "rate": 21,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (21%)",
+        "sellerNumber": "VAT NL000099998B57"
+      }
+    },
+    {
+      "name": "Netherlands: BTW and BTW-nr.",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 21,
+      "words": {
+        "label": "BTW",
+        "registration": "BTW-nr."
+      },
+      "prints": {
+        "taxLine": "BTW (21%)",
+        "sellerNumber": "BTW-nr. NL000099998B57"
+      }
+    },
+    {
+      "name": "Australia: GST and ABN",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "AUD",
+        "enableVat": true,
+        "tax": {
+          "country": "AU",
+          "name": "GST",
+          "mode": "inclusive",
+          "registration": "ABN",
+          "rates": [
+            {
+              "id": "gst",
+              "label": "GST",
+              "percent": 10
+            }
+          ]
+        },
+        "vat": "51 824 753 556"
+      },
+      "rate": 10,
+      "words": {
+        "label": "GST",
+        "registration": "ABN"
+      },
+      "prints": {
+        "taxLine": "GST (10%)",
+        "sellerNumber": "ABN 51 824 753 556"
+      }
+    },
+    {
+      "name": "Germany: USt. and USt-IdNr.",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "DE",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ]
+        },
+        "vat": "DE136695976"
+      },
+      "rate": 19,
+      "words": {
+        "label": "USt.",
+        "registration": "USt-IdNr."
+      },
+      "prints": {
+        "taxLine": "USt. (19%)",
+        "sellerNumber": "USt-IdNr. DE136695976"
+      }
+    },
+    {
+      "name": "a mixed-language invoice (Arabic with English): the shop's words in both, the buyer's number too",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket",
+        "clientId": "C1"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57",
+        "language": "ar",
+        "bizAr": "شركة الطباعة"
+      },
+      "rate": 21,
+      "words": {
+        "label": "BTW",
+        "registration": "BTW-nr."
+      },
+      "prints": {
+        "taxLine": "BTW (21%)",
+        "sellerNumber": "BTW-nr. NL000099998B57",
+        "buyerNumber": "BTW-nr. NL000099997B12",
+        "language": "ar"
+      },
+      "clients": [
+        {
+          "id": "C1",
+          "name": "Acme BV",
+          "vat": "NL000099997B12"
+        }
+      ]
+    },
+    {
+      "name": "a reprint of an OLD stamp (no ownWords) prints exactly as it did, whatever the shop says today",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "compound": false,
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ],
+          "vatNumber": "DE136695976",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          }
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 19,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (19%)",
+        "sellerNumber": "VAT DE136695976"
+      }
+    },
+    {
+      "name": "a reprint of a marked stamp reads its words from the stamp, not today's settings",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "compound": false,
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ],
+          "vatNumber": "DE136695976",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          },
+          "ownWords": true
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 19,
+      "words": {
+        "label": "USt.",
+        "registration": "USt-IdNr."
+      },
+      "prints": {
+        "taxLine": "USt. (19%)",
+        "sellerNumber": "USt-IdNr. DE136695976"
+      }
+    },
+    {
+      "name": "an invoice issued before stamps keeps today's exact words",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 21,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (21%)",
+        "sellerNumber": "VAT NL000099998B57"
+      }
+    },
+    {
+      "name": "an unreadable stamp on an issued invoice: today's exact words",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "sideways",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21,
+              "compound": false
+            }
+          ],
+          "vatNumber": "NL000099998B57",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          },
+          "ownWords": true
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 21,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (21%)",
+        "sellerNumber": "VAT NL000099998B57"
+      }
+    },
+    {
+      "name": "UAE: the label is VAT, so TRN is not printed either (today's words)",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "AED",
+        "enableVat": true,
+        "tax": {
+          "country": "AE",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "TRN",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 5
+            }
+          ]
+        },
+        "vat": "100000000000003"
+      },
+      "rate": 5,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (5%)",
+        "sellerNumber": "VAT 100000000000003"
+      }
+    },
+    {
+      "name": "\"vat\" in any case is VAT",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "IE",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "v",
+              "label": " vat ",
+              "percent": 23
+            }
+          ]
+        },
+        "vat": "IE6388047V"
+      },
+      "rate": 23,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (23%)",
+        "sellerNumber": "VAT IE6388047V"
+      }
+    },
+    {
+      "name": "several rates: the tax's name",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "INR",
+        "enableVat": true,
+        "tax": {
+          "country": "IN",
+          "name": "GST",
+          "mode": "inclusive",
+          "registration": "GSTIN",
+          "rates": [
+            {
+              "id": "cgst",
+              "label": "CGST",
+              "percent": 9
+            },
+            {
+              "id": "sgst",
+              "label": "SGST",
+              "percent": 9
+            }
+          ]
+        },
+        "vat": "27AAAAA0000A1Z5"
+      },
+      "rate": 18,
+      "words": {
+        "label": "GST",
+        "registration": "GSTIN"
+      },
+      "prints": {
+        "taxLine": "GST (18%)",
+        "sellerNumber": "GSTIN 27AAAAA0000A1Z5"
+      }
+    },
+    {
+      "name": "no registration word set: the tax's default one (Tax No.)",
+      "order": {
+        "id": "J-1",
+        "status": "quote",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "XX",
+          "name": "Tax",
+          "mode": "inclusive",
+          "registration": "",
+          "rates": [
+            {
+              "id": "t",
+              "label": "Sales tax",
+              "percent": 7
+            }
+          ]
+        },
+        "vat": "12-3456789"
+      },
+      "rate": 7,
+      "words": {
+        "label": "Sales tax",
+        "registration": "Tax No."
+      },
+      "prints": {
+        "taxLine": "Sales tax (7%)",
+        "sellerNumber": "Tax No. 12-3456789"
+      }
+    },
+    {
+      "name": "a marked stamp with no registration word: the number keeps \"VAT\"",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "GST",
+          "mode": "inclusive",
+          "registration": "",
+          "rates": [
+            {
+              "compound": false,
+              "id": "gst",
+              "label": "GST",
+              "percent": 10
+            }
+          ],
+          "vatNumber": "51 824 753 556",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          },
+          "ownWords": true
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "AUD",
+        "enableVat": true,
+        "tax": {
+          "country": "AU",
+          "name": "GST",
+          "mode": "inclusive",
+          "registration": "ABN",
+          "rates": [
+            {
+              "id": "gst",
+              "label": "GST",
+              "percent": 10
+            }
+          ]
+        },
+        "vat": "51 824 753 556"
+      },
+      "rate": 10,
+      "words": {
+        "label": "GST",
+        "registration": ""
+      },
+      "prints": {
+        "taxLine": "GST (10%)",
+        "sellerNumber": "VAT 51 824 753 556"
+      }
+    },
+    {
+      "name": "an OLD job with no number and no stamp (not a quote): today's exact words",
+      "order": {
+        "id": "J-2",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 21,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (21%)",
+        "sellerNumber": "VAT NL000099998B57"
+      }
+    },
+    {
+      "name": "issued under ZATCA (an unmarked stamp), ZATCA switched off since: still today's exact words",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "compound": false,
+              "id": "vat",
+              "label": "ضريبة القيمة المضافة",
+              "percent": 15
+            }
+          ],
+          "vatNumber": "300000000000003",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          }
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "SAR",
+        "enableVat": true,
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "vat": "300000000000003"
+      },
+      "rate": 15,
+      "words": null,
+      "prints": {
+        "taxLine": "VAT (15%)",
+        "sellerNumber": "VAT 300000000000003"
+      }
+    },
+    {
+      "name": "a marked stamp, ZATCA switched ON since: the stamp decides, not today's switch",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "compound": false,
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ],
+          "vatNumber": "DE136695976",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          },
+          "ownWords": true
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "SAR",
+        "enableVat": true,
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "vat": "300000000000003",
+        "enableZatca": true
+      },
+      "rate": 19,
+      "words": {
+        "label": "USt.",
+        "registration": "USt-IdNr."
+      },
+      "prints": {
+        "taxLine": "USt. (19%)",
+        "sellerNumber": "USt-IdNr. DE136695976"
+      }
+    }
+  ],
+  "lines": [
+    {
+      "words": {
+        "label": "USt.",
+        "registration": ""
+      },
+      "today": "MwSt. (19 %)",
+      "rate": 19,
+      "line": "USt. (19 %)"
+    },
+    {
+      "words": {
+        "label": "BTW",
+        "registration": ""
+      },
+      "today": "ضريبة القيمة المضافة (21٪)",
+      "rate": 21,
+      "line": "BTW (21٪)"
+    },
+    {
+      "words": {
+        "label": "GST",
+        "registration": ""
+      },
+      "today": "VAT (10%)",
+      "rate": 10,
+      "line": "GST (10%)"
+    },
+    {
+      "words": {
+        "label": "KDV",
+        "registration": ""
+      },
+      "today": "KDV",
+      "rate": 20,
+      "line": "KDV (20%)"
+    },
+    {
+      "words": {
+        "label": "GST",
+        "registration": ""
+      },
+      "today": "消費税（10%）",
+      "rate": 10,
+      "line": "GST（10%）"
+    },
+    {
+      "words": {
+        "label": "GST",
+        "registration": ""
+      },
+      "today": "增值税（9%）",
+      "rate": 9,
+      "line": "GST（9%）"
+    }
+  ],
+  "paths": [
+    {
+      "name": "a quote approved (ensureInvoiceNumber): its first issue, marked",
+      "path": "firstNumber",
+      "order": {
+        "id": "J-1",
+        "status": "printing",
+        "price": 1150,
+        "project": "Bracket",
+        "quoteAcceptedAt": "2026-12-01"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "DE",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ]
+        },
+        "vat": "DE136695976"
+      },
+      "ownWords": true,
+      "words": {
+        "label": "USt.",
+        "registration": "USt-IdNr."
+      }
+    },
+    {
+      "name": "a quote approved under ZATCA: not marked",
+      "path": "firstNumber",
+      "order": {
+        "id": "J-1",
+        "status": "printing",
+        "price": 1150,
+        "project": "Bracket",
+        "quoteAcceptedAt": "2026-12-01"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57",
+        "enableZatca": true
+      },
+      "ownWords": false,
+      "words": null
+    },
+    {
+      "name": "a job made OFFLINE (newOrder, ctx.offline): no number, so no stamp and no marker",
+      "path": "newOrderOffline",
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "DE",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ]
+        },
+        "vat": "DE136695976"
+      },
+      "stamped": false,
+      "ownWords": false,
+      "words": null
+    },
+    {
+      "name": "a job made as an invoice (newOrder): marked",
+      "path": "newOrder",
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "DE",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ]
+        },
+        "vat": "DE136695976"
+      },
+      "ownWords": true,
+      "words": {
+        "label": "USt.",
+        "registration": "USt-IdNr."
+      }
+    },
+    {
+      "name": "the FIRST credit note on an invoice from before stamps: stamped, NOT marked",
+      "path": "firstCreditNote",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "ownWords": false,
+      "words": null
+    },
+    {
+      "name": "a hold released after lost settings: stamped, NOT marked",
+      "path": "releaseHeld",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTaxHeld": true
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "ownWords": false,
+      "words": null
+    },
+    {
+      "name": "a held job asked for its number again (ensureInvoiceNumber): stamped, NOT marked",
+      "path": "heldNumberAgain",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTaxHeld": true
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "ownWords": false,
+      "words": null
+    },
+    {
+      "name": "an invoice issued WITHOUT a number (credit notes, no stamp) given its first number: NOT marked",
+      "path": "renumber",
+      "order": {
+        "id": "J-2",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "creditNotes": [
+          {
+            "id": "cn0",
+            "amount": 10,
+            "issuedAt": "2026-01-05"
+          }
+        ]
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "ownWords": false,
+      "words": null
+    },
+    {
+      "name": "a numbered job renumbered: stamped, NOT marked",
+      "path": "renumber",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "ownWords": false,
+      "words": null
+    }
+  ],
+  "creditNotes": [
+    {
+      "name": "a German invoice (marked) and its credit note: USt. and USt-IdNr. on both",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "compound": false,
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ],
+          "vatNumber": "DE136695976",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          },
+          "ownWords": true
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 19,
+      "prints": {
+        "taxLine": "USt. (19%)",
+        "sellerNumber": "USt-IdNr. DE136695976"
+      }
+    },
+    {
+      "name": "an OLD invoice (unmarked stamp) and its credit note: VAT on both, as it printed",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "USt-IdNr.",
+          "rates": [
+            {
+              "compound": false,
+              "id": "vat",
+              "label": "USt.",
+              "percent": 19
+            }
+          ],
+          "vatNumber": "DE136695976",
+          "seller": {
+            "bizEn": "Synthetic Print Co"
+          }
+        }
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 19,
+      "prints": {
+        "taxLine": "VAT (19%)",
+        "sellerNumber": "VAT DE136695976"
+      }
+    },
+    {
+      "name": "an invoice from before stamps and its credit note: VAT on both",
+      "order": {
+        "id": "J-1",
+        "status": "done",
+        "price": 1150,
+        "project": "Bracket",
+        "invoiceNumber": "INV-2026-0042"
+      },
+      "settings": {
+        "bizEn": "Synthetic Print Co",
+        "addrEn": "1 Test Street",
+        "currency": "EUR",
+        "enableVat": true,
+        "tax": {
+          "country": "NL",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "BTW-nr.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "BTW",
+              "percent": 21
+            }
+          ]
+        },
+        "vat": "NL000099998B57"
+      },
+      "rate": 21,
+      "prints": {
+        "taxLine": "VAT (21%)",
+        "sellerNumber": "VAT NL000099998B57"
+      }
+    }
+  ]
+}

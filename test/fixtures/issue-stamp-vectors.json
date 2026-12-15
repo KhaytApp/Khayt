@@ -236,7 +236,8 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     }
+     },
+     "ownWords": true
     },
     "invoiceType": null,
     "invoiceTaxHeld": null,
@@ -1205,7 +1206,8 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     }
+     },
+     "ownWords": true
     },
     "renumberedFrom": "QUO-2026-0007"
    },
@@ -1228,7 +1230,8 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     }
+     },
+     "ownWords": true
     },
     "invoiceType": null,
     "invoiceTaxHeld": null,

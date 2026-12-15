@@ -1462,7 +1462,7 @@ async function checkSubscriptionBilling() {
         // with (lib/order-new.js stampIssued, #3120 review): the buyer only from a customer FOUND, so a
         // plan whose customer was deleted or is not synced yet is not stamped an empty buyer for good
         // (#3251 review); the kind, the tax and the seller either way.
-        ON.stampIssued(subJob, settings, clients);
+        ON.stampIssued(subJob, settings, clients, { newlyIssued: true });
         printLog.unshift(subJob);
         created++;
       }
