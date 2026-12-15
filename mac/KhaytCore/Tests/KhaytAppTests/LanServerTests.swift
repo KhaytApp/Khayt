@@ -20,6 +20,8 @@ struct LanServerTests {
 
     /// A server on loopback, an ephemeral port, the sample book, a fixed clock.
     @MainActor final class PrinterCalls { var calls: [String] = [] }
+    /// The stubbed "Duplicate job" hook's answers, first to last.
+    @MainActor final class DupAnswers { var next: [(Int, String)] = [] }
     /// What "the printer's history" says on the bench (page 29, frame 6): the
     /// prints in `lib/printed-outside.js prints` shape, the machines asked,
     /// and a printer that does not answer.
@@ -52,6 +54,10 @@ struct LanServerTests {
         let bedCalls = PrinterCalls()
         let outside = OutsideReads()
         let lapseCalls = PrinterCalls()
+        /// What reached the "Duplicate job" hook ("<id> <body>"), and the
+        /// answers it gives in turn (then 201 for every later call).
+        let dupCalls = PrinterCalls()
+        let dupAnswers = DupAnswers()
         let trayCalls = PrinterCalls()
         /// What `/api/network/switch` handed the stubbed hook: the device's name and the body, in order.
         let switchCalls = PrinterCalls()
@@ -227,6 +233,12 @@ struct LanServerTests {
             host.keepTimelapse = { id in
                 lapseCalls.calls.append("keep \(id)")
                 return (201, #"{"ok":true,"state":"kept","bytes":34000000,"filename":"J1-timelapse-x.mp4"}"#)
+            }
+            let dupCalls = self.dupCalls, dupAnswers = self.dupAnswers
+            host.duplicate = { id, body, viaToken in
+                dupCalls.calls.append("\(id) " + String(decoding: body, as: UTF8.self) + (viaToken ? " token" : ""))
+                if !dupAnswers.next.isEmpty { return dupAnswers.next.removeFirst() }
+                return (201, #"{"ok":true,"order":{"id":"0007-a1b2","status":"pending","price":64.33},"duplicateOf":"\#(id)"}"#)
             }
             let trayCalls = self.trayCalls
             host.trays = { id in

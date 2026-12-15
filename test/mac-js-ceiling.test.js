@@ -28,7 +28,7 @@ const path = require('node:path');
 // Lower these in the PR that removes JavaScript. Raise one only for an
 // exception Dev Hub agreed (a money rule that stays on the engine until its
 // turn), and say so in that PR's body.
-const CEILING = { modules: 292, crossings: 824, callSites: 1072 };   // plans S1: 4 plan crossings native (monthlyPlan, collectionTotals ×2, buildSchedule); main already sat at 828 under 829
+const CEILING = { modules: 292, crossings: 824, callSites: 1070 };   // Duplicate (#3373 Mac): record-duplicate job/jobInput native (DuplicateJob); the money seam is one binding, partTotalCost, for duplicateJobInput's. Plans S1 before it: 4 plan crossings native
 
 const SOURCES = path.join(__dirname, '..', 'mac/KhaytCore/Sources');
 
