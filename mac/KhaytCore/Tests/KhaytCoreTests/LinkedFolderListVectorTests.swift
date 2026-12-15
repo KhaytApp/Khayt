@@ -79,6 +79,25 @@ struct LinkedFolderListVectorTests {
         }
     }
 
+    static func copy(_ v: JSONValue?) -> LinkedFolderList.LinkedCopy {
+        guard case .object(let o)? = v else { return .init(platform: .mac, link: nil, path: nil, hash: nil) }
+        return .init(platform: LinkedFolderList.Platform(rawValue: str(o["platform"]) ?? "") ?? .mac,
+                     link: o["link"], path: str(o["path"]), hash: str(o["hash"]))
+    }
+
+    @Test("sameModel: one NAS on two computers is one set of models; no hash is never the same")
+    func sameModel() throws {
+        let cs = Self.cases(try Self.vectors(), "sameModel")
+        #expect(cs.count >= 20, "sameModel lost cases")
+        for c in cs {
+            let a = Self.copy(c["a"]), b = Self.copy(c["b"])
+            let want = Self.bool(c["same"])
+            #expect(want != nil, "\(Self.str(c["name"]) ?? ""): same")
+            #expect(LinkedFolderList.sameModel(a, b) == want, "\(Self.str(c["name"]) ?? "")")
+            #expect(LinkedFolderList.sameModel(b, a) == want, "\(Self.str(c["name"]) ?? ""), either way round")
+        }
+    }
+
     @Test("write: everything not this computer's stays where it was, as it was")
     func write() throws {
         for c in Self.cases(try Self.vectors(), "write") {
