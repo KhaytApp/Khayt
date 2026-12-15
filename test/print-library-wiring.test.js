@@ -53,7 +53,8 @@ test('no confinement check is written against a single root any more', () => {
   assert.ok(takesAPath.length >= 5,
     `expected the handlers that take a caller path, found ${takesAPath.length}: ${bodies.map((b) => b.name).join(', ')}`);
   for (const h of takesAPath) {
-    assert.match(h.body, /printLibContains\(safe\)/, `${h.name} does not confine its path to the library`);
+    // printLibReadable: the library, or this computer's linked folders, for READS only (linked-folders-wiring.test.js).
+    assert.match(h.body, /printLibContains\(safe\)|printLibReadable\(safe\)/, `${h.name} does not confine its path to the library`);
   }
 });
 

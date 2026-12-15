@@ -73,7 +73,8 @@ test('every read path fetches a tiered file back before touching it', () => {
   for (const handler of ['printlib-read-bytes', 'printlib-open-in-slicer', 'printlib-mesh']) {
     const at = mainJs.indexOf(`ipcMain.handle('hub:${handler}'`);
     assert.ok(at > -1, `${handler} went missing`);
-    assert.match(mainJs.slice(at, at + 900), /await printLibRehydrate\(/,
+    // printLibReadyToRead rehydrates the library's own files (pinned in linked-folders-wiring.test.js).
+    assert.match(mainJs.slice(at, at + 900), /await printLibRehydrate\(|await printLibReadyToRead\(/,
       `${handler} would open a tiered model as a missing file`);
   }
 });

@@ -1,0 +1,1 @@
+- Groundwork for linked folders on Windows and Linux: the desktop can now look through a folder it links (a NAS, a drive or a shared folder) and read its models where they are. It never copies, moves or deletes a linked file. The screens come next.
