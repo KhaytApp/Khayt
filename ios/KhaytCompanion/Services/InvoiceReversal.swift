@@ -111,7 +111,7 @@ extension BookWriter {
     @discardableResult
     func voidInvoice(orderId: String, reason: String, logWaste: Bool, engine: KhaytEngine,
                      wasteNote: String, refused: String, now: Date = Date()) async throws -> Reversed? {
-        try await reverse(orderId) { order, _ in
+        try await reverse(orderId, as: BookEdit(.voidInvoice, orderId)) { order, _ in
             if case .object(let o) = order, InvoiceReversalState.paidByGiftCard(o) {
                 throw ReversalRefused(sentence: L10n.tr("reversal.gift_card_on_mac"))
             }
@@ -150,7 +150,7 @@ extension BookWriter {
                          full: Bool = false, seenRoom: Double? = nil, language: String = "en",
                          now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
         var issued: JSONValue?
-        let written = try await reverse(orderId) { order, store in
+        let written = try await reverse(orderId, as: BookEdit(.creditNote, orderId)) { order, store in
             if case .object(let o) = order, InvoiceReversalState.paidByGiftCard(o) {
                 throw ReversalRefused(sentence: L10n.tr("reversal.gift_card_on_mac"))
             }
@@ -268,7 +268,7 @@ extension BookWriter {
                 log.removeAll { if case .object(let o) = $0, o["id"] == .string(wid) { return true }; return false }
                 next["wasteLog"] = .array(log)
             }
-            if try book.swap(from: store, to: next) { return }
+            if try book.swap(from: store, to: next, as: BookEdit(.voidUndone, w.orderId)) { return }
         }
         throw NotPutBack()
     }
@@ -288,7 +288,7 @@ extension BookWriter {
     /// book is still the book the rule read (the compare-and-swap of
     /// `setOrderStatus`), otherwise worked out again.
     @discardableResult
-    private func reverse(_ orderId: String,
+    private func reverse(_ orderId: String, as edit: BookEdit,
                          _ change: (JSONValue, [String: JSONValue]) async throws -> (order: JSONValue, waste: JSONValue?)) async throws -> Reversed? {
         struct Moved: Error {}
         for _ in 0..<5 {
@@ -313,7 +313,7 @@ extension BookWriter {
                 next["wasteLog"] = .array(log)
             }
             do {
-                try book.update { root in
+                try book.edit(edit) { root in
                     guard root == store else { throw Moved() }
                     root = next
                 }
@@ -687,7 +687,7 @@ extension KhaytAPIClient {
             rows[at] = .object(job)
             var next = store
             next["printLog"] = .array(rows)
-            if try book.swap(from: store, to: next) { return }
+            if try book.swap(from: store, to: next, as: BookEdit(.creditNoteNumber, orderId)) { return }
         }
     }
 
@@ -704,7 +704,7 @@ extension KhaytAPIClient {
     /// its number; `renumberCreditNote` refuses it).
     func markCreditNoteSent(orderId: String, noteId: String, now: Date = Date()) {
         guard let book, mayReverseInvoices(settings) else { return }
-        try? book.updateRecord(collection: "printLog", id: orderId) { job in
+        try? book.updateRecord(BookEdit(.creditNoteSent, orderId), collection: "printLog", id: orderId) { job in
             guard case .array(var notes)? = job["creditNotes"],
                   let at = notes.firstIndex(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false }),
                   case .object(var note) = notes[at], note["sentAt"] == nil || note["sentAt"] == .null else { return }

@@ -167,8 +167,8 @@ final class AboveBillResettleTests: XCTestCase {
         let before = try jobA()
         var after = before
         after["aboveBillAsk"] = .null
-        try book.updateRecord(collection: "printLog", id: "A") { $0["paidAmount"] = .number(1200) }
-        XCTAssertFalse(BookWriter.writeIfUnchanged(from: before, to: after, orderId: "A", book: book))
+        try book.updateRecord(.test, collection: "printLog", id: "A") { $0["paidAmount"] = .number(1200) }
+        XCTAssertFalse(BookWriter.writeIfUnchanged(from: before, to: after, orderId: "A", book: book, as: .test))
         XCTAssertEqual(try jobA()["paidAmount"], .number(1200))
         XCTAssertNotNil(try jobA()["aboveBillAsk"])
     }

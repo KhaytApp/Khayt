@@ -428,11 +428,13 @@ struct CompanionBook {
         NotificationCenter.default.post(name: .khaytBookChanged, object: directory)
     }
 
-    /// Change the book in place, atomically.
+    /// Change the book in place, atomically: one person's edit (or a shop rule
+    /// applying itself), said by `edit` — see `BookEdit`. The sync paths do not
+    /// come through here; they `swap`.
     ///
     /// `owns` is `true` and `whoHasIt` is never consulted — see the note at the
     /// top about why that is honest on a phone rather than a stub.
-    func update(_ mutate: (inout [String: JSONValue]) throws -> Void) throws {
+    func edit(_ edit: BookEdit, _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
         try refuseIfReadOnly()
         var after: [String: JSONValue]?
         try storeUpdate { root in try mutate(&root); after = root }
@@ -470,6 +472,14 @@ struct CompanionBook {
         return current
     }
 
+    /// The same swap, for a PERSON'S edit that has to be one: computed off the
+    /// book (a void put back over the copy it wrote, a carried credit note
+    /// numbered), then written only over the copy it read. Said by `edit`, as
+    /// every edit is — see `BookEdit`. The sync paths use the swap above.
+    func swap(from expected: [String: JSONValue], to next: [String: JSONValue], as edit: BookEdit) throws -> Bool {
+        try swap(from: expected, to: next)
+    }
+
     #if DEBUG
     nonisolated(unsafe) static var swapLosesForTesting: (([String: JSONValue]) -> Bool)?
     #endif
@@ -495,7 +505,7 @@ struct CompanionBook {
     /// outranked a real edit made on the Mac, and put the old record back
     /// everywhere. So an unchanged record is neither stamped nor written. Done
     /// here rather than in `StoreWriter.updateRecord`, which the Mac shares.
-    func updateRecord(collection: String, id: String,
+    func updateRecord(_ edit: BookEdit, collection: String, id: String,
                       change: (inout [String: JSONValue]) -> Void) throws {
         try refuseIfReadOnly()
         struct Unchanged: Error {}
@@ -528,13 +538,13 @@ struct CompanionBook {
     ///
     /// An id already in the collection is refused rather than duplicated: two
     /// records with one id is a book the sync rules cannot reason about.
-    func appendRecord(collection: String, record: [String: JSONValue]) throws {
-        try appendRecords(collection: collection, records: [record])
+    func appendRecord(_ edit: BookEdit, collection: String, record: [String: JSONValue]) throws {
+        try appendRecords(edit, collection: collection, records: [record])
     }
 
     /// Several at once, in ONE write: either every record lands or none does.
     /// Ten boxes booked in are not left as six when the fourth write fails.
-    func appendRecords(collection: String, records: [[String: JSONValue]]) throws {
+    func appendRecords(_ edit: BookEdit, collection: String, records: [[String: JSONValue]]) throws {
         try refuseIfReadOnly()
         var ids = Set<String>()
         for record in records {
@@ -567,7 +577,7 @@ struct CompanionBook {
     /// record is made: a rule that depends on the settings (an expense in a
     /// filed VAT period) sees the same book the insert lands in, so a settings
     /// sync cannot slip in between the check and the write.
-    func insertRecord(collection: String, atFront: Bool,
+    func insertRecord(_ edit: BookEdit, collection: String, atFront: Bool,
                       check: (([String: JSONValue]) throws -> Void)? = nil,
                       make: ([JSONValue]) throws -> [String: JSONValue]) throws {
         try refuseIfReadOnly()

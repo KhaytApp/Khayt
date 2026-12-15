@@ -59,9 +59,9 @@ final class StaleDeltaTests: XCTestCase {
             "clients": .array([Self.client("C-1", "Sara", notes: "blue", rev: 1),
                                Self.client("C-2", "Omar", notes: "blue", rev: 1)]),
         ], scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
-        try book.appendRecord(collection: "clients", record: ["id": .string("C-3"), "name": .string("Lina")])
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.appendRecord(.test, collection: "clients", record: ["id": .string("C-3"), "name": .string("Lina")])
     }
 
     private func macHolds(_ clients: [JSONValue]) throws {
@@ -158,7 +158,7 @@ final class StaleDeltaTests: XCTestCase {
     /// not go again without its base, or the paid job is deleted on the Mac.
     func testADeleteOfARecordOutsideThePullIsNotResent() async throws {
         try phoneWithEdits()
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["clients"] else { return }
             rows.removeAll { if case .object(let o) = $0 { return o["id"] == .string("C-1") }; return false }
             root["clients"] = .array(rows)
@@ -184,7 +184,7 @@ final class StaleDeltaTests: XCTestCase {
     /// batch did not carry is neither dropped nor named.
     func testANameTheBatchDidNotCarryIsIgnored() async throws {
         try phoneWithEdits()
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["clients"] else { return }
             rows.append(Self.client("C-4", "Nour", notes: "blue", rev: 1))
             root["clients"] = .array(rows)
@@ -303,7 +303,7 @@ final class StaleDeltaTests: XCTestCase {
         let api = client()
         _ = try? await api.sendPendingChanges()
         XCTAssertEqual(StaleMac.posted.count, 2)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("redone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("redone") }
         StaleMac.replies = [(200, #"{"applied":3,"skipped":0,"removed":0,"dropped":0}"#)]
         _ = try await api.sendPendingChanges()
         let sent = bases(StaleMac.posted.last ?? "").edits
@@ -316,7 +316,7 @@ final class StaleDeltaTests: XCTestCase {
     /// delete is a stale edit: the Mac's copy comes back, named.
     func testAStaleDeleteTakesTheMacsCopyBack() async throws {
         try phoneWithEdits()
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["clients"] else { return }
             rows.removeAll { if case .object(let o) = $0 { return o["id"] == .string("C-1") }; return false }
             root["clients"] = .array(rows)

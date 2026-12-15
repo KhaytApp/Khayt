@@ -250,7 +250,7 @@ final class DeliverOnceTests: XCTestCase {
     }
 
     private func edit(_ id: String) throws {
-        try book.appendRecord(collection: "wasteLog",
+        try book.appendRecord(.test, collection: "wasteLog",
                               record: ["id": .string(id), "grams": .number(12), "date": .string("2026-12-01")])
     }
 

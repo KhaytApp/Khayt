@@ -58,7 +58,7 @@ final class CompanionBookTests: XCTestCase {
 
     func testAnEditIsStampedSoTheMacCanHearAboutIt() throws {
         try book.replace(with: shop(), scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { record in
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { record in
             record["name"] = .string("Sara Al-Otaibi")
         }
 
@@ -76,7 +76,7 @@ final class CompanionBookTests: XCTestCase {
 
     func testTheBookKeepsOneGenerationOfRollback() throws {
         try book.replace(with: shop(), scope: nil)
-        try book.update { root in root["clients"] = .array([]) }
+        try book.edit(.test) { root in root["clients"] = .array([]) }
 
         // `.prev` is what a corrupt primary is recovered from, and it is the
         // writer's doing rather than this file's — which is the point of
@@ -88,7 +88,7 @@ final class CompanionBookTests: XCTestCase {
 
     func testForgettingLeavesNoClientListOnThePhone() throws {
         try book.replace(with: shop(), scope: nil)
-        try book.update { root in root["clients"] = .array([]) }
+        try book.edit(.test) { root in root["clients"] = .array([]) }
         XCTAssertTrue(FileManager.default.fileExists(atPath: book.url.appendingPathExtension("prev").path))
 
         book.forget()
@@ -188,7 +188,7 @@ final class CompanionBookTests: XCTestCase {
         try book.replace(with: shopWith(["A"]), scope: nil)
         let snapshot = try book.read()
         // Written on the phone during the fold's await:
-        try book.update { root in root = self.shopWith(["A", "NEW"]) }
+        try book.edit(.test) { root in root = self.shopWith(["A", "NEW"]) }
         let foldedFromTheOldBook = shopWith(["A", "FROM-CLOUD"])
 
         XCTAssertFalse(try book.swap(from: snapshot, to: foldedFromTheOldBook))
@@ -214,7 +214,7 @@ final class CompanionBookTests: XCTestCase {
     /// which the fold above opts out of and nothing else does.
     func testAnEditThatRemovesARecordLeavesATombstone() throws {
         try book.replace(with: shopWith(["A", "B"]), scope: nil)
-        try book.update { root in root["printLog"] = self.shopWith(["A"])["printLog"] }
+        try book.edit(.test) { root in root["printLog"] = self.shopWith(["A"])["printLog"] }
         guard case .array(let tombs)? = try book.read()["tombstones"] else { return XCTFail("no tombstone") }
         XCTAssertEqual(tombs.count, 1)
     }

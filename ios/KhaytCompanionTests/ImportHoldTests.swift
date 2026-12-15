@@ -66,8 +66,8 @@ final class ImportHoldTests: XCTestCase {
             "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1),
                                Self.person("C-2", "Omar", notes: "blue", rev: 1)]),
         ], scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
     }
 
     private func macHolds(_ people: [JSONValue]) throws {
@@ -161,7 +161,7 @@ final class ImportHoldTests: XCTestCase {
         let api = client()
         let id = try await handedOver(api)
         // Omar is edited AGAIN after the handover: a new edit, not the one decided.
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone again") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone again") }
         try macHolds([Self.person("C-1", "Sara", notes: "phone", rev: 2),
                       Self.person("C-2", "Omar", notes: "blue", rev: 1)])
         OwnerMac.decision = #"{"status":"decided","taken":["clients:C-1"],"declined":["clients:C-2"],"stale":[],"couldNotApply":[],"decidedAt":"2026-12-05T12:00:00.000Z"}"#
@@ -481,8 +481,8 @@ final class ImportHoldTests: XCTestCase {
         let api = client()
         _ = try await handedOver(api)
         // Sara edited again (the same record: one change), Lina added (a new one).
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Sara A.") }
-        try book.appendRecord(collection: "clients", record: ["id": .string("C-3"), "name": .string("Lina")])
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["name"] = .string("Sara A.") }
+        try book.appendRecord(.test, collection: "clients", record: ["id": .string("C-3"), "name": .string("Lina")])
         let n = await api.unsentBeforeSignOut()
         XCTAssertEqual(n, 3, "Sara, Omar (held) and Lina, each once")
         XCTAssertEqual(api.heldAtSignOut, 2)

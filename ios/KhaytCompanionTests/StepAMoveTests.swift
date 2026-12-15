@@ -183,7 +183,7 @@ final class StepAMoveTests: XCTestCase {
     /// own — mean the Mac would move a job on an older shelf: the move is
     /// written here as today, and the PATCH never goes.
     func testAnEditThatCouldNotBeSentKeepsTheMoveHere() async throws {
-        try book.updateRecord(collection: "inventory", id: "S-1") { $0["notes"] = .string("opened") }
+        try book.updateRecord(.test, collection: "inventory", id: "S-1") { $0["notes"] = .string("opened") }
         StepMac.deltaStatus = 500
         StepMac.deltaReply = #"{"error":"busy"}"#
         let api = client()
@@ -197,7 +197,7 @@ final class StepAMoveTests: XCTestCase {
     /// take (a refusal, a busy Mac) does not stop this move going to the Mac:
     /// only this job, its spools and consumables still waiting do.
     func testAnUnrelatedEditLeftWaitingDoesNotStopTheMove() async throws {
-        try book.appendRecord(collection: "clients", record: ["id": .string("C-1"), "name": .string("Sara")])
+        try book.appendRecord(.test, collection: "clients", record: ["id": .string("C-1"), "name": .string("Sara")])
         StepMac.deltaStatus = 500
         StepMac.deltaReply = #"{"error":"busy"}"#
         try macHolds(shop(status: "completed", spool: 600, deducted: true))

@@ -64,7 +64,7 @@ final class MacDeltaReplyTests: XCTestCase {
             "wasteLog": .array([]),
         ]
         try book.replace(with: shop, scope: nil)
-        try book.appendRecord(collection: "wasteLog",
+        try book.appendRecord(.test, collection: "wasteLog",
                               record: ["id": .string("W-1"), "grams": .number(12), "date": .string("2026-11-07")])
     }
 
@@ -92,7 +92,7 @@ final class MacDeltaReplyTests: XCTestCase {
             "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "notes": .string("blue"),
                                         "rev": .number(1)])]),
         ], scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("red") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("red") }
         guard case .array(let rows)? = try book.read()["clients"], case .object(let mine)? = rows.first else {
             throw XCTSkip("no record")
         }
@@ -213,7 +213,7 @@ final class MacDeltaReplyTests: XCTestCase {
             "settings": .object(["currency": .string("SAR")]),
             "clients": .array([.object(row("C-1", "blue", rev: 1)), .object(row("C-2", "blue", rev: 1))]),
         ], scope: nil)
-        for id in ["C-1", "C-2"] { try book.updateRecord(collection: "clients", id: id) { $0["notes"] = .string("red") } }
+        for id in ["C-1", "C-2"] { try book.updateRecord(.test, collection: "clients", id: id) { $0["notes"] = .string("red") } }
         let firstNewer = row("C-1", "green", rev: 9)
         let secondOnMac = row("C-2", "green", rev: 1, at: "2099-01-01T00:00:00.000Z")
         let taken = BookScope.take(from: ["settings": .object(["currency": .string("SAR")]),

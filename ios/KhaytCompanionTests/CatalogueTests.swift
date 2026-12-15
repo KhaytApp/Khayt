@@ -66,7 +66,7 @@ final class CatalogueTests: XCTestCase {
         let book = CompanionBook(directory: dir.appendingPathComponent("send"))
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("send"), withIntermediateDirectories: true)
         try book.replace(with: SampleShop.book(), scope: SampleShop.scope())
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["products"], case .object(var p) = rows[0] else { return }
             p["rev"] = .number(99); p["nameEn"] = .string("Changed on the phone")
             rows[0] = .object(p)
@@ -82,7 +82,7 @@ final class CatalogueTests: XCTestCase {
         XCTAssertTrue(sent.isEmpty)
 
         // And a product deleted on the phone sends no tombstone either.
-        try book.update { root in root["products"] = .array([]) }
+        try book.edit(.test) { root in root["products"] = .array([]) }
         let afterDelete = try await BookReader(book: book).pendingChanges()
         XCTAssertTrue(try XCTUnwrap(afterDelete).isEmpty)
     }

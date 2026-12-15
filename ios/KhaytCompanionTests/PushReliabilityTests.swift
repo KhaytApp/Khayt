@@ -37,7 +37,7 @@ final class PushReliabilityTests: XCTestCase {
         XCTAssertEqual(AlertIndex.status(of: "A", in: dir), "printing")
         XCTAssertNil(AlertIndex.status(of: "V", in: dir), "a voided job is no one's to act on")
 
-        try book.update { root in root["printLog"] = .array([self.job("A", "post")]) }
+        try book.edit(.test) { root in root["printLog"] = .array([self.job("A", "post")]) }
         XCTAssertEqual(AlertIndex.status(of: "A", in: dir), "post", "an edit on the phone")
 
         let now = try book.read()
