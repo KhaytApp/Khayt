@@ -2269,3 +2269,4 @@
 "dup.refused" = "The Mac refused the copy.";
 "dup.unknown" = "No clear answer from the Mac. The copy may have been made: Duplicate again sends the same request, and the Mac won't make it twice.";
 "dup.key_reused" = "The Mac refused a repeated request. Nothing was copied; try again.";
+"calc.overhead_unknown" = "The shop's overhead couldn't be worked out, so there's no price yet. A price without it would be too low. Try again.";

@@ -117,6 +117,19 @@ struct CalculatorQuestion: Sendable, Equatable {
     }
 }
 
+/// Why the calculator gives no price.
+enum CalculatorProblem: LocalizedError, Equatable {
+    /// The shop's overhead per print hour could not be worked out. A price
+    /// without it would be lower than the Mac's, so none is shown.
+    case overheadUnknown
+
+    var errorDescription: String? {
+        switch self {
+        case .overheadUnknown: return L10n.tr("calc.overhead_unknown")
+        }
+    }
+}
+
 struct CalculatorAnswer: Sendable, Equatable {
     /// One piece's cost, its split, and the rates it was costed at.
     let costed: KhaytEngine.CostedPart
@@ -159,8 +172,17 @@ extension BookReader {
     }
 
     /// `now` is the day each machine's recent print hours are measured to,
-    /// for the overhead rate; a parameter so a test can pin it.
-    func calculate(_ q: CalculatorQuestion, now: Date = Date()) async throws -> CalculatorAnswer {
+    /// for the overhead rate; a parameter so a test can pin it. So is the rate
+    /// itself (`overheadPerHour`), `lib/overhead-rate.js` through the engine
+    /// unless a test hands in its own.
+    ///
+    /// The overhead FAILS CLOSED: a rate that cannot be worked out refuses the
+    /// price (`CalculatorProblem.overheadUnknown`), never quotes one lower than
+    /// the Mac's would be.
+    func calculate(_ q: CalculatorQuestion, now: Date = Date(),
+                   overheadPerHour: ((_ settings: [String: JSONValue], _ machines: [JSONValue],
+                                      _ orders: [JSONValue], _ today: String) async throws -> Double)? = nil)
+        async throws -> CalculatorAnswer {
         let store = try wholeBook()
         let shelf = await self.shelf(store)
         let settings = Self.settings(store)
@@ -193,12 +215,21 @@ extension BookReader {
         // `CalculatorModel`). Sent only when there is something to charge, so
         // with the line off the input — and the price — is what it always was.
         let printHours = q.hours * Double(qty)
-        if printHours > 0,
-           let rate = try? await engine.overhead(settings: .object(settings), machines: list("machines"),
-                                                 orders: list("printLog"), today: BookWriter.localDay(now)),
-           rate.perHour > 0 {
-            input["overheadPerHour"] = .number(rate.perHour)
-            input["printHours"] = .number(printHours)
+        if printHours > 0 {
+            let resolve = overheadPerHour ?? { settings, machines, orders, today in
+                try await engine.overhead(settings: .object(settings), machines: machines, orders: orders,
+                                          today: today).perHour
+            }
+            let perHour: Double
+            do {
+                perHour = try await resolve(settings, list("machines"), list("printLog"), BookWriter.localDay(now))
+            } catch {
+                throw CalculatorProblem.overheadUnknown
+            }
+            if perHour > 0 {
+                input["overheadPerHour"] = .number(perHour)
+                input["printHours"] = .number(printHours)
+            }
         }
         let quoted = try await engine.quoteTotal(input)
         return CalculatorAnswer(costed: costed, quoted: quoted, qty: qty)

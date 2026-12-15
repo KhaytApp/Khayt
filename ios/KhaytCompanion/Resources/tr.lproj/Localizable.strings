@@ -2269,3 +2269,4 @@
 "dup.refused" = "Mac kopyayı reddetti.";
 "dup.unknown" = "Mac'ten net yanıt yok. Kopya oluşmuş olabilir: yeniden çoğaltmak aynı isteği gönderir ve Mac onu iki kez oluşturmaz.";
 "dup.key_reused" = "Mac tekrarlanan bir isteği reddetti. Hiçbir şey kopyalanmadı; yeniden dene.";
+"calc.overhead_unknown" = "Atölyenin genel giderleri hesaplanamadı, bu yüzden henüz fiyat yok. Onlarsız fiyat fazla düşük olurdu. Tekrar dene.";

@@ -2269,3 +2269,4 @@
 "dup.refused" = "Le Mac a refusé la copie.";
 "dup.unknown" = "Pas de réponse claire du Mac. La copie a peut-être été créée : dupliquer à nouveau envoie la même demande, et le Mac ne la créera pas deux fois.";
 "dup.key_reused" = "Le Mac a refusé une demande répétée. Rien n'a été copié ; réessayez.";
+"calc.overhead_unknown" = "Les frais généraux de l'atelier n'ont pas pu être calculés : pas encore de prix. Sans eux, il serait trop bas. Réessayez.";

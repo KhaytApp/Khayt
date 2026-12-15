@@ -2269,3 +2269,4 @@
 "dup.refused" = "Der Mac hat die Kopie abgelehnt.";
 "dup.unknown" = "Keine klare Antwort vom Mac. Die Kopie wurde vielleicht erstellt: Erneutes Duplizieren sendet dieselbe Anfrage, und der Mac erstellt sie nicht zweimal.";
 "dup.key_reused" = "Der Mac hat eine wiederholte Anfrage abgelehnt. Nichts wurde kopiert; versuch es erneut.";
+"calc.overhead_unknown" = "Die Gemeinkosten des Shops ließen sich nicht berechnen, daher noch kein Preis. Ohne sie wäre er zu niedrig. Versuch es noch einmal.";

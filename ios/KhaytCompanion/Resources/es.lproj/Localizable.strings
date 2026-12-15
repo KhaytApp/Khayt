@@ -2269,3 +2269,4 @@
 "dup.refused" = "El Mac rechazó la copia.";
 "dup.unknown" = "Sin respuesta clara del Mac. Puede que la copia se hiciera: duplicar de nuevo envía la misma petición y el Mac no la hará dos veces.";
 "dup.key_reused" = "El Mac rechazó una petición repetida. No se copió nada; inténtalo de nuevo.";
+"calc.overhead_unknown" = "No se pudieron calcular los gastos generales del taller, así que aún no hay precio. Sin ellos sería demasiado bajo. Inténtalo de nuevo.";
