@@ -4046,6 +4046,7 @@ final class Words {
         "mac.linked_rescan": ["en": "Look for new models", "ar": "ابحث عن نماذج جديدة"],
         "mac.linked_hint": ["en": "A NAS, an external drive or a shared folder: its models appear in the library, measured and pictured, and stay exactly where they are — nothing is copied, moved or deleted. Unlinking takes them out of the library and leaves the files alone.", "ar": "خادم تخزين أو قرص خارجي أو مجلد مشترك: تظهر نماذجه في المكتبة مقيسة ومصوّرة وتبقى في مكانها تمامًا — لا يُنسخ شيء ولا يُنقل ولا يُحذف. الفصل يُخرجها من المكتبة ويترك الملفات كما هي."],
         "mac.linked_not_vault": ["en": "That folder is the library\u{2019}s own — it is indexed already.", "ar": "هذا المجلد هو مجلد المكتبة نفسه — مفهرس من قبل."],
+        "mac.linked_holds_library": ["en": "That folder holds the library\u{2019}s own folder. Link a folder inside it instead.", "ar": "هذا المجلد يحوي مجلد المكتبة. اربط مجلدًا بداخله بدلًا منه."],
         "mac.linked_unlinked": ["en": "Unlinked. {n} models left the library; their files were not touched.", "ar": "فُصل المجلد. خرج {n} من النماذج من المكتبة، ولم تُمسّ ملفاتها."],
         "mac.linked_up_to_date": ["en": "The linked folders have nothing new.", "ar": "لا جديد في المجلدات المرتبطة."],
         "mac.linked_scanned": ["en": "Indexed {n} models where they are; {same} were already in the library.", "ar": "فُهرس {n} من النماذج في مكانها؛ و{same} كانت في المكتبة من قبل."],

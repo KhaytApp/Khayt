@@ -27,6 +27,13 @@ struct ExchangeRatesSection: View {
     @State private var fetching = false
     @State private var problem: String?
 
+    /// The "1 XXX =" label's column (Figma 467:223, Turki, Dec 15). As wide as
+    /// its code, the label let each rate box start a few points apart, and the
+    /// column of boxes looked ragged in Arabic. One width, aligned to the box,
+    /// in both languages. `ExchangeRateColumnTests` holds every code to it.
+    static let codeColumn: CGFloat = 56
+    static func codeLabel(_ code: String) -> String { "1 \(code) =" }
+
     /// Every currency the shop knows but its own, in the shop's language.
     private var codes: [(code: String, label: String)] {
         shop.words.currencyChoices(shop.currencies.mapValues(\.label))
@@ -71,7 +78,9 @@ struct ExchangeRatesSection: View {
             ForEach(codes, id: \.code) { item in
                 LabeledContent {
                     HStack(spacing: 6) {
-                        Text(verbatim: "1 \(item.code) =").font(TypeScale.caption()).foregroundStyle(.secondary)
+                        Text(verbatim: Self.codeLabel(item.code)).font(TypeScale.caption()).foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .frame(width: Self.codeColumn, alignment: .trailing)
                         TextField("0.00", value: binding(item.code),
                                   format: .number.locale(Money.digits).precision(.fractionLength(0...6)))
                             .textFieldStyle(.roundedBorder).monospacedDigit().frame(width: 110)

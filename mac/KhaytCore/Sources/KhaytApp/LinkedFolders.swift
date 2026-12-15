@@ -161,15 +161,26 @@ extension Shop {
         }
     }
 
+    /// The sentence for a refused folder: the library's own (or one in it),
+    /// or one around it. The desktop says the same (plib.linked_*).
+    static func vaultRefusalText(_ why: LinkedFolderList.VaultRefusal, words: Words) -> String {
+        switch why {
+        case .inside: words.callIt("mac.linked_not_vault")
+        case .holds: words.callIt("mac.linked_holds_library")
+        }
+    }
+
     /// Link a folder and index what is in it.
     func linkFolder(_ url: URL) async {
         libraryMoveProblem = nil
         let path = url.standardizedFileURL.path
         guard !linkedFolders.contains(path) else { await rescanLinkedFolders(); return }
         // Not inside the library's own folders, nor around them: those are
-        // the vault, and linking them would index every model twice.
-        if let roots = libraryRoots, LinkedFolderList.refusedAsVault(path, roots: roots.roots) {
-            libraryMoveProblem = words.callIt("mac.linked_not_vault"); return
+        // the vault, and linking them would index every model twice. Each
+        // case says its own sentence (Turki, Dec 15): a folder around the
+        // library's is told to link one inside it instead.
+        if let roots = libraryRoots, let why = LinkedFolderList.vaultRefusal(path, roots: roots.roots) {
+            libraryMoveProblem = Self.vaultRefusalText(why, words: words); return
         }
         do { try await writeLinked(linkedFolders + [path]) }
         catch { libraryMoveProblem = ErrorText.plain(error); return }
