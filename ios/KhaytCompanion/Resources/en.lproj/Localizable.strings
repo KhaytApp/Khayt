@@ -2184,6 +2184,48 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copy reference";
 
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "Waiting · %d";
+"waiting.at" = "waiting · %@";
+"waiting.undo" = "Undo";
+"waiting.open" = "Open";
+"waiting.sending" = "Sending…";
+"waiting.later_first" = "undo the %@ change first";
+"waiting.money" = "money is reversed on its page";
+"waiting.changed" = "can't undo: changed since";
+"waiting.sent" = "already sent";
+"waiting.keeps" = "numbered: void it instead";
+"waiting.earlier.title" = "Earlier changes · %d";
+"waiting.earlier.detail" = "made before this version · they send as they are";
+"waiting.confirm.title" = "Undo this change?";
+"waiting.confirm.undo" = "Undo change";
+"waiting.confirm.keep" = "Keep it";
+"waiting.confirm.message" = "It goes back as it was at %@. It has not reached the Mac, so nothing else changes.";
+"waiting.undo.busy" = "A send is under way. Try again in a moment.";
+"waiting.undo.changed" = "It was changed since, so it can't be undone here.";
+"waiting.undo.sent" = "Already sent. Nothing was changed.";
+"waiting.kind.stage" = "Stage";
+"waiting.kind.job" = "Job";
+"waiting.kind.new_job" = "New job";
+"waiting.kind.quote" = "Quote";
+"waiting.kind.ship" = "Shipping";
+"waiting.kind.payment" = "Payment";
+"waiting.kind.refund" = "Refund";
+"waiting.kind.void" = "Void";
+"waiting.kind.credit_note" = "Credit note";
+"waiting.kind.expense" = "Expense";
+"waiting.kind.spool" = "Spool";
+"waiting.kind.waste" = "Waste";
+"waiting.kind.machine" = "Machine";
+"waiting.kind.care" = "Maintenance";
+"waiting.kind.supplier" = "Supplier";
+"waiting.kind.customer" = "Customer note";
+"waiting.kind.waiting_list" = "Waiting list";
+"waiting.kind.plan" = "Payment plan";
+"waiting.kind.change" = "Change";
+"waiting.unchecked" = "not checked: open the job";
+"waiting.undo.kept" = "Money, or a job the shop keeps, is changed on its own page. Nothing was changed.";
+
 /* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
 "error.mac_no_answer" = "The Mac didn't answer. Nothing was saved.";
 "error.mac_no_answer_maybe" = "The Mac didn't answer in time. Check whether it was saved before you try again.";

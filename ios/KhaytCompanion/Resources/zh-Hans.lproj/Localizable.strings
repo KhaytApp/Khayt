@@ -2184,6 +2184,48 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "复制编号";
 
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "等待发送 · %d";
+"waiting.at" = "等待发送 · %@";
+"waiting.undo" = "撤销";
+"waiting.open" = "打开";
+"waiting.sending" = "正在发送…";
+"waiting.later_first" = "请先撤销 %@ 的更改";
+"waiting.money" = "款项请在其页面冲回";
+"waiting.changed" = "无法撤销：之后已被更改";
+"waiting.sent" = "已发送";
+"waiting.keeps" = "已编号：请改为作废";
+"waiting.earlier.title" = "较早的更改 · %d";
+"waiting.earlier.detail" = "本版本之前 · 将按原样发送";
+"waiting.confirm.title" = "撤销此更改？";
+"waiting.confirm.undo" = "撤销更改";
+"waiting.confirm.keep" = "保留";
+"waiting.confirm.message" = "将恢复为 %@ 时的样子。它尚未到达 Mac，其他内容不会改变。";
+"waiting.undo.busy" = "正在发送。请稍后再试。";
+"waiting.undo.changed" = "之后已被更改，无法在此撤销。";
+"waiting.undo.sent" = "已发送。未做任何更改。";
+"waiting.kind.stage" = "阶段";
+"waiting.kind.job" = "订单";
+"waiting.kind.new_job" = "新订单";
+"waiting.kind.quote" = "报价";
+"waiting.kind.ship" = "发货";
+"waiting.kind.payment" = "付款";
+"waiting.kind.refund" = "退款";
+"waiting.kind.void" = "作废";
+"waiting.kind.credit_note" = "贷项通知单";
+"waiting.kind.expense" = "支出";
+"waiting.kind.spool" = "料盘";
+"waiting.kind.waste" = "废料";
+"waiting.kind.machine" = "机器";
+"waiting.kind.care" = "保养";
+"waiting.kind.supplier" = "供应商";
+"waiting.kind.customer" = "客户备注";
+"waiting.kind.waiting_list" = "等候名单";
+"waiting.kind.plan" = "付款计划";
+"waiting.kind.change" = "更改";
+"waiting.unchecked" = "未检查：打开订单";
+"waiting.undo.kept" = "金额或店铺保留的订单需在其页面修改。未做任何更改。";
+
 /* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
 "error.mac_no_answer" = "Mac 没有响应。未保存任何内容。";
 "error.mac_no_answer_maybe" = "Mac 未及时响应。再试之前，请先确认是否已保存。";

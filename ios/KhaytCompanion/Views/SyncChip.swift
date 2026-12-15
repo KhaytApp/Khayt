@@ -127,6 +127,10 @@ struct SyncSheet: View {
                 ConnectionBanner(inSheet: true, handoff: handoff)
                     .khaytCardChrome()
                     .padding(KhaytDesign.pad)
+                // B2: each edit waiting to send, with Undo where it can be.
+                WaitingEditsSection(handoff: handoff)
+                    .padding(.horizontal, KhaytDesign.pad)
+                    .padding(.bottom, KhaytDesign.pad)
             }
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("sync.title"))

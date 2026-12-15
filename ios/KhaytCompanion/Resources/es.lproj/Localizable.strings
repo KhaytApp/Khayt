@@ -2184,6 +2184,48 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copiar referencia";
 
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "En espera · %d";
+"waiting.at" = "en espera · %@";
+"waiting.undo" = "Deshacer";
+"waiting.open" = "Abrir";
+"waiting.sending" = "Enviando…";
+"waiting.later_first" = "deshaz primero el cambio de las %@";
+"waiting.money" = "el dinero se revierte en su página";
+"waiting.changed" = "no se puede deshacer: cambió después";
+"waiting.sent" = "ya enviado";
+"waiting.keeps" = "numerado: anúlalo en su lugar";
+"waiting.earlier.title" = "Cambios anteriores · %d";
+"waiting.earlier.detail" = "antes de esta versión · se envían tal cual";
+"waiting.confirm.title" = "¿Deshacer este cambio?";
+"waiting.confirm.undo" = "Deshacer cambio";
+"waiting.confirm.keep" = "Mantener";
+"waiting.confirm.message" = "Vuelve a como estaba a las %@. No ha llegado al Mac, así que nada más cambia.";
+"waiting.undo.busy" = "Hay un envío en curso. Inténtalo en un momento.";
+"waiting.undo.changed" = "Cambió después, así que no se puede deshacer aquí.";
+"waiting.undo.sent" = "Ya enviado. No se cambió nada.";
+"waiting.kind.stage" = "Etapa";
+"waiting.kind.job" = "Trabajo";
+"waiting.kind.new_job" = "Trabajo nuevo";
+"waiting.kind.quote" = "Presupuesto";
+"waiting.kind.ship" = "Envío";
+"waiting.kind.payment" = "Pago";
+"waiting.kind.refund" = "Reembolso";
+"waiting.kind.void" = "Anulación";
+"waiting.kind.credit_note" = "Nota de crédito";
+"waiting.kind.expense" = "Gasto";
+"waiting.kind.spool" = "Bobina";
+"waiting.kind.waste" = "Desperdicio";
+"waiting.kind.machine" = "Máquina";
+"waiting.kind.care" = "Mantenimiento";
+"waiting.kind.supplier" = "Proveedor";
+"waiting.kind.customer" = "Nota del cliente";
+"waiting.kind.waiting_list" = "Lista de espera";
+"waiting.kind.plan" = "Plan de pagos";
+"waiting.kind.change" = "Cambio";
+"waiting.unchecked" = "sin comprobar: abre el trabajo";
+"waiting.undo.kept" = "El dinero, o un trabajo que el taller conserva, se cambia en su propia página. No se cambió nada.";
+
 /* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
 "error.mac_no_answer" = "El Mac no respondió. No se guardó nada.";
 "error.mac_no_answer_maybe" = "El Mac no respondió a tiempo. Comprueba si se guardó antes de volver a intentarlo.";

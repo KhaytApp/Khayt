@@ -1304,8 +1304,18 @@ final class KhaytAPIClient: ObservableObject {
             }
         }
         let signing = Signing()
-        let (data, response) = try await request(path: "/api/store/deltas", method: "POST",
+        // From here the Mac may hold these edits, whatever comes back: no
+        // Undo for them (#3376 3), unless the request provably never left.
+        // Not marked, not sent: the edits wait for the next round.
+        let attempted = try EditJournal.markAttempted(book)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await request(path: "/api/store/deltas", method: "POST",
                                                  body: body, requiresPin: true, signing: signing)
+        } catch {
+            if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
+            throw error
+        }
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
         }
@@ -1920,7 +1930,11 @@ final class KhaytAPIClient: ObservableObject {
     private(set) var bookHolder: UUID?
     /// Sends, pulls and cloud rounds under way.
     // Set also by `macStore` (KhaytAPIClient+ImportOnce.swift).
-    var bookTraffic = 0
+    var bookTraffic = 0 {
+        didSet { if (bookTraffic > 0) != bookBusy { bookBusy = bookTraffic > 0 } }
+    }
+    /// A send, pull or cloud round is under way: the Sync sheet's Undo waits (B2).
+    @Published private(set) var bookBusy = false
 
     func mayUseBook(_ holder: UUID?) -> Bool { bookHolder == nil || bookHolder == holder }
 

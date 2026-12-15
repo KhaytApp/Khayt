@@ -2184,6 +2184,48 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Referenz kopieren";
 
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "Wartend · %d";
+"waiting.at" = "wartet · %@";
+"waiting.undo" = "Rückgängig";
+"waiting.open" = "Öffnen";
+"waiting.sending" = "Wird gesendet…";
+"waiting.later_first" = "zuerst die Änderung von %@ rückgängig machen";
+"waiting.money" = "Geld wird auf seiner Seite zurückgebucht";
+"waiting.changed" = "nicht rückgängig: seitdem geändert";
+"waiting.sent" = "bereits gesendet";
+"waiting.keeps" = "nummeriert: stattdessen stornieren";
+"waiting.earlier.title" = "Frühere Änderungen · %d";
+"waiting.earlier.detail" = "vor dieser Version · werden unverändert gesendet";
+"waiting.confirm.title" = "Diese Änderung rückgängig machen?";
+"waiting.confirm.undo" = "Änderung rückgängig";
+"waiting.confirm.keep" = "Behalten";
+"waiting.confirm.message" = "Es wird wie um %@ wiederhergestellt. Es hat den Mac noch nicht erreicht, sonst ändert sich nichts.";
+"waiting.undo.busy" = "Gerade wird gesendet. Versuch es gleich noch einmal.";
+"waiting.undo.changed" = "Es wurde seitdem geändert und kann hier nicht rückgängig gemacht werden.";
+"waiting.undo.sent" = "Bereits gesendet. Nichts wurde geändert.";
+"waiting.kind.stage" = "Phase";
+"waiting.kind.job" = "Auftrag";
+"waiting.kind.new_job" = "Neuer Auftrag";
+"waiting.kind.quote" = "Angebot";
+"waiting.kind.ship" = "Versand";
+"waiting.kind.payment" = "Zahlung";
+"waiting.kind.refund" = "Erstattung";
+"waiting.kind.void" = "Storno";
+"waiting.kind.credit_note" = "Gutschrift";
+"waiting.kind.expense" = "Ausgabe";
+"waiting.kind.spool" = "Spule";
+"waiting.kind.waste" = "Ausschuss";
+"waiting.kind.machine" = "Maschine";
+"waiting.kind.care" = "Wartung";
+"waiting.kind.supplier" = "Lieferant";
+"waiting.kind.customer" = "Kundennotiz";
+"waiting.kind.waiting_list" = "Warteliste";
+"waiting.kind.plan" = "Zahlungsplan";
+"waiting.kind.change" = "Änderung";
+"waiting.unchecked" = "nicht geprüft: Auftrag öffnen";
+"waiting.undo.kept" = "Geld oder ein Auftrag, den der Shop behält, wird auf seiner eigenen Seite geändert. Nichts wurde geändert.";
+
 /* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
 "error.mac_no_answer" = "Der Mac hat nicht geantwortet. Nichts wurde gespeichert.";
 "error.mac_no_answer_maybe" = "Der Mac hat nicht rechtzeitig geantwortet. Prüfe, ob es gespeichert wurde, bevor du es erneut versuchst.";

@@ -2184,6 +2184,48 @@
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Referansı kopyala";
 
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "Bekliyor · %d";
+"waiting.at" = "bekliyor · %@";
+"waiting.undo" = "Geri al";
+"waiting.open" = "Aç";
+"waiting.sending" = "Gönderiliyor…";
+"waiting.later_first" = "önce %@ değişikliğini geri al";
+"waiting.money" = "para kendi sayfasından iade edilir";
+"waiting.changed" = "geri alınamaz: sonradan değişti";
+"waiting.sent" = "zaten gönderildi";
+"waiting.keeps" = "numaralı: bunun yerine iptal et";
+"waiting.earlier.title" = "Önceki değişiklikler · %d";
+"waiting.earlier.detail" = "bu sürümden önce · oldukları gibi gönderilir";
+"waiting.confirm.title" = "Bu değişiklik geri alınsın mı?";
+"waiting.confirm.undo" = "Değişikliği geri al";
+"waiting.confirm.keep" = "Kalsın";
+"waiting.confirm.message" = "%@ saatindeki haline döner. Mac'e ulaşmadı, başka bir şey değişmez.";
+"waiting.undo.busy" = "Bir gönderim sürüyor. Biraz sonra yeniden dene.";
+"waiting.undo.changed" = "Sonradan değişti, burada geri alınamaz.";
+"waiting.undo.sent" = "Zaten gönderildi. Hiçbir şey değişmedi.";
+"waiting.kind.stage" = "Aşama";
+"waiting.kind.job" = "İş";
+"waiting.kind.new_job" = "Yeni iş";
+"waiting.kind.quote" = "Teklif";
+"waiting.kind.ship" = "Gönderim";
+"waiting.kind.payment" = "Ödeme";
+"waiting.kind.refund" = "İade";
+"waiting.kind.void" = "İptal";
+"waiting.kind.credit_note" = "Alacak dekontu";
+"waiting.kind.expense" = "Gider";
+"waiting.kind.spool" = "Makara";
+"waiting.kind.waste" = "Fire";
+"waiting.kind.machine" = "Makine";
+"waiting.kind.care" = "Bakım";
+"waiting.kind.supplier" = "Tedarikçi";
+"waiting.kind.customer" = "Müşteri notu";
+"waiting.kind.waiting_list" = "Bekleme listesi";
+"waiting.kind.plan" = "Ödeme planı";
+"waiting.kind.change" = "Değişiklik";
+"waiting.unchecked" = "denetlenmedi: işi aç";
+"waiting.undo.kept" = "Para veya atölyenin tuttuğu bir iş kendi sayfasında değiştirilir. Hiçbir şey değişmedi.";
+
 /* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
 "error.mac_no_answer" = "Mac yanıt vermedi. Hiçbir şey kaydedilmedi.";
 "error.mac_no_answer_maybe" = "Mac zamanında yanıt vermedi. Yeniden denemeden önce kaydedilip kaydedilmediğine bak.";
