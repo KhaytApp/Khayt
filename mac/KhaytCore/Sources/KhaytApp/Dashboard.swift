@@ -157,27 +157,27 @@ private struct DuplicateNumbers: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(shop.words.callIt("dupnum.why"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(shop.duplicateNumbers) { group in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(group.number).font(.callout.weight(.semibold)).monospacedDigit()
+                        Text(group.number).font(TypeScale.body(weight: .semibold)).monospacedDigit()
                         if group.kind == "credit_note" {
-                            Text(shop.words.callIt("dupnum.cn")).font(.caption).foregroundStyle(.secondary)
+                            Text(shop.words.callIt("dupnum.cn")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(group.jobs) { job in
                         HStack(spacing: 8) {
                             Text(job.project.isEmpty ? job.ref : job.project).lineLimit(1)
-                            Text(job.date).font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                            Text(job.date).font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                             Spacer(minLength: 8)
                             // A credit note that has left the shop (printed or
                             // sent) keeps its number: corrected by a new note,
                             // never renumbered (#3075).
                             if group.kind == "credit_note", job.sent == true {
                                 Text(shop.words.callIt("dupnum.cn_out"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             } else {
                                 Button(shop.words.callIt("dupnum.renumber")) { asking = (job, group) }
@@ -189,7 +189,7 @@ private struct DuplicateNumbers: View {
                 }
             }
             if let done {
-                Text(done).font(.caption).foregroundStyle(Khayt.done)
+                Text(done).font(TypeScale.caption()).foregroundStyle(Khayt.done)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -321,7 +321,7 @@ struct RunningOut: View {
                     HStack {
                         Text(shop.words.callIt("mac.attn_more",
                                                ["n": .number(Double(hidden))]))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                         Spacer()
                     }
                     .padding(.vertical, 5)
@@ -334,14 +334,14 @@ struct RunningOut: View {
     private func row(_ job: Order) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(job.project.isEmpty ? job.reference : job.project)
-                .font(.callout).lineLimit(1)
+                .font(TypeScale.body()).lineLimit(1)
             // The order number, as the attention list and the chase list both
             // show it. Not decoration: the sample book has two jobs called
             // "HVAC duct adapter" — one finished and unpaid, one pending and
             // about to be late — and without the number this section and the
             // chase list below it read as the same job written twice.
             Text(job.reference)
-                .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
             Spacer(minLength: 12)
             // Both dates, because the gap is the point: "due the 12th, expected
             // the 15th" says how much trouble it is in, and one date alone does
@@ -350,7 +350,7 @@ struct RunningOut: View {
                 Text(shop.words.callIt("mac.due_expected",
                                        ["due": .string(Self.day(due, shop.words)),
                                         "eta": .string(Self.day(eta, shop.words))]))
-                    .font(.caption).monospacedDigit()
+                    .font(TypeScale.caption()).monospacedDigit()
                     .foregroundStyle(Khayt.attention)
             }
         }
@@ -435,10 +435,10 @@ struct ToChase: View {
                         // of the same shape reading differently is the reader
                         // wondering what the difference means.
                         Text(row.name?.isEmpty == false ? row.name! : shop.reference(ofJob: row.id)).lineLimit(1)
-                        Text(shop.reference(ofJob: row.id)).font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                        Text(shop.reference(ofJob: row.id)).font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                         Spacer(minLength: 8)
                         Text(age(row, overdue: overdue))
-                            .font(.callout).monospacedDigit()
+                            .font(TypeScale.body()).monospacedDigit()
                             .foregroundStyle(Khayt.attention)
                         // Chase it from here: the reminder goes the shop's way
                         // and is recorded, so the row leaves the list for the
@@ -536,13 +536,13 @@ private struct Goal: View {
                             if let delta = pace.deltaPct {
                                 Text(verbatim: (delta >= 0 ? "\u{25B2} " : "\u{25BC} ")
                                      + shop.words.numeral(Int(abs(delta).rounded())) + "%")
-                                    .font(.caption.weight(.semibold)).monospacedDigit()
+                                    .font(TypeScale.caption(weight: .semibold)).monospacedDigit()
                                     .foregroundStyle(delta >= 0 ? Khayt.done : Khayt.attention)
                                     .help(shop.words.callIt("mac.goal_vs_last_month"))
                             }
                             if let forecast = pace.forecast {
                                 Text(shop.words.callIt("dash.forecast") + " " + Money.text(forecast, shop.currency))
-                                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                     .help(shop.words.callIt("dash.forecast_tip"))
                             }
                             Spacer(minLength: 0)
@@ -637,12 +637,12 @@ private struct NeedsAttention: View {
                     // a list that says the shop has six problems.
                     HStack {
                         Text(shop.words.callIt("mac.attn_more", ["n": .number(Double(hidden))]))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                         Spacer()
                         Button(shop.words.callIt("mac.attn_see_all")) {
                             shop.shelf = .jobs(nil)
                         }
-                        .buttonStyle(.borderless).font(.callout)
+                        .buttonStyle(.borderless).font(TypeScale.body())
                     }
                     .padding(.vertical, 8)
                 }
@@ -752,9 +752,9 @@ private struct WentWrong: View {
                                   ? "pause.circle" : "exclamationmark.triangle.fill")
                                 .foregroundStyle(Khayt.attention)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(notice.title).font(.body)
+                                Text(notice.title).font(TypeScale.body())
                                 if !notice.body.isEmpty {
-                                    Text(notice.body).font(.caption).foregroundStyle(.secondary)
+                                    Text(notice.body).font(TypeScale.caption()).foregroundStyle(.secondary)
                                         .lineLimit(1).truncationMode(.middle)
                                 }
                             }
@@ -769,7 +769,7 @@ private struct WentWrong: View {
                                 .controlSize(.small)
                             }
                             Text(shop.words.say(notice.at, Date.FormatStyle(date: .omitted, time: .shortened)))
-                                .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                         }
                         .padding(.vertical, 5)
                         if notice.id != notices.prefix(5).last?.id { Divider() }
@@ -879,7 +879,7 @@ private struct MoneyTiles: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .lineLimit(1)
                 }
                 .card(padding: 14)
@@ -986,7 +986,7 @@ private struct Takings: View {
             return shop.words.callIt("mac.takings_flat")
         }()
         Text(text)
-            .font(.callout)
+            .font(TypeScale.body())
             // The headline changes as the pointer moves along the bars, so it
             // must not resize the section under it — a chart that jumps while
             // you read it is worse than one with no headline.
@@ -1023,7 +1023,7 @@ private struct Takings: View {
                         .fill(Khayt.brand.opacity(strength))
                         .frame(height: height)
                     Text(Self.monthName(month.key, shop.words))
-                        .font(.caption2)
+                        .font(TypeScale.caption())
                         .foregroundStyle(lit ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 }
                 .frame(maxWidth: 64)
