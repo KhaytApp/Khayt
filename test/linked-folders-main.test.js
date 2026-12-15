@@ -30,7 +30,8 @@ function world() {
   const make = (over) => createLinkedFolders(Object.assign({}, deps, over));
   const lf = make();
   const put = (rel, body = 'solid x\nendsolid x\n') => { const p = path.join(base, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
-  const link = (p) => book.linked.push({ path: p, computer: lf.computerId(), label: lf.computerLabel() });
+  // Linked as the app does it: picked in this computer's dialog (confirmed), then written to the book.
+  const link = (p) => { assert.equal(lf.confirm(p), true, `confirm ${p}`); book.linked.push({ path: p, computer: lf.computerId(), label: lf.computerLabel() }); };
   return { base, userData, vault, nas, book, store, lf, make, put, link, done: () => fs.rmSync(base, { recursive: true, force: true }) };
 }
 
@@ -76,6 +77,8 @@ test('only THIS computer\'s entries are its folders: not another\'s, not the Mac
     w.book.linked.push({ path: path.join(w.base, 'Theirs'), computer: 'pc-ffffffffffffffff', label: 'Office PC' });
     w.book.linked.push({ path: w.base, computer: w.lf.computerId(), label: 'x' });    // around the library
     w.book.linked.push({ path: mine, computer: w.lf.computerId(), label: 'x' });
+    assert.deepEqual(w.lf.ownFolders(), [], 'in the book with this computer\'s id, but never picked here');
+    w.lf.confirm(mine);
     assert.deepEqual(w.lf.ownFolders(), [mine]);
     const onMac = w.make({ platform: 'darwin' });
     assert.deepEqual(onMac.ownFolders(), [mine], 'the desktop on a Mac does not take the Mac app\'s plain strings');
@@ -342,5 +345,132 @@ test('a file swapped for a symlink between the walk and its fingerprint is not r
     assert.ok(victim && !read.includes(victim), 'never opened');
     assert.equal(read.length, 1);
     assert.ok(!r.found.some((f) => f.path === victim));
+  } finally { w.done(); }
+});
+
+test('review 1: a planted .command, .exe, .lnk or .app is never readable, and only a model is openable', () => {
+  const w = world();
+  try {
+    w.link(w.nas);
+    const model = w.put('NAS/prints/benchy.3mf', 'm');
+    const pic = w.put('NAS/prints/benchy.png', 'p');
+    for (const bad of ['run.command', 'setup.exe', 'benchy.lnk', 'x.sh', 'notes.txt']) {
+      const f = w.put('NAS/prints/' + bad, 'x');
+      assert.equal(w.lf.readable(f), false, bad);
+      assert.equal(w.lf.openable(f), false, bad);
+    }
+    const app = path.join(w.nas, 'Benchy.app'); fs.mkdirSync(path.join(app, 'Contents'), { recursive: true });
+    assert.equal(w.lf.readable(app), false, 'a bundle');
+    const appStl = path.join(w.nas, 'Trap.stl'); fs.mkdirSync(appStl);
+    assert.equal(w.lf.readable(appStl), false, 'a folder named like a model');
+    // A symlink named like a model, to a script in the same folder.
+    const script = w.put('NAS/prints/payload.command', '#!/bin/sh');
+    const disguised = path.join(w.nas, 'disguised.stl'); fs.symlinkSync(script, disguised);
+    assert.equal(w.lf.readable(disguised), false);
+    assert.equal(w.lf.openable(disguised), false);
+    assert.equal(w.lf.readable(model), true);
+    assert.equal(w.lf.openable(model), true);
+    assert.equal(w.lf.readable(pic), true, 'a model\'s picture may be shown');
+    assert.equal(w.lf.openable(pic), false, 'but is never handed to the system to open');
+  } finally { w.done(); }
+});
+
+test('review 2: an entry in the book with this computer\'s id grants nothing until it is picked here', () => {
+  const w = world();
+  try {
+    const secrets = path.join(w.base, 'dot-aws'); fs.mkdirSync(secrets);
+    const cred = w.put('dot-aws/credentials.stl', 'k');               // even named like a model
+    w.book.linked.push({ path: secrets, computer: w.lf.computerId(), label: 'crafted' });
+    assert.deepEqual(w.lf.ownFolders(), []);
+    assert.equal(w.lf.readable(cred), false);
+    // The user picks it in this computer's own dialog: now it counts.
+    assert.equal(w.lf.confirm(secrets), true);
+    assert.equal(w.lf.readable(cred), true);
+    const file = path.join(w.userData, 'linked-confirmed.json');
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { version: 1, folders: [secrets] });
+    if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    assert.equal(w.lf.confirm(secrets + '/'), true);
+    assert.equal(w.lf.confirmed().length, 1, 'confirmed once');
+    // Unlinked: forgotten, and the entry coming back in the book does not bring it back.
+    assert.equal(w.lf.forget(secrets), true);
+    assert.equal(w.lf.readable(cred), false);
+    assert.deepEqual(w.lf.confirmed(), []);
+    // A refused folder is never confirmed.
+    assert.equal(w.lf.confirm(w.vault), false);
+    assert.equal(w.lf.confirm('relative'), false);
+    fs.writeFileSync(file, '{broken');
+    assert.deepEqual(w.lf.confirmed(), []);
+  } finally { w.done(); }
+});
+
+test('review 2c: the user\'s private folders are refused; Documents and Desktop are linkable but not a folder around them', () => {
+  const home = '/Users/ana';
+  const mac = systemFolders('mac', home, {});
+  for (const d of ['.aws', '.gnupg', '.kube', '.config', '.ssh', 'Library']) assert.ok(mac.tree.includes(home + '/' + d), d);
+  assert.deepEqual(mac.around, [home + '/Documents', home + '/Desktop']);
+  const win = systemFolders('win', 'C:\\Users\\ana', {});
+  for (const d of ['.ssh', '.aws', 'AppData']) assert.ok(win.tree.includes('C:\\Users\\ana\\' + d), d);
+  const w = world();
+  try {
+    const docs = path.join(w.base, 'Home', 'Documents'); fs.mkdirSync(path.join(docs, 'Prints'), { recursive: true });
+    const lf = w.make({ systemFolders: { exact: ['/'], tree: [], around: [docs] } });
+    assert.equal(lf.checkPick(docs).ok, true, 'Documents itself');
+    assert.equal(lf.checkPick(path.join(docs, 'Prints')).ok, true, 'a folder in it');
+    assert.deepEqual(lf.checkPick(path.join(w.base, 'Home')), { ok: false, reason: 'system' }, 'the home around it');
+  } finally { w.done(); }
+});
+
+test('review 3: on Windows, this computer\'s own disk by another name is refused; a NAS share is not', () => {
+  const w = world();
+  try {
+    const lf = w.make({ platform: 'win32', hostname: () => 'WORKSHOP-PC', userDataDir: () => 'C:\\Users\\a\\AppData\\Roaming\\Khayt',
+      libraryRoots: () => ['C:\\Khayt Library'], systemFolders: { exact: ['C:\\'], tree: [], around: [] } });
+    for (const p of ['\\\\localhost\\C$\\Users', '\\\\127.0.0.1\\share\\x', '\\\\127.5.5.5\\s', '\\\\?\\UNC\\localhost\\C$\\x',
+      '\\\\?\\C:\\Windows', '\\\\.\\C:\\x', '//localhost/c$/x', '\\\\workshop-pc\\prints', '\\\\WORKSHOP-PC.corp.lan\\p',
+      '\\\\[::1]\\p', '\\\\0--1.ipv6-literal.net\\p', '\\\\nas\\C$', '\\\\nas\\admin$\\x', '\\\\nas\\IPC$']) {
+      assert.equal(lf.refusal(p), 'system', p);
+    }
+    for (const p of ['\\\\nas\\prints', '\\\\192.168.1.20\\models', 'E:\\', 'D:\\Prints']) assert.equal(lf.refusal(p), null, p);
+  } finally { w.done(); }
+});
+
+test('review 4: readFile reads from the descriptor it checked, and refuses what readable() refuses', async () => {
+  const w = world();
+  try {
+    w.link(w.nas);
+    const model = w.put('NAS/prints/a.stl', 'solid');
+    assert.deepEqual(await w.lf.readFile(model), { ok: true, buf: Buffer.from('solid') });
+    assert.deepEqual(await w.lf.readFile(model, { maxBytes: 2 }), { ok: false, reason: 'too-large' });
+    assert.deepEqual(await w.lf.readFile(w.put('NAS/prints/run.command', 'x')), { ok: false, reason: 'unavailable' });
+    assert.deepEqual(await w.lf.readFile(w.put('Downloads/b.stl', 'x')), { ok: false, reason: 'unavailable' });
+    const inner = path.join(w.nas, 'link-to-a.stl'); fs.symlinkSync(model, inner);
+    assert.deepEqual(await w.lf.readFile(inner), { ok: false, reason: 'unavailable' }, 'not through a symlink, even to a file inside');
+    assert.deepEqual(await w.lf.readFile(path.join(w.nas, 'gone.stl')), { ok: false, reason: 'unavailable' });
+  } finally { w.done(); }
+});
+
+test('review 4: a file that is not the one checked (another inode at the real path) is not read', async () => {
+  const w = world();
+  try {
+    w.link(w.nas);
+    const model = w.put('NAS/prints/a.stl', 'first');
+    // The real path is asked AFTER the open: stand in a different file there by making realpath
+    // answer another file, as a swap between open and check would.
+    const other = w.put('NAS/prints/b.stl', 'second');
+    const realFs = Object.assign({}, fs, { realpathSync: Object.assign((p) => fs.realpathSync(p), { native: (p) => (p === model ? other : fs.realpathSync.native(p)) }) });
+    const lf = w.make({ fs: realFs });
+    assert.deepEqual(await lf.readFile(model), { ok: false, reason: 'unavailable' });
+  } finally { w.done(); }
+});
+
+test('READ: a path outside the folder is refused even when a linked directory leads it to a file inside', () => {
+  const w = world();
+  try {
+    const inside = w.put('NAS/prints/a/b.3mf', 'm');
+    w.link(w.nas);
+    const door = path.join(w.base, 'Downloads'); fs.mkdirSync(door);
+    fs.symlinkSync(path.join(w.nas, 'a'), path.join(door, 'way-in'));
+    assert.equal(w.lf.readable(inside), true);
+    assert.equal(w.lf.readable(path.join(door, 'way-in', 'b.3mf')), false);
   } finally { w.done(); }
 });

@@ -60,3 +60,18 @@ test('preload exposes the four calls and the progress listener', () => {
     assert.ok(preload.includes(`'${ch}'`), ch);
   }
 });
+
+test('review: only a model from a linked folder is opened, linked bytes come from the checked descriptor, and only the pick confirms', () => {
+  assert.match(blockOf('hub:printlib-open-in-slicer'), /if \(!printLibContains\(safe\) && !linkedFolders\.openable\(safe\)\) return/);
+  for (const h of ['hub:printlib-load-image', 'hub:printlib-read-bytes']) {
+    const b = blockOf(h);
+    assert.match(b, /await printLibReadBytes\(safe,/, h);
+    assert.ok(!/fs\.promises\.readFile\(safe\)/.test(b), h + ' reads by path');
+  }
+  assert.match(src, /async function printLibReadBytes\(p, maxBytes\) \{\s*if \(!printLibContains\(p\)\) return linkedFolders\.readFile\(p, \{ maxBytes \}\);/);
+  // Confirmed only by this computer's own dialog; the renderer can only forget.
+  assert.equal((src.match(/linkedFolders\.confirm\(/g) || []).length, 1);
+  assert.match(blockOf('hub:linked-pick'), /showOpenDialog[\s\S]*if \(pick && pick\.ok\) linkedFolders\.confirm\(pick\.path\);/);
+  assert.match(src, /ipcMain\.handle\('hub:linked-forget', \(_e, folder\) => linkedFolders\.forget\(/);
+  assert.ok(preload.includes("'hub:linked-forget'"));
+});
