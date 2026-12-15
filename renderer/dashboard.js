@@ -848,8 +848,8 @@ function renderDashboard() {
 
     <div class="dash-quick pro-only">
       <button class="btn primary" data-act="goto-tab" data-tab="calculator-tab" data-i18n="tab.calculator">Calculator</button>
-      <button class="btn" data-act="goto-tab" data-tab="queue-tab" data-i18n="tab.queue">Production Queue</button>
-      <button class="btn" data-act="goto-tab" data-tab="logs-tab" data-i18n="tab.logs">Orders Log</button>
+      <button class="btn" data-act="goto-tab" data-tab="queue-tab" data-i18n="tab.queue">Jobs</button>
+      <button class="btn" data-act="goto-tab" data-tab="logs-tab" data-i18n="tab.logs">Jobs Log</button>
     </div>
   </div>`;
 

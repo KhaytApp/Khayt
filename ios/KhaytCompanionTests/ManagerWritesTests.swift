@@ -131,7 +131,7 @@ final class ManagerWritesTests: XCTestCase {
     /// and the edit is kept, not dropped.
     func testAManagersStrandedEditIsRefusedInTheRolesWords() async throws {
         let api = client(role: "manager")
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
         await api.deliverPending()
         XCTAssertTrue(RoleMac.asked.contains("POST /api/store/deltas"))
         XCTAssertEqual(api.macRefused, L10n.tr("role.needs_owner_phone"))
@@ -148,7 +148,7 @@ final class ManagerWritesTests: XCTestCase {
     /// A signed 403 on the delta route is said, not retried silently.
     func testADeltaRefusedForTheRoleIsSaid() async throws {
         let api = client(role: "owner")
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
         await api.deliverPending()
         XCTAssertTrue(RoleMac.asked.contains("POST /api/store/deltas"), "the edit was sent")
         XCTAssertNotNil(api.macRefused, "the refusal reaches the screen")

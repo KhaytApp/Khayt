@@ -38,7 +38,7 @@ final class ThisPaymentTests: XCTestCase {
     }
 
     private func change(_ edit: (inout [String: JSONValue]) -> Void) throws {
-        try book.updateRecord(collection: "printLog", id: "O-1") { edit(&$0) }
+        try book.updateRecord(.test, collection: "printLog", id: "O-1") { edit(&$0) }
     }
 
     /// The sheet's state, as `KhaytAPIClient.paymentState` reads it.
@@ -222,15 +222,15 @@ final class ThisPaymentTests: XCTestCase {
         var after = before
         after["paidAmount"] = .number(500)
         try change { $0["creditNotes"] = .array([.object(["id": .string("CN-1"), "amount": .number(50)])]) }
-        XCTAssertEqual(try BookWriter.writeChanges(from: before, to: after, orderId: "O-1", book: book, onlyIfUnchanged: true), .moved)
+        XCTAssertEqual(try BookWriter.writeChanges(from: before, to: after, orderId: "O-1", book: book, as: .test, onlyIfUnchanged: true), .moved)
         XCTAssertEqual(try paid(), .number(300))
         // Unmoved, it writes; the rev alone moving is not a move.
         let now = try order()
         var next = now
         next["paidAmount"] = .number(600)
-        XCTAssertEqual(try BookWriter.writeChanges(from: now, to: next, orderId: "O-1", book: book, onlyIfUnchanged: true), .written)
+        XCTAssertEqual(try BookWriter.writeChanges(from: now, to: next, orderId: "O-1", book: book, as: .test, onlyIfUnchanged: true), .written)
         XCTAssertEqual(try paid(), .number(600))
-        XCTAssertEqual(try BookWriter.writeChanges(from: now, to: next, orderId: "NOPE", book: book, onlyIfUnchanged: true), .gone)
+        XCTAssertEqual(try BookWriter.writeChanges(from: now, to: next, orderId: "NOPE", book: book, as: .test, onlyIfUnchanged: true), .gone)
     }
 
     /// #3293 Fable MED: a pull landing between the guard's read and the

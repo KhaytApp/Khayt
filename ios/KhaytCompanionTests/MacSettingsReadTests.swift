@@ -371,7 +371,7 @@ final class MacSettingsReadTests: XCTestCase {
 
     func testPendingEditsSurviveAndTheSettingsWriteIsNotPending() async throws {
         try book.replace(with: shop(), scope: nil)
-        try book.appendRecord(collection: "wasteLog",
+        try book.appendRecord(.test, collection: "wasteLog",
                               record: ["id": .string("W-1"), "grams": .number(12), "date": .string("2026-11-09")])
         let reader = BookReader(book: book)
         let pendingBefore = try await reader.pendingChanges()

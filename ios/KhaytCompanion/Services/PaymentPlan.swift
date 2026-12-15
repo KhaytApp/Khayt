@@ -312,7 +312,7 @@ extension BookWriter {
     func savePlan(orderId: String, rows: [PlanRow], engine: KhaytEngine, now: Date = Date()) async throws {
         let c = try await planContext(orderId, engine: engine)
         let after = try await saved(rows, c, engine: engine)
-        if after != c.before { try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book) }
+        if after != c.before { try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book, as: BookEdit(.paymentPlan, orderId)) }
     }
 
     /// Stamp a row that money already recorded pays (`coverRow`): no money moves.
@@ -324,7 +324,7 @@ extension BookWriter {
         if let code = PaymentPlanRules.cover(&after, rowId: id, today: Self.localDay(now), places: c.places) {
             throw PlanRefused(code: code, sentence: await planWords(code, over: nil, c, engine: engine))
         }
-        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book)
+        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book, as: BookEdit(.paymentPlan, orderId))
     }
 
     /// Collect one row (`recordRowPayment`). The plan's part is native; the
@@ -365,7 +365,7 @@ extension BookWriter {
         PaymentPlanRules.stamp(&after, rowId: id, method: method, paidAt: paidAt, taken: taken, places: c.places)
         // EVERY field the payment and the plan changed: the plan, its base, the
         // payment, its status and its payment log row.
-        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book)
+        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book, as: BookEdit(.paymentPlan, orderId))
     }
 }
 

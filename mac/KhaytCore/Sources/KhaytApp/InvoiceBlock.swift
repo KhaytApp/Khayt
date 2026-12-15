@@ -23,6 +23,10 @@ import KhaytCore
 struct InvoiceBlock: View {
     @Bindable var shop: Shop
     let job: Order
+    /// Print / Save PDF / Email and the reversals. Off on the job page, whose
+    /// bar has them in its Invoice menu (C4); the headline and each credit
+    /// note's Print again stay.
+    var actions = true
     @State private var room: Double?
 
     private var w: Words { shop.words }
@@ -34,9 +38,9 @@ struct InvoiceBlock: View {
                 // Not the monospaced font: the system monospaced face has no Arabic, so «فاتورة» and «صدرت»
                 // rendered with their letters standing apart (UI review Dec 13, O5). Digits stay even.
                 Text(headline)
-                    .font(.caption).monospacedDigit()
+                    .font(TypeScale.caption()).monospacedDigit()
                     .foregroundStyle(.secondary)
-                HStack(spacing: 14) {
+                if actions { HStack(spacing: 14) {
                     Button(w.callIt("common.print")) { shop.showInvoice(job.id) }
                     Button(w.callIt("mac.save_pdf")) { Task { await shop.saveInvoicePdf(job.id) } }
                     if !job.voided, shop.customerEmail(of: job) != nil {
@@ -44,19 +48,19 @@ struct InvoiceBlock: View {
                     }
                 }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body()) }
                 ForEach(Array(notes.enumerated()), id: \.offset) { i, note in
                     HStack(spacing: 8) {
-                        Text(noteLine(note, number: i + 1)).font(.caption).monospacedDigit()
+                        Text(noteLine(note, number: i + 1)).font(TypeScale.caption()).monospacedDigit()
                         Spacer(minLength: 6)
                         Button(w.callIt("mac.inv_print_again")) { Task { await shop.showCreditNote(job.id, note: note, reprint: true) } }
                             .buttonStyle(.link)
-                            .font(.caption)
+                            .font(TypeScale.caption())
                     }
                 }
                 // On a line of their own, and only for a role that may take an
                 // invoice back. A voided job is offered nothing again.
-                if !job.voided, shop.canReverseInvoices {
+                if actions, !job.voided, shop.canReverseInvoices {
                     HStack(spacing: 14) {
                         if !job.credited {
                             Button(creditLabel) {
@@ -69,7 +73,7 @@ struct InvoiceBlock: View {
                         .foregroundStyle(Khayt.late)
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                 }
             }
             .task(id: "\(job.id)|\(notes.count)|\(job.voided)") {

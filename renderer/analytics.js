@@ -24,6 +24,16 @@ const _topCtx = () => ({
   language: (typeof i18n !== 'undefined' && i18n.current) || 'en',
 });
 
+/* Chart text on the C2 type scale (css/design-scale.css). An SVG `font-size` attribute cannot read
+ * var(), so a chart asks the page for the role's size; where the roles are not defined (Bed Ready,
+ * a test harness) it keeps the size it drew before. */
+const _anFs = (role, fallback) => {
+  try {
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--fs-${role}`));
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  } catch { return fallback; }
+};
+
 (function (global) {
 /* ============================================================
    Simple Reports — shown instead of full Analytics in Simple mode
@@ -140,7 +150,7 @@ function renderSimpleReports() {
     </div>
     ${monthGoalHtml()}
     ${topSellers.length > 0 ? `
-    <h4 style="font-size:13px;font-weight:600;margin:0 0 10px;">${escapeHtml(t('an.simple_top_products') || 'Top products this month')}</h4>
+    <h4 style="font-size:var(--fs-body, 13px);font-weight:600;margin:0 0 10px;">${escapeHtml(t('an.simple_top_products') || 'Top products this month')}</h4>
     <ul class="leaderboard" style="margin-bottom:16px;">
       ${topSellers.map((row, i) => `
         <li>
@@ -340,8 +350,8 @@ function renderHandoffAnalyticsOverview(ctx) {
         <div class="card khayt-an-kpi">
           <span class="eyebrow">${escapeHtml(k.l)}</span>
           <span class="row" style="align-items:baseline;gap:4px">
-            <span class="metric" style="font-size:26px">${escapeHtml(k.v)}</span>
-            ${k.u ? `<span class="mono" style="font-size:11px;color:var(--text-muted)">${escapeHtml(k.u)}</span>` : ''}
+            <span class="metric" style="font-size:var(--fs-figure, 26px)">${escapeHtml(k.v)}</span>
+            ${k.u ? `<span class="mono" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted)">${escapeHtml(k.u)}</span>` : ''}
           </span>
           ${k.spark ? `<div style="margin-top:8px">${handoffSparkSvg(k.spark, 200, 32)}</div>` : ''}
         </div>`).join('')}
@@ -353,12 +363,12 @@ function renderHandoffAnalyticsOverview(ctx) {
           ${machines.length ? machines.map(m => `
             <div class="col gap6">
               <div class="row between">
-                <span style="font-size:12.5px">${escapeHtml(m.name)}</span>
-                <span class="metric" style="font-size:12.5px">${escapeHtml(fmtMoney(m.profit))}</span>
+                <span style="font-size:var(--fs-meta, 12.5px)">${escapeHtml(m.name)}</span>
+                <span class="metric" style="font-size:var(--fs-meta, 12.5px)">${escapeHtml(fmtMoney(m.profit))}</span>
               </div>
               <div class="row gap10" style="align-items:center">
                 <div class="meter grow"><i style="width:${Math.max(4, (m.profit / maxP) * 100)}%"></i></div>
-                <span class="mono" style="font-size:10.5px;color:var(--text-muted);width:78px;text-align:end">${m.hours.toFixed(1)}h${m.util != null ? ` · ${m.util}%` : ''}</span>
+                <span class="mono" style="font-size:var(--fs-eyebrow, 10.5px);color:var(--text-muted);width:78px;text-align:end">${m.hours.toFixed(1)}h${m.util != null ? ` · ${m.util}%` : ''}</span>
               </div>
             </div>`).join('') : `<p class="dash-empty">${escapeHtml(t('an.no_data'))}</p>`}
         </div>
@@ -366,12 +376,12 @@ function renderHandoffAnalyticsOverview(ctx) {
       <div class="card">
         <div class="row between">
           <span class="sec-title">${escapeHtml(t('an.production_heatmap') || 'Production heatmap')}</span>
-          <span style="font-size:11.5px;color:var(--text-muted)">${escapeHtml(t('an.last_12_weeks') || 'last 12 weeks')}</span>
+          <span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted)">${escapeHtml(t('an.last_12_weeks') || 'last 12 weeks')}</span>
         </div>
         ${heat.hasData ? `
         <div class="row gap10" style="margin-top:16px;align-items:flex-start">
           <div class="col" style="gap:4px;padding-top:1px">
-            ${dayLabels.map((d2, i) => `<span class="mono" style="font-size:9px;color:var(--text-faint);height:16px;line-height:16px">${d2}</span>`).join('')}
+            ${dayLabels.map((d2, i) => `<span class="mono" style="font-size:var(--fs-eyebrow, 9px);color:var(--text-faint);height:16px;line-height:16px">${d2}</span>`).join('')}
           </div>
           <div class="heatmap-mini grow">${heat.cells}</div>
         </div>` : `<p class="dash-empty" style="margin-top:14px">${escapeHtml(t('an.heatmap_no_data'))}</p>`}
@@ -393,9 +403,9 @@ function renderHandoffAnalyticsOverview(ctx) {
           <tbody>
             ${topClients.length ? topClients.map(c => `
               <tr>
-                <td><div class="row gap8" style="align-items:center"><span class="dot" style="background:${safeCssColor(c.color, 'var(--accent)')};width:8px;height:8px"></span><strong style="font-size:13">${escapeHtml(c.name)}</strong></div></td>
-                <td><span class="metric" style="font-size:13px">${c.count}</span></td>
-                <td><span class="metric" style="font-size:13px">${escapeHtml(fmtMoney(c.revenue))}</span></td>
+                <td><div class="row gap8" style="align-items:center"><span class="dot" style="background:${safeCssColor(c.color, 'var(--accent)')};width:8px;height:8px"></span><strong style="font-size:var(--fs-body, 13px)">${escapeHtml(c.name)}</strong></div></td>
+                <td><span class="metric" style="font-size:var(--fs-body, 13px)">${c.count}</span></td>
+                <td><span class="metric" style="font-size:var(--fs-body, 13px)">${escapeHtml(fmtMoney(c.revenue))}</span></td>
                 <td style="width:160px"><div class="meter"><i style="width:${(c.revenue / maxLtv * 100).toFixed(1)}%;background:${safeCssColor(c.color, 'var(--accent)')}"></i></div></td>
                 <td><span class="pill" style="padding:2px 9px">${escapeHtml(c.tier)}</span></td>
               </tr>`).join('') : `<tr><td colspan="5">${escapeHtml(t('an.no_top_clients'))}</td></tr>`}
@@ -513,7 +523,7 @@ function renderAnalytics() {
       compare: KhaytPrinterActuals.compareToEstimate,
     });
     if (!rows.length) {
-      varianceEl.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.mv_none'))}</p>`;
+      varianceEl.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.mv_none'))}</p>`;
     } else {
       const pct = (v) => (v === null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1) + '%');
       const col = (v) => (v === null ? 'var(--text-muted)'
@@ -538,7 +548,7 @@ function renderAnalytics() {
             <tbody>
               ${rows.slice(0, 25).map((r) => `<tr>
                 <td>${escapeHtml(r.name || r.printFileId)}</td>
-                <td>${r.sampled} <span style="color:var(--text-muted);font-size:11px;">${escapeHtml(conf[r.confidence] || '')}</span></td>
+                <td>${r.sampled} <span style="color:var(--text-muted);font-size:var(--fs-eyebrow, 11px);">${escapeHtml(conf[r.confidence] || '')}</span></td>
                 <td style="color:${col(r.gramsDeltaPct)}">${escapeHtml(pct(r.gramsDeltaPct))}</td>
                 <td style="color:${col(r.hoursDeltaPct)}">${escapeHtml(pct(r.hoursDeltaPct))}</td>
               </tr>`).join('')}
@@ -553,7 +563,7 @@ function renderAnalytics() {
   if (accuracyEl) {
     const withActuals = completed.filter(o => o.actualPrintTime != null);
     if (withActuals.length === 0) {
-      accuracyEl.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.accuracy_none'))}</p>`;
+      accuracyEl.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.accuracy_none'))}</p>`;
     } else {
       const sign = v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
       const col  = v => Math.abs(v) <= 10 ? 'var(--success)' : Math.abs(v) <= 25 ? 'var(--warning)' : 'var(--danger)';
@@ -700,11 +710,11 @@ function renderClientSourceChart() {
     const pct = Math.round((r.count / maxCount) * 100);
     return `
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-          <div style="min-width:90px;font-size:12px;color:var(--text);text-align:end;">${escapeHtml(t('cl.source_' + r.source))}</div>
-          <div style="flex:1;background:var(--border);border-radius:4px;height:14px;overflow:hidden;">
-            <div style="width:${pct}%;height:100%;background:${sourceColors[r.source] || 'var(--text-muted)'};border-radius:4px;transition:width .4s;"></div>
+          <div style="min-width:90px;font-size:var(--fs-meta, 12px);color:var(--text);text-align:end;">${escapeHtml(t('cl.source_' + r.source))}</div>
+          <div style="flex:1;background:var(--border);border-radius:var(--r-sm, 4px);height:14px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:${sourceColors[r.source] || 'var(--text-muted)'};border-radius:var(--r-sm, 4px);transition:width .4s;"></div>
           </div>
-          <div style="min-width:60px;font-size:11px;color:var(--text-muted);">${r.count} · ${fmtPrice(r.revenue)}</div>
+          <div style="min-width:60px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${r.count} · ${fmtPrice(r.revenue)}</div>
         </div>`;
   }).join('');
 
@@ -758,15 +768,15 @@ function renderQuoteFunnelChart() {
       : '';
     return `
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-        <div style="min-width:130px;font-size:12px;color:var(--text);text-align:end;">${escapeHtml(t(step.key))}</div>
-        <div style="flex:1;background:var(--border);border-radius:4px;height:18px;overflow:hidden;">
-          <div style="width:${pct}%;height:100%;background:${step.color};border-radius:4px;transition:width .4s;display:flex;align-items:center;justify-content:flex-end;padding-inline-end:6px;">
-            ${step.count > 0 ? `<span style="font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);">${step.count}</span>` : ''}
+        <div style="min-width:130px;font-size:var(--fs-meta, 12px);color:var(--text);text-align:end;">${escapeHtml(t(step.key))}</div>
+        <div style="flex:1;background:var(--border);border-radius:var(--r-sm, 4px);height:18px;overflow:hidden;">
+          <div style="width:${pct}%;height:100%;background:${step.color};border-radius:var(--r-sm, 4px);transition:width .4s;display:flex;align-items:center;justify-content:flex-end;padding-inline-end:6px;">
+            ${step.count > 0 ? `<span style="font-size:var(--fs-eyebrow, 10px);font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);">${step.count}</span>` : ''}
           </div>
         </div>
-        <div style="min-width:56px;font-size:12px;color:var(--text-muted);display:flex;flex-direction:column;align-items:flex-start;line-height:1.3;">
+        <div style="min-width:56px;font-size:var(--fs-meta, 12px);color:var(--text-muted);display:flex;flex-direction:column;align-items:flex-start;line-height:1.3;">
           <span>${step.count}</span>
-          ${convFromPrev !== null ? `<span style="font-size:10px;color:${convColor};">${convFromPrev}%</span>` : ''}
+          ${convFromPrev !== null ? `<span style="font-size:var(--fs-eyebrow, 10px);color:${convColor};">${convFromPrev}%</span>` : ''}
         </div>
       </div>`;
   }).join('');
@@ -778,7 +788,7 @@ function renderQuoteFunnelChart() {
     <div class="card" style="margin-bottom:16px;">
       <h3 class="card-head" style="margin-bottom:12px;">
         <span class="swatch"></span>${escapeHtml(t('an.funnel_title'))}
-        <span style="margin-inline-start:10px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:rgba(99,102,241,0.15);color:#818cf8;">
+        <span style="margin-inline-start:10px;font-size:var(--fs-eyebrow, 11px);font-weight:600;padding:2px 8px;border-radius:var(--r-md, 10px);background:rgba(99,102,241,0.15);color:#818cf8;">
           ${escapeHtml(t('an.funnel_overall'))}: ${overallRate}%
         </span>
       </h3>
@@ -842,7 +852,7 @@ function renderMonthlyTrendChart() {
   const yLabels = [0, 0.5, 1].map(f => {
     const yVal = Math.round(maxVal * f);
     const y = padT + chartH - f * chartH;
-    return `<text class="an-y" x="${rtl ? axisX + 6 : axisX - 6}" y="${y + 4}" text-anchor="${rtl ? 'start' : 'end'}" ${NUM} font-size="9" fill="var(--text-muted)">${fmtMoney(yVal)}</text>
+    return `<text class="an-y" x="${rtl ? axisX + 6 : axisX - 6}" y="${y + 4}" text-anchor="${rtl ? 'start' : 'end'}" ${NUM} font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${fmtMoney(yVal)}</text>
             <line x1="${plotL}" y1="${y}" x2="${plotL + chartW}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.5"/>`;
   }).join('');
 
@@ -870,14 +880,14 @@ function renderMonthlyTrendChart() {
     return `
       <rect class="an-bar an-bar-rev" x="${revX}" y="${revY}" width="${barW}" height="${revH}" fill="var(--accent)" rx="2"><title>${revTip}</title></rect>
       <rect class="an-bar an-bar-exp" x="${expX}" y="${expY}" width="${barW}" height="${expH}" fill="var(--text-muted)" opacity="0.55" rx="2"><title>${expTip}</title></rect>
-      ${(rev > 0 || exp > 0) ? `<text x="${cx}" y="${Math.min(revY, expY) - 4}" text-anchor="middle" ${NUM} class="an-profit" font-size="9" fill="${profitColor}" font-weight="600">${fmtMoney(profit)}</text>` : ''}
-      <text class="an-month" x="${cx}" y="${padT + chartH + 16}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${label}</text>`;
+      ${(rev > 0 || exp > 0) ? `<text x="${cx}" y="${Math.min(revY, expY) - 4}" text-anchor="middle" ${NUM} class="an-profit" font-size="${_anFs('eyebrow', 9)}" fill="${profitColor}" font-weight="600">${fmtMoney(profit)}</text>` : ''}
+      <text class="an-month" x="${cx}" y="${padT + chartH + 16}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${label}</text>`;
   }).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
       <h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.monthly_trend_title'))}</h3>
-      <div style="display:flex;gap:16px;margin-bottom:8px;font-size:11px;">
+      <div style="display:flex;gap:16px;margin-bottom:8px;font-size:var(--fs-eyebrow, 11px);">
         <span><span style="display:inline-block;width:10px;height:10px;background:var(--accent);border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.monthly_rev'))}</span>
         <span><span style="display:inline-block;width:10px;height:10px;background:var(--text-muted);opacity:.55;border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.monthly_exp'))}</span>
         <span style="color:var(--text-muted);">${escapeHtml(t('an.monthly_profit_above'))}</span>
@@ -916,7 +926,7 @@ function renderRevenueForecast() {
   const groupW = chartW / series.length, barW = Math.min(26, groupW * 0.55);
   const yLabels = [0, 0.5, 1].map((fr) => {
     const y = padT + chartH - fr * chartH;
-    return `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="9" fill="var(--text-muted)">${fmtMoney(Math.round(maxVal * fr))}</text>
+    return `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${fmtMoney(Math.round(maxVal * fr))}</text>
             <line x1="${padL}" y1="${y}" x2="${padL + chartW}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.5"/>`;
   }).join('');
   const bars = series.map((s, i) => {
@@ -927,7 +937,7 @@ function renderRevenueForecast() {
     const op = s.projected ? '0.45' : '0.85';
     const dash = s.projected ? ' stroke="var(--primary,#6366f1)" stroke-width="1" stroke-dasharray="3,2"' : '';
     return `<rect x="${cx - barW / 2}" y="${y}" width="${barW}" height="${h}" fill="${fill}" opacity="${op}" rx="2"${dash}/>
-      <text x="${cx}" y="${padT + chartH + 16}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(s.label)}</text>`;
+      <text x="${cx}" y="${padT + chartH + 16}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(s.label)}</text>`;
   }).join('');
   const trend = f.trendPct == null ? ''
     : `<span style="color:${f.trendPct >= 0 ? '#22c55e' : '#ef4444'};font-weight:600;">${f.trendPct >= 0 ? '▲' : '▼'} ${Math.abs(f.trendPct)}%</span>`;
@@ -936,10 +946,10 @@ function renderRevenueForecast() {
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
       <h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.forecast_title') || 'Revenue forecast')}</h3>
-      <div style="font-size:13px;margin-bottom:8px;">
+      <div style="font-size:var(--fs-body, 13px);margin-bottom:8px;">
         ${escapeHtml(t('an.forecast_next') || 'Projected next month')}: <strong>${fmtPrice(f.nextMonth)}</strong> ${trend}${note}
       </div>
-      <div style="display:flex;gap:16px;margin-bottom:8px;font-size:11px;">
+      <div style="display:flex;gap:16px;margin-bottom:8px;font-size:var(--fs-eyebrow, 11px);">
         <span><span style="display:inline-block;width:10px;height:10px;background:#22c55e;border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.forecast_actual') || 'Actual')}</span>
         <span><span style="display:inline-block;width:10px;height:10px;background:var(--primary,#6366f1);opacity:.5;border-radius:2px;margin-inline-end:4px;"></span>${escapeHtml(t('an.forecast_projected') || 'Projected')}</span>
       </div>
@@ -990,14 +1000,14 @@ function renderMachineRevenueChart() {
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px;">
         <div style="display:flex;align-items:center;gap:6px;min-width:130px;overflow:hidden;">
           <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${safeCssColor(m.color)};flex-shrink:0;"></span>
-          <span style="font-size:12px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.name)}</span>
+          <span style="font-size:var(--fs-meta, 12px);font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.name)}</span>
         </div>
-        <div style="flex:1;background:var(--border);border-radius:4px;height:14px;overflow:hidden;">
-          <div style="width:${pct}%;height:100%;background:${safeCssColor(m.color)};border-radius:4px;transition:width .4s;opacity:0.85;"></div>
+        <div style="flex:1;background:var(--border);border-radius:var(--r-sm, 4px);height:14px;overflow:hidden;">
+          <div style="width:${pct}%;height:100%;background:${safeCssColor(m.color)};border-radius:var(--r-sm, 4px);transition:width .4s;opacity:0.85;"></div>
         </div>
-        <div style="min-width:100px;font-size:12px;text-align:end;">
+        <div style="min-width:100px;font-size:var(--fs-meta, 12px);text-align:end;">
           <span style="color:var(--success);font-weight:600;">${fmtPrice(m.revenue)}</span>
-          <span style="color:var(--text-muted);font-size:11px;margin-inline-start:4px;">${m.count} ${escapeHtml(t('an.jobs') || 'jobs')}</span>
+          <span style="color:var(--text-muted);font-size:var(--fs-eyebrow, 11px);margin-inline-start:4px;">${m.count} ${escapeHtml(t('an.jobs') || 'jobs')}</span>
         </div>
       </div>`;
   }).join('');
@@ -1052,14 +1062,14 @@ function renderProfitMarginChart() {
     const col = v >= 40 ? '#22c55e' : v >= 20 ? '#f59e0b' : '#ef4444';
     const label = m.slice(5);
     return `<rect x="${x}" y="${y}" width="${BAR_W}" height="${bh}" rx="3" fill="${col}" opacity="0.85"/>
-      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="10" fill="${col}">${v.toFixed(0)}%</text>
-      <text x="${x + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(label)}</text>`;
+      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="${col}">${v.toFixed(0)}%</text>
+      <text x="${x + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(label)}</text>`;
   }).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
       <h3 class="card-head" style="margin-bottom:12px;">
-        <span class="swatch"></span>${escapeHtml(t('an.profit_margin_title') || 'Avg Profit Margin by Month')}
+        <span class="swatch"></span>${escapeHtml(t('an.profit_margin_title') || 'Avg profit margin by month')}
       </h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">
@@ -1107,14 +1117,14 @@ function renderWasteTrendChart() {
       const y = H - 22 - bh;
       return `<rect x="${x}" y="${y}" width="${BAR_W - 2}" height="${bh}" rx="2" fill="${typeColors[ft]}" opacity="0.85"/>`;
     }).join('');
-    return `${bars2}<text x="${gx + groupW / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+    return `${bars2}<text x="${gx + groupW / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
   }).join('');
 
-  const legend = allTypes.map(ft => `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:11px;color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${typeColors[ft]};"></span>${escapeHtml(ft)}</span>`).join('');
+  const legend = allTypes.map(ft => `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${typeColors[ft]};"></span>${escapeHtml(ft)}</span>`).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.waste_trend') || 'Waste by Failure Type')}</h3>
+      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.waste_trend') || 'Waste by failure type')}</h3>
       <div style="margin-bottom:6px;">${legend}</div>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
@@ -1136,7 +1146,7 @@ function renderCycleTimeChart() {
 
   const hasData = vals.some(v => v !== null);
   if (!hasData) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg Cycle Time (days)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg cycle time (days)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1146,19 +1156,19 @@ function renderCycleTimeChart() {
 
   const bars = months.map((m, i) => {
     const v = vals[i];
-    if (v === null) return `<text x="${i * (BAR_W + GAP) + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+    if (v === null) return `<text x="${i * (BAR_W + GAP) + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
     const bh = Math.max(4, Math.round((v / maxVal) * (H - 36)));
     const x = i * (BAR_W + GAP);
     const y = H - 22 - bh;
     const label = v.toFixed(1);
     return `<rect x="${x}" y="${y}" width="${BAR_W}" height="${bh}" rx="3" fill="var(--primary)" opacity="0.8"/>
-      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="10" fill="var(--primary)">${escapeHtml(label)}</text>
-      <text x="${x + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--primary)">${escapeHtml(label)}</text>
+      <text x="${x + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
   }).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg Cycle Time (days)')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.cycle_time') || 'Avg cycle time (days)')}</h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
       </div>
@@ -1204,7 +1214,7 @@ function renderCashFlowChart() {
 
   const hasData = flow.totals.anyMovement;
   if (!hasData) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash Flow')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash flow')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1221,20 +1231,20 @@ function renderCashFlowChart() {
     const ebh = Math.max(ev > 0 ? 3 : 0, Math.round((ev / maxVal) * (H - 32)));
     return `${rbh > 0 ? `<rect x="${gx}" y="${H - 22 - rbh}" width="${BAR_W}" height="${rbh}" rx="2" fill="var(--success)" opacity="0.85"/>` : ''}
       ${ebh > 0 ? `<rect x="${gx + BAR_W + 4}" y="${H - 22 - ebh}" width="${BAR_W}" height="${ebh}" rx="2" fill="var(--danger)" opacity="0.75"/>` : ''}
-      <text x="${gx + groupW / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+      <text x="${gx + groupW / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
   }).join('');
 
-  const legend = `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:11px;color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--success);"></span>${escapeHtml(t('an.collected') || 'Collected')}</span><span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--danger);"></span>${escapeHtml(t('an.expenses_paid') || 'Expenses')}</span>`;
+  const legend = `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--success);"></span>${escapeHtml(t('an.collected') || 'Collected')}</span><span style="display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--danger);"></span>${escapeHtml(t('an.expenses_paid') || 'Expenses')}</span>`;
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash Flow')}</h3>
+      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.cash_flow') || 'Cash flow')}</h3>
       <div style="margin-bottom:6px;">${legend}</div>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
       </div>
-      ${flow.totals.undated > 0 ? `<p style="color:var(--text-muted);font-size:12px;margin:6px 0 0;">${escapeHtml(t('an.cf_undated', { amount: fmtPrice(flow.totals.undated) }))}</p>` : ''}
-      ${flow.totals.undatedOut > 0 ? `<p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${escapeHtml(t('an.cf_undated_out', { amount: fmtPrice(flow.totals.undatedOut) }))}</p>` : ''}
+      ${flow.totals.undated > 0 ? `<p style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin:6px 0 0;">${escapeHtml(t('an.cf_undated', { amount: fmtPrice(flow.totals.undated) }))}</p>` : ''}
+      ${flow.totals.undatedOut > 0 ? `<p style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin:4px 0 0;">${escapeHtml(t('an.cf_undated_out', { amount: fmtPrice(flow.totals.undatedOut) }))}</p>` : ''}
     </div>`;
 }
 
@@ -1244,7 +1254,7 @@ function renderExpenseCategoryChart() {
 
   const filtered = (expenses || []).filter(e => inRange(e.date, analyticsRange, 'analytics'));
   if (!filtered.length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by Category')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by category')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1262,18 +1272,18 @@ function renderExpenseCategoryChart() {
     const pct = Math.round(share * 100);
     const bw = Math.round((v / maxV) * BAR_MAX_W);
     return `<tr>
-      <td style="padding:6px 8px;font-size:12px;white-space:nowrap;">${escapeHtml(expCatLabel(cat))}</td>
+      <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);white-space:nowrap;">${escapeHtml(expCatLabel(cat))}</td>
       <td style="padding:6px 8px;">
         <div style="background:var(--primary);opacity:0.7;height:14px;border-radius:3px;width:${bw}px;min-width:4px;"></div>
       </td>
-      <td style="padding:6px 8px;font-size:12px;text-align:end;white-space:nowrap;">${escapeHtml(fmtPrice(v))}</td>
-      <td style="padding:6px 8px;font-size:11px;color:var(--text-muted);text-align:end;">${pct}%</td>
+      <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;white-space:nowrap;">${escapeHtml(fmtPrice(v))}</td>
+      <td style="padding:6px 8px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);text-align:end;">${pct}%</td>
     </tr>`;
   }).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by Category')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.exp_by_cat') || 'Expenses by category')}</h3>
       <div style="overflow-x:auto;">
         <table style="border-collapse:collapse;width:100%;"><tbody>${rows}</tbody></table>
       </div>
@@ -1290,25 +1300,25 @@ function renderLeadTimeChart() {
     top: 10, countsForBusiness: (o) => _countsForBusiness(o),
   });
   if (lead.jobs < 3) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead Time by Product')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead time by product')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
   const rows = lead.rows.map((r) => ({ name: r.name, avg: r.avgDays, fastest: r.fastest, slowest: r.slowest, count: r.jobs }));
 
   const daysLabel = escapeHtml(t('an.days') || 'days');
   const tableRows = rows.map(r => `<tr>
-    <td style="padding:6px 8px;font-size:12px;">${escapeHtml(r.name)}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;">${r.avg.toFixed(1)} ${daysLabel}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;">${r.fastest.toFixed(1)}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;">${r.slowest.toFixed(1)}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;">${r.count}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);">${escapeHtml(r.name)}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;">${r.avg.toFixed(1)} ${daysLabel}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;">${r.fastest.toFixed(1)}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;">${r.slowest.toFixed(1)}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;">${r.count}</td>
   </tr>`).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead Time by Product')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.lead_time') || 'Lead time by product')}</h3>
       <div style="overflow-x:auto;">
-        <table style="border-collapse:collapse;width:100%;font-size:12px;">
+        <table style="border-collapse:collapse;width:100%;font-size:var(--fs-meta, 12px);">
           <thead><tr style="border-bottom:1px solid var(--border);">
             <th style="padding:6px 8px;text-align:start;">${escapeHtml(t('ord.project') || 'Product')}</th>
             <th style="padding:6px 8px;text-align:end;">${escapeHtml(t('an.lead_time_avg') || 'Avg Days')}</th>
@@ -1341,7 +1351,7 @@ function renderNpsTrendChart() {
   // could contradict every dot above it.
   const report = KhaytRatingTrend.trend(printLog || [], months.map(m => m.key));
   if (!report.enough) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer Rating Trend')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer rating trend')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1361,17 +1371,17 @@ function renderNpsTrendChart() {
     : '';
 
   const dots = points.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="var(--primary)"/>
-    <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="10" fill="var(--primary)">${p.v.toFixed(1)}</text>`).join('');
+    <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--primary)">${p.v.toFixed(1)}</text>`).join('');
 
-  const labels = months.map((m, i) => `<text x="${i * W_PER + W_PER / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`).join('');
+  const labels = months.map((m, i) => `<text x="${i * W_PER + W_PER / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer Rating Trend')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.nps_trend') || 'Customer rating trend')}</h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${polyline}${dots}${labels}</svg>
       </div>
-      <p style="font-size:12px;color:var(--text-muted);margin-top:6px;">${escapeHtml(String(report.responses))} ${escapeHtml(t('an.nps_responses') || 'responses · Avg')} ${report.average.toFixed(1)} / ${MAX_R}</p>
+      <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:6px;">${escapeHtml(String(report.responses))} ${escapeHtml(t('an.nps_responses') || 'responses · Avg')} ${report.average.toFixed(1)} / ${MAX_R}</p>
     </div>`;
 }
 
@@ -1380,7 +1390,7 @@ function renderClientLtvTable() {
   if (!el) return;
 
   if (!(clients || []).length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Client Lifetime Value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Customer lifetime value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1401,24 +1411,24 @@ function renderClientLtvTable() {
   }));
 
   if (!ltvData.some(d => d.ltv > 0)) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Client Lifetime Value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Customer lifetime value')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
   const tableRows = ltvData.map((d, i) => `<tr>
-    <td style="padding:6px 8px;font-size:12px;">${i + 1}</td>
-    <td style="padding:6px 8px;font-size:12px;">${escapeHtml(d.name)}${d.churnRisk ? ` <span class="an-risk" role="img" style="color:var(--warning)" title="${escapeHtml(t('an.churn_risk') || 'Churn risk')}" aria-label="${escapeHtml(t('an.churn_risk') || 'Churn risk')}">${_anIco('alert', 12)}</span>` : ''}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;font-weight:600;">${escapeHtml(fmtPrice(d.ltv))}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;">${d.count}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;">${escapeHtml(fmtPrice(d.avgVal))}</td>
-    <td style="padding:6px 8px;font-size:12px;text-align:end;color:var(--text-muted);">${d.lastOrder ? escapeHtml(localDateStr(d.lastOrder)) : '—'}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);">${i + 1}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);">${escapeHtml(d.name)}${d.churnRisk ? ` <span class="an-risk" role="img" style="color:var(--warning)" title="${escapeHtml(t('an.churn_risk') || 'Churn risk')}" aria-label="${escapeHtml(t('an.churn_risk') || 'Churn risk')}">${_anIco('alert', 12)}</span>` : ''}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;font-weight:600;">${escapeHtml(fmtPrice(d.ltv))}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;">${d.count}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;">${escapeHtml(fmtPrice(d.avgVal))}</td>
+    <td style="padding:6px 8px;font-size:var(--fs-meta, 12px);text-align:end;color:var(--text-muted);">${d.lastOrder ? escapeHtml(localDateStr(d.lastOrder)) : '—'}</td>
   </tr>`).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Client Lifetime Value')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.client_ltv') || 'Customer lifetime value')}</h3>
       <div style="overflow-x:auto;">
-        <table style="border-collapse:collapse;width:100%;font-size:12px;">
+        <table style="border-collapse:collapse;width:100%;font-size:var(--fs-meta, 12px);">
           <thead><tr style="border-bottom:1px solid var(--border);">
             <th style="padding:6px 8px;text-align:start;">#</th>
             <th style="padding:6px 8px;text-align:start;">${escapeHtml(t('cl.name') || 'Client')}</th>
@@ -1460,7 +1470,7 @@ function renderMachineDowntimeChart() {
   }).filter(d => d.total > 0);
 
   if (!machineData.length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine Downtime (hrs/month)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine downtime (hrs/month)')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1479,14 +1489,14 @@ function renderMachineDowntimeChart() {
       yOffset -= bh;
       return `<rect x="${x}" y="${yOffset}" width="${BAR_W}" height="${bh}" rx="0" fill="${stackColors[ki % stackColors.length]}" opacity="0.85"/>`;
     }).join('');
-    return `${segments}<text x="${x + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+    return `${segments}<text x="${x + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
   }).join('');
 
-  const legend = machineData.map((md, ki) => `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:11px;color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${stackColors[ki % stackColors.length]};"></span>${escapeHtml(md.name)}</span>`).join('');
+  const legend = machineData.map((md, ki) => `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${stackColors[ki % stackColors.length]};"></span>${escapeHtml(md.name)}</span>`).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine Downtime (hrs/month)')}</h3>
+      <h3 class="card-head" style="margin-bottom:8px;"><span class="swatch"></span>${escapeHtml(t('an.downtime') || 'Machine downtime (hrs/month)')}</h3>
       <div style="margin-bottom:6px;">${legend}</div>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:120px;">${bars}</svg>
@@ -1506,7 +1516,7 @@ function renderMaintenanceCostChart() {
   });
 
   if (!machData.length) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance Cost by Machine')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance cost by machine')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data') || 'No data yet')}</p></div>`;
     return;
   }
 
@@ -1519,13 +1529,13 @@ function renderMaintenanceCostChart() {
     const x = i * (BAR_W + GAP);
     const y = H - 40 - bh;
     return `<rect x="${x}" y="${y}" width="${BAR_W}" height="${bh}" rx="3" fill="var(--warning)" opacity="0.85"/>
-      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="9" fill="var(--warning)">${escapeHtml(fmtPrice(d.total))}</text>
-      <text x="${x + BAR_W / 2}" y="${H - 22}" text-anchor="middle" font-size="9" fill="var(--text-muted)" style="overflow:hidden;">${escapeHtml(d.name.slice(0, 10))}</text>`;
+      <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--warning)">${escapeHtml(fmtPrice(d.total))}</text>
+      <text x="${x + BAR_W / 2}" y="${H - 22}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)" style="overflow:hidden;">${escapeHtml(d.name.slice(0, 10))}</text>`;
   }).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance Cost by Machine')}</h3>
+      <h3 class="card-head" style="margin-bottom:12px;"><span class="swatch"></span>${escapeHtml(t('an.maint_cost') || 'Maintenance cost by machine')}</h3>
       <div style="overflow-x:auto;">
         <svg width="${chartW}" height="${H}" style="display:block;min-width:120px;">${bars}</svg>
       </div>
@@ -1554,7 +1564,7 @@ function renderMachineAccuracy() {
   if (!rows.length) {
     // Said, not left blank. A shop with a rack of finished prints and an empty
     // panel deserves to know the figures are waiting on a MEASURED time.
-    el.innerHTML = `<div style="margin-top:12px;"><p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.accuracy_none'))}</p>${machinePowerHtml()}</div>`;
+    el.innerHTML = `<div style="margin-top:12px;"><p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.accuracy_none'))}</p>${machinePowerHtml()}</div>`;
     return;
   }
 
@@ -1565,8 +1575,8 @@ function renderMachineAccuracy() {
 
   el.innerHTML = `
     <div style="margin-top:12px;">
-      <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">${escapeHtml(t('an.machine_accuracy'))}</div>
-      ${all ? `<div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
+      <div style="font-size:var(--fs-meta, 12px); font-weight:600; color:var(--text-muted); margin-bottom:8px;">${escapeHtml(t('an.machine_accuracy'))}</div>
+      ${all ? `<div style="font-size:var(--fs-meta, 12px); color:var(--text-muted); margin-bottom:8px;">
         ${escapeHtml(t('an.actual_vs_est', {
           actual: all.actHours === null ? '—' : all.actHours.toFixed(1),
           est: all.estHours === null ? '—' : all.estHours.toFixed(1),
@@ -1579,13 +1589,13 @@ function renderMachineAccuracy() {
           const name = machine ? machine.name : t('dash.unassigned');
           const colour = machine?.color || '#888';
           return `
-          <div style="display:flex; align-items:center; gap:10px; font-size:12.5px;">
+          <div style="display:flex; align-items:center; gap:10px; font-size:var(--fs-meta, 12.5px);">
             <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${safeCssColor(colour)}; flex-shrink:0;"></span>
             <span style="flex:1; font-weight:500;">${escapeHtml(name)}</span>
-            <span style="color:var(--text-muted); font-size:11px;">${escapeHtml(t('an.accuracy_measured', { n: r.sampled }))}</span>
-            <span style="color:var(--text-muted); font-size:11px;">${r.estHours === null ? '—' : r.estHours.toFixed(1)}h est</span>
-            <span style="color:var(--text-muted); font-size:11px;">&rarr;</span>
-            <span style="color:var(--text-muted); font-size:11px;">${r.actHours === null ? '—' : r.actHours.toFixed(1)}h actual</span>
+            <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${escapeHtml(t('an.accuracy_measured', { n: r.sampled }))}</span>
+            <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${r.estHours === null ? '—' : r.estHours.toFixed(1)}h est</span>
+            <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">&rarr;</span>
+            <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${r.actHours === null ? '—' : r.actHours.toFixed(1)}h actual</span>
             <span style="font-weight:700; min-width:52px; text-align:end; color:${col(r.hoursDeltaPct)};">${escapeHtml(pct(r.hoursDeltaPct))}</span>
           </div>`;
         }).join('')}
@@ -1614,9 +1624,9 @@ function renderBestUseOfPrinter() {
     revenueOf: orderEarnedBase, partCostOf: partTotalCost,
     nameOf: localName, countsForBusiness: _countsForBusiness,
   });
-  const intro = `<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;text-align:start;">${escapeHtml(t('an.pph_intro'))}</p>`;
+  const intro = `<p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 8px;text-align:start;">${escapeHtml(t('an.pph_intro'))}</p>`;
   if (!report.totals.ranked) {
-    el.innerHTML = `${intro}<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.pph_empty'))}</p>`;
+    el.innerHTML = `${intro}<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.pph_empty'))}</p>`;
     return;
   }
   const rate = (v) => (v == null ? '—' : t('an.pph_rate', { amount: fmtMoney(v) }));
@@ -1639,8 +1649,8 @@ function renderBestUseOfPrinter() {
   const unranked = report.totals.noHours + report.totals.noPrice;
   el.innerHTML = `
     ${intro}
-    ${report.totals.averagePerHour != null ? `<div style="font-size:13px;margin-bottom:4px;text-align:start;">${escapeHtml(t('an.pph_average', { amount: fmtMoney(report.totals.averagePerHour) }))}</div>` : ''}
-    ${report.totals.actualPerHour != null ? `<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;text-align:start;">${escapeHtml(t('an.pph_actual_average', { amount: fmtMoney(report.totals.actualPerHour) }))}</div>` : ''}
+    ${report.totals.averagePerHour != null ? `<div style="font-size:var(--fs-body, 13px);margin-bottom:4px;text-align:start;">${escapeHtml(t('an.pph_average', { amount: fmtMoney(report.totals.averagePerHour) }))}</div>` : ''}
+    ${report.totals.actualPerHour != null ? `<div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin-bottom:8px;text-align:start;">${escapeHtml(t('an.pph_actual_average', { amount: fmtMoney(report.totals.actualPerHour) }))}</div>` : ''}
     <div class="pph-rows" style="display:flex;flex-direction:column;">
       ${ranked.slice(0, PPH_SHOWN).map((r) => {
         const neg = r.perHour < 0;
@@ -1648,18 +1658,18 @@ function renderBestUseOfPrinter() {
         return `
         <div class="pph-row" style="display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
           <div style="flex:1;min-width:0;text-align:start;">
-            <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name || t('an.untagged'))}</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(detail(r))}</div>
-            ${r.underpriced && r.suggestedPrice != null ? `<div style="font-size:11.5px;color:var(--warning);">↑ ${escapeHtml(t('an.pph_under', { amount: fmtMoney(r.suggestedPrice) }))}</div>` : ''}
+            <div style="font-size:var(--fs-body, 13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name || t('an.untagged'))}</div>
+            <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(detail(r))}</div>
+            ${r.underpriced && r.suggestedPrice != null ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--warning);">↑ ${escapeHtml(t('an.pph_under', { amount: fmtMoney(r.suggestedPrice) }))}</div>` : ''}
           </div>
           <div style="text-align:end;">
-            <div style="font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:${neg ? 'var(--danger)' : 'inherit'};">${escapeHtml(rate(r.perHour))}</div>
+            <div style="font-size:var(--fs-body, 13px);font-weight:600;font-variant-numeric:tabular-nums;color:${neg ? 'var(--danger)' : 'inherit'};">${escapeHtml(rate(r.perHour))}</div>
             <div style="height:3px;width:${w}px;border-radius:2px;background:${neg ? 'var(--danger)' : 'var(--primary)'};opacity:.55;margin-inline-start:auto;"></div>
           </div>
         </div>`;
       }).join('')}
     </div>
-    ${unranked > 0 ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;text-align:start;">${escapeHtml(t('an.pph_unranked', { n: unranked }))}</div>` : ''}`;
+    ${unranked > 0 ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;text-align:start;">${escapeHtml(t('an.pph_unranked', { n: unranked }))}</div>` : ''}`;
 }
 
 /**
@@ -1678,7 +1688,7 @@ function renderMachineReliability() {
     from: '', to: '', unassigned: t('dash.unassigned'),
   });
   if (!report.rows.length) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>`;
     return;
   }
   const faultName = (type) => {
@@ -1690,8 +1700,8 @@ function renderMachineReliability() {
   const g = t('common.grams');
   const worst = report.totals.worst;
   el.innerHTML = `
-    ${report.totals.scrapRate != null ? `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;text-align:start;">${escapeHtml(t('an.mr_rate', { pct: pct(report.totals.scrapRate) }))}</div>` : ''}
-    ${worst && worst.worstFault ? `<div style="font-size:13px;margin-bottom:8px;text-align:start;color:${(worst.scrapRate || 0) >= 0.05 ? 'var(--warning)' : 'var(--text-muted)'};">${escapeHtml(t('an.mr_worst', { name: worst.name, fault: faultName(worst.worstFault.type) }))}</div>` : ''}
+    ${report.totals.scrapRate != null ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:6px;text-align:start;">${escapeHtml(t('an.mr_rate', { pct: pct(report.totals.scrapRate) }))}</div>` : ''}
+    ${worst && worst.worstFault ? `<div style="font-size:var(--fs-body, 13px);margin-bottom:8px;text-align:start;color:${(worst.scrapRate || 0) >= 0.05 ? 'var(--warning)' : 'var(--text-muted)'};">${escapeHtml(t('an.mr_worst', { name: worst.name, fault: faultName(worst.worstFault.type) }))}</div>` : ''}
     <div class="mr-rows" style="display:flex;flex-direction:column;">
       ${report.rows.map((r) => {
         const tint = r.scrapRate != null && r.scrapRate >= 0.05 ? 'var(--warning)' : '';
@@ -1705,11 +1715,11 @@ function renderMachineReliability() {
         <div class="mr-row" style="display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
           <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${safeCssColor(r.color || '#888')};flex-shrink:0;"></span>
           <div style="flex:1;min-width:0;text-align:start;">
-            <div style="font-size:13px;">${escapeHtml(r.name)}</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(under)}</div>
+            <div style="font-size:var(--fs-body, 13px);">${escapeHtml(r.name)}</div>
+            <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(under)}</div>
           </div>
           <div style="text-align:end;">
-            <div style="font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;${tint ? `color:${tint};` : ''}">${r.scrapRate == null ? '—' : pct(r.scrapRate) + '%'}</div>
+            <div style="font-size:var(--fs-body, 13px);font-weight:600;font-variant-numeric:tabular-nums;${tint ? `color:${tint};` : ''}">${r.scrapRate == null ? '—' : pct(r.scrapRate) + '%'}</div>
             <div style="height:3px;width:${w}px;border-radius:2px;background:${tint || 'var(--primary)'};opacity:.55;margin-inline-start:auto;"></div>
           </div>
         </div>`;
@@ -1736,24 +1746,24 @@ function machinePowerHtml() {
     : v >= 25 ? 'var(--danger)' : v >= 10 ? 'var(--warning)' : 'var(--success)');
   return `
       <div id="machinePowerSection" style="margin-top:14px;">
-        <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">${escapeHtml(t('an.power_title'))}</div>
+        <div style="font-size:var(--fs-meta, 12px); font-weight:600; color:var(--text-muted); margin-bottom:8px;">${escapeHtml(t('an.power_title'))}</div>
         <div style="display:flex; flex-direction:column; gap:5px;">
           ${rows.map((r) => {
             const machine = byId[r.machineId];
             return `
-            <div class="power-row" data-machine="${escapeHtml(r.machineId)}" style="display:flex; align-items:center; gap:10px; font-size:12.5px;">
+            <div class="power-row" data-machine="${escapeHtml(r.machineId)}" style="display:flex; align-items:center; gap:10px; font-size:var(--fs-meta, 12.5px);">
               <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${safeCssColor(machine?.color || '#888')}; flex-shrink:0;"></span>
               <span style="flex:1; font-weight:500;">${escapeHtml(machine ? machine.name : r.machineId)}</span>
-              <span style="color:var(--text-muted); font-size:11px;">${escapeHtml(t('an.accuracy_measured', { n: r.sampled }))}</span>
-              <span style="color:var(--text-muted); font-size:11px;">${escapeHtml((r.wh / 1000).toFixed(2))} kWh</span>
-              <span style="color:var(--text-muted); font-size:11px;">${escapeHtml(money(r.estCost))}</span>
-              <span style="color:var(--text-muted); font-size:11px;">&rarr;</span>
-              <span style="font-size:11px;">${escapeHtml(money(r.actCost))}</span>
+              <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${escapeHtml(t('an.accuracy_measured', { n: r.sampled }))}</span>
+              <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${escapeHtml((r.wh / 1000).toFixed(2))} kWh</span>
+              <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${escapeHtml(money(r.estCost))}</span>
+              <span style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">&rarr;</span>
+              <span style="font-size:var(--fs-eyebrow, 11px);">${escapeHtml(money(r.actCost))}</span>
               <span style="font-weight:700; min-width:52px; text-align:end; color:${col(r.deltaPct)};">${escapeHtml(pct(r.deltaPct))}</span>
             </div>`;
           }).join('')}
         </div>
-        <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">${escapeHtml(t('an.power_note'))}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-top:6px;">${escapeHtml(t('an.power_note'))}</div>
       </div>`;
 }
 
@@ -1801,20 +1811,20 @@ function renderNewVsReturning() {
   el.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;">
       <div style="flex:1;min-width:120px;text-align:center;padding:10px;background:var(--surface-2);border-radius:var(--radius);">
-        <div style="font-size:20px;font-weight:700;color:var(--primary);">${fmtMoney(newRev)}</div>
-        <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('an.new_clients'))} (${newCount} ${escapeHtml(t('an.orders_count'))})</div>
+        <div style="font-size:var(--fs-figure, 20px);font-weight:700;color:var(--primary);">${fmtMoney(newRev)}</div>
+        <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('an.new_clients'))} (${newCount} ${escapeHtml(t('an.orders_count'))})</div>
       </div>
       <div style="flex:1;min-width:120px;text-align:center;padding:10px;background:var(--surface-2);border-radius:var(--radius);">
-        <div style="font-size:20px;font-weight:700;color:var(--success);">${fmtMoney(retRev)}</div>
-        <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('an.returning_clients'))} (${retCount} ${escapeHtml(t('an.orders_count'))})</div>
+        <div style="font-size:var(--fs-figure, 20px);font-weight:700;color:var(--success);">${fmtMoney(retRev)}</div>
+        <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('an.returning_clients'))} (${retCount} ${escapeHtml(t('an.orders_count'))})</div>
       </div>
     </div>
     ${total > 0 ? `
-    <div style="height:12px;border-radius:6px;overflow:hidden;display:flex;">
+    <div style="height:12px;border-radius:var(--r-sm, 6px);overflow:hidden;display:flex;">
       <div style="width:${newPct}%;background:var(--primary);transition:width .3s;" title="${escapeHtml(t('an.new_clients'))}: ${newPct}%"></div>
       <div style="flex:1;background:var(--success);transition:width .3s;" title="${escapeHtml(t('an.returning_clients'))}: ${retPct}%"></div>
     </div>
-    <div style="display:flex;gap:16px;margin-top:5px;font-size:11.5px;color:var(--text-muted);">
+    <div style="display:flex;gap:16px;margin-top:5px;font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">
       <span>● ${escapeHtml(t('an.new_clients'))}: ${newPct}%</span>
       <span>● ${escapeHtml(t('an.returning_clients'))}: ${retPct}%</span>
     </div>` : ''}`;
@@ -1882,7 +1892,7 @@ function renderPrinterUtilizationChart() {
       utilPct: r.utilisationPct,
     }))
     .sort((a, b) => b.revenue - a.revenue);
-  if (rows.length === 0) { el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.no_utilization'))}</p>`; return; }
+  if (rows.length === 0) { el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_utilization'))}</p>`; return; }
 
   const maxRev = Math.max(...rows.map(r => r.revenue), 1);
   el.innerHTML = rows.map(r => {
@@ -1897,12 +1907,12 @@ function renderPrinterUtilizationChart() {
       utilStr = ` · <span style="color:${utilCol};font-weight:600;">${escapeHtml(t('an.utilization_pct'))}: ${r.utilPct.toFixed(0)}%</span>`;
     }
     return `<div style="margin-bottom:14px;">
-      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px; flex-wrap:wrap; gap:4px;">
+      <div style="display:flex; justify-content:space-between; font-size:var(--fs-meta, 12px); margin-bottom:3px; flex-wrap:wrap; gap:4px;">
         <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${safeCssColor(r.color||'#5b9cf0')};margin-inline-end:5px;vertical-align:middle;"></span><strong>${escapeHtml(r.name)}</strong></span>
         <span style="color:var(--text-muted);">${r.hours.toFixed(1)}h · ${r.count} ${escapeHtml(t('an.orders'))} · ${fmtPrice(r.revenue)} · <span style="color:${marginCol};font-weight:600;">${escapeHtml(t('an.margin_col'))}: ${marginStr}</span>${utilStr}</span>
       </div>
-      <div style="background:rgba(255,255,255,0.08);border-radius:4px;height:10px;">
-        <div style="background:${safeCssColor(r.color||'#5b9cf0')};width:${pct.toFixed(1)}%;height:100%;border-radius:4px;opacity:0.8;transition:width 0.4s;"></div>
+      <div style="background:rgba(255,255,255,0.08);border-radius:var(--r-sm, 4px);height:10px;">
+        <div style="background:${safeCssColor(r.color||'#5b9cf0')};width:${pct.toFixed(1)}%;height:100%;border-radius:var(--r-sm, 4px);opacity:0.8;transition:width 0.4s;"></div>
       </div>
     </div>`;
   }).join('');
@@ -1912,7 +1922,7 @@ function renderPrinterUtilizationChart() {
   if (existingUtilBtn) existingUtilBtn.remove();
   const dlUtilBtn = document.createElement('button');
   dlUtilBtn.className = 'btn small ghost chart-dl-btn';
-  dlUtilBtn.style.cssText = 'position:absolute;top:6px;inset-inline-end:6px;font-size:11px;padding:3px 8px;opacity:0.7;';
+  dlUtilBtn.style.cssText = 'position:absolute;top:6px;inset-inline-end:6px;font-size:var(--fs-eyebrow, 11px);padding:3px 8px;opacity:0.7;';
   dlUtilBtn.textContent = '⬇ ' + t('an.download_png');
   dlUtilBtn.title = 'Download chart as PNG';
   if (el.parentElement) el.parentElement.style.position = 'relative';
@@ -1981,12 +1991,12 @@ function pnlWaterfallHtml(row) {
     const color = b.anchored ? (b.amount >= 0 ? 'var(--primary)' : 'var(--danger,#c23b42)') : 'var(--danger,#c23b42)';
     const h = Math.max(1, y(b.lo) - y(b.hi));
     return `<rect x="${x.toFixed(1)}" y="${y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" opacity="${b.anchored ? 0.9 : 0.55}"><title>${escapeHtml(b.label)}: ${escapeHtml(fmtMoney(b.amount))}</title></rect>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--text-muted)">${escapeHtml(fmtMoney(Math.abs(b.amount)))}</text>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="9.5" fill="var(--text)">${escapeHtml(String(b.label).slice(0, 16))}</text>`;
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${escapeHtml(fmtMoney(Math.abs(b.amount)))}</text>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="${_anFs('eyebrow', 9.5)}" fill="var(--text)">${escapeHtml(String(b.label).slice(0, 16))}</text>`;
   }).join('');
   const zero = bottom < 0 ? `<line x1="${padL}" x2="${W - padL}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border)"/>` : '';
   return `<div style="margin-bottom:14px;">
-    <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-bottom:4px;">${escapeHtml(t('pnlw.title', { q: row.period }))} · ${escapeHtml(t('an.pnl_orders'))} ${row.orders}</div>
+    <div style="font-size:var(--fs-eyebrow, 11px);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-bottom:4px;">${escapeHtml(t('pnlw.title', { q: row.period }))} · ${escapeHtml(t('an.pnl_orders'))} ${row.orders}</div>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${escapeHtml(t('pnlw.title', { q: row.period }))}" style="max-width:${W}px;direction:ltr;">${zero}${rects}</svg>
   </div>`;
 }
@@ -2012,7 +2022,7 @@ function renderPnLSection() {
     machines: (typeof machines !== 'undefined' ? machines : []),
     recentMonthlyHours: (typeof machineRecentHours === 'function' ? machineRecentHours() : {}),
   });
-  if (rows.length === 0) { el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.pnl_empty'))}</p>`; return; }
+  if (rows.length === 0) { el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.pnl_empty'))}</p>`; return; }
   const hasFixed = rows.some((r) => r.fixed > 0);
   // Filament lost to failed prints: its own column, where there is any.
   const hasWaste = rows.some((r) => (r.waste || 0) > 0);
@@ -2025,9 +2035,9 @@ function renderPnLSection() {
   const latest = rows.slice().sort((a, b) => String(b.period).localeCompare(String(a.period)))[0];
   el.innerHTML = `
     ${pnlWaterfallHtml(latest)}
-    ${hasFixed ? `<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Fixed overhead: ${fmtMoney(rows.find((r) => r.fixed > 0).fixed)}/quarter included in net</div>` : ''}
+    ${hasFixed ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:8px;">Fixed overhead: ${fmtMoney(rows.find((r) => r.fixed > 0).fixed)}/quarter included in net</div>` : ''}
     <div style="overflow-x:auto;">
-      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+      <table style="width:100%; border-collapse:collapse; font-size:var(--fs-body, 13px);">
         <thead>
           <tr style="color:var(--text-muted); text-align:end;">
             <th style="text-align:start; padding:4px 8px;">${escapeHtml(t('an.pnl_period'))}</th>
@@ -2065,7 +2075,7 @@ function renderPnLSection() {
         // it, so it is not in these expenses. Said here, or it looks missing.
         const bought = rows.reduce((s, r) => s + (r.inventory || 0), 0);
         return bought > 0
-          ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">${escapeHtml(t('pnl.inventory_note', { amount: fmtMoney(bought) }))}</div>`
+          ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;">${escapeHtml(t('pnl.inventory_note', { amount: fmtMoney(bought) }))}</div>`
           : '';
       })()}
       ${(() => {
@@ -2074,13 +2084,13 @@ function renderPnLSection() {
         // ONCE). Said here, or the purchase looks missing.
         const kit = rows.reduce((s, r) => s + (r.capital || 0), 0);
         return kit > 0
-          ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">${escapeHtml(t('pnl.capital_note', { amount: fmtMoney(kit) }))}</div>`
+          ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;">${escapeHtml(t('pnl.capital_note', { amount: fmtMoney(kit) }))}</div>`
           : '';
       })()}
       ${rows.some((r) => r.labourOverlap)
         // Logged labour beside pay booked as an expense or a fixed cost: the
         // rule cannot know whether they are the same money, so it says so.
-        ? `<div style="font-size:11.5px;color:var(--warning, var(--text-muted));margin-top:6px;">${escapeHtml(t('pnl.labour_overlap'))}</div>`
+        ? `<div style="font-size:var(--fs-meta, 11.5px);color:var(--warning, var(--text-muted));margin-top:6px;">${escapeHtml(t('pnl.labour_overlap'))}</div>`
         : ''}
     </div>`;
 }
@@ -2112,7 +2122,7 @@ function renderProductProfitability() {
     nameOf: localName, countsForBusiness: _countsForBusiness,
   });
   if (report.rows.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>`;
     return;
   }
   const rows = report.rows.map(r => ({
@@ -2122,7 +2132,7 @@ function renderProductProfitability() {
 
   el.innerHTML = `
     <div class="table-wrap">
-      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+      <table style="width:100%; border-collapse:collapse; font-size:var(--fs-body, 13px);">
         <thead>
           <tr style="border-bottom:1px solid rgba(255,255,255,0.1); text-align:start;">
             <th style="padding:6px 8px;" data-i18n="an.product_col">${escapeHtml(t('an.product_col'))}</th>
@@ -2173,7 +2183,7 @@ function renderSLASection() {
   });
   const completed = { length: report.promised };
   if (completed.length === 0) {
-    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.sla_title') || 'On-Time Delivery Rate')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:13px;">${escapeHtml(t('an.sla_no_data') || 'No completed orders with due dates in this period.')}</p></div>`;
+    el.innerHTML = `<div class="card" style="margin-bottom:16px;"><h3 class="card-head"><span class="swatch"></span>${escapeHtml(t('an.sla_title') || 'On-time delivery rate')}</h3><p style="color:var(--text-muted);padding:12px 0;font-size:var(--fs-body, 13px);">${escapeHtml(t('an.sla_no_data') || 'No completed orders with due dates in this period.')}</p></div>`;
     return;
   }
   const onTime = { length: report.onTime };
@@ -2206,8 +2216,8 @@ function renderSLASection() {
         <div class="l">${escapeHtml(t('an.sla_avg_delay'))}</div>
       </div>` : ''}
     </div>
-    <div style="background:rgba(255,255,255,0.08);border-radius:6px;height:12px;overflow:hidden;">
-      <div style="background:${rateColor};width:${rate}%;height:100%;border-radius:6px;transition:width 0.5s;"></div>
+    <div style="background:rgba(255,255,255,0.08);border-radius:var(--r-sm, 6px);height:12px;overflow:hidden;">
+      <div style="background:${rateColor};width:${rate}%;height:100%;border-radius:var(--r-sm, 6px);transition:width 0.5s;"></div>
     </div>`;
 }
 
@@ -2224,7 +2234,7 @@ function renderQcSection() {
   const m = computeQcMetrics(orders);
 
   if (m.qcd === 0 && m.rmaCount === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('qc.analytics_none') || t('an.no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('qc.analytics_none') || t('an.no_data'))}</p>`;
     return;
   }
 
@@ -2237,14 +2247,14 @@ function renderQcSection() {
   const maxDefect = defectRows.length ? defectRows[0][1] : 0;
   const defectsHtml = defectRows.length ? `
     <div style="margin-top:14px;">
-      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">${escapeHtml(t('qc.defect_categories') || 'Defect categories')}</div>
+      <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:8px;">${escapeHtml(t('qc.defect_categories') || 'Defect categories')}</div>
       ${defectRows.map(([type, n]) => `
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
-          <span style="flex:0 0 130px;font-size:12px;">${escapeHtml(t('waste.ft.' + type) || type)}</span>
-          <div style="flex:1;background:rgba(255,255,255,0.08);border-radius:4px;height:9px;overflow:hidden;">
+          <span style="flex:0 0 130px;font-size:var(--fs-meta, 12px);">${escapeHtml(t('waste.ft.' + type) || type)}</span>
+          <div style="flex:1;background:rgba(255,255,255,0.08);border-radius:var(--r-sm, 4px);height:9px;overflow:hidden;">
             <div style="background:var(--danger);width:${maxDefect ? Math.round(n / maxDefect * 100) : 0}%;height:100%;"></div>
           </div>
-          <span style="flex:0 0 28px;text-align:end;font-size:12px;">${n}</span>
+          <span style="flex:0 0 28px;text-align:end;font-size:var(--fs-meta, 12px);">${n}</span>
         </div>`).join('')}
     </div>` : '';
 
@@ -2289,7 +2299,7 @@ function renderMachinePL() {
   // Both spellings of finished; this fed the shared rule a subset.
   const completed = printLog.filter(o => KhaytOrderStatus.isFinished(o) && inRange(o.date, analyticsRange, 'analytics'));
   if (completed.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>`;
     return;
   }
 
@@ -2327,7 +2337,7 @@ function renderMachinePL() {
     partCostOf: stockedPartCost,
   });
   if (rows.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.no_data'))}</p>`;
     return;
   }
 
@@ -2378,7 +2388,7 @@ function renderMachinePL() {
   const hasLabour = rows.some((r) => (r.labour || 0) > 0);
   el.innerHTML = `
     <div class="table-wrap">
-      <table class="machine-pl-table" style="width:100%; border-collapse:collapse; font-size:13px;">
+      <table class="machine-pl-table" style="width:100%; border-collapse:collapse; font-size:var(--fs-body, 13px);">
         <thead>
           <tr style="color:var(--text-muted);">
             <th style="text-align:start; padding:6px 8px;">${escapeHtml(t('doc.machine'))}</th>
@@ -2435,7 +2445,7 @@ function renderLocationPL() {
   if (!container) return;
 
   if (!locations.length) {
-    container.innerHTML = `<p style="color:var(--text-muted);font-size:13px;padding:12px 0;">${t('an.no_locations')}</p>`;
+    container.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);padding:12px 0;">${t('an.no_locations')}</p>`;
     return;
   }
 
@@ -2468,7 +2478,7 @@ function renderLocationPL() {
   }));
 
   if (!rows.length) {
-    container.innerHTML = `<p style="color:var(--text-muted);font-size:13px;padding:12px 0;">${t('an.no_data')}</p>`;
+    container.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);padding:12px 0;">${t('an.no_data')}</p>`;
     return;
   }
 
@@ -2492,12 +2502,12 @@ function renderLocationPL() {
       <rect x="${x + BAR_W + 6}" y="${H - netH}" width="${BAR_W}" height="${netH}" fill="${netColor}" opacity="0.85" rx="2">
         <title>${escapeHtml(r.name)}: ${t('an.location_profit')} ${cur}${fmtMoney(r.net)}</title>
       </rect>
-      <text x="${x + BAR_W + 3}" y="${H + 14}" text-anchor="middle" font-size="9" fill="var(--text-muted)">${escapeHtml(r.name.slice(0,8))}</text>`;
+      <text x="${x + BAR_W + 3}" y="${H + 14}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${escapeHtml(r.name.slice(0,8))}</text>`;
   }).join('');
 
   const legend = `<g transform="translate(${PAD},${H + 30})">
-    <rect width="10" height="10" fill="#6366f1" rx="1"/><text x="14" y="9" font-size="9" fill="var(--text-muted)">${t('an.location_revenue')}</text>
-    <rect x="80" width="10" height="10" fill="#22c55e" rx="1"/><text x="94" y="9" font-size="9" fill="var(--text-muted)">${t('an.location_profit')}</text>
+    <rect width="10" height="10" fill="#6366f1" rx="1"/><text x="14" y="9" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${t('an.location_revenue')}</text>
+    <rect x="80" width="10" height="10" fill="#22c55e" rx="1"/><text x="94" y="9" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${t('an.location_profit')}</text>
   </g>`;
 
   const chart = `<svg viewBox="0 0 ${svgW} ${H + 50}" style="width:100%;max-width:${svgW}px;overflow:visible;">${bars}${legend}</svg>`;
@@ -2519,8 +2529,8 @@ function renderLocationPL() {
   container.innerHTML = `
     <div style="overflow-x:auto;margin-bottom:12px;">${chart}</div>
     <div style="overflow-x:auto;">
-      <table style="width:100%;font-size:12px;border-collapse:collapse;">
-        <thead><tr style="color:var(--text-muted);font-size:11px;">
+      <table style="width:100%;font-size:var(--fs-meta, 12px);border-collapse:collapse;">
+        <thead><tr style="color:var(--text-muted);font-size:var(--fs-eyebrow, 11px);">
           <th style="text-align:start;padding:4px 8px;">${t('an.location')}</th>
           <th style="text-align:end;padding:4px 8px;">${t('an.orders')}</th>
           <th style="text-align:end;padding:4px 8px;">${t('an.location_revenue')}</th>
@@ -2544,7 +2554,7 @@ function renderSupplierPriceHistory() {
   // comparable, so they are never plotted or ranked against each other.
   const groups = KhaytSupplierPrices.groups(suppliers, { untagged: t('sup.untagged') });
   if (!groups.length) {
-    container.innerHTML = `<p style="color:var(--text-muted);font-size:13px;padding:12px 0;">${t('sup.no_price_data')}</p>`;
+    container.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);padding:12px 0;">${t('sup.no_price_data')}</p>`;
     return;
   }
 
@@ -2563,17 +2573,17 @@ function renderSupplierPriceHistory() {
     const last = g.latest;
     const pctChange = g.pctChange;
     const badge = Math.abs(pctChange) >= 5
-      ? `<span style="font-size:10px;padding:1px 5px;border-radius:10px;background:${pctChange > 0 ? '#fee2e2' : '#dcfce7'};color:${pctChange > 0 ? '#ef4444' : '#16a34a'};">${pctChange > 0 ? '▲' : '▼'}${Math.abs(pctChange).toFixed(1)}%</span>`
+      ? `<span style="font-size:var(--fs-eyebrow, 10px);padding:1px 5px;border-radius:var(--r-md, 10px);background:${pctChange > 0 ? '#fee2e2' : '#dcfce7'};color:${pctChange > 0 ? '#ef4444' : '#16a34a'};">${pctChange > 0 ? '▲' : '▼'}${Math.abs(pctChange).toFixed(1)}%</span>`
       : '';
     return `<div style="padding:10px 12px;background:var(--bg-elev);border-radius:var(--radius);min-width:180px;">
-      <div style="font-weight:600;font-size:12px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <div style="font-weight:600;font-size:var(--fs-meta, 12px);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <span>${label(g)}</span>${badge}
       </div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:36px;overflow:visible;">
         <polyline points="${pts}" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-linejoin="round"/>
         ${entries.map((e,i) => `<circle cx="${at(i).toFixed(1)}" cy="${(H - ((e.price - minP) / rangeP) * H).toFixed(1)}" r="2.5" fill="#6366f1"><title>${escapeHtml(e.supplier)}: ${cur}${e.price.toFixed(2)}/${escapeHtml(e.unit)} (${e.date})</title></circle>`).join('')}
       </svg>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">
         ${t('sup.latest')}: <strong>${cur}${last.price.toFixed(2)}/${escapeHtml(last.unit)}</strong> · ${escapeHtml(last.supplier)}
       </div>
     </div>`;
@@ -2582,18 +2592,18 @@ function renderSupplierPriceHistory() {
   // Best-price comparison table (one row per material and unit)
   const tableRows = groups.map(g => `<tr>
       <td>${label(g)}</td>
-      <td style="color:var(--success);text-align:end;">${cur}${g.best.price.toFixed(2)} <span style="font-size:10px;color:var(--text-muted);">${escapeHtml(g.best.supplier)}</span></td>
-      <td style="color:var(--danger);text-align:end;">${cur}${g.worst.price.toFixed(2)} <span style="font-size:10px;color:var(--text-muted);">${escapeHtml(g.worst.supplier)}</span></td>
+      <td style="color:var(--success);text-align:end;">${cur}${g.best.price.toFixed(2)} <span style="font-size:var(--fs-eyebrow, 10px);color:var(--text-muted);">${escapeHtml(g.best.supplier)}</span></td>
+      <td style="color:var(--danger);text-align:end;">${cur}${g.worst.price.toFixed(2)} <span style="font-size:var(--fs-eyebrow, 10px);color:var(--text-muted);">${escapeHtml(g.worst.supplier)}</span></td>
       <td style="text-align:end;">${g.count}</td>
     </tr>`).join('');
 
   container.innerHTML = `
-    <h4 style="font-size:13px;margin-bottom:10px;">${t('sup.price_trend')}</h4>
+    <h4 style="font-size:var(--fs-body, 13px);margin-bottom:10px;">${t('sup.price_trend')}</h4>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:16px;">${sparks}</div>
-    <h4 style="font-size:13px;margin-bottom:8px;">${t('sup.best_price')}</h4>
+    <h4 style="font-size:var(--fs-body, 13px);margin-bottom:8px;">${t('sup.best_price')}</h4>
     <div style="overflow-x:auto;">
-      <table style="width:100%;font-size:12px;border-collapse:collapse;">
-        <thead><tr style="color:var(--text-muted);font-size:11px;">
+      <table style="width:100%;font-size:var(--fs-meta, 12px);border-collapse:collapse;">
+        <thead><tr style="color:var(--text-muted);font-size:var(--fs-eyebrow, 11px);">
           <th style="text-align:start;padding:4px 8px;">${t('sup.material_type')}</th>
           <th style="text-align:end;padding:4px 8px;">${t('sup.best_price')}</th>
           <th style="text-align:end;padding:4px 8px;">${t('sup.highest_price')}</th>
@@ -2678,7 +2688,7 @@ function renderRevenueChart() {
     const val = (maxRev / TICKS) * i;
     const lbl = val >= 1000 ? (val / 1000).toFixed(val >= 10000 ? 0 : 1) + 'k' : val.toFixed(0);
     s += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#ffffff10" stroke-width="1"/>`;
-    s += `<text x="${(padL - 6).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#6b7793">${escapeHtml(lbl)}</text>`;
+    s += `<text x="${(padL - 6).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="${_anFs('eyebrow', 10)}" fill="#6b7793">${escapeHtml(lbl)}</text>`;
   }
 
   // Bars
@@ -2695,14 +2705,14 @@ function renderRevenueChart() {
     // Value above bar
     if (m.revenue > 0) {
       const vl = m.revenue >= 1000 ? (m.revenue / 1000).toFixed(1) + 'k' : m.revenue.toFixed(0);
-      s += `<text x="${cx}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#9aa6c0">${escapeHtml(vl)}</text>`;
+      s += `<text x="${cx}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9.5)}" fill="#9aa6c0">${escapeHtml(vl)}</text>`;
     }
     // Order count dot + label
     if (m.orders > 0) {
-      s += `<text x="${cx}" y="${(padT + chartH + 14).toFixed(1)}" text-anchor="middle" font-size="9" fill="#5b9cf0" font-weight="600">${m.orders}</text>`;
+      s += `<text x="${cx}" y="${(padT + chartH + 14).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="#5b9cf0" font-weight="600">${m.orders}</text>`;
     }
     // Month label
-    s += `<text x="${cx}" y="${(padT + chartH + 26).toFixed(1)}" text-anchor="middle" font-size="10" fill="#6b7793">${escapeHtml(m.label)}</text>`;
+    s += `<text x="${cx}" y="${(padT + chartH + 26).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="#6b7793">${escapeHtml(m.label)}</text>`;
   });
 
   s += `</svg>`;
@@ -2713,7 +2723,7 @@ function renderRevenueChart() {
   if (existingBtn) existingBtn.remove();
   const dlBtn = document.createElement('button');
   dlBtn.className = 'btn small ghost chart-dl-btn';
-  dlBtn.style.cssText = 'position:absolute;top:6px;inset-inline-end:6px;font-size:11px;padding:3px 8px;opacity:0.7;';
+  dlBtn.style.cssText = 'position:absolute;top:6px;inset-inline-end:6px;font-size:var(--fs-eyebrow, 11px);padding:3px 8px;opacity:0.7;';
   dlBtn.textContent = '⬇ ' + t('an.download_png');
   dlBtn.title = 'Download chart as PNG';
   if (wrap.parentElement) wrap.parentElement.style.position = 'relative';
@@ -2757,7 +2767,7 @@ function renderClientRetention() {
     { orders: printLog || [], today: localDateStr() },
     { isFinished: KhaytOrderStatus.isFinished, countsForBusiness: _countsForBusiness });
   if (!r.enough) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.retention_no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.retention_no_data'))}</p>`;
     return;
   }
   const label = { 30: 'an.retention_30', 60: 'an.retention_60', 90: 'an.retention_90' };
@@ -2765,7 +2775,7 @@ function renderClientRetention() {
       <div class="retention-stat accuracy-stat">
         <div class="v" style="color:var(--primary);">${w.rate == null ? '—' : (w.rate * 100).toFixed(1) + '%'}</div>
         <div class="l">${escapeHtml(t(label[w.days]))}</div>
-        <div class="l" style="font-size:11px;">${escapeHtml(w.rate == null
+        <div class="l" style="font-size:var(--fs-eyebrow, 11px);">${escapeHtml(w.rate == null
           ? t('an.retention_too_soon')
           : t('an.retention_of_n', { returned: w.returned, eligible: w.eligible }))}</div>
       </div>`;
@@ -2780,7 +2790,7 @@ function renderClientRetention() {
       </div>
     </div>
     ${r.top.length > 0 ? `
-    <div style="font-size:12px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">${escapeHtml(t('an.top_returning'))}</div>
+    <div style="font-size:var(--fs-meta, 12px);font-weight:600;color:var(--text-dim);margin-bottom:8px;">${escapeHtml(t('an.top_returning'))}</div>
     <ul class="leaderboard">
       ${r.top.map((c, i) => {
         const cl = clients.find(x => x.id === c.clientId);
@@ -2819,35 +2829,35 @@ function renderCostTrends() {
   const revBars = revPerHour.map((v, i) => {
     const pct = Math.round((v / maxRev) * 100);
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;">
-      <div style="font-size:9.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${v > 0 ? fmtMoney(v) : '—'}</div>
+      <div style="font-size:var(--fs-eyebrow, 9.5px);color:var(--text-muted);font-variant-numeric:tabular-nums;">${v > 0 ? fmtMoney(v) : '—'}</div>
       <div style="background:rgba(255,255,255,0.08);width:100%;height:80px;display:flex;align-items:flex-end;border-radius:3px 3px 0 0;">
         <div style="background:var(--primary);width:100%;height:${pct}%;border-radius:3px 3px 0 0;transition:height 0.4s;opacity:0.8;"></div>
       </div>
-      <div style="font-size:9px;color:var(--text-muted);writing-mode:vertical-rl;transform:rotate(180deg);max-height:40px;overflow:hidden;">${escapeHtml(months[i].label)}</div>
+      <div style="font-size:var(--fs-eyebrow, 9px);color:var(--text-muted);writing-mode:vertical-rl;transform:rotate(180deg);max-height:40px;overflow:hidden;">${escapeHtml(months[i].label)}</div>
     </div>`;
   }).join('');
 
   const costBars = avgCostPerGram.map((v, i) => {
     const pct = maxCost > 0 ? Math.round((v / maxCost) * 100) : 0;
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;">
-      <div style="font-size:9.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${v > 0 ? fmtMoney(v) : '—'}</div>
+      <div style="font-size:var(--fs-eyebrow, 9.5px);color:var(--text-muted);font-variant-numeric:tabular-nums;">${v > 0 ? fmtMoney(v) : '—'}</div>
       <div style="background:rgba(255,255,255,0.08);width:100%;height:80px;display:flex;align-items:flex-end;border-radius:3px 3px 0 0;">
         <div style="background:var(--warning);width:100%;height:${pct}%;border-radius:3px 3px 0 0;transition:height 0.4s;opacity:0.8;"></div>
       </div>
-      <div style="font-size:9px;color:var(--text-muted);writing-mode:vertical-rl;transform:rotate(180deg);max-height:40px;overflow:hidden;">${escapeHtml(months[i].label)}</div>
+      <div style="font-size:var(--fs-eyebrow, 9px);color:var(--text-muted);writing-mode:vertical-rl;transform:rotate(180deg);max-height:40px;overflow:hidden;">${escapeHtml(months[i].label)}</div>
     </div>`;
   }).join('');
 
   el.innerHTML = `
     <h3 class="card-head"><span class="swatch"></span><span>${escapeHtml(t('an.cost_trends'))}</span></h3>
     <div style="margin-bottom:16px;">
-      <div style="font-size:12.5px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">
+      <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;color:var(--text-dim);margin-bottom:8px;">
         ${escapeHtml(t('an.rev_per_hour'))} (${cur}/hr)
       </div>
       <div style="display:flex;gap:4px;align-items:flex-end;">${revBars}</div>
     </div>
     <div>
-      <div style="font-size:12.5px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">
+      <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;color:var(--text-dim);margin-bottom:8px;">
         ${escapeHtml(t('an.cost_per_gram'))} (${cur}/g)
       </div>
       <div style="display:flex;gap:4px;align-items:flex-end;">${costBars}</div>
@@ -2876,14 +2886,14 @@ function renderOperatorAnalytics() {
   if (!perf.hasOperators) { el.innerHTML = ''; return; }
   const rows = perf.rows;
   if (rows.length === 0) {
-    el.innerHTML = `<h3 class="card-head"><span class="swatch"></span><span>${escapeHtml(t('an.operator_title'))}</span></h3><p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('an.accuracy_none'))}</p>`;
+    el.innerHTML = `<h3 class="card-head"><span class="swatch"></span><span>${escapeHtml(t('an.operator_title'))}</span></h3><p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.accuracy_none'))}</p>`;
     return;
   }
 
   el.innerHTML = `
     <h3 class="card-head"><span class="swatch"></span><span>${escapeHtml(t('an.operator_title'))}</span></h3>
     <div class="table-wrap">
-      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-body, 13px);">
         <thead><tr style="border-bottom:1px solid var(--border-soft);color:var(--text-muted);">
           <th style="padding:6px 8px;text-align:start;">${escapeHtml(t('op.name'))}</th>
           <th style="padding:6px 8px;text-align:end;">${escapeHtml(t('an.op_jobs'))}</th>
@@ -2892,10 +2902,10 @@ function renderOperatorAnalytics() {
         </tr></thead>
         <tbody>
           ${rows.map(r => `<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-            <td style="padding:7px 8px;font-weight:500;">${escapeHtml(r.known ? r.name : t('an.op_removed'))}${r.role ? `<span style="font-size:11px;color:var(--text-muted);margin-inline-start:5px;">${escapeHtml(r.role)}</span>` : ''}</td>
+            <td style="padding:7px 8px;font-weight:500;">${escapeHtml(r.known ? r.name : t('an.op_removed'))}${r.role ? `<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-inline-start:5px;">${escapeHtml(r.role)}</span>` : ''}</td>
             <td style="padding:7px 8px;text-align:end;">${r.jobs}</td>
             <td style="padding:7px 8px;text-align:end;color:${r.wasteEntries > 0 ? 'var(--danger)' : 'var(--text-muted)'};">${r.wasteEntries > 0 ? `${Math.round(r.wasteGrams)} g · ${fmtPrice(r.wasteCost)}` : '0'}</td>
-            <td style="padding:7px 8px;text-align:end;color:var(--primary);">${r.accuracyPct == null ? '—' : `${r.accuracyPct.toFixed(1)}% <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('an.op_scored', { n: r.scored }))}</span>`}</td>
+            <td style="padding:7px 8px;text-align:end;color:var(--primary);">${r.accuracyPct == null ? '—' : `${r.accuracyPct.toFixed(1)}% <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('an.op_scored', { n: r.scored }))}</span>`}</td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -2917,7 +2927,7 @@ function renderTimeAnalytics() {
     countsForBusiness: _countsForBusiness,
   });
   if (tt.entries === 0) {
-    el.innerHTML = `<h3 class="card-head"><span class="swatch"></span><span>${escapeHtml(t('time.analytics_title'))}</span></h3><p style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('time.no_entries'))}</p>`;
+    el.innerHTML = `<h3 class="card-head"><span class="swatch"></span><span>${escapeHtml(t('time.analytics_title'))}</span></h3><p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('time.no_entries'))}</p>`;
     return;
   }
   const hrs = (h) => `${(+h).toFixed(2)}h`;
@@ -2928,22 +2938,22 @@ function renderTimeAnalytics() {
     <h3 class="card-head"><span class="swatch"></span><span>${escapeHtml(t('time.analytics_title'))}</span></h3>
     <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:16px;">
       <div style="flex:1;min-width:100px;text-align:center;">
-        <div style="font-size:20px;font-weight:700;">${hrs(tt.totals.hours)}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('time.total_hours'))}</div>
+        <div style="font-size:var(--fs-figure, 20px);font-weight:700;">${hrs(tt.totals.hours)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('time.total_hours'))}</div>
       </div>
       <div style="flex:1;min-width:100px;text-align:center;">
-        <div style="font-size:20px;font-weight:700;color:#22c55e;">${fmtPrice(tt.totals.cost)}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('time.total_cost'))}</div>
+        <div style="font-size:var(--fs-figure, 20px);font-weight:700;color:#22c55e;">${fmtPrice(tt.totals.cost)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('time.total_cost'))}</div>
       </div>
       <div style="flex:1;min-width:100px;text-align:center;">
-        <div style="font-size:20px;font-weight:700;">${tt.totals.avgHoursPerOrder == null ? '—' : hrs(tt.totals.avgHoursPerOrder)}</div>
-        <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('time.avg_per_order'))}</div>
+        <div style="font-size:var(--fs-figure, 20px);font-weight:700;">${tt.totals.avgHoursPerOrder == null ? '—' : hrs(tt.totals.avgHoursPerOrder)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('time.avg_per_order'))}</div>
       </div>
     </div>
     ${opRows.length > 0 ? `
-    <div style="font-weight:600;font-size:13px;margin-bottom:8px;">${escapeHtml(t('time.by_operator'))}</div>
+    <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:8px;">${escapeHtml(t('time.by_operator'))}</div>
     <div class="table-wrap">
-      <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
         <thead><tr style="border-bottom:1px solid var(--border-soft);color:var(--text-muted);">
           <th style="padding:6px 8px;text-align:start;">${escapeHtml(t('time.operator'))}</th>
           <th style="padding:6px 8px;text-align:end;">${escapeHtml(t('time.hours'))}</th>
@@ -2965,9 +2975,9 @@ function renderTimeAnalytics() {
       </table>
     </div>` : ''}
     ${top3.length > 0 ? `
-    <div style="font-weight:600;font-size:13px;margin-top:16px;margin-bottom:8px;">${escapeHtml(t('time.top_orders'))}</div>
+    <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-top:16px;margin-bottom:8px;">${escapeHtml(t('time.top_orders'))}</div>
     <div class="table-wrap">
-      <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
         <thead><tr style="border-bottom:1px solid var(--border-soft);color:var(--text-muted);">
           <th style="padding:6px 8px;text-align:start;">${escapeHtml(t('time.project'))}</th>
           <th style="padding:6px 8px;text-align:end;">${escapeHtml(t('time.hours'))}</th>
@@ -2977,7 +2987,7 @@ function renderTimeAnalytics() {
           ${top3.map(r => `<tr style="border-bottom:1px solid rgba(255,255,255,.05);">
             <td style="padding:7px 8px;">${escapeHtml(r.project || r.orderId)}</td>
             <td style="padding:7px 8px;text-align:end;font-weight:600;">${hrs(r.hours)}</td>
-            <td style="padding:7px 8px;font-size:11.5px;color:var(--text-muted);">${escapeHtml(r.operators.join(', '))}</td>
+            <td style="padding:7px 8px;font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(r.operators.join(', '))}</td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -3029,26 +3039,26 @@ function openExecutiveSummary() {
     });
   };
 
-  const card = (label, value, sub) => `<div style="flex:1;min-width:120px;background:var(--bg-elev,#1a1d24);border:1px solid var(--border-soft);border-radius:12px;padding:12px 14px;">
-    <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(label)}</div>
-    <div style="font-size:21px;font-weight:700;margin-top:3px;">${escapeHtml(value)}</div>
-    ${sub ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${escapeHtml(sub)}</div>` : ''}
+  const card = (label, value, sub) => `<div style="flex:1;min-width:120px;background:var(--bg-elev,#1a1d24);border:1px solid var(--border-soft);border-radius:var(--r-md, 12px);padding:12px 14px;">
+    <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(label)}</div>
+    <div style="font-size:var(--fs-figure, 21px);font-weight:700;margin-top:3px;">${escapeHtml(value)}</div>
+    ${sub ? `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:2px;">${escapeHtml(sub)}</div>` : ''}
   </div>`;
   const topList = (title, items) => `<div style="flex:1;min-width:200px;">
-    <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">${escapeHtml(title)}</div>
-    ${items.length ? items.map((x) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:13px;border-bottom:1px solid var(--border-soft);"><span>${escapeHtml(x.name)}</span><span style="font-variant-numeric:tabular-nums;">${escapeHtml(fmtMoney(x.revenue))} · ${x.count}</span></div>`).join('') : `<div style="font-size:12.5px;color:var(--text-muted);">${escapeHtml(t('exec.none') || '—')}</div>`}
+    <div style="font-size:var(--fs-meta, 12px);font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">${escapeHtml(title)}</div>
+    ${items.length ? items.map((x) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:var(--fs-body, 13px);border-bottom:1px solid var(--border-soft);"><span>${escapeHtml(x.name)}</span><span style="font-variant-numeric:tabular-nums;">${escapeHtml(fmtMoney(x.revenue))} · ${x.count}</span></div>`).join('') : `<div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);">${escapeHtml(t('exec.none') || '—')}</div>`}
   </div>`;
 
   const renderBody = (modal) => {
     const k = KhaytKpi.computeKpis(rowsFor(range));
     const ranges = [['month', t('an.range.month')], ['last_month', t('an.range.last_month')], ['quarter', t('an.range.quarter')], ['year', t('an.range.year')], ['all', t('an.range.all')]];
-    const locSelect = locList.length ? `<select id="execLoc" style="font-size:12px;margin-bottom:12px;margin-inline-start:8px;width:auto;">
+    const locSelect = locList.length ? `<select id="execLoc" style="font-size:var(--fs-meta, 12px);margin-bottom:12px;margin-inline-start:8px;width:auto;">
         <option value=""${locId === '' ? ' selected' : ''}>${escapeHtml(t('loc.all') || 'All locations')}</option>
         ${locList.map((l) => `<option value="${escapeHtml(l.id)}"${l.id === locId ? ' selected' : ''}>${escapeHtml(l.name || l.id)}</option>`).join('')}
       </select>` : '';
     modal.querySelector('#execBody').innerHTML = `
       <div class="seg" style="display:inline-flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">
-        ${ranges.map(([v, lbl]) => `<button type="button" class="execRange${v === range ? ' on' : ''}" data-r="${v}" style="font-size:12px;padding:5px 10px;">${escapeHtml(lbl || v)}</button>`).join('')}
+        ${ranges.map(([v, lbl]) => `<button type="button" class="execRange${v === range ? ' on' : ''}" data-r="${v}" style="font-size:var(--fs-meta, 12px);padding:5px 10px;">${escapeHtml(lbl || v)}</button>`).join('')}
       </div>${locSelect}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${card(t('an.revenue') || 'Revenue', fmtMoney(k.revenue) + ' ' + cur, k.completedCount + ' ' + (t('exec.completed') || 'completed'))}
@@ -3108,24 +3118,24 @@ function openReportBuilder() {
   const render = (modal) => {
     const labels = {}; KhaytReportBuilder.FIELD_KEYS.forEach((k) => { labels[k] = fieldLabel(k); });
     const rep = KhaytReportBuilder.buildReport(flatten(), { ...sel, labels });
-    const fieldBoxes = KhaytReportBuilder.FIELDS.map((f) => `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;margin:0 10px 6px 0;"><input type="checkbox" class="rbField" value="${f.key}" ${sel.fields.includes(f.key) ? 'checked' : ''} style="width:auto;margin:0;">${escapeHtml(fieldLabel(f.key))}</label>`).join('');
-    const statusBoxes = STATUSES.map((s) => `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;margin:0 8px 6px 0;"><input type="checkbox" class="rbStatus" value="${s}" ${sel.statusIn.includes(s) ? 'checked' : ''} style="width:auto;margin:0;">${escapeHtml(statusLabel(s))}</label>`).join('');
+    const fieldBoxes = KhaytReportBuilder.FIELDS.map((f) => `<label style="display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-meta, 12.5px);margin:0 10px 6px 0;"><input type="checkbox" class="rbField" value="${f.key}" ${sel.fields.includes(f.key) ? 'checked' : ''} style="width:auto;margin:0;">${escapeHtml(fieldLabel(f.key))}</label>`).join('');
+    const statusBoxes = STATUSES.map((s) => `<label style="display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-meta, 12px);margin:0 8px 6px 0;"><input type="checkbox" class="rbStatus" value="${s}" ${sel.statusIn.includes(s) ? 'checked' : ''} style="width:auto;margin:0;">${escapeHtml(statusLabel(s))}</label>`).join('');
     const saved = KhaytSavedReports.savedReports(settings);
     const preview = rep.rows.slice(0, 8);
     modal.querySelector('#rbBody').innerHTML = `
-      ${saved.length ? `<div style="margin-bottom:10px;"><label style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('rb.saved') || 'Saved reports')}</label>
+      ${saved.length ? `<div style="margin-bottom:10px;"><label style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('rb.saved') || 'Saved reports')}</label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${saved.map((r) => `<span style="display:inline-flex;align-items:center;"><button type="button" class="btn ghost small rbLoad" data-id="${escapeHtml(r.id)}">${escapeHtml(r.name)}</button><button type="button" class="btn ghost small rbDrop" data-id="${escapeHtml(r.id)}" title="${escapeHtml(t('rb.remove'))}" aria-label="${escapeHtml(t('rb.remove'))}">\u00d7</button></span>`).join('')}</div></div>` : ''}
-      <label style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('rb.fields') || 'Columns')}</label>
+      <label style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('rb.fields') || 'Columns')}</label>
       <div style="margin:4px 0 10px;">${fieldBoxes}</div>
-      <label style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('rb.statuses') || 'Statuses (none = all)')}</label>
+      <label style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('rb.statuses') || 'Statuses (none = all)')}</label>
       <div style="margin:4px 0 10px;">${statusBoxes}</div>
       <div class="inline-pair" style="margin-bottom:10px;">
         <div><label style="margin-top:0;">${escapeHtml(t('rb.from') || 'From')}</label><input type="date" id="rbFrom" value="${escapeHtml(sel.from)}"></div>
         <div><label style="margin-top:0;">${escapeHtml(t('rb.to') || 'To')}</label><input type="date" id="rbTo" value="${escapeHtml(sel.to)}"></div>
       </div>
-      <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml((t('rb.matches', { n: rep.count }) || `${rep.count} rows`))}</div>
-      <div style="overflow-x:auto;border:1px solid var(--border-soft);border-radius:8px;max-height:240px;">
-        <table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr>${rep.headers.map((h) => `<th style="text-align:start;padding:5px 8px;color:var(--text-muted);border-bottom:1px solid var(--border-soft);white-space:nowrap;">${escapeHtml(h)}</th>`).join('')}</tr></thead>
+      <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:6px;">${escapeHtml((t('rb.matches', { n: rep.count }) || `${rep.count} rows`))}</div>
+      <div style="overflow-x:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm, 8px);max-height:240px;">
+        <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12px);"><thead><tr>${rep.headers.map((h) => `<th style="text-align:start;padding:5px 8px;color:var(--text-muted);border-bottom:1px solid var(--border-soft);white-space:nowrap;">${escapeHtml(h)}</th>`).join('')}</tr></thead>
         <tbody>${preview.map((row) => `<tr>${row.map((c) => `<td style="padding:4px 8px;border-bottom:1px solid var(--border-soft);white-space:nowrap;">${escapeHtml(String(c))}</td>`).join('')}</tr>`).join('') || `<tr><td style="padding:10px;color:var(--text-muted);">${escapeHtml(t('rb.empty') || 'No matching rows')}</td></tr>`}</tbody></table>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
@@ -3394,7 +3404,7 @@ async function exportAnalyticsReport() {
   .report-meta { text-align:end; font-size:9.5pt; color:#666; line-height:1.7; }
   .report-title { font-size:14pt; font-weight:700; color:#111; margin-bottom:1mm; }
   .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10mm; }
-  .kpi-card { background:#f8fafc; border:1px solid #e5e7eb; border-radius:8px; padding:10px 14px; }
+  .kpi-card { background:#f8fafc; border:1px solid #e5e7eb; border-radius:var(--r-sm, 8px); padding:10px 14px; }
   .kpi-label { font-size:8.5pt; color:#888; text-transform:uppercase; letter-spacing:.4pt; }
   .kpi-value { font-size:16pt; font-weight:700; color:${accentColor}; margin-top:2px; }
   .report-section { margin-bottom:8mm; page-break-inside:avoid; }
@@ -3483,7 +3493,7 @@ function renderThroughputHeatmap() {
   }, { inWindow: (o) => inRange(o.date, analyticsRange, 'analytics') });
 
   if (!flow.totals.enough) {
-    el.innerHTML = `<p style="color:var(--text-muted); font-size:13px;">${escapeHtml(t('an.heatmap_no_data'))}</p>`;
+    el.innerHTML = `<p style="color:var(--text-muted); font-size:var(--fs-body, 13px);">${escapeHtml(t('an.heatmap_no_data'))}</p>`;
     return;
   }
 
@@ -3504,7 +3514,7 @@ function renderThroughputHeatmap() {
       const intensity = count / maxVal;
       return `<td class="heatmap-cell" style="--hm-intensity:${intensity.toFixed(2)};" title="${DAY_NAMES[dow]} ${h}:00 — ${count} order(s)">${count > 0 ? count : ''}</td>`;
     }).join('');
-    return `<tr><th style="font-size:11px; padding:2px 6px; text-align:start;">${escapeHtml(DAY_NAMES[dow])}</th>${cells}</tr>`;
+    return `<tr><th style="font-size:var(--fs-eyebrow, 11px); padding:2px 6px; text-align:start;">${escapeHtml(DAY_NAMES[dow])}</th>${cells}</tr>`;
   }).join('');
 
   el.innerHTML = `
@@ -3560,14 +3570,14 @@ function renderCapacityGauge() {
   if (rows.length === 0) {
     el.innerHTML = `<div class="dash-section" style="margin-bottom:14px;">
       <h3 class="dash-section-head">${escapeHtml(t('dash.capacity_title'))}</h3>
-      <p style="color:var(--text-muted); font-size:12.5px;">${escapeHtml(t('dash.capacity_no_targets'))}</p>
+      <p style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px);">${escapeHtml(t('dash.capacity_no_targets'))}</p>
     </div>`;
     return;
   }
   const gaugeRows = rows.map(r => {
     const col = r.pct >= 90 ? 'var(--danger)' : r.pct >= 70 ? 'var(--warning)' : 'var(--success)';
     return `<div style="margin-bottom:8px;">
-      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
+      <div style="display:flex; justify-content:space-between; font-size:var(--fs-meta, 12px); margin-bottom:3px;">
         <span style="display:flex; align-items:center; gap:6px;">
           <span style="width:8px;height:8px;border-radius:50%;background:${safeCssColor(r.color)};display:inline-block;"></span>
           ${escapeHtml(r.machineName)}
@@ -3580,7 +3590,7 @@ function renderCapacityGauge() {
     </div>`;
   }).join('');
   el.innerHTML = `<div class="dash-section" style="margin-bottom:14px;">
-    <h3 class="dash-section-head">${escapeHtml(t('dash.capacity_title'))} <span style="font-size:11px;font-weight:400;color:var(--text-muted);">${escapeHtml(t('dash.capacity_booked', { pct: totalPct }))}</span></h3>
+    <h3 class="dash-section-head">${escapeHtml(t('dash.capacity_title'))} <span style="font-size:var(--fs-eyebrow, 11px);font-weight:400;color:var(--text-muted);">${escapeHtml(t('dash.capacity_booked', { pct: totalPct }))}</span></h3>
     ${gaugeRows}
   </div>`;
 }
@@ -3600,10 +3610,10 @@ function renderAgedReceivables() {
   const OP = globalThis.KhaytOrderPayment;
   const backRows = OP && OP.owedBackOf ? printLog.filter((o) => o && (OP.owedBackOf(o, printLog, { settings, clients }) > 0 || OP.carryExcessOf(o, printLog, { settings, clients }) > 0)) : [];
   const backHtml = backRows.length ? `<div class="aged-owed-back" style="margin-bottom:14px;">
-      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--danger);font-weight:600;">
+      <div style="display:flex;justify-content:space-between;font-size:var(--fs-body, 13px);color:var(--danger);font-weight:600;">
         <span>${escapeHtml(t('an.owed_back'))}</span>
         <span>${fmtPrice(backRows.reduce((s, o) => s + KhaytOrderMoney.orderToBase(OP.owedBackOf(o, printLog, { settings, clients }), o, { settings, clients }), 0))}</span></div>
-      ${backRows.map((o) => `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(jobRef(o))} · ${escapeHtml(o.project || '—')} · ${escapeHtml(fmtMoneyIn ? fmtMoneyIn(OP.owedBackOf(o, printLog, { settings, clients }), o.currency || settings.currency) : String(OP.owedBackOf(o, printLog, { settings, clients })))} · ${escapeHtml(String((o.paidAfterVoid && o.paidAfterVoid.at) || ''))}</div>`).join('')}
+      ${backRows.map((o) => `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:3px;">${escapeHtml(jobRef(o))} · ${escapeHtml(o.project || '—')} · ${escapeHtml(fmtMoneyIn ? fmtMoneyIn(OP.owedBackOf(o, printLog, { settings, clients }), o.currency || settings.currency) : String(OP.owedBackOf(o, printLog, { settings, clients })))} · ${escapeHtml(String((o.paidAfterVoid && o.paidAfterVoid.at) || ''))}</div>`).join('')}
     </div>` : '';
   if (aged.rows.length === 0) {
     el.innerHTML = `${backHtml}<p style="color:var(--success);margin:0;">${escapeHtml(t('an.aged_none'))}</p>`;
@@ -3633,16 +3643,16 @@ function renderAgedReceivables() {
       ${Object.entries(buckets).map(([label, items]) => {
         const total = items.reduce((s, i) => s + i.owed, 0);
         return `<div style="flex:1;min-width:120px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid var(--st-${bucketTone[label]}-dot);">
-          <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(t('an.aged_bucket_days', { label }))}</div>
-          <div style="font-size:16px;font-weight:700;margin-top:4px;">${fmtPrice(total)}</div>
-          <div style="font-size:11px;color:var(--text-dim);">${escapeHtml(t('an.aged_orders_n', { n: items.length }))}</div>
+          <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">${escapeHtml(t('an.aged_bucket_days', { label }))}</div>
+          <div style="font-size:var(--fs-head, 16px);font-weight:700;margin-top:4px;">${fmtPrice(total)}</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-dim);">${escapeHtml(t('an.aged_orders_n', { n: items.length }))}</div>
         </div>`;
       }).join('')}
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <div>
-        <strong style="font-size:14px;">${escapeHtml(t('an.aged_total_outstanding'))} <span class="aged-total">${fmtPrice(totalOwed)}</span></strong>
-        ${notYetDue > 0 ? `<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${escapeHtml(t('an.aged_overdue'))} <span class="aged-overdue${overdueOwed > 0 ? ' is-late' : ''}">${fmtPrice(overdueOwed)}</span> · ${escapeHtml(t('an.aged_not_yet_due'))} ${fmtPrice(notYetDue)}</div>` : ''}
+        <strong style="font-size:var(--fs-body, 14px);">${escapeHtml(t('an.aged_total_outstanding'))} <span class="aged-total">${fmtPrice(totalOwed)}</span></strong>
+        ${notYetDue > 0 ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:2px;">${escapeHtml(t('an.aged_overdue'))} <span class="aged-overdue${overdueOwed > 0 ? ' is-late' : ''}">${fmtPrice(overdueOwed)}</span> · ${escapeHtml(t('an.aged_not_yet_due'))} ${fmtPrice(notYetDue)}</div>` : ''}
       </div>
       <button class="btn small ghost" id="btnExportAgedCsv">⬇ ${escapeHtml(t('exp.export_csv'))}</button>
     </div>`;
@@ -3650,8 +3660,8 @@ function renderAgedReceivables() {
   Object.entries(buckets).forEach(([label, items]) => {
     if (items.length === 0) return;
     html += `<div style="margin-bottom:12px;">
-      <div style="font-size:12px;font-weight:600;color:var(--st-${bucketTone[label]}-ink);margin-bottom:6px;padding:4px 8px;background:var(--st-${bucketTone[label]}-bg);border-radius:4px;">${escapeHtml(t('an.aged_bucket_days', { label }))} — ${escapeHtml(t('an.aged_orders_n', { n: items.length }))}</div>
-      <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+      <div style="font-size:var(--fs-meta, 12px);font-weight:600;color:var(--st-${bucketTone[label]}-ink);margin-bottom:6px;padding:4px 8px;background:var(--st-${bucketTone[label]}-bg);border-radius:var(--r-sm, 4px);">${escapeHtml(t('an.aged_bucket_days', { label }))} — ${escapeHtml(t('an.aged_orders_n', { n: items.length }))}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
         <thead><tr style="color:var(--text-dim);">
           <th style="text-align:start;padding:4px 6px;">${escapeHtml(t('an.aged_col_order'))}</th>
           <th style="text-align:start;padding:4px 6px;">${escapeHtml(t('an.aged_col_project'))}</th>
@@ -3697,24 +3707,24 @@ function renderSurveyAnalytics() {
   el.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
       <div style="text-align:center;padding:12px 20px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:28px;font-weight:700;color:var(--primary);">${avg.toFixed(1)}</div>
-        <div style="font-size:11px;color:var(--text-muted);">Avg Rating</div>
+        <div style="font-size:var(--fs-title, 28px);font-weight:700;color:var(--primary);">${avg.toFixed(1)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Avg Rating</div>
       </div>
       <div style="text-align:center;padding:12px 20px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:28px;font-weight:700;color:${nps >= 50 ? 'var(--success)' : nps >= 0 ? 'var(--warning)' : 'var(--danger)'};">${nps >= 0 ? '+' : ''}${nps}</div>
-        <div style="font-size:11px;color:var(--text-muted);">NPS Score</div>
+        <div style="font-size:var(--fs-title, 28px);font-weight:700;color:${nps >= 50 ? 'var(--success)' : nps >= 0 ? 'var(--warning)' : 'var(--danger)'};">${nps >= 0 ? '+' : ''}${nps}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">NPS Score</div>
       </div>
       <div style="text-align:center;padding:12px 20px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:28px;font-weight:700;">${S.responses}</div>
-        <div style="font-size:11px;color:var(--text-muted);">Responses</div>
+        <div style="font-size:var(--fs-title, 28px);font-weight:700;">${S.responses}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Responses</div>
       </div>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;">
       ${S.spread.map(({ stars: r, count: n, pct }) => {
-        return `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;">
+        return `<div style="display:flex;align-items:center;gap:8px;font-size:var(--fs-meta, 12.5px);">
           <span style="width:30px;text-align:end;white-space:nowrap;" aria-label="${r}">${r} ${_anIco('star', 12)}</span>
-          <div style="flex:1;background:var(--bg);border-radius:4px;height:14px;overflow:hidden;">
-            <div style="height:100%;width:${pct}%;background:var(--primary);border-radius:4px;transition:width .4s;"></div>
+          <div style="flex:1;background:var(--bg);border-radius:var(--r-sm, 4px);height:14px;overflow:hidden;">
+            <div style="height:100%;width:${pct}%;background:var(--primary);border-radius:var(--r-sm, 4px);transition:width .4s;"></div>
           </div>
           <span style="width:36px;color:var(--text-muted);">${pct}%</span>
           <span style="color:var(--text-dim);">(${n})</span>
@@ -3774,7 +3784,7 @@ function renderBreakEvenCard() {
     .reduce((s, o) => s + orderNetRevenueBase(o), 0);
 
   if (fixedCosts.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:13px;">No fixed costs configured. <a href="#" id="goToBreakEvenSettings" style="color:var(--primary);">Add fixed costs in Settings →</a></p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">No fixed costs configured. <a href="#" id="goToBreakEvenSettings" style="color:var(--primary);">Add fixed costs in Settings →</a></p>`;
     el.querySelector('#goToBreakEvenSettings')?.addEventListener('click', e => {
       e.preventDefault();
       document.querySelector('[data-tab="settings-tab"]')?.click();
@@ -3788,30 +3798,30 @@ function renderBreakEvenCard() {
   el.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:11px;color:var(--text-muted);">Monthly Fixed Costs</div>
-        <div style="font-size:18px;font-weight:700;color:var(--danger);">${fmtPrice(be?.totalFixed || 0)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Monthly Fixed Costs</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--danger);">${fmtPrice(be?.totalFixed || 0)}</div>
       </div>
       ${be?.breakEvenRevenue ? `
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:11px;color:var(--text-muted);">Break-Even Revenue</div>
-        <div style="font-size:18px;font-weight:700;color:var(--warning);">${fmtPrice(be.breakEvenRevenue)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Break-Even Revenue</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--warning);">${fmtPrice(be.breakEvenRevenue)}</div>
       </div>
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid ${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">
-        <div style="font-size:11px;color:var(--text-muted);">${surplus >= 0 ? 'Above Break-Even' : 'Below Break-Even'}</div>
-        <div style="font-size:18px;font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${surplus >= 0 ? '+' : ''}${fmtPrice(surplus || 0)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${surplus >= 0 ? 'Above Break-Even' : 'Below Break-Even'}</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${surplus >= 0 ? '+' : ''}${fmtPrice(surplus || 0)}</div>
       </div>` : ''}
     </div>
     ${be?.breakEvenRevenue ? `
     <div style="margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:4px;">
+      <div style="display:flex;justify-content:space-between;font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:4px;">
         <span>This month: ${fmtPrice(monthRev)}</span>
         <span>Target: ${fmtPrice(be.breakEvenRevenue)}</span>
       </div>
-      <div style="background:var(--bg);border-radius:6px;height:10px;overflow:hidden;">
-        <div style="height:100%;width:${progress}%;background:${progress >= 100 ? 'var(--success)' : 'var(--primary)'};border-radius:6px;transition:width .5s;"></div>
+      <div style="background:var(--bg);border-radius:var(--r-sm, 6px);height:10px;overflow:hidden;">
+        <div style="height:100%;width:${progress}%;background:${progress >= 100 ? 'var(--success)' : 'var(--primary)'};border-radius:var(--r-sm, 6px);transition:width .5s;"></div>
       </div>
-    </div>` : '<p style="color:var(--text-muted);font-size:12.5px;margin-bottom:12px;">Not enough order history to compute break-even. Add more completed orders.</p>'}
-    <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+    </div>` : '<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin-bottom:12px;">Not enough order history to compute break-even. Add more completed orders.</p>'}
+    <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
       <thead><tr style="color:var(--text-dim);">
         <th style="text-align:start;padding:4px 6px;">Fixed Cost</th>
         <th style="text-align:end;padding:4px 6px;">Monthly Amount</th>

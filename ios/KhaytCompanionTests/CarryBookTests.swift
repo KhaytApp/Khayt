@@ -88,7 +88,7 @@ final class CarryBookTests: XCTestCase {
     /// before, the sheet asked for 500 and recording it took the money twice.
     @MainActor
     func testAJobThreeHundredCarriedPreFillsAndRecordsTwoHundred() async throws {
-        try book.update { store in
+        try book.edit(.test) { store in
             guard case .array(var rows)? = store["printLog"] else { return }
             for i in rows.indices {
                 guard case .object(var o) = rows[i] else { continue }
@@ -137,7 +137,7 @@ final class CarryBookTests: XCTestCase {
             "jobId": .string("V"), "amount": .number(10), "currency": .string("SAR"), "id": .string("CR-1"),
             "at": .string("2026-09-10T09:00:00.000Z"), "removedAt": .string("2026-09-12T09:00:00.000Z"),
         ])])
-        try book.update { store in
+        try book.edit(.test) { store in
             guard case .array(var rows)? = store["printLog"] else { return }
             for i in rows.indices {
                 guard case .object(var o) = rows[i] else { continue }

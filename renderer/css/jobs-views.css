@@ -1,0 +1,10 @@
+/* Jobs: Board, List and Table are views of one page (C4 PR 3, Figma 302:151, A).
+ *
+ * The jobs table (#logs-tab) used to be its own sidebar entry. It is the Table view of Jobs now,
+ * reached from the view control on both heads, so its entry folds away and the Jobs entry stays
+ * lit while the table is open (shell.js switchTab). The tab itself, its id and every route to it
+ * (search, links, Today's Chase) are unchanged. */
+.khayt-navitem[data-tab="logs-tab"] { display: none !important; }
+
+/* The table's head: the title, the view control, then New job. */
+#logs-tab .toolbar .jobs-views { margin-inline-start: 4px; }

@@ -111,7 +111,7 @@ final class PhoneOutboundTests: XCTestCase {
             XCTAssertFalse(gate.verdict(.cloud).allowed)
             XCTAssertEqual(gate.verdict(.cloud).reason, "offline")
             XCTAssertTrue(gate.verdict(.lan, host: "192.168.1.40").allowed, "the shop's own network still works")
-            try book.update { root in root["settings"] = .object(["network": .object(["offline": .bool(false)])]) }
+            try book.edit(.test) { root in root["settings"] = .object(["network": .object(["offline": .bool(false)])]) }
             XCTAssertTrue(gate.verdict(.cloud).allowed)
             book.forget()
             XCTAssertEqual(gate.currentBook, .none)

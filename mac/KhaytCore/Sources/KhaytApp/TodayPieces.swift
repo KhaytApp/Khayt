@@ -209,7 +209,7 @@ struct DueThisWeek: View {
             VStack(spacing: 0) {
                 if due.week.isEmpty {
                     Text(shop.words.callIt("mac.due_none"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 4)
                 } else {
@@ -220,7 +220,7 @@ struct DueThisWeek: View {
                     if due.week.count > Self.most {
                         Text(shop.words.callIt("mac.attn_more",
                                                ["n": .number(Double(due.week.count - Self.most))]))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 8)
                     }

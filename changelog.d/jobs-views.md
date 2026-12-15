@@ -1,0 +1,2 @@
+- Jobs has three views, Board, List and Table, in one control at the top of the page. Table is the jobs table that used to be its own entry in the sidebar; the sidebar now has one Jobs entry, which stays highlighted whichever view is open.
+- The Jobs page and the jobs table share one title, "Jobs", in every language.

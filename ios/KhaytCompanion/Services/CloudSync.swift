@@ -466,7 +466,7 @@ struct CloudSync {
             var c = r; c["rev"] = nil; c["updatedAt"] = nil; return c
         }
         var moved = false
-        try book.updateRecord(collection: "printLog", id: id) { record in
+        try book.updateRecord(BookEdit(.settle, id), collection: "printLog", id: id) { record in
             guard content(record) == content(before) else { moved = true; return }
             for (key, value) in after where before[key] != value { record[key] = value }
             for key in before.keys where after[key] == nil { record[key] = nil }

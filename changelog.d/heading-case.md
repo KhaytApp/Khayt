@@ -1,0 +1,1 @@
+- English section headings are written in sentence case ("Cash flow", "Purchase orders", "Customer lifetime value"), now that they no longer show in small capitals.

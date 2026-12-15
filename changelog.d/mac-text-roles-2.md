@@ -1,0 +1,1 @@
+- Mac: Machines, upkeep and Inventory set their text in Khayt's five type roles, like Today and the job page: small print at 11, rows at 13, headings at 15.

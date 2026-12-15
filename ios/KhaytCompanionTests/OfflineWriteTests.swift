@@ -107,7 +107,7 @@ final class OfflineWriteTests: XCTestCase {
         // A record carrying the wire's name as well, stale. One name left
         // unwritten is enough to show the old figure: the model reads
         // `remaining ?? weightRemaining ?? weight`.
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["inventory"],
                   case .object(var spool) = rows[0] else { return }
             spool["weightRemaining"] = .number(640)

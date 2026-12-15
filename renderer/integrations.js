@@ -543,7 +543,7 @@ function openRecordSurveyModal(orderId) {
       <p style="color:var(--text-muted);margin:0 0 16px;">${t('survey.intro').split('{id}').map(escapeHtml).join(`<strong>${escapeHtml(orderId)}</strong>`)}</p>
       <label>${escapeHtml(t('survey.star_rating'))}</label>
       <div style="display:flex;gap:8px;margin-bottom:16px;" id="surveyStarRow">
-        ${[1,2,3,4,5].map(n => `<button class="btn${(order.survey?.rating||0)>=n ? ' primary' : ' ghost'}" data-star="${n}" style="font-size:20px;padding:6px 10px;" type="button">⭐</button>`).join('')}
+        ${[1,2,3,4,5].map(n => `<button class="btn${(order.survey?.rating||0)>=n ? ' primary' : ' ghost'}" data-star="${n}" style="font-size:var(--fs-figure, 20px);padding:6px 10px;" type="button">⭐</button>`).join('')}
       </div>
       <label>${escapeHtml(t('survey.comment_optional'))}</label>
       <textarea id="surveyComment" rows="3">${escapeHtml(order.survey?.comment||'')}</textarea>`,
@@ -614,15 +614,15 @@ async function openBnplModal(orderId) {
             <span style="font-weight:600;">${escapeHtml(svc.name)}</span>
             <button class="btn ghost small" id="bnplGen_${escapeHtml(svc.id)}">${t('bnpl.generate')}</button>
           </div>
-          <div id="bnplResult_${escapeHtml(svc.id)}" style="margin-top:8px;font-size:12px;"></div>
+          <div id="bnplResult_${escapeHtml(svc.id)}" style="margin-top:8px;font-size:var(--fs-meta, 12px);"></div>
         </div>`
     ).join('')
-    : `<p style="color:var(--text-muted);font-size:13px;">${t('bnpl.configure_first')}</p>`;
+    : `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${t('bnpl.configure_first')}</p>`;
 
   const infoCards = BNPL_CATALOG.filter(s => !s.hasApi).map(s =>
     `<a href="#" class="bnpl-info-card" data-url="${escapeHtml(s.dashUrl)}" style="padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:2px solid ${escapeHtml(s.color)};text-decoration:none;color:inherit;cursor:pointer;display:block;">
-      <span style="font-weight:600;font-size:12px;">${escapeHtml(s.name)}</span>
-      <span style="font-size:10px;color:var(--text-muted);margin-inline-start:6px;">${s.regions.slice(0,4).join('·')}</span>
+      <span style="font-weight:600;font-size:var(--fs-meta, 12px);">${escapeHtml(s.name)}</span>
+      <span style="font-size:var(--fs-eyebrow, 10px);color:var(--text-muted);margin-inline-start:6px;">${s.regions.slice(0,4).join('·')}</span>
     </a>`
   ).join('');
 
@@ -630,11 +630,11 @@ async function openBnplModal(orderId) {
     title: `${t('bnpl.payment_modal')} — ${escapeHtml(order.project || jobRef(order))}`,
     fields: [],
     extraHtml: `
-      <div style="margin-bottom:6px;font-size:12px;color:var(--text-muted);">${t('bnpl.amount_label')}: <strong>${fmtPrice(amount)} ${currencySymbol()}</strong></div>
-      <h4 style="font-size:13px;margin-bottom:8px;">${t('bnpl.integrated')}</h4>
+      <div style="margin-bottom:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('bnpl.amount_label')}: <strong>${fmtPrice(amount)} ${currencySymbol()}</strong></div>
+      <h4 style="font-size:var(--fs-body, 13px);margin-bottom:8px;">${t('bnpl.integrated')}</h4>
       ${svcRows}
       <details style="margin-top:12px;">
-        <summary style="font-size:12px;cursor:pointer;color:var(--text-muted);">${t('bnpl.directory')} (${BNPL_CATALOG.filter(s=>!s.hasApi).length} ${t('bnpl.services')})</summary>
+        <summary style="font-size:var(--fs-meta, 12px);cursor:pointer;color:var(--text-muted);">${t('bnpl.directory')} (${BNPL_CATALOG.filter(s=>!s.hasApi).length} ${t('bnpl.services')})</summary>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;margin-top:8px;">${infoCards}</div>
       </details>`,
     onSubmit: () => {},
@@ -672,7 +672,7 @@ async function openBnplModal(orderId) {
           <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;">
             <div>${qrHtml}</div>
             <div style="flex:1;min-width:120px;">
-              <div style="word-break:break-all;font-size:11px;margin-bottom:6px;"><a href="#" class="bnpl-open-link" data-url="${escapeHtml(result.url)}" style="color:var(--primary);">${escapeHtml(result.url)}</a></div>
+              <div style="word-break:break-all;font-size:var(--fs-eyebrow, 11px);margin-bottom:6px;"><a href="#" class="bnpl-open-link" data-url="${escapeHtml(result.url)}" style="color:var(--primary);">${escapeHtml(result.url)}</a></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button class="btn ghost small bnpl-copy-link" data-url="${escapeHtml(result.url)}">${t('bnpl.copy_link')}</button>
                 <button class="btn ghost small bnpl-share-wa" data-wa-phone="${escapeHtml(buyer.phone||'')}" data-wa-msg="${escapeHtml(waMsg)}">${t('bnpl.share_wa')}</button>
@@ -694,7 +694,7 @@ async function openBnplModal(orderId) {
         });
         toast(t('bnpl.link_generated'), 'success');
       } else {
-        res_el.innerHTML = `<span style="color:var(--danger);font-size:12px;">✗ ${escapeHtml(result?.error || 'Failed')}</span>`;
+        res_el.innerHTML = `<span style="color:var(--danger);font-size:var(--fs-meta, 12px);">✗ ${escapeHtml(result?.error || 'Failed')}</span>`;
       }
     });
   }
@@ -763,8 +763,8 @@ async function startLanServer(opts) {
     else if (res.calendarTokenGenerated) settings.lanApi.calendarToken = STORE_SECRET_MASK;
     saveAll();
     const loopbackWarn = res.loopbackOnly
-      ? `<div style="font-size:11px;color:var(--warn);margin-top:6px;">${escapeHtml(t('lan.loopback_warn') || 'Listening on this computer only — enable “Listen on all network interfaces” for other devices on Wi‑Fi.')}</div>`
-      : `<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">${escapeHtml(t('lan.same_wifi_hint') || 'Other devices: same Wi‑Fi, open this URL. Test intake: /intake')}</div>`;
+      ? `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--warn);margin-top:6px;">${escapeHtml(t('lan.loopback_warn') || 'Listening on this computer only — enable “Listen on all network interfaces” for other devices on Wi‑Fi.')}</div>`
+      : `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:6px;">${escapeHtml(t('lan.same_wifi_hint') || 'Other devices: same Wi‑Fi, open this URL. Test intake: /intake')}</div>`;
     if (statusRow) {
       statusRow.dataset.state = 'on';
       statusRow.innerHTML = `Active at <a href="#" class="lan-url-link" data-url="${escapeHtml(res.url)}" style="color:var(--primary);">${escapeHtml(res.url)}</a>${loopbackWarn}`;
@@ -774,7 +774,7 @@ async function startLanServer(opts) {
       // The Mac refuses a short PIN too, so the phone and the queue page stop
       // opening until the shop sets a longer one.
       const msg = t('lan.pin_too_short', { n: 8 });
-      if (statusRow) statusRow.insertAdjacentHTML('beforeend', `<div style="font-size:11px;color:var(--danger);margin-top:6px;">${escapeHtml(msg)}</div>`);
+      if (statusRow) statusRow.insertAdjacentHTML('beforeend', `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--danger);margin-top:6px;">${escapeHtml(msg)}</div>`);
       toast(msg, 'warning', 10000);
     }
     if (res.loopbackOnly && settings.onlineEnabled) {
@@ -811,7 +811,7 @@ function updateWebhookUrlDisplay(baseUrl) {
   if (!hint) {
     hint = document.createElement('p');
     hint.className = 'webhook-token-hint';
-    hint.style.cssText = 'font-size:11px;color:var(--text-muted);margin:6px 0 0;';
+    hint.style.cssText = 'font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:6px 0 0;';
     display.insertAdjacentElement('afterend', hint);
   }
   hint.textContent = t('lan.webhook_header_hint') || 'Send webhook token via x-khayt-webhook-token header (not in URL)';
@@ -907,11 +907,11 @@ async function loadLanQr(urlOverride) {
     qrWrap.style.display = 'block';
     const label = t('lan.qr_intake_label') || 'Scan from phone to open the customer intake form';
     const qrBlock = String(qrVisual).startsWith('data:')
-      ? `<img src="${qrVisual}" alt="QR code" width="150" height="150" style="display:block;border-radius:8px;">`
+      ? `<img src="${qrVisual}" alt="QR code" width="150" height="150" style="display:block;border-radius:var(--r-sm, 8px);">`
       : qrVisual;
-    qrWrap.innerHTML = `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(label)} <span style="font-size:11px;opacity:0.7;">(tap QR to copy URL)</span></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">${escapeHtml(t('lan.qr_url_hint') || 'Open this exact link on your phone (same Wi‑Fi). It must end with /intake')}</div>
-      <div style="font-size:13px;margin-bottom:8px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);word-break:break-all;"><a href="#" class="lan-qr-url-link" data-url="${escapeHtml(qrUrl)}" style="color:var(--primary);font-weight:600;">${escapeHtml(qrUrl)}</a></div>
+    qrWrap.innerHTML = `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:6px;">${escapeHtml(label)} <span style="font-size:var(--fs-eyebrow, 11px);opacity:0.7;">(tap QR to copy URL)</span></div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-bottom:4px;">${escapeHtml(t('lan.qr_url_hint') || 'Open this exact link on your phone (same Wi‑Fi). It must end with /intake')}</div>
+      <div style="font-size:var(--fs-body, 13px);margin-bottom:8px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);word-break:break-all;"><a href="#" class="lan-qr-url-link" data-url="${escapeHtml(qrUrl)}" style="color:var(--primary);font-weight:600;">${escapeHtml(qrUrl)}</a></div>
       <div id="lanQrSvgWrap" style="cursor:pointer;display:inline-block;" title="Click to copy URL">${qrBlock}</div>`;
     qrWrap.querySelector('.lan-qr-url-link')?.addEventListener('click', (e) => {
       e.preventDefault();
@@ -985,19 +985,19 @@ function renderOrderComments(orderId, host) {
 
   el.innerHTML = `
     <div id="commentFeed" style="max-height:260px;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
-      ${comments.length === 0 ? `<p style="color:var(--text-muted);font-size:12.5px;margin:0;">${escapeHtml(t('comments.none'))}</p>` :
+      ${comments.length === 0 ? `<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin:0;">${escapeHtml(t('comments.none'))}</p>` :
         comments.map(c => `
           <div style="background:var(--bg-elev);border-radius:var(--radius);padding:8px 12px;border-inline-start:3px solid var(--primary);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <span style="font-size:12px;font-weight:600;color:var(--primary);">${escapeHtml(c.authorName||'—')}</span>
-              <span style="font-size:11px;color:var(--text-muted);">${new Date(c.createdAt).toLocaleString()}</span>
+              <span style="font-size:var(--fs-meta, 12px);font-weight:600;color:var(--primary);">${escapeHtml(c.authorName||'—')}</span>
+              <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${new Date(c.createdAt).toLocaleString()}</span>
             </div>
-            <p style="margin:0;font-size:13px;white-space:pre-wrap;">${escapeHtml(c.text)}</p>
+            <p style="margin:0;font-size:var(--fs-body, 13px);white-space:pre-wrap;">${escapeHtml(c.text)}</p>
           </div>`).join('')
       }
     </div>
     <div style="display:flex;gap:8px;align-items:flex-end;">
-      <textarea id="commentInput" rows="2" placeholder="${escapeHtml(t('comments.placeholder'))}" style="flex:1;resize:vertical;font-size:13px;"></textarea>
+      <textarea id="commentInput" rows="2" placeholder="${escapeHtml(t('comments.placeholder'))}" style="flex:1;resize:vertical;font-size:var(--fs-body, 13px);"></textarea>
       <button class="btn primary" id="btnPostComment">${escapeHtml(t('comments.post'))}</button>
     </div>`;
 
@@ -1054,12 +1054,12 @@ async function exportOrderStatusPage(orderId) {
       const done    = KhaytOrderProgress.stepReached(order.status, i);
       const current = curIdx === i;
       return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;">
-        <div style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;
+        <div style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:var(--fs-head, 16px);font-weight:700;
           background:${done ? accentColor : '#e5e7eb'};color:${done ? '#fff' : '#9ca3af'};
           ${current ? 'box-shadow:0 0 0 4px ' + accentColor + '33;' : ''}">
           ${done ? '✓' : (i + 1)}
         </div>
-        <div style="font-size:11px;margin-top:6px;text-align:center;color:${done ? '#111827' : '#9ca3af'};font-weight:${current ? '700' : '400'};">${lbl}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);margin-top:6px;text-align:center;color:${done ? '#111827' : '#9ca3af'};font-weight:${current ? '700' : '400'};">${lbl}</div>
       </div>`;
     });
   const connectors = stepsHtml.map((s, i) => i < stepsHtml.length - 1
@@ -1148,12 +1148,12 @@ async function autoExportStatusPage(order) {
         const done    = KhaytOrderProgress.stepReached(order.status, i);
         const current = curIdx === i;
         return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;">
-          <div style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;
+          <div style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:var(--fs-head, 16px);font-weight:700;
             background:${done ? accentColor : '#e5e7eb'};color:${done ? '#fff' : '#9ca3af'};
             ${current ? 'box-shadow:0 0 0 4px ' + accentColor + '33;' : ''}">
             ${done ? '✓' : (i + 1)}
           </div>
-          <div style="font-size:11px;margin-top:6px;text-align:center;color:${done ? '#111827' : '#9ca3af'};font-weight:${current ? '700' : '400'};">${lbl}</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);margin-top:6px;text-align:center;color:${done ? '#111827' : '#9ca3af'};font-weight:${current ? '700' : '400'};">${lbl}</div>
         </div>`;
       });
     const connectors = stepsHtml.map((s, i) => i < stepsHtml.length - 1
@@ -1214,7 +1214,7 @@ async function openCustomerPortalModal(orderId) {
         <div style="text-align:center;padding:16px 0;">
           <div style="font-size:32px;margin-bottom:12px;">${cloudOn ? '☁' : '⚠'}</div>
           <p style="${cloudOn ? '' : 'color:var(--warning);'}font-weight:600;margin-bottom:8px;">${escapeHtml(t('lan.not_running') || 'LAN server is not running')}</p>
-          <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">${escapeHtml(cloudOn ? (t('ord.portal_cloud_hint') || 'Publish a public status link via Khayt Cloud — works anywhere, no LAN needed.') : (t('lan.start_hint') || 'Start the LAN server in Settings first'))}</p>
+          <p style="font-size:var(--fs-body, 13px);color:var(--text-muted);margin-bottom:16px;">${escapeHtml(cloudOn ? (t('ord.portal_cloud_hint') || 'Publish a public status link via Khayt Cloud — works anywhere, no LAN needed.') : (t('lan.start_hint') || 'Start the LAN server in Settings first'))}</p>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
             <button type="button" class="btn ${cloudOn ? '' : 'primary'}" data-act="open-settings-from-modal">${escapeHtml(t('nav.settings') || 'Go to Settings')}</button>
             ${cloudBtn}
@@ -1239,13 +1239,13 @@ async function openCustomerPortalModal(orderId) {
     bodyHtml: `
       <div style="text-align:center;padding:12px 0;">
         ${qrHtml || '<p style="color:var(--text-muted);">QR unavailable</p>'}
-        <p style="font-size:12px;color:var(--text-muted);margin:12px 0 6px;word-break:break-all;">${escapeHtml(url)}</p>
+        <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:12px 0 6px;word-break:break-all;">${escapeHtml(url)}</p>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
           <button class="btn small" id="portalQrCopy">${escapeHtml(t('common.copy') || 'Copy URL')}</button>
           <button class="btn small primary" id="portalQrWa">${escapeHtml(t('inv.share_whatsapp') || 'Share WhatsApp')}</button>
           ${cloudBtn}
         </div>
-        ${cloudOn ? `<p style="font-size:11px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('ord.portal_cloud_note') || 'The cloud link works outside your network.')}</p>` : ''}
+        ${cloudOn ? `<p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:8px;">${escapeHtml(t('ord.portal_cloud_note') || 'The cloud link works outside your network.')}</p>` : ''}
       </div>`,
     onMount(modal) {
       modal.querySelector('#portalQrCopy')?.addEventListener('click', async () => {
@@ -1312,7 +1312,7 @@ async function aiDraftReply(orderId) {
       <select id="arIntent">${intentOpts}</select>
       <label style="margin-top:8px;">${escapeHtml(t('ai.reply_extra') || 'Extra note (optional)')}</label>
       <input type="text" id="arExtra" placeholder="${escapeHtml(t('ai.reply_extra_ph') || 'e.g. mention free delivery this week')}">
-      <p id="arStatus" style="font-size:12px;color:var(--text-muted);min-height:14px;margin:8px 0 0;"></p>
+      <p id="arStatus" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);min-height:14px;margin:8px 0 0;"></p>
       <textarea id="arDraft" rows="5" style="width:100%;margin-top:6px;display:none;"></textarea>
       <div id="arSend" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="btn small" id="arCopy">${escapeHtml(t('common.copy') || 'Copy')}</button>
@@ -1467,11 +1467,11 @@ async function openPortalMessages(orderId) {
       else err = (r && r.error) || (t('pm.load_failed') || 'Could not load messages');
     } catch (e) { err = String((e && e.message) || e); }
     const emptyLine = err
-      ? `<div style="color:var(--danger);font-size:13px;">${escapeHtml(err)}</div>`
-      : `<div style="color:var(--text-muted);font-size:13px;">${escapeHtml(t('pm.empty') || 'No messages yet.')}</div>`;
+      ? `<div style="color:var(--danger);font-size:var(--fs-body, 13px);">${escapeHtml(err)}</div>`
+      : `<div style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('pm.empty') || 'No messages yet.')}</div>`;
     const thread = msgs.length ? msgs.map(m => {
       const mine = m.from === 'shop';
-      return `<div style="align-self:${mine ? 'flex-end' : 'flex-start'};max-width:80%;background:${mine ? 'var(--primary)' : 'var(--bg-elev)'};color:${mine ? '#fff' : 'var(--text)'};border:1px solid var(--border-soft);border-radius:12px;padding:7px 11px;font-size:13px;">${escapeHtml(m.text)}</div>`;
+      return `<div style="align-self:${mine ? 'flex-end' : 'flex-start'};max-width:80%;background:${mine ? 'var(--primary)' : 'var(--bg-elev)'};color:${mine ? '#fff' : 'var(--text)'};border:1px solid var(--border-soft);border-radius:var(--r-md, 12px);padding:7px 11px;font-size:var(--fs-body, 13px);">${escapeHtml(m.text)}</div>`;
     }).join('') : emptyLine;
     body.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;margin-bottom:12px;">${thread}</div>
@@ -1567,7 +1567,7 @@ async function publishOrderToCloudPortal(orderId) {
         <input id="qpDep" type="number" min="0" step="0.01" value="${escapeHtml(order.cloudDeposit != null ? order.cloudDeposit : '')}">
         <label style="margin-top:8px;">${escapeHtml(t('cloud.deposit_payurl') || 'Payment link (optional)')}</label>
         <input id="qpPay" type="url" placeholder="https://… your provider's pay link" value="${escapeHtml(order.cloudPayUrl || settings.cloud?.lastPayUrl || '')}">
-        <p style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">${escapeHtml(t('cloud.deposit_hint') || 'Paste a payment link from any provider. The customer pays there; "paid" updates via your provider webhook. Leave blank for no deposit.')}</p>`,
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:6px;">${escapeHtml(t('cloud.deposit_hint') || 'Paste a payment link from any provider. The customer pays there; "paid" updates via your provider webhook. Leave blank for no deposit.')}</p>`,
       onSave: async (modal) => {
         // `lib/portal-owner.js depositForm`: a positive amount or none, and an
         // http(s) pay link or none. "abc" stored NaN and "-50" asked the
@@ -1619,15 +1619,15 @@ async function publishOrderToCloudPortal(orderId) {
     bodyHtml: `
       <div style="text-align:center;padding:12px 0;">
         ${qrHtml}
-        <p style="font-size:12px;color:var(--text-muted);margin:12px 0 6px;word-break:break-all;">${escapeHtml(portalUrl)}</p>
-        <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(isQuote ? (t('cloud.portal_quote_note') || 'The customer can Approve/Decline. Shares: shop name, ref, amount.') : (t('cloud.portal_shared_note') || 'Shares only: shop name, order #, status, due date. Updates when you re-publish.'))}</p>
+        <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:12px 0 6px;word-break:break-all;">${escapeHtml(portalUrl)}</p>
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:0 0 10px;">${escapeHtml(isQuote ? (t('cloud.portal_quote_note') || 'The customer can Approve/Decline. Shares: shop name, ref, amount.') : (t('cloud.portal_shared_note') || 'Shares only: shop name, order #, status, due date. Updates when you re-publish.'))}</p>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
           <button class="btn small" id="cpCopy">${escapeHtml(t('common.copy') || 'Copy URL')}</button>
           <button class="btn small primary" id="cpWa">${escapeHtml(t('inv.share_whatsapp') || 'Share WhatsApp')}</button>
           ${isQuote ? `<button class="btn small" id="cpCheck">${escapeHtml(t('cloud.portal_check') || 'Check response')}</button>` : ''}
           <button class="btn small danger" id="cpUnpub">${escapeHtml(t('cloud.portal_unpublish') || 'Unpublish')}</button>
         </div>
-        <p id="cpResp" style="font-size:13px;margin-top:10px;min-height:16px;"></p>
+        <p id="cpResp" style="font-size:var(--fs-body, 13px);margin-top:10px;min-height:16px;"></p>
       </div>`,
     onMount(modal) {
       modal.querySelector('#cpCopy')?.addEventListener('click', async () => {
@@ -1765,14 +1765,14 @@ async function openQuoteApprovalLinkModal(orderId) {
       bodyHtml: `
         <div class="quote-lan-off">
           <p style="font-weight:600;margin:0 0 6px;">${escapeHtml(t('lan.not_running') || 'LAN server is not running')}</p>
-          <p style="font-size:13px;color:var(--text-muted);margin:0 0 6px;">${escapeHtml(t('quote.lan_off_why'))}</p>
-          <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">${escapeHtml(t('quote.lan_off_choose'))}</p>
+          <p style="font-size:var(--fs-body, 13px);color:var(--text-muted);margin:0 0 6px;">${escapeHtml(t('quote.lan_off_why'))}</p>
+          <p style="font-size:var(--fs-body, 13px);color:var(--text-muted);margin:0 0 14px;">${escapeHtml(t('quote.lan_off_choose'))}</p>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${canCloud ? `<button type="button" class="btn primary" id="quoteLanOffCloud">${escapeHtml(t('quote.send_cloud'))}</button>` : ''}
             <button type="button" class="btn${canCloud ? '' : ' primary'}" id="quoteLanOffPdf">${escapeHtml(t('quote.share_pdf'))}</button>
             <button type="button" class="btn ghost" data-act="open-settings-from-modal">${escapeHtml(t('quote.start_lan'))}</button>
           </div>
-          ${canCloud ? '' : `<p id="quoteLanOffCloudHint" style="font-size:12px;color:var(--text-muted);margin:12px 0 0;">${escapeHtml(t('quote.cloud_hint'))}</p>`}
+          ${canCloud ? '' : `<p id="quoteLanOffCloudHint" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:12px 0 0;">${escapeHtml(t('quote.cloud_hint'))}</p>`}
         </div>`,
       onMount(modal) {
         const closeThis = () => modal.querySelector('[data-act="cancel"]')?.click();
@@ -1800,7 +1800,7 @@ async function openQuoteApprovalLinkModal(orderId) {
     bodyHtml: `
       <div style="text-align:center;padding:12px 0;">
         ${qrHtml || '<p style="color:var(--text-muted);">QR unavailable</p>'}
-        <p style="font-size:12px;color:var(--text-muted);margin:12px 0 6px;word-break:break-all;">${escapeHtml(url)}</p>
+        <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:12px 0 6px;word-break:break-all;">${escapeHtml(url)}</p>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
           <button class="btn small" id="quoteApprovalCopy">${escapeHtml(t('common.copy') || 'Copy URL')}</button>
           <button class="btn small primary" id="quoteApprovalWa">${escapeHtml(t('inv.share_whatsapp') || 'Share WhatsApp')}</button>
@@ -2261,11 +2261,11 @@ function renderReferralAnalytics() {
     .map(s => {
       const pct = Math.round((counts[s] / total) * 100);
       return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-        <span style="min-width:100px;font-size:12px;text-align:end;">${escapeHtml(s.replace(/_/g,' '))}</span>
+        <span style="min-width:100px;font-size:var(--fs-meta, 12px);text-align:end;">${escapeHtml(s.replace(/_/g,' '))}</span>
         <div style="flex:1;background:var(--border);border-radius:3px;height:12px;overflow:hidden;">
           <div style="width:${pct}%;height:100%;background:${colors[s] || '#888'};border-radius:3px;"></div>
         </div>
-        <span style="min-width:40px;font-size:11px;color:var(--text-muted);">${counts[s]} (${pct}%)</span>
+        <span style="min-width:40px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${counts[s]} (${pct}%)</span>
       </div>`;
     }).join('');
 
@@ -2284,7 +2284,7 @@ function renderReferralAnalytics() {
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;padding:14px;">
       <h4 style="margin-bottom:10px;">${escapeHtml(t('ref.acquisition_sources'))}</h4>
-      ${bars || `<span style="color:var(--text-muted);font-size:12px;">${escapeHtml(t('ref.no_data'))}</span>`}
+      ${bars || `<span style="color:var(--text-muted);font-size:var(--fs-meta, 12px);">${escapeHtml(t('ref.no_data'))}</span>`}
     </div>
     ${topReferrers ? `<div class="card" style="padding:14px;">
       <h4 style="margin-bottom:10px;">${escapeHtml(t('ref.top_referrers'))}</h4>
@@ -2342,7 +2342,7 @@ function trackShipment(trackingNumber, carrier) {
     const label = intakeFileExpired(f)
       ? t('intake.file_expired', { name: f.name })
       : `📎 ${f.name}${size}`;
-    return `<div style="font-size:12.5px;margin-top:4px;color:var(--text-muted);">${escapeHtml(label)}</div>`;
+    return `<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;color:var(--text-muted);">${escapeHtml(label)}</div>`;
   }
 
   function intakeRequestRow(it) {
@@ -2358,15 +2358,15 @@ function trackShipment(trackingNumber, carrier) {
     ].filter(Boolean).join('  ·  ');
     return `<div class="card" data-intake="${escapeHtml(it.id)}" style="padding:12px;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
-        <strong style="font-size:14px;">${escapeHtml(p.title || (p.description || '').slice(0, 60) || '—')}</strong>
-        <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">${escapeHtml(when)}</span>
+        <strong style="font-size:var(--fs-body, 14px);">${escapeHtml(p.title || (p.description || '').slice(0, 60) || '—')}</strong>
+        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);white-space:nowrap;">${escapeHtml(when)}</span>
       </div>
-      ${p.description ? `<div style="font-size:13px;white-space:pre-wrap;margin-bottom:6px;">${escapeHtml(p.description)}</div>` : ''}
-      ${meta ? `<div style="font-size:12.5px;color:var(--text-muted);">${meta}</div>` : ''}
-      ${p.link ? `<div style="font-size:12.5px;margin-top:4px;"><a href="#" data-intake-link="${escapeHtml(p.link)}" style="color:var(--primary);">${escapeHtml(p.link)}</a></div>` : ''}
-      ${p.photo ? `<img src="${escapeHtml(p.photo)}" alt="" style="max-width:160px;border-radius:8px;margin-top:8px;border:1px solid var(--border-soft);">` : ''}
+      ${p.description ? `<div style="font-size:var(--fs-body, 13px);white-space:pre-wrap;margin-bottom:6px;">${escapeHtml(p.description)}</div>` : ''}
+      ${meta ? `<div style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);">${meta}</div>` : ''}
+      ${p.link ? `<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;"><a href="#" data-intake-link="${escapeHtml(p.link)}" style="color:var(--primary);">${escapeHtml(p.link)}</a></div>` : ''}
+      ${p.photo ? `<img src="${escapeHtml(p.photo)}" alt="" style="max-width:160px;border-radius:var(--r-sm, 8px);margin-top:8px;border:1px solid var(--border-soft);">` : ''}
       ${(Array.isArray(p.files) && p.files.length ? p.files : [p.file]).map(intakeFileLine).join('')}
-      ${intakeChoiceNotes(p).map((line) => `<div style="font-size:12.5px;margin-top:4px;color:var(--text-muted);">${escapeHtml(line)}</div>`).join('')}
+      ${intakeChoiceNotes(p).map((line) => `<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;color:var(--text-muted);">${escapeHtml(line)}</div>`).join('')}
       ${intakeShelfLine(p)}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t('intake.import'))}</button>
@@ -2491,7 +2491,7 @@ function trackShipment(trackingNumber, carrier) {
       saveLabel: t('common.save'),
       bodyHtml: `
         <p style="margin-bottom:12px;">${escapeHtml(t('intake.looks_like_' + s.matched, { name }))}</p>
-        ${gave ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('intake.looks_like_gave', { contact: gave }))}</p>` : ''}
+        ${gave ? `<p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('intake.looks_like_gave', { contact: gave }))}</p>` : ''}
         <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;margin-bottom:8px;">
           <input type="radio" name="contactSuggest" value="link" ${s.preselect ? 'checked' : ''} style="width:auto;margin-top:3px;">
           <span>${escapeHtml(t('intake.looks_like_link', { name }))}</span>
@@ -2696,7 +2696,7 @@ function trackShipment(trackingNumber, carrier) {
     try { r = S.read(p || {}, { products: list, stock: intakeShelfCounts() }); } catch (_) { return ''; }
     if (!r || !(r.fromShelf > 0)) return '';
     const text = r.toPrint > 0 ? t('intake.shelf_part', { shelf: r.fromShelf, print: r.toPrint }) : t('intake.off_shelf', { n: r.fromShelf });
-    return `<div style="font-size:12.5px;margin-top:4px;color:var(--success, #2f855a);">📦 ${escapeHtml(text)}</div>`;
+    return `<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;color:var(--success, #2f855a);">📦 ${escapeHtml(text)}</div>`;
   }
 
   function intakeStoreJob(p, orderId) {
@@ -3160,7 +3160,7 @@ function trackShipment(trackingNumber, carrier) {
     openFormModal({
       title: t('store.pick_title'),
       sizeLg: false,
-      bodyHtml: `<p style="font-size:13px;color:var(--text-dim);margin-bottom:12px;">${escapeHtml(t('store.pick_hint'))}</p>`
+      bodyHtml: `<p style="font-size:var(--fs-body, 13px);color:var(--text-dim);margin-bottom:12px;">${escapeHtml(t('store.pick_hint'))}</p>`
         + waiting.map(({ index, line }) => `
           <label for="storeLine${index}">${escapeHtml(line.name)} × ${escapeHtml(String(line.qty))}${line.sku ? ` · SKU ${escapeHtml(line.sku)}` : ''}</label>
           <select id="storeLine${index}" data-line="${index}" style="margin-bottom:10px;">${options}</select>`).join(''),

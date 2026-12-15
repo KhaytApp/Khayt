@@ -37,7 +37,7 @@ final class FloorForgetOnceTests: XCTestCase {
     /// paired to a Mac that refuses everything with 403.
     private func client() async throws -> KhaytAPIClient {
         try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "wasteLog": .array([])], scope: nil)
-        try book.appendRecord(collection: "wasteLog",
+        try book.appendRecord(.test, collection: "wasteLog",
                               record: ["id": .string("W-1"), "grams": .number(12), "date": .string("2026-11-26")])
         let s = ConnectionSettings()
         settings = s

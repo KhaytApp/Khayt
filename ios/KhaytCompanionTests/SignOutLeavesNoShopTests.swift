@@ -394,7 +394,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             "clients": .array([.object(["id": .string("C-1"), "name": .string("\(marker) Client"), "rev": .number(1)])]),
         ], scope: nil)
         // An unsent edit: the outbox lives in the book, against its baseline.
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
 
         let api = KhaytAPIClient(settings: s, protocols: protocols, book: book)
         // The cloud sign-in, saved where the app keeps it (defaults and Keychain).
@@ -732,8 +732,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         let withRoute = await api.unsentBeforeSignOut()
         PendingRoutes.clearAll()
         XCTAssertEqual(withRoute, 1)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("unsent") }
-        try book.appendRecord(collection: "clients", record: ["id": .string("C-2"), "name": .string("Omar")])
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("unsent") }
+        try book.appendRecord(.test, collection: "clients", record: ["id": .string("C-2"), "name": .string("Omar")])
         let two = await api.unsentBeforeSignOut()
         XCTAssertEqual(two, 2, "counted fresh, without a sync first")
         s.isSampleShop = true

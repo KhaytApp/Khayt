@@ -23,4 +23,15 @@ final class LocalPasteboardTests: XCTestCase {
         XCTAssertFalse(text.contains("UIPasteboard.general.string"))
         XCTAssertTrue(text.contains("LocalPasteboard.copy("))
     }
+
+    /// C4 C: Copy reference, on the job page and on the Jobs list, is the same local, expiring copy.
+    func testCopyReferenceUsesTheLocalCopy() throws {
+        let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("KhaytCompanion/Views")
+        for name in ["OrderDetailPage.swift", "OrdersView.swift"] {
+            let text = try String(contentsOf: views.appendingPathComponent(name), encoding: .utf8)
+            XCTAssertFalse(text.contains("UIPasteboard.general.string"), name)
+            XCTAssertTrue(text.contains("LocalPasteboard.copy(order.reference)"), name)
+        }
+    }
 }

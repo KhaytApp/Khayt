@@ -81,10 +81,10 @@ final class ExpenseRefused409Tests: XCTestCase {
     /// it), said by name and period; Omar's edit goes on the resend.
     func testARefusedNewExpenseLeavesThePhoneAndIsSaid() async throws {
         try book.replace(with: Self.macShop, scope: nil)
-        try book.appendRecord(collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
+        try book.appendRecord(.test, collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
                                                                "category": .string("filament"), "amount": .number(40),
                                                                "note": .string("Late receipt")])
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
         try macHolds(Self.macShop)
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-NEW","reason":"filed_period","period":"2026-Q3"}]}"#),
                             (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
@@ -108,7 +108,7 @@ final class ExpenseRefused409Tests: XCTestCase {
     /// a later refusal adds to it rather than replacing it. Sign out drops it.
     func testTheRefusedLineStaysUntilDismissed() async throws {
         try book.replace(with: Self.macShop, scope: nil)
-        try book.appendRecord(collection: "expenses", record: ["id": .string("E-A"), "date": .string("2026-09-02"),
+        try book.appendRecord(.test, collection: "expenses", record: ["id": .string("E-A"), "date": .string("2026-09-02"),
                                                                "category": .string("shipping"), "amount": .number(115), "note": .string("")])
         try macHolds(Self.macShop)
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-A","reason":"filed_period","period":"2026-Q3"}]}"#)]
@@ -121,7 +121,7 @@ final class ExpenseRefused409Tests: XCTestCase {
         // Relaunched: still said.
         XCTAssertEqual(client().notSavedOnMac, first)
         // A second refusal adds a line.
-        try book.appendRecord(collection: "expenses", record: ["id": .string("E-B"), "date": .string("2026-08-01"),
+        try book.appendRecord(.test, collection: "expenses", record: ["id": .string("E-B"), "date": .string("2026-08-01"),
                                                                "category": .string("filament"), "amount": .number(20), "note": .string("Spool")])
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-B","reason":"filed_period","period":"2026-Q3"}]}"#)]
         _ = try await api.sendPendingChanges()
@@ -139,12 +139,12 @@ final class ExpenseRefused409Tests: XCTestCase {
             try book.replace(with: Self.macShop, scope: nil)
             if deleting {
                 // Removed through the book's writer, which records the tombstone.
-                try book.update { root in
+                try book.edit(.test) { root in
                     guard case .array(let rows)? = root["expenses"] else { return }
                     root["expenses"] = .array(rows.filter { if case .object(let o) = $0 { return o["id"] != .string("E-Q3") }; return true })
                 }
             } else {
-                try book.updateRecord(collection: "expenses", id: "E-Q3") { $0["amount"] = .number(250) }
+                try book.updateRecord(.test, collection: "expenses", id: "E-Q3") { $0["amount"] = .number(250) }
             }
             try macHolds(Self.macShop)
             StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-Q3","reason":"filed_period","period":"2026-Q3"}]}"#)]
@@ -165,10 +165,10 @@ final class ExpenseRefused409Tests: XCTestCase {
         shop["clients"] = .array([.object(["id": .string("C-2"), "name": .string("Omar"), "notes": .string("blue"), "rev": .number(1)]),
                                   .object(["id": .string("C-3"), "name": .string("Lina"), "notes": .string("blue"), "rev": .number(1)])])
         try book.replace(with: shop, scope: nil)
-        try book.appendRecord(collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
+        try book.appendRecord(.test, collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
                                                                "category": .string("filament"), "amount": .number(40), "note": .string("Late")])
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
-        try book.updateRecord(collection: "clients", id: "C-3") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-3") { $0["notes"] = .string("phone") }
         var mac = shop
         mac["clients"] = .array([.object(["id": .string("C-2"), "name": .string("Omar"), "notes": .string("paid on the Mac"), "rev": .number(2)]),
                                  .object(["id": .string("C-3"), "name": .string("Lina"), "notes": .string("blue"), "rev": .number(1)])])
@@ -187,7 +187,7 @@ final class ExpenseRefused409Tests: XCTestCase {
     /// A key the phone never sent is never touched, whatever the Mac names.
     func testAKeyNotSentIsNeverTouched() async throws {
         try book.replace(with: Self.macShop, scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
         try macHolds(Self.macShop)
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-Q3","reason":"filed_period","period":"2026-Q3"}]}"#),
                             (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
@@ -201,11 +201,11 @@ final class ExpenseRefused409Tests: XCTestCase {
     /// edit is not the one refused. It stays, and goes on the resend (review finding 2).
     func testAnExpenseEditedAgainDuringTheSendKeepsTheNewEdit() async throws {
         try book.replace(with: Self.macShop, scope: nil)
-        try book.appendRecord(collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
+        try book.appendRecord(.test, collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
                                                                "category": .string("filament"), "amount": .number(40), "note": .string("Late")])
         try macHolds(Self.macShop)
         let book = self.book!
-        StaleMac.whileSending = { try? book.updateRecord(collection: "expenses", id: "E-NEW") { $0["date"] = .string("2026-10-02") } }
+        StaleMac.whileSending = { try? book.updateRecord(.test, collection: "expenses", id: "E-NEW") { $0["date"] = .string("2026-10-02") } }
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-NEW","reason":"filed_period","period":"2026-Q3"}]}"#),
                             (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
         let api = client()
@@ -219,7 +219,7 @@ final class ExpenseRefused409Tests: XCTestCase {
     /// on: the batch stays pending, nothing undone (review finding 3).
     func testARefusalOfANonExpenseUndoesNothing() async throws {
         try book.replace(with: Self.macShop, scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
         try macHolds(Self.macShop)
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"clients","id":"C-2","reason":"filed_period"}]}"#)]
         let api = client()
@@ -238,9 +238,9 @@ final class ExpenseRefused409Tests: XCTestCase {
         for reason in ["settings_lost", "no_settings", "something_new"] {
             StaleMac.reset()
             try book.replace(with: Self.macShop, scope: nil)
-            try book.appendRecord(collection: "expenses", record: ["id": .string("E-W"), "date": .string("2026-11-02"),
+            try book.appendRecord(.test, collection: "expenses", record: ["id": .string("E-W"), "date": .string("2026-11-02"),
                                                                    "category": .string("filament"), "amount": .number(30), "note": .string("Wait")])
-            try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+            try book.updateRecord(.test, collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
             try macHolds(Self.macShop)
             StaleMac.replies = [(409, "{\"error\":\"refused\",\"refused\":[{\"collection\":\"expenses\",\"id\":\"E-W\",\"reason\":\"\(reason)\"}]}"),
                                 (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
@@ -262,7 +262,7 @@ final class ExpenseRefused409Tests: XCTestCase {
     func testTheFullRecordIsKeptAndTaggedWithItsMac() async throws {
         try book.replace(with: Self.macShop, scope: nil)
         let longNote = String(repeating: "Spools for the long Q3 run ", count: 4)
-        try book.appendRecord(collection: "expenses", record: ["id": .string("E-F"), "date": .string("2026-09-02"),
+        try book.appendRecord(.test, collection: "expenses", record: ["id": .string("E-F"), "date": .string("2026-09-02"),
                                                                "category": .string("filament"), "amount": .number(115),
                                                                "vatAmount": .number(15), "receiptRef": .string("zatca:abc"),
                                                                "note": .string(longNote)])
