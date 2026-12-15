@@ -140,8 +140,8 @@ struct KhaytCompanionApp: App {
         try? book.updateRecord(BookEdit(.logWaste), collection: "printLog", id: ids[2]) { $0["wasteG"] = .number(42) }
         try? book.updateRecord(BookEdit(.payment, ids[1]), collection: "printLog", id: ids[1]) { $0["paidAmount"] = .number(120) }
         try? book.updateRecord(BookEdit(.moveJob, ids[0]), collection: "printLog", id: ids[0]) { $0["status"] = .string("qc") }
-        try? book.updateRecord(BookEdit(.editJob, ids[0]), collection: "printLog", id: ids[0]) { $0["dueDate"] = .string("2026-12-16") }
-        try? book.updateRecord(BookEdit(.moveJob, ids[1]), collection: "printLog", id: ids[1]) { $0["status"] = .string("printing") }
+        try? book.updateRecord(BookEdit(.editJob, ids[0]), collection: "printLog", id: ids[0]) { $0["dueDate"] = .string("2026-12-31") }
+        try? book.updateRecord(BookEdit(.moveJob, ids[1]), collection: "printLog", id: ids[1]) { $0["status"] = .string("post") }
     }
 
     private static func openForScreenshots(_ api: KhaytAPIClient, settings: ConnectionSettings) {

@@ -424,6 +424,9 @@ struct CompanionBook {
         try ShopGate.write(requiring: url) { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
         // A book taken whole has no edits of this phone's in it.
         try writeBaseRevs([:])
+        // Nor any waiting edit to undo (B2): an entry kept from the book before
+        // would be listed against this one's records, and undone into it.
+        try? FileManager.default.removeItem(at: EditJournal.url(self))
         writeAlertIndex(store)
     }
 

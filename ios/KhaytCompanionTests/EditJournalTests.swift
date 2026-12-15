@@ -216,6 +216,17 @@ final class EditJournalTests: XCTestCase {
         XCTAssertEqual(l.earlier, 1)
     }
 
+    /// A book taken whole (a first pull, a re-pair, the sample shop) has no
+    /// edit of this phone's in it: the journal of the book before goes, or its
+    /// entries are listed, and undone, against the new book's records.
+    func testABookTakenWholeEmptiesTheJournal() throws {
+        try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
+        try book.replace(with: shop(), scope: nil)
+        try book.updateRecord(BookEdit(.editJob, "J-1"), collection: "printLog", id: "J-1") { $0["dueDate"] = .string("2026-12-20") }
+        XCTAssertEqual(listing().rows.map(\.entry.kind), ["editJob"], "only this book's edit")
+        XCTAssertEqual(listing().rows.first?.state, .undoable)
+    }
+
     func testForgetRemovesTheJournal() throws {
         try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
         XCTAssertTrue(FileManager.default.fileExists(atPath: EditJournal.url(book).path))
