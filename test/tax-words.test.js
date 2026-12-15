@@ -52,11 +52,11 @@ test('the invoice prints them: the tax line, the shop\'s number, the buyer\'s', 
   }
 });
 
-test('a new stamp says it prints the shop\'s own words; reprinting it later reads them from the stamp', () => {
+test('a stamp written at first issue says it prints the shop\'s own words; reprinting it later reads them from the stamp', () => {
   const de = V.words.find((v) => v.name.startsWith('Germany')).settings;
   const nl = V.words.find((v) => v.name.startsWith('Netherlands')).settings;
   const order = { id: 'J-9', status: 'done', price: 119, invoiceNumber: 'INV-2026-0099' };
-  D.stampInvoiceTax(order, de);
+  D.stampInvoiceTax(order, de, { newlyIssued: true });
   assert.equal(order.invoiceTax.ownWords, true);
   assert.deepEqual(D.taxWordsOf(order, nl), { label: 'USt.', registration: 'USt-IdNr.' }, 'the stamp\'s, not today\'s');
   // Stamped once: never re-stamped, so its words never move.
@@ -70,4 +70,67 @@ test('a stamp is never marked after the fact: an old one keeps printing as it di
   D.stampInvoiceTax(order, old.settings);
   assert.equal(order.invoiceTax.ownWords, undefined);
   assert.equal(D.taxWordsOf(order, old.settings), null);
+});
+
+/* #3396 review: the marker is written only when an invoice is FIRST issued, without ZATCA. Every other
+ * stamp (a first credit note, a release after lost settings, a held job's number asked again, a
+ * renumber) belongs to an invoice already issued, which printed today's words. */
+global.KhaytInvoiceDocument = D;
+global.KhaytPricing = require('../lib/pricing.js');
+const N = require('../lib/order-new.js');
+const R = require('../lib/invoice-reversal.js');
+
+function runPath(v) {
+  const settings = JSON.parse(JSON.stringify(v.settings));
+  const order = v.order ? JSON.parse(JSON.stringify(v.order)) : null;
+  switch (v.path) {
+    case 'firstNumber': N.ensureInvoiceNumber(order, settings, 2026, [], []); return order;
+    case 'newOrder': return N.newOrder({ name: 'Bracket', price: 119 }, { settings, clients: [], orders: [], now: new Date('2026-12-15T09:00:00Z'), tokens: {} });
+    // renderer/invoicing.js and the Mac's KhaytEngine: an invoice from before stamps is stamped at its first note.
+    case 'firstCreditNote': D.stampInvoiceTax(order, settings); return order;
+    case 'releaseHeld': D.releaseHeldStamps([order], settings); return order;
+    case 'heldNumberAgain': N.ensureInvoiceNumber(order, settings, 2026, [], []); return order;
+    case 'renumber': N.renumber(order, settings, [], 2026, []); return order;
+    default: throw new Error('unknown path ' + v.path);
+  }
+}
+
+test('every way a stamp is written: only a first issue without ZATCA marks it', () => {
+  assert.ok(V.paths.length >= 7);
+  for (const p of ['firstCreditNote', 'releaseHeld', 'heldNumberAgain', 'renumber']) assert.ok(V.paths.some((v) => v.path === p), p);
+  for (const v of V.paths) {
+    const order = runPath(v);
+    assert.ok(order.invoiceTax && typeof order.invoiceTax === 'object', `${v.name}: stamped`);
+    assert.equal(order.invoiceTax.ownWords === true, v.ownWords, `${v.name}: marked`);
+    // Read with today's ZATCA switch turned the other way: the stamp alone decides.
+    assert.deepEqual(D.taxWordsOf(order, Object.assign({}, v.settings, { enableZatca: !v.settings.enableZatca })), v.words, `${v.name}: words`);
+  }
+});
+
+test('a credit note prints its invoice\'s words, marked or not', () => {
+  const t = (k, o) => (k === 'doc.vat' ? `VAT (${o.rate}%)` : k);
+  assert.ok(V.creditNotes.length >= 2);
+  for (const v of V.creditNotes) {
+    const order = JSON.parse(JSON.stringify(v.order));
+    const S = D.issuedSettings(order, v.settings);
+    const tax = order.invoiceTax ? global.KhaytTax.issuedProfile(order.invoiceTax) : global.KhaytTax.profileFromSettings(v.settings);
+    const r = R.creditNote(order, { amount: 50, now: '2026-12-15T10:00:00Z', id: 'cn1', tax, digits: 2, issued: { vatNumber: S.vat } });
+    assert.ok(r.ok, v.name);
+    const html = R.creditNoteHtml(order, r.note, { t, settings: S, taxProfile: tax, digits: 2 }).html;
+    const text = textOf(html);
+    assert.ok(text.includes(v.prints.taxLine), `${v.name}: tax line "${v.prints.taxLine}" in\n${text.slice(0, 600)}`);
+    assert.ok(text.includes(v.prints.sellerNumber), `${v.name}: number "${v.prints.sellerNumber}"`);
+    // The same words as its invoice prints.
+    const inv = textOf(render(order, { settings: v.settings, clients: [], language: 'en' }, { vatRate: v.rate, settings: S }));
+    assert.ok(inv.includes(v.prints.taxLine) && inv.includes(v.prints.sellerNumber), `${v.name}: the invoice says the same`);
+  }
+});
+
+test('the shop\'s label is isolated in the HTML, so a Latin label keeps its order on an Arabic page', () => {
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  assert.equal(D.ownTaxLineHtml({ label: 'BTW', registration: '' }, 'ضريبة القيمة المضافة (21٪)', 21, esc), '<bdi>BTW</bdi> (21٪)');
+  assert.equal(D.ownTaxLineHtml({ label: '<b>', registration: '' }, 'VAT (5%)', 5, esc), '<bdi>&lt;b></bdi> (5%)');
+  const nl = V.words.find((v) => v.name.includes('mixed-language'));
+  const html = render(nl.order, { settings: nl.settings, clients: nl.clients, language: 'ar' }, { vatRate: 21, settings: D.issuedSettings(nl.order, nl.settings) });
+  assert.ok(html.includes('<bdi>BTW</bdi>'), 'the tax row isolates the label');
 });

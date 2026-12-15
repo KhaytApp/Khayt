@@ -37,8 +37,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -83,8 +82,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -121,8 +119,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [],
@@ -157,8 +154,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -195,8 +191,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -302,8 +297,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -342,8 +336,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -388,8 +381,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -425,8 +417,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -471,8 +462,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -509,8 +499,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -555,8 +544,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -595,8 +583,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -641,8 +628,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -673,8 +659,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "creditNotes": [
      {
@@ -725,8 +710,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -757,8 +741,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "creditNotes": [
      {
@@ -810,8 +793,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -848,8 +830,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -894,8 +875,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -932,8 +912,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "clients": [
@@ -980,8 +959,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -1018,8 +996,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "disk": {
@@ -1047,8 +1024,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "expect": {
@@ -1070,8 +1046,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -1110,8 +1085,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "disk": {
@@ -1143,8 +1117,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "expect": {
@@ -1169,8 +1142,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,
@@ -1207,8 +1179,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "fields": {
@@ -1297,8 +1268,7 @@
      "seller": {
       "bizEn": "Old Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "fields": {
@@ -1326,8 +1296,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     }
    },
    "expect": {
@@ -1349,8 +1318,7 @@
      "seller": {
       "bizEn": "New Name",
       "addrEn": "Riyadh"
-     },
-     "ownWords": true
+     }
     },
     "invoiceType": "simplified",
     "invoiceTaxHeld": null,

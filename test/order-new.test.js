@@ -315,7 +315,8 @@ test('the lifted record and the original agree, all forty-five fields', () => {
     if (form.asQuote) assert.equal(recordB.invoiceTax, undefined, 'a quote is not issued: no stamp');
     else {
       // (None when the shop's settings hold only the numbering counters: never loaded, so never stamped.)
-      assert.deepEqual(recordB.invoiceTax, require('../lib/invoice-document.js').invoiceTaxOf(b.settings) || undefined);
+      // Issued NOW, so marked as printing the shop's own words (#3396): stampInvoiceTax as newly issued.
+      assert.deepEqual(recordB.invoiceTax, require('../lib/invoice-document.js').stampInvoiceTax({}, b.settings, { newlyIssued: true }).invoiceTax);
       delete recordB.invoiceTax;
     }
     // AND A FOURTH (Nov 16): a cart part without an id leaves with the one

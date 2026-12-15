@@ -108,5 +108,5 @@ test('the window has no stamp call left; the billing path keeps its own', () => 
   assert.ok(modal.length > 100);
   assert.ok(!/stampIssuedInvoice|stampInvoiceParty/.test(modal), 'the Subscriptions window stamps no invoice');
   const billing = src.slice(src.indexOf('async function checkSubscriptionBilling('), src.indexOf('function openSubscriptionsModal('));
-  assert.match(billing, /ON\.stampIssued\(subJob, settings, clients\);/);
+  assert.match(billing, /ON\.stampIssued\(subJob, settings, clients, \{ newlyIssued: true \}\);/);
 });
