@@ -112,11 +112,7 @@ struct RecordPaymentSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr(refundDue != nil ? "pav.refund_save" : "pay.modal_title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges([amount, method, refundMethod] as [AnyHashable], cancel: "common.close")
             .onAppear {
                 if let refundOnly { refundDue = refundOnly; return }
                 if receivedNow, let held = api.pendingPayment(orderId: orderId) {

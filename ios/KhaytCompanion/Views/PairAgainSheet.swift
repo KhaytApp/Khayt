@@ -92,11 +92,7 @@ struct PairAgainSheet: View {
             .khaytForm()
             .navigationTitle(L10n.tr("pair.again.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges(pin, cancel: "common.cancel")
         }
     }
 

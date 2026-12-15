@@ -2183,3 +2183,8 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "参照番号をコピー";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "変更を破棄しますか？";
+"common.discard" = "変更を破棄";
+"common.keep_editing" = "編集を続ける";

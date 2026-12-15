@@ -259,7 +259,7 @@ struct VaultLinkSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr(made == nil ? "vault.link.title" : "vault.link.ready"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } } }
+            .guardsUnsavedChanges([days, downloads, usePassword, password] as [AnyHashable], cancel: "common.close")
         }
     }
 

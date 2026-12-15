@@ -1,7 +1,7 @@
 import Foundation
 
 /// In-progress spool before POST to desktop inventory.
-struct SpoolDraft: Sendable {
+struct SpoolDraft: Sendable, Hashable {
     var material: String = ""
     var weightGrams: Int = 1000
     var brand: String = ""

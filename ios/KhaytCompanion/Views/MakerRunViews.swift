@@ -277,7 +277,7 @@ struct MakerRunConnectSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(terms?.word("mr.connect") ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } } }
+            .guardsUnsavedChanges(code, cancel: "common.close")
         }
     }
 
