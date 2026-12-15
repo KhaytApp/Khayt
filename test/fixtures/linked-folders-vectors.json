@@ -1,0 +1,696 @@
+{
+  "_about": "settings.printLibrary.linked, shared by the Mac and the desktop (parity item 7). Mac: mac/KhaytCore/Sources/KhaytCore/LinkedFolderList.swift. An entry is a plain string (the Mac's, the old shape) or {path, computer, label}. 'platform' is whose rules apply: mac, win or linux. The computer id lives outside the book.",
+  "under": [
+    {
+      "name": "under 1 (mac)",
+      "platform": "mac",
+      "path": "/a/b",
+      "folder": "/a/b",
+      "under": true
+    },
+    {
+      "name": "under 2 (mac)",
+      "platform": "mac",
+      "path": "/a/b/c.stl",
+      "folder": "/a/b",
+      "under": true
+    },
+    {
+      "name": "under 3 (mac)",
+      "platform": "mac",
+      "path": "/a/b/c.stl",
+      "folder": "/a/b/",
+      "under": true
+    },
+    {
+      "name": "under 4 (mac)",
+      "platform": "mac",
+      "path": "/a/bc/x.stl",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 5 (mac)",
+      "platform": "mac",
+      "path": "/a/b/../c/x.stl",
+      "folder": "/a/c",
+      "under": true
+    },
+    {
+      "name": "under 6 (mac)",
+      "platform": "mac",
+      "path": "/a/b/../c/x.stl",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 7 (mac)",
+      "platform": "mac",
+      "path": " /a/b/x.stl ",
+      "folder": "/a/b",
+      "under": true
+    },
+    {
+      "name": "under 8 (mac)",
+      "platform": "mac",
+      "path": "/A/B/x.stl",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 9 (mac)",
+      "platform": "mac",
+      "path": "/a",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 10 (linux)",
+      "platform": "linux",
+      "path": "/home/me/prints/x.stl",
+      "folder": "/home/me/prints",
+      "under": true
+    },
+    {
+      "name": "under 11 (linux)",
+      "platform": "linux",
+      "path": "/home/me/printsX/x.stl",
+      "folder": "/home/me/prints",
+      "under": false
+    },
+    {
+      "name": "under 12 (win)",
+      "platform": "win",
+      "path": "C:\\a\\b",
+      "folder": "C:\\a\\b",
+      "under": true
+    },
+    {
+      "name": "under 13 (win)",
+      "platform": "win",
+      "path": "C:\\a\\b\\x.stl",
+      "folder": "C:\\a\\b",
+      "under": true
+    },
+    {
+      "name": "under 14 (win)",
+      "platform": "win",
+      "path": "C:\\a\\bc\\x.stl",
+      "folder": "C:\\a\\b",
+      "under": false
+    },
+    {
+      "name": "under 15 (win)",
+      "platform": "win",
+      "path": "c:\\A\\B\\x.stl",
+      "folder": "C:\\a\\b",
+      "under": true
+    },
+    {
+      "name": "under 16 (win)",
+      "platform": "win",
+      "path": "C:/a/b/x.stl",
+      "folder": "C:\\a\\b\\",
+      "under": true
+    },
+    {
+      "name": "under 17 (win)",
+      "platform": "win",
+      "path": "\\\\nas\\s\\x",
+      "folder": "\\\\NAS\\s",
+      "under": true
+    },
+    {
+      "name": "under 18 (win)",
+      "platform": "win",
+      "path": "\\\\nas\\share2\\x",
+      "folder": "\\\\NAS\\share",
+      "under": false
+    },
+    {
+      "name": "under 19 (win)",
+      "platform": "win",
+      "path": "D:\\x.stl",
+      "folder": "C:\\",
+      "under": false
+    },
+    {
+      "name": "under 20 (win)",
+      "platform": "win",
+      "path": "C:\\x.stl",
+      "folder": "C:\\",
+      "under": true
+    }
+  ],
+  "linkedHere": [
+    {
+      "name": "linkedHere 1 (mac)",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Prints/dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 2 (mac)",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Other/dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 3 (mac)",
+      "platform": "mac",
+      "path": "C:\\Prints\\dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 4 (mac)",
+      "platform": "mac",
+      "path": "\\\\NAS\\s\\x.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 5 (mac)",
+      "platform": "mac",
+      "path": "",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 6 (mac)",
+      "platform": "mac",
+      "path": null,
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 7 (mac)",
+      "platform": "mac",
+      "path": "Prints/x.stl",
+      "linked": [
+        "Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 8 (mac)",
+      "platform": "mac",
+      "path": "/x.stl",
+      "linked": [
+        ""
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 9 (linux)",
+      "platform": "linux",
+      "path": "/home/me/prints/x.stl",
+      "linked": [
+        "/home/me/prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 10 (win)",
+      "platform": "win",
+      "path": "C:\\Prints\\dragon.stl",
+      "linked": [
+        "C:\\Prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 11 (win)",
+      "platform": "win",
+      "path": "c:\\prints\\dragon.stl",
+      "linked": [
+        "C:\\Prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 12 (win)",
+      "platform": "win",
+      "path": "\\\\NAS\\s\\x.stl",
+      "linked": [
+        "\\\\nas\\s"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 13 (win)",
+      "platform": "win",
+      "path": "/Volumes/NAS/Prints/dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 14 (win)",
+      "platform": "win",
+      "path": "D:\\Prints\\x.stl",
+      "linked": [
+        "C:\\Prints"
+      ],
+      "here": false
+    }
+  ],
+  "notVault": [
+    {
+      "name": "notVault 1 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me/Khayt Library",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": true
+    },
+    {
+      "name": "notVault 2 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me/Khayt Library/Items",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": true
+    },
+    {
+      "name": "notVault 3 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": true
+    },
+    {
+      "name": "notVault 4 (mac)",
+      "platform": "mac",
+      "folder": "/Volumes/NAS/Prints",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": false
+    },
+    {
+      "name": "notVault 5 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me/Khayt Library 2",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": false
+    },
+    {
+      "name": "notVault 6 (mac)",
+      "platform": "mac",
+      "folder": "/Volumes/NAS/Prints",
+      "roots": [],
+      "refused": false
+    },
+    {
+      "name": "notVault 7 (win)",
+      "platform": "win",
+      "folder": "c:\\users\\me\\khayt library",
+      "roots": [
+        "C:\\Users\\me\\Khayt Library"
+      ],
+      "refused": true
+    },
+    {
+      "name": "notVault 8 (win)",
+      "platform": "win",
+      "folder": "\\\\NAS\\Prints",
+      "roots": [
+        "C:\\Users\\me\\Khayt Library"
+      ],
+      "refused": false
+    }
+  ],
+  "own": [
+    {
+      "name": "own 1 (mac)",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        7,
+        "",
+        null,
+        {
+          "path": "/Volumes/Old"
+        }
+      ],
+      "paths": [
+        "/Volumes/Old",
+        "/Volumes/NAS/Prints"
+      ]
+    },
+    {
+      "name": "own 2 (win)",
+      "platform": "win",
+      "computer": "pc-9f8e7d6c5b4a3f2e",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        7,
+        "",
+        null,
+        {
+          "path": "/Volumes/Old"
+        }
+      ],
+      "paths": [
+        "C:\\Prints"
+      ]
+    },
+    {
+      "name": "own 3 (linux)",
+      "platform": "linux",
+      "computer": "pc-1111222233334444",
+      "rows": [
+        "/home/me/prints",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ],
+      "paths": []
+    },
+    {
+      "name": "own 4 (mac)",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "rows": [
+        {
+          "path": "",
+          "computer": "mac-0a1b2c3d4e5f6a7b"
+        },
+        {
+          "path": "/a",
+          "computer": ""
+        },
+        {
+          "path": 5,
+          "computer": "mac-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "paths": []
+    },
+    {
+      "name": "own 5 (mac)",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "rows": [],
+      "paths": []
+    }
+  ],
+  "write": [
+    {
+      "name": "a Mac link keeps the desktop's entry and an unknown shape where they were",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old"
+      ],
+      "paths": [
+        "/Volumes/Old",
+        "/Volumes/NAS/Prints"
+      ],
+      "out": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ]
+    },
+    {
+      "name": "a Mac unlink drops only its own entry",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        }
+      ],
+      "paths": [
+        "/Volumes/Old"
+      ],
+      "out": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old",
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        }
+      ]
+    },
+    {
+      "name": "unlinking an old plain string",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ],
+      "paths": [],
+      "out": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ]
+    },
+    {
+      "name": "the desktop links: the Mac's strings and objects stay",
+      "platform": "win",
+      "computer": "pc-9f8e7d6c5b4a3f2e",
+      "label": "Workshop PC",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ],
+      "paths": [
+        "C:\\Prints"
+      ],
+      "out": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ]
+    },
+    {
+      "name": "the desktop unlinks its own",
+      "platform": "win",
+      "computer": "pc-9f8e7d6c5b4a3f2e",
+      "label": "Workshop PC",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ],
+      "paths": [],
+      "out": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ]
+    },
+    {
+      "name": "a duplicate of my own entry is written once",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        "/Volumes/Old",
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ],
+      "paths": [
+        "/Volumes/Old",
+        "/Volumes/NAS/Prints"
+      ],
+      "out": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ]
+    },
+    {
+      "name": "no label: the entry has none",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "",
+      "rows": [],
+      "paths": [
+        "/Volumes/NAS/Prints"
+      ],
+      "out": [
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b"
+        }
+      ]
+    },
+    {
+      "name": "junk is kept: an empty string, null, a number",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        "",
+        null,
+        7,
+        {
+          "path": "/Volumes/Old"
+        }
+      ],
+      "paths": [],
+      "out": [
+        "",
+        null,
+        7,
+        {
+          "path": "/Volumes/Old"
+        }
+      ]
+    }
+  ]
+}
