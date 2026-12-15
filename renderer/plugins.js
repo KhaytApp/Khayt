@@ -72,7 +72,7 @@ function renderPluginSettings() {
       <button class="btn primary small" id="btnPluginInstall" type="button">${t('plg.install')}</button>
       <input type="file" id="pluginFile" accept=".json,.khaytplugin,application/json" hidden>
     </div>
-    ${list.length ? '' : html`<p class="plg-empty" style="font-size:12px;color:var(--text-muted);margin:0;">${t('plg.none')}</p>`}
+    ${list.length ? '' : html`<p class="plg-empty" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0;">${t('plg.none')}</p>`}
     ${list.map((entry) => {
       if (!entry || !entry.manifest) return '';
       const m = entry.manifest;
@@ -93,17 +93,17 @@ function renderPluginSettings() {
       const canRevert = !!upd.updatedFrom && !!upd.previous;
       const switchedOn = withdrawn ? upd.revoked.wasEnabled !== false : state === 'on';
       return html`
-      <div class="plg-row" data-plugin="${entry.id}" style="border:1px solid var(--border-soft);border-radius:10px;padding:12px;margin-bottom:10px;">
+      <div class="plg-row" data-plugin="${entry.id}" style="border:1px solid var(--border-soft);border-radius:var(--r-md, 10px);padding:12px;margin-bottom:10px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong>${pluginLabel(m.name)}</strong>
-          <span style="font-size:11.5px;color:var(--text-muted);">${m.publisher || ''} · ${m.version || ''}</span>
+          <span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${m.publisher || ''} · ${m.version || ''}</span>
           ${waiting ? html`<span class="plg-update-badge" data-plugin-update="${waiting.version}">${t('plg.update_waiting')}</span>` : ''}
-          <span class="plg-state" data-state="${state}" style="margin-inline-start:auto;font-size:11.5px;font-weight:600;">${stateWord(state)}</span>
+          <span class="plg-state" data-state="${state}" style="margin-inline-start:auto;font-size:var(--fs-meta, 11.5px);font-weight:600;">${stateWord(state)}</span>
         </div>
-        ${withdrawn ? html`<p class="plg-revoked" style="font-size:12px;color:var(--danger,#c0392b);margin:6px 0 0;">${t('plg.upd_revoked', { v: entry.version })}${upd.revoked.reason ? ' ' + upd.revoked.reason : ''}</p>` : ''}
-        ${canRevert ? html`<p class="plg-updated-note" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${t('plg.upd_updated_note', { from: upd.updatedFrom, to: entry.version })}</p>` : ''}
-        ${prevWithdrawn && !canRevert ? html`<p class="plg-revert-withdrawn" data-plugin-revert-withdrawn="${prevWithdrawn}" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${t('plg.upd_revert_withdrawn', { v: prevWithdrawn })}</p>` : ''}
-        ${m.description ? html`<p style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${pluginLabel(m.description)}</p>` : ''}
+        ${withdrawn ? html`<p class="plg-revoked" style="font-size:var(--fs-meta, 12px);color:var(--danger,#c0392b);margin:6px 0 0;">${t('plg.upd_revoked', { v: entry.version })}${upd.revoked.reason ? ' ' + upd.revoked.reason : ''}</p>` : ''}
+        ${canRevert ? html`<p class="plg-updated-note" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${t('plg.upd_updated_note', { from: upd.updatedFrom, to: entry.version })}</p>` : ''}
+        ${prevWithdrawn && !canRevert ? html`<p class="plg-revert-withdrawn" data-plugin-revert-withdrawn="${prevWithdrawn}" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${t('plg.upd_revert_withdrawn', { v: prevWithdrawn })}</p>` : ''}
+        ${m.description ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${pluginLabel(m.description)}</p>` : ''}
         ${(m.settings || []).map((st) => {
           const v = (entry.config || {})[st.key];
           const lab = html`<label style="margin-top:10px;">${pluginLabel(st.label)}${st.required ? ' *' : ''}</label>`;
@@ -116,10 +116,10 @@ function renderPluginSettings() {
           <label style="margin-top:10px;">${pluginLabel(sec.label)}</label>
           <input type="password" autocomplete="off" data-plugin-secret="${sec.name}"
             value="${(entry.secrets || {})[sec.name] || ''}" placeholder="${t('plg.secret_ph')}">`)}
-        ${missing.length && state === 'on' ? html`<p style="font-size:11.5px;color:var(--warning,#b45309);margin:6px 0 0;">${t('plg.keys_missing')}</p>` : ''}
+        ${missing.length && state === 'on' ? html`<p style="font-size:var(--fs-meta, 11.5px);color:var(--warning,#b45309);margin:6px 0 0;">${t('plg.keys_missing')}</p>` : ''}
         ${state === 'on' && _pluginConfirmedLoaded && pluginConfirmedHere[entry.id] !== true ? html`
-        <div class="plg-hold" data-plugin-hold="${entry.id}" style="display:flex;align-items:center;gap:10px;background:var(--surface-2,rgba(0,0,0,.04));border-radius:8px;padding:8px 10px;margin-top:8px;">
-          <span style="font-size:12px;flex:1;">${t('plg.hold_row')}</span>
+        <div class="plg-hold" data-plugin-hold="${entry.id}" style="display:flex;align-items:center;gap:10px;background:var(--surface-2,rgba(0,0,0,.04));border-radius:var(--r-sm, 8px);padding:8px 10px;margin-top:8px;">
+          <span style="font-size:var(--fs-meta, 12px);flex:1;">${t('plg.hold_row')}</span>
           <button class="btn primary small" type="button" data-plugin-act="confirm-here">${t('plg.hold_confirm')}</button>
         </div>` : ''}
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
@@ -249,8 +249,8 @@ function pluginFailedHtml() {
     const d = item.delivery;
     return html`
       <div class="plg-failed-row" style="border-top:1px solid var(--border-soft);padding:8px 0;">
-        <div style="font-size:12.5px;"><strong>${name}</strong>${job ? ' · ' + job : ''} · <span style="color:var(--text-muted);">${item.event || ''}${when ? ' · ' + when : ''}</span></div>
-        <div style="font-size:12px;margin:4px 0 6px;">${item.failed.message === 'not_confirmed' ? t('plg.not_confirmed_failed') : (item.failed.message || t('plg.failed_nomsg'))}</div>
+        <div style="font-size:var(--fs-meta, 12.5px);"><strong>${name}</strong>${job ? ' · ' + job : ''} · <span style="color:var(--text-muted);">${item.event || ''}${when ? ' · ' + when : ''}</span></div>
+        <div style="font-size:var(--fs-meta, 12px);margin:4px 0 6px;">${item.failed.message === 'not_confirmed' ? t('plg.not_confirmed_failed') : (item.failed.message || t('plg.failed_nomsg'))}</div>
         <div style="display:flex;gap:8px;">
           <button class="btn small" type="button" data-plugin-failed="${d}" data-act="retry">${t('plg.failed_retry')}</button>
           <button class="btn ghost small" type="button" data-plugin-failed="${d}" data-act="dismiss">${t('plg.failed_dismiss')}</button>
@@ -258,8 +258,8 @@ function pluginFailedHtml() {
       </div>`;
   });
   return html`
-    <div class="plg-failed" style="border:1px solid var(--danger, #c0392b);border-radius:10px;padding:12px;margin-top:6px;">
-      <div style="font-weight:600;font-size:13px;margin-bottom:4px;">${t('plg.failed_title')} (${failed.length})</div>
+    <div class="plg-failed" style="border:1px solid var(--danger, #c0392b);border-radius:var(--r-md, 10px);padding:12px;margin-top:6px;">
+      <div style="font-weight:600;font-size:var(--fs-body, 13px);margin-bottom:4px;">${t('plg.failed_title')} (${failed.length})</div>
       ${rows}
     </div>`;
 }
@@ -376,18 +376,18 @@ function pluginConsent(manifest, { readOnly = false, replacing = null } = {}) {
     const overlay = appendStackedModal(`
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plgConsentTitle" style="max-width:520px;">
         <h3 id="plgConsentTitle">${escapeHtml(pluginLabel(manifest.name))}</h3>
-        <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;">${escapeHtml(manifest.publisher || '')} · ${escapeHtml(manifest.version || '')} · ${escapeHtml(t('plg.reviewed_by_khayt'))}</p>
-        ${updates ? `<p class="plg-consent-updates" style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;">${escapeHtml(updates)}</p>` : ''}
-        <p style="font-size:12.5px;margin:0 0 10px;">${escapeHtml(t('plg.consent_lead'))}</p>
+        <p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0 0 12px;">${escapeHtml(manifest.publisher || '')} · ${escapeHtml(manifest.version || '')} · ${escapeHtml(t('plg.reviewed_by_khayt'))}</p>
+        ${updates ? `<p class="plg-consent-updates" style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 8px;">${escapeHtml(updates)}</p>` : ''}
+        <p style="font-size:var(--fs-meta, 12.5px);margin:0 0 10px;">${escapeHtml(t('plg.consent_lead'))}</p>
         ${rows.map((r) => `
-          <div class="plg-consent-host" data-host="${escapeHtml(r.host)}" style="border:1px solid var(--border-soft);border-radius:8px;padding:8px 10px;margin-bottom:8px;">
-            <div style="font-family:var(--font-mono,monospace);font-size:12.5px;font-weight:600;" dir="ltr">${escapeHtml(r.host)}</div>
-            ${r.fields.length ? `<ul style="margin:6px 0 0;padding-inline-start:18px;font-size:12px;">${r.fields.map((f) =>
+          <div class="plg-consent-host" data-host="${escapeHtml(r.host)}" style="border:1px solid var(--border-soft);border-radius:var(--r-sm, 8px);padding:8px 10px;margin-bottom:8px;">
+            <div style="font-family:var(--font-mono,monospace);font-size:var(--fs-meta, 12.5px);font-weight:600;" dir="ltr">${escapeHtml(r.host)}</div>
+            ${r.fields.length ? `<ul style="margin:6px 0 0;padding-inline-start:18px;font-size:var(--fs-meta, 12px);">${r.fields.map((f) =>
               `<li data-field="${escapeHtml(f.key)}">${escapeHtml(fieldName(f.key))} <span style="color:var(--text-muted);">— ${escapeHtml(t('plg.cat.' + f.category))}</span></li>`).join('')}</ul>`
-              : `<p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('plg.consent_link_only'))}</p>`}
+              : `<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('plg.consent_link_only'))}</p>`}
           </div>`).join('')}
-        ${scopes.length ? `<p style="font-size:12px;margin:8px 0 0;">${escapeHtml(t('plg.consent_scopes'))}: ${scopes.map((s) => escapeHtml(t('plg.scope.' + s))).join(', ')}</p>` : ''}
-        <p style="font-size:11.5px;color:var(--text-muted);margin:10px 0 0;">${escapeHtml(t('plg.consent_keys_here'))}</p>
+        ${scopes.length ? `<p style="font-size:var(--fs-meta, 12px);margin:8px 0 0;">${escapeHtml(t('plg.consent_scopes'))}: ${scopes.map((s) => escapeHtml(t('plg.scope.' + s))).join(', ')}</p>` : ''}
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:10px 0 0;">${escapeHtml(t('plg.consent_keys_here'))}</p>
         <div class="btn-row">
           ${readOnly ? `<button class="btn primary" data-act="cancel">${escapeHtml(t('common.close'))}</button>` : `
           <button class="btn ghost" data-act="cancel">${escapeHtml(t('common.cancel'))}</button>
@@ -419,7 +419,7 @@ function pluginEditorHtml(attach, record) {
     const blocked = noCustomer && P && P.usesCustomer && P.usesCustomer(entry.manifest, { action: action.id });
     return `<button type="button" class="btn small" data-plugin-action="${escapeHtml(entry.id)}|${escapeHtml(action.id)}"${blocked
       ? ` disabled data-plugin-blocked="1" title="${escapeHtml(t('plg.no_customer'))}"` : ''}>${escapeHtml(pluginLabel(action.label))}</button>`
-      + (blocked ? `<span style="font-size:11.5px;color:var(--text-muted);align-self:center;">${escapeHtml(t('plg.no_customer'))}</span>` : '');
+      + (blocked ? `<span style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);align-self:center;">${escapeHtml(t('plg.no_customer'))}</span>` : '');
   };
   const input = ({ entry, field, editable }) => {
     const v = P ? P.fieldValue(record, entry.id, field.key) : null;
@@ -612,23 +612,23 @@ function pluginFirstSend(entry, mode) {
   const agreed = agreedAt && !isNaN(agreedAt)
     ? t('plg.agreed_on', { date: agreedAt.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' }), version: entry.version || m.version || '' })
     : '';
-  const link = (url, label) => `<a href="#" class="plg-policy-link" data-url="${escapeHtml(url)}" style="font-size:12.5px;">${escapeHtml(label)} ↗</a>`;
+  const link = (url, label) => `<a href="#" class="plg-policy-link" data-url="${escapeHtml(url)}" style="font-size:var(--fs-meta, 12.5px);">${escapeHtml(label)} ↗</a>`;
   return new Promise((resolve) => {
     const overlay = appendStackedModal(`
       <div class="modal plg-first-send" role="dialog" aria-modal="true" aria-labelledby="plgFirstTitle" style="max-width:520px;">
         <h3 id="plgFirstTitle">${escapeHtml(t('plg.first_title', { name }))}</h3>
-        <p style="font-size:12.5px;margin:0 0 10px;">${escapeHtml(t('plg.first_lead', { name }))}</p>
+        <p style="font-size:var(--fs-meta, 12.5px);margin:0 0 10px;">${escapeHtml(t('plg.first_lead', { name }))}</p>
         ${rows.map((r) => `
-          <div class="plg-consent-host" data-host="${escapeHtml(r.host)}" style="border:1px solid var(--border-soft);border-radius:8px;padding:8px 10px;margin-bottom:8px;">
-            <div style="font-family:var(--font-mono,monospace);font-size:12.5px;font-weight:600;" dir="ltr">${escapeHtml(r.host)}</div>
-            ${r.fields.length ? `<p style="font-size:12px;margin:4px 0 0;">${r.fields.map((f) => escapeHtml(fieldName(f.key))).join(' · ')}</p>`
-              : `<p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('plg.consent_link_only'))}</p>`}
+          <div class="plg-consent-host" data-host="${escapeHtml(r.host)}" style="border:1px solid var(--border-soft);border-radius:var(--r-sm, 8px);padding:8px 10px;margin-bottom:8px;">
+            <div style="font-family:var(--font-mono,monospace);font-size:var(--fs-meta, 12.5px);font-weight:600;" dir="ltr">${escapeHtml(r.host)}</div>
+            ${r.fields.length ? `<p style="font-size:var(--fs-meta, 12px);margin:4px 0 0;">${r.fields.map((f) => escapeHtml(fieldName(f.key))).join(' · ')}</p>`
+              : `<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('plg.consent_link_only'))}</p>`}
           </div>`).join('')}
-        ${keys.map(([host, names]) => `<p class="plg-first-keys" data-host="${escapeHtml(host)}" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.first_keys', { names: names.join(', '), host }))}</p>`).join('')}
-        ${scopes.length ? `<p class="plg-first-scopes" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.consent_scopes'))}: ${scopes.map((sc) => escapeHtml(t('plg.scope.' + sc))).join(', ')}</p>` : ''}
-        ${refresh ? `<p class="plg-first-refresh" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.consent_refresh', { n: String(refresh.every), host: refresh.host, field: refresh.fieldLabel }))}</p>` : ''}
+        ${keys.map(([host, names]) => `<p class="plg-first-keys" data-host="${escapeHtml(host)}" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.first_keys', { names: names.join(', '), host }))}</p>`).join('')}
+        ${scopes.length ? `<p class="plg-first-scopes" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.consent_scopes'))}: ${scopes.map((sc) => escapeHtml(t('plg.scope.' + sc))).join(', ')}</p>` : ''}
+        ${refresh ? `<p class="plg-first-refresh" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('plg.consent_refresh', { n: String(refresh.every), host: refresh.host, field: refresh.fieldLabel }))}</p>` : ''}
         ${links.given ? `<p class="plg-first-links" style="display:flex;gap:14px;margin:10px 0 0;">${links.privacy ? link(links.privacy, t('plg.policy_privacy')) : ''}${links.terms ? link(links.terms, t('plg.policy_terms')) : ''}</p>` : ''}
-        <p style="font-size:11.5px;color:var(--text-muted);margin:10px 0 0;">${escapeHtml(t('plg.first_once', { name }))}${agreed ? ' ' + escapeHtml(agreed) : ''}</p>
+        <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:10px 0 0;">${escapeHtml(t('plg.first_once', { name }))}${agreed ? ' ' + escapeHtml(agreed) : ''}</p>
         <div class="btn-row">
           <button class="btn ghost" data-act="cancel">${escapeHtml(t('common.cancel'))}</button>
           <button class="btn primary" data-act="ok">${escapeHtml(t(mode === 'send' ? 'plg.first_send' : 'plg.first_confirm'))}</button>

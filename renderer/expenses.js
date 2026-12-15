@@ -49,7 +49,7 @@ function renderRecurringStrip() {
   const more = due.length - 1;
   el.innerHTML = html`<div class="card" role="status" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;">
     <span style="flex:1;min-width:200px;"><strong>${t('exp.recurring_due')}:</strong> ${label}${exp.note ? ' · ' + String(exp.note).slice(0, 80) : ''}
-      ${more ? html`<span style="color:var(--text-muted);font-size:12px;margin-inline-start:6px;">${t(more === 1 ? 'exp.recurring_more_one' : 'exp.recurring_more', { n: more })}</span>` : ''}</span>
+      ${more ? html`<span style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin-inline-start:6px;">${t(more === 1 ? 'exp.recurring_more_one' : 'exp.recurring_more', { n: more })}</span>` : ''}</span>
     <button class="btn small primary" data-recur="add">${t('common.add') || 'Add'}</button>
     <button class="btn small ghost" data-recur="skip">${t('exp.recurring_skip')}</button>
   </div>`;
@@ -213,14 +213,14 @@ function openReceiptQr() {
     sizeLg: false,
     saveLabel: t('exp.receipt_use'),
     bodyHtml: `
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('exp.receipt_hint'))}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('exp.receipt_hint'))}</p>
       <button type="button" class="btn small" id="rqOpen">${escapeHtml(t('exp.receipt_open'))}</button>
       <label style="margin-top:12px;" for="rqText">${escapeHtml(t('exp.receipt_paste'))}</label>
       <div style="display:flex;gap:6px;">
         <input type="text" id="rqText" dir="ltr" spellcheck="false" autocomplete="off" style="font-family:var(--mono, monospace);flex:1;">
         <button type="button" class="btn small" id="rqRead">${escapeHtml(t('exp.receipt_read'))}</button>
       </div>
-      <p id="rqProblem" role="alert" style="font-size:12.5px;color:var(--danger);margin:10px 0 0;" hidden></p>
+      <p id="rqProblem" role="alert" style="font-size:var(--fs-meta, 12.5px);color:var(--danger);margin:10px 0 0;" hidden></p>
       <div id="rqCard" style="margin-top:12px;" hidden></div>`,
     onMount(modal) {
       const save = modal.querySelector('[data-act="save"]');
@@ -240,16 +240,16 @@ function openReceiptQr() {
         card.innerHTML = html`
           <div class="card" style="padding:10px 12px;margin:0;">
             <div style="font-weight:600;">${who}</div>
-            <div style="font-size:12px;color:var(--text-muted);" dir="auto">${t('exp.receipt_vat_number', { vat: r.vatNumber })}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${r.supplier ? t('exp.receipt_supplier') : t('exp.receipt_new_supplier')}
+            <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);" dir="auto">${t('exp.receipt_vat_number', { vat: r.vatNumber })}</div>
+            <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:2px;">${r.supplier ? t('exp.receipt_supplier') : t('exp.receipt_new_supplier')}
               ${r.supplier ? '' : html`<button type="button" class="btn small ghost" id="rqAddSupplier" style="margin-inline-start:6px;">${t('exp.receipt_add_supplier')}</button>`}</div>
             <div style="display:flex;gap:16px;margin-top:8px;font-variant-numeric:tabular-nums;">
               <span>${t('common.date')}: ${r.draft.date || '—'}</span>
               <span>${t('exp.amount')}: ${r.draft.amount.toFixed(2)}</span>
               ${r.draft.vatAmount ? html`<span>${t('exp.vat_paid')}: ${r.draft.vatAmount.toFixed(2)}</span>` : ''}
             </div>
-            ${cur !== 'SAR' ? html`<p style="font-size:12px;color:var(--warning, var(--text-muted));margin:8px 0 0;">${t('exp.receipt_sar', { currency: cur })}</p>` : ''}
-            ${r.duplicateOf ? html`<p style="font-size:12px;color:var(--danger);margin:8px 0 0;">${t('exp.receipt_duplicate')}</p>` : ''}
+            ${cur !== 'SAR' ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--warning, var(--text-muted));margin:8px 0 0;">${t('exp.receipt_sar', { currency: cur })}</p>` : ''}
+            ${r.duplicateOf ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--danger);margin:8px 0 0;">${t('exp.receipt_duplicate')}</p>` : ''}
           </div>`;
         card.querySelector('#rqAddSupplier')?.addEventListener('click', () => {
           // Stored with its number as `vat`, the field the Mac writes, so the
@@ -301,7 +301,7 @@ function showLinkedExpenses(orderId) {
   const linked = expenses.filter(e => e.orderId === orderId);
   const total = linked.reduce((s, e) => s + (+e.amount || 0), 0);
   const tableHtml = linked.length === 0
-    ? `<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:16px 0;">${escapeHtml(t('exp.no_linked'))}</p>`
+    ? `<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); text-align:center; padding:16px 0;">${escapeHtml(t('exp.no_linked'))}</p>`
     : `<div class="table-wrap"><table style="width:100%;">
         <thead><tr>
           <th>${escapeHtml(t('common.date'))}</th>
@@ -310,13 +310,13 @@ function showLinkedExpenses(orderId) {
           <th>${escapeHtml(t('exp.note'))}</th>
         </tr></thead>
         <tbody>${linked.map(e => `<tr>
-          <td style="font-size:12px; color:var(--text-dim);">${escapeHtml(e.date || '')}</td>
+          <td style="font-size:var(--fs-meta, 12px); color:var(--text-dim);">${escapeHtml(e.date || '')}</td>
           <td><span class="exp-cat-badge cat-${escapeHtml(expCategory(e))}">${escapeHtml(expCatLabel(e.category))}</span></td>
           <td style="color:var(--danger); font-variant-numeric:tabular-nums;">${fmtPrice(e.amount)}</td>
-          <td style="color:var(--text-muted); font-size:12.5px;">${escapeHtml(e.note || '')}</td>
+          <td style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px);">${escapeHtml(e.note || '')}</td>
         </tr>`).join('')}</tbody>
       </table></div>
-      <div style="text-align:end; font-size:13px; font-weight:600; margin-top:10px; color:var(--danger);">
+      <div style="text-align:end; font-size:var(--fs-body, 13px); font-weight:600; margin-top:10px; color:var(--danger);">
         ${escapeHtml(t('exp.sum.expenses'))}: ${fmtPrice(total)}
       </div>`;
   openFormModal({
@@ -360,7 +360,7 @@ async function emailOrderToClient(orderId, isQuote = false) {
       <p>Date: ${escapeHtml(order.date || '')}</p>
       ${!isQuote && settings.paymentInstructions ? `<p>${escapeHtml(settings.paymentInstructions)}</p>` : ''}
       <p>Thank you for your business!</p>
-      <p style="font-size:12px;color:#888;">— ${escapeHtml(shop)}</p>
+      <p style="font-size:var(--fs-meta, 12px);color:#888;">— ${escapeHtml(shop)}</p>
     </div>`;
     try {
       const result = await window.hubAPI.sendEmail({ to: client.email, subject: subjectText, body: htmlBody, smtpConfig: cfg });
@@ -541,12 +541,12 @@ function renderExpenses() {
     const more = filtered.length - page.length;
     tbody.innerHTML = html`${page.map(e => html`
       <tr data-expense-id="${e.id}">
-        <td style="font-family:var(--font-num); font-size:12px; color:var(--text-dim); white-space:nowrap;">${e.date}</td>
+        <td style="font-family:var(--font-num); font-size:var(--fs-meta, 12px); color:var(--text-dim); white-space:nowrap;">${e.date}</td>
         <td><span class="exp-cat-badge cat-${expCategory(e)}">${expCatLabel(e.category)}</span></td>
         <td style="font-weight:600; font-variant-numeric:tabular-nums; color:var(--danger);">${fmtPrice(e.amount)}</td>
-        <td style="color:var(--text-muted); font-size:12.5px;">
+        <td style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px);">
           ${e.note}
-          ${e.recurring ? html`<span class="rec-badge" style="font-size:10px;">🔁 ${t('exp.recurring_' + e.recurring)}${e.nextDue ? ' · ' + e.nextDue : ''}</span>` : ''}
+          ${e.recurring ? html`<span class="rec-badge" style="font-size:var(--fs-eyebrow, 10px);">🔁 ${t('exp.recurring_' + e.recurring)}${e.nextDue ? ' · ' + e.nextDue : ''}</span>` : ''}
           ${e.editedAt ? html`<span class="exp-edited">${t('exp.edited_short', { date: String(e.editedAt).slice(0, 10) })}</span>` : ''}
         </td>
         <td style="white-space:nowrap;">
@@ -590,7 +590,7 @@ function renderExpenses() {
         const pct = budget > 0 ? Math.min(100, (byCategory[c] / budget) * 100) : 0;
         const over = budget > 0 && byCategory[c] > budget;
         return html`
-        <div class="exp-summary-row" style="font-size:12.5px; flex-direction:column; align-items:stretch; gap:3px;">
+        <div class="exp-summary-row" style="font-size:var(--fs-meta, 12.5px); flex-direction:column; align-items:stretch; gap:3px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <span class="exp-cat-badge cat-${c}">${expCatLabel(c)}</span>
             <span style="color:${over ? 'var(--danger)' : 'var(--text-dim)'};">${fmtPrice(byCategory[c])}${budget > 0 ? ` / ${fmtPrice(budget)}` : ''}</span>
@@ -611,7 +611,7 @@ function renderExpenseBudgets() {
   const budgets = settings.expBudgets || {};
   const hasBudgets = EXP_CATEGORIES.some(c => (budgets[c] || 0) > 0);
   if (!hasBudgets) {
-    el.innerHTML = html`<p style="color:var(--text-muted); font-size:13px;">${t('exp.no_budgets')}</p>`;
+    el.innerHTML = html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px);">${t('exp.no_budgets')}</p>`;
     return;
   }
   // Budgets are monthly — use the active month if a month filter is selected, otherwise current month
@@ -633,10 +633,10 @@ function renderExpenseBudgets() {
       <td style="font-variant-numeric:tabular-nums; text-align:end; color:${pct >= 100 ? 'var(--danger)' : 'inherit'};">${fmtPrice(spent)}</td>
       <td style="font-variant-numeric:tabular-nums; text-align:end; color:${remaining >= 0 ? 'var(--success)' : 'var(--danger)'};">${remaining >= 0 ? fmtPrice(remaining) : '−' + fmtPrice(-remaining)}</td>
       <td style="min-width:120px; padding-inline-start:12px;">
-        <div style="background:rgba(255,255,255,0.08); border-radius:4px; height:8px; overflow:hidden;">
-          <div style="background:${barColor}; width:${pct.toFixed(1)}%; height:100%; border-radius:4px; transition:width 0.3s;"></div>
+        <div style="background:rgba(255,255,255,0.08); border-radius:var(--r-sm, 4px); height:8px; overflow:hidden;">
+          <div style="background:${barColor}; width:${pct.toFixed(1)}%; height:100%; border-radius:var(--r-sm, 4px); transition:width 0.3s;"></div>
         </div>
-        ${pct >= 100 ? html`<div style="font-size:10px; color:var(--danger); margin-top:2px;">${t('exp.over_budget')}</div>` : ''}
+        ${pct >= 100 ? html`<div style="font-size:var(--fs-eyebrow, 10px); color:var(--danger); margin-top:2px;">${t('exp.over_budget')}</div>` : ''}
       </td>
     </tr>`;
   });
@@ -668,7 +668,7 @@ function exportExpensesCsv() {
    ============================================================ */
 function renderAttachedFiles(files) {
   if (!files || files.length === 0) {
-    return `<p style="font-size:12px; color:var(--text-muted); margin:6px 0 0;">${escapeHtml(t('oe.no_files'))}</p>`;
+    return `<p style="font-size:var(--fs-meta, 12px); color:var(--text-muted); margin:6px 0 0;">${escapeHtml(t('oe.no_files'))}</p>`;
   }
   return files.map((f, i) => {
     const fmtSize = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB'
@@ -704,8 +704,8 @@ function buildProfitabilityHtml(order) {
   const estCol = estProfit >= 0 ? 'var(--success)' : 'var(--danger)';
 
   const statCell = (label, value, color = '') => `
-    <div style="background:var(--surface-2,rgba(255,255,255,.04)); padding:8px; border-radius:6px; text-align:center;">
-      <div style="color:var(--text-muted); font-size:11px;">${label}</div>
+    <div style="background:var(--surface-2,rgba(255,255,255,.04)); padding:8px; border-radius:var(--r-sm, 6px); text-align:center;">
+      <div style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${label}</div>
       <div style="font-weight:600;${color ? ` color:${color};` : ''}">${value}</div>
     </div>`;
 
@@ -726,22 +726,22 @@ function buildProfitabilityHtml(order) {
     const actualMargin = revenue > 0 ? (actualProfit / revenue) * 100 : 0;
     const actualCol    = actualProfit >= 0 ? 'var(--success)' : 'var(--danger)';
     actualRowHtml = `
-      <div style="font-size:11px; color:var(--text-muted); margin:8px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.actual_row'))}</div>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:13px;">
+      <div style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin:8px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.actual_row'))}</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:var(--fs-body, 13px);">
         ${statCell(escapeHtml(t('oe.revenue')), fmtPrice(revenue))}
         ${statCell(escapeHtml(t('oe.actual_cost')), fmtPrice(actualCost))}
-        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(actualProfit)} <span style="font-size:11px;">(${actualMargin.toFixed(0)}%)</span>`, actualCol)}
+        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(actualProfit)} <span style="font-size:var(--fs-eyebrow, 11px);">(${actualMargin.toFixed(0)}%)</span>`, actualCol)}
       </div>`;
   }
 
   return `
     <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <label style="margin-top:0;">${escapeHtml(t('oe.profitability'))}</label>
-      <div style="font-size:11px; color:var(--text-muted); margin:6px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.est_row'))}</div>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:13px;">
+      <div style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin:6px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.est_row'))}</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:var(--fs-body, 13px);">
         ${statCell(escapeHtml(t('oe.revenue')), fmtPrice(revenue))}
         ${statCell(escapeHtml(t('oe.est_cost')), fmtPrice(estCost))}
-        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(estProfit)} <span style="font-size:11px;">(${estMargin.toFixed(0)}%)</span>`, estCol)}
+        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(estProfit)} <span style="font-size:var(--fs-eyebrow, 11px);">(${estMargin.toFixed(0)}%)</span>`, estCol)}
       </div>
       ${actualRowHtml}
     </div>`;
@@ -876,8 +876,8 @@ function exportAccounting() {
             <input id="acctTaxCode" type="text" maxlength="40" placeholder="${escapeHtml(t('acct.tax_code_ph') || 'e.g. OUTPUT15')}" value="${escapeHtml((settings.accountingSync && settings.accountingSync.taxCode) || '')}">
           </div>
         </div>
-        <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('acct.mapping_hint') || 'Xero/Zoho require an account code and a tax code on imported invoices.')}</p>
-        <p id="acctFormatNote" style="font-size:11px;color:var(--text-muted);margin:4px 0 0;" hidden></p>
+        <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('acct.mapping_hint') || 'Xero/Zoho require an account code and a tax code on imported invoices.')}</p>
+        <p id="acctFormatNote" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;" hidden></p>
       </div>`,
     onMount(modal) {
       // Wafeq and Daftra both ask the person to match columns and names on
