@@ -5279,7 +5279,7 @@ extension KhaytAPIClient {
         let can = PhoneNetworkSwitch.can(.object(o))
         noteSignsDeltas(can.contains(Self.signsDeltasCapability), identity: credential.identityKey)
         // Verified: whether the host builds a copy of a job for this phone.
-        noteDuplicates(can.contains(DuplicateJob.capability), identity: credential.identityKey)
+        noteDuplicates(can.contains(DuplicateAsk.capability), identity: credential.identityKey)
         // Verified: the Mac's own word that it seals the book. Only ever SET,
         // and under the identity the verifying key was enrolled with.
         if can.contains(Self.storeSealCapability) {

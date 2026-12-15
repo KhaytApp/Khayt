@@ -21,7 +21,7 @@ struct DuplicateJobSheet: View {
     @State private var machineId = ""
     @State private var saving = false
     @State private var problem: String?
-    @State private var made: DuplicateJob.Made?
+    @State private var made: DuplicateAsk.Made?
 
     init(order: QueueOrder, isQuote: Bool, machines: [MachineInfo], currency: String?) {
         self.order = order
@@ -91,9 +91,9 @@ struct DuplicateJobSheet: View {
     }
 
     /// What the person changed, and nothing they did not.
-    var change: DuplicateJob.Change {
+    var change: DuplicateAsk.Change {
         let name = project.trimmingCharacters(in: .whitespacesAndNewlines)
-        return DuplicateJob.Change(
+        return DuplicateAsk.Change(
             project: name == (order.project ?? "").trimmingCharacters(in: .whitespacesAndNewlines) ? nil : name,
             dueDate: !isQuote && setDue ? Self.day(due) : nil,
             machineId: machineId.isEmpty ? nil : machineId)

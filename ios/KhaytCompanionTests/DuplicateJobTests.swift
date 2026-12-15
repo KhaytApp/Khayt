@@ -69,23 +69,23 @@ final class DuplicateJobTests: XCTestCase {
     // MARK: - The body (§2)
 
     func testOnlyTheThreeKeysEverTravel() throws {
-        XCTAssertEqual(try DuplicateJob.body(.init(), isQuote: false), [:], "another of this job, as it was")
-        let all = try DuplicateJob.body(.init(project: "  Second batch ", dueDate: "2026-12-20", machineId: "M-1"), isQuote: false)
+        XCTAssertEqual(try DuplicateAsk.body(.init(), isQuote: false), [:], "another of this job, as it was")
+        let all = try DuplicateAsk.body(.init(project: "  Second batch ", dueDate: "2026-12-20", machineId: "M-1"), isQuote: false)
         XCTAssertEqual(all, ["project": .string("Second batch"), "dueDate": .string("2026-12-20"), "machineId": .string("M-1")])
     }
 
     func testTheSheetRefusesWhatTheHostWould() {
-        XCTAssertThrowsError(try DuplicateJob.body(.init(project: "   "), isQuote: false)) {
-            XCTAssertEqual($0 as? DuplicateJob.Problem, .badProject)
+        XCTAssertThrowsError(try DuplicateAsk.body(.init(project: "   "), isQuote: false)) {
+            XCTAssertEqual($0 as? DuplicateAsk.Problem, .badProject)
         }
-        XCTAssertThrowsError(try DuplicateJob.body(.init(project: String(repeating: "x", count: 201)), isQuote: false))
-        XCTAssertNoThrow(try DuplicateJob.body(.init(project: String(repeating: "x", count: 200)), isQuote: false))
-        XCTAssertThrowsError(try DuplicateJob.body(.init(dueDate: "2026-02-30"), isQuote: false)) {
-            XCTAssertEqual($0 as? DuplicateJob.Problem, .badDue)
+        XCTAssertThrowsError(try DuplicateAsk.body(.init(project: String(repeating: "x", count: 201)), isQuote: false))
+        XCTAssertNoThrow(try DuplicateAsk.body(.init(project: String(repeating: "x", count: 200)), isQuote: false))
+        XCTAssertThrowsError(try DuplicateAsk.body(.init(dueDate: "2026-02-30"), isQuote: false)) {
+            XCTAssertEqual($0 as? DuplicateAsk.Problem, .badDue)
         }
-        XCTAssertThrowsError(try DuplicateJob.body(.init(dueDate: "20/12/2026"), isQuote: false))
-        XCTAssertThrowsError(try DuplicateJob.body(.init(dueDate: "2026-12-20"), isQuote: true)) {
-            XCTAssertEqual($0 as? DuplicateJob.Problem, .quoteHasNoDue)
+        XCTAssertThrowsError(try DuplicateAsk.body(.init(dueDate: "20/12/2026"), isQuote: false))
+        XCTAssertThrowsError(try DuplicateAsk.body(.init(dueDate: "2026-12-20"), isQuote: true)) {
+            XCTAssertEqual($0 as? DuplicateAsk.Problem, .quoteHasNoDue)
         }
     }
 
@@ -93,19 +93,19 @@ final class DuplicateJobTests: XCTestCase {
 
     func testOnlyASignedAnswerSaysAnything() {
         let body = Data(Self.made.utf8)
-        XCTAssertEqual(DuplicateJob.outcome(status: 201, body: body, verified: false, retryAfter: nil), .unknown,
+        XCTAssertEqual(DuplicateAsk.outcome(status: 201, body: body, verified: false, retryAfter: nil), .unknown,
                        "an unsigned 201 may be forged: unknown, never 'made'")
-        guard case .made(let made) = DuplicateJob.outcome(status: 201, body: body, verified: true, retryAfter: nil) else {
+        guard case .made(let made) = DuplicateAsk.outcome(status: 201, body: body, verified: true, retryAfter: nil) else {
             return XCTFail()
         }
-        XCTAssertEqual(made, DuplicateJob.Made(id: "J-9", project: "Arm", status: "pending", price: 164.04, duplicateOf: "J-1"))
-        XCTAssertEqual(DuplicateJob.outcome(status: 403, body: Data(#"{"reason":"device-key-required"}"#.utf8), verified: false,
+        XCTAssertEqual(made, DuplicateAsk.Made(id: "J-9", project: "Arm", status: "pending", price: 164.04, duplicateOf: "J-1"))
+        XCTAssertEqual(DuplicateAsk.outcome(status: 403, body: Data(#"{"reason":"device-key-required"}"#.utf8), verified: false,
                                             retryAfter: nil), .unknown, "an unsigned refusal is not believed either")
     }
 
     func testEachSignedRefusalHasItsWords() {
-        func said(_ status: Int, _ body: String) -> DuplicateJob.Outcome {
-            DuplicateJob.outcome(status: status, body: Data(body.utf8), verified: true, retryAfter: nil)
+        func said(_ status: Int, _ body: String) -> DuplicateAsk.Outcome {
+            DuplicateAsk.outcome(status: status, body: Data(body.utf8), verified: true, retryAfter: nil)
         }
         XCTAssertEqual(said(403, #"{"ok":false,"reason":"device-key-required"}"#), .refused(L10n.tr("dup.needs_key")))
         XCTAssertEqual(said(403, #"{"reason":"role-scope","required":"quote:write"}"#), .refused(L10n.tr("dup.needs_role")))
@@ -117,7 +117,7 @@ final class DuplicateJobTests: XCTestCase {
         XCTAssertEqual(said(404, #"{"error":"Machine not found"}"#), .refused(L10n.tr("dup.no_machine")))
         XCTAssertEqual(said(404, #"{"error":"Not found"}"#), .refused(L10n.tr("dup.no_route")), "an older host")
         XCTAssertEqual(said(503, #"{"ok":false,"reason":"busy"}"#), .wait(2))
-        XCTAssertEqual(DuplicateJob.outcome(status: 409, body: Data(#"{"code":"idempotency_in_flight"}"#.utf8), verified: true,
+        XCTAssertEqual(DuplicateAsk.outcome(status: 409, body: Data(#"{"code":"idempotency_in_flight"}"#.utf8), verified: true,
                                             retryAfter: "3"), .wait(3))
         XCTAssertEqual(said(422, #"{"code":"idempotency_key_reused"}"#), .keyReused)
         XCTAssertEqual(said(500, #"{"error":"The order rules could not be loaded"}"#), .unknown)
@@ -146,7 +146,7 @@ final class DuplicateJobTests: XCTestCase {
         XCTAssertEqual(made.price, 164.04, "the total is the host's, from its signed answer")
         XCTAssertEqual(RoleMac.sent.first { $0.name == Self.path }?.body, ["project": .string("Arm 2")])
         XCTAssertNotNil(keys.first ?? nil, "an Idempotency-Key on every copy")
-        XCTAssertNil(api.pendingRoute(form: DuplicateJob.form("J-1")), "a final answer lets the key go")
+        XCTAssertNil(api.pendingRoute(form: DuplicateAsk.form("J-1")), "a final answer lets the key go")
         // Another copy is another key.
         _ = try await api.duplicateJob("J-1", change: .init(), isQuote: false)
         XCTAssertEqual(Set(keys.compactMap { $0 }).count, 2)
@@ -166,7 +166,7 @@ final class DuplicateJobTests: XCTestCase {
         XCTAssertEqual(Set(keys.compactMap { $0 }).count, 1, "one key for every try")
         let nonces = RoleMac.nonces.filter { $0.name == Self.path }.map(\.nonce)
         XCTAssertEqual(Set(nonces).count, nonces.count, "a fresh nonce each try")
-        XCTAssertNotNil(api.pendingRoute(form: DuplicateJob.form("J-1")), "kept: it may have been made")
+        XCTAssertNotNil(api.pendingRoute(form: DuplicateAsk.form("J-1")), "kept: it may have been made")
         // Save again: the SAME request, the same key; the Mac replays, signed.
         RoleMac.unsigned = []
         let made = try await api.duplicateJob("J-1", change: .init(), isQuote: false, pause: { _ in })
@@ -209,7 +209,7 @@ final class DuplicateJobTests: XCTestCase {
         } catch let p as KhaytAPIClient.DuplicateProblem {
             XCTAssertEqual(p, .refused(L10n.tr("dup.no_parts")))
         }
-        XCTAssertNil(api.pendingRoute(form: DuplicateJob.form("J-1")))
+        XCTAssertNil(api.pendingRoute(form: DuplicateAsk.form("J-1")))
         XCTAssertEqual(keys.count, 1, "a refusal is final: not tried again")
     }
 
@@ -229,7 +229,7 @@ final class DuplicateJobTests: XCTestCase {
     func testTheMenuOffersDuplicateOnlyAfterTheHostSaidSoSigned() async throws {
         let api = phone()
         XCTAssertFalse(api.mayDuplicate(isQuote: false), "nothing said yet")
-        can(["devices", DuplicateJob.capability])
+        can(["devices", DuplicateAsk.capability])
         RoleMac.unsigned = ["GET /api/devices/self"]
         await api.learnDuplicates()
         XCTAssertFalse(api.mayDuplicate(isQuote: false), "an unsigned 'can' is not believed")
@@ -251,7 +251,7 @@ final class DuplicateJobTests: XCTestCase {
 
     func testAnOperatorCopiesJobsButNotQuotes() async throws {
         let api = phone(role: "operator")
-        can([DuplicateJob.capability])
+        can([DuplicateAsk.capability])
         await api.learnDuplicates()
         XCTAssertTrue(api.mayDuplicate(isQuote: false))
         XCTAssertFalse(api.mayDuplicate(isQuote: true), "a new quote is pricing (quote:write)")
@@ -259,7 +259,7 @@ final class DuplicateJobTests: XCTestCase {
 
     func testAnotherHostsWordDoesNotCount() async throws {
         let api = phone()
-        can([DuplicateJob.capability])
+        can([DuplicateAsk.capability])
         await api.learnDuplicates()
         XCTAssertTrue(api.mayDuplicate(isQuote: false))
         settings?.macIdentityKey = "another-mac"
@@ -272,7 +272,7 @@ final class DuplicateJobTests: XCTestCase {
         let order = QueueOrder(id: "J-1", project: "Arm", client: nil, status: "pending", machine: nil, machineId: nil,
                                dueDate: nil, priority: nil)
         let sheet = DuplicateJobSheet(order: order, isQuote: false, machines: [], currency: "SAR")
-        XCTAssertEqual(sheet.change, DuplicateJob.Change(), "the name as it was is not sent")
+        XCTAssertEqual(sheet.change, DuplicateAsk.Change(), "the name as it was is not sent")
         XCTAssertEqual(DuplicateJobSheet.day(Date(timeIntervalSince1970: 1_797_768_000)), "2026-12-20")
     }
 }

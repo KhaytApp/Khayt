@@ -9,7 +9,11 @@ import KhaytCore
 /// (project, due date, machine). It never sends a price, a part or a margin:
 /// a copy is priced on the host, and the total the phone shows is the one in
 /// the host's SIGNED answer. Nothing here computes money.
-enum DuplicateJob {
+/// Named `DuplicateAsk`, not `DuplicateJob`: KhaytCore's `DuplicateJob` (the
+/// Mac's native jobInput, proven against duplicate-job-vectors.json) builds the
+/// copy when this phone holds the book itself, and an app type of the same
+/// name would hide it.
+enum DuplicateAsk {
     /// In the signed `can` of `/api/devices/self` when the host serves the route.
     static let capability = "duplicate-job"
 

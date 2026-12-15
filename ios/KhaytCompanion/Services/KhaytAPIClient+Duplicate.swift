@@ -37,16 +37,16 @@ extension KhaytAPIClient {
     /// retry, even after the app restarts, replays the first answer and never
     /// makes a second job. Every try is signed with a fresh nonce, and only a
     /// reply MAC over that nonce is believed.
-    func duplicateJob(_ id: String, change: DuplicateJob.Change, isQuote: Bool,
+    func duplicateJob(_ id: String, change: DuplicateAsk.Change, isQuote: Bool,
                       pause: (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) })
-        async throws -> DuplicateJob.Made {
+        async throws -> DuplicateAsk.Made {
         let body: [String: JSONValue]
-        do { body = try DuplicateJob.body(change, isQuote: isQuote) } catch let p as DuplicateJob.Problem {
+        do { body = try DuplicateAsk.body(change, isQuote: isQuote) } catch let p as DuplicateAsk.Problem {
             throw DuplicateProblem.refused(p.message)
         }
         guard settings.device != nil else { throw DuplicateProblem.refused(L10n.tr("dup.needs_key")) }
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
-        let shop = routeShop, form = DuplicateJob.form(id)
+        let shop = routeShop, form = DuplicateAsk.form(id)
         let digest = PendingRoutes.digest(bytes)
         let key: String
         if let held = PendingRoutes.entry(shop: shop, form: form) {
@@ -59,12 +59,12 @@ extension KhaytAPIClient {
         }
         for attempt in 0..<Self.duplicateTries {
             let signing = Signing()
-            var outcome = DuplicateJob.Outcome.unknown
-            if let (data, response) = try? await request(path: DuplicateJob.path(id), method: "POST", body: bytes,
+            var outcome = DuplicateAsk.Outcome.unknown
+            if let (data, response) = try? await request(path: DuplicateAsk.path(id), method: "POST", body: bytes,
                                                          requiresPin: true,
                                                          headers: [Self.idempotencyHeader: key], signing: signing),
                let http = response as? HTTPURLResponse {
-                outcome = DuplicateJob.outcome(status: http.statusCode, body: data, verified: signing.verifies(http, data),
+                outcome = DuplicateAsk.outcome(status: http.statusCode, body: data, verified: signing.verifies(http, data),
                                                retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
             }
             switch outcome {
