@@ -1,0 +1,1 @@
+- A phone paired to the Windows or Linux app can see a job's time-lapse and ask the computer to keep it as proof, as it can with the Mac. Only a signed, enrolled phone may ask; a viewer's phone can see it but not keep it.

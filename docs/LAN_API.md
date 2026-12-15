@@ -1364,7 +1364,7 @@ A phone paired with this Mac carries a **role**: owner, manager, operator or vie
 
 Signed by a paired device. Answers what that device is: `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`. A request with the owner PIN and no device signature is 403 `device-auth`. A role change takes effect on the next request; nothing is re-keyed.
 
-`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today one value: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served. An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today two values: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served. An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
 
 #### A signed `device-revoked` (Mac only)
 
@@ -1679,7 +1679,7 @@ It is not refused while the printer is printing: a stamp made before a print end
 
 ### `GET /api/orders/{id}/timelapse`
 
-> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+> **Both computers** (the Mac since Nov 2026; Windows/Linux since Dec 2026, `lib/lan-server.js` with `lib/main/timelapse-keep.js`). The answers are `lib/timelapse-attach.js phoneState` / `keepAnswer` on both, held to `test/fixtures/timelapse-phone-vectors.json`.
 
 Whether a finished job has a time-lapse on its printer, and whether it has been kept with the job.
 
@@ -1704,9 +1704,9 @@ Whether a finished job has a time-lapse on its printer, and whether it has been 
 
 ### `POST /api/orders/{id}/timelapse/keep`
 
-> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+> **Both computers** (the Mac since Nov 2026; Windows/Linux since Dec 2026, `lib/lan-server.js` with `lib/main/timelapse-keep.js`). The answers are `lib/timelapse-attach.js phoneState` / `keepAnswer` on both, held to `test/fixtures/timelapse-phone-vectors.json`.
 
-**Keep as proof**: the Mac copies the job's time-lapse from the printer into the job's files (`order-files/`, the folder the Windows/Linux app keeps a job's files in) and adds it to the job's `attachedFiles`, as the other app's own button does. No body. **The answer comes when the copy is done**, which over the shop's network can take a minute for a large video: use a long timeout.
+**Keep as proof**: the computer copies the job's time-lapse from the printer into the job's files (`order-files/`, the folder the Windows/Linux app keeps a job's files in) and adds it to the job's `attachedFiles`, as the other app's own button does. No body. **The answer comes when the copy is done**, which over the shop's network can take a minute for a large video: use a long timeout.
 
 **What it does, and nothing else:** one `GET` to the printer for that one file; one file written; one row added to the job. The printer is told nothing.
 
@@ -1714,7 +1714,9 @@ Whether a finished job has a time-lapse on its printer, and whether it has been 
 
 **Requires a signed, enrolled phone**, as above.
 
-**Role:** `orders:write` in `lib/device-roles.js`: an operator's, a manager's or the owner's phone, the phone's form of the computers' own rule (whoever may edit jobs). A viewer's phone is refused with `403 {"reason":"role-scope","required":"orders:write"}`. `GET /api/devices/self` lists `"timelapse-keep"` in `can` when this Mac serves it and the role may ask.
+**Role:** `orders:write` in `lib/device-roles.js`: an operator's, a manager's or the owner's phone, the phone's form of the computers' own rule (whoever may edit jobs). A viewer's phone is refused with `403 {"reason":"role-scope","required":"orders:write"}`. `GET /api/devices/self` lists `"timelapse-keep"` in `can` when this computer serves it and the role may ask.
+
+**Windows/Linux only:** no body is taken. A request with one is `413 {"ok":false,"reason":"no-body-expected"}`, and a `Content-Type` other than JSON is `415 {"ok":false,"reason":"unsupported-type"}`; the phone sends neither. A job id that decodes to a slash, a backslash, a control character or a dot segment is never looked up.
 
 **Response 201:** `{"ok":true,"state":"kept","bytes":35651584,"filename":"J-12-timelapse-mb3k2a1.mp4"}`. `bytes` is what was written.
 **Response 200:** `{"ok":true,"state":"kept"}` (it was kept already), or `{"ok":true,"state":"link","reason":"over-budget"|"size-unknown","bytes"?:…,"maxBytes":157286400}` (not copied; it stays on the printer).
@@ -1727,7 +1729,7 @@ Whether a finished job has a time-lapse on its printer, and whether it has been 
 | 409 | `no-timelapse`: the job has none a copy could be made of |
 | 409 | `no-machine`: its printer is no longer one of the shop's Moonraker printers |
 | 409 | `copying`: a copy for this job is already running |
-| 409 | `cancelled`: somebody at the Mac stopped that copy; nothing was kept |
+| 409 | `cancelled`: somebody at the computer stopped that copy; nothing was kept |
 | 409 | `read-only`: this Mac is showing the sample book, or another computer holds the book |
 | 500 | `not-saved`: the copy was made and the job could not be written (the copy is removed); `message` says why |
 | 502 | `printer-unreachable`: the printer did not hand the file over |
