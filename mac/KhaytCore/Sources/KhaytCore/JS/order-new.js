@@ -242,6 +242,20 @@
   function mintOrderId(jobNumber, bytes) { return `${jobNumber}-${idTag(bytes)}`; }
 
   /**
+   * An offline job's id: `${prefix}-${year}-<ms since 1970>-<4 hex>`, exactly as the phone's offline
+   * New order mints it (iOS `BookWriter.orderRecord`). No counter, nothing two devices hand out
+   * twice. `bytes[0..1]` are the hex (`ctx.tokens.id`); without them, `Math.random`.
+   */
+  function offlineOrderId(prefix, year, now, bytes) {
+    let hex = '';
+    for (let k = 0; k < 2; k++) {
+      const b = bytes && bytes.length > k ? (Number(bytes[k]) & 0xff) : Math.floor(Math.random() * 256);
+      hex += b.toString(16).padStart(2, '0');
+    }
+    return `${prefix}-${year}-${now.getTime()}-${hex}`;
+  }
+
+  /**
    * The reference a person reads for a job: `jobNumber`, else the id. Every
    * screen, page, message and log line a person reads shows this; the id
    * stays the key. renderer/util.js `jobRef` and the Mac's `Order.reference`
@@ -826,10 +840,18 @@
     const given = c.allocated && typeof c.allocated === 'object' ? c.allocated : null;
     const givenInv = given && given.invoice && typeof given.invoice.number === 'string' && given.invoice.seq4 ? given.invoice : null;
     const givenSeq = given && typeof given.quoteSeq === 'string' && given.quoteSeq ? given.quoteSeq : null;
-    const invoice = asQuote ? null : (givenInv || allocateInvoice(settings, year, orders));
+    // OFFLINE (`ctx.offline === true`): a phone writing its own book, whose copy of `settings` it
+    // never writes back (settings travel no outbox). A number taken from that copy would be handed
+    // out again by the computer that owns the counter: a duplicated TAX invoice number. So nothing
+    // is allocated and no counter moves. The id is the counter-free form the phone's offline New
+    // order has always minted, `${prefix}-${year}-<ms>-<4 hex>` (iOS BookWriter.orderRecord), which
+    // `highestSeq` never counts. A plain job's id is its invoice number (`invoiceNumberOwed`); a quote
+    // gets its number when accepted (`ensureInvoiceNumber`), as for every phone-made job before.
+    const offline = c.offline === true;
+    const invoice = asQuote || offline ? null : (givenInv || allocateInvoice(settings, year, orders));
     const invoiceNum = invoice ? invoice.number : null;
-    const seq = asQuote ? (givenSeq || allocateQuoteSeq(settings, year, orders)) : invoice.seq4;
-    const jobNumber = `${prefix}-${year}-${seq}`;
+    const seq = offline ? null : asQuote ? (givenSeq || allocateQuoteSeq(settings, year, orders)) : invoice.seq4;
+    const jobNumber = offline ? undefined : `${prefix}-${year}-${seq}`;
 
     const deposit = toJob(positive(i.depositAmount));
     const finalPrice = +quote.total.toFixed(2);
@@ -837,7 +859,7 @@
     const shippingCost = toJob(positive(i.shippingCost));
     const rushFee = quote.rushFee > 0 ? +quote.rushFee.toFixed(2) : 0;
     // Unique across computers; `jobNumber` is the readable half (mintOrderId).
-    const id = mintOrderId(jobNumber, tokens.id);
+    const id = offline ? offlineOrderId(prefix, year, now, tokens.id) : mintOrderId(jobNumber, tokens.id);
     // Every part leaves here with an id. A cart part without one used to be
     // stored without one, and the Mac then made one up on every read
     // (lib/part-ids.js says why that broke editing it).
@@ -1006,7 +1028,10 @@
       ...(slicerOrigin(i.fromSlicer) ? { fromSlicer: slicerOrigin(i.fromSlicer) } : {}),
     };
     // Issued here (a real invoice, not a quote): stamped (stampIssued).
+    // Offline: no number, so no issue stamp either; a stamp on an unnumbered job is a stray one
+    // (`issuedWithoutNumber`, #3255). It is stamped when it is first numbered or invoiced.
     if (invoice) stampIssued(created, settings, c.clients);
+    if (offline) delete created.jobNumber;
     return created;
   }
 
