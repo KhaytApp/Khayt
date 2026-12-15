@@ -2269,3 +2269,7 @@
 "dup.refused" = "Der Mac hat die Kopie abgelehnt.";
 "dup.unknown" = "Keine klare Antwort vom Mac. Die Kopie wurde vielleicht erstellt: Erneutes Duplizieren sendet dieselbe Anfrage, und der Mac erstellt sie nicht zweimal.";
 "dup.key_reused" = "Der Mac hat eine wiederholte Anfrage abgelehnt. Nichts wurde kopiert; versuch es erneut.";
+"dup.footer.job.here" = "Neu berechnet nach den Regeln des Shops auf diesem iPhone. Teile, Extras und Notizen kommen mit; Zahlungen und Daten nicht.";
+"dup.footer.quote.here" = "Die Kopie eines Angebots ist ein neues Angebot, neu berechnet nach den Regeln des Shops auf diesem iPhone.";
+"dup.made.note.here" = "Auf diesem iPhone berechnet. Jetzt unter Aufträge; es geht mit deinen anderen Änderungen an den Mac.";
+"dup.made.quote_note.here" = "Auf diesem iPhone berechnet. Jetzt unter Angebote; es geht mit deinen anderen Änderungen an den Mac.";

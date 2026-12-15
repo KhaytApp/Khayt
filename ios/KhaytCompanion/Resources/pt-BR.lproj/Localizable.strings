@@ -2269,3 +2269,7 @@
 "dup.refused" = "O Mac recusou a cópia.";
 "dup.unknown" = "Sem resposta clara do Mac. A cópia pode ter sido feita: duplicar de novo envia o mesmo pedido, e o Mac não a fará duas vezes.";
 "dup.key_reused" = "O Mac recusou um pedido repetido. Nada foi copiado; tente de novo.";
+"dup.footer.job.here" = "Recalculado pelas regras da oficina neste celular. Peças, extras e notas vêm junto; pagamentos e datas, não.";
+"dup.footer.quote.here" = "A cópia de um orçamento é um novo orçamento, recalculado pelas regras da oficina neste celular.";
+"dup.made.note.here" = "Calculado neste celular. Já está em Trabalhos e vai para o Mac com suas outras alterações.";
+"dup.made.quote_note.here" = "Calculado neste celular. Já está em Orçamentos e vai para o Mac com suas outras alterações.";

@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// "Duplicate job" (Figma 455:372): another of this job, built by the host by
-/// the shop's own rules (duplicate-job-lan.md). The person may rename it, give
-/// it a due date (a job, never a quote) and put it on a machine; nothing else.
-/// The total shown after Save is the one in the host's SIGNED answer: the
-/// phone works out no price. Cancel writes nothing.
+/// "Duplicate job" (Figma 455:372): another of this job, built by the shop's
+/// own rules (duplicate-job-lan.md): by the host, or on the phone that keeps
+/// the book (§6, `BookWriter.duplicate`, through the engine). The person may
+/// rename it, give it a due date (a job, never a quote) and put it on a
+/// machine; nothing else. The total shown after Save is the rule's answer
+/// (the host's SIGNED one when the host made it): Swift works out no price.
+/// Cancel writes nothing.
 struct DuplicateJobSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var ordersNav: OrdersNavigationState
@@ -37,6 +39,12 @@ struct DuplicateJobSheet: View {
         #endif
     }
 
+    /// The words for a copy priced on this phone (it keeps the book) or by the Mac.
+    private var here: String {
+        if let book = api.writableBook, book.exists { return ".here" }
+        return ""
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -46,7 +54,7 @@ struct DuplicateJobSheet: View {
                         if let price = made.price {
                             LabeledContent(L10n.tr("dup.made.total"), value: Money.text(price, currency))
                         }
-                    } footer: { Text(L10n.tr(isQuote ? "dup.made.quote_note" : "dup.made.note")) }
+                    } footer: { Text(L10n.tr((isQuote ? "dup.made.quote_note" : "dup.made.note") + here)) }
                     Button(L10n.tr("dup.open_copy")) {
                         let id = made.id
                         dismiss()
@@ -55,7 +63,7 @@ struct DuplicateJobSheet: View {
                 } else {
                     Section {
                         TextField(L10n.tr("dup.project"), text: $project)
-                    } footer: { Text(L10n.tr(isQuote ? "dup.footer.quote" : "dup.footer.job")) }
+                    } footer: { Text(L10n.tr((isQuote ? "dup.footer.quote" : "dup.footer.job") + here)) }
                     if !isQuote {
                         Section {
                             Toggle(L10n.tr("dup.set_due"), isOn: $setDue)
