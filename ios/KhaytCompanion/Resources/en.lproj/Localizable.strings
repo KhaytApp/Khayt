@@ -784,6 +784,7 @@
 "calc.cost" = "Costs you";
 "calc.keeps" = "You keep";
 "calc.overhead" = "Overhead (fixed costs)";
+"calc.overhead_unknown" = "The shop's overhead couldn't be worked out, so there's no price yet. A price without it would be too low. Try again.";
 "calc.per_piece" = "Where one piece's cost goes";
 "calc.add_colour" = "Add filament / colour";
 "calc.remove_colour" = "Remove this colour";

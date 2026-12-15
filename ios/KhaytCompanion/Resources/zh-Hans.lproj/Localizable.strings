@@ -784,6 +784,7 @@
 "calc.cost" = "你的成本";
 "calc.keeps" = "你的利润";
 "calc.overhead" = "间接费用（固定成本）";
+"calc.overhead_unknown" = "无法计算店铺的间接费用，因此暂时没有价格。不计间接费用的价格会过低。请重试。";
 "calc.per_piece" = "单件成本构成";
 "calc.add_colour" = "添加耗材/颜色";
 "calc.remove_colour" = "移除此颜色";

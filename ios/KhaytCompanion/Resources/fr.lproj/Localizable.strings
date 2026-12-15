@@ -784,6 +784,7 @@
 "calc.cost" = "Vous coûte";
 "calc.keeps" = "Vous gardez";
 "calc.overhead" = "Frais généraux (coûts fixes)";
+"calc.overhead_unknown" = "Les frais généraux de l'atelier n'ont pas pu être calculés : pas encore de prix. Sans eux, il serait trop bas. Réessayez.";
 "calc.per_piece" = "Où va le coût d’une pièce";
 "calc.add_colour" = "Ajouter un filament / une couleur";
 "calc.remove_colour" = "Supprimer cette couleur";

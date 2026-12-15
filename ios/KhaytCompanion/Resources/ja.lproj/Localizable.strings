@@ -784,6 +784,7 @@
 "calc.cost" = "原価";
 "calc.keeps" = "利益";
 "calc.overhead" = "間接費(固定費)";
+"calc.overhead_unknown" = "ショップの間接費を計算できなかったため、まだ価格を出せません。間接費なしでは安すぎる価格になります。もう一度お試しください。";
 "calc.per_piece" = "1個あたりの原価の内訳";
 "calc.add_colour" = "フィラメント/色を追加";
 "calc.remove_colour" = "この色を削除";

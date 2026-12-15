@@ -784,6 +784,7 @@
 "calc.cost" = "Kosten für dich";
 "calc.keeps" = "Du behältst";
 "calc.overhead" = "Gemeinkosten (Fixkosten)";
+"calc.overhead_unknown" = "Die Gemeinkosten des Shops ließen sich nicht berechnen, daher noch kein Preis. Ohne sie wäre er zu niedrig. Versuch es noch einmal.";
 "calc.per_piece" = "Wohin die Kosten eines Stücks fließen";
 "calc.add_colour" = "Filament / Farbe hinzufügen";
 "calc.remove_colour" = "Diese Farbe entfernen";

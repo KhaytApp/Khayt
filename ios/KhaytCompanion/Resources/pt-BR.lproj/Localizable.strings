@@ -784,6 +784,7 @@
 "calc.cost" = "Custa para você";
 "calc.keeps" = "Você fica com";
 "calc.overhead" = "Despesas gerais (custos fixos)";
+"calc.overhead_unknown" = "Não foi possível calcular as despesas gerais da oficina, então ainda não há preço. Sem elas, ele ficaria baixo demais. Tente de novo.";
 "calc.per_piece" = "Para onde vai o custo de uma peça";
 "calc.add_colour" = "Adicionar filamento / cor";
 "calc.remove_colour" = "Remover esta cor";

@@ -784,6 +784,7 @@
 "calc.cost" = "Te cuesta";
 "calc.keeps" = "Te queda";
 "calc.overhead" = "Gastos generales (costes fijos)";
+"calc.overhead_unknown" = "No se pudieron calcular los gastos generales del taller, así que aún no hay precio. Sin ellos sería demasiado bajo. Inténtalo de nuevo.";
 "calc.per_piece" = "Adónde va el coste de una pieza";
 "calc.add_colour" = "Añadir filamento / color";
 "calc.remove_colour" = "Eliminar este color";
