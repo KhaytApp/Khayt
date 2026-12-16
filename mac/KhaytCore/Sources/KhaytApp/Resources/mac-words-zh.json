@@ -1410,6 +1410,7 @@
  "mac.life_unretire": "恢复使用",
  "mac.linked_download": "下载到这台 Mac",
  "mac.linked_hint": "NAS、外置磁盘或共享文件夹：其中的模型会出现在模型库中，已测量并带有图片，并保持在原位——不会拷贝、移动或删除任何内容。取消关联会将它们从模型库中移除，文件保持不变。",
+ "mac.linked_open_with": "在访达中设置了“打开方式”的文件，读取文件夹时会被跳过，Khayt 也不会打开它。",
  "mac.linked_link": "关联文件夹",
  "mac.linked_not_vault": "该文件夹就是模型库本身——已被索引。",
  "mac.linked_holds_library": "该文件夹包含模型库的文件夹。请改为关联其中的一个文件夹。",

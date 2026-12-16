@@ -1410,6 +1410,7 @@
  "mac.life_unretire": "Hizmete Geri Al",
  "mac.linked_download": "Bu Mac'e indir",
  "mac.linked_hint": "Bir NAS, harici sürücü veya paylaşılan klasör: modelleri kitaplıkta ölçülmüş ve resimli olarak görünür ve tam olarak olduğu yerde kalır — hiçbir şey kopyalanmaz, taşınmaz veya silinmez. Bağlantıyı kaldırmak onları kitaplıktan çıkarır ve dosyalara dokunmaz.",
+ "mac.linked_open_with": "Finder’da “Birlikte Aç” seçimi yapılmış bir dosya, klasör okunurken atlanır ve Khayt onu açmaz.",
  "mac.linked_link": "Klasör bağla",
  "mac.linked_not_vault": "Bu klasör kitaplığın kendisine ait — zaten dizinlendi.",
  "mac.linked_holds_library": "Bu klasör kitaplığın klasörünü içeriyor. Bunun yerine içindeki bir klasörü bağlayın.",

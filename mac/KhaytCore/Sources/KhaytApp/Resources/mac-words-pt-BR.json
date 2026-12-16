@@ -1410,6 +1410,7 @@
  "mac.life_unretire": "Devolver ao serviço",
  "mac.linked_download": "Baixar para este Mac",
  "mac.linked_hint": "Um NAS, um disco externo ou uma pasta compartilhada: os modelos dele aparecem na biblioteca, medidos e com imagem, e continuam exatamente onde estão — nada é copiado, movido ou excluído. Desvincular os tira da biblioteca e deixa os arquivos em paz.",
+ "mac.linked_open_with": "Um arquivo com uma opção “Abrir com” escolhida no Finder é ignorado ao ler uma pasta, e o Khayt não o abre.",
  "mac.linked_link": "Vincular uma pasta",
  "mac.linked_not_vault": "Essa pasta é a própria da biblioteca — já está indexada.",
  "mac.linked_holds_library": "Essa pasta contém a pasta da biblioteca. Vincule uma pasta dentro dela.",
