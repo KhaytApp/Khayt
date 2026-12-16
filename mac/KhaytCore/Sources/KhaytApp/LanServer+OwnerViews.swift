@@ -67,7 +67,7 @@ extension LanServer {
     /// Nil for an id nobody enrolled.
     func roleHeld(by id: String) async -> String? {
         guard let stored = host.devices.rulesRecord(id) else { return nil }
-        let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"], rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+        let device = KhaytEngine.deviceRecord(stored: stored)
         return try? await host.engine.deviceRole(device)
     }
 }

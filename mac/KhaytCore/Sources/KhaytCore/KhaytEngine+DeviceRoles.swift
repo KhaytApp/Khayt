@@ -16,12 +16,46 @@ extension KhaytEngine {
 
     /// A device as the rule reads it: `kind`, `role` and `rolesVersion`
     /// exactly as stored. An absent field is absent, never an empty string.
-    public static func deviceRecord(kind: String?, role: String?, rolesVersion: Int?) -> JSONValue {
+    public static func deviceRecord(kind: String?, role: String?, rolesVersion: Int?, grants: [String] = []) -> JSONValue {
         var o: [String: JSONValue] = [:]
         if let kind { o["kind"] = .string(kind) }
         if let role { o["role"] = .string(role) }
         if let rolesVersion { o["rolesVersion"] = .number(Double(rolesVersion)) }
+        // The owner's grants as stored (J11 B2); the rule honours them on a manager phone only.
+        if !grants.isEmpty { o["grants"] = .array(grants.map(JSONValue.string)) }
         return .object(o)
+    }
+
+    /// The same, from `LanDevices.rulesRecord`'s strings (grants comma-joined).
+    public static func deviceRecord(stored: [String: String]) -> JSONValue {
+        deviceRecord(kind: stored["kind"], role: stored["role"], rolesVersion: stored["rolesVersion"].flatMap(Int.init),
+                     grants: (stored["grants"] ?? "").split(separator: ",").map(String.init))
+    }
+
+    /// `heldScopes(device)`: what this device may do, its role's scopes and
+    /// the owner's grants that count on it. What `/api/devices/self` answers.
+    ///
+    /// Swift, not a new crossing (test/mac-js-ceiling.test.js): the role and
+    /// its scopes come from the rule as before, and the grants that count are
+    /// `heldGrants`, held to the same vectors (`OrderCancelScopeTests`).
+    public func deviceHeldScopes(_ device: JSONValue) throws -> [String] {
+        let role = try deviceRole(device)
+        let base = try deviceScopes(role: role)
+        return base + Self.heldGrants(device, role: role).filter { !base.contains($0) }
+    }
+
+    /// `lib/device-roles.js` GRANTS and GRANT_ROLES.
+    public static let deviceGrants = ["orders:cancel"]
+    public static let deviceGrantRoles = ["manager"]
+
+    /// `grantsOf(device)`: the grants a PHONE's record holds that its role may
+    /// hold (`role` is the rule's `roleOf`), each once, in GRANTS order.
+    public static func heldGrants(_ device: JSONValue, role: String) -> [String] {
+        guard case .object(let o) = device, deviceGrantRoles.contains(role) else { return [] }
+        if let kind = o["kind"], kind != .null { return [] }
+        guard case .array(let list)? = o["grants"] else { return [] }
+        let given = Set(list.compactMap { if case .string(let s) = $0 { return s }; return nil })
+        return deviceGrants.filter { given.contains($0) }
     }
 
     /// `allowsDevice(device, path, method)`. `path` is the path the router

@@ -1,0 +1,2 @@
+- A paired phone can now cancel a job or mark a finished job delivered over the LAN, on the desktop and the Mac. Declining a quote needs a manager's phone. Cancelling any other job needs a "May cancel jobs" permission the owner ticks for one manager's phone at the computer. Changing that phone's role takes the permission away, and pairing it again starts without it. A job in QC still can't be cancelled; it is failed instead.
+- The LAN API's job routes check a phone's permissions more strictly: a job's status is changed only through the job's own address.

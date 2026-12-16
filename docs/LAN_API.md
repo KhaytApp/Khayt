@@ -1010,6 +1010,27 @@ Update order status. **Requires owner PIN.**
 
 Pass `"machineId": null` to unassign a printer.
 
+**Cancelling (J11 B2, Dec 2026; both computers).** `{ "status": "cancelled" }` is taken through the status gate, as the board's Cancel is: history, the timer stopped, `cancelledAt` (the VAT leaves its period), payments kept.
+
+- A quote awaiting its customer is **declined** under `quote:write` (a manager). Any other job needs `orders:cancel`, a **grant** the owner ticks on one manager phone at the computer (`lib/device-roles.js` GRANTS): no role but the owner carries it, it counts only on a manager, a change of role clears it, and no LAN route writes it. An API token never holds it (403 `{"error":"insufficient_scope","required":"orders:cancel"}`).
+- Missing scope: 403 `{"reason":"role-scope","required":"orders:cancel"}` (or `"quote:write"` for a quote), signed, the book untouched.
+- A job in QC: 409 `{"error":"Move refused","code":"qc_fail_not_cancel","params":{}}`. It is failed, never cancelled.
+- Voided or credited: 409 `{"error":"This job is voided or credited.","code":"not_cancellable"}`.
+- Already cancelled (a quote already declined too): 200 with the same body and nothing written.
+- Judged again on the job inside the write: a decline that loses the race to the customer's yes (the job is an order by then) is 403 `{"reason":"role-scope","required":"orders:cancel"}` unless the caller holds the scope, and nothing is written.
+- **Every** answer to a signed phone is signed back (`x-khayt-reply-mac`): the 200s, the 403, 404, 409s, a 400 for a broken body, and an `Idempotency-Key` replay or refusal. The iPhone treats an unsigned answer here as no answer. The route is a keyed action: a key replays the first answer.
+- Only `/api/orders/:id` exactly. A `PATCH` (or `PUT`/`DELETE`) on an order's sub-path (`…/delivered`, `…/photos`, `…/ship`) is no move and needs the owner (`lib/device-roles.js`); every write under an order is a `POST`.
+
+### `POST /api/orders/:id/delivered`
+
+**Both computers** (J11 B2). A finished job handed over: `deliveredAt` stamped, the status left `completed` (`KhaytOrderStatus.markDelivered`; `lib/lan-rest.js` `orderDelivered`). `orders:write`, as `/ship` and `/shipped` are; a token is refused (`orders:manage`). Signed back, and a keyed action (`Idempotency-Key`).
+
+- 200 `{"ok":true,"order":{"id","status":"completed","deliveredAt"}}`.
+- Already delivered: 200 `{"ok":true,"unchanged":true,"order":{…}}`, nothing written or sent again.
+- Not finished: 409 `{"error":"Only a finished job can be marked delivered.","code":"not_completed"}`. Unknown job: 404.
+- **Every** answer to a signed phone is signed, as for the cancel above, replays included.
+- Owes what the desk's own Delivered does: the activity line, and the customer's WhatsApp update (recorded with the write on the desktop, `lib/lan-owed.js`; sent after the write on the Mac).
+
 **Valid status values:** `pending`, `printing`, `post`, `qc`, `completed`, `on_hold`
 
 A status change runs the shared status rule (`lib/order-status.js`), exactly as a move on
@@ -1365,6 +1386,8 @@ A phone paired with this Mac carries a **role**: owner, manager, operator or vie
 Signed by a paired device. Answers what that device is: `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`. A request with the owner PIN and no device signature is 403 `device-auth`. A role change takes effect on the next request; nothing is re-keyed.
 
 `can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today three values: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+
+Since J11 B2 (Dec 2026), on both computers: `scopes` is what the phone HOLDS, its role's scopes plus the owner's grants that count on it (`orders:cancel` on a ticked manager phone); and `can` adds `"cancel-job"` (holds `orders:cancel`), `"decline-quote"` (holds `quote:write`) and `"mark-delivered"` (holds `orders:write`). `quote:write` stays the role's.
 
 #### A signed `device-revoked` (Mac only)
 

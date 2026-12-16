@@ -77,8 +77,20 @@ const SCOPES = Object.freeze([
   'queue:read', 'machines:read', 'orders:read', 'inventory:read',
   'orders:write', 'inventory:write', 'waste:write', 'machines:control',
   'clients:read', 'clients:write', 'expense:write', 'quote:write', 'book:read',
-  'book:write', 'invoicing:write', 'import:write',
+  'book:write', 'invoicing:write', 'import:write', 'orders:cancel',
 ]);
+
+/*
+ * GRANTS: scopes no role carries, which the OWNER ticks for one paired phone (J11 B2, Dec 16).
+ * Today one: 'orders:cancel', cancelling a job that is not a quote (PATCH /api/orders/:id
+ * {status:'cancelled'}; a quote's decline stays quote:write). Kept on the device record as
+ * `grants`, and only ever written by the owner's own screen at the computer: no LAN route writes
+ * it, pairing and re-pairing start without it, and a change of role clears it. HONOURED ONLY ON A
+ * MANAGER (GRANT_ROLES): a viewer or operator holding one is read as holding none, so a record
+ * that kept a grant through a demotion still cannot cancel. The owner holds every scope anyway.
+ */
+const GRANTS = Object.freeze(['orders:cancel']);
+const GRANT_ROLES = Object.freeze(['manager']);
 
 /** D-P4, as decided: each role is the one below it plus its own row. */
 const VIEWER = ['queue:read', 'machines:read', 'orders:read', 'inventory:read'];
@@ -91,7 +103,7 @@ const OPERATOR = VIEWER.concat(['orders:write', 'inventory:write', 'waste:write'
 // (lib/rbac.js); refunds stay the owner's (positive amounts only).
 const MANAGER = OPERATOR.concat(['clients:read', 'clients:write', 'expense:write', 'quote:write', 'book:read',
   'invoicing:write']);
-const OWNER = SCOPES.slice();
+const OWNER = SCOPES.slice();   // every scope, the grants included
 const BY_ROLE = Object.freeze({
   viewer: Object.freeze(VIEWER.slice()),
   operator: Object.freeze(OPERATOR.slice()),
@@ -115,6 +127,27 @@ function roleOf(device) {
 
 function scopesFor(role) {
   return Object.prototype.hasOwnProperty.call(BY_ROLE, role) ? BY_ROLE[role] : BY_ROLE.viewer;
+}
+
+/**
+ * The grants this device's record holds AND its role may hold: only known GRANTS, only on a
+ * GRANT_ROLES role, each once, in GRANTS order. Anything else in `grants` is read as nothing.
+ */
+function grantsOf(device) {
+  if (!device || typeof device !== 'object' || Array.isArray(device)) return [];
+  // A phone's alone: a slicer plugin or any other kind holds none, whatever its record says.
+  if (own(device, 'kind') && device.kind !== undefined && device.kind !== null) return [];
+  if (GRANT_ROLES.indexOf(roleOf(device)) === -1) return [];
+  const g = own(device, 'grants') ? device.grants : null;
+  if (!Array.isArray(g)) return [];
+  return GRANTS.filter((x) => g.indexOf(x) !== -1);
+}
+
+/** What this device may do: its role's scopes and the grants that count on it. */
+function heldScopes(device) {
+  const base = scopesFor(roleOf(device));
+  const extra = grantsOf(device).filter((x) => base.indexOf(x) === -1);
+  return extra.length ? base.concat(extra) : base.slice();
 }
 
 const MAX_PATH = 2048;
@@ -218,6 +251,8 @@ const ROUTES = Object.freeze([
   { path: ['orders', 'id', 'shared'], write: 'quote:write' },
   { path: ['orders', 'id', 'ship'], write: 'orders:write' },
   { path: ['orders', 'id', 'shipped'], write: 'orders:write' },
+  // Handed over (J11 B2): deliveredAt on a finished job, as Ship and Shipped are.
+  { path: ['orders', 'id', 'delivered'], write: 'orders:write' },
   // Printer care is done at the machine: whoever runs the printers.
   { path: ['machines', 'care', 'id', 'done'], write: 'machines:control' },
   { path: ['machines', 'care', 'id', 'defer'], write: 'machines:control' },
@@ -258,6 +293,9 @@ function requiredScope(path, method) {
   const dir = direction(method);
   if (!dir) return 'owner';
   const write = dir === 'write';
+  // A write under an order (`/api/orders/<id>/<action>`) is a POST on both hosts. Any other write
+  // method there is no route a host serves, so it is the owner's (#3409 review).
+  if (write && segs[0] === 'orders' && segs.length >= 3 && String(method || '').toUpperCase() !== 'POST') return 'owner';
   for (const r of ROUTES) {
     if (r.path.length !== segs.length) continue;
     let match = true;
@@ -321,21 +359,36 @@ function requiredScopeFor(path, method, body, job) {
   if (segs.length === 1) return b.status === 'quote' ? 'quote:write' : base;   // create
   if (given(b, 'status')) {
     const j = job && typeof job === 'object' ? job : null;
+    // CANCELLING (J11 B2). A quote's decline is pricing, as any status on a quote is; any other
+    // job needs orders:cancel, a scope no role but the owner carries (GRANTS). With no job to
+    // judge it is the owner's: neither scope covers the other.
+    if (b.status === 'cancelled') {
+      if (!j) return 'owner';
+      return awaitingQuote(j) ? 'quote:write' : 'orders:cancel';
+    }
     if (!j || awaitingQuote(j) || b.status === 'quote') return 'quote:write';
   }
   return base;
 }
 
-function allowsRequest(role, path, method, body, job) {
-  const who = ROLES.indexOf(role) !== -1 ? role : 'viewer';
+function verdictFor(who, held, path, method, body, job) {
   const required = requiredScopeFor(path, method, body, job);
   if (who === 'owner') return { ok: true, required, role: who };
   if (required === null) return { ok: true, required, role: who };
   if (required === 'owner') return { ok: false, required, role: who };
-  return { ok: scopesFor(who).indexOf(required) !== -1, required, role: who };
+  return { ok: held.indexOf(required) !== -1, required, role: who };
 }
 
-function allowsDeviceRequest(device, path, method, body, job) { return allowsRequest(roleOf(device), path, method, body, job); }
+/** By role alone: a grant is the device's, so this never holds one (the vectors' call). */
+function allowsRequest(role, path, method, body, job) {
+  const who = ROLES.indexOf(role) !== -1 ? role : 'viewer';
+  return verdictFor(who, scopesFor(who), path, method, body, job);
+}
+
+/** WHAT THE SERVERS CALL: the device's role and the grants that count on it (heldScopes). */
+function allowsDeviceRequest(device, path, method, body, job) {
+  return verdictFor(roleOf(device), heldScopes(device), path, method, body, job);
+}
 
 /** D-P3: the owner may give any role; a manager up to manager; nobody else any. */
 function grantable(approverRole) {
@@ -362,7 +415,7 @@ const DEFAULT_ROLE = 'operator';
 
 function allowsDevice(device, path, method) { return allows(roleOf(device), path, method); }
 
-const api = Object.freeze({ ROLES, SCOPES, BY_ROLE, DEFAULT_ROLE, ROUTES, roleOf, scopesFor, requiredScope, allows, allowsDevice,
+const api = Object.freeze({ ROLES, SCOPES, GRANTS, GRANT_ROLES, grantsOf, heldScopes, BY_ROLE, DEFAULT_ROLE, ROUTES, roleOf, scopesFor, requiredScope, allows, allowsDevice,
   requiredScopeFor, allowsRequest, allowsDeviceRequest, grantable, settableRoles, awaitingQuote });
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (root) root.KhaytDeviceRoles = api;

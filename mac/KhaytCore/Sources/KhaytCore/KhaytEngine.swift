@@ -8887,6 +8887,8 @@ public actor KhaytEngine {
         // The manager phone's routes (manager-routes-contract.md, Dec 3).
         "orderPayment", "orderQuoteShared", "orderShip", "orderShipped", "careTask", "supplierCreate",
         "waitingTake",
+        // Handed over (J11 B2).
+        "orderDelivered",
         // Import once (lib/import-once.js): a phone's job, created as the owner approves it.
         "orderImport",
     ]

@@ -575,7 +575,10 @@
     };
   }
 
-  const ORDER_STATUSES = ['pending', 'printing', 'post', 'qc', 'completed', 'on_hold'];
+  // 'cancelled' since J11 B2: a quote's decline (quote:write) or any other job's cancel
+  // (orders:cancel, a grant the owner ticks), both decided by lib/device-roles.js requiredScopeFor
+  // before this runs, and both through the status gate below (a job in QC is refused there).
+  const ORDER_STATUSES = ['pending', 'printing', 'post', 'qc', 'completed', 'on_hold', 'cancelled'];
 
   /**
    * What a status move over the LAN hands its host to perform. The rule's
@@ -609,6 +612,33 @@
     const updated = deepCopy(log[idx]);
     let effects = [];
     let settingsOut = null;
+    if (status === 'cancelled') {
+      // CANCELLING OVER THE LAN (J11 B2). Already cancelled, a quote already declined included:
+      // the same answer and nothing written, so a reply lost on the way is safe to ask again.
+      if (updated.status === 'cancelled' && machineIn === undefined) {
+        return { status: 200, body: { ok: true, order: { id: updated.id, status: updated.status, machineId: updated.machineId, machine: updated.machine } } };
+      }
+      // A voided or credited invoice is already reversed in the books: not cancelled on top.
+      if (updated.status !== 'cancelled' && (updated.voidedAt || updated.creditedAt)) {
+        return { status: 409, body: { error: 'This job is voided or credited.', code: 'not_cancellable' } };
+      }
+      // A token never holds orders:cancel (lib/api-token-scopes.js SCOPES); a quote is refused
+      // to a token below, as any status on a quote is.
+      const NQ0 = OrderNew();
+      const quoteNow = NQ0 && typeof NQ0.awaitingApproval === 'function'
+        ? NQ0.awaitingApproval(updated)
+        : (updated.status === 'quote' || (updated.status === 'on_hold' && !!updated.hasQuote));
+      if (ctx && ctx.viaToken === true && !quoteNow) {
+        return { status: 403, body: { error: 'insufficient_scope', required: 'orders:cancel' } };
+      }
+      // JUDGED AGAIN ON THE JOB AS IT IS NOW (#3409 review). The gate read the job before the
+      // write: a manager's Decline (quote:write) racing the customer's yes would cancel an
+      // accepted, numbered order. `ctx.mayCancel` is the host's: true for the owner (the PIN, an
+      // owner's phone) and a phone holding orders:cancel; absent is refused.
+      if (!quoteNow && !(ctx && ctx.viaToken === true) && !(ctx && ctx.mayCancel === true)) {
+        return { status: 403, body: { reason: 'role-scope', required: 'orders:cancel' } };
+      }
+    }
     if (status && status !== updated.status) {
       // AN API TOKEN DOES NOT PRICE (#3154 review, Fable): a quote that leaves
       // the quote column becomes an order and takes an invoice NUMBER below,
@@ -1302,6 +1332,24 @@
   }
 
   /**
+   * `POST /api/orders/:id/delivered` — `KhaytOrderStatus.markDelivered`, `orders:write` (J11 B2).
+   * Handed over: `deliveredAt` on a finished job, the status left `completed`. Already delivered
+   * is the same answer with `unchanged`, nothing written and nothing sent again.
+   */
+  function orderDelivered(cur, orderId, ctx) {
+    return rewriteJob(cur, orderId, (o) => {
+      if (o.deliveredAt && o.status === 'completed') return { same: true };
+      const r = OrderStatus().markDelivered(o, { now: nowOf(ctx) });
+      if (!r.ok) return refused(409, (r.block && r.block.code) || 'not_completed', 'Only a finished job can be marked delivered.');
+      // What the desk's own Delivered does (#3409 review): the activity line, and the customer's
+      // update, which runStatusEffects sends after its save. The host drops the save (forHost), so
+      // the update is owed by name: recorded with the write (lib/lan-owed.js), sent by the window.
+      // The Mac sends its WhatsApp from its own owed write (applyLanOwedWrite).
+      return { effects: (r.effects || []).concat([{ type: 'customer_update' }]) };
+    }, (o) => ({ id: o.id, status: o.status, deliveredAt: o.deliveredAt || null }));
+  }
+
+  /**
    * `POST /api/orders/:id/ship` — `{ carrier, service?, tracking }`,
    * `KhaytShipment.create`, `orders:write`. Only a finished job not yet
    * delivered, as the phone's own sheet checks.
@@ -1510,7 +1558,7 @@
     inventoryCreate, inventoryPatch, inventoryDelete,
     waitingListPatch, wasteCreate, machineBedClear,
     historyTarget, historyBody, printedOutside, timelapsePath, timelapseKept,
-    orderPayment, orderShipped, orderShip, orderQuoteShared, careTask, supplierCreate, waitingTake,
+    orderPayment, orderShipped, orderDelivered, orderShip, orderQuoteShared, careTask, supplierCreate, waitingTake,
     normalizePrinterEvent, printerEvent,
     localDay,
   };

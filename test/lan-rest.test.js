@@ -91,7 +91,7 @@ test('POST /api/orders: the record, the prefix and the refusals', () => {
 test('PATCH /api/orders/:id changes status and machine only', () => {
   const b = book();
   assert.equal(R.orderPatch(b, 'o1', {}).status, 400);
-  assert.equal(R.orderPatch(b, 'o1', { status: 'cancelled' }).status, 400, 'not a status this route sets');
+  assert.equal(R.orderPatch(b, 'o1', { status: 'shipped' }).status, 400, 'not a status this route sets');
   assert.equal(R.orderPatch(b, 'nope', { status: 'qc' }).status, 404);
   const out = R.orderPatch(b, 'o1', { status: 'qc', machineId: null, price: 0 });
   assert.equal(out.store.printLog[0].status, 'qc');
