@@ -3868,6 +3868,7 @@
   "qc.sev.minor": "Leve",
   "qc.failed": "CC fallido",
   "qc.failed_recorded": "Fallo de CC registrado",
+  "qc.fail_not_allowed": "Este trabajo ya no está esperando la inspección, así que no se puede registrar un fallo. No se cambió nada.",
   "qc.awaiting": "Pendiente de CC",
   "qc.after_fail_title": "Trabajo fallido",
   "qc.after_fail_hint": "Crea una reimpresión vinculada o descarta este trabajo. El filamento desperdiciado ya está contabilizado como merma — una reimpresión es un trabajo nuevo.",

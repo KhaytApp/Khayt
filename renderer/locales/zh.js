@@ -3868,6 +3868,7 @@
   "qc.sev.minor": "轻微",
   "qc.failed": "质检未通过",
   "qc.failed_recorded": "已记录质检失败",
+  "qc.fail_not_allowed": "此任务已不在等待检验，无法记录不合格。未做任何更改。",
   "qc.awaiting": "待质检",
   "qc.after_fail_title": "失败的任务",
   "qc.after_fail_hint": "创建关联的重印，或报废此订单。浪费的耗材已计入损耗——重印是一个新订单。",

@@ -3868,6 +3868,7 @@
   "qc.sev.minor": "軽微",
   "qc.failed": "QC不合格",
   "qc.failed_recorded": "QC不合格を記録しました",
+  "qc.fail_not_allowed": "このジョブは検査待ちではなくなったため、不合格を記録できません。何も変更されていません。",
   "qc.awaiting": "QC待ち",
   "qc.after_fail_title": "失敗したジョブ",
   "qc.after_fail_hint": "関連する再印刷を作成するか、このジョブを廃棄します。無駄になったフィラメントはすでに廃棄として計上済みです — 再印刷は新しいジョブです。",
