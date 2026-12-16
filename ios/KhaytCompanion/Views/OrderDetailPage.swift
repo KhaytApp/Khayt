@@ -1829,6 +1829,8 @@ struct JobNextBar<More: View>: View {
     /// The last write's refusal, said at the control.
     var refusal: String? = nil
     let onPrimary: () -> Void
+    /// The More button's width as laid out (`NextBarMoreTests`).
+    var onMoreWidth: ((CGFloat) -> Void)? = nil
     @ViewBuilder let more: () -> More
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1853,12 +1855,20 @@ struct JobNextBar<More: View>: View {
                     Text(L10n.tr("job.more"))
                         .font(.khayt(15.5, .semibold, relativeTo: .body))
                         .foregroundStyle(KhaytDesign.ink)
+                        // One line, never squeezed: at the accessibility sizes
+                        // the step's button takes the rest of the row, and it
+                        // pressed "More" into one letter a line (Dec 16).
+                        .lineLimit(1)
+                        .fixedSize()
                         .padding(.horizontal, 18)
                         .frame(minWidth: 44, minHeight: 50)
                         .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                         .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                 }
                 .accessibilityLabel(L10n.tr("job.more.label"))
+                // The whole button keeps its width, not only its word.
+                .fixedSize(horizontal: true, vertical: false)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { onMoreWidth?($0) }
                 if let verb {
                     Button(action: onPrimary) {
                         ZStack {
