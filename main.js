@@ -154,6 +154,10 @@ const excludeObject = require('./lib/exclude-object');
 const webhookBus = require('./lib/webhook-bus');
 const SecretDestination = require('./lib/secret-destination');
 const SafeFilePath = require('./lib/safe-file-path');
+// A file handed to the system to open is a document, never a launcher in disguise: its first bytes,
+// and on macOS its Finder alias flag (followed whatever the name), are read first (lib/launch-guard.js).
+const OpenGuard = require('./lib/main/open-guard.js').createOpenGuard({ fs });
+const NOT_A_DOCUMENT = 'Khayt will not open this file: it is a shortcut or a program, it is set to open with a particular app, or it could not be checked. Open it from its folder if you trust it.';
 const { normalizeStoreSnapshot, STORE_VERSION } = require('./lib/store-validate');
 const upgradeBackup = require('./lib/upgrade-backup');
 const safeNames = require('./lib/safe-names');
@@ -958,6 +962,7 @@ async function openAttachmentIn(dir, filename) {
     dirs: [dir], exts: SafeFilePath.ATTACHMENT_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   await shell.openPath(r.real);
   return { ok: true };
 }
@@ -1113,6 +1118,7 @@ ipcMain.handle('hub:open-path', async (_e, filePath) => {
     exts: SafeFilePath.OPENABLE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   shell.openPath(r.real);
   return { ok: true };
 });
@@ -2471,6 +2477,7 @@ ipcMain.handle('hub:open-file', async (_e, filePath) => {
     exts: OPEN_FILE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   await shell.openPath(r.real);
   return { ok: true };
 });
@@ -2491,6 +2498,8 @@ ipcMain.handle('hub:save-html', async (_e, html, filename, opts = {}) => {
     ? prepareInteractiveHtmlForFile(html)
     : withExportCsp(sanitizeHtmlForFile(html));
   await fs.promises.writeFile(fullPath, content, 'utf8');
+  // Written into a file already there by that name keeps its Finder alias flag: checked like any other.
+  if (OpenGuard.refusal(fullPath)) return null;
   await shell.openPath(fullPath);
   return fullPath;
 });
@@ -5285,10 +5294,25 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
       return { ok: true, opened: 'slicer', count: safes.length };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }
-  // No slicer configured — fall back to the OS default handler for the file type.
+  // No slicer configured — fall back to the OS default handler for the file type. The system runs
+  // what it is given by its own rules, so each file must be a MODEL where it really is (#3417 review):
+  // its real path, a plain file, a model's extension, inside the library's roots or a linked folder,
+  // and not a launcher underneath (OpenGuard). All are checked before any opens, and each again just
+  // before its own open; the real path is what is opened.
   try {
-    for (const safe of safes) await shell.openPath(safe);
-    return { ok: true, opened: 'os', count: safes.length };
+    const reals = [];
+    for (const asked of safes) {
+      const inLibrary = printLibContains(asked);
+      const r = SafeFilePath.realFileWithin(asked, { dirs: inLibrary ? printLibRoots().roots : null, exts: SafeFilePath.MODEL_EXTS, fs, path });
+      if (!r.ok || (!inLibrary && !linkedFolders.openable(r.real))) return { ok: false, error: 'Only a model file opens in the slicer.' };
+      if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
+      reals.push(r.real);
+    }
+    for (const real of reals) {
+      if (OpenGuard.refusal(real)) return { ok: false, error: NOT_A_DOCUMENT };
+      await shell.openPath(real);
+    }
+    return { ok: true, opened: 'os', count: reals.length };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
