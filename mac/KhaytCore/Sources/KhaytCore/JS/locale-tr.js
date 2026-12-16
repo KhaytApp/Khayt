@@ -1017,6 +1017,7 @@
   "oe.delete_refused_cancelled": "{id} zaten iptal edildi. Fatura numarası veya ödemesi olduğu için kayıtta kalır.",
   "oe.paid_exceeds_price": "Kaydedilemiyor: fiyat, ödenmiş olan {paid} tutarının altına düşer. Önce bir iade kaydedin ya da fiyatı koruyun.",
   "oe.cancel_job": "Siparişi iptal et",
+  "oe.qc_no_cancel": "{id} KK aşamasında, bu yüzden iptal edilemez. KK'daki bir sipariş bunun yerine kaldı olarak işaretlenir: hurdaya ayırmak veya yeniden basmak için kartındaki \"KK'dan kaldı\" seçeneğini kullanın.",
   "oe.undo": "Geri al",
   "oe.discount_pct": "İndirim",
   "oe.shipping": "Kargo maliyeti",

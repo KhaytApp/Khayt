@@ -1017,6 +1017,7 @@
   "oe.delete_refused_cancelled": "{id} 已取消。由于有发票编号或付款记录，它会保留在账簿中。",
   "oe.paid_exceeds_price": "无法保存：价格将低于已支付的 {paid}。请先记录退款，或保留原价。",
   "oe.cancel_job": "取消订单",
+  "oe.qc_no_cancel": "{id} 正在质检，无法取消。质检中的订单应判为不通过：请在其卡片上使用“质检不通过”来报废或重新打印。",
   "oe.undo": "撤销",
   "oe.discount_pct": "折扣",
   "oe.shipping": "运费",
