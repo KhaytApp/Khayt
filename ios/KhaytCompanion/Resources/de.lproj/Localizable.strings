@@ -658,6 +658,7 @@
 "route.in_flight" = "Wird auf dem Mac noch gespeichert. Versuch es gleich noch einmal.";
 "route.mac_update" = "Aktualisiere Khayt auf dem Mac, um das vom Telefon eines Managers zu tun.";
 "route.saved_not_shown" = "Auf dem Mac gespeichert. Zum Aktualisieren ziehen, um es hier zu sehen.";
+"route.order_gone" = "Diesen Auftrag gibt es auf dem Mac nicht mehr.";
 "pay.pending_note" = "Eine Zahlung über %@ ist vielleicht schon auf dem Mac gespeichert. Prüfe zuerst.";
 "pay.check" = "Prüfen";
 "pay.resend_same" = "Dieselbe Zahlung erneut senden";
@@ -1387,6 +1388,8 @@
 "job.cancel_on_mac" = "Am Mac stornieren";
 "job.cancel_on_mac.why" = "Dieses Telefon kann keinen Auftrag stornieren. Storniere ihn am Mac.";
 "job.cancel.busy" = "Eine andere Änderung wird noch gespeichert. Versuche das Stornieren gleich noch einmal.";
+"job.cancel.not_granted" = "Dieses Telefon darf keine Aufträge mehr stornieren: Der Inhaber hat das zurückgenommen. Storniere ihn auf dem Mac.";
+"job.cancel.not_cancellable" = "Dieser Auftrag ist storniert oder gutgeschrieben und kann nicht storniert werden.";
 "job.cancel_qc" = "QS-Ergebnis auf dem Mac erfassen";
 "job.cancel_qc.why" = "Ein Auftrag in der QS wird nicht storniert: Erfasse auf dem Mac, ob er verschrottet, neu gedruckt oder zurückgeschickt wird.";
 "job.handover_q" = "Wie hat %@ es bekommen?";

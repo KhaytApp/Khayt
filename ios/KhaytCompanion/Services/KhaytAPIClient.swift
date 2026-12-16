@@ -189,6 +189,12 @@ final class KhaytAPIClient: ObservableObject {
     /// scopes (`can` on `/api/devices/self`): today `network-switch`. Empty
     /// until the Mac says so, signed; never kept between launches.
     @Published private(set) var macCan: Set<String> = []
+    #if DEBUG
+    /// Tests and `-KhaytGrants` screenshots: what the Mac listed, set by hand.
+    func debugSetMacCan(_ can: Set<String>) { macCan = can }
+    /// `-KhaytGrants a,b`: a manager's phone without the book, the Mac listing these.
+    nonisolated(unsafe) static var debugGrants: Set<String>?
+    #endif
     /// The Mac identity this launch already asked `/api/devices/self` whether
     /// it signs its deltas answers (`learnSignsDeltas`).
     var askedSignsDeltas: String?
@@ -234,7 +240,10 @@ final class KhaytAPIClient: ObservableObject {
 
     /// Whether this phone writes its edits into its book.
     var mayWriteBook: Bool {
-        settings.isSampleShop || !settings.pairedByCode || settings.can("book:write")
+        #if DEBUG
+        if Self.debugGrants != nil { return false }
+        #endif
+        return settings.isSampleShop || !settings.pairedByCode || settings.can("book:write")
     }
 
     /// May this phone send its book's edits up the Khayt Cloud chain?
@@ -270,27 +279,45 @@ final class KhaytAPIClient: ObservableObject {
     /// The book, when this phone may write it.
     var writableBook: CompanionBook? { mayWriteBook ? book : nil }
 
-    /// May this phone decline a quote? Decline CANCELS it (`QuoteAnswer`), and
-    /// only the phone that writes the book can: there, the shop's status rule
-    /// runs (`engine.moveJob`). Any other phone would send `PATCH /api/orders/:id
-    /// {status:"cancelled"}`, which the route refuses with 400 "Invalid status"
-    /// (`lib/lan-rest.js` `ORDER_STATUSES`), so the row is not offered at all
-    /// until the route takes a quote's decline under `quote:write` (J11 B2).
-    var mayDeclineQuote: Bool { writableBook?.exists ?? false }
+    /// What the Mac lists in `can` (`GET /api/devices/self`, signed) for the
+    /// three moves a phone without the book makes by route (J11 B2). Each is
+    /// present only when the Mac serves the route AND this pairing holds the
+    /// scope: `cancel-job` = the owner ticked `orders:cancel` for this manager
+    /// (a per-pairing grant no role carries), `decline-quote` = `quote:write`,
+    /// `mark-delivered` = `orders:write`. An older Mac lists none of them.
+    enum RouteGrant {
+        static let cancelJob = "cancel-job"
+        static let declineQuote = "decline-quote"
+        static let markDelivered = "mark-delivered"
+    }
 
-    /// May this phone cancel a job (J11, Figma 497:244)? The same answer as
-    /// Decline, for the same reason: a cancel is `engine.moveJob` to
-    /// `cancelled` on the book (`cancelledAt`, VAT out of its period, timer
-    /// stopped, payments kept), the Mac's own Cancel Job. The LAN route takes
-    /// no cancel yet (`orders:cancel`, J11 B2), so any other phone shows
-    /// "Cancel on the Mac", greyed (497:297).
-    var mayCancelJob: Bool { writableBook?.exists ?? false }
+    /// Whether this phone writes the book itself (the shop's rule runs here).
+    private var holdsWritableBook: Bool { writableBook?.exists ?? false }
+
+    /// May this phone decline a quote? Decline CANCELS it (`QuoteAnswer`). On
+    /// the phone that writes the book the shop's status rule runs here
+    /// (`engine.moveJob`); elsewhere only when the Mac says it takes the
+    /// decline from this phone (`decline-quote`): `PATCH /api/orders/:id
+    /// {status:"cancelled"}` under `quote:write`. Otherwise not offered.
+    var mayDeclineQuote: Bool { holdsWritableBook || macCan.contains(RouteGrant.declineQuote) }
+
+    /// May this phone cancel a job (J11, Figma 497:244)? On the book: a cancel
+    /// is `engine.moveJob` to `cancelled` (`cancelledAt`, VAT out of its
+    /// period, timer stopped, payments kept), the Mac's own Cancel Job.
+    /// Elsewhere only with the owner's `orders:cancel` grant (`cancel-job`):
+    /// the same PATCH, where the Mac runs that rule. Otherwise "Cancel on the
+    /// Mac", greyed (497:297).
+    var mayCancelJob: Bool { holdsWritableBook || macCan.contains(RouteGrant.cancelJob) }
 
     /// A job as the book holds it now, for a confirmed Cancel to look again
     /// before it writes: its status, and whether its invoice was voided. Nil
     /// when the book does not hold it.
-    func cancelSnapshot(orderId: String) -> (status: String, voided: Bool)? {
-        guard let book, book.exists, case .array(let rows)? = try? book.read()["printLog"] else { return nil }
+    ///
+    /// A phone with no book at all has nothing to look in: `shown`, the job
+    /// as its page holds it, and the Mac's rule decides on the PATCH.
+    func cancelSnapshot(orderId: String, shown: (status: String, voided: Bool)? = nil) -> (status: String, voided: Bool)? {
+        guard let book, book.exists else { return shown }
+        guard case .array(let rows)? = try? book.read()["printLog"] else { return nil }
         for case .object(let o) in rows where o["id"] == .string(orderId) {
             guard case .string(let status)? = o["status"] else { return nil }
             var voided = false
@@ -300,10 +327,10 @@ final class KhaytAPIClient: ObservableObject {
         return nil
     }
 
-    /// May this phone mark a finished job Delivered? Only on the book: there is
-    /// no LAN route for it yet (J11 B2), so elsewhere Delivered is shown and
-    /// not set.
-    var mayMarkDelivered: Bool { writableBook?.exists ?? false }
+    /// May this phone mark a finished job Delivered? On the book, or by
+    /// `POST /api/orders/:id/delivered` when the Mac lists `mark-delivered`
+    /// (`orders:write`). Otherwise Delivered is shown and not set.
+    var mayMarkDelivered: Bool { holdsWritableBook || macCan.contains(RouteGrant.markDelivered) }
 
     /// For an edit that only the book can carry: refused on a phone that may
     /// not write it, before anything is written.
@@ -423,8 +450,8 @@ final class KhaytAPIClient: ObservableObject {
     /// POST `path` as a manager's edit. Returns the Mac's answer.
     /// `payment`: what a payment's pending entry keeps for "Check".
     @discardableResult
-    func managerRoute(_ path: String, body: [String: JSONValue] = [:], form: String,
-                      already: String? = nil, currency: String? = nil,
+    func managerRoute(_ path: String, method: String = "POST", body: [String: JSONValue] = [:], form: String,
+                      already: String? = nil, currency: String? = nil, notFound: String? = nil,
                       payment: (amount: Double, method: String, paidBefore: Double, auditSeen: [String])? = nil)
         async throws -> Data {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
@@ -441,7 +468,7 @@ final class KhaytAPIClient: ObservableObject {
                                      method: payment?.method, paidBefore: payment?.paidBefore,
                                      sentAt: payment == nil ? nil : Date(), auditSeen: payment?.auditSeen))
         }
-        let (data, response) = try await request(path: path, method: "POST", body: bytes, requiresPin: true,
+        let (data, response) = try await request(path: path, method: method, body: bytes, requiresPin: true,
                                                  headers: [Self.idempotencyHeader: key])
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
@@ -454,6 +481,7 @@ final class KhaytAPIClient: ObservableObject {
         // Definitive: the action is over, and the next is a new one.
         PendingRoutes.clear(shop: shop, form: form)
         guard (200...299).contains(status) else {
+            if status == 404, let notFound { throw KhaytAPIError.server(notFound) }
             if let said = Self.managerRefusal(data, status: status, already: already, currency: currency) { throw said }
             throw try decodeAPIError(data, status: status)
         }
@@ -482,6 +510,8 @@ final class KhaytAPIClient: ObservableObject {
             // A Mac before #2941 lists no such route and keeps it the owner's:
             // the Mac needs updating, not the phone's role (#2975 read).
             if scope == "owner" { return .server(L10n.tr("route.mac_update")) }
+            // The owner's grant was taken back since the Mac listed it.
+            if scope == "orders:cancel" { return .server(L10n.tr("job.cancel.not_granted")) }
             return .server(L10n.tr("role.needs_owner_phone"))
         }
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
@@ -494,6 +524,10 @@ final class KhaytAPIClient: ObservableObject {
         case "positive_only": return .server(L10n.tr("pay.positive_only"))
         case "not_payable": return .server(L10n.tr("pay.not_payable"))
         case "not_shippable": return .server(L10n.tr("alert.print.not_shippable"))
+        // J11 B2: the Mac's status gate, said in words.
+        case "qc_fail_not_cancel": return .server(L10n.tr("job.cancel_qc.why"))
+        case "not_cancellable": return .server(L10n.tr("job.cancel.not_cancellable"))
+        case "not_completed": return .server(L10n.tr("job.handover.refused"))
         case "already": return already.map(KhaytAPIError.server)
         default: return nil
         }
@@ -2992,6 +3026,13 @@ final class KhaytAPIClient: ObservableObject {
     ///
     /// From the book only (`mayMarkDelivered`): no LAN route takes it yet.
     func markDelivered(orderId: String, now: Date = Date()) async throws {
+        // J11 B2: without the book, by the keyed route when the Mac lists it.
+        // "Already delivered" is the Mac's 200 `unchanged`: nothing to say.
+        if !holdsWritableBook, macCan.contains(RouteGrant.markDelivered) {
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/delivered", form: "delivered:\(orderId)",
+                                   notFound: L10n.tr("route.order_gone"))
+            return
+        }
         guard mayMarkDelivered, let book, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -4043,7 +4084,20 @@ final class KhaytAPIClient: ObservableObject {
         // PATCH would be refused 400 "Invalid status" anyway. A job missing
         // from this book, or no engine to run the rule, says so here rather
         // than send a request bound to fail (Fable review of #3404).
-        if status == "cancelled" { throw KhaytAPIError.server(L10n.tr("job.cancel_on_mac.why")) }
+        //
+        // J11 B2: a phone the Mac lists for it sends the cancel (a job's, or a
+        // quote's decline) by the keyed route, where the Mac runs that rule;
+        // the Mac picks the scope (`quote:write` for a quote, `orders:cancel`
+        // for a job) and refuses in words (`managerRefusal`).
+        if status == "cancelled" {
+            guard macCan.contains(RouteGrant.cancelJob) || macCan.contains(RouteGrant.declineQuote) else {
+                throw KhaytAPIError.server(L10n.tr("job.cancel_on_mac.why"))
+            }
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))", method: "PATCH",
+                                   body: ["status": .string("cancelled")], form: "cancel:\(orderId)",
+                                   notFound: L10n.tr("route.order_gone"))
+            return []
+        }
         let encodedId = try encodeOrderIdForPath(orderId)
         let body = try JSONEncoder().encode(["status": status])
         let data: Data, response: URLResponse
@@ -5554,6 +5608,9 @@ extension KhaytAPIClient {
     /// device key, no answer or an unsigned one: nothing, so the page stays
     /// read-only. Asked when Settings › Internet use opens.
     func refreshMacCan() async {
+        #if DEBUG
+        if let grants = Self.debugGrants { macCan = grants; return }
+        #endif
         guard !settings.isSampleShop, let device = usableDevice,
               let answer = await deviceSelfAnswer(device) else { macCan = []; return }
         macCan = PhoneNetworkSwitch.can(.object(answer))

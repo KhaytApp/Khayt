@@ -658,6 +658,7 @@
 "route.in_flight" = "Mac'te hâlâ kaydediliyor. Birazdan yeniden deneyin.";
 "route.mac_update" = "Bunu bir yöneticinin telefonundan yapmak için Mac'teki Khayt'ı güncelleyin.";
 "route.saved_not_shown" = "Mac'e kaydedildi. Burada görmek için çekip yenileyin.";
+"route.order_gone" = "Bu sipariş artık Mac’te yok.";
 "pay.pending_note" = "%@ tutarında bir ödeme Mac'te zaten kaydedilmiş olabilir. Önce kontrol edin.";
 "pay.check" = "Kontrol et";
 "pay.resend_same" = "Aynı ödemeyi yeniden gönder";
@@ -1387,6 +1388,8 @@
 "job.cancel_on_mac" = "Mac'te iptal et";
 "job.cancel_on_mac.why" = "Bu telefon bir siparişi iptal edemez. Mac'te iptal edin.";
 "job.cancel.busy" = "Başka bir değişiklik hâlâ kaydediliyor. Biraz sonra siparişi yeniden iptal etmeyi deneyin.";
+"job.cancel.not_granted" = "Bu telefon artık sipariş iptal edemez: sahibi bu izni geri aldı. Mac’te iptal edin.";
+"job.cancel.not_cancellable" = "Bu sipariş geçersiz kılındı veya alacak dekontu kesildi, iptal edilemez.";
 "job.cancel_qc" = "Kalite kontrol sonucunu Mac’te kaydedin";
 "job.cancel_qc.why" = "Kalite kontroldeki bir sipariş iptal edilmez: Mac’te hurdaya mı çıktığını, yeniden mi basıldığını ya da geri mi gönderildiğini kaydedin.";
 "job.handover_q" = "%@ nasıl teslim aldı?";

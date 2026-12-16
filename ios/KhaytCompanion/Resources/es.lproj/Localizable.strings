@@ -658,6 +658,7 @@
 "route.in_flight" = "Todavía se está guardando en el Mac. Inténtalo de nuevo en un momento.";
 "route.mac_update" = "Actualiza Khayt en el Mac para hacer esto desde el teléfono de un gerente.";
 "route.saved_not_shown" = "Guardado en el Mac. Desliza para actualizar y verlo aquí.";
+"route.order_gone" = "Ese pedido ya no está en el Mac.";
 "pay.pending_note" = "Puede que un pago de %@ ya esté guardado en el Mac. Comprueba primero.";
 "pay.check" = "Comprobar";
 "pay.resend_same" = "Reenviar el mismo pago";
@@ -1387,6 +1388,8 @@
 "job.cancel_on_mac" = "Cancelar en el Mac";
 "job.cancel_on_mac.why" = "Este teléfono no puede cancelar un pedido. Cancélalo en el Mac.";
 "job.cancel.busy" = "Otro cambio aún se está guardando. Vuelve a cancelar el pedido en un momento.";
+"job.cancel.not_granted" = "Este teléfono ya no puede cancelar pedidos: el propietario lo retiró. Cancélalo en el Mac.";
+"job.cancel.not_cancellable" = "Este pedido está anulado o abonado, así que no se puede cancelar.";
 "job.cancel_qc" = "Registra el resultado del control en el Mac";
 "job.cancel_qc.why" = "Un pedido en control de calidad no se cancela: registra en el Mac si se desecha, se reimprime o se devuelve.";
 "job.handover_q" = "¿Cómo lo recibió %@?";
