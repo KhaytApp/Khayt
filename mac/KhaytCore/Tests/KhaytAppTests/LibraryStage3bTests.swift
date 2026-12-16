@@ -271,6 +271,9 @@ struct LibraryStage3bTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let project = dir.appending(path: "two-plates.3mf")
         try Snapshot.twoPlateProject(at: project)
+        // Linked and confirmed in memory, as the scene does (#3394 hardening:
+        // an unlinked externalPath is not opened, LinkedTrustTests.openable).
+        Snapshot.linkForScene(shop, dir)
         let rows = Snapshot.stage3bRows(shop.libraryRows, project: project)
         shop.pretendLibrary(rows)
         shop.libraryRows = rows

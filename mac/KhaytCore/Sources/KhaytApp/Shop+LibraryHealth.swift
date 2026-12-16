@@ -320,6 +320,8 @@ extension Shop {
         defer { libraryHealthBusy = false }
         libraryHealthNote = nil
         let isOnline = linkedIsOnline
+        // Read only from a folder this Mac trusts (#3394).
+        let trusted = linkedFolders
         var reads: [String: DownloadedRead] = [:]
         var skipped = 0
         for file in chosen {
@@ -327,7 +329,7 @@ extension Shop {
             // cache had let it go. A locked one has nothing to measure.
             if file.inArchive { await materialise(file) }
             let found = await PinWork.run { () -> URL? in
-                guard let url = Shop.modelFile(for: file, roots: roots.roots) else { return nil }
+                guard let url = Shop.modelFile(for: file, roots: roots.roots, linked: trusted) else { return nil }
                 return file.isLinked && isOnline(url) ? nil : url
             }
             guard let url = found else { skipped += 1; continue }

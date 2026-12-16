@@ -45,10 +45,22 @@ extension Shop {
     /// The member extracted to the cache — now, if the cache had let it go —
     /// off the main actor. Nil for a locked member, an archive that is gone
     /// or still online, or one that will not give the member up.
+    /// An archive a record names is in one of `places`, by its path and by
+    /// its real path (a link out of the folder is not in it).
+    nonisolated static func archiveInside(_ path: String, places: [String]) -> Bool {
+        guard LinkedFolderList.linkedHere(path, linked: places), let real = linkedRealPath(path) else { return false }
+        return places.contains { p in linkedRealPath(p).map { LinkedFolderList.under(real, $0) } ?? false }
+    }
+
     @discardableResult
     func materialise(_ file: LibraryFile) async -> URL? {
         guard file.inArchive, !file.isLocked, let path = file.archivePath, let member = file.archiveEntry,
               let hash = file.archiveHash, !hash.isEmpty else { return nil }
+        // Both names come from the book, which syncs (#3394): the archive is
+        // read only from the library or a folder this Mac trusts, by its path
+        // and its real path, and only a model is ever taken out of it.
+        let places = (libraryRoots.map { $0.roots + [$0.primary] } ?? []) + linkedFolders
+        guard Self.linkedModelName(member.path), Self.archiveInside(path, places: places) else { return nil }
         if let here = Self.archiveCopy(of: file) {
             ArchiveMembers.Cache.shared.touch(ArchiveFolder.cacheKey(archiveHash: hash, member: member.path))
             return here

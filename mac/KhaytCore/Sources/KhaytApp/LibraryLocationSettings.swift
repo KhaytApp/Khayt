@@ -99,18 +99,41 @@ struct LibraryLocationSettings: View {
             // ── FOLDERS INDEXED WHERE THEY ARE ───────────────────────────
             LabeledContent(shop.words.callIt("mac.linked_title")) {
                 VStack(alignment: .trailing, spacing: 4) {
-                    ForEach(shop.linkedFolders, id: \.self) { path in
-                        HStack(spacing: 6) {
-                            let here = FileManager.default.fileExists(atPath: path)
-                            Image(systemName: here ? "folder" : "externaldrive.badge.exclamationmark")
-                                .foregroundStyle(here ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
-                            Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
-                                .font(TypeScale.body().monospaced()).lineLimit(1).truncationMode(.middle)
-                            // Not during a scan: one that walked this folder
-                            // would add its models back after the unlink.
-                            Button(shop.words.callIt("mac.linked_unlink") + "\u{2026}") { unlinking = path }
-                                .controlSize(.small)
-                                .disabled(shop.libraryMoveBusy)
+                    // The BOOK's entries for this Mac, each with whether this
+                    // Mac reads it: one never picked here waits for "Confirm
+                    // on this Mac"; one refused here says why (#3394).
+                    ForEach(shop.linkedInBook, id: \.self) { path in
+                        let standing = shop.linkedStanding(path)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            HStack(spacing: 6) {
+                                let here = FileManager.default.fileExists(atPath: path)
+                                Image(systemName: standing != .trusted ? "exclamationmark.shield"
+                                                  : here ? "folder" : "externaldrive.badge.exclamationmark")
+                                    .foregroundStyle(standing == .trusted && here ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
+                                Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
+                                    .font(TypeScale.body().monospaced()).lineLimit(1).truncationMode(.middle)
+                                if standing == .unconfirmed {
+                                    Button(shop.words.callIt("mac.linked_confirm") + "\u{2026}") { chooseLinked(at: path) }
+                                        .controlSize(.small)
+                                        .disabled(shop.libraryMoveBusy || !shop.canMoveJobs)
+                                }
+                                // Not during a scan: one that walked this folder
+                                // would add its models back after the unlink.
+                                Button(shop.words.callIt("mac.linked_unlink") + "\u{2026}") { unlinking = path }
+                                    .controlSize(.small)
+                                    .disabled(shop.libraryMoveBusy)
+                            }
+                            switch standing {
+                            case .trusted: EmptyView()
+                            case .unconfirmed:
+                                Text(shop.words.callIt("mac.linked_unconfirmed"))
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            case .refused(let why):
+                                Text(Shop.linkedRefusalText(why, words: shop.words))
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                     }
                     HStack {
@@ -222,12 +245,15 @@ struct LibraryLocationSettings: View {
         }
     }
 
-    private func chooseLinked() {
+    /// The picker. `at`: "Confirm on this Mac" opens it on the folder the book
+    /// names, so the shop sees it and picks it themselves; picking it trusts it.
+    private func chooseLinked(at path: String? = nil) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = shop.words.callIt("mac.linked_link")
+        if let path { panel.directoryURL = URL(fileURLWithPath: path).deletingLastPathComponent() }
+        panel.prompt = shop.words.callIt(path == nil ? "mac.linked_link" : "mac.linked_confirm")
         if panel.runModal() == .OK, let url = panel.url { Task { await shop.linkFolder(url) } }
     }
 
