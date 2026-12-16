@@ -23,24 +23,55 @@ import KhaytCore
 /// is trusted, a refused one is not (its card says why). `adopted` records
 /// that it ran, so a later book with new plain strings adopts nothing.
 ///
-/// The file sits beside the book (`linked-confirmed.json`), 0600, written
-/// through a temporary file and a rename.
+/// The file sits beside the book, 0600, written through a temporary file and
+/// a rename. Its name is the Mac's own (`mac-linked-trust.json`): the
+/// desktop keeps ITS list as `linked-confirmed.json` in the same folder, and
+/// sharing that name let a desktop write read here as "never adopted"
+/// (#3416 review).
+///
+/// ── IT FAILS CLOSED ─────────────────────────────────────────────────────
+///
+/// Only a file that is ABSENT is "never adopted". One that is there but
+/// cannot be read, or reads without `adopted`, is adopted with what it
+/// lists, or nothing: the adoption never runs twice, so a book that gained a
+/// synced folder later is never trusted by it.
 struct LinkedTrust: Codable, Equatable {
     var version = 1
     var folders: [String] = []
     var adopted = false
 
-    nonisolated static let fileName = "linked-confirmed.json"
+    init(version: Int = 1, folders: [String] = [], adopted: Bool = false) {
+        self.version = version
+        self.folders = folders
+        self.adopted = adopted
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        folders = try c.decodeIfPresent([String].self, forKey: .folders) ?? []
+        // Absent here means written by something that did not run the adoption.
+        adopted = try c.decodeIfPresent(Bool.self, forKey: .adopted) ?? true
+    }
+
+    nonisolated static let fileName = "mac-linked-trust.json"
 
     nonisolated static func url(for build: StoreReader.Build) -> URL {
         build.storeURL.deletingLastPathComponent().appending(path: fileName)
     }
 
-    /// The file as it is, or an empty one never adopted (absent or unreadable).
+    /// The file as it is. Absent: empty and never adopted. There but
+    /// unreadable or not this shape: empty and ADOPTED (fails closed).
     nonisolated static func read(_ url: URL) -> LinkedTrust {
+        guard FileManager.default.fileExists(atPath: url.path) || isLink(url) else { return LinkedTrust() }
         guard let data = try? Data(contentsOf: url),
-              let t = try? JSONDecoder().decode(LinkedTrust.self, from: data) else { return LinkedTrust() }
+              let t = try? JSONDecoder().decode(LinkedTrust.self, from: data) else { return LinkedTrust(adopted: true) }
         return LinkedTrust(version: 1, folders: t.folders.filter { !$0.isEmpty }, adopted: t.adopted)
+    }
+
+    /// A dangling link still counts as there (`fileExists` follows links).
+    nonisolated private static func isLink(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeSymbolicLink
     }
 
     nonisolated static func write(_ trust: LinkedTrust, to url: URL) throws {
@@ -205,13 +236,26 @@ extension Shop {
     }
 
     nonisolated static func linkedOpenable(_ path: String, trusted: [String]) -> Bool {
+        linkedOpenURL(path, trusted: trusted) != nil
+    }
+
+    /// The file to open for a linked record, BY ITS REAL PATH, or nil. Every
+    /// check of `linkedOpenable`, and the plain-file check
+    /// (`LibraryImport.isRegularFile`: no symlink, no Finder alias, nothing
+    /// the system runs) on the path and on its real path. What is opened,
+    /// read or handed on is the real path that was checked, so a link swapped
+    /// in under the name after the check is not followed (#3416 review).
+    nonisolated static func linkedOpenURL(_ path: String, trusted: [String]) -> URL? {
         guard linkedModelName(path), LinkedFolderList.linkedHere(path, linked: trusted),
               let attrs = try? FileManager.default.attributesOfItem(atPath: path),
               attrs[.type] as? FileAttributeType == .typeRegular,
-              let real = linkedRealPath(path), linkedModelName(real) else { return false }
-        return trusted.contains { folder in
+              LibraryImport.isRegularFile(URL(fileURLWithPath: path)),
+              let real = linkedRealPath(path), linkedModelName(real),
+              LibraryImport.isRegularFile(URL(fileURLWithPath: real)) else { return nil }
+        let inside = trusted.contains { folder in
             guard let rf = linkedRealPath(folder) else { return false }
             return LinkedFolderList.under(real, rf)
         }
+        return inside ? URL(fileURLWithPath: real) : nil
     }
 }

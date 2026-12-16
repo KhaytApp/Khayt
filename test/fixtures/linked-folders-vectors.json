@@ -1775,6 +1775,36 @@
         "around": []
       },
       "why": null
+    },
+    {
+      "name": "linkRefusal: /tmp/models, by either of its forms, is a system folder (#3416 review)",
+      "platform": "mac",
+      "forms": [
+        "/tmp/models",
+        "/private/tmp/models"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/var",
+          "/tmp",
+          "/Applications",
+          "/Users/ana/Library"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "system"
     }
   ],
   "systemFolders": [
@@ -1866,6 +1896,24 @@
         "tree": [
           "/mnt",
           "/media"
+        ]
+      }
+    },
+    {
+      "name": "systemFolders: /tmp is the Mac's (as /private/tmp is), not a folder to link (#3416 review)",
+      "platform": "mac",
+      "home": "/Users/ana",
+      "env": {},
+      "contains": {
+        "tree": [
+          "/tmp",
+          "/private",
+          "/var"
+        ]
+      },
+      "excludes": {
+        "tree": [
+          "/Volumes"
         ]
       }
     }

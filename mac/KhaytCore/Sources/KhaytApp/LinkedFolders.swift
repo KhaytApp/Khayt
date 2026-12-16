@@ -794,12 +794,15 @@ extension Shop {
     /// it — which is what makes a File Provider fetch a file — and filled
     /// in. Bring Back's answer for a linked model (`bringBack`).
     func bringDownLinked(_ file: LibraryFile) async {
-        guard let path = file.externalPath, let build = source.build, let engine, let roots = libraryRoots else { return }
+        guard let path = file.externalPath, let build = source.build, let engine, let roots = libraryRoots,
+              // Only a model the linked gate passes, read by its real path
+              // (#3416 review): the book's path alone is not enough to read.
+              let model = Self.linkedOpenURL(path, trusted: linkedFolders) else { return }
         let pictures = Self.vaultFolder(file.id, roots: roots)
         try? FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
         do {
             // lock: system — reads a model the library already lists, as Bring Back does.
-            if let same = try await Self.fillDownloaded(id: file.id, file: URL(fileURLWithPath: path), pictures: pictures,
+            if let same = try await Self.fillDownloaded(id: file.id, file: model, pictures: pictures,
                                                         storeURL: build.storeURL, engine: engine,
                                                         owns: { StoreLock.weOwnIt(build) },
                                                         whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }) {

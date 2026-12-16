@@ -1068,17 +1068,21 @@ extension Shop {
         // A linked model is where the shop keeps it, or not reachable right
         // now (a drive unplugged, a NAS asleep) — never a vault file instead.
         if let path = file.externalPath, !path.isEmpty {
-            if let linked { return linkedOpenable(path, trusted: linked) ? URL(fileURLWithPath: path) : nil }
+            // The REAL path that was checked, not the book's (#3416 review).
+            if let linked { return linkedOpenURL(path, trusted: linked) }
             return FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
         }
         guard let roots, let dir = LibraryLocation.directory(for: file.id, roots: roots) else { return nil }
         if let named = file.sourceFile?.filename, !named.isEmpty {
             let url = dir.appending(path: named)
-            if FileManager.default.fileExists(atPath: url.path) { return url }
+            // A plain file only, here too: an alias dropped in the library's
+            // own folder is opened as its target (#3416 review).
+            if FileManager.default.fileExists(atPath: url.path) { return LibraryImport.isRegularFile(url) ? url : nil }
         }
         let contents = (try? FileManager.default.contentsOfDirectory(at: dir,
             includingPropertiesForKeys: nil)) ?? []
-        return Self.soleModel(in: contents)
+        // Plain files only: an alias named like a model is not one (#3416 review).
+        return Self.soleModel(in: contents.filter(LibraryImport.isRegularFile))
     }
 
     /// The one model file in a record's folder, or nil when there is none or

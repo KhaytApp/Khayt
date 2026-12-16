@@ -108,10 +108,10 @@ struct LinkedTrustTests {
             #expect(!FileActions.isRevealOnly(URL(fileURLWithPath: "/x/" + name)), "\(name)")
         }
         let src = (try? LockRound3Tests.source("FileActions.swift")) ?? ""
-        #expect(src.contains("guard !isRevealOnly(url) else { reveal(url); return }"), "open")
-        #expect(src.contains("guard !isRevealOnly(url) else { reveal(url); return nil }"), "the slicer")
+        #expect(src.contains("guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return }"), "open")
+        #expect(src.contains("guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return nil }"), "the slicer")
         let lib = (try? LockRound3Tests.source("Shop+Library.swift")) ?? ""
-        #expect(lib.contains("guard !FileActions.isRevealOnly(url) else { FileActions.reveal(url); return }"), "Quick Look")
+        #expect(lib.contains("guard !FileActions.isRevealOnly(url), !FileActions.runsOnOpen(url) else { FileActions.reveal(url); return }"), "Quick Look")
     }
 
     @MainActor @Test("a model's papers are regular PDFs: a link named like one is not offered")
@@ -137,9 +137,162 @@ struct LinkedTrustTests {
         let perms = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
         #expect(perms == 0o600)
         #expect(LinkedTrust.read(url) == LinkedTrust(folders: ["/Volumes/NAS"], adopted: true))
+        // FAILS CLOSED (#3416 review): there but not readable is adopted with
+        // nothing, so the adoption never runs again from the book.
         try Data("not json".utf8).write(to: url)
-        #expect(LinkedTrust.read(url) == LinkedTrust(), "unreadable: trusts nothing")
+        #expect(LinkedTrust.read(url) == LinkedTrust(adopted: true), "unreadable: trusts nothing, never adopts again")
+        try Data(#"{"version":1,"folders":["/Volumes/NAS"]}"#.utf8).write(to: url)
+        #expect(LinkedTrust.read(url) == LinkedTrust(folders: ["/Volumes/NAS"], adopted: true),
+                "the desktop's shape, no `adopted`: read as adopted")
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: base.appending(path: "gone").path)
+        #expect(LinkedTrust.read(url) == LinkedTrust(adopted: true), "a dangling link is there, not absent")
         #expect(LinkedTrust.url(for: .shipped).deletingLastPathComponent() == StoreReader.Build.shipped.storeURL.deletingLastPathComponent())
+    }
+
+    @Test("the Mac's trust file is its own: never the desktop's linked-confirmed.json in the same folder")
+    func trustFileName() throws {
+        #expect(LinkedTrust.fileName == "mac-linked-trust.json")
+        let desktop = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "lib/main/linked-folders.js"), encoding: .utf8)
+        #expect(desktop.contains("linked-confirmed.json"), "the desktop's own name, which the Mac must not share")
+        #expect(!desktop.contains(LinkedTrust.fileName))
+    }
+
+    /// A Finder alias at `alias` to `target`, as Finder's Make Alias writes it.
+    static func alias(_ alias: URL, to target: URL) throws {
+        let data = try target.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
+        try URL.writeBookmarkData(data, to: alias)
+    }
+
+    @MainActor @Test("a Finder alias named like a model is not a model: refused to open, to walk, to list, as a paper (#3416 review)")
+    func aliasRefused() throws {
+        let base = try Self.temp()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let linked = base.appending(path: "Drive")
+        try FileManager.default.createDirectory(at: linked, withIntermediateDirectories: true)
+        let target = linked.appending(path: "target.command")
+        try Data("#!/bin/sh\necho hi\n".utf8).write(to: target)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: target.path)
+        let model = linked.appending(path: "boat.stl")
+        try Data("solid".utf8).write(to: model)
+        let trap = linked.appending(path: "alias.stl")
+        try Self.alias(trap, to: target)
+
+        // What made it dangerous: lstat and realpath both call it a plain file.
+        let attrs = try FileManager.default.attributesOfItem(atPath: trap.path)
+        #expect(attrs[.type] as? FileAttributeType == .typeRegular, "the probe's finding, reproduced")
+        #expect(linkedRealPath(trap.path).map { URL(fileURLWithPath: $0).lastPathComponent } == "alias.stl",
+                "realpath answers itself, not the target")
+        #expect((try? trap.resourceValues(forKeys: [.isAliasFileKey]))?.isAliasFile == true)
+
+        #expect(!LibraryImport.isRegularFile(trap))
+        #expect(LibraryImport.isRegularFile(model))
+        #expect(!Shop.linkedOpenable(trap.path, trusted: [linked.path]))
+        #expect(Shop.linkedOpenURL(trap.path, trusted: [linked.path]) == nil)
+        #expect(Shop.linkedOpenURL(model.path, trusted: [linked.path]) != nil)
+        let walked = Shop.linkedWalk([linked], skippingAll: [], known: [], stop: nil).flatMap(\.models).map(\.lastPathComponent)
+        #expect(walked == ["boat.stl"], "the walk never indexes it: \(walked)")
+        #expect(try LockRound3Tests.source("Shop+Customers.swift").contains("Self.soleModel(in: contents.filter(LibraryImport.isRegularFile))"), "nor as the one model in a record's folder")
+        let paper = linked.appending(path: "guide.pdf")
+        try Self.alias(paper, to: target)
+        #expect(!LibraryImport.isRegularFile(paper), "nor as a model's paper")
+        #expect(PrinterSend.slicedFiles(in: linked).isEmpty, "nor as G-code")
+        let gcode = linked.appending(path: "boat.gcode")
+        try Self.alias(gcode, to: target)
+        #expect(PrinterSend.slicedFiles(in: linked).isEmpty, "an alias named .gcode is not sent")
+    }
+
+    @Test("a per-file Open With binding is refused like an alias: boat.stl bound to Terminal is not a model (#3417)")
+    func openWithRefused() throws {
+        let base = try Self.temp()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let model = base.appending(path: "boat.stl")
+        try Data("solid".utf8).write(to: model)
+        #expect(LibraryImport.isRegularFile(model) && !FileActions.runsOnOpen(model))
+        // The binding as Finder's Get Info writes it (a fixture: nothing is opened).
+        let binding = Data(#"{"bundleidentifier":"com.apple.Terminal","path":"/System/Applications/Utilities/Terminal.app"}"#.utf8)
+        let set = model.withUnsafeFileSystemRepresentation { p in
+            binding.withUnsafeBytes { setxattr(p!, LibraryImport.openWithAttribute, $0.baseAddress, binding.count, 0, XATTR_NOFOLLOW) }
+        }
+        #expect(set == 0, "the fixture's binding was written")
+        #expect(LibraryImport.hasOpenWith(model))
+        #expect(!LibraryImport.isRegularFile(model))
+        #expect(FileActions.runsOnOpen(model), "shown in Finder, never opened")
+        #expect(Shop.linkedOpenURL(model.path, trusted: [base.path]) == nil)
+    }
+
+    @MainActor @Test("every file Khayt opens, not only a linked one, goes through the same refusal (#3417 b)")
+    func everyOpenGuarded() throws {
+        let base = try Self.temp()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let folder = base.appending(path: "Plain folder")
+        let app = base.appending(path: "Tool.app")
+        for d in [folder, app] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        let target = base.appending(path: "run.command")
+        try Data("#!/bin/sh\n".utf8).write(to: target)
+        let alias = base.appending(path: "receipt.pdf")
+        try Self.alias(alias, to: target)
+        let pdf = base.appending(path: "invoice.pdf")
+        try Data("%PDF".utf8).write(to: pdf)
+        #expect(!FileActions.runsOnOpen(folder), "a plain folder opens in Finder")
+        #expect(FileActions.runsOnOpen(app), "an app bundle is not opened")
+        #expect(FileActions.runsOnOpen(alias), "an alias named like a paper is not opened")
+        #expect(!FileActions.runsOnOpen(pdf))
+        #expect(!FileActions.runsOnOpen(URL(string: "https://khaytapp.com")!), "a web page is not a file")
+
+        // The places that open a file hand it to the guard, never straight to NSWorkspace.
+        for (file, line) in [("LibraryInspector.swift", "FileActions.open(paper)"),
+                             ("TimelapseProofCard.swift", "FileActions.open(file)"),
+                             ("ProductDocs.swift", "FileActions.open(at)"),
+                             ("OrcaFilaments.swift", "FileActions.open(f.filamentDir)"),
+                             ("Shop+PhoneExpense.swift", "!FileActions.runsOnOpen(url), NSWorkspace.shared.open(url)"),
+                             ("Shop+Library.swift", "FileActions.open(url)")] {
+            #expect(try LockRound3Tests.source(file).contains(line), "\(file)")
+        }
+        for file in ["LibraryInspector.swift", "TimelapseProofCard.swift", "ProductDocs.swift", "OrcaFilaments.swift"] {
+            #expect(!(try LockRound3Tests.source(file)).contains("NSWorkspace.shared.open("), "\(file) opens nothing directly")
+        }
+    }
+
+    @Test("what the system runs is never a plain file, whatever it is called")
+    func runnableRefused() throws {
+        let base = try Self.temp()
+        defer { try? FileManager.default.removeItem(at: base) }
+        for name in ["run.command", "run.sh", "Tool.app"] {
+            let u = base.appending(path: name)
+            try Data("x".utf8).write(to: u)
+            #expect(!LibraryImport.isRegularFile(u), "\(name)")
+        }
+        for name in ["a.stl", "a.3mf", "a.step", "a.gcode", "a.pdf"] {
+            let u = base.appending(path: name)
+            try Data("x".utf8).write(to: u)
+            #expect(LibraryImport.isRegularFile(u), "\(name)")
+        }
+    }
+
+    @Test("what is opened is the real path that was checked, not the book's")
+    func opensTheRealPath() throws {
+        let base = try Self.temp()   // /var/…, whose real path is /private/var/…
+        defer { try? FileManager.default.removeItem(at: base) }
+        let model = base.appending(path: "boat.stl")
+        try Data("solid".utf8).write(to: model)
+        let url = try #require(Shop.linkedOpenURL(model.path, trusted: [base.path]))
+        #expect(url.path == linkedRealPath(model.path))
+        #expect(url.path.hasPrefix("/private/"), "\(url.path)")
+    }
+
+    @MainActor @Test("the reads beside opening go through the same gate: the phone's file, the G-code beside a model, Bring Back")
+    func readsGated() throws {
+        let phone = try LockRound3Tests.source("Shop+PhoneLibrary.swift")
+        #expect(phone.contains("return Self.linkedOpenURL(path, trusted: places)"))
+        #expect(!phone.contains("LibraryMove.under(path, $0) }) else { return nil }"), "the prefix check alone is gone")
+        let printers = try LockRound3Tests.source("Shop+Printers.swift")
+        #expect(printers.contains("let model = Self.linkedOpenURL(path, trusted: linkedFolders)"))
+        let back = try LockRound3Tests.source("LinkedFolders.swift")
+        #expect(back.contains("let model = Self.linkedOpenURL(path, trusted: linkedFolders) else { return }"))
+        #expect(back.contains("Self.fillDownloaded(id: file.id, file: model,"))
     }
 
     @MainActor @Test("each refusal says its own sentence, in both languages")

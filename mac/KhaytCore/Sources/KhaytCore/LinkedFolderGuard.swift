@@ -62,7 +62,7 @@ public enum LinkedFolderGuard {
             return Folders(exact: [drive + "\\"], tree: tree.filter { !$0.isEmpty }, around: around)
         }
         var tree = platform == .mac
-            ? ["/System", "/Library", "/private", "/usr", "/bin", "/sbin", "/etc", "/var", "/cores", "/dev", "/Applications"]
+            ? ["/System", "/Library", "/private", "/usr", "/bin", "/sbin", "/etc", "/var", "/tmp", "/cores", "/dev", "/Applications"]
             : ["/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/proc", "/sys", "/dev", "/run", "/var", "/root", "/snap"]
         if !home.isEmpty {
             if platform == .mac { tree.append(home + "/Library") }

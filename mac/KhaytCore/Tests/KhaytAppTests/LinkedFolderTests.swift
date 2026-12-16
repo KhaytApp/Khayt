@@ -50,7 +50,8 @@ struct LinkedFolderTests {
         #expect(file.isLinked)
         // Found only inside a folder this Mac trusts (#3394 H1): the path
         // comes from the book, and the sample shop trusts no folder.
-        #expect(Shop.modelFile(for: file, roots: nil, linked: [dir.path]) == URL(fileURLWithPath: model.path))
+        // Answered by its REAL path, the one that was checked (#3416 review).
+        #expect(Shop.modelFile(for: file, roots: nil, linked: [dir.path])?.path == linkedRealPath(model.path))
         #expect(shop.modelFile(for: file) == nil, "the book's path alone opens nothing")
         try FileManager.default.removeItem(at: model)
         #expect(Shop.modelFile(for: file, roots: nil, linked: [dir.path]) == nil,

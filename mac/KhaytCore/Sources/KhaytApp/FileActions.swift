@@ -26,8 +26,25 @@ enum FileActions {
         revealOnly.contains(url.pathExtension.lowercased())
     }
 
+    /// Would the system RUN this rather than show it (#3416/#3417 review)?
+    /// Every file Khayt hands to the system passes through here, the library's
+    /// own folder, a model's papers, attachments, receipts and photos as much
+    /// as a linked drive. A plain folder opens in Finder and is fine; a bundle
+    /// or an app is not. A file must be plain (`LibraryImport.isRegularFile`:
+    /// no symlink, no Finder alias, no Open With binding, nothing executable).
+    nonisolated static func runsOnOpen(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isApplicationKey, .isSymbolicLinkKey])
+        if v?.isDirectory == true, v?.isSymbolicLink != true {
+            return v?.isPackage == true || v?.isApplication == true
+        }
+        return !LibraryImport.isRegularFile(url)
+    }
+
+    /// Open a file in what usually opens its kind, or show it in Finder when
+    /// opening it would run something (`revealOnly`, `runsOnOpen`).
     static func open(_ url: URL) {
-        guard !isRevealOnly(url) else { reveal(url); return }
+        guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return }
         NSWorkspace.shared.open(url)
     }
 
@@ -62,7 +79,7 @@ enum FileActions {
     /// reuses the running one and opens the file in it.
     static func openInSlicer(_ url: URL, slicerPath: String,
                              mayLaunch: (String) -> Bool) -> String? {
-        guard !isRevealOnly(url) else { reveal(url); return nil }
+        guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return nil }
         guard mayLaunch(slicerPath) else { return "notAllowed" }
         let executable = URL(fileURLWithPath: slicerPath)
         guard FileManager.default.fileExists(atPath: executable.path) else { return "missing" }

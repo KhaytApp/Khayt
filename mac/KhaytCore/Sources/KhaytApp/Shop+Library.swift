@@ -346,7 +346,7 @@ extension Shop {
     /// one would have left the other still doing it.
     func quickLook(_ url: URL) {
         // A script a previewer would run is shown in Finder instead (FileActions.revealOnly).
-        guard !FileActions.isRevealOnly(url) else { FileActions.reveal(url); return }
+        guard !FileActions.isRevealOnly(url), !FileActions.runsOnOpen(url) else { FileActions.reveal(url); return }
         guard previewing != nil else { previewing = url; return }
         previewing = nil
         Task { @MainActor in self.previewing = url }
