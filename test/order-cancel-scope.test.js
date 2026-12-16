@@ -171,7 +171,10 @@ const book = () => ({
   ],
   settings: {}, machines: [], inventory: [],
 });
-const ctx = { nowMs: Date.UTC(2026, 11, 16, 9, 0, 0) };
+// The host says whether the caller holds orders:cancel (ctx.mayCancel): the owner and a ticked
+// phone do; a manager declining a quote need not (#3409 review).
+const ctx = { nowMs: Date.UTC(2026, 11, 16, 9, 0, 0), mayCancel: true };
+const declineCtx = { nowMs: Date.UTC(2026, 11, 16, 9, 0, 0), nowIso: '2026-12-16T09:00:00.000Z' };
 
 test('cancel: through the rule; history, cancelledAt and payments kept', () => {
   const b = book();
@@ -188,8 +191,8 @@ test('cancel: through the rule; history, cancelledAt and payments kept', () => {
 });
 
 test('cancel: a quote declines', () => {
-  const out = R.orderPatch(book(), 'Q-1', { status: 'cancelled' }, ctx);
-  assert.equal(out.status, 200);
+  const out = R.orderPatch(book(), 'Q-1', { status: 'cancelled' }, declineCtx);
+  assert.equal(out.status, 200, 'a decline needs no cancel scope');
   assert.equal(out.store.printLog.find((o) => o.id === 'Q-1').status, 'cancelled');
   assert.ok(!out.store.printLog.find((o) => o.id === 'Q-1').invoiceNum, 'a declined quote takes no number');
 });
@@ -247,4 +250,30 @@ test('an API token cannot mark delivered either (the manager routes\' orders:man
   const T = require('../lib/api-token-scopes.js');
   assert.equal(T.requiredScope('/v1/orders/F-1/delivered', 'POST'), 'orders:manage');
   assert.ok(!T.SCOPES.includes('orders:manage') && !T.SCOPES.includes('orders:cancel'));
+});
+
+test('cancel: judged again on the job inside the write: a Decline that loses the race to the customer\'s yes is refused (#3409 review)', () => {
+  // The gate saw a quote: a manager without the grant may decline it (quote:write).
+  const V = require('../lib/device-roles.js');
+  const seen = book();
+  const gate = V.allowsDeviceRequest({ role: 'manager', rolesVersion: 1 }, '/api/orders/Q-1', 'PATCH', '{\"status\":\"cancelled\"}', seen.printLog.find((o) => o.id === 'Q-1'));
+  assert.deepEqual([gate.ok, gate.required], [true, 'quote:write']);
+  // Between the gate and the write, the customer says yes: an order, numbered.
+  const approved = R.orderApprove(seen, 'Q-1', declineCtx);
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  const fresh = approved.store;
+  const job = fresh.printLog.find((o) => o.id === 'Q-1');
+  assert.notEqual(job.status, 'quote');
+  // The write reads the fresh book: no longer a quote, and the caller holds no cancel scope.
+  const out = R.orderPatch(fresh, 'Q-1', { status: 'cancelled' }, declineCtx);
+  assert.deepEqual([out.status, out.body], [403, { reason: 'role-scope', required: 'orders:cancel' }]);
+  assert.equal(out.store, undefined, 'nothing written');
+  // With the scope (the owner, a ticked phone) the same cancel goes through.
+  assert.equal(R.orderPatch(fresh, 'Q-1', { status: 'cancelled' }, ctx).status, 200);
+});
+
+test('cancel: with no word from the host on the cancel scope, a job is refused (fail closed)', () => {
+  const out = R.orderPatch(book(), 'J-1', { status: 'cancelled' }, { nowMs: 1 });
+  assert.deepEqual([out.status, out.body], [403, { reason: 'role-scope', required: 'orders:cancel' }]);
+  assert.equal(R.orderPatch(book(), 'J-1', { status: 'cancelled' }, { nowMs: 1, mayCancel: 'yes' }).status, 403, 'only true counts');
 });
