@@ -83,6 +83,9 @@ struct OrderDetailPage: View {
     @State private var creditPaper: CreditPaperSubject?
     #if DEBUG
     private static var reversalShown = false
+    /// `-KhaytJ11 more|cancel|handover|delivered|approve` (DEBUG): Figma 497:3's states.
+    private static var j11Shown = false
+    @State private var j11More = false
     #endif
     @State private var whatsApp: KhaytAPIClient.WhatsAppOffer?
     @State private var writingWhatsApp = false
@@ -115,6 +118,10 @@ struct OrderDetailPage: View {
     @State private var showingHistory = false
     @State private var followingUp = false
     @State private var confirmingDecline = false
+    /// Cancel job, asking first (J11, Figma 497:270).
+    @State private var confirmingCancel = false
+    /// Hand over: Handed over, or Ship… (J11, Figma 497:368).
+    @State private var handingOver = false
     /// The shared rule's answer for this job (`lib/order-next-step.js`).
     @State private var rule: KhaytEngine.NextSteps?
     /// The quote's customer link, being shared (Send quote).
@@ -203,9 +210,12 @@ struct OrderDetailPage: View {
                                    live: order.status == "printing" ? printers.reading(for: order.machineId) : nil,
                                    liveIsEstimate: !printers.isLive,
                                    trackCurrent: rule.flatMap(JobSteps.trackCurrent),
+                                   track: rule?.track,
+                                   mayMarkDelivered: api.mayMarkDelivered,
                                    isUpdating: isUpdating || moves.pending != nil, machines: machines,
                                    printingOnOffered: !stoppedPrinting,
                                    onSetStatus: { st in Task { await tapStage(st) } },
+                                   onDelivered: { Task { await markDelivered() } },
                                    onAssignMachine: { id in Task { await assignMachine(id) } })
                     // A viewer's cloud sign-in moves nothing (`ReadOnlyGate`).
                     .disabled(!api.canWrite)
@@ -319,6 +329,26 @@ struct OrderDetailPage: View {
             Button(L10n.tr("common.cancel"), role: .cancel) {}
         } message: {
             Text(L10n.tr("quote.decline_body"))
+        }
+        #if DEBUG
+        .sheet(isPresented: $j11More) { List { moreMenu }.presentationDetents([.large]) }
+        #endif
+        .confirmationDialog(L10n.tr("job.cancel_q"), isPresented: $confirmingCancel, titleVisibility: .visible) {
+            Button(L10n.tr("job.cancel"), role: .destructive) { Task { await cancelJob() } }
+            Button(L10n.tr("job.cancel_keep"), role: .cancel) {}
+        } message: {
+            Text(L10n.tr("job.cancel_body"))
+        }
+        .confirmationDialog(handOverQuestion, isPresented: $handingOver, titleVisibility: .visible) {
+            if api.mayMarkDelivered {
+                Button(L10n.tr("job.handover.handed")) { Task { await markDelivered() } }
+            }
+            if canShip {
+                Button(L10n.tr("job.handover.ship")) { shipping = true }
+            }
+            Button(L10n.tr("job.handover.not_now"), role: .cancel) {}
+        } message: {
+            if api.mayMarkDelivered, canShip { Text(L10n.tr("job.handover_body")) }
         }
         .navigationDestination(isPresented: $showingInvoice) { InvoicePage(orderId: order.id) }
         .navigationDestination(isPresented: $showingProforma) { InvoicePage(orderId: order.id, proforma: true) }
@@ -763,6 +793,53 @@ struct OrderDetailPage: View {
             Button { Task { await startEditing() } } label: { Label(L10n.tr("edit.title"), systemImage: "square.and.pencil") }
                 .disabled(!api.canWrite)
         }
+        // Cancel job, last and in red (J11, Figma 497:244): the Mac's Cancel
+        // Job, never on a quote (it has Decline), a cancelled or a voided job.
+        // Without the book this phone cannot: greyed, with why (497:297).
+        if Self.offersCancel(status: order.status, voided: order.voided || reversal?.voided == true) {
+            if api.mayCancelJob {
+                Button(role: .destructive) { confirmingCancel = true } label: {
+                    Label(L10n.tr("job.cancel"), systemImage: "xmark.circle")
+                }
+                .disabled(!api.canWrite || isUpdating || moves.pending != nil)
+            } else {
+                Button {} label: {
+                    Image(systemName: "xmark.circle")
+                    Text(L10n.tr("job.cancel_on_mac"))
+                    Text(L10n.tr("job.cancel_on_mac.why"))
+                }
+                .disabled(true)
+            }
+        } else if Self.qcHoldsCancel(status: order.status, voided: order.voided || reversal?.voided == true) {
+            // The Mac never cancels a job in QC: its Cancel asks for the
+            // inspection's result (scrap, reprint or back to Pending), so the
+            // pass rate and the scrap cost count it. The phone has no QC-fail
+            // sheet yet, so it sends the person there (plan j11-qc-fail-parity).
+            Button {} label: {
+                Image(systemName: "xmark.circle")
+                Text(L10n.tr("job.cancel_qc"))
+                Text(L10n.tr("job.cancel_qc.why"))
+            }
+            .disabled(true)
+        }
+    }
+
+    /// Whether More lists Cancel job at all (either row): not on a quote,
+    /// which has Decline; not on a job already cancelled or voided; and not
+    /// on a job in QC, which the Mac fails rather than cancels.
+    nonisolated static func offersCancel(status: String, voided: Bool) -> Bool {
+        status != OrderStatus.quote.rawValue && status != "cancelled" && status != "qc" && !voided
+    }
+
+    /// A job in QC: More shows "Record the QC result on the Mac", greyed.
+    nonisolated static func qcHoldsCancel(status: String, voided: Bool) -> Bool {
+        status == "qc" && !voided
+    }
+
+    /// "How did Acme Studio get it?"
+    private var handOverQuestion: String {
+        let who = (order.client ?? "").trimmingCharacters(in: .whitespaces)
+        return who.isEmpty ? L10n.tr("job.handover_q.nobody") : L10n.format("job.handover_q", who)
     }
 
     #if DEBUG
@@ -834,7 +911,11 @@ struct OrderDetailPage: View {
         case "send_quote":
             if let link = customerLink { sharingQuote = ShareItem(url: link) }
         case "take_job": Task { await answerQuote(.approve) }
-        case "hand_over", "ship": shipping = true
+        // Hand over asks how (497:368) where Handed over can be written;
+        // elsewhere it is the Ship sheet, as before.
+        case "hand_over":
+            if api.mayMarkDelivered { handingOver = true } else { shipping = true }
+        case "ship": shipping = true
         case "record_payment": recordingPayment = true
         default:
             if let to = step.to { Task { await setStatus(to) } }
@@ -887,6 +968,22 @@ struct OrderDetailPage: View {
             case "voided":
                 try? await api.voidInvoice(orderId: order.id, reason: "Duplicate invoice", logWaste: false)
                 await loadPayment()
+            default: break
+            }
+        }
+        // `-KhaytJ11 more|cancel|handover|delivered|approve` with the sample shop and
+        // `-KhaytOpen order:<id>`: Figma 497:3's states, for screenshots. A
+        // SwiftUI menu cannot be opened from code, so `more` lists More's own
+        // items (the same builder) in a sheet.
+        if settings.isSampleShop, let ask = UserDefaults.standard.string(forKey: "KhaytJ11"), !Self.j11Shown {
+            Self.j11Shown = true
+            try? await Task.sleep(for: .milliseconds(1200))
+            switch ask {
+            case "more": j11More = true
+            case "cancel": confirmingCancel = true
+            case "handover": handingOver = true
+            case "delivered": await markDelivered()
+            case "approve": await answerQuote(.approve)
             default: break
             }
         }
@@ -1005,6 +1102,80 @@ struct OrderDetailPage: View {
     private func advance() async {
         guard let next = OrderStatus(rawValue: order.status)?.nextInQueue else { return }
         await setStatus(next.rawValue)
+    }
+
+    /// Cancel job (J11): the shop's status rule on this phone's book, as the
+    /// Mac's Cancel Job (`engine.moveJob` → `cancelled`). No money is written
+    /// here: payments stay on the job, as the rule leaves them.
+    private func cancelJob() async {
+        guard api.mayCancelJob else { return }
+        let id = order.id
+        let outcome = await Self.confirmCancel(
+            busy: { isUpdating },
+            dropWaitingMove: { moves.undo() },
+            lookAgain: { api.cancelSnapshot(orderId: id) },
+            cancel: { await setStatus("cancelled") })
+        switch outcome {
+        case .cancelled: break
+        case .busy:
+            errorMessage = L10n.tr("job.cancel.busy")
+            CompanionHaptics.warning()
+        case .notCancellable:
+            // Moved, cancelled or voided meanwhile: show it as it is now.
+            await refresh(status: api.cancelSnapshot(orderId: id)?.status ?? order.status,
+                          machineId: order.machineId, machine: order.machine)
+        }
+    }
+
+    enum CancelOutcome: Equatable { case cancelled, busy, notCancellable }
+
+    /// What a confirmed Cancel does, in order (Fable review of #3404):
+    ///
+    /// 1. A stage tap still in its Undo window is DROPPED, not sent: sending
+    ///    QC → Completed first would take filament, stamp a completion and
+    ///    have the Mac text the customer, all for a job being cancelled.
+    /// 2. Another write in flight is waited for (`wait` at most), never met
+    ///    with a silent return: past it, `.busy`, which the page says.
+    /// 3. The job is looked at again in the book, and cancelled only if it
+    ///    still may be (`offersCancel`).
+    static func confirmCancel(busy: () -> Bool,
+                              dropWaitingMove: () -> Void,
+                              lookAgain: () -> (status: String, voided: Bool)?,
+                              cancel: () async -> Void,
+                              wait: Duration = .seconds(10),
+                              step: Duration = .milliseconds(100)) async -> CancelOutcome {
+        dropWaitingMove()
+        var waited = Duration.zero
+        while busy() {
+            guard waited < wait else { return .busy }
+            try? await Task.sleep(for: step)
+            waited += step
+        }
+        guard let now = lookAgain(), offersCancel(status: now.status, voided: now.voided) else {
+            return .notCancellable
+        }
+        await cancel()
+        return .cancelled
+    }
+
+    /// Handed over (J11): `engine.markDelivered` on the book. The status stays
+    /// Completed; the track then rings Delivered.
+    private func markDelivered() async {
+        await moves.send()
+        guard api.mayMarkDelivered, order.status == OrderStatus.completed.rawValue, !isUpdating else { return }
+        isUpdating = true
+        defer { isUpdating = false }
+        do {
+            try await api.markDelivered(orderId: order.id)
+            CompanionHaptics.success()
+            errorMessage = nil
+            rule = await api.nextSteps(orderId: order.id)
+            shipChoices = await api.shipChoices(orderId: order.id)
+            await onChanged()
+        } catch {
+            errorMessage = ErrorWords.say(error)
+            CompanionHaptics.warning()
+        }
     }
 
     /// The customer's answer. Only from a quote: a second tap after the first
@@ -1292,22 +1463,60 @@ struct OrderDetailContent: View {
     /// The stage the track rings, from the shared rule (a held job where it
     /// was held); the job's status when the rule has not answered.
     var trackCurrent: OrderStatus? = nil
+    /// The shared rule's own track (J11, Figma 497:63): six stages, Quote in
+    /// front for a former quote, Shipped for the last while in the post. Nil
+    /// until the rule answers; today's five are drawn then.
+    var track: [KhaytEngine.NextSteps.TrackNode]? = nil
+    /// Delivered can be set here (the book is on this phone).
+    var mayMarkDelivered = false
     let isUpdating: Bool
     var machines: [MachineInfo] = []
     /// False once a "Printing on" write found the job no longer printing.
     var printingOnOffered = true
     let onSetStatus: (String) -> Void
+    /// Delivered tapped: hand the job over (`markDelivered`).
+    var onDelivered: (() -> Void)? = nil
     var onAssignMachine: ((String?) -> Void)? = nil
 
-    private static let stages: [OrderStatus] = [.pending, .printing, .post, .qc, .completed]
+    /// What the track draws while the rule has not answered: today's five.
+    static let fallbackStages: [OrderStatus] = [.pending, .printing, .post, .qc, .completed]
 
-    private var current: OrderStatus? { trackCurrent ?? OrderStatus(rawValue: order.status) }
+    /// The rule's track as stages; the five when there is none, or when it
+    /// names a stage this build does not know (it is not drawn half-known).
+    nonisolated static func stages(from track: [KhaytEngine.NextSteps.TrackNode]?) -> [OrderStatus] {
+        guard let track, !track.isEmpty else { return fallbackStages }
+        let known = track.compactMap { OrderStatus(rawValue: $0.stage) }
+        return known.count == track.count ? known : fallbackStages
+    }
+
+    /// The stage the track rings. One the drawn stages lack (Delivered on the
+    /// five) rings where the job's status is.
+    nonisolated static func ringed(_ current: OrderStatus?, on stages: [OrderStatus]) -> OrderStatus? {
+        guard let current, !stages.contains(current) else { return current }
+        return current == .delivered || current == .shipped ? .completed : current
+    }
+
+    /// The stages a tap does nothing on: Quote (a job does not go back to
+    /// one), Shipped (the Ship sheet's), Delivered unless it can be set here
+    /// on a finished job, and Completed once it was handed over.
+    nonisolated static func inert(status: String, current: OrderStatus?, mayMarkDelivered: Bool) -> Set<OrderStatus> {
+        var out: Set<OrderStatus> = [.quote, .shipped]
+        if !(mayMarkDelivered && status == OrderStatus.completed.rawValue) { out.insert(.delivered) }
+        if current == .delivered || current == .shipped { out.insert(.completed) }
+        return out
+    }
+
+    private var stages: [OrderStatus] { Self.stages(from: track) }
+    private var current: OrderStatus? { Self.ringed(trackCurrent ?? OrderStatus(rawValue: order.status), on: stages) }
     private var isQuote: Bool { current == .quote }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if !isQuote, order.status != "cancelled" {
-                StageStepper(stages: Self.stages, current: current, disabled: isUpdating) { onSetStatus($0.rawValue) }
+                StageStepper(stages: stages, current: current, disabled: isUpdating,
+                             inert: Self.inert(status: order.status, current: current, mayMarkDelivered: mayMarkDelivered)) { stage in
+                    if stage == .delivered { onDelivered?() } else { onSetStatus(stage.rawValue) }
+                }
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(L10n.tr("pulse.move_to"))
             }
@@ -1915,17 +2124,29 @@ struct JobNextBar<More: View>: View {
 }
 
 
-/// The redesign's stage track: the five stages as dots on one thread, the ones
+/// The redesign's stage track: the stages as dots on one thread, the ones
 /// behind the job filled, the job's own ringed in its colour. Any dot can be
 /// tapped to put the job there directly — for the job sent back from QC.
-private struct StageStepper: View {
+///
+/// The stages are the shared rule's (J11): with more than five, only the
+/// ringed stage and the one either side are named, at full size, as the
+/// Mac's `StageTrack.labelled` (UI review O7). Every stage keeps its full name
+/// for VoiceOver.
+struct StageStepper: View {
     let stages: [OrderStatus]
     let current: OrderStatus?
     let disabled: Bool
+    /// Stages a tap does nothing on (`OrderDetailContent.inert`).
+    var inert: Set<OrderStatus> = []
     let onPick: (OrderStatus) -> Void
 
     private var at: Int { current.flatMap { stages.firstIndex(of: $0) } ?? -1 }
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Whether a stage's name is written under its dot: the Mac's rule.
+    nonisolated static func labelled(_ index: Int, current: Int, count: Int) -> Bool {
+        count <= 5 || abs(index - current) <= 1
+    }
 
     var body: some View {
         // Down the card at the accessibility text sizes: five across cut
@@ -1937,16 +2158,35 @@ private struct StageStepper: View {
                         row(i, stage)
                     }
                 }
-            } else {
+            } else if stages.count <= 5 {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
-                        step(i, stage)
+                        step(i, stage, named: true)
                     }
+                }
+            } else {
+                // Over five: the dots across, and only the named stages'
+                // words under them, kept apart and inside the card.
+                VStack(spacing: 7) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
+                            step(i, stage, named: false)
+                        }
+                    }
+                    let named = stages.indices.filter { Self.labelled($0, current: at, count: stages.count) }
+                    TrackLabels(count: stages.count, columns: named) {
+                        ForEach(named, id: \.self) { i in label(i, stages[i]) }
+                    }
+                    .accessibilityHidden(true)
                 }
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 6)
         .khaytCardChrome()
+    }
+
+    private func tappable(_ i: Int, _ stage: OrderStatus) -> Bool {
+        !disabled && i != at && !inert.contains(stage)
     }
 
     /// One stage as a row, for the accessibility text sizes.
@@ -1971,13 +2211,26 @@ private struct StageStepper: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(disabled || on)
+        .disabled(!tappable(i, stage))
         .accessibilityLabel(stage.localizedLabel)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityValue(passed ? L10n.tr("stage.a11y.done") : "")
     }
 
-    private func step(_ i: Int, _ stage: OrderStatus) -> some View {
+    private func label(_ i: Int, _ stage: OrderStatus) -> some View {
+        let on = i == at
+        // One line, shrunk if need be. At the larger text sizes five
+        // labels filled their columns edge to edge and read as one
+        // ("Pending Printing Post-proc…"): there each keeps a gap and
+        // may shrink further. Two lines broke "Completed" mid-word.
+        return Text(stage.localizedLabel)
+            .font(.khayt(11.5, on ? .semibold : .medium, relativeTo: .caption2))
+            .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
+            .lineLimit(1)
+            .minimumScaleFactor(typeSize >= .xLarge ? 0.55 : 0.7)
+    }
+
+    private func step(_ i: Int, _ stage: OrderStatus, named: Bool) -> some View {
         let on = i == at
         let passed = at >= 0 && i < at
         let tone = JobStageLook.track((current ?? stage).rawValue)
@@ -1997,25 +2250,70 @@ private struct StageStepper: View {
                         .background(Circle().fill(tone.opacity(on ? 0.25 : 0)).frame(width: 26, height: 26))
                 }
                 .frame(height: 26)
-                // One line, shrunk if need be. At the larger text sizes five
-                // labels filled their columns edge to edge and read as one
-                // ("Pending Printing Post-proc…"): there each keeps a gap and
-                // may shrink further. Two lines broke "Completed" mid-word.
-                Text(stage.localizedLabel)
-                    .font(.khayt(11.5, on ? .semibold : .medium, relativeTo: .caption2))
-                    .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
-                    .lineLimit(1)
-                    .minimumScaleFactor(typeSize >= .xLarge ? 0.55 : 0.7)
-                    .padding(.horizontal, typeSize >= .xLarge ? 4 : 0)
+                if named {
+                    label(i, stage)
+                        .padding(.horizontal, typeSize >= .xLarge ? 4 : 0)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: named ? 52 : 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(disabled || on)
+        .disabled(!tappable(i, stage))
         .accessibilityLabel(stage.localizedLabel)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityValue(passed ? L10n.tr("stage.a11y.done") : "")
+    }
+}
+
+/// The named stages' words under a track of more than five dots: each as near
+/// its own dot as it can be, never over another's word or past the card's
+/// edge. They share the span from half a column before the first to half a
+/// column after the last, so a long name ("Post-processing") shrinks only
+/// as far as that span needs.
+struct TrackLabels: Layout {
+    /// How many dots the track has.
+    let count: Int
+    /// The dot each word belongs to, in order.
+    let columns: [Int]
+    static let gap: CGFloat = 4
+
+    /// The width each word may take, for a track `width` wide.
+    func share(_ width: CGFloat) -> CGFloat {
+        guard count > 0, let lo = columns.min(), let hi = columns.max(), !columns.isEmpty else { return width }
+        let col = width / CGFloat(count)
+        let left = max(0, (CGFloat(lo) - 0.5) * col), right = min(width, (CGFloat(hi) + 1.5) * col)
+        return max(0, (right - left) / CGFloat(columns.count) - Self.gap)
+    }
+
+    /// Each word's left edge: centred under its dot, then pushed apart and
+    /// inside `0...width`.
+    func lefts(widths: [CGFloat], width: CGFloat) -> [CGFloat] {
+        let col = width / CGFloat(max(count, 1))
+        var xs = zip(columns, widths).map { (CGFloat($0) + 0.5) * col - $1 / 2 }
+        for k in xs.indices {
+            xs[k] = max(xs[k], k == 0 ? 0 : xs[k - 1] + widths[k - 1] + Self.gap)
+        }
+        for k in xs.indices.reversed() {
+            xs[k] = min(xs[k], k == xs.count - 1 ? width - widths[k] : xs[k + 1] - Self.gap - widths[k])
+        }
+        return xs
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        let s = share(width)
+        let h = subviews.map { $0.sizeThatFits(ProposedViewSize(width: s, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: h)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let s = share(bounds.width)
+        let widths = subviews.map { min($0.sizeThatFits(ProposedViewSize(width: s, height: nil)).width, s) }
+        for (k, x) in lefts(widths: widths, width: bounds.width).enumerated() where k < subviews.count {
+            subviews[k].place(at: CGPoint(x: bounds.minX + x, y: bounds.minY), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: widths[k], height: nil))
+        }
     }
 }
 

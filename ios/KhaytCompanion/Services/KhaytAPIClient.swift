@@ -278,6 +278,33 @@ final class KhaytAPIClient: ObservableObject {
     /// until the route takes a quote's decline under `quote:write` (J11 B2).
     var mayDeclineQuote: Bool { writableBook?.exists ?? false }
 
+    /// May this phone cancel a job (J11, Figma 497:244)? The same answer as
+    /// Decline, for the same reason: a cancel is `engine.moveJob` to
+    /// `cancelled` on the book (`cancelledAt`, VAT out of its period, timer
+    /// stopped, payments kept), the Mac's own Cancel Job. The LAN route takes
+    /// no cancel yet (`orders:cancel`, J11 B2), so any other phone shows
+    /// "Cancel on the Mac", greyed (497:297).
+    var mayCancelJob: Bool { writableBook?.exists ?? false }
+
+    /// A job as the book holds it now, for a confirmed Cancel to look again
+    /// before it writes: its status, and whether its invoice was voided. Nil
+    /// when the book does not hold it.
+    func cancelSnapshot(orderId: String) -> (status: String, voided: Bool)? {
+        guard let book, book.exists, case .array(let rows)? = try? book.read()["printLog"] else { return nil }
+        for case .object(let o) in rows where o["id"] == .string(orderId) {
+            guard case .string(let status)? = o["status"] else { return nil }
+            var voided = false
+            if case .string(let at)? = o["voidedAt"], !at.isEmpty { voided = true }
+            return (status, voided)
+        }
+        return nil
+    }
+
+    /// May this phone mark a finished job Delivered? Only on the book: there is
+    /// no LAN route for it yet (J11 B2), so elsewhere Delivered is shown and
+    /// not set.
+    var mayMarkDelivered: Bool { writableBook?.exists ?? false }
+
     /// For an edit that only the book can carry: refused on a phone that may
     /// not write it, before anything is written.
     func requireBookWrite() throws {
@@ -2958,6 +2985,43 @@ final class KhaytAPIClient: ObservableObject {
         await deliverPending()
     }
 
+    /// Hand a finished job over: `deliveredAt`, by the shop's own
+    /// `KhaytOrderStatus.markDelivered` (`engine.markDelivered`), which leaves
+    /// the status `completed` and refuses a job that is not finished. The
+    /// stage track then rings Delivered (J11, Figma 497:368).
+    ///
+    /// From the book only (`mayMarkDelivered`): no LAN route takes it yet.
+    func markDelivered(orderId: String, now: Date = Date()) async throws {
+        guard mayMarkDelivered, let book, let reader else {
+            throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
+        }
+        guard case .array(let rows)? = try book.read()["printLog"],
+              let order = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }) else {
+            throw KhaytAPIError.server(L10n.tr("alert.print.no_order"))
+        }
+        // Already handed over: a second tap writes nothing (the rule would
+        // stamp it again, moving the day it was delivered).
+        if case .object(let o) = order, case .string(let at)? = o["deliveredAt"], !at.isEmpty { return }
+        let handover = try await reader.sharedEngine().markDelivered(order: order, now: now)
+        guard handover.ok, case .object(let delivered)? = handover.order else {
+            throw KhaytAPIError.server(L10n.tr("job.handover.refused"))
+        }
+        var moved = false
+        try book.updateRecord(BookEdit(.markDelivered, orderId), collection: "printLog", id: orderId) { record in
+            // Written only over the job the rule read: one that moved since
+            // (another phone, a pull) is not stamped Delivered unseen.
+            guard record["status"] == .string("completed") else { moved = true; return }
+            record["deliveredAt"] = delivered["deliveredAt"]
+            if let history = delivered["statusHistory"] { record["statusHistory"] = history }
+        }
+        if moved { throw KhaytAPIError.server(L10n.tr("job.handover.refused")) }
+        await refreshPendingCount()
+        await deliverPending()
+    }
+
     /// What the Edit sheet starts from: the job's due day, priority level and
     /// price, as the shared rule reads them. Nil without a book, or for a
     /// cancelled job.
@@ -3975,6 +4039,11 @@ final class KhaytAPIClient: ObservableObject {
                 // does it properly or fails honestly — as `writeLocally` does.
             }
         }
+        // A cancel is the book's alone until the route takes it (J11 B2): the
+        // PATCH would be refused 400 "Invalid status" anyway. A job missing
+        // from this book, or no engine to run the rule, says so here rather
+        // than send a request bound to fail (Fable review of #3404).
+        if status == "cancelled" { throw KhaytAPIError.server(L10n.tr("job.cancel_on_mac.why")) }
         let encodedId = try encodeOrderIdForPath(orderId)
         let body = try JSONEncoder().encode(["status": status])
         let data: Data, response: URLResponse

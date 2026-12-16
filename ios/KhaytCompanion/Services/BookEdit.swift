@@ -27,7 +27,7 @@ struct BookEdit: Equatable, Sendable {
         // A job's work.
         case moveJob, assignMachine, printingOn, editJob, milestones, connectorValues
         case reviseQuote, quoteFollowUp, quoteShared
-        case ship, markShipped
+        case ship, markShipped, markDelivered
         case newJob, takeWaiting, waitingStatus
         // Money: listed in part b, never undone on the phone (Dev Hub, Dec 15).
         // The fix for one is its proper reversal, as on the desktop and the Mac.
