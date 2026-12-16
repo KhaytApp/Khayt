@@ -1,0 +1,1 @@
+- A 3MF or other zip that says it holds more than 100,000 files is now refused like any unreadable file, before Khayt reads any of them, on the desktop and the Mac. Real print files hold far fewer, and a crafted file on a shared folder can no longer make the app build millions of entries in memory.
