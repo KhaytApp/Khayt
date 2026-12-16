@@ -659,6 +659,7 @@
 "route.mac_update" = "Bunu bir yöneticinin telefonundan yapmak için Mac'teki Khayt'ı güncelleyin.";
 "route.saved_not_shown" = "Mac'e kaydedildi. Burada görmek için çekip yenileyin.";
 "route.order_gone" = "Bu sipariş artık Mac’te yok.";
+"route.reply_unchecked" = "Mac’ten net bir yanıt gelmedi, bu yüzden bu telefon kaydedilip kaydedilmediğini bilemiyor. Kontrol için aşağı çekip yenileyin; yeniden denemek aynı isteği gönderir ve Mac bunu iki kez yapmaz.";
 "pay.pending_note" = "%@ tutarında bir ödeme Mac'te zaten kaydedilmiş olabilir. Önce kontrol edin.";
 "pay.check" = "Kontrol et";
 "pay.resend_same" = "Aynı ödemeyi yeniden gönder";

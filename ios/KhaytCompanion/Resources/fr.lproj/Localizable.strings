@@ -659,6 +659,7 @@
 "route.mac_update" = "Mettez à jour Khayt sur le Mac pour faire ceci depuis le téléphone d'un responsable.";
 "route.saved_not_shown" = "Enregistré sur le Mac. Tirez pour actualiser et le voir ici.";
 "route.order_gone" = "Cette commande n’est plus sur le Mac.";
+"route.reply_unchecked" = "Pas de réponse claire du Mac : ce téléphone ne sait pas si c’est enregistré. Tirez pour actualiser et vérifier ; réessayer envoie la même demande, et le Mac ne la fera pas deux fois.";
 "pay.pending_note" = "Un paiement de %@ est peut-être déjà enregistré sur le Mac. Vérifiez d'abord.";
 "pay.check" = "Vérifier";
 "pay.resend_same" = "Renvoyer le même paiement";

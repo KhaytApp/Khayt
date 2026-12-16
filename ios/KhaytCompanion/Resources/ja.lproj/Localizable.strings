@@ -659,6 +659,7 @@
 "route.mac_update" = "マネージャーの電話からこれを行うには、MacのKhaytをアップデートしてください。";
 "route.saved_not_shown" = "Macに保存しました。引っ張って更新するとここに表示されます。";
 "route.order_gone" = "その注文はMacにもうありません。";
+"route.reply_unchecked" = "Macから明確な応答がないため、保存されたか分かりません。引き下げて更新し確認してください。再試行しても同じ要求が送られ、Macが二重に処理することはありません。";
 "pay.pending_note" = "%@ の支払いがすでにMacに保存されている可能性があります。先に確認してください。";
 "pay.check" = "確認";
 "pay.resend_same" = "同じ支払いを再送";

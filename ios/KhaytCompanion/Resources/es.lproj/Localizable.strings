@@ -659,6 +659,7 @@
 "route.mac_update" = "Actualiza Khayt en el Mac para hacer esto desde el teléfono de un gerente.";
 "route.saved_not_shown" = "Guardado en el Mac. Desliza para actualizar y verlo aquí.";
 "route.order_gone" = "Ese pedido ya no está en el Mac.";
+"route.reply_unchecked" = "No hubo una respuesta clara del Mac, así que este teléfono no sabe si se guardó. Desliza para actualizar y comprobarlo; volver a intentarlo envía la misma solicitud y el Mac no la hará dos veces.";
 "pay.pending_note" = "Puede que un pago de %@ ya esté guardado en el Mac. Comprueba primero.";
 "pay.check" = "Comprobar";
 "pay.resend_same" = "Reenviar el mismo pago";

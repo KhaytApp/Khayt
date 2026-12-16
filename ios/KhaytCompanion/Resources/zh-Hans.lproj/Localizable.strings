@@ -659,6 +659,7 @@
 "route.mac_update" = "请更新 Mac 上的 Khayt，才能从经理的手机执行此操作。";
 "route.saved_not_shown" = "已保存在 Mac 上。下拉刷新即可在这里看到。";
 "route.order_gone" = "该订单已不在 Mac 上。";
+"route.reply_unchecked" = "Mac 没有给出明确答复，此手机无法确定是否已保存。下拉刷新即可查看；重试会发送同一请求，Mac 不会重复执行。";
 "pay.pending_note" = "一笔 %@ 的付款可能已保存在 Mac 上。请先检查。";
 "pay.check" = "检查";
 "pay.resend_same" = "重新发送同一笔付款";

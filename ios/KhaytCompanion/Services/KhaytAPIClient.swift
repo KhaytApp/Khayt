@@ -309,6 +309,15 @@ final class KhaytAPIClient: ObservableObject {
     /// Mac", greyed (497:297).
     var mayCancelJob: Bool { holdsWritableBook || macCan.contains(RouteGrant.cancelJob) }
 
+    /// Whether the book holds this job as handed over (`deliveredAt` set).
+    func deliveredInBook(_ orderId: String) -> Bool {
+        guard let book, book.exists, case .array(let rows)? = try? book.read()["printLog"] else { return false }
+        for case .object(let o) in rows where o["id"] == .string(orderId) {
+            if case .string(let at)? = o["deliveredAt"], !at.isEmpty { return true }
+        }
+        return false
+    }
+
     /// A job as the book holds it now, for a confirmed Cancel to look again
     /// before it writes: its status, and whether its invoice was voided. Nil
     /// when the book does not hold it.
@@ -452,6 +461,7 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func managerRoute(_ path: String, method: String = "POST", body: [String: JSONValue] = [:], form: String,
                       already: String? = nil, currency: String? = nil, notFound: String? = nil,
+                      signedReply: Bool = false, landed: (() -> Bool)? = nil,
                       payment: (amount: Double, method: String, paidBefore: Double, auditSeen: [String])? = nil)
         async throws -> Data {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
@@ -468,10 +478,29 @@ final class KhaytAPIClient: ObservableObject {
                                      method: payment?.method, paidBefore: payment?.paidBefore,
                                      sentAt: payment == nil ? nil : Date(), auditSeen: payment?.auditSeen))
         }
+        let signing = Signing()
         let (data, response) = try await request(path: path, method: method, body: bytes, requiresPin: true,
-                                                 headers: [Self.idempotencyHeader: key])
+                                                 headers: [Self.idempotencyHeader: key], signing: signing)
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
+        }
+        // `signedReply` (J11 B2, Fable review of #3408): believed only when
+        // the Mac signed it, under this phone's key over this request's
+        // nonce. Anything on the shop's Wi-Fi can answer "cancelled" or
+        // "delivered"; an unsigned or forged answer is NO answer. The key is
+        // kept (the same request goes again and the Mac replays), the book is
+        // pulled, and only the pulled book can say it landed. Never success.
+        if signedReply, !signing.verifies(http, data) {
+            if let book, book.exists {
+                do {
+                    try await pullBook(into: book)
+                    if landed?() == true {
+                        PendingRoutes.clear(shop: shop, form: form)
+                        return Data()
+                    }
+                } catch { savedNotShown = true }
+            }
+            throw KhaytAPIError.server(L10n.tr("route.reply_unchecked"))
         }
         let status = http.statusCode
         if status == 409, Self.errorCode(data) == "idempotency_in_flight" {
@@ -3068,7 +3097,8 @@ final class KhaytAPIClient: ObservableObject {
         // "Already delivered" is the Mac's 200 `unchanged`: nothing to say.
         if !holdsWritableBook, macCan.contains(RouteGrant.markDelivered) {
             try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/delivered", form: "delivered:\(orderId)",
-                                   notFound: L10n.tr("route.order_gone"))
+                                   notFound: L10n.tr("route.order_gone"), signedReply: true,
+                                   landed: { [weak self] in self?.deliveredInBook(orderId) == true })
             return
         }
         guard mayMarkDelivered, let book, let reader else {
@@ -4126,7 +4156,8 @@ final class KhaytAPIClient: ObservableObject {
             }
             try await managerRoute("/api/orders/\(Self.routeSegment(orderId))", method: "PATCH",
                                    body: ["status": .string("cancelled")], form: "cancel:\(orderId)",
-                                   notFound: L10n.tr("route.order_gone"))
+                                   notFound: L10n.tr("route.order_gone"), signedReply: true,
+                                   landed: { [weak self] in self?.cancelSnapshot(orderId: orderId)?.status == "cancelled" })
             return []
         }
         let encodedId = try encodeOrderIdForPath(orderId)

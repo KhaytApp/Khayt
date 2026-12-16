@@ -659,6 +659,7 @@
 "route.mac_update" = "Update Khayt on the Mac to do this from a manager's phone.";
 "route.saved_not_shown" = "Saved on the Mac. Pull to refresh to see it here.";
 "route.order_gone" = "That job is no longer on the Mac.";
+"route.reply_unchecked" = "No clear answer from the Mac, so this phone can’t tell whether it was saved. Pull to refresh to check; trying again sends the same request, and the Mac won’t do it twice.";
 "pay.pending_note" = "A payment of %@ may already be saved on the Mac. Check first.";
 "pay.check" = "Check";
 "pay.resend_same" = "Resend the same payment";

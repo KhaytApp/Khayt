@@ -11,7 +11,9 @@ final class RouteCancelDeliveredTests: XCTestCase {
     private var dir: URL!
     private var book: CompanionBook!
     private var settings: ConnectionSettings?
-    private var saved: (String, Int, String, Bool, Bool, String?, Bool)?
+    private var saved: (String, Int, String, Bool, Bool, String?, Bool, DeviceKey.Credential?, String)?
+    private static let key = Data(repeating: 11, count: 32)   // not RoleMac's forging key (9)
+    private static let identity = "b2-mac-identity"
 
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory
@@ -37,19 +39,27 @@ final class RouteCancelDeliveredTests: XCTestCase {
 
     override func tearDownWithError() throws {
         if let saved, let s = settings {
-            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) = saved
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode, s.device, s.macIdentityKey) = saved
         }
         try? FileManager.default.removeItem(at: dir)
+        RoleMac.reset()
         PendingRoutes.clearAll()
         PendingRoutes.directoryForTesting = nil
     }
 
+    /// A manager's phone paired by number, its requests signed with its key,
+    /// and a Mac that signs its answers back (`RoleMac.signKey`).
     private func manager(_ can: Set<String>) -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
-        if saved == nil { saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) }
+        if saved == nil {
+            saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode, s.device, s.macIdentityKey)
+        }
         s.host = RoleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
         s.pairedByCode = true; s.deviceRole = "manager"
+        s.macIdentityKey = Self.identity
+        s.device = .init(deviceId: "dev_b2phone01", key: Self.key.base64EncodedString(), identityKey: Self.identity)
+        RoleMac.signKey = Self.key
         let api = KhaytAPIClient(settings: s, protocols: [RoleMac.self], book: book)
         api.debugSetMacCan(can)
         return api
@@ -118,6 +128,64 @@ final class RouteCancelDeliveredTests: XCTestCase {
         let words = await said { _ = try await api.updateOrderStatus(orderId: "J-1", status: "cancelled") }
         XCTAssertEqual(words, L10n.tr("job.cancel_on_mac.why"))
         XCTAssertFalse(RoleMac.asked.contains { $0.hasPrefix("PATCH") }, "\(RoleMac.asked)")
+    }
+
+    // MARK: - Only a signed answer is believed (Fable review of #3408)
+
+    /// A 200 nobody signed (stripped on the way), or one signed under the
+    /// wrong key (forged), is no answer: never shown as done, the key kept so
+    /// the same request goes again, and the book pulled to look.
+    func testAnUnsignedOrForgedCancelIsNeverSuccess() async throws {
+        for forged in [false, true] {
+            RoleMac.reset()
+            PendingRoutes.clearAll()
+            let api = manager([G.cancelJob])
+            RoleMac.answers["PATCH /api/orders/J-1"] = (200, cancelled)
+            if forged { RoleMac.wrongMac.insert("PATCH /api/orders/J-1") } else { RoleMac.unsigned.insert("PATCH /api/orders/J-1") }
+            let words = await said { _ = try await api.updateOrderStatus(orderId: "J-1", status: "cancelled") }
+            XCTAssertEqual(words, L10n.tr("route.reply_unchecked"), forged ? "forged" : "unsigned")
+            XCTAssertNotNil(api.pendingRoute(form: "cancel:J-1"), "kept: the same request goes again")
+            XCTAssertTrue(RoleMac.asked.contains { $0.hasPrefix("GET /api/store") }, "the book is pulled to look: \(RoleMac.asked)")
+            XCTAssertEqual(api.cancelSnapshot(orderId: "J-1")?.status, "printing", "nothing taken from the answer")
+        }
+    }
+
+    func testAnUnsignedOrForgedDeliveredIsNeverSuccess() async throws {
+        let path = "POST /api/orders/J-4/delivered"
+        for forged in [false, true] {
+            RoleMac.reset()
+            PendingRoutes.clearAll()
+            let api = manager([G.markDelivered])
+            RoleMac.answers[path] = (200, #"{"ok":true,"order":{"id":"J-4","status":"completed","deliveredAt":"2026-12-16T09:00:00.000Z"}}"#)
+            if forged { RoleMac.wrongMac.insert(path) } else { RoleMac.unsigned.insert(path) }
+            let words = await said { try await api.markDelivered(orderId: "J-4") }
+            XCTAssertEqual(words, L10n.tr("route.reply_unchecked"), forged ? "forged" : "unsigned")
+            XCTAssertNotNil(api.pendingRoute(form: "delivered:J-4"))
+            XCTAssertFalse(api.deliveredInBook("J-4"))
+        }
+    }
+
+    /// A forged REFUSAL is no answer either: not said as the Mac's.
+    func testAnUnsignedRefusalIsNotTheMacs() async {
+        let api = manager([G.cancelJob])
+        RoleMac.answers["PATCH /api/orders/J-1"] = (409, #"{"error":"This job is voided or credited.","code":"not_cancellable"}"#)
+        RoleMac.unsigned.insert("PATCH /api/orders/J-1")
+        let words = await said { _ = try await api.updateOrderStatus(orderId: "J-1", status: "cancelled") }
+        XCTAssertEqual(words, L10n.tr("route.reply_unchecked"))
+    }
+
+    /// The same request again, once the Mac signs: the same key, and done.
+    func testTheRetryAfterAnUncheckedAnswerIsTheSameRequest() async throws {
+        let api = manager([G.cancelJob])
+        RoleMac.answers["PATCH /api/orders/J-1"] = (200, cancelled)
+        RoleMac.unsigned.insert("PATCH /api/orders/J-1")
+        _ = await said { _ = try await api.updateOrderStatus(orderId: "J-1", status: "cancelled") }
+        RoleMac.unsigned = []
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "cancelled")
+        let keys = RoleMac.sent.filter { $0.name == "PATCH /api/orders/J-1" }.map(\.key)
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertEqual(keys[0], keys[1])
+        XCTAssertNil(api.pendingRoute(form: "cancel:J-1"))
     }
 
     // MARK: - Refusals, in words
