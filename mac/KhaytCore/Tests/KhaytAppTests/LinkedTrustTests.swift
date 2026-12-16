@@ -109,7 +109,7 @@ struct LinkedTrustTests {
         }
         let src = (try? LockRound3Tests.source("FileActions.swift")) ?? ""
         #expect(src.contains("guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return }"), "open")
-        #expect(src.contains("guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return nil }"), "the slicer")
+        #expect(src.contains("guard !isRevealOnly(url) else { reveal(url); return nil }") && src.contains("guard !runsOnOpen(url) else { reveal(url); return nil }"), "the slicer")
         let lib = (try? LockRound3Tests.source("Shop+Library.swift")) ?? ""
         #expect(lib.contains("guard !FileActions.isRevealOnly(url), !FileActions.runsOnOpen(url) else { FileActions.reveal(url); return }"), "Quick Look")
     }

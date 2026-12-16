@@ -79,10 +79,13 @@ enum FileActions {
     /// reuses the running one and opens the file in it.
     static func openInSlicer(_ url: URL, slicerPath: String,
                              mayLaunch: (String) -> Bool) -> String? {
-        guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return nil }
+        guard !isRevealOnly(url) else { reveal(url); return nil }
         guard mayLaunch(slicerPath) else { return "notAllowed" }
         let executable = URL(fileURLWithPath: slicerPath)
         guard FileManager.default.fileExists(atPath: executable.path) else { return "missing" }
+        // The file itself, last, right before it is handed over: an alias or a
+        // launcher is shown in Finder instead (#3416 review).
+        guard !runsOnOpen(url) else { reveal(url); return nil }
 
         let bundle = appBundle(containing: executable)
         let configuration = NSWorkspace.OpenConfiguration()
