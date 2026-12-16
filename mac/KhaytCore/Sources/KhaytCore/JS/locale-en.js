@@ -1017,6 +1017,7 @@
   "oe.delete_refused_cancelled": "{id} is already cancelled. It stays in the book because it has an invoice number or payments.",
   "oe.paid_exceeds_price": "Can’t save: the price would be below the {paid} already paid. Record a refund first, or keep the price.",
   "oe.cancel_job": "Cancel job",
+  "oe.qc_no_cancel": "{id} is in QC, so it can't be cancelled. A job in QC is failed instead: use Fail QC on its card to scrap it or reprint it.",
   "oe.undo": "Undo",
   "oe.discount_pct": "Discount",
   "oe.shipping": "Shipping cost",

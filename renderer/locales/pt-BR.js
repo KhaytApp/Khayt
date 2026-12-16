@@ -1018,6 +1018,7 @@
   "oe.delete_refused_cancelled": "{id} já está cancelado. Ele permanece no registro porque tem número de fatura ou pagamentos.",
   "oe.paid_exceeds_price": "Não é possível salvar: o preço ficaria abaixo dos {paid} já pagos. Registre um reembolso antes ou mantenha o preço.",
   "oe.cancel_job": "Cancelar pedido",
+  "oe.qc_no_cancel": "{id} está no QC, então não pode ser cancelado. Um pedido no QC é reprovado em vez disso: use \"Reprovar no QC\" no cartão para descartá-lo ou reimprimi-lo.",
   "oe.undo": "Desfazer",
   "oe.discount_pct": "Desconto",
   "oe.shipping": "Custo de envio",

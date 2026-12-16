@@ -1017,6 +1017,7 @@
   "oe.delete_refused_cancelled": "{id} ya está cancelado. Se mantiene en el registro porque tiene número de factura o pagos.",
   "oe.paid_exceeds_price": "No se puede guardar: el precio quedaría por debajo de los {paid} ya pagados. Registra antes un reembolso o mantén el precio.",
   "oe.cancel_job": "Cancelar pedido",
+  "oe.qc_no_cancel": "{id} está en CC, así que no se puede cancelar. Un pedido en CC se rechaza en su lugar: usa «Rechazar CC» en su tarjeta para desecharlo o reimprimirlo.",
   "oe.undo": "Deshacer",
   "oe.discount_pct": "Descuento",
   "oe.shipping": "Coste de envío",

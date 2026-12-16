@@ -1017,6 +1017,7 @@
   "oe.delete_refused_cancelled": "{id} est déjà annulée. Elle reste dans le registre car elle a un numéro de facture ou des paiements.",
   "oe.paid_exceeds_price": "Impossible d’enregistrer : le prix serait inférieur aux {paid} déjà payés. Enregistre d’abord un remboursement, ou garde le prix.",
   "oe.cancel_job": "Annuler la commande",
+  "oe.qc_no_cancel": "{id} est en CQ, il ne peut donc pas être annulé. Une commande en CQ est marquée en échec à la place : utilisez « CQ échoué » sur sa carte pour la mettre au rebut ou la réimprimer.",
   "oe.undo": "Annuler",
   "oe.discount_pct": "Remise",
   "oe.shipping": "Frais de livraison",
