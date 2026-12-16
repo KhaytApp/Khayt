@@ -159,6 +159,9 @@ const upgradeBackup = require('./lib/upgrade-backup');
 const safeNames = require('./lib/safe-names');
 const { writePrivateSync } = require('./lib/private-file');
 const { createStoreIo, MAX_STORE_BYTES } = require('./lib/store-io');
+// What a phone's fold wrote (POST /api/store/deltas), held so a window save made before the window read it
+// back cannot put the old copies over it (lib/main/phone-folded.js; store-io reconcileMainOwned). Bounded.
+const phoneFolded = require('./lib/main/phone-folded.js').createPhoneFolded();
 const webhookSend = require('./lib/webhook-send');
 const pluginSend = require('./lib/main/plugin-send');
 const streamHash = require('./lib/main/stream-hash');
@@ -411,6 +414,7 @@ const {
   safeStorage,
   safeJsonParse,
   crypto,
+  phoneFolded,
   onStoreUpdated(data) { lanServerStore = data; try { outboundGate.observe(); } catch (_) { /* before the gate exists */ } },
   // Read INSIDE the write chain, so a read-modify-write always sees the result of
   // every write queued ahead of it. See updateStoreOnDisk.
@@ -6217,6 +6221,26 @@ registerLanServer({
       if (name !== filename || !/^[A-Za-z0-9_-]+-timelapse-[a-z0-9]+\.mp4$/.test(name)) return;
       try { fs.unlinkSync(path.join(orderFilesDir(), name)); } catch (_) { /* already gone */ }
     },
+  },
+  // POST /api/store/deltas (parity item 10, lib/lan-store-deltas.js). The connectors whose signature
+  // verifies here (their declared fields are what a phone may change), what the fold replaced kept in
+  // sync-conflicts/ beside the book SYNCHRONOUSLY, inside the write and before it (as the Mac's SyncLosses.keep;
+  // a loss that cannot be kept throws, and nothing is written), and the guard over the window's next save.
+  phoneDeltas: {
+    reviewedIds: (settings) => {
+      const send = require('./lib/main/plugin-send.js');
+      const list = settings && Array.isArray(settings.plugins) ? settings.plugins : [];
+      return list.filter((e) => e && typeof e.id === 'string' && e.manifest && send.reviewedBy(e.manifest)).map((e) => e.id);
+    },
+    keepLosses: (losses) => {
+      const SL = require('./lib/sync-losses');
+      const dir = ensureDir('sync-conflicts');
+      const io = { fs, path, writePrivateSync, seal: (t) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : null) };
+      const kept = SL.keepLossesSync(dir, losses, io);
+      if (kept && kept.ok && kept.file) SL.pruneLosses(dir, kept.file, kept.now, io).catch(() => {});
+      return kept;
+    },
+    folded: (before, after, collections) => phoneFolded.note(require('./lib/main/phone-folded.js').entriesFor(before, after, collections)),
   },
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). ON
   // (item 48, Option B: phones pair by code and PIN pairing for phones is
