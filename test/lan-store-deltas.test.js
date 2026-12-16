@@ -114,7 +114,6 @@ test('stale-replacements vectors: what an older phone\'s stale write replaced is
 
 // ── The guard over the window's next save (lib/main/phone-folded.js) ────────────────
 
-function clock(t0 = 1_000_000) { let t = t0; return { now: () => t, advance: (ms) => { t += ms; } }; }
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const BOOK = () => ({
   printLog: [{ id: 'J1', status: 'pending', rev: 3 }, { id: 'J2', status: 'pending', rev: 5 }],
@@ -125,13 +124,13 @@ const BOOK = () => ({
 
 /** The race: the window serialised its save BEFORE the fold, the fold landed, then the save lands. */
 function race(change) {
-  const c = clock();
-  const g = Folded.createPhoneFolded({ now: c.now });
+  const kept = [], retold = [];
+  const g = Folded.createPhoneFolded({ keepLoss: (l) => kept.push(...l), retell: (c) => retold.push(...c) });
   const before = BOOK();
   const windowSave = clone(before);           // in flight with the old copies
   const after = change(clone(before));         // the fold, on disk
   g.note(Folded.entriesFor(before, after, ['printLog', 'clients', 'tombstones', 'auditLog']));
-  return { g, c, before, after, windowSave };
+  return { g, kept, retold, before, after, windowSave };
 }
 
 test('race: an edit the fold made survives the window\'s save of the old copy', () => {
@@ -194,22 +193,65 @@ test('deleted in the window since (its own tombstone): the fold\'s copy is not b
   assert.equal(g.size(), 0);
 });
 
-test('BOUNDED: a window that never catches up does not pin the record past the TTL', () => {
-  const { g, c, after, windowSave } = race((b) => { b.printLog[0] = { id: 'J1', status: 'printing', rev: 4 }; return b; });
-  // Same rev, different content: an edit here that did not bump the rev. Never "caught up".
-  windowSave.printLog[0] = { id: 'J1', status: 'pending', rev: 4 };
-  g.reconcile(clone(windowSave), clone(after));
-  assert.equal(g.size(), 1, 'kept pending');
-  c.advance(Folded.TTL_MS + 1);
-  const out = g.reconcile(clone(windowSave), clone(after));
-  assert.equal(g.size(), 0, 'expired');
-  assert.equal(out.printLog[0].status, 'pending', 'the window\'s save goes as it was sent');
+test('a window still BEHIND is told again, and never overwrites the phone\'s copy, however long it stays behind', () => {
+  const { g, retold, after, windowSave } = race((b) => { b.printLog[0] = { id: 'J1', status: 'printing', rev: 4 }; return b; });
+  for (let i = 0; i < 3; i++) {
+    const out = g.reconcile(clone(windowSave), clone(after));
+    assert.equal(out.printLog[0].status, 'printing', 'save ' + i);
+  }
+  assert.deepEqual(retold, ['printLog', 'printLog', 'printLog'], 'told to read printLog back (main throttles)');
+  assert.equal(g.size(), 1, 'still pending: no time limit lets the old copy through');
+  g.reconcile(clone(after), clone(after));
+  assert.equal(g.size(), 0, 'forgotten once caught up');
 });
 
-test('BOUNDED: past the cap the oldest entries go first', () => {
+test('a window that EDITED its copy from before the fold: the phone\'s copy is kept, and the edit kept as a loss', () => {
+  const { g, kept, after, windowSave } = race((b) => { b.printLog[0] = { id: 'J1', status: 'printing', rev: 4 }; return b; });
+  windowSave.printLog[0] = { id: 'J1', status: 'pending', notes: 'typed here', rev: 3 };
+  const out = g.reconcile(windowSave, clone(after));
+  assert.equal(out.printLog[0].status, 'printing');
+  assert.equal(kept.length, 1);
+  assert.deepEqual(kept[0].record, { id: 'J1', status: 'pending', notes: 'typed here', rev: 3 });
+  assert.equal(kept[0].replacedBy.status, 'printing');
+  // Not edited (the copy the book held before the fold): replaced, nothing kept.
+  const r2 = race((b) => { b.printLog[0] = { id: 'J1', status: 'printing', rev: 4 }; return b; });
+  r2.g.reconcile(r2.windowSave, clone(r2.after));
+  assert.deepEqual(r2.kept, []);
+});
+
+test('the same rev, other content: the fold\'s tie rule (the later updatedAt) decides, and the loser is kept', () => {
+  // The phone's copy is the later one: it stays, the window's is kept as a loss.
+  const a = race((b) => { b.printLog[0] = { id: 'J1', status: 'printing', rev: 4, updatedAt: '2026-12-16T10:00:00.000Z' }; return b; });
+  a.windowSave.printLog[0] = { id: 'J1', status: 'pending', notes: 'x', rev: 4, updatedAt: '2026-12-16T09:00:00.000Z' };
+  const outA = a.g.reconcile(a.windowSave, clone(a.after));
+  assert.equal(outA.printLog[0].status, 'printing');
+  assert.equal(a.kept.length, 1);
+  assert.equal(a.kept[0].record.notes, 'x');
+  assert.equal(a.g.size(), 0, 'settled');
+  // The window's copy is the later one: the window's stays, the phone's is kept as a loss.
+  const b = race((bk) => { bk.printLog[0] = { id: 'J1', status: 'printing', rev: 4, updatedAt: '2026-12-16T09:00:00.000Z' }; return bk; });
+  b.windowSave.printLog[0] = { id: 'J1', status: 'pending', notes: 'y', rev: 4, updatedAt: '2026-12-16T10:00:00.000Z' };
+  const outB = b.g.reconcile(b.windowSave, clone(b.after));
+  assert.equal(outB.printLog[0].notes, 'y');
+  assert.equal(b.kept.length, 1);
+  assert.equal(b.kept[0].record.status, 'printing');
+  // The same as lib/sync.js applyDeltas would pick.
+  assert.equal(Folded.tieWins(b.windowSave.printLog[0], b.after.printLog[0], 'printLog'), true);
+});
+
+test('the same content at a LOWER rev is still behind (the rev is not put back down)', () => {
+  const { g, after, windowSave } = race((b) => { b.printLog[0] = { id: 'J1', status: 'pending', rev: 4 }; return b; });
+  const out = g.reconcile(windowSave, clone(after));
+  assert.equal(out.printLog[0].rev, 4);
+});
+
+test('BOUNDED: past the cap the oldest entries go first, never the fold being noted', () => {
   const g = Folded.createPhoneFolded({ max: 3 });
+  g.note([1, 2].map((n) => ({ collection: 'clients', id: 'old' + n, rev: 1 })));
   g.note([1, 2, 3, 4, 5].map((n) => ({ collection: 'clients', id: 'C' + n, rev: 1 })));
-  assert.equal(g.size(), 3);
+  assert.equal(g.size(), 5, 'a fold larger than the cap keeps all its own entries');
+  g.note([{ collection: 'clients', id: 'D1', rev: 1 }]);
+  assert.equal(g.size(), 3, 'the next fold brings it back to the cap');
 });
 
 test('nothing pending: the save is untouched (the same object back)', () => {

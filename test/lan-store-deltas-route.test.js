@@ -33,6 +33,28 @@ let tmp, store, handlers, lanIdentity, lanDevices;
 let keptLosses = [], keepFails = false, folds = [], told = [];
 const guard = Folded.createPhoneFolded();
 
+// THE WRITE CHAIN, in the real promise order (lib/store-io.js): jobs run one after another, each on the
+// book the last one left, and a caller is answered only after the write has been made durable, which
+// is AFTER the next queued job has started. So a window save queued during the fold's write runs
+// (and is reconciled) BEFORE the route's code after its await (#3415 review 3).
+let chain = Promise.resolve();
+let saveDuringNextWrite = null;   // a window book to queue as a save while the next write runs
+function writeBook(fn) {
+  const job = chain.then(() => {
+    if (saveDuringNextWrite) {
+      const windowBook = saveDuringNextWrite;
+      saveDuringNextWrite = null;
+      // hub:save-store: reconcileMainOwned on the newest book, inside the chain.
+      chain = chain.then(() => { store = guard.reconcile(windowBook, JSON.parse(JSON.stringify(store))); });
+    }
+    store = fn(store);
+    return store;
+  });
+  chain = job.catch(() => {});
+  // Durable later: the queued save has run by the time the caller resumes.
+  return job.then((v) => new Promise((r) => setTimeout(() => r(v), 5)));
+}
+
 function freshBook() {
   return {
     printLog: [
@@ -66,7 +88,7 @@ before(async () => {
     ensureLanCalendarToken: () => ({ token: 'cal', generated: false }),
     writeStoreToDisk: async () => {},
     persistLanStoreUpdate: async (s) => { store = s; },
-    updateStoreOnDisk: async (fn) => { store = fn(store); return store; },
+    updateStoreOnDisk: (fn) => writeBook(fn),
     getLanServerStore: () => store,
     setLanServerStore: (s) => { store = s; },
     getMainWindow: () => ({ isDestroyed: () => false, webContents: { send: (channel, payload) => told.push({ channel, payload }) } }),
@@ -127,7 +149,7 @@ async function signed(dev, method, target, body) {
   r.signedOk = r.mac === Devices.replyMac(dev.key, nonce, r.status, Buffer.from(r.text));
   return r;
 }
-const reset = () => { store = freshBook(); keptLosses = []; keepFails = false; folds = []; told = []; guard.clear(); };
+const reset = () => { store = freshBook(); keptLosses = []; keepFails = false; folds = []; told = []; guard.clear(); saveDuringNextWrite = null; };
 const job = (id) => store.printLog.find((o) => o.id === id);
 
 let owner, manager;
@@ -263,20 +285,48 @@ test('/api/devices/self says signs-deltas where the route is served', async () =
   assert.ok(r.json.can.includes('signs-deltas'));
 });
 
-test('the window\'s save in flight with the old copy cannot put it back over the fold (store-io reconcile)', async () => {
+test('the real race: a window save queued DURING the fold\'s write cannot put the old copies back', async () => {
   reset();
-  // The window serialised its save BEFORE the phone wrote: its copy of the book as it was.
-  const windowBook = JSON.parse(JSON.stringify(store));
+  // The window serialised its save BEFORE the phone wrote; main queues it while the fold is writing.
+  saveDuringNextWrite = JSON.parse(JSON.stringify(store));
   const r = await signed(owner, 'POST', '/api/store/deltas', {
     deltas: [{ collection: 'printLog', record: { ...job('J2'), status: 'printing', rev: 4, updatedAt: '2026-12-16T09:00:00.000Z' } },
       { collection: 'clients', record: { id: 'C9', name: 'New', rev: 1 } }],
     tombstones: [{ collection: 'clients', id: 'C1' }] });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.removed, 1);
-  // That save lands now: reconciled against the newest book, as reconcileMainOwned does.
-  const out = guard.reconcile(windowBook, JSON.parse(JSON.stringify(store)));
-  assert.equal(out.printLog.find((o) => o.id === 'J2').status, 'printing', 'the phone\'s edit survives');
-  assert.ok(out.clients.some((c) => c.id === 'C9'), 'the phone\'s new customer survives');
-  assert.ok(!out.clients.some((c) => c.id === 'C1'), 'the phone\'s delete survives');
-  assert.ok((out.tombstones || []).some((t) => t.collection === 'clients' && t.id === 'C1'), 'and its tombstone');
+  await chain;
+  assert.equal(saveDuringNextWrite, null, 'the window save ran, after the fold');
+  assert.equal(job('J2').status, 'printing', 'the phone\'s edit survives');
+  assert.equal(job('J2').rev, 4);
+  assert.ok(store.clients.some((c) => c.id === 'C9'), 'the phone\'s new customer survives');
+  assert.ok(!store.clients.some((c) => c.id === 'C1'), 'the phone\'s delete survives');
+  assert.ok((store.tombstones || []).some((t) => t.collection === 'clients' && t.id === 'C1'), 'and its tombstone');
+});
+
+test('a fold that does not touch printLog leaves every job byte-identical (no settle on untouched jobs)', async () => {
+  reset();
+  // A job paid ABOVE its bill: the settle step would move the excess to "owed back" if it ran on it.
+  store.printLog[0] = { ...store.printLog[0], price: 100, paidAmount: 150, paid: 150 };
+  const jobsBefore = JSON.parse(JSON.stringify(store.printLog));
+  const objectsBefore = store.printLog.slice();
+  const r = await signed(owner, 'POST', '/api/store/deltas', { deltas: [
+    { collection: 'wasteLog', record: { id: 'W1', grams: 12, reason: 'failed', rev: 1, updatedAt: '2026-12-16T09:00:00.000Z' } }], tombstones: [] });
+  assert.equal(r.status, 200, r.text);
+  assert.ok(store.wasteLog.some((w) => w.id === 'W1'));
+  assert.deepEqual(store.printLog, jobsBefore, 'no job changed');
+  store.printLog.forEach((o, i) => assert.equal(o, objectsBefore[i], 'the same object: the settle step skips it'));
+  assert.ok(!(store.paymentLog || []).length, 'no payment row written');
+  assert.deepEqual(told[0].payload.collections, ['wasteLog']);
+});
+
+test('a fold that edits ONE job settles that job only', async () => {
+  reset();
+  store.printLog[0] = { ...store.printLog[0], price: 100, paidAmount: 150, paid: 150 };
+  const untouched = JSON.parse(JSON.stringify(store.printLog[0]));
+  const r = await signed(owner, 'POST', '/api/store/deltas', { deltas: [
+    { collection: 'printLog', record: { ...job('J2'), notes: 'from the phone', rev: 4, updatedAt: '2026-12-16T09:00:00.000Z' } }], tombstones: [] });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(job('J2').notes, 'from the phone');
+  assert.deepEqual(job('J1'), untouched, 'J1 (paid above its bill) is not settled by a write to J2');
 });

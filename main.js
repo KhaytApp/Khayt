@@ -161,7 +161,31 @@ const { writePrivateSync } = require('./lib/private-file');
 const { createStoreIo, MAX_STORE_BYTES } = require('./lib/store-io');
 // What a phone's fold wrote (POST /api/store/deltas), held so a window save made before the window read it
 // back cannot put the old copies over it (lib/main/phone-folded.js; store-io reconcileMainOwned). Bounded.
-const phoneFolded = require('./lib/main/phone-folded.js').createPhoneFolded();
+// What a reconcile replaces (the fold's tie rule, or an edit made to a copy from before the fold) is kept
+// in sync-conflicts/ like the fold's own losses; a window still behind is told again to read the book
+// back, at most every 2 s per collection (its read-back saves first, which reconciles again).
+const _retoldAt = new Map();
+const phoneFolded = require('./lib/main/phone-folded.js').createPhoneFolded({
+  keepLoss: (losses) => keepPhoneLosses(losses),
+  retell: (collections) => {
+    const now = Date.now();
+    const due = collections.filter((c) => !(now - (_retoldAt.get(c) || 0) < 2000));
+    if (!due.length) return;
+    for (const c of due) _retoldAt.set(c, now);
+    setImmediate(() => {
+      try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('lan-book-updated', { collections: due }); } catch (_) { /* closed */ }
+    });
+  },
+});
+/** A phone's losses into sync-conflicts/, SYNCHRONOUSLY (lib/sync-losses.js keepLossesSync), pruned after. */
+function keepPhoneLosses(losses) {
+  const SL = require('./lib/sync-losses');
+  const dir = ensureDir('sync-conflicts');
+  const io = { fs, path, writePrivateSync, seal: (t) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : null) };
+  const kept = SL.keepLossesSync(dir, losses, io);
+  if (kept && kept.ok && kept.file) SL.pruneLosses(dir, kept.file, kept.now, io).catch(() => {});
+  return kept;
+}
 const webhookSend = require('./lib/webhook-send');
 const pluginSend = require('./lib/main/plugin-send');
 const streamHash = require('./lib/main/stream-hash');
@@ -6232,14 +6256,7 @@ registerLanServer({
       const list = settings && Array.isArray(settings.plugins) ? settings.plugins : [];
       return list.filter((e) => e && typeof e.id === 'string' && e.manifest && send.reviewedBy(e.manifest)).map((e) => e.id);
     },
-    keepLosses: (losses) => {
-      const SL = require('./lib/sync-losses');
-      const dir = ensureDir('sync-conflicts');
-      const io = { fs, path, writePrivateSync, seal: (t) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : null) };
-      const kept = SL.keepLossesSync(dir, losses, io);
-      if (kept && kept.ok && kept.file) SL.pruneLosses(dir, kept.file, kept.now, io).catch(() => {});
-      return kept;
-    },
+    keepLosses: (losses) => keepPhoneLosses(losses),
     folded: (before, after, collections) => phoneFolded.note(require('./lib/main/phone-folded.js').entriesFor(before, after, collections)),
   },
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). ON
