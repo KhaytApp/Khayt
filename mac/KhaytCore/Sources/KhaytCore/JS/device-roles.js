@@ -293,6 +293,9 @@ function requiredScope(path, method) {
   const dir = direction(method);
   if (!dir) return 'owner';
   const write = dir === 'write';
+  // A write under an order (`/api/orders/<id>/<action>`) is a POST on both hosts. Any other write
+  // method there is no route a host serves, so it is the owner's (#3409 review).
+  if (write && segs[0] === 'orders' && segs.length >= 3 && String(method || '').toUpperCase() !== 'POST') return 'owner';
   for (const r of ROUTES) {
     if (r.path.length !== segs.length) continue;
     let match = true;

@@ -631,6 +631,13 @@
       if (ctx && ctx.viaToken === true && !quoteNow) {
         return { status: 403, body: { error: 'insufficient_scope', required: 'orders:cancel' } };
       }
+      // JUDGED AGAIN ON THE JOB AS IT IS NOW (#3409 review). The gate read the job before the
+      // write: a manager's Decline (quote:write) racing the customer's yes would cancel an
+      // accepted, numbered order. `ctx.mayCancel` is the host's: true for the owner (the PIN, an
+      // owner's phone) and a phone holding orders:cancel; absent is refused.
+      if (!quoteNow && !(ctx && ctx.viaToken === true) && !(ctx && ctx.mayCancel === true)) {
+        return { status: 403, body: { reason: 'role-scope', required: 'orders:cancel' } };
+      }
     }
     if (status && status !== updated.status) {
       // AN API TOKEN DOES NOT PRICE (#3154 review, Fable): a quote that leaves
@@ -1334,7 +1341,11 @@
       if (o.deliveredAt && o.status === 'completed') return { same: true };
       const r = OrderStatus().markDelivered(o, { now: nowOf(ctx) });
       if (!r.ok) return refused(409, (r.block && r.block.code) || 'not_completed', 'Only a finished job can be marked delivered.');
-      return { effects: r.effects || [] };
+      // What the desk's own Delivered does (#3409 review): the activity line, and the customer's
+      // update, which runStatusEffects sends after its save. The host drops the save (forHost), so
+      // the update is owed by name: recorded with the write (lib/lan-owed.js), sent by the window.
+      // The Mac sends its WhatsApp from its own owed write (applyLanOwedWrite).
+      return { effects: (r.effects || []).concat([{ type: 'customer_update' }]) };
     }, (o) => ({ id: o.id, status: o.status, deliveredAt: o.deliveredAt || null }));
   }
 

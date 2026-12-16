@@ -1017,7 +1017,9 @@ Pass `"machineId": null` to unassign a printer.
 - A job in QC: 409 `{"error":"Move refused","code":"qc_fail_not_cancel","params":{}}`. It is failed, never cancelled.
 - Voided or credited: 409 `{"error":"This job is voided or credited.","code":"not_cancellable"}`.
 - Already cancelled (a quote already declined too): 200 with the same body and nothing written.
-- A signed phone's answer is signed back (`x-khayt-reply-mac`), and the route is a keyed action: an `Idempotency-Key` replays the first answer.
+- Judged again on the job inside the write: a decline that loses the race to the customer's yes (the job is an order by then) is 403 `{"reason":"role-scope","required":"orders:cancel"}` unless the caller holds the scope, and nothing is written.
+- **Every** answer to a signed phone is signed back (`x-khayt-reply-mac`): the 200s, the 403, 404, 409s, a 400 for a broken body, and an `Idempotency-Key` replay or refusal. The iPhone treats an unsigned answer here as no answer. The route is a keyed action: a key replays the first answer.
+- Only `/api/orders/:id` exactly. A `PATCH` (or `PUT`/`DELETE`) on an order's sub-path (`…/delivered`, `…/photos`, `…/ship`) is no move and needs the owner (`lib/device-roles.js`); every write under an order is a `POST`.
 
 ### `POST /api/orders/:id/delivered`
 
@@ -1026,6 +1028,8 @@ Pass `"machineId": null` to unassign a printer.
 - 200 `{"ok":true,"order":{"id","status":"completed","deliveredAt"}}`.
 - Already delivered: 200 `{"ok":true,"unchanged":true,"order":{…}}`, nothing written or sent again.
 - Not finished: 409 `{"error":"Only a finished job can be marked delivered.","code":"not_completed"}`. Unknown job: 404.
+- **Every** answer to a signed phone is signed, as for the cancel above, replays included.
+- Owes what the desk's own Delivered does: the activity line, and the customer's WhatsApp update (recorded with the write on the desktop, `lib/lan-owed.js`; sent after the write on the Mac).
 
 **Valid status values:** `pending`, `printing`, `post`, `qc`, `completed`, `on_hold`
 
