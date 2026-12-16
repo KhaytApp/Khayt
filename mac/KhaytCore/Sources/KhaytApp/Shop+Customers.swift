@@ -1025,6 +1025,9 @@ extension Shop {
         else { return [] }
         return found
             .filter { ArchiveImport.documentKinds.contains($0.pathExtension.lowercased()) }
+            // Regular files only (#3394 H1): a link named `guide.pdf` that
+            // leads to an app is opened as that app.
+            .filter { LibraryImport.isRegularFile($0) }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent)
                       == .orderedAscending }
     }
@@ -1039,7 +1042,7 @@ extension Shop {
         // A member's copy comes and goes with the cache: read the revision so
         // a view asking this draws again once `materialise` has extracted it.
         if file.inArchive { _ = archiveCacheRevision }
-        return Self.modelFile(for: file, roots: libraryRoots?.roots)
+        return Self.modelFile(for: file, roots: libraryRoots?.roots, linked: linkedFolders)
     }
 
     /// The same answer, off the main actor. Each call is a stat per library
@@ -1047,15 +1050,25 @@ extension Shop {
     /// trip each on a NAS or a File Provider drive — so a pass over the whole
     /// library (ten thousand models in one shop) resolves them with this in
     /// `PinWork` rather than one by one on the main actor at launch.
-    nonisolated static func modelFile(for file: LibraryFile, roots: [String]?) -> URL? {
+    ///
+    /// `linked`: the folders this Mac trusts (`linkedFolders`). Given, a
+    /// linked record's file is answered only when it may be opened
+    /// (`linkedOpenable`, #3394 H1): its path comes from the book, which
+    /// syncs, so `externalPath: "/Applications/Calculator.app"` or a planted
+    /// `run.command` was handed to `NSWorkspace.open` on a click. Not given
+    /// (callers that only plan a delete, which never touches a linked file),
+    /// the path is answered as before.
+    nonisolated static func modelFile(for file: LibraryFile, roots: [String]?, linked: [String]? = nil) -> URL? {
         // A model INSIDE a compressed file: its extracted copy in the cache,
         // while the archive is still where it was — never the archive itself,
         // which is not the model's bytes. Not extracted here (this is asked
         // from views): `materialise` does that, off the main actor.
-        if file.inArchive { return archiveCopy(of: file) }
+        // Only a model: the member's name comes from the book (#3394).
+        if file.inArchive { return linkedModelName(file.archiveMember ?? "") ? archiveCopy(of: file) : nil }
         // A linked model is where the shop keeps it, or not reachable right
         // now (a drive unplugged, a NAS asleep) — never a vault file instead.
         if let path = file.externalPath, !path.isEmpty {
+            if let linked { return linkedOpenable(path, trusted: linked) ? URL(fileURLWithPath: path) : nil }
             return FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
         }
         guard let roots, let dir = LibraryLocation.directory(for: file.id, roots: roots) else { return nil }

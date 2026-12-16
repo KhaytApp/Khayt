@@ -14,7 +14,20 @@ enum FileActions {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
+    /// Kinds the library files whose usual app RUNS what is in the file when
+    /// it opens it: OpenSCAD renders (runs) a `.scad` script, and Inventor's
+    /// iLogic rules can fire on opening an `.ipt` (#3394 H1, Dev Hub Dec 16).
+    /// Never opened, sliced or previewed from Khayt: shown in Finder instead,
+    /// where the shop decides. Every other kind in `LibraryImport.kinds` is
+    /// data a viewer, a slicer or a CAD app reads.
+    nonisolated static let revealOnly: Set<String> = ["scad", "ipt"]
+
+    nonisolated static func isRevealOnly(_ url: URL) -> Bool {
+        revealOnly.contains(url.pathExtension.lowercased())
+    }
+
     static func open(_ url: URL) {
+        guard !isRevealOnly(url) else { reveal(url); return }
         NSWorkspace.shared.open(url)
     }
 
@@ -49,6 +62,7 @@ enum FileActions {
     /// reuses the running one and opens the file in it.
     static func openInSlicer(_ url: URL, slicerPath: String,
                              mayLaunch: (String) -> Bool) -> String? {
+        guard !isRevealOnly(url) else { reveal(url); return nil }
         guard mayLaunch(slicerPath) else { return "notAllowed" }
         let executable = URL(fileURLWithPath: slicerPath)
         guard FileManager.default.fileExists(atPath: executable.path) else { return "missing" }

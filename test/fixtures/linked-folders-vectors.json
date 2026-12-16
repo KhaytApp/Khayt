@@ -1,5 +1,5 @@
 {
-  "_about": "settings.printLibrary.linked, shared by the Mac and the desktop (parity item 7). Mac: mac/KhaytCore/Sources/KhaytCore/LinkedFolderList.swift. An entry is a plain string (the Mac's, the old shape) or {path, computer, label}. 'platform' is whose rules apply: mac, win or linux. The computer id lives outside the book. sameModel (Turki's rule (b), Dec 15): a NAS linked on two computers is one set of models. Each side is {platform, link, path, hash}, link being the entry it was found under; same when the path under each link is equal (case folded unless both sides are Linux) and the hash is equal; no hash is never the same. notVault's why (Turki, Dec 15) is the sentence the shop reads: inside (the library's own folder, or one in it), holds (a folder around it), or null; inside wins when both hold.",
+  "_about": "settings.printLibrary.linked, shared by the Mac and the desktop (parity item 7). Mac: mac/KhaytCore/Sources/KhaytCore/LinkedFolderList.swift. An entry is a plain string (the Mac's, the old shape) or {path, computer, label}. 'platform' is whose rules apply: mac, win or linux. The computer id lives outside the book. sameModel (Turki's rule (b), Dec 15): a NAS linked on two computers is one set of models. Each side is {platform, link, path, hash}, link being the entry it was found under; same when the path under each link is equal (case folded unless both sides are Linux) and the hash is equal; no hash is never the same. notVault's why (Turki, Dec 15) is the sentence the shop reads: inside (the library's own folder, or one in it), holds (a folder around it), or null; inside wins when both hold. linkRefusal (#3394, shared with the Mac Dec 16): why a folder may not be linked: inside the library, system (a system or private folder, the app's own data, or a folder around one), around the library, or null; forms is the folder and its real path, and every guard list comes with its real paths added (exact excepted). systemFolders: what each platform guards (contains/excludes, not the whole list). openableName: what a link may hand to a slicer or the system, by name.",
   "under": [
     {
       "name": "under 1 (mac)",
@@ -1229,6 +1229,725 @@
         "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
       },
       "same": true
+    }
+  ],
+  "linkRefusal": [
+    {
+      "name": "linkRefusal 1: a NAS folder is linkable",
+      "platform": "mac",
+      "forms": [
+        "/Volumes/NAS/Prints"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 2: the library itself is inside",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Khayt Library"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 3: a folder in the library is inside",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Khayt Library/Items"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 4: the root is system (exact)",
+      "platform": "mac",
+      "forms": [
+        "/"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 5: a folder on the root disk is not refused by exact alone",
+      "platform": "mac",
+      "forms": [
+        "/Shared Prints"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 6: a system folder is system",
+      "platform": "mac",
+      "forms": [
+        "/System/Library"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 7: a folder inside ~/.ssh is system",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/.ssh/keys"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 8: ~/Library holds the app's data folder: system",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Library"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 9: Documents itself may be linked",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Documents"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 10: a folder in Documents may be linked",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Documents/Prints"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 11: the home is system, not around the library, though it holds both",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 12: a folder that holds the library and nothing guarded is around",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Work"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Work/Khayt Library"
+        ]
+      },
+      "why": "around"
+    },
+    {
+      "name": "linkRefusal 13: inside the library wins over system (the library under ~/Documents)",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Documents/Lib/Items"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Documents/Lib"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 14: the real path is asked too: a link to ~/.aws",
+      "platform": "mac",
+      "forms": [
+        "/Volumes/NAS/innocent",
+        "/Users/ana/.aws"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 15: the real path is asked too: a link into the library",
+      "platform": "mac",
+      "forms": [
+        "/Volumes/NAS/x",
+        "/Users/ana/Khayt Library/Items"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 16: an empty form or guard entry is ignored",
+      "platform": "mac",
+      "forms": [
+        "",
+        "/Volumes/NAS/Prints"
+      ],
+      "guard": {
+        "library": [
+          ""
+        ],
+        "exact": [
+          ""
+        ],
+        "tree": [
+          ""
+        ],
+        "around": [
+          ""
+        ]
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 17: Windows: case and separators do not hide AppData",
+      "platform": "win",
+      "forms": [
+        "c:/users/ana/appdata/roaming"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "C:\\"
+        ],
+        "tree": [
+          "C:\\Users\\ana\\AppData"
+        ],
+        "around": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 18: Windows: a whole system drive is system, another drive is not",
+      "platform": "win",
+      "forms": [
+        "D:\\"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "C:\\"
+        ],
+        "tree": [],
+        "around": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 19: Windows: the system drive itself",
+      "platform": "win",
+      "forms": [
+        "c:\\"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "C:\\"
+        ],
+        "tree": [],
+        "around": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 20: Linux: case counts",
+      "platform": "linux",
+      "forms": [
+        "/home/ana/.SSH"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/home/ana/.ssh"
+        ],
+        "around": []
+      },
+      "why": null
+    }
+  ],
+  "systemFolders": [
+    {
+      "name": "systemFolders 1 (mac)",
+      "platform": "mac",
+      "home": "/Users/ana",
+      "env": {},
+      "contains": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/.config"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ]
+      },
+      "excludes": {
+        "tree": [
+          "/Volumes",
+          "/Users/ana/Documents"
+        ]
+      }
+    },
+    {
+      "name": "systemFolders 2 (win)",
+      "platform": "win",
+      "home": "C:\\Users\\ana",
+      "env": {
+        "SystemDrive": "D:",
+        "windir": "D:\\Windows"
+      },
+      "contains": {
+        "exact": [
+          "D:\\"
+        ],
+        "tree": [
+          "D:\\Windows",
+          "D:\\Program Files",
+          "C:\\Users\\ana\\AppData",
+          "C:\\Users\\ana\\.ssh"
+        ],
+        "around": [
+          "C:\\Users\\ana\\Documents",
+          "C:\\Users\\ana\\Desktop"
+        ]
+      },
+      "excludes": {}
+    },
+    {
+      "name": "systemFolders 3 (win, the system says nothing)",
+      "platform": "win",
+      "home": "",
+      "env": {},
+      "contains": {
+        "exact": [
+          "C:\\"
+        ]
+      },
+      "excludes": {}
+    },
+    {
+      "name": "systemFolders 4 (linux)",
+      "platform": "linux",
+      "home": "/home/ana",
+      "env": {},
+      "contains": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/etc",
+          "/proc",
+          "/home/ana/.config",
+          "/home/ana/.ssh"
+        ]
+      },
+      "excludes": {
+        "tree": [
+          "/mnt",
+          "/media"
+        ]
+      }
+    }
+  ],
+  "openableName": [
+    {
+      "name": "openableName 1",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Prints/Benchy.3mf",
+      "ok": true
+    },
+    {
+      "name": "openableName 2",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Prints/part.STL",
+      "ok": true
+    },
+    {
+      "name": "openableName 3",
+      "platform": "mac",
+      "path": "/x/y.obj",
+      "ok": true
+    },
+    {
+      "name": "openableName 4",
+      "platform": "mac",
+      "path": "/x/y.gcode",
+      "ok": true
+    },
+    {
+      "name": "openableName 5",
+      "platform": "mac",
+      "path": "/x/y.gco",
+      "ok": true
+    },
+    {
+      "name": "openableName 6",
+      "platform": "mac",
+      "path": "/x/y.png",
+      "ok": false
+    },
+    {
+      "name": "openableName 7",
+      "platform": "mac",
+      "path": "/x/run.command",
+      "ok": false
+    },
+    {
+      "name": "openableName 8",
+      "platform": "mac",
+      "path": "/x/Tool.app",
+      "ok": false
+    },
+    {
+      "name": "openableName 9",
+      "platform": "mac",
+      "path": "C:\\Prints\\a.exe",
+      "ok": false
+    },
+    {
+      "name": "openableName 10",
+      "platform": "mac",
+      "path": "C:\\Prints\\a.lnk",
+      "ok": false
+    },
+    {
+      "name": "openableName 11",
+      "platform": "mac",
+      "path": "/x/a.stl.command",
+      "ok": false
+    },
+    {
+      "name": "openableName 12",
+      "platform": "mac",
+      "path": "/x/noext",
+      "ok": false
+    },
+    {
+      "name": "openableName 13",
+      "platform": "mac",
+      "path": "",
+      "ok": false
     }
   ]
 }

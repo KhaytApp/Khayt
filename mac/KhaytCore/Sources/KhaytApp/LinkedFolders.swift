@@ -21,11 +21,21 @@ import KhaytCore
 /// linked file.
 extension Shop {
 
-    /// The folders THIS Mac linked on this book. Another computer's entries
-    /// are in the same list and are not ours to read as paths here.
-    var linkedFolders: [String] {
+    /// This Mac's entries in the book: its id's, and the old plain strings.
+    /// Another computer's entries are in the same list and are not ours.
+    /// SHOWN and WRITTEN from this list, never read: the book syncs, so an
+    /// entry here proves nothing about who picked it (`LinkedTrust`).
+    var linkedInBook: [String] {
         guard case .object(let l)? = settingsDict["printLibrary"], case .array(let rows)? = l["linked"] else { return [] }
         return LinkedFolderList.own(rows, computer: Self.linkedComputerId())
+    }
+
+    /// The folders this Mac READS: its entries in the book that were also
+    /// picked on this Mac (`LinkedTrust`) and still pass the refusals. Every
+    /// walk, index, read and open goes through this list.
+    var linkedFolders: [String] {
+        let trust = linkedTrust
+        return linkedInBook.filter { trust.holds($0) && linkedRefusal($0) == nil }
     }
 
     nonisolated static let linkedComputerKey = "khayt.linkedFolders.computerId"
@@ -170,21 +180,29 @@ extension Shop {
         }
     }
 
-    /// Link a folder and index what is in it.
+    /// Link a folder the shop picked in this Mac's own dialog, and index what
+    /// is in it. Also how an entry the book holds but this Mac never picked is
+    /// confirmed ("Confirm on this Mac" runs the picker again).
     func linkFolder(_ url: URL) async {
         libraryMoveProblem = nil
         let path = url.standardizedFileURL.path
         guard !linkedFolders.contains(path) else { await rescanLinkedFolders(); return }
-        // Not inside the library's own folders, nor around them: those are
-        // the vault, and linking them would index every model twice. Each
-        // case says its own sentence (Turki, Dec 15): a folder around the
-        // library's is told to link one inside it instead.
-        if let roots = libraryRoots, let why = LinkedFolderList.vaultRefusal(path, roots: roots.roots) {
-            libraryMoveProblem = Self.vaultRefusalText(why, words: words); return
+        // Never inside the library's own folders, nor around them (the vault:
+        // linking them would index every model twice), nor a system or
+        // private folder or one around it (#3394). Each says its own sentence,
+        // asked of the path and of its real path.
+        if let why = linkedRefusal(path) {
+            libraryMoveProblem = Self.linkedRefusalText(why, words: words); return
         }
-        do { try await writeLinked(linkedFolders + [path]) }
+        let inBook = linkedInBook.contains { LinkedTrust.same($0, path) }
+        if !inBook {
+            do { try await writeLinked(linkedInBook + [path]) }
+            catch { libraryMoveProblem = ErrorText.plain(error); return }
+        }
+        // Trusted only once the book holds it: a refused write trusts nothing.
+        do { try confirmLinked(path) }
         catch { libraryMoveProblem = ErrorText.plain(error); return }
-        await load(source)
+        if !inBook { await load(source) }
         await rescanLinkedFolders()
     }
 
@@ -199,7 +217,12 @@ extension Shop {
         guard !libraryMoveBusy else { libraryMoveProblem = words.callIt("mac.linked_unlink_busy"); return }
         libraryMoveProblem = nil
         guard let build = source.build else { return }
-        let remaining = linkedFolders.filter { $0 != path }
+        // From the BOOK's list: an entry this Mac shows but has not confirmed
+        // stays in the book until it is unlinked itself.
+        let remaining = linkedInBook.filter { $0 != path }
+        // Untrusted first: should the write be refused, the folder is no
+        // longer read here, and its card offers to confirm it again.
+        try? forgetLinked(path)
         // Held for the whole unlink: a Rescan started during its write read
         // the folders as they were and indexed this one's models again.
         libraryMoveBusy = true

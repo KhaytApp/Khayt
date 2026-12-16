@@ -1901,6 +1901,8 @@ final class Shop {
             // follow-ups) — after the dashboard has chosen which are due.
             followUpQuotesIfDue()
             readSlicerFiguresIfDue()
+            // Before the rescan, which walks only what this Mac trusts.
+            adoptLinkedTrustIfDue()
             rescanLinkedIfDue()
             rescanStorageIfDue()
             // Beside the standing orders, which is the same kind of thing: a
@@ -2387,6 +2389,13 @@ final class Shop {
 
     /// The books whose linked folders this launch has already rescanned.
     var linkedScannedBooks: Set<String> = []
+    /// The linked folders this Mac trusts (`LinkedTrust`), read once per book.
+    @ObservationIgnored var linkedTrustCache: (book: String, trust: LinkedTrust)?
+    /// Bumped on every write of that file, so a view showing it draws again.
+    var linkedTrustRevision = 0
+    /// The system and private folders no link may touch. A test hands in its
+    /// own: a temporary folder is under `/private/var`, which this guards.
+    @ObservationIgnored var linkedSystemFolders: LinkedFolderGuard.Folders = Shop.macSystemFolders()
     /// Cloud sync's own engine, and the making of it (`engineForSync`).
     @ObservationIgnored var syncEngine: KhaytEngine?
     @ObservationIgnored var syncEngineMaking: Task<KhaytEngine?, Never>?

@@ -179,7 +179,7 @@ extension Shop {
             return (file, rec["parsed"])
         }
         guard !candidates.isEmpty else { return }
-        let roots = libraryRoots?.roots
+        let roots = libraryRoots?.roots, trusted = linkedFolders
         let isOnline = linkedIsOnline
         Task { [weak self] in
             // Where each model is, found off the main actor: a stat per root
@@ -191,7 +191,7 @@ extension Shop {
             // off the main actor — a cloud drive answers slowly.
             let due: [(id: String, url: URL, ext: String)] = await PinWork.run {
                 candidates.compactMap { c in
-                    guard let url = Shop.modelFile(for: c.file, roots: roots) else { return nil }
+                    guard let url = Shop.modelFile(for: c.file, roots: roots, linked: trusted) else { return nil }
                     let ext = url.pathExtension.lowercased()
                     guard ["3mf", "gcode", "gco"].contains(ext) else { return nil }
                     // Empty, or a 3MF read before plates were read one by one (its
@@ -345,6 +345,8 @@ extension Shop {
     /// context menu each used to assign `previewing` themselves, so a fix in
     /// one would have left the other still doing it.
     func quickLook(_ url: URL) {
+        // A script a previewer would run is shown in Finder instead (FileActions.revealOnly).
+        guard !FileActions.isRevealOnly(url) else { FileActions.reveal(url); return }
         guard previewing != nil else { previewing = url; return }
         previewing = nil
         Task { @MainActor in self.previewing = url }
@@ -1938,7 +1940,7 @@ extension Shop {
         // Read first, write once, and read OFF the main thread: this opens
         // up to a few hundred model zips, and doing that on the MainActor
         // froze the window just after launch.
-        let roots = libraryRoots?.roots
+        let roots = libraryRoots?.roots, trusted = linkedFolders
         let isOnline = linkedIsOnline
         // On a dispatch queue, not a detached task holding a cooperative
         // thread for a few hundred zips. Where each model is, too: finding
@@ -1946,7 +1948,7 @@ extension Shop {
         let read: [LibraryFile.ID: (designer: String, licence: String)] = await PinWork.run {
             var out: [LibraryFile.ID: (designer: String, licence: String)] = [:]
             for file in candidates {
-                guard let url = Shop.modelFile(for: file, roots: roots) else { continue }
+                guard let url = Shop.modelFile(for: file, roots: roots, linked: trusted) else { continue }
                 // Never a linked file the cloud would have to download first.
                 if file.isLinked, isOnline(url) { continue }
                 guard let said = Mesh.provenance(of: url) else { continue }
