@@ -199,8 +199,8 @@ struct PaymentSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("pay.modal_title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("pay.modal_title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             // The job page's money block as the header, without its button:
             // this sheet IS the action (UI review C1).
             if let job { MoneyBlock(shop: shop, job: job, showsAction: false) }
@@ -305,43 +305,43 @@ struct PaymentSheet: View {
                 focused = true
             }
             .buttonStyle(.link)
-            .font(.caption)
+            .font(TypeScale.caption())
             if changedElsewhere {
                 Text(shop.words.callIt("mac.pay_job_changed"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let job, !correcting {
                 // Paid so far is the OPENING (paid + kept still held), the figure this payment is added to.
                 Text(shop.words.callIt("pay.paid_so_far", ["amount": .string(Self.exactly(opening, currency))]))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
                     .help(job.id)
                 if let owedNow {
                     let after = Self.after(owedNow: owedNow, entry: entry ?? 0, digits: digits)
                     if after.above > 0.5 / pow(10.0, Double(digits)) {
                         // Above what is owed: the over box below names the cap and the keep (above-bill ask).
                         Text(shop.words.callIt("pay.above_bill_by", ["amount": .string(Self.exactly(after.above, currency))]))
-                            .font(.callout).foregroundStyle(Khayt.attention).monospacedDigit()
+                            .font(TypeScale.body()).foregroundStyle(Khayt.attention).monospacedDigit()
                     } else {
                         Text(shop.words.callIt("pay.owed_after", ["amount": .string(Self.exactly(after.owed, currency))]))
-                            .font(.callout)
+                            .font(TypeScale.body())
                             .foregroundStyle(after.owed > 0.5 / pow(10.0, Double(digits)) ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                             .monospacedDigit()
                     }
                 }
                 if held > 0.0005 {
                     Text(shop.words.callIt("pay.kept_line", ["kept": .string(Money.text(held, currency, digits: digits))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             } else if let job {
                 Text(shop.words.callIt("flow.owed") + " " + Money.text(max(0, cashDue - amount), currency, digits: digits))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(cashDue - amount > 0.005 ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
                     .help(job.id)
                 if held > 0.0005 {
                     Text(shop.words.callIt("pay.kept_line", ["kept": .string(Money.text(held, currency, digits: digits))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
 
@@ -358,9 +358,9 @@ struct PaymentSheet: View {
                 let said = Self.exactly(excess, currency)
                 preflightBox {
                     Text(shop.words.callIt("pay.price_below_paid_head", ["excess": .string(said)]))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     Text(shop.words.callIt("pay.price_below_paid_sub", ["excess": .string(said)]))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                     HStack {
                         Button(shop.words.callIt("pay.price_below_keep", ["excess": .string(said)])) {
                             answerCut(excess, .keep)
@@ -376,9 +376,9 @@ struct PaymentSheet: View {
             } else if case .over(let rest) = preflight, let cap {
                 preflightBox {
                     Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Self.exactly(cap, currency))]))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Self.exactly(cap, currency))]))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                     // THE SECOND WAY OUT (#3097, Figma 38 B3): record the cap and keep the rest as owed
                     // back, under this sheet's own key, through the sheet's own save.
                     Button(shop.words.callIt("pay.keep_excess", ["cap": .string(Self.exactly(cap, currency)),
@@ -393,25 +393,25 @@ struct PaymentSheet: View {
                 // the bill is refunded or carried from the job page.
                 preflightBox {
                     Text(shop.words.callIt("pay.below_kept_head", ["kept": .string(Money.text(held, currency, digits: digits))]))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     Text((job?.overpaidMine ?? 0) > 0.0005
                          ? shop.words.callIt("pay.below_kept_sub", ["total": .string(Money.text(cap + held, currency, digits: digits)),
                                                                      "cap": .string(Self.exactly(cap, currency))])
                          : shop.words.callIt("pay.below_kept_sub_portal", ["total": .string(Money.text(cap + held, currency, digits: digits))]))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                 }
             } else if case .planRecorded = preflight {
                 // #3206: the take-back would leave paid below what the payment plan recorded.
                 preflightBox {
                     Text(shop.words.callIt("pay.plan_recorded", [:]))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                 }
             } else if case .lowersPaid(let lowers, let stays) = preflight {
                 // B4: a take-back that reaches PAID is said with its figure and confirmed before Save.
                 preflightBox {
                     Text(shop.words.callIt("pay.lowers_paid", ["amount": .string(Money.text(lowers, currency, digits: digits)),
                                                                 "kept": .string(Money.text(stays, currency, digits: digits))]))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     if !lowerConfirmed {
                         Button(shop.words.callIt("pay.lowers_paid_confirm", ["amount": .string(Money.text(lowers, currency, digits: digits))])) {
                             lowerConfirmed = true
@@ -421,7 +421,7 @@ struct PaymentSheet: View {
                 }
             } else if correcting, let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount - held, bill: price) {
                 Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency, digits: digits))]))
-                    .font(.caption).foregroundStyle(note.warns ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
+                    .font(TypeScale.caption()).foregroundStyle(note.warns ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
 

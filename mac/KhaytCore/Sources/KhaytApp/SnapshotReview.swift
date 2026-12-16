@@ -259,6 +259,18 @@ extension Snapshot {
         } else {
             notes.append("[\(lang)] c2b-catalogue-product: the sample has no product")
         }
+        // C2b batch 9: the new job sheet's cost row at the sheet's width,
+        // with seven- and six-figure amounts (made up, no engine), and small
+        // ones beside it. The figure must never be the part that is cut.
+        flat.append(("c2b-money-chips", CGSize(width: NewJobSheet.width, height: 150), AnyView(
+            VStack(alignment: .leading, spacing: 14) {
+                CostBreakdownRow(shop: shop, material: 1_234_567.89, machine: 987_654.32, labour: 456_789.12, buffer: 123_456.78)
+                CostBreakdownRow(shop: shop, material: 245_830.50, machine: 18_420.75, labour: 96_300, buffer: 4_015.25)
+                CostBreakdownRow(shop: shop, material: 12.5, machine: 3.2, labour: 0, buffer: 1.1)
+            }
+            .padding(20)
+            .frame(width: NewJobSheet.width, alignment: .leading)
+            .background(Khayt.surface))))
         for (name, size, view) in flat {
             let url = langDir.appending(path: "review-\(name).png")
             // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.

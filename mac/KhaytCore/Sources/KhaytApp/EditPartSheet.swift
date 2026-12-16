@@ -103,7 +103,7 @@ struct EditPartSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(shop.words.callIt("mac.edit_part")).font(.title3.weight(.semibold))
+            Text(shop.words.callIt("mac.edit_part")).font(TypeScale.title(weight: .semibold))
 
             VStack(alignment: .leading, spacing: 10) {
                 TextField(shop.words.callIt("mac.a_part"), text: $name)
@@ -144,14 +144,14 @@ struct EditPartSheet: View {
             // takes a new name only; one whose invoice has left takes nothing.
             if let why = lock?.code.flatMap({ Shop.partsRefusalWords(shop.words)[$0] }) {
                 Label(why, systemImage: "lock")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // And why a save or a removal did not happen (the bill would fall
             // below what was paid, a delivered part, the last part).
             if let refused {
                 Label(refused, systemImage: "exclamationmark.circle")
-                    .font(.caption).foregroundStyle(Khayt.late)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -228,10 +228,10 @@ struct EditPartSheet: View {
     @ViewBuilder private func fill(_ s: KhaytEngine.PartFromFile) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(said(s)).font(.caption).foregroundStyle(.secondary)
+                Text(said(s)).font(TypeScale.caption()).foregroundStyle(.secondary)
                 if !s.missing.isEmpty {
                     Text(s.missing.joined(separator: " · "))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
             }
             Spacer(minLength: 6)
@@ -239,7 +239,7 @@ struct EditPartSheet: View {
                 if let g = s.printWeight { grams = Self.number(g) }
                 if let h = s.printTime { hours = Self.number(h) }
             }
-            .font(.caption)
+            .font(TypeScale.caption())
         }
         .padding(.top, 2)
     }
@@ -271,7 +271,7 @@ struct EditPartSheet: View {
     /// weight is corrected, and it is what the shop acts on.
     private func costLine(_ costed: KhaytEngine.CostedPart) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(shop.words.callIt("mac.cost")).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("mac.cost")).font(TypeScale.caption()).foregroundStyle(.secondary)
             Text(Money.text(costed.cost * Double(qty), shop.currency)).moneyStyle()
             Spacer()
         }

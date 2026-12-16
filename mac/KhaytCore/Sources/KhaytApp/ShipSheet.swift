@@ -40,8 +40,8 @@ struct ShipSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt(alreadyShipped ? "ship.manage_title" : "ship.title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt(alreadyShipped ? "ship.manage_title" : "ship.title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
@@ -81,7 +81,7 @@ struct ShipSheet: View {
             }
 
             Text(shop.words.callIt("mac.ship_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {

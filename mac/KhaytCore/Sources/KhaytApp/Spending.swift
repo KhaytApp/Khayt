@@ -76,7 +76,7 @@ struct Expenses: View {
                         Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Khayt.attention)
                         Text(label(e))
                             .lineLimit(1).truncationMode(.tail)
-                        Text(e.nextDue ?? "").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        Text(e.nextDue ?? "").font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         Spacer()
                         Button(shop.words.callIt("mac.recurring_skip")) { answer(e, add: false) }
                             .disabled(busy || !shop.canMoveJobs)
@@ -90,7 +90,7 @@ struct Expenses: View {
                 }
                 if due.count > 5 {
                     Text(shop.words.counting(due.count - 5, "mac.recurring_more"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 14).padding(.vertical, 5)
                     Divider()
@@ -159,7 +159,7 @@ struct Expenses: View {
                         Label(shop.words.callIt("exp.recurring_" + recurring)
                                 + (e.nextDue.map { " · " + $0 } ?? ""),
                               systemImage: "arrow.triangle.2.circlepath")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -244,15 +244,15 @@ struct Expenses: View {
                                         .tint(row.over ? Khayt.attention : .accentColor)
                                     if row.over {
                                         Text(shop.words.callIt("exp.over_budget"))
-                                            .font(.caption).foregroundStyle(Khayt.attention)
+                                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                                     }
                                 }
-                                .font(.callout)
+                                .font(TypeScale.body())
                             }
                         }
                     } else {
                         Text(shop.words.callIt("exp.no_budgets"))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
                     }
                 }
@@ -425,11 +425,11 @@ struct Waste: View {
                         DetailLine(shop.words.callIt("mac.waste_full"),
                                    Money.text(t.full, shop.currency), strong: true)
                         Text(shop.words.callIt("mac.waste_true_note"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if t.costed < shown.count {
                             Text(shop.words.callIt("mac.waste_true_older"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -694,7 +694,7 @@ struct SpendBanner: View {
 
         var body: some View {
             HStack(spacing: 8) {
-                Label(text, systemImage: symbol).foregroundStyle(tint).font(.callout)
+                Label(text, systemImage: symbol).foregroundStyle(tint).font(TypeScale.body())
                 Spacer()
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless).foregroundStyle(.secondary)

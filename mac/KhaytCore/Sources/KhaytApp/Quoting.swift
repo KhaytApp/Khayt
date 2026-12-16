@@ -81,13 +81,13 @@ struct Quoting: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(row.name.isEmpty ? row.printFileId : row.name)
-                        .font(.headline)
+                        .font(TypeScale.body(weight: .semibold))
                     Spacer()
                     // How much evidence is behind the row, always — a figure
                     // from one print and a figure from nine are different
                     // claims and must not look alike.
                     Text(words.counting(row.sampled, "mac.prints_word"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 HStack(alignment: .top, spacing: 22) {
                     Axis(shop: shop, label: words.callIt("mac.filament"),
@@ -104,7 +104,7 @@ struct Quoting: View {
                     Text(words.callIt(said.axis == "time" ? "mac.quoting_advice_time"
                                                           : "mac.quoting_advice_filament",
                                       ["pct": .number(Double(said.pct))]))
-                        .font(.callout)
+                        .font(TypeScale.body())
                         .foregroundStyle(Khayt.attention)
                 }
             }
@@ -149,7 +149,7 @@ struct Quoting: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
                 // NULL IS NOT ZERO. The shared rule returns null for a side it
                 // does not know, and printing that as 0 g would read as a print
                 // that used no filament rather than one nobody measured.
@@ -167,17 +167,17 @@ struct Quoting: View {
                             Image(systemName: "arrow.forward").imageScale(.small)
                             Text(Figure.isolated(figure(act) + Self.nbsp + shown))
                         }
-                        .font(.callout.monospacedDigit())
+                        .font(TypeScale.body().monospacedDigit())
                     } else {
                         // A glyph, not "→": the symbol turns with the
                         // layout in Arabic, the arrow character does not.
                         (Text(verbatim: "\(figure(est)) \(shown) ") + Text(Image(systemName: "arrow.forward"))
                             + Text(verbatim: " \(figure(act)) \(shown)"))
-                            .font(.callout.monospacedDigit())
+                            .font(TypeScale.body().monospacedDigit())
                     }
                 } else {
                     Text(shop.words.callIt("mac.not_measured"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 if let pct {
                     // Over is what costs the shop money; under is a quote it
@@ -185,7 +185,7 @@ struct Quoting: View {
                     // being under.
                     Text(shop.words.callIt(pct >= 0 ? "mac.pct_over" : "mac.pct_under",
                                            ["pct": .number(abs(pct.rounded()))]))
-                        .font(.caption.monospacedDigit())
+                        .font(TypeScale.caption().monospacedDigit())
                         .foregroundStyle(pct >= 10 ? Khayt.attention : .secondary)
                 }
             }

@@ -147,9 +147,9 @@ struct ReceiptReaderSheet: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 14) {
-            Text(words.callIt("mac.receipt_title")).font(.headline)
+            Text(words.callIt("mac.receipt_title")).font(TypeScale.title())
             Text(words.callIt("mac.receipt_hint"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
@@ -158,11 +158,11 @@ struct ReceiptReaderSheet: View {
                 Spacer()
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text(words.callIt("mac.receipt_paste")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("mac.receipt_paste")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 HStack {
                     TextField("", text: $pasted)
                         .textFieldStyle(.roundedBorder)
-                        .font(.system(.body, design: .monospaced))
+                        .font(TypeScale.figure(.body, weight: .regular))
                         .environment(\.layoutDirection, .leftToRight)
                         .onSubmit { Task { await read([pasted]) } }
                     Button(words.callIt("mac.receipt_read")) { Task { await read([pasted]) } }
@@ -171,7 +171,7 @@ struct ReceiptReaderSheet: View {
             }
 
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.late)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Every code a receipt has, in a list that scrolls once it is
@@ -282,7 +282,7 @@ struct ReceiptFoundRow: View {
     static func caption(_ whole: String, mono figure: String) -> Text {
         var text = AttributedString(whole)
         text.font = .caption
-        if !figure.isEmpty, let at = text.range(of: figure) { text[at].font = .system(.caption, design: .monospaced) }
+        if !figure.isEmpty, let at = text.range(of: figure) { text[at].font = TypeScale.figure(.caption, weight: .regular) }
         return Text(text)
     }
 
@@ -303,13 +303,13 @@ struct ReceiptFoundRow: View {
                 // inside an English sheet (or the other way round) is isolated
                 // so it does not drag the figures beside it out of order.
                 Text(Figure.isolated(draft.supplier?.name ?? draft.sellerName))
-                    .font(.body.weight(.semibold))
+                    .font(TypeScale.body(weight: .semibold))
                 Text(Money.text(draft.draft.amount, shop.currency)
                      + (draft.draft.vatAmount > 0
                         ? " · " + words.callIt("mac.receipt_vat", ["vat": .string(Money.text(draft.draft.vatAmount, shop.currency))])
                         : "")
                      + " · " + Figure.isolated(draft.draft.date))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
                 // The seller's VAT number, which is how a receipt is matched
                 // to a supplier: digits, left to right in either language.
                 Self.caption(words.callIt("mac.receipt_vat_number", ["vat": .string(Figure.isolated(draft.vatNumber))]),
@@ -319,13 +319,13 @@ struct ReceiptFoundRow: View {
                 // Named as the book names them, matched by VAT number or name.
                 if draft.supplier != nil {
                     Text(words.callIt("mac.receipt_supplier"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 } else if let seller = draft.newSupplier {
                     // Not in the book: one click adds them, number and all,
                     // so the next receipt from them is matched.
                     HStack(spacing: 8) {
                         Text(words.callIt("mac.receipt_new_supplier"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         Button(words.callIt("mac.receipt_add_supplier")) {
                             adding = true
                             Task {
@@ -341,7 +341,7 @@ struct ReceiptFoundRow: View {
                     // Flagged, and not offered: the same receipt filed twice
                     // is the same money counted twice in the books.
                     Text(words.callIt("mac.receipt_duplicate"))
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Button(words.callIt("mac.receipt_use")) { use(draft) }
@@ -349,7 +349,7 @@ struct ReceiptFoundRow: View {
                 }
             } else {
                 Text(words.callIt("mac.receipt_reason." + (item.reason ?? "not_base64")))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 let start = Self.codeStart(item.text)
                 Self.caption(words.callIt("mac.receipt_code", ["code": .string(Figure.isolated(start))]), mono: start)
