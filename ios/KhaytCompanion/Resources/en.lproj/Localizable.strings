@@ -658,6 +658,8 @@
 "route.in_flight" = "Still saving on the Mac. Try again in a moment.";
 "route.mac_update" = "Update Khayt on the Mac to do this from a manager's phone.";
 "route.saved_not_shown" = "Saved on the Mac. Pull to refresh to see it here.";
+"route.order_gone" = "That job is no longer on the Mac.";
+"route.reply_unchecked" = "No clear answer from the Mac, so this phone can’t tell whether it was saved. Pull to refresh to check; trying again sends the same request, and the Mac won’t do it twice.";
 "pay.pending_note" = "A payment of %@ may already be saved on the Mac. Check first.";
 "pay.check" = "Check";
 "pay.resend_same" = "Resend the same payment";
@@ -947,6 +949,7 @@
 "quote.decline" = "Decline";
 "quote.decline_q" = "Decline this quote?";
 "quote.decline_body" = "It leaves Quotes and stays in History as cancelled.";
+"quote.decline.needs_manager" = "Declining a quote needs a manager’s phone. Nothing was changed.";
 "licence.not_for_sale" = "Not licensed for sale";
 "licence.nc_line" = "%1$@: its licence does not allow selling prints.";
 "licence.expired_line" = "%1$@: the bought licence ended on %2$@.";
@@ -1387,6 +1390,8 @@
 "job.cancel_on_mac" = "Cancel on the Mac";
 "job.cancel_on_mac.why" = "This phone can’t cancel a job. Cancel it on the Mac.";
 "job.cancel.busy" = "Another change is still being saved. Try Cancel job again in a moment.";
+"job.cancel.not_granted" = "This phone can no longer cancel jobs: the owner took that back. Cancel it on the Mac.";
+"job.cancel.not_cancellable" = "This job is voided or credited, so it can’t be cancelled.";
 "job.cancel_qc" = "Record the QC result on the Mac";
 "job.cancel_qc.why" = "A job in QC isn’t cancelled: on the Mac, record whether it’s scrapped, reprinted or sent back.";
 "job.handover_q" = "How did %@ get it?";

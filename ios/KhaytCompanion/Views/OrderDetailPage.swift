@@ -229,6 +229,9 @@ struct OrderDetailPage: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { nextBar }
         .task(id: ruleKey) { rule = await api.nextSteps(orderId: order.id) }
+        // J11 B2: a phone that does not write the book asks the Mac which of
+        // Cancel, Decline and Delivered it takes from this phone (signed `can`).
+        .task { if !api.mayWriteBook { await api.refreshMacCan() } }
         #if DEBUG
         .task { if KhaytAPIClient.debugDuplicateShot != nil { duplicating = true } }
         #endif
@@ -1113,7 +1116,7 @@ struct OrderDetailPage: View {
         let outcome = await Self.confirmCancel(
             busy: { isUpdating },
             dropWaitingMove: { moves.undo() },
-            lookAgain: { api.cancelSnapshot(orderId: id) },
+            lookAgain: { api.cancelSnapshot(orderId: id, shown: (order.status, order.voided || reversal?.voided == true)) },
             cancel: { await setStatus("cancelled") })
         switch outcome {
         case .cancelled: break

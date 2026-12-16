@@ -658,6 +658,8 @@
 "route.in_flight" = "Enregistrement en cours sur le Mac. Réessayez dans un instant.";
 "route.mac_update" = "Mettez à jour Khayt sur le Mac pour faire ceci depuis le téléphone d'un responsable.";
 "route.saved_not_shown" = "Enregistré sur le Mac. Tirez pour actualiser et le voir ici.";
+"route.order_gone" = "Cette commande n’est plus sur le Mac.";
+"route.reply_unchecked" = "Pas de réponse claire du Mac : ce téléphone ne sait pas si c’est enregistré. Tirez pour actualiser et vérifier ; réessayer envoie la même demande, et le Mac ne la fera pas deux fois.";
 "pay.pending_note" = "Un paiement de %@ est peut-être déjà enregistré sur le Mac. Vérifiez d'abord.";
 "pay.check" = "Vérifier";
 "pay.resend_same" = "Renvoyer le même paiement";
@@ -947,6 +949,7 @@
 "quote.decline" = "Décliner";
 "quote.decline_q" = "Décliner ce devis ?";
 "quote.decline_body" = "Il quitte les devis et reste dans l’historique comme annulé.";
+"quote.decline.needs_manager" = "Refuser un devis demande le téléphone d’un responsable. Rien n’a été modifié.";
 "licence.not_for_sale" = "Vente non autorisée par la licence";
 "licence.nc_line" = "%1$@ : sa licence n’autorise pas la vente des impressions.";
 "licence.expired_line" = "%1$@ : la licence achetée a expiré le %2$@.";
@@ -1387,6 +1390,8 @@
 "job.cancel_on_mac" = "Annuler sur le Mac";
 "job.cancel_on_mac.why" = "Ce téléphone ne peut pas annuler une commande. Annulez-la sur le Mac.";
 "job.cancel.busy" = "Une autre modification est encore en cours d’enregistrement. Réessayez d’annuler la commande dans un instant.";
+"job.cancel.not_granted" = "Ce téléphone ne peut plus annuler de commandes : le propriétaire l’a retiré. Annulez-la sur le Mac.";
+"job.cancel.not_cancellable" = "Cette commande est annulée ou a fait l’objet d’un avoir : elle ne peut pas être annulée.";
 "job.cancel_qc" = "Enregistrez le résultat du contrôle sur le Mac";
 "job.cancel_qc.why" = "Une commande en contrôle qualité ne s’annule pas : indiquez sur le Mac si elle est mise au rebut, réimprimée ou renvoyée.";
 "job.handover_q" = "Comment %@ l’a-t-il reçue ?";

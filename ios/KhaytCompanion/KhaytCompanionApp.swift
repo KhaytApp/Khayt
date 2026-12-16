@@ -147,6 +147,12 @@ struct KhaytCompanionApp: App {
     private static func openForScreenshots(_ api: KhaytAPIClient, settings: ConnectionSettings) {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "KhaytSampleShop") { try? api.openSampleShop() }
+        // `-KhaytGrants cancel-job,decline-quote,mark-delivered` (with the
+        // sample shop): a manager's phone without the book, the Mac listing
+        // these in `can` (J11 B2 screenshots).
+        if let grants = defaults.string(forKey: "KhaytGrants") {
+            KhaytAPIClient.debugGrants = Set(grants.split(separator: ",").map { String($0) }.filter { !$0.isEmpty })
+        }
         KhaytAPIClient.debugDuplicateShot = defaults.string(forKey: "KhaytDuplicateShot")
         // Both take the sample shop off (its own banner would cover theirs)
         // and give it an address, so the phone still has a shop to show.

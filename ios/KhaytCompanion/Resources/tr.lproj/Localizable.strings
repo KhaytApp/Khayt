@@ -658,6 +658,8 @@
 "route.in_flight" = "Mac'te hâlâ kaydediliyor. Birazdan yeniden deneyin.";
 "route.mac_update" = "Bunu bir yöneticinin telefonundan yapmak için Mac'teki Khayt'ı güncelleyin.";
 "route.saved_not_shown" = "Mac'e kaydedildi. Burada görmek için çekip yenileyin.";
+"route.order_gone" = "Bu sipariş artık Mac’te yok.";
+"route.reply_unchecked" = "Mac’ten net bir yanıt gelmedi, bu yüzden bu telefon kaydedilip kaydedilmediğini bilemiyor. Kontrol için aşağı çekip yenileyin; yeniden denemek aynı isteği gönderir ve Mac bunu iki kez yapmaz.";
 "pay.pending_note" = "%@ tutarında bir ödeme Mac'te zaten kaydedilmiş olabilir. Önce kontrol edin.";
 "pay.check" = "Kontrol et";
 "pay.resend_same" = "Aynı ödemeyi yeniden gönder";
@@ -947,6 +949,7 @@
 "quote.decline" = "Reddet";
 "quote.decline_q" = "Bu teklif reddedilsin mi?";
 "quote.decline_body" = "Tekliflerden çıkar ve iptal edilmiş olarak Geçmiş’te kalır.";
+"quote.decline.needs_manager" = "Teklifi reddetmek için yönetici telefonu gerekir. Hiçbir şey değiştirilmedi.";
 "licence.not_for_sale" = "Satış lisansı yok";
 "licence.nc_line" = "%1$@: lisansı baskıların satılmasına izin vermiyor.";
 "licence.expired_line" = "%1$@: satın alınan lisans %2$@ tarihinde sona erdi.";
@@ -1387,6 +1390,8 @@
 "job.cancel_on_mac" = "Mac'te iptal et";
 "job.cancel_on_mac.why" = "Bu telefon bir siparişi iptal edemez. Mac'te iptal edin.";
 "job.cancel.busy" = "Başka bir değişiklik hâlâ kaydediliyor. Biraz sonra siparişi yeniden iptal etmeyi deneyin.";
+"job.cancel.not_granted" = "Bu telefon artık sipariş iptal edemez: sahibi bu izni geri aldı. Mac’te iptal edin.";
+"job.cancel.not_cancellable" = "Bu sipariş geçersiz kılındı veya alacak dekontu kesildi, iptal edilemez.";
 "job.cancel_qc" = "Kalite kontrol sonucunu Mac’te kaydedin";
 "job.cancel_qc.why" = "Kalite kontroldeki bir sipariş iptal edilmez: Mac’te hurdaya mı çıktığını, yeniden mi basıldığını ya da geri mi gönderildiğini kaydedin.";
 "job.handover_q" = "%@ nasıl teslim aldı?";
