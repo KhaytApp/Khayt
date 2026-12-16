@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/inventory-list.css" />
   <link rel="stylesheet" href="css/job-money.css" />
   <link rel="stylesheet" href="css/jobs-views.css" />
+  <link rel="stylesheet" href="css/linked-folders.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
   <link rel="stylesheet" href="css/today.css" />
@@ -2389,6 +2390,9 @@
         <div id="plibPlaces"></div>
         </div>
 
+        <!-- Folders indexed where they are (parity item 7; Figma 316:151): renderer/linked-folders-ui.js -->
+        <div class="card settings-card lf-card" id="plibLinkedCard" style="display:none;"></div>
+
         <div class="card settings-card">
         <div data-simple-pro="libraryStorage">
         <div class="settings-section-head" data-i18n="set.plib_loc_section">Print library location</div>
@@ -3330,6 +3334,8 @@
 <script src="../lib/zip-read.js"></script>
 <script src="../lib/mf-mesh.js"></script>
 <script src="../lib/thumbnail-extract.js"></script>
+<script src="../lib/linked-folders.js"></script>
+<script src="linked-folders-ui.js"></script>
 <script src="../lib/print-fact-lines.js"></script>
 <script src="printfiles.js"></script>
 <script src="colorstudio.js"></script>

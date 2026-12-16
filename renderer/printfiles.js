@@ -1528,6 +1528,7 @@
           <div class="pf-name" title="${escapeHtml(rec.originalName || rec.name)}">${escapeHtml(rec.name || rec.originalName || 'Untitled')}</div>
           <div class="pf-chips">${metaChips(rec)}</div>
           ${fitChipsHtml(rec)}
+          ${global.KhaytLinkedUI ? global.KhaytLinkedUI.badgeHtml(rec) : ''}
           ${platesHtml(rec)}
           ${partsListHtml(rec)}
           ${colorDotsHtml(rec)}
@@ -3337,6 +3338,12 @@
   }
 
   async function resolveModelPath(rec) {
+    // A linked model is read where it is: in this computer's own linked folder, or where a look
+    // through one found another computer's copy (renderer/linked-folders-ui.js; main checks again).
+    if (rec && rec.externalPath && global.KhaytLinkedUI) {
+      const here = global.KhaytLinkedUI.pathHere(rec);
+      if (here) return here;
+    }
     const hub = api(); if (!hub || !hub.printLibList) return null;
     const files = await hub.printLibList(rec.id);
     if (!Array.isArray(files) || !files.length) return null;
@@ -3475,6 +3482,13 @@
   function explainLinkedElsewhere(away, selected) {
     const one = away.length === 1 && selected === 1;
     const name = (r) => r.name || r.originalName || r.id;
+    // In THIS computer's own linked folder: unlinking the folder is how its models leave.
+    const LU = global.KhaytLinkedUI;
+    if (LU && away.every((r) => LU.isHere(r))) {
+      openFormModal({ title: t('plib.elsewhere_title'), sizeLg: false, noSave: true,
+        bodyHtml: `<p>${escapeHtml(t('plib.linked_here_no_delete'))}</p>` });
+      return;
+    }
     openFormModal({
       title: t('plib.elsewhere_title'),
       sizeLg: false, noSave: true,
@@ -3978,7 +3992,7 @@
     if (hub && typeof hub.onPrintLibBroughtDown === 'function') hub.onPrintLibBroughtDown((d) => { onBroughtDown(d).catch(() => {}); });
   }
 
-  const pub = { renderPrintFiles, migrateThumbsToDisk, addPrintFile, addFromPath, openInSlicer, editPrintFile, deletePrintFile, attachConverted, importConvertedAsNew, warnIfAlreadyHave, identifyPrintFile, onBroughtDown };
+  const pub = { renderPrintFiles, enrichPrintFile, migrateThumbsToDisk, addPrintFile, addFromPath, openInSlicer, editPrintFile, deletePrintFile, attachConverted, importConvertedAsNew, warnIfAlreadyHave, identifyPrintFile, onBroughtDown };
   Object.assign(global, pub);
   global.KhaytPrintFiles = pub;
   if (typeof module !== 'undefined' && module.exports) module.exports = pub;
