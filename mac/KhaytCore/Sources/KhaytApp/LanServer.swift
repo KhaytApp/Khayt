@@ -1822,12 +1822,15 @@ final class LanServer {
         // time-lapse on its printer, kept or not. SIGNED PHONES ONLY (an API
         // token's `orders:read` does not open it: the answer holds a
         // printer's address). The gate's role check asks `orders:read`.
-        case (_, true) where request.method == "GET" && host.timelapse != nil && Self.timelapseReadPath(path) != nil:
+        case (_, true) where request.method == "GET" && host.timelapse != nil && Self.timelapseReadPath(Self.encodedRoutePath(request)) != nil:
             if let refused = await pinGate(request) { return refused }
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                // NOT signed: nothing on this path verified a signature (a token skips pinGate's check), and a
+                // reply MAC over a nonce the caller chose would hand it a signature under another phone's key.
+                // The desktop signs only a verified device too (#3411 review).
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
-            let (status, body) = await host.timelapse!(Self.timelapseReadPath(path)!)
+            let (status, body) = await host.timelapse!(Self.timelapseReadPath(Self.encodedRoutePath(request))!)
             // SIGNED BACK. The answer carries `url`, which the phone opens:
             // unsigned, anything on the Wi-Fi answering in the Mac's place
             // could hand the phone any address (iPhone lane's review).
@@ -1837,12 +1840,21 @@ final class LanServer {
         // from the printer into the job's files. It writes the job and up to
         // 150 MB of disk, so: a signed phone, and `orders:write`
         // (`lib/device-roles.js`), the phone's orders/edit.
-        case (_, false) where request.method == "POST" && host.keepTimelapse != nil && Self.timelapseKeepPath(path) != nil:
+        case (_, false) where request.method == "POST" && host.keepTimelapse != nil && Self.timelapseKeepPath(Self.encodedRoutePath(request)) != nil:
             if let refused = await pinGate(request) { return refused }
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
-                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)   // unsigned: see the GET above
             }
-            let (status, body) = await host.keepTimelapse!(Self.timelapseKeepPath(path)!)
+            // No body is taken, as on the desktop (lib/lan-server.js): the phone sends none, so
+            // nothing in a request can name a file. Signed, as every answer here is.
+            if !request.body.isEmpty {
+                return signedForPhone(.json(413, #"{"ok":false,"reason":"no-body-expected"}"#), request)
+            }
+            if let type = request.headers["content-type"]?.trimmingCharacters(in: .whitespaces), !type.isEmpty,
+               !Self.isJSONType(type) {
+                return signedForPhone(.json(415, #"{"ok":false,"reason":"unsupported-type"}"#), request)
+            }
+            let (status, body) = await host.keepTimelapse!(Self.timelapseKeepPath(Self.encodedRoutePath(request))!)
             return signedForPhone(.json(status, body), request)
 
         // `POST /api/orders/{id}/duplicate`: another of a job, built HERE by
