@@ -307,6 +307,13 @@ extension Snapshot {
                 .background(Khayt.surface)
                 .environment(\.photographFlat, true))))
         }
+        // QC severity (Figma 324:151: QC-A English, QC-AR Arabic): the Fail QC
+        // sheet as it opens, Major chosen, on a sample job. Nothing is pressed.
+        if let job = shop.orders.first {
+            flat.append(("qc-fail-severity", CGSize(width: QcFailSheet.width, height: shop.qcReprintFlow ? 470 : 300),
+                         AnyView(QcFailSheet(shop: shop, subject: Shop.PendingHold(id: job.id, project: job.project))
+                            .background(Khayt.surface))))
+        }
         for (name, size, view) in flat {
             let url = langDir.appending(path: "review-\(name).png")
             // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
