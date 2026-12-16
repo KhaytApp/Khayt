@@ -1,5 +1,5 @@
 {
- "about": "What the Mac (Shop+TimelapseKeep.swift phoneTimelapse / phoneKeepTimelapse) and the desktop (lib/lan-server.js) answer a phone about a job's time-lapse: lib/timelapse-attach.js phoneState and keepAnswer. Synthetic.",
+ "about": "What the Mac (Shop+TimelapseKeep.swift phoneTimelapse / phoneKeepTimelapse) and the desktop (lib/lan-server.js) answer a phone about a job's time-lapse: lib/timelapse-attach.js phoneState and keepAnswer. paths: lib/lan-rest.js timelapsePath and the Mac's timelapseReadPath/timelapseKeepPath (#3409 lessons: exactly these two shapes). Synthetic.",
  "maxBytes": 157286400,
  "phoneState": [
   {
@@ -551,6 +551,112 @@
      "reason": "printer-unreachable"
     }
    }
+  }
+ ],
+ "paths": [
+  {
+   "path": "/api/orders/a1b2/timelapse",
+   "expect": {
+    "id": "a1b2",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/keep",
+   "expect": {
+    "id": "a1b2",
+    "keep": true
+   }
+  },
+  {
+   "path": "/api/orders/a%201/timelapse/keep",
+   "expect": {
+    "id": "a 1",
+    "keep": true
+   }
+  },
+  {
+   "path": "/api/orders/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/timelapse",
+   "expect": {
+    "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/keep/x",
+   "expect": null
+  },
+  {
+   "path": "/api/orders//timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%2Fb/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/..%2F..%2Fx/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/%2e%2e/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/%2E/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/./timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%5Cb/timelapse/keep",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/%E0%A4%A/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%00/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%1F/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/printer/a1b2/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/timelapses",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/Timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/Keep",
+   "expect": null
+  },
+  {
+   "path": "//api/orders/a1b2/timelapse",
+   "expect": null
+  },
+  {
+   "path": "api/orders/a1b2/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/timelapse",
+   "expect": null
   }
  ]
 }

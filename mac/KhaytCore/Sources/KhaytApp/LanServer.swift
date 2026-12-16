@@ -1825,7 +1825,8 @@ final class LanServer {
         case (_, true) where request.method == "GET" && host.timelapse != nil && Self.timelapseReadPath(path) != nil:
             if let refused = await pinGate(request) { return refused }
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
-                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+                // Signed to a signed phone, as the desktop signs it (a PIN or token request gets none).
+                return signedForPhone(.json(403, #"{"ok":false,"reason":"device-key-required"}"#), request)
             }
             let (status, body) = await host.timelapse!(Self.timelapseReadPath(path)!)
             // SIGNED BACK. The answer carries `url`, which the phone opens:
@@ -1840,7 +1841,16 @@ final class LanServer {
         case (_, false) where request.method == "POST" && host.keepTimelapse != nil && Self.timelapseKeepPath(path) != nil:
             if let refused = await pinGate(request) { return refused }
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
-                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+                return signedForPhone(.json(403, #"{"ok":false,"reason":"device-key-required"}"#), request)
+            }
+            // No body is taken, as on the desktop (lib/lan-server.js): the phone sends none, so
+            // nothing in a request can name a file. Signed, as every answer here is.
+            if !request.body.isEmpty {
+                return signedForPhone(.json(413, #"{"ok":false,"reason":"no-body-expected"}"#), request)
+            }
+            if let type = request.headers["content-type"]?.trimmingCharacters(in: .whitespaces), !type.isEmpty,
+               !Self.isJSONType(type) {
+                return signedForPhone(.json(415, #"{"ok":false,"reason":"unsupported-type"}"#), request)
             }
             let (status, body) = await host.keepTimelapse!(Self.timelapseKeepPath(path)!)
             return signedForPhone(.json(status, body), request)

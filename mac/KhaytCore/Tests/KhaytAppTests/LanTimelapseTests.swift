@@ -105,6 +105,25 @@ struct LanTimelapseTests {
         #expect(pin.status == 403 && pin.headers["x-khayt-reply-mac"] == nil)
     }
 
+    @Test("Keep takes no body and no other type, as the desktop: 413 and 415, both signed")
+    func keepTakesNoBody() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
+        let path = "/api/orders/J1/timelapse/keep"
+        let body = Data(#"{"file":"/etc/passwd"}"#.utf8)
+        var headers = phone.headers("POST", path, body: body)
+        headers["Content-Type"] = "application/json"
+        let sent = try await bench.send("POST", path, body: body, headers: headers)
+        #expect(sent.status == 413 && sent.text.contains("no-body-expected"))
+        #expect(sent.headers["x-khayt-reply-mac"] == LanServer.replyMac(key: phone.key, nonce: headers["x-khayt-nonce"] ?? "", status: sent.status, body: sent.body))
+        var typed = phone.headers("POST", path)
+        typed["Content-Type"] = "text/plain"
+        let wrong = try await bench.send("POST", path, body: nil, headers: typed)
+        #expect(wrong.status == 415 && wrong.text.contains("unsupported-type"))
+        #expect(wrong.headers["x-khayt-reply-mac"] == LanServer.replyMac(key: phone.key, nonce: typed["x-khayt-nonce"] ?? "", status: wrong.status, body: wrong.body))
+    }
+
     @Test("a paired slicer is refused both; the rule names the scopes and the wrong direction is the owner's")
     func slicerAndRule() async throws {
         let bench = try await PhoneRolesTests.bench()

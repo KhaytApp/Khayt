@@ -38,15 +38,9 @@ test('vectors: what a phone is told after asking to keep it', () => {
   assert.equal(VECTORS.maxBytes, Attach.MAX_BYTES);
 });
 
-test('the path: five or six segments, a decoded id that names no other place', () => {
-  assert.deepEqual(LanRest.timelapsePath('/api/orders/a1b2/timelapse'), { id: 'a1b2', keep: false });
-  assert.deepEqual(LanRest.timelapsePath('/api/orders/a%201/timelapse/keep'), { id: 'a 1', keep: true });
-  for (const p of ['/api/orders/a1b2/timelapse/', '/api/orders/a1b2/timelapse/keep/x', '/api/orders//timelapse',
-    '/api/orders/a%2Fb/timelapse', '/api/orders/..%2F..%2Fx/timelapse', '/api/orders/%2e%2e/timelapse',
-    '/api/orders/a%5Cb/timelapse/keep', '/api/orders/%E0%A4%A/timelapse', '/api/orders/a%00/timelapse',
-    '/api/printer/a1b2/timelapse', '/api/orders/a1b2/timelapses']) {
-    assert.equal(LanRest.timelapsePath(p), null, p);
-  }
+test('the path: exactly the two shapes, a decoded id that names no other place (the shared vectors; the Mac reads them too)', () => {
+  assert.ok(VECTORS.paths.length >= 20);
+  for (const c of VECTORS.paths) assert.deepEqual(LanRest.timelapsePath(c.path), c.expect, c.path);
 });
 
 test('the kept row goes on the job once per video and printer, and the window is told quietly', () => {
