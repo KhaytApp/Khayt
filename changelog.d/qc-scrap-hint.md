@@ -1,0 +1,1 @@
+- Arabic: the hint after a failed quality check now says to scrap the job (أتلف), not cancel it. A job in QC is failed or scrapped, never cancelled, and this is the Mac's word.

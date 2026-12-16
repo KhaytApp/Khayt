@@ -36,6 +36,30 @@ public enum QcFailureBook {
         }
     }
 
+    /// The last print that ended on a machine, as this device saw it — the
+    /// Mac's finish seam. The iPhone has none.
+    public struct LastEnd: Equatable, Sendable {
+        /// The job the book named for it, or nil when it could not say.
+        public var orderId: String?
+        public var end: PrintEnd
+        public init(orderId: String?, end: PrintEnd) { self.orderId = orderId; self.end = end }
+    }
+
+    /// The same costing, from what this device saw end on each machine
+    /// (`lastEnds`, by machine id): the end counts only when the book named
+    /// THIS job for it — another job's print on the same machine is not this
+    /// one's hours.
+    public static func failedCosting(order o: [String: JSONValue], machines: [JSONValue],
+                                     settings: [String: JSONValue] = [:],
+                                     lastEnds: [String: LastEnd],
+                                     attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> JSONValue {
+        let jobId = plainString(o["id"]) ?? ""
+        let machineId = plainString(o["machineId"]) ?? ""
+        let ended = lastEnds[machineId].flatMap { $0.orderId == jobId ? $0.end : nil }
+        return failedCosting(order: o, machines: machines, settings: settings,
+                             ended: ended, attempt: attempt, inspected: inspected)
+    }
+
     /// What a failed attempt is costed from, for `lib/failed-print-cost.js`:
     /// `{ machine, settings: { elecRate }, actualHours, progress, energy }`.
     ///
@@ -225,15 +249,6 @@ public enum QcFailureBook {
         }
     }
 
-    /// The last print that ended on a machine, as this device saw it — the
-    /// Mac's finish seam. The iPhone has none and passes nothing.
-    public struct LastEnd: Equatable, Sendable {
-        /// The job the book named for it, or nil when it could not say.
-        public var orderId: String?
-        public var end: PrintEnd
-        public init(orderId: String?, end: PrintEnd) { self.orderId = orderId; self.end = end }
-    }
-
     /// Why a QC failure was not recorded. Nothing was written.
     public enum Refusal: Error, Equatable, Sendable {
         /// The job is not in the book (deleted, or never there).
@@ -297,10 +312,8 @@ public enum QcFailureBook {
         let shelfBefore = rows(root, "inventory")
         let machines = rows(root, "machines")
         let shop = settings(root)
-        let machineId = plainString(o["machineId"]) ?? ""
-        let ended = lastEnds[machineId].flatMap { $0.orderId == jobId ? $0.end : nil }
         let costing = failedCosting(order: o, machines: machines, settings: shop,
-                                    ended: ended, attempt: attempt, inspected: true)
+                                    lastEnds: lastEnds, attempt: attempt, inspected: true)
         let out = try await engine.recordQcFailure(
             order: target, failureType: failure.failureType, severity: failure.severity,
             reason: failure.reason, weight: failure.weight, inspector: failure.inspector,

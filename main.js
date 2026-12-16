@@ -154,11 +154,42 @@ const excludeObject = require('./lib/exclude-object');
 const webhookBus = require('./lib/webhook-bus');
 const SecretDestination = require('./lib/secret-destination');
 const SafeFilePath = require('./lib/safe-file-path');
+// A file handed to the system to open is a document, never a launcher in disguise: its first bytes,
+// and on macOS its Finder alias flag (followed whatever the name), are read first (lib/launch-guard.js).
+const OpenGuard = require('./lib/main/open-guard.js').createOpenGuard({ fs });
+const NOT_A_DOCUMENT = 'Khayt will not open this file: it is a shortcut or a program, it is set to open with a particular app, or it could not be checked. Open it from its folder if you trust it.';
 const { normalizeStoreSnapshot, STORE_VERSION } = require('./lib/store-validate');
 const upgradeBackup = require('./lib/upgrade-backup');
 const safeNames = require('./lib/safe-names');
 const { writePrivateSync } = require('./lib/private-file');
 const { createStoreIo, MAX_STORE_BYTES } = require('./lib/store-io');
+// What a phone's fold wrote (POST /api/store/deltas), held so a window save made before the window read it
+// back cannot put the old copies over it (lib/main/phone-folded.js; store-io reconcileMainOwned). Bounded.
+// What a reconcile replaces (the fold's tie rule, or an edit made to a copy from before the fold) is kept
+// in sync-conflicts/ like the fold's own losses; a window still behind is told again to read the book
+// back, at most every 2 s per collection (its read-back saves first, which reconciles again).
+const _retoldAt = new Map();
+const phoneFolded = require('./lib/main/phone-folded.js').createPhoneFolded({
+  keepLoss: (losses) => keepPhoneLosses(losses),
+  retell: (collections) => {
+    const now = Date.now();
+    const due = collections.filter((c) => !(now - (_retoldAt.get(c) || 0) < 2000));
+    if (!due.length) return;
+    for (const c of due) _retoldAt.set(c, now);
+    setImmediate(() => {
+      try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('lan-book-updated', { collections: due }); } catch (_) { /* closed */ }
+    });
+  },
+});
+/** A phone's losses into sync-conflicts/, SYNCHRONOUSLY (lib/sync-losses.js keepLossesSync), pruned after. */
+function keepPhoneLosses(losses) {
+  const SL = require('./lib/sync-losses');
+  const dir = ensureDir('sync-conflicts');
+  const io = { fs, path, writePrivateSync, seal: (t) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : null) };
+  const kept = SL.keepLossesSync(dir, losses, io);
+  if (kept && kept.ok && kept.file) SL.pruneLosses(dir, kept.file, kept.now, io).catch(() => {});
+  return kept;
+}
 const webhookSend = require('./lib/webhook-send');
 const pluginSend = require('./lib/main/plugin-send');
 const streamHash = require('./lib/main/stream-hash');
@@ -411,6 +442,7 @@ const {
   safeStorage,
   safeJsonParse,
   crypto,
+  phoneFolded,
   onStoreUpdated(data) { lanServerStore = data; try { outboundGate.observe(); } catch (_) { /* before the gate exists */ } },
   // Read INSIDE the write chain, so a read-modify-write always sees the result of
   // every write queued ahead of it. See updateStoreOnDisk.
@@ -930,6 +962,7 @@ async function openAttachmentIn(dir, filename) {
     dirs: [dir], exts: SafeFilePath.ATTACHMENT_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   await shell.openPath(r.real);
   return { ok: true };
 }
@@ -1085,6 +1118,7 @@ ipcMain.handle('hub:open-path', async (_e, filePath) => {
     exts: SafeFilePath.OPENABLE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   shell.openPath(r.real);
   return { ok: true };
 });
@@ -2443,6 +2477,7 @@ ipcMain.handle('hub:open-file', async (_e, filePath) => {
     exts: OPEN_FILE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   await shell.openPath(r.real);
   return { ok: true };
 });
@@ -2463,6 +2498,8 @@ ipcMain.handle('hub:save-html', async (_e, html, filename, opts = {}) => {
     ? prepareInteractiveHtmlForFile(html)
     : withExportCsp(sanitizeHtmlForFile(html));
   await fs.promises.writeFile(fullPath, content, 'utf8');
+  // Written into a file already there by that name keeps its Finder alias flag: checked like any other.
+  if (OpenGuard.refusal(fullPath)) return null;
   await shell.openPath(fullPath);
   return fullPath;
 });
@@ -5257,10 +5294,25 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
       return { ok: true, opened: 'slicer', count: safes.length };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }
-  // No slicer configured — fall back to the OS default handler for the file type.
+  // No slicer configured — fall back to the OS default handler for the file type. The system runs
+  // what it is given by its own rules, so each file must be a MODEL where it really is (#3417 review):
+  // its real path, a plain file, a model's extension, inside the library's roots or a linked folder,
+  // and not a launcher underneath (OpenGuard). All are checked before any opens, and each again just
+  // before its own open; the real path is what is opened.
   try {
-    for (const safe of safes) await shell.openPath(safe);
-    return { ok: true, opened: 'os', count: safes.length };
+    const reals = [];
+    for (const asked of safes) {
+      const inLibrary = printLibContains(asked);
+      const r = SafeFilePath.realFileWithin(asked, { dirs: inLibrary ? printLibRoots().roots : null, exts: SafeFilePath.MODEL_EXTS, fs, path });
+      if (!r.ok || (!inLibrary && !linkedFolders.openable(r.real))) return { ok: false, error: 'Only a model file opens in the slicer.' };
+      if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
+      reals.push(r.real);
+    }
+    for (const real of reals) {
+      if (OpenGuard.refusal(real)) return { ok: false, error: NOT_A_DOCUMENT };
+      await shell.openPath(real);
+    }
+    return { ok: true, opened: 'os', count: reals.length };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
@@ -6217,6 +6269,19 @@ registerLanServer({
       if (name !== filename || !/^[A-Za-z0-9_-]+-timelapse-[a-z0-9]+\.mp4$/.test(name)) return;
       try { fs.unlinkSync(path.join(orderFilesDir(), name)); } catch (_) { /* already gone */ }
     },
+  },
+  // POST /api/store/deltas (parity item 10, lib/lan-store-deltas.js). The connectors whose signature
+  // verifies here (their declared fields are what a phone may change), what the fold replaced kept in
+  // sync-conflicts/ beside the book SYNCHRONOUSLY, inside the write and before it (as the Mac's SyncLosses.keep;
+  // a loss that cannot be kept throws, and nothing is written), and the guard over the window's next save.
+  phoneDeltas: {
+    reviewedIds: (settings) => {
+      const send = require('./lib/main/plugin-send.js');
+      const list = settings && Array.isArray(settings.plugins) ? settings.plugins : [];
+      return list.filter((e) => e && typeof e.id === 'string' && e.manifest && send.reviewedBy(e.manifest)).map((e) => e.id);
+    },
+    keepLosses: (losses) => keepPhoneLosses(losses),
+    folded: (before, after, collections) => phoneFolded.note(require('./lib/main/phone-folded.js').entriesFor(before, after, collections)),
   },
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). ON
   // (item 48, Option B: phones pair by code and PIN pairing for phones is

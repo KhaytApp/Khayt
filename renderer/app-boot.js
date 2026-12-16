@@ -348,6 +348,94 @@ async function mergeOrderFromDisk(id, opts) {
   }
 }
 
+/**
+ * Main wrote these collections from a phone (POST /api/store/deltas, the REST routes): read them back
+ * from the book and MERGE them INTO the objects the window holds, as mergeOrderFromDisk does for one
+ * job, so an editor open on any record keeps saving into the record the book holds (#3415 review).
+ *
+ * 1. Every pending edit is written FIRST (flushSave), and again if one arrived while the book was
+ *    being read, so an edit made a moment ago is saved, never replaced by the read-back.
+ * 2. Each record on disk is copied into the window's object of the same id (or added); a record
+ *    that left the book leaves the window when the book holds its tombstone. One the window holds
+ *    that the book has neither seen nor deleted stays (it is this window's, still being saved).
+ * 3. The read-back records are KNOWN to the change index (KhaytSync.markKnown): the next save must
+ *    not re-stamp what the phone wrote, or the phone's next edit from that rev is refused as stale.
+ * → true when something was taken.
+ */
+async function mergeCollectionsFromDisk(names) {
+  const list = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
+  if (!list.length) return false;
+  // What each named record held when it was last saved: an edit made while the book was being read
+  // is told apart from it, after the last try.
+  const savedAs = new Map();
+  const noteSaved = () => {
+    savedAs.clear();
+    const h = typeof collectStoreCollections === 'function' ? collectStoreCollections() : {};
+    for (const n of list) for (const r of Array.isArray(h[n]) ? h[n] : []) if (r && typeof r === 'object' && r.id != null) savedAs.set(n + ':' + r.id, JSON.stringify(r));
+  };
+  let fresh = null;
+  let editing = false;
+  for (let tries = 0; tries < 3; tries++) {
+    if (typeof flushSave === 'function') { const saving = flushSave(); noteSaved(); await saving; } else noteSaved();
+    fresh = await window.hubAPI.loadStore();
+    editing = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
+    if (!editing) break;   // nothing new since the flush
+  }
+  if (!fresh || fresh.__corrupt) return false;
+  const held = typeof collectStoreCollections === 'function' ? collectStoreCollections() : {};
+  // Still being edited after the last try: a record changed since it was saved is LEFT as the window
+  // has it, never overwritten. Its own save follows, and main's save guard settles it against the
+  // phone's copy, keeping whichever loses (lib/main/phone-folded.js).
+  const editedHere = (n, r) => editing && savedAs.get(n + ':' + r.id) !== JSON.stringify(r);
+  const deleted = new Set((Array.isArray(fresh.tombstones) ? fresh.tombstones : [])
+    .filter((t) => t && typeof t === 'object').map((t) => t.collection + ':' + t.id));
+  const part = {};
+  const known = [];
+  for (const n of list) {
+    if (!Array.isArray(fresh[n])) continue;
+    const mine = Array.isArray(held[n]) ? held[n] : [];
+    // Tombstones and the activity log are not edited in place: taken as the book has them.
+    if (n === 'tombstones' || n === 'auditLog') { part[n] = fresh[n]; continue; }
+    const byId = new Map();
+    for (const r of mine) if (r && typeof r === 'object' && r.id != null && !byId.has(r.id)) byId.set(r.id, r);
+    const onDisk = new Set();
+    const rows = [];
+    const took = [];
+    for (const f of fresh[n]) {
+      if (!f || typeof f !== 'object') continue;
+      const r = f.id != null ? byId.get(f.id) : null;
+      if (f.id != null) onDisk.add(f.id);
+      if (r && editedHere(n, r)) {
+        rows.push(r);   // being edited: not overwritten, and not told to the index as the phone's
+      } else if (r) {
+        for (const k of Object.keys(r)) if (!(k in f)) delete r[k];
+        Object.assign(r, f);
+        rows.push(r);
+        took.push(r);
+      } else {
+        rows.push(f);
+        took.push(f);
+      }
+    }
+    const gone = [];
+    for (const r of mine) {
+      if (!r || typeof r !== 'object' || r.id == null || onDisk.has(r.id)) continue;
+      if (deleted.has(n + ':' + r.id)) { gone.push(r.id); continue; }
+      rows.push(r);   // this window's own, not yet on disk and not deleted there
+    }
+    part[n] = rows;
+    known.push([n, took, gone]);
+  }
+  if (!Object.keys(part).length) return false;
+  applyStoreFromSnapshot(part);
+  try {
+    if (window.KhaytSync && typeof KhaytSync.markKnown === 'function') {
+      for (const [n, took, gone] of known) KhaytSync.markKnown(n, took, undefined, gone);
+    }
+  } catch (e) { console.error('lan-book-updated: markKnown failed:', e); }
+  return true;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   await loadAll();
   pruneExpiredNotifs();
@@ -900,11 +988,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
     if (!names.length) return;
     try {
-      const fresh = await window.hubAPI.loadStore();
-      if (!fresh || fresh.__corrupt) return;
-      const part = {};
-      for (const n of names) if (Array.isArray(fresh[n])) part[n] = fresh[n];
-      if (Object.keys(part).length) applyStoreFromSnapshot(part);
+      if (await mergeCollectionsFromDisk(names)) initialRender();
     } catch (e) { console.error('lan-book-updated:', e); }
   });
 

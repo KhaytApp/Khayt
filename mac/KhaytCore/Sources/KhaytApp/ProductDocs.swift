@@ -112,7 +112,7 @@ enum ProductDocs {
     /// Show it to the shop, in whatever it normally opens that kind with.
     @MainActor static func open(_ name: String, in build: StoreReader.Build) {
         guard let at = resolve(name, in: build) else { return }
-        NSWorkspace.shared.open(at)
+        FileActions.open(at)   // an attachment is shown, never run (#3416 review)
     }
 
     /// Unlink one nobody references any more.

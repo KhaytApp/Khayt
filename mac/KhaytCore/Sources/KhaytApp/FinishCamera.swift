@@ -123,7 +123,12 @@ final class FinishCamera {
                       n.isFinite, n > 0 else { return nil }
                 return n
             }
-            let before: JSONValue? = { if case .object(let o) = was { return o[machineId] }; return nil }()
+            // An end nobody saw (`missed`: the Mac was closed when it ended):
+            // the memo is the one restored from disk, kept only on a state
+            // change, so its progress is from near the START of the print. A
+            // cancel reported at 0 would be costed at that 2%. Only the
+            // printer's own word, then (Fable on #3418).
+            let before: JSONValue? = missed ? nil : { if case .object(let o) = was { return o[machineId] }; return nil }()
             endProgress[machineId] = progressIn(status) ?? progressIn(before)
         }
         // The predicted finish, while it prints. Kept when the machine's state

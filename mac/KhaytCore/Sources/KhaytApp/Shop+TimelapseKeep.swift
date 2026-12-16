@@ -206,25 +206,37 @@ extension Shop {
         // lock: system — a paired phone asking whether a job has a time-lapse; the LAN route takes a signed enrolled device whose role allows orders:read, and nothing is written.
         guard let engine else { return Self.lapseAnswer(503, ["ok": .bool(false), "reason": .string("busy")]) }
         guard let job = orderRow(jobId) else { return Self.lapseAnswer(404, ["ok": .bool(false), "reason": .string("not-found")]) }
+        let plan = try? await engine.timelapseKeepPlan(order: job, stamp: "0")
+        // Where the printer serves it, for "Open on the printer": the
+        // printer's own address on the shop's network, by the camera rule.
+        var url: String?
+        if let plan, plan.action == "attach" || plan.action == "link", let machineId = plan.machineId,
+           let machine = machineRows.first(where: { Self.recordId($0) == machineId }),
+           let link = (try? await engine.timelapseLink(order: job, machine: machine)) ?? nil {
+            url = link.videoUrl
+        }
+        return Self.lapseAnswer(200, Self.phoneState(plan: plan, url: url, copying: timelapseCopying.contains(jobId)))
+    }
+
+    /// `lib/timelapse-attach.js phoneState`, from the rule's plan and the printer's address for
+    /// the video. Held to `test/fixtures/timelapse-phone-vectors.json` with the desktop
+    /// (`TimelapsePhoneVectorTests`), so both computers tell a phone the same.
+    nonisolated static func phoneState(plan: KhaytEngine.TimelapsePlan?, url: String?, copying: Bool) -> [String: JSONValue] {
         var out: [String: JSONValue] = ["ok": .bool(true), "state": .string("none")]
-        guard let plan = try? await engine.timelapseKeepPlan(order: job, stamp: "0") else { return Self.lapseAnswer(200, out) }
+        guard let plan else { return out }
         if plan.action == "already" {
             out["state"] = .string("kept")
             if let bytes = plan.bytes { out["bytes"] = .number(bytes) }
-            return Self.lapseAnswer(200, out)
+            return out
         }
-        guard plan.action == "attach" || plan.action == "link", let machineId = plan.machineId,
-              let machine = machineRows.first(where: { Self.recordId($0) == machineId }),
-              let link = (try? await engine.timelapseLink(order: job, machine: machine)) ?? nil else { return Self.lapseAnswer(200, out) }
+        guard plan.action == "attach" || plan.action == "link", let url, !url.isEmpty else { return out }
         out["state"] = .string(plan.action == "attach" ? "available" : "link")
         if let bytes = plan.bytes { out["bytes"] = .number(bytes) }
         if let most = plan.maxBytes { out["maxBytes"] = .number(most) }
-        if plan.action == "link", let reason = plan.reason { out["reason"] = .string(reason) }
-        // Where the printer serves it, for "Open on the printer": the
-        // printer's own address on the shop's network, by the camera rule.
-        out["url"] = .string(link.videoUrl)
-        if timelapseCopying.contains(jobId) { out["copying"] = .bool(true) }
-        return Self.lapseAnswer(200, out)
+        if plan.action == "link", let reason = plan.reason, !reason.isEmpty { out["reason"] = .string(reason) }
+        out["url"] = .string(url)
+        if copying { out["copying"] = .bool(true) }
+        return out
     }
 
     /// `POST /api/orders/{id}/timelapse/keep`: the Mac copies it now, and
@@ -232,20 +244,33 @@ extension Shop {
     /// take a minute).
     func phoneKeepTimelapse(_ jobId: String) async -> (Int, String) {
         // lock: system — a paired phone's "Keep as proof"; the LAN route takes a signed enrolled device whose role allows orders:write (the phone's orders/edit), and the copy is keepTimelapse's, with its limits.
-        func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
-            Self.lapseAnswer(status, ["ok": .bool(false), "reason": .string(reason)].merging(more) { a, _ in a })
+        guard engine != nil else { return Self.lapseAnswer(503, ["ok": .bool(false), "reason": .string("busy")]) }
+        guard orderRow(jobId) != nil else { return Self.lapseAnswer(404, ["ok": .bool(false), "reason": .string("not-found")]) }
+        let (status, body) = Self.keepAnswer(await keepTimelapse(jobId, gate: .system("a paired phone's Keep as proof, over the signed LAN route")))
+        return Self.lapseAnswer(status, body)
+    }
+
+    /// `lib/timelapse-attach.js keepAnswer`: what a copy's result tells the phone. Held to the
+    /// shared vectors with the desktop (`TimelapsePhoneVectorTests`).
+    /// lib/timelapse-attach.js MAX_BYTES (150 MB); the shared vectors' maxBytes holds it.
+    nonisolated static let timelapseMaxBytes: Double = 157_286_400
+
+    nonisolated static func keepAnswer(_ result: TimelapseKept) -> (Int, [String: JSONValue]) {
+        func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, [String: JSONValue]) {
+            (status, ["ok": .bool(false), "reason": .string(reason)].merging(more) { a, _ in a })
         }
-        guard engine != nil else { return refuse(503, "busy") }
-        guard orderRow(jobId) != nil else { return refuse(404, "not-found") }
-        switch await keepTimelapse(jobId, gate: .system("a paired phone's Keep as proof, over the signed LAN route")) {
+        switch result {
         case .kept(let filename, let bytes):
-            return Self.lapseAnswer(201, ["ok": .bool(true), "state": .string("kept"), "bytes": .number(Double(bytes)), "filename": .string(filename)])
+            return (201, ["ok": .bool(true), "state": .string("kept"), "bytes": .number(Double(bytes)), "filename": .string(filename)])
         case .already:
-            return Self.lapseAnswer(200, ["ok": .bool(true), "state": .string("kept")])
+            return (200, ["ok": .bool(true), "state": .string("kept")])
         case .link(let reason, let bytes, let most):
-            var out: [String: JSONValue] = ["ok": .bool(true), "state": .string("link"), "reason": .string(reason), "maxBytes": .number(most)]
+            // `Number(maxBytes) || MAX_BYTES` (lib/timelapse-attach.js): no budget, or one of nothing, is
+            // the rule's own ceiling, never 0 (#3411 review).
+            let budget = most.isNaN || most == 0 ? Self.timelapseMaxBytes : most
+            var out: [String: JSONValue] = ["ok": .bool(true), "state": .string("link"), "reason": .string(reason), "maxBytes": .number(budget)]
             if let bytes { out["bytes"] = .number(bytes) }
-            return Self.lapseAnswer(200, out)
+            return (200, out)
         case .none: return refuse(409, "no-timelapse")
         case .noMachine: return refuse(409, "no-machine")
         case .busy: return refuse(409, "copying")
@@ -263,22 +288,70 @@ extension Shop {
 }
 
 extension LanServer {
-    /// `/api/orders/{id}/timelapse` → the job, for the path that READS; nil
-    /// for any other. (Two functions, each nil for the other's path: asked as
-    /// one function's optional member, "not this path at all" and "this path,
-    /// no member" read the same.)
+    /// The request's path STILL PERCENT-ENCODED, through the same URLComponents step `readRequest`
+    /// uses and then `routePath` (a trailing slash, `/v1`), as Node hands `url.pathname` to its
+    /// matcher. `request.path` is already decoded once, so a matcher that splits it and decodes again
+    /// decoded twice: `a%2541` was the job "aA", and `x%2Ftimelapse` routed as the job `x` (#3411 review).
+    nonisolated static func encodedRoutePath(_ request: Request) -> String {
+        routePath(encodedPath(target: request.target, decoded: request.path))
+    }
+
+    /// `target` (the request line's, query and all) → its path, still encoded: the request line's own
+    /// bytes up to the `?` or `#`. Not URLComponents' `percentEncodedPath`: that re-encodes a malformed
+    /// `%` as `%25`, so `%E0%A4%A` (which Node's decodeURIComponent refuses) came back as a job named
+    /// "%E0%A4%A" (the shared vectors found it). An absolute-form target (`http://host/path`) goes
+    /// through URLComponents for its path. With no target (a request built in code): the decoded path.
+    nonisolated static func encodedPath(target: String, decoded: String) -> String {
+        guard !target.isEmpty else { return decoded }
+        let path = String(target.prefix { $0 != "?" && $0 != "#" })
+        if path.hasPrefix("/") { return path }
+        if let c = URLComponents(string: target), c.host != nil { return c.percentEncodedPath }
+        return path
+    }
+
+    /// `/api/orders/{id}/timelapse` (still percent-encoded: `encodedRoutePath`) → the job, decoded
+    /// ONCE, for the path that READS; nil for any other. (Two functions, each nil for the other's
+    /// path: asked as one function's optional member, "not this path at all" and "this path, no
+    /// member" read the same.)
     nonisolated static func timelapseReadPath(_ path: String) -> String? {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 5, parts[0].isEmpty, parts[1] == "api", parts[2] == "orders", parts[4] == "timelapse",
-              let id = String(parts[3]).removingPercentEncoding, !id.isEmpty else { return nil }
-        return id
+        guard parts.count == 5, parts[0].isEmpty, parts[1] == "api", parts[2] == "orders", parts[4] == "timelapse" else { return nil }
+        return timelapseJobId(parts[3])
     }
 
     /// `/api/orders/{id}/timelapse/keep` → the job; nil for any other.
     nonisolated static func timelapseKeepPath(_ path: String) -> String? {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 6, parts[0].isEmpty, parts[1] == "api", parts[2] == "orders", parts[4] == "timelapse", parts[5] == "keep",
-              let id = String(parts[3]).removingPercentEncoding, !id.isEmpty else { return nil }
+        guard parts.count == 6, parts[0].isEmpty, parts[1] == "api", parts[2] == "orders", parts[4] == "timelapse", parts[5] == "keep" else { return nil }
+        return timelapseJobId(parts[3])
+    }
+
+    /// `/^application\/json\b/i` (lib/lan-server.js): the type, then the end or a non-word character.
+    nonisolated static func isJSONType(_ type: String) -> Bool {
+        let lower = type.lowercased()
+        guard lower.hasPrefix("application/json") else { return false }
+        guard let next = lower.dropFirst("application/json".count).unicodeScalars.first else { return true }
+        // JavaScript's \w is ASCII only.
+        return !(next.isASCII && (CharacterSet.alphanumerics.contains(next) || next == "_"))
+    }
+
+    /// The decoded job id, as `lib/lan-rest.js timelapsePath` takes it: not empty, at most 128
+    /// (UTF-16, as JavaScript counts), no slash, backslash or control character, not `.` or `..`.
+    /// The same cases on both computers: `test/fixtures/timelapse-phone-vectors.json` paths.
+    nonisolated static func timelapseJobId(_ raw: Substring) -> String? {
+        // decodeURIComponent throws on a `%` not followed by two hex digits; Foundation may not.
+        let u = Array(raw.utf8)
+        func hex(_ b: UInt8) -> Bool { (48...57).contains(b) || (65...70).contains(b) || (97...102).contains(b) }
+        var i = 0
+        while i < u.count {
+            if u[i] == UInt8(ascii: "%") {
+                guard i + 2 < u.count, hex(u[i + 1]), hex(u[i + 2]) else { return nil }
+                i += 3
+            } else { i += 1 }
+        }
+        guard let id = String(raw).removingPercentEncoding, !id.isEmpty, id.utf16.count <= 128,
+              id != ".", id != ".." else { return nil }
+        if id.unicodeScalars.contains(where: { $0 == "/" || $0 == "\\" || $0.value < 0x20 }) { return nil }
         return id
     }
 }

@@ -15,6 +15,12 @@ const ROOT = path.join(__dirname, '..');
 
 const M = (id, type, extra) => Object.assign({ id, name: id, printerApi: { type } }, extra || {});
 
+test('the shared vectors (the Mac reads the same file): every case', () => {
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/printer-needs-vectors.json'), 'utf8'));
+  assert.ok(V.cases.length >= 10);
+  for (const c of V.cases) assert.deepEqual(N.printerNeeds(c.input), c.expect, c.why);
+});
+
 test('a printer that answers: problems from its state word; one that does not: only what is stored', () => {
   const out = N.printerNeeds({
     machines: [M('k1', 'moonraker'), M('k2', 'moonraker'), M('none', 'none'), { id: 'x' }],

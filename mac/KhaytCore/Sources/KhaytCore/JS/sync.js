@@ -215,6 +215,30 @@
   }
 
   /**
+   * Tell the change index these records are KNOWN as they stand, without stamping them: records another
+   * writer put in the book (a phone's changes main folded, read back by the window). Without it the next
+   * stampChanges takes each for a local edit and bumps its rev and updatedAt, and the phone's next edit
+   * from the rev it wrote is refused as stale. `gone`: ids of `coll` that left the book the same way,
+   * forgotten so no second delete is stamped for them. Other entries are untouched. → how many entries.
+   */
+  function markKnown(coll, records, scope, gone) {
+    const idx = indexFor(scope);
+    let n = 0;
+    for (const rec of Array.isArray(records) ? records : []) {
+      if (!rec || typeof rec !== 'object' || rec.id == null) continue;
+      const key = coll + ':' + rec.id;
+      const was = idx.get(key);
+      const e = { fp: fingerprint(rec, coll), rev: revOf(rec) };
+      if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
+      if (was && typeof was.syncedRev === 'number') e.syncedRev = was.syncedRev;
+      idx.set(key, e);
+      n++;
+    }
+    for (const id of Array.isArray(gone) ? gone : []) if (idx.delete(coll + ':' + id)) n++;
+    return n;
+  }
+
+  /**
    * Make the next stampChanges treat these records as edited, though the
    * index was seeded from what they hold now. For a repair made at load that
    * must sync (lib/part-ids.js): it runs before seedIndex so every later step
@@ -1432,6 +1456,7 @@
     fingerprint,
     seedIndex,
     markChanged,
+    markKnown,
     backfill,
     findResurrected,
     summarizeResurrected,

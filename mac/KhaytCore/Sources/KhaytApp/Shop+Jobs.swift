@@ -40,10 +40,7 @@ extension Shop {
 
         // This Mac's finish seam and the plug meter's kept attempt for this job,
         // read here on the main actor and handed in as plain values.
-        let lastEnds = lastPrintEnded.mapValues {
-            QcFailureBook.LastEnd(orderId: $0.orderId,
-                                  end: .init(durationS: $0.durationS, progress: $0.progress))
-        }
+        let lastEnds = lastEnds()
         let attempt = energyMeter()?.attempt(for: id)
         var spentAttempt: String?
         var undo: [ChangedRecord] = []
@@ -123,13 +120,20 @@ extension Shop {
                        inspected: Bool) -> (costing: JSONValue, spent: String?) {
         guard case .object(let o) = order else { return (.null, nil) }
         let jobId = Self.plainString(o["id"]) ?? ""
-        let machineId = Self.plainString(o["machineId"]) ?? ""
-        let ended = lastPrintEnded[machineId].flatMap { $0.orderId == jobId ? $0 : nil }
         let attempt = energyMeter()?.attempt(for: jobId)
-        let costing = Self.failedCosting(order: o, machines: machines, settings: settings,
-                                         ended: ended,
-                                         attempt: attempt, inspected: inspected)
+        // The match of a machine's last end to THIS job is KhaytCore's
+        // (`QcFailureBook.failedCosting(…lastEnds:…)`), held to the vectors.
+        let costing = QcFailureBook.failedCosting(order: o, machines: machines, settings: settings,
+                                                  lastEnds: lastEnds(), attempt: attempt, inspected: inspected)
         return (costing, Self.usesAttempt(order: o, attempt: attempt, inspected: inspected) ? jobId : nil)
+    }
+
+    /// This Mac's finish seam, as KhaytCore reads it: the last print that
+    /// ended on each machine, with the job the book named for it.
+    func lastEnds() -> [String: QcFailureBook.LastEnd] {
+        lastPrintEnded.mapValues {
+            QcFailureBook.LastEnd(orderId: $0.orderId, end: .init(durationS: $0.durationS, progress: $0.progress))
+        }
     }
 
     /// The same, from what is handed in — pure, for the tests. MOVED to

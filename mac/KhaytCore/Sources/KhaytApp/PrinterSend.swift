@@ -120,8 +120,10 @@ enum PrinterSend {
             at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]) else { return [] }
         let sliced = found.filter { url in
             let n = url.lastPathComponent.lowercased()
-            return n.hasSuffix(".gcode") || n.hasSuffix(".bgcode") || n.hasSuffix(".gcode.3mf")
-                || n.hasSuffix(".gco")
+            return (n.hasSuffix(".gcode") || n.hasSuffix(".bgcode") || n.hasSuffix(".gcode.3mf")
+                || n.hasSuffix(".gco"))
+                // A plain file: a link or alias here is not sent (#3416 review).
+                && LibraryImport.isRegularFile(url)
         }
         func date(_ u: URL) -> Date {
             (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast

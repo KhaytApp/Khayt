@@ -159,7 +159,7 @@ extension Shop {
     func rereadColoursIfDue(build: StoreReader.Build, engine: KhaytEngine) {
         let files = self.files
         let rows = libraryShownRows
-        let roots = libraryRoots?.roots
+        let roots = libraryRoots?.roots, trusted = linkedFolders
         let source = self.source
         coloursRereading?.cancel()
         coloursRereading = Task(priority: .utility) { [weak self] in
@@ -225,7 +225,7 @@ extension Shop {
                 // and for a linked model an iCloud question (beta.40 full review).
                 let linked = file.isLinked
                 guard let (url, sig) = await PinWork.run({ () -> (URL, String)? in
-                    guard let url = Shop.modelFile(for: file, roots: roots) else { return nil }
+                    guard let url = Shop.modelFile(for: file, roots: roots, linked: trusted) else { return nil }
                     if linked, LinkedCloud.isOnlineOnly(url) { return nil }
                     guard let sig = ColoursReread.signature(url) else { return nil }
                     return (url, sig)

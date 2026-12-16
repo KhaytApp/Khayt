@@ -782,7 +782,7 @@ what this returns.
 
 ### `POST /api/store/deltas`
 
-A paired client's changes, folded into the shop's book. **Requires owner PIN.**
+A paired client's changes, folded into the shop's book. **Requires the owner PIN, or a verified device whose role holds `book:write`** (the owner's; a manager's phone is `403 role-scope`).
 
 A delta may carry **`baseRev`**: the `rev` of the copy the client held before its first
 unsent edit to that record (`{"collection":"printLog","record":{…,"rev":9},"baseRev":7}`).
@@ -792,11 +792,22 @@ client's copy replaces one the Mac held at a higher `rev` than `baseRev`, or win
 the Mac keeps its own copy beside the book and shows the shop a "changed on another
 device" notice with **Put back**. A delta without `baseRev` is folded as before.
 
-> **Served by the native Mac app only.** `LanServer.Host.fold` is `nil` by
-> default — a build that has not wired it answers `405` and says so, rather than
-> failing as though something broke. The shipping Mac app wires it, so the
-> companion's offline edits land; `lib/lan-server.js` does not implement this
-> route at all.
+> **Served by both hosts (desktop since Dec 2026, parity item 10).** The native Mac's
+> `LanServer.Host.fold` is `nil` by default, and a build that has not wired it answers
+> `405` and says so, rather than failing as though something broke. The shipping Mac app
+> wires it. On Windows and Linux `lib/lan-server.js` serves it with `lib/lan-store-deltas.js`,
+> in the Mac's order and with its answers: only what a phone writes (`phoneWritable`, the
+> rest counted in `dropped`), ledger tombstones ignored, the id door (`idRefused`), the ledger
+> door (`ledgerRefused`, or `413 ledger-too-large` with nothing applied), then inside the
+> write `409 refused` / `409 stale` for a phone that sends `handlesRefused` / `handlesStale`.
+> What the fold replaced is kept in `sync-conflicts/` **before** the book is written, and a
+> loss that cannot be kept writes nothing (`500`). Every answer is signed
+> (`x-khayt-reply-mac`) for a verified device and never for the PIN alone, and
+> `/api/devices/self` lists `"signs-deltas"` in `can` where the route is served. The rules
+> are held to shared vectors on both hosts: `test/fixtures/phone-writable-vectors.json`,
+> `stale-replacements-vectors.json`, `expense-deltas-refused.json`,
+> `sync-baserev-vectors.json`, `stock-ledger-door-vectors.json` and
+> `safe-record-id-vectors.json`.
 
 **Request** — an outbox, the shape `KhaytCloudOutbox.changesToSend` produces and
 `KhaytSync.applyDeltas` consumes:

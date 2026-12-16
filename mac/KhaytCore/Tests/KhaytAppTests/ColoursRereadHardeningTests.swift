@@ -90,7 +90,7 @@ struct ColoursRereadHardeningTests {
         #expect(src.contains("coloursRereading?.cancel()") && src.contains("coloursRereading = Task(priority: .utility) { [weak self] in"))
         #expect(src.contains("guard !Task.isCancelled, let now = self?.source else { return false }"))
         #expect(src.contains("guard now == source else { return }\n            await self.load(now)"), "reload only the book it read")
-        #expect(src.contains("Shop.modelFile(for: file, roots: roots)") && !src.contains("self.modelFile(for: file)"))
+        #expect(src.contains("Shop.modelFile(for: file, roots: roots, linked: trusted)") && !src.contains("self.modelFile(for: file)"))
         #expect(src.contains("recordingDeletes: false,\n                        announce: false"))
         #expect(ColoursReread.batch == 100)
         let writer = (try? String(contentsOf: URL(fileURLWithPath: #filePath)

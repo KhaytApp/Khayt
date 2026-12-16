@@ -1,0 +1,2 @@
+- A file Khayt opens with your computer's own app (an attachment, a linked or library model, an export) is checked first: a shortcut, a program, a macOS Finder alias or a file set to open with a particular app is not opened. On a Mac, an alias named like a model used to launch whatever it pointed at.
+- Opening a library model with no slicer set now opens only a real model file inside the library: a script or installer in the library folder, or a model-named link to one, is not opened.
