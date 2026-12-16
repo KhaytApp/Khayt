@@ -239,6 +239,25 @@ test('the same rev, other content: the fold\'s tie rule (the later updatedAt) de
   assert.equal(Folded.tieWins(b.windowSave.printLog[0], b.after.printLog[0], 'printLog'), true);
 });
 
+test('two folds of one record before the read-back: an unedited window copy is NOT a loss (the earliest was)', () => {
+  const kept = [];
+  const g = Folded.createPhoneFolded({ keepLoss: (l) => kept.push(...l) });
+  const b0 = BOOK();
+  const windowSave = clone(b0);   // the window never read either fold back
+  const b1 = clone(b0); b1.printLog[0] = { id: 'J1', status: 'printing', rev: 4 };
+  g.note(Folded.entriesFor(b0, b1, ['printLog']));
+  const b2 = clone(b1); b2.printLog[0] = { id: 'J1', status: 'completed', rev: 5 };
+  g.note(Folded.entriesFor(b1, b2, ['printLog']));
+  const out = g.reconcile(windowSave, clone(b2));
+  assert.equal(out.printLog[0].status, 'completed');
+  assert.deepEqual(kept, [], 'the window held the copy from before the FIRST fold: nothing of its own to keep');
+  // Edited there, it IS kept.
+  const w2 = clone(b0); w2.printLog[0].notes = 'typed here';
+  g.note(Folded.entriesFor(b0, b1, ['printLog']));
+  g.reconcile(w2, clone(b2));
+  assert.equal(kept.length, 1);
+});
+
 test('the same content at a LOWER rev is still behind (the rev is not put back down)', () => {
   const { g, after, windowSave } = race((b) => { b.printLog[0] = { id: 'J1', status: 'pending', rev: 4 }; return b; });
   const out = g.reconcile(windowSave, clone(after));

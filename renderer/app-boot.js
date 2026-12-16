@@ -365,14 +365,28 @@ async function mergeOrderFromDisk(id, opts) {
 async function mergeCollectionsFromDisk(names) {
   const list = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
   if (!list.length) return false;
+  // What each named record held when it was last saved: an edit made while the book was being read
+  // is told apart from it, after the last try.
+  const savedAs = new Map();
+  const noteSaved = () => {
+    savedAs.clear();
+    const h = typeof collectStoreCollections === 'function' ? collectStoreCollections() : {};
+    for (const n of list) for (const r of Array.isArray(h[n]) ? h[n] : []) if (r && typeof r === 'object' && r.id != null) savedAs.set(n + ':' + r.id, JSON.stringify(r));
+  };
   let fresh = null;
+  let editing = false;
   for (let tries = 0; tries < 3; tries++) {
-    if (typeof flushSave === 'function') await flushSave();
+    if (typeof flushSave === 'function') { const saving = flushSave(); noteSaved(); await saving; } else noteSaved();
     fresh = await window.hubAPI.loadStore();
-    if (typeof _saveAllTimer === 'undefined' || !_saveAllTimer) break;   // nothing new since the flush
+    editing = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
+    if (!editing) break;   // nothing new since the flush
   }
   if (!fresh || fresh.__corrupt) return false;
   const held = typeof collectStoreCollections === 'function' ? collectStoreCollections() : {};
+  // Still being edited after the last try: a record changed since it was saved is LEFT as the window
+  // has it, never overwritten. Its own save follows, and main's save guard settles it against the
+  // phone's copy, keeping whichever loses (lib/main/phone-folded.js).
+  const editedHere = (n, r) => editing && savedAs.get(n + ':' + r.id) !== JSON.stringify(r);
   const deleted = new Set((Array.isArray(fresh.tombstones) ? fresh.tombstones : [])
     .filter((t) => t && typeof t === 'object').map((t) => t.collection + ':' + t.id));
   const part = {};
@@ -391,7 +405,9 @@ async function mergeCollectionsFromDisk(names) {
       if (!f || typeof f !== 'object') continue;
       const r = f.id != null ? byId.get(f.id) : null;
       if (f.id != null) onDisk.add(f.id);
-      if (r) {
+      if (r && editedHere(n, r)) {
+        rows.push(r);   // being edited: not overwritten, and not told to the index as the phone's
+      } else if (r) {
         for (const k of Object.keys(r)) if (!(k in f)) delete r[k];
         Object.assign(r, f);
         rows.push(r);

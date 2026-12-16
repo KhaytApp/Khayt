@@ -118,3 +118,20 @@ test('markKnown touches only the records it is given', () => {
   const s = Sync.stampChanges(book);
   assert.deepEqual(s.changed, [{ collection: 'clients', id: 'A' }], 'A is still an unsaved local edit');
 });
+
+test('still being edited after the last try: the record edited during the read is left, the rest merged (#3415 review c)', async () => {
+  const j1 = { id: 'J1', status: 'pending', rev: 3 };
+  const j2 = { id: 'J2', status: 'pending', rev: 5 };
+  const disk = { printLog: [{ id: 'J1', status: 'printing', rev: 4 }, { id: 'J2', status: 'ready', rev: 6 }], tombstones: [] };
+  const ctx = windowWith({ held: { printLog: [j1, j2], tombstones: [] }, disk,
+    onFlush: (c) => { c._saveAllTimer = 1; } });   // an edit is always pending: every try
+  const load = ctx.window.hubAPI.loadStore;
+  let typed = 0;
+  ctx.window.hubAPI.loadStore = async () => { j1.notes = 'typed during read ' + (++typed); return load(); };
+  await ctx.mergeCollectionsFromDisk(['printLog']);
+  assert.equal(ctx.order.filter((x) => x === 'flush').length, 3, 'three tries');
+  assert.equal(j1.notes, 'typed during read 3', 'the edit made during the last read is not overwritten');
+  assert.equal(j1.status, 'pending');
+  assert.equal(j2.status, 'ready', 'the rest is merged');
+  assert.equal(ctx.held.printLog[0], j1);
+});

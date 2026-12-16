@@ -30,7 +30,7 @@ const x25519Public = (raw) => crypto.createPublicKey({ key: Buffer.concat([Buffe
 const rawPub = (k) => crypto.createPublicKey(k).export({ type: 'spki', format: 'der' }).subarray(12).toString('base64');
 
 let tmp, store, handlers, lanIdentity, lanDevices;
-let keptLosses = [], keepFails = false, folds = [], told = [];
+let keptLosses = [], keepFails = false, folds = [], told = [], guardThrows = false;
 const guard = Folded.createPhoneFolded();
 
 // THE WRITE CHAIN, in the real promise order (lib/store-io.js): jobs run one after another, each on the
@@ -105,7 +105,7 @@ before(async () => {
           keptLosses.push(losses);
           return { ok: true, kept: losses.length };
         },
-        folded: (b, a, collections) => { folds.push(collections); guard.note(Folded.entriesFor(b, a, collections)); },
+        folded: (b, a, collections) => { if (guardThrows) throw new Error('guard broke'); folds.push(collections); guard.note(Folded.entriesFor(b, a, collections)); },
     },
   });
   assert.ok((await handlers.get('hub:start-lan-server')(null, { port: PORT, pin: PIN, bindLan: 'loopback' })).ok);
@@ -149,7 +149,7 @@ async function signed(dev, method, target, body) {
   r.signedOk = r.mac === Devices.replyMac(dev.key, nonce, r.status, Buffer.from(r.text));
   return r;
 }
-const reset = () => { store = freshBook(); keptLosses = []; keepFails = false; folds = []; told = []; guard.clear(); saveDuringNextWrite = null; };
+const reset = () => { store = freshBook(); keptLosses = []; keepFails = false; folds = []; told = []; guard.clear(); saveDuringNextWrite = null; guardThrows = false; };
 const job = (id) => store.printLog.find((o) => o.id === id);
 
 let owner, manager;
@@ -329,4 +329,16 @@ test('a fold that edits ONE job settles that job only', async () => {
   assert.equal(r.status, 200, r.text);
   assert.equal(job('J2').notes, 'from the phone');
   assert.deepEqual(job('J1'), untouched, 'J1 (paid above its bill) is not settled by a write to J2');
+});
+
+test('the save guard failing does not fail the fold: 200, written, the losses kept (#3415 review a)', async () => {
+  reset();
+  guardThrows = true;
+  const edit = { ...job('J1'), status: 'cancelled', rev: 9, updatedAt: '2026-12-16T09:00:00.000Z' };
+  const r = await signed(owner, 'POST', '/api/store/deltas', { deltas: [{ collection: 'printLog', record: edit, baseRev: 7 }], tombstones: [] });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.signedOk, true);
+  assert.equal(job('J1').status, 'cancelled');
+  assert.equal(keptLosses.length, 1, 'kept before the write, as always');
+  assert.deepEqual(told.map((t) => t.channel), ['lan-book-updated']);
 });
