@@ -1386,6 +1386,7 @@
 "job.cancel_keep" = "Garder la commande";
 "job.cancel_on_mac" = "Annuler sur le Mac";
 "job.cancel_on_mac.why" = "Ce téléphone ne peut pas annuler une commande. Annulez-la sur le Mac.";
+"job.cancel.busy" = "Une autre modification est encore en cours d’enregistrement. Réessayez d’annuler la commande dans un instant.";
 "job.handover_q" = "Comment %@ l’a-t-il reçue ?";
 "job.handover_q.nobody" = "Comment le client l’a-t-il reçue ?";
 "job.handover_body" = "Remise la marque livrée aujourd’hui. Expédier enregistre le transporteur et le numéro de suivi.";

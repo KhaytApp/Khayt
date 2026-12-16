@@ -152,7 +152,8 @@ struct WaitingEditsSection: View {
         var title = L10n.tr("waiting.kind." + group(entry.bookEdit))
         if let name = entry.name { title += ": " + name }
         if let detail = entry.detail {
-            title += " → " + (OrderStatus(rawValue: detail)?.localizedLabel ?? detail)
+            // `cancelled` is not an `OrderStatus`: its own word, not the raw one.
+            title += " → " + (OrderStatus(rawValue: detail)?.localizedLabel ?? DeferredMove.stageName(detail))
         }
         return title
     }

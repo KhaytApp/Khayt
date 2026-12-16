@@ -286,6 +286,20 @@ final class KhaytAPIClient: ObservableObject {
     /// "Cancel on the Mac", greyed (497:297).
     var mayCancelJob: Bool { writableBook?.exists ?? false }
 
+    /// A job as the book holds it now, for a confirmed Cancel to look again
+    /// before it writes: its status, and whether its invoice was voided. Nil
+    /// when the book does not hold it.
+    func cancelSnapshot(orderId: String) -> (status: String, voided: Bool)? {
+        guard let book, book.exists, case .array(let rows)? = try? book.read()["printLog"] else { return nil }
+        for case .object(let o) in rows where o["id"] == .string(orderId) {
+            guard case .string(let status)? = o["status"] else { return nil }
+            var voided = false
+            if case .string(let at)? = o["voidedAt"], !at.isEmpty { voided = true }
+            return (status, voided)
+        }
+        return nil
+    }
+
     /// May this phone mark a finished job Delivered? Only on the book: there is
     /// no LAN route for it yet (J11 B2), so elsewhere Delivered is shown and
     /// not set.
@@ -4025,6 +4039,11 @@ final class KhaytAPIClient: ObservableObject {
                 // does it properly or fails honestly — as `writeLocally` does.
             }
         }
+        // A cancel is the book's alone until the route takes it (J11 B2): the
+        // PATCH would be refused 400 "Invalid status" anyway. A job missing
+        // from this book, or no engine to run the rule, says so here rather
+        // than send a request bound to fail (Fable review of #3404).
+        if status == "cancelled" { throw KhaytAPIError.server(L10n.tr("job.cancel_on_mac.why")) }
         let encodedId = try encodeOrderIdForPath(orderId)
         let body = try JSONEncoder().encode(["status": status])
         let data: Data, response: URLResponse

@@ -801,7 +801,7 @@ struct OrderDetailPage: View {
                 Button(role: .destructive) { confirmingCancel = true } label: {
                     Label(L10n.tr("job.cancel"), systemImage: "xmark.circle")
                 }
-                .disabled(!api.canWrite || isUpdating)
+                .disabled(!api.canWrite || isUpdating || moves.pending != nil)
             } else {
                 Button {} label: {
                     Image(systemName: "xmark.circle")
@@ -1091,11 +1091,54 @@ struct OrderDetailPage: View {
     /// Mac's Cancel Job (`engine.moveJob` → `cancelled`). No money is written
     /// here: payments stay on the job, as the rule leaves them.
     private func cancelJob() async {
-        guard api.mayCancelJob, Self.offersCancel(status: order.status, voided: order.voided) else { return }
-        // A stage tap still in its Undo window goes first: sent after the
-        // cancel, it would move the cancelled job back onto the queue.
-        await moves.send()
-        await setStatus("cancelled")
+        guard api.mayCancelJob else { return }
+        let id = order.id
+        let outcome = await Self.confirmCancel(
+            busy: { isUpdating },
+            dropWaitingMove: { moves.undo() },
+            lookAgain: { api.cancelSnapshot(orderId: id) },
+            cancel: { await setStatus("cancelled") })
+        switch outcome {
+        case .cancelled: break
+        case .busy:
+            errorMessage = L10n.tr("job.cancel.busy")
+            CompanionHaptics.warning()
+        case .notCancellable:
+            // Moved, cancelled or voided meanwhile: show it as it is now.
+            await refresh(status: api.cancelSnapshot(orderId: id)?.status ?? order.status,
+                          machineId: order.machineId, machine: order.machine)
+        }
+    }
+
+    enum CancelOutcome: Equatable { case cancelled, busy, notCancellable }
+
+    /// What a confirmed Cancel does, in order (Fable review of #3404):
+    ///
+    /// 1. A stage tap still in its Undo window is DROPPED, not sent: sending
+    ///    QC → Completed first would take filament, stamp a completion and
+    ///    have the Mac text the customer, all for a job being cancelled.
+    /// 2. Another write in flight is waited for (`wait` at most), never met
+    ///    with a silent return: past it, `.busy`, which the page says.
+    /// 3. The job is looked at again in the book, and cancelled only if it
+    ///    still may be (`offersCancel`).
+    static func confirmCancel(busy: () -> Bool,
+                              dropWaitingMove: () -> Void,
+                              lookAgain: () -> (status: String, voided: Bool)?,
+                              cancel: () async -> Void,
+                              wait: Duration = .seconds(10),
+                              step: Duration = .milliseconds(100)) async -> CancelOutcome {
+        dropWaitingMove()
+        var waited = Duration.zero
+        while busy() {
+            guard waited < wait else { return .busy }
+            try? await Task.sleep(for: step)
+            waited += step
+        }
+        guard let now = lookAgain(), offersCancel(status: now.status, voided: now.voided) else {
+            return .notCancellable
+        }
+        await cancel()
+        return .cancelled
     }
 
     /// Handed over (J11): `engine.markDelivered` on the book. The status stays

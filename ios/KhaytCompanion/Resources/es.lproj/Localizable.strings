@@ -1386,6 +1386,7 @@
 "job.cancel_keep" = "Mantener pedido";
 "job.cancel_on_mac" = "Cancelar en el Mac";
 "job.cancel_on_mac.why" = "Este teléfono no puede cancelar un pedido. Cancélalo en el Mac.";
+"job.cancel.busy" = "Otro cambio aún se está guardando. Vuelve a cancelar el pedido en un momento.";
 "job.handover_q" = "¿Cómo lo recibió %@?";
 "job.handover_q.nobody" = "¿Cómo lo recibió el cliente?";
 "job.handover_body" = "Entregado lo marca como entregado hoy. Enviar registra la transportista y el número de seguimiento.";

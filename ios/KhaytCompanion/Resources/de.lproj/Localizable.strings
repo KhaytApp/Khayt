@@ -1386,6 +1386,7 @@
 "job.cancel_keep" = "Auftrag behalten";
 "job.cancel_on_mac" = "Am Mac stornieren";
 "job.cancel_on_mac.why" = "Dieses Telefon kann keinen Auftrag stornieren. Storniere ihn am Mac.";
+"job.cancel.busy" = "Eine andere Änderung wird noch gespeichert. Versuche das Stornieren gleich noch einmal.";
 "job.handover_q" = "Wie hat %@ es bekommen?";
 "job.handover_q.nobody" = "Wie hat der Kunde es bekommen?";
 "job.handover_body" = "Übergeben markiert ihn heute als geliefert. Versenden erfasst Versanddienst und Sendungsnummer.";

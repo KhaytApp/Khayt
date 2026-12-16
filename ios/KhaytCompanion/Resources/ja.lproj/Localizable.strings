@@ -1386,6 +1386,7 @@
 "job.cancel_keep" = "注文を残す";
 "job.cancel_on_mac" = "Mac でキャンセル";
 "job.cancel_on_mac.why" = "この iPhone では注文をキャンセルできません。Mac でキャンセルしてください。";
+"job.cancel.busy" = "別の変更を保存中です。少ししてからもう一度キャンセルしてください。";
 "job.handover_q" = "%@ はどのように受け取りましたか？";
 "job.handover_q.nobody" = "お客様はどのように受け取りましたか？";
 "job.handover_body" = "「引き渡し済み」で今日配送済みになります。「発送」は配送業者と追跡番号を記録します。";

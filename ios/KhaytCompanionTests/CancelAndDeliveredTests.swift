@@ -158,9 +158,98 @@ final class CancelAndDeliveredTests: XCTestCase {
         XCTAssertTrue(greyed.contains(".disabled(true)"))
         XCTAssertTrue(greyed.contains("job.cancel_on_mac.why"), "it says why")
         XCTAssertEqual(src.components(separatedBy: "setStatus(\"cancelled\")").count - 1, 1, "one way in: cancelJob")
-        XCTAssertTrue(src.contains("guard api.mayCancelJob, Self.offersCancel("), "cancelJob checks the gate itself")
-        XCTAssertTrue(src.contains("await moves.send()\n        await setStatus(\"cancelled\")"),
-                      "a stage tap still in its Undo window is sent before the cancel, not after it")
+        XCTAssertTrue(src.contains("guard api.mayCancelJob else { return }"), "cancelJob checks the gate itself")
+        XCTAssertTrue(src.contains("guard let now = lookAgain(), offersCancel(status: now.status, voided: now.voided)"),
+                      "and the job again, as the book holds it now")
+        XCTAssertTrue(src.contains("dropWaitingMove: { moves.undo() }"),
+                      "a cancel DROPS a stage tap still in its Undo window, never sends it first")
+        XCTAssertTrue(src.contains("await moves.send()\n        guard api.mayMarkDelivered"),
+                      "Handed over sends it first: there the completion is wanted")
+        XCTAssertTrue(src.contains(".disabled(!api.canWrite || isUpdating || moves.pending != nil)"),
+                      "the Cancel row waits while a stage tap is in its Undo window")
+    }
+
+    // MARK: - A confirmed Cancel (Fable review of #3404)
+
+    /// Another write in flight when Cancel is confirmed: waited for, then
+    /// written, never dropped without a word.
+    func testAConfirmedCancelWaitsForAWriteInFlight() async {
+        var busy = true, cancelled = 0
+        Task { try? await Task.sleep(for: .milliseconds(300)); busy = false }
+        let outcome = await OrderDetailPage.confirmCancel(
+            busy: { busy }, dropWaitingMove: {}, lookAgain: { ("qc", false) },
+            cancel: { cancelled += 1 }, wait: .seconds(5), step: .milliseconds(20))
+        XCTAssertEqual(outcome, .cancelled)
+        XCTAssertEqual(cancelled, 1)
+    }
+
+    func testAWriteThatNeverClearsIsSaidNotSwallowed() async {
+        var cancelled = 0
+        let outcome = await OrderDetailPage.confirmCancel(
+            busy: { true }, dropWaitingMove: {}, lookAgain: { ("qc", false) },
+            cancel: { cancelled += 1 }, wait: .milliseconds(200), step: .milliseconds(20))
+        XCTAssertEqual(outcome, .busy, "the page says busy (job.cancel.busy)")
+        XCTAssertEqual(cancelled, 0)
+        XCTAssertNotEqual(L10n.tr("job.cancel.busy"), "job.cancel.busy")
+    }
+
+    /// The job is looked at again before the write: moved to cancelled,
+    /// voided, or gone meanwhile, nothing is written.
+    func testTheJobIsLookedAtAgainBeforeTheWrite() async {
+        for now in [("cancelled", false), ("completed", true), ("quote", false)] as [(String, Bool)] {
+            var cancelled = 0
+            let outcome = await OrderDetailPage.confirmCancel(
+                busy: { false }, dropWaitingMove: {}, lookAgain: { now }, cancel: { cancelled += 1 })
+            XCTAssertEqual(outcome, .notCancellable, "\(now)")
+            XCTAssertEqual(cancelled, 0)
+        }
+        let gone = await OrderDetailPage.confirmCancel(busy: { false }, dropWaitingMove: {}, lookAgain: { nil }, cancel: {})
+        XCTAssertEqual(gone, .notCancellable)
+        XCTAssertEqual(client().cancelSnapshot(orderId: "J-1")?.status, "printing")
+        XCTAssertNil(client().cancelSnapshot(orderId: "J-9"))
+    }
+
+    /// A stage tap waiting under Undo (QC → Completed) is dropped by a cancel:
+    /// it is never sent, so no filament, completion or customer message for a
+    /// job being cancelled. Handed over sends it instead.
+    func testCancelDropsTheWaitingMoveAndHandedOverSendsIt() async {
+        let moves = DeferredMove()
+        moves.delay = .milliseconds(150)
+        var sent = 0
+        await moves.start(.init(orderId: "J-1", reference: "J-1", to: "completed")) { sent += 1 }
+        var order: [String] = []
+        _ = await OrderDetailPage.confirmCancel(
+            busy: { false }, dropWaitingMove: { moves.undo(); order.append("drop") },
+            lookAgain: { ("qc", false) }, cancel: { order.append("cancel") })
+        try? await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(sent, 0, "the waiting move ran after a cancel")
+        XCTAssertEqual(order, ["drop", "cancel"])
+        XCTAssertNil(moves.pending)
+
+        await moves.start(.init(orderId: "J-4", reference: "J-4", to: "completed")) { sent += 1 }
+        await moves.send()
+        XCTAssertEqual(sent, 1, "Handed over's flush sends it")
+    }
+
+    /// A cancel never goes as a PATCH: a job this book does not hold is
+    /// refused here (it would be 400 "Invalid status" on the Mac).
+    func testACancelTheBookCannotMakeIsRefusedNotPatched() async {
+        StepMac.unreachable = false
+        let api = client()
+        do {
+            _ = try await api.updateOrderStatus(orderId: "J-9", status: "cancelled")
+            XCTFail("a cancel of a job not in the book went on")
+        } catch {}
+        XCTAssertFalse(StepMac.asked.contains { $0.hasPrefix("PATCH") }, "\(StepMac.asked)")
+    }
+
+    /// Waiting to send words the cancel in the app's language, not "cancelled".
+    func testTheWaitingRowSaysCancelledInWords() async throws {
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "cancelled")
+        let entry = try XCTUnwrap(EditJournal.read(book).last)
+        let title = WaitingEditsSection.title(entry)
+        XCTAssertTrue(title.hasSuffix(" → " + L10n.tr("status.cancelled")), title)
     }
 
     // MARK: - Delivered
