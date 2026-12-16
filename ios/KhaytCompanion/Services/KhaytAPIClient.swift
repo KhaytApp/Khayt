@@ -3000,24 +3000,60 @@ final class KhaytAPIClient: ObservableObject {
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
-        guard case .array(let rows)? = try book.read()["printLog"],
-              let order = rows.first(where: {
-                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
-                  return false
-              }) else {
-            throw KhaytAPIError.server(L10n.tr("alert.print.no_order"))
-        }
-        let handover = try await reader.sharedEngine().markShipped(order: order, now: now)
-        guard handover.ok, case .object(let shipped)? = handover.order else {
-            throw KhaytAPIError.server(L10n.tr("alert.print.not_shippable"))
-        }
-        try book.updateRecord(BookEdit(.markShipped, orderId), collection: "printLog", id: orderId) { record in
-            record["shippedAt"] = shipped["shippedAt"]
-            if let history = shipped["statusHistory"] { record["statusHistory"] = history }
+        let engine = try await reader.sharedEngine()
+        try await stampOverWhatWasRead(BookEdit(.markShipped, orderId), orderId: orderId, book: book,
+                                       field: "shippedAt", refusal: "alert.print.not_shippable",
+                                       alreadyDone: { _ in false }) { order in
+            let out = try await engine.markShipped(order: order, now: now)
+            guard out.ok, case .object(let shipped)? = out.order else { return nil }
+            return shipped
         }
         await refreshPendingCount()
         await deliverPending()
     }
+
+    /// The fields a hand-over rule reads and writes: a record changed in any
+    /// of them since it was read is not written over (follow-up 4 of the
+    /// #3404 review).
+    nonisolated static let handoverFields = ["status", "shippedAt", "deliveredAt", "statusHistory"]
+
+    /// Read the job, run `rule` on it, and write `field` plus `statusHistory`
+    /// only over the record AS IT WAS READ — a compare-and-swap. Between the
+    /// read and the write a pull or another edit can land; written blind,
+    /// the rule's history (computed from the old one) would erase a line the
+    /// other edit added, or stamp a job that moved meanwhile. A record that
+    /// changed is read again and the rule run again, three times at most.
+    ///
+    /// `alreadyDone` says, on the record read, that there is nothing to do.
+    /// `rule` returns the record it would make, or nil when it refuses.
+    func stampOverWhatWasRead(_ edit: BookEdit, orderId: String, book: CompanionBook,
+                              field: String, refusal: String,
+                              alreadyDone: ([String: JSONValue]) -> Bool,
+                              rule: (JSONValue) async throws -> [String: JSONValue]?) async throws {
+        for _ in 0..<Self.stampTries {
+            guard case .array(let rows)? = try book.read()["printLog"],
+                  case .object(let read)? = rows.first(where: {
+                      if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                      return false
+                  }) else {
+                throw KhaytAPIError.server(L10n.tr("alert.print.no_order"))
+            }
+            if alreadyDone(read) { return }
+            guard let made = try await rule(.object(read)) else {
+                throw KhaytAPIError.server(L10n.tr(refusal))
+            }
+            var raced = false
+            try book.updateRecord(edit, collection: "printLog", id: orderId) { record in
+                guard Self.handoverFields.allSatisfy({ record[$0] == read[$0] }) else { raced = true; return }
+                record[field] = made[field]
+                if let history = made["statusHistory"] { record["statusHistory"] = history }
+            }
+            if !raced { return }
+        }
+        throw KhaytAPIError.server(L10n.tr(refusal))
+    }
+
+    nonisolated static let stampTries = 3
 
     /// Hand a finished job over: `deliveredAt`, by the shop's own
     /// `KhaytOrderStatus.markDelivered` (`engine.markDelivered`), which leaves
@@ -3036,29 +3072,22 @@ final class KhaytAPIClient: ObservableObject {
         guard mayMarkDelivered, let book, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
-        guard case .array(let rows)? = try book.read()["printLog"],
-              let order = rows.first(where: {
-                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
-                  return false
-              }) else {
-            throw KhaytAPIError.server(L10n.tr("alert.print.no_order"))
+        let engine = try await reader.sharedEngine()
+        // Written only over the job the rule read (`stampOverWhatWasRead`):
+        // one that moved since (another phone, a pull) is read again, and a
+        // job no longer finished is refused by the rule itself.
+        try await stampOverWhatWasRead(BookEdit(.markDelivered, orderId), orderId: orderId, book: book,
+                                       field: "deliveredAt", refusal: "job.handover.refused",
+                                       alreadyDone: { o in
+            // Already handed over: a second tap writes nothing (the rule would
+            // stamp it again, moving the day it was delivered).
+            if case .string(let at)? = o["deliveredAt"], !at.isEmpty { return true }
+            return false
+        }) { order in
+            let out = try await engine.markDelivered(order: order, now: now)
+            guard out.ok, case .object(let delivered)? = out.order else { return nil }
+            return delivered
         }
-        // Already handed over: a second tap writes nothing (the rule would
-        // stamp it again, moving the day it was delivered).
-        if case .object(let o) = order, case .string(let at)? = o["deliveredAt"], !at.isEmpty { return }
-        let handover = try await reader.sharedEngine().markDelivered(order: order, now: now)
-        guard handover.ok, case .object(let delivered)? = handover.order else {
-            throw KhaytAPIError.server(L10n.tr("job.handover.refused"))
-        }
-        var moved = false
-        try book.updateRecord(BookEdit(.markDelivered, orderId), collection: "printLog", id: orderId) { record in
-            // Written only over the job the rule read: one that moved since
-            // (another phone, a pull) is not stamped Delivered unseen.
-            guard record["status"] == .string("completed") else { moved = true; return }
-            record["deliveredAt"] = delivered["deliveredAt"]
-            if let history = delivered["statusHistory"] { record["statusHistory"] = history }
-        }
-        if moved { throw KhaytAPIError.server(L10n.tr("job.handover.refused")) }
         await refreshPendingCount()
         await deliverPending()
     }
