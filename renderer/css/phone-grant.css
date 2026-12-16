@@ -1,0 +1,9 @@
+/* Paired phones: the owner's "May cancel jobs" tick under a manager's row (J11 B2;
+ * Figma 7Iqw0GcrLLRW7CLDEhTa1P 318:309, approved by Turki Dec 16). The manager's row
+ * hands its bottom line to the tick, so the two read as one phone. */
+.pp-row.has-grant { border-bottom: 0; padding-bottom: 4px; }
+.pp-grant { display: flex; align-items: flex-start; gap: 10px; padding: 2px 0 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.pp-grant input[type="checkbox"] { margin: 2px 0 0; flex: none; width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+.pp-grant-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-grant-label { font-size: var(--fs-body, 14px); font-weight: 600; color: var(--text); }
+.pp-grant-hint { font-size: var(--fs-meta, 12px); color: var(--text-muted); line-height: 1.45; max-width: 520px; }
