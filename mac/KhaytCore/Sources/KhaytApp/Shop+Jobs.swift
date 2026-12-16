@@ -38,6 +38,10 @@ extension Shop {
             moveProblem = words.callIt("mac.move_no_engine"); return
         }
 
+        // This Mac's finish seam and the plug meter's kept attempt for this job,
+        // read here on the main actor and handed in as plain values.
+        let lastEnds = lastEnds()
+        let attempt = energyMeter()?.attempt(for: id)
         var spentAttempt: String?
         var undo: [ChangedRecord] = []
         var reprintId: String?
@@ -48,34 +52,31 @@ extension Shop {
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
-                let orders = Self.rows(root, "printLog")
-                guard let target = orders.first(where: { Self.recordId($0) == id }) else {
-                    throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
+                // THE ONE WAY IN, shared with the iPhone (`QcFailureBook.record`):
+                // the gate on the book's own copy of the job (only a job in QC,
+                // not already scrapped), the costing — an inspected print RAN TO
+                // THE END: the whole of its time and power went into a part
+                // nobody can sell — the shared rule, the write, then the shop's
+                // choice. This Mac hands in its finish seam and the meter's
+                // kept attempt; the phone has neither.
+                let made: QcFailureBook.Recorded
+                do {
+                    made = try await QcFailureBook.record(
+                        &root, jobId: id,
+                        failure: .init(failureType: failureType, severity: "major", reason: reason,
+                                       weight: weight, inspector: inspector),
+                        next: next, engine: engine, now: Date(), today: Self.today(),
+                        wasteId: Self.uid("WASTE"), defaultReason: self.words.callIt("ord.qc_fail"),
+                        lastEnds: lastEnds, attempt: attempt,
+                        tokens: (tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16)),
+                        partIdBase: Self.uid("PRT"))
+                } catch let refused as QcFailureBook.Refusal {
+                    throw MoveRefused(sentence: self.words.callIt(refused == .gone ? "mac.move_gone" : "mac.qc_fail_not_in_qc"))
                 }
-                let shelfBefore = Self.rows(root, "inventory")
-                // A QC failure is a print that RAN TO THE END: the whole of its
-                // time and power went into a part nobody can sell.
-                let (costing, spent) = self.failedCosting(order: target, machines: Self.rows(root, "machines"),
-                                                          settings: Self.settings(root), inspected: true)
-                spentAttempt = spent
-                let out = try await engine.recordQcFailure(
-                    order: target, failureType: failureType, severity: "major",
-                    reason: reason, weight: weight, inspector: inspector,
-                    inventory: shelfBefore, now: Date(),
-                    wasteId: Self.uid("WASTE"),
-                    defaultReason: self.words.callIt("ord.qc_fail"),
-                    settings: Self.settings(root), machines: Self.rows(root, "machines"),
-                    today: Self.today(), costing: costing)
-
-                undo = Self.writeQcFailure(&root, order: out.order, waste: out.waste,
-                                           inventory: out.inventory,
-                                           ordersBefore: orders, shelfBefore: shelfBefore)
-                reprintId = nil
-                if let next {
-                    reprintId = try await Self.applyQcNext(next, failedId: id, root: &root,
-                                                           engine: engine, now: Date())
-                }
-                failedRecord = Self.rows(root, "printLog").first { Self.recordId($0) == id }
+                spentAttempt = made.usedAttempt ? id : nil
+                undo = Self.undoRecords(made.changes, in: root)
+                reprintId = made.reprintId
+                failedRecord = made.failed
             }
             // The waste row is saved: a kept meter reading it used is spent.
             if let spentAttempt { energyMeter()?.consumeAttempt(for: spentAttempt) }

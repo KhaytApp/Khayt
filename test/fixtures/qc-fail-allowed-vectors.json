@@ -1,0 +1,123 @@
+{
+  "note": "May this job fail QC? Only a job AT the QC stage that has not been scrapped (a job in QC is only ever failed, never cancelled: Turki, Dec 16). Held to KhaytCore QcFailureBook.check (QcFailureBookRecordTests) and to the desktop's renderer/order-flows.js qcFailOrder (test/qc-fail-allowed-vectors.test.js).",
+  "cases": [
+    {
+      "name": "in QC",
+      "order": {
+        "id": "J-1",
+        "status": "qc"
+      },
+      "allowed": true
+    },
+    {
+      "name": "in QC, failed before and sent back (QC reprints off), now in QC again",
+      "order": {
+        "id": "J-1",
+        "status": "qc",
+        "qcStatus": "fail",
+        "qcFailedAt": "2026-12-15T10:00:00.000Z"
+      },
+      "allowed": true
+    },
+    {
+      "name": "in QC, already scrapped",
+      "order": {
+        "id": "J-1",
+        "status": "qc",
+        "scrapped": true
+      },
+      "allowed": false,
+      "refusal": "scrapped"
+    },
+    {
+      "name": "pending",
+      "order": {
+        "id": "J-1",
+        "status": "pending"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "on hold",
+      "order": {
+        "id": "J-1",
+        "status": "on_hold"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "printing",
+      "order": {
+        "id": "J-1",
+        "status": "printing"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "post-processing",
+      "order": {
+        "id": "J-1",
+        "status": "post"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "done (completed)",
+      "order": {
+        "id": "J-1",
+        "status": "completed"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "delivered (completed, handed over)",
+      "order": {
+        "id": "J-1",
+        "status": "completed",
+        "deliveredAt": "2026-12-16T09:00:00.000Z"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "delivered (a legacy status, books before the stamp)",
+      "order": {
+        "id": "J-1",
+        "status": "delivered"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "cancelled",
+      "order": {
+        "id": "J-1",
+        "status": "cancelled"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "a quote",
+      "order": {
+        "id": "J-1",
+        "status": "quote"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    },
+    {
+      "name": "no status at all",
+      "order": {
+        "id": "J-1"
+      },
+      "allowed": false,
+      "refusal": "not_in_qc"
+    }
+  ]
+}

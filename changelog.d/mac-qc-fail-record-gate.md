@@ -1,0 +1,1 @@
+- Mac: a QC failure is recorded only for a job that is still waiting for inspection. If the job has moved on or was already scrapped, for example on another computer while the sheet was open, the Mac now says so and changes nothing, instead of recording a failure for an inspection that never happened.
