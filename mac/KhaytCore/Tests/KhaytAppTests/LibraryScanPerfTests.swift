@@ -62,6 +62,10 @@ extension LibraryEditPerfTests {
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
         let shop = Shop()
         shop.linkedIsOnline = { _ in true }
+        // The drive is a temp folder under /private/var, which the real system
+        // list refuses (#3394 hardening): only "/" here, so the one adoption at
+        // load trusts it as this Mac's own entry, as it would a shop's drive.
+        shop.linkedSystemFolders = .init(exact: ["/"], tree: [], around: [])
         shop.linkedScannedBooks.insert(StoreReader.Build.shipped.rawValue)
         shop.storageScannedBooks.insert(StoreReader.Build.shipped.rawValue)
         do {
@@ -134,11 +138,16 @@ extension LibraryEditPerfTests {
         defer { try? FileManager.default.removeItem(at: drive.deletingLastPathComponent()) }
         try await Self.withScanBook(drive) { shop, url in
             let scan = Task { await shop.rescanLinkedFolders() }
-            // Pressed once the indexing has started.
+            // Pressed once the indexing has started. With a deadline: a scan
+            // that never starts (the drive not read at all) once held this
+            // loop, and the whole suite, for six hours.
+            let deadline = ContinuousClock.now + .seconds(120)
             while shop.libraryMoveProgress == nil, !scan.isCancelled {
                 try await Task.sleep(for: .milliseconds(5))
                 if shop.libraryScanStop == nil, shop.libraryMoveNote != nil { break }
+                if ContinuousClock.now > deadline { Issue.record("the scan never started"); break }
             }
+            #expect(shop.linkedFolders == [drive.standardizedFileURL.path], "the drive is read")
             shop.stopLibraryScan()
             await scan.value
             let added = try diskRows(url).count - 10_000

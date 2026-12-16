@@ -15,7 +15,8 @@ extension LibraryEditPerfTests {
     /// models and `library` laid into `settings.printLibrary`. `others` go
     /// first in the linked list: another computer's entries.
     static func withLinkedBook(_ linked: [URL], others: [JSONValue] = [], rows: [JSONValue] = [],
-                               library: [String: JSONValue] = [:],
+                               library: [String: JSONValue] = [:], trust: LinkedTrust? = nil,
+                               system: LinkedFolderGuard.Folders = .init(exact: ["/"], tree: [], around: []),
                                _ body: (Shop, URL) async throws -> Void) async throws {
         var root = PerfBook.synthesize(models: 0)
         root["printFiles"] = .array(rows)
@@ -28,7 +29,11 @@ extension LibraryEditPerfTests {
         let support = try await PerfBook.install(root)
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
+        // A temporary folder is under /private/var, which the real system
+        // list refuses: each test names what it guards (#3394).
+        if let trust { try LinkedTrust.write(trust, to: LinkedTrust.url(for: .shipped)) }
         let shop = Shop()
+        shop.linkedSystemFolders = system
         shop.linkedIsOnline = { _ in true }
         shop.linkedEvict = { _ in }
         shop.linkedScannedBooks.insert(StoreReader.Build.shipped.rawValue)

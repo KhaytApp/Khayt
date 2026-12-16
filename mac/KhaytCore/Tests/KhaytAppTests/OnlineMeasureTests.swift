@@ -125,6 +125,10 @@ extension LibraryEditPerfTests {
         let shop = Shop()
         let evicted = OnlineMeasureTests.Evicted()
         shop.linkedIsOnline = { _ in true }
+        // The drive is a temp folder under /private/var, which the real system
+        // list refuses (#3394 hardening): only "/" here, so the one adoption at
+        // load trusts it as this Mac's own entry, as it would a shop's drive.
+        shop.linkedSystemFolders = .init(exact: ["/"], tree: [], around: [])
         shop.linkedEvict = { evicted.add($0) }
         shop.linkedScannedBooks.insert(StoreReader.Build.shipped.rawValue)
         shop.storageScannedBooks.insert(StoreReader.Build.shipped.rawValue)

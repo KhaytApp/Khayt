@@ -243,7 +243,7 @@ struct TimelapseProofCard: View {
             }
         case .kept:
             Button(words.callIt("mac.proof_show")) {
-                if let file = shop.keptTimelapseFile(jobId), FileManager.default.fileExists(atPath: file.path) { NSWorkspace.shared.open(file) }
+                if let file = shop.keptTimelapseFile(jobId), FileManager.default.fileExists(atPath: file.path) { FileActions.open(file) }
                 else { shop.timelapseProblem[jobId] = words.callIt("mac.proof_gone") }
             }.controlSize(.small)
             Button(words.callIt("mac.proof_remove")) { removing = true }.controlSize(.small).disabled(!mayEdit)

@@ -210,7 +210,7 @@ extension Shop {
         spendProblem = nil
         guard let build = source.build,
               let url = ExpenseReceipt.file(for: receiptPath, storeURL: build.storeURL),
-              NSWorkspace.shared.open(url) else {
+              !FileActions.runsOnOpen(url), NSWorkspace.shared.open(url) else {
             spendProblem = words.callIt("exp.receipt_open_failed"); return
         }
     }

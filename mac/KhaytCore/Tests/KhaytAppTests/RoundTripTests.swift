@@ -744,6 +744,7 @@ struct RoundTripTests {
         "saveSeen": "the LAN server's replay list, a file of its own; not a record in the book",
         "savePinPhones": "never writes the book: the owner's list of phones still on the PIN (item 67), JSON in this Mac's UserDefaults; PinPhoneGraceServerTests.listSurvivesRelaunch round-trips it",
         "saveLedger": "never writes the book: Spotlight's ledger of what this Mac's index holds, a cache file of its own; SpotlightLedgerTests covers it against a fake index",
+        "saveLinkedTrust": "never writes the book: this Mac's own list of linked folders it confirmed, a 0600 file of its own beside it (LinkedTrust); LinkedTrustTests.trustFile round-trips it and linkedAdoption proves the book's list is left as read",
         "saveConnectorSettings": "writes only entry.config of one connector through lib/plugin-host.js withConfig (declared keys, type-checked); ConnectorSettingsFormTests proves the rest of the entry and other connectors are untouched",
         "saveConnectorFields": "writes only a connector's own values under record.plugins, through lib/plugin-host.js withFieldValues; ConnectorActionTests.reply proves only declared fields land and the rev goes up",
         "saveConnectorKeys": "never writes the book: puts a connector's keys in this Mac's Keychain, one item per declared name; ConnectorInstallTests.keys proves only declared names are kept and none reach the book",

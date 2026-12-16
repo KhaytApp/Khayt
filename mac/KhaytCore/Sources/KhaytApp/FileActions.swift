@@ -14,7 +14,39 @@ enum FileActions {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
+    /// Kinds the library files whose usual app RUNS what is in the file when
+    /// it opens it: OpenSCAD renders (runs) a `.scad` script, and Inventor's
+    /// iLogic rules can fire on opening an `.ipt` (#3394 H1, Dev Hub Dec 16).
+    /// Never opened, sliced or previewed from Khayt: shown in Finder instead,
+    /// where the shop decides. Every other kind in `LibraryImport.kinds` is
+    /// data a viewer, a slicer or a CAD app reads.
+    nonisolated static let revealOnly: Set<String> = ["scad", "ipt"]
+
+    nonisolated static func isRevealOnly(_ url: URL) -> Bool {
+        revealOnly.contains(url.pathExtension.lowercased())
+    }
+
+    /// Would the system RUN this rather than show it (#3416/#3417 review)?
+    /// Every file Khayt hands to the system passes through here, the library's
+    /// own folder, a model's papers, attachments, receipts and photos as much
+    /// as a linked drive. A plain folder opens in Finder and is fine; a bundle
+    /// or an app is not. A file must be plain (`LibraryImport.isRegularFile`:
+    /// no symlink, no Finder alias, no Open With binding, nothing executable).
+    /// Nothing there at all (not even a dangling link, which lstat still sees)
+    /// runs nothing: opening it fails as it always did.
+    nonisolated static func runsOnOpen(_ url: URL) -> Bool {
+        guard url.isFileURL, (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else { return false }
+        let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isApplicationKey, .isSymbolicLinkKey])
+        if v?.isDirectory == true, v?.isSymbolicLink != true {
+            return v?.isPackage == true || v?.isApplication == true
+        }
+        return !LibraryImport.isRegularFile(url)
+    }
+
+    /// Open a file in what usually opens its kind, or show it in Finder when
+    /// opening it would run something (`revealOnly`, `runsOnOpen`).
     static func open(_ url: URL) {
+        guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return }
         NSWorkspace.shared.open(url)
     }
 
@@ -49,9 +81,13 @@ enum FileActions {
     /// reuses the running one and opens the file in it.
     static func openInSlicer(_ url: URL, slicerPath: String,
                              mayLaunch: (String) -> Bool) -> String? {
+        guard !isRevealOnly(url) else { reveal(url); return nil }
         guard mayLaunch(slicerPath) else { return "notAllowed" }
         let executable = URL(fileURLWithPath: slicerPath)
         guard FileManager.default.fileExists(atPath: executable.path) else { return "missing" }
+        // The file itself, last, right before it is handed over: an alias or a
+        // launcher is shown in Finder instead (#3416 review).
+        guard !runsOnOpen(url) else { reveal(url); return nil }
 
         let bundle = appBundle(containing: executable)
         let configuration = NSWorkspace.OpenConfiguration()

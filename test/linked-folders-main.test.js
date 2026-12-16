@@ -10,7 +10,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { createLinkedFolders, systemFolders } = require('../lib/main/linked-folders.js');
+const { createLinkedFolders } = require('../lib/main/linked-folders.js');
+// The system list and the refusal order are the shared rule now (the Mac holds them too).
+const { systemFolders } = require('../lib/linked-folders.js');
 const { hashFile } = require('../lib/main/stream-hash.js');
 
 function world() {
