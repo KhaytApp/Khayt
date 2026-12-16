@@ -1,5 +1,5 @@
 {
-  "about": "lib/launch-guard.js: what a file handed to the system to open really is, from its first bytes (launcherKind: null for a document), and whether a macOS FinderInfo marks it a Finder alias (finderInfoIsAlias: finderFlags at offset 8, kIsAlias 0x8000). Every expected value written by hand in the generator.",
+  "about": "lib/launch-guard.js: what a file handed to the system to open really is, from its first bytes (launcherKind: null for a document; a PE needs \"PE\\0\\0\" where e_lfanew points), and whether a macOS FinderInfo marks it a Finder alias (finderInfoIsAlias: finderFlags at offset 8, kIsAlias 0x8000). Every expected value written by hand in the generator.",
   "headBytes": 4096,
   "launcherKind": [
     {
@@ -94,8 +94,43 @@
     },
     {
       "name": "Windows program",
-      "head": "4d5a90000300000004000000ffff0000",
+      "head": "4d5a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000050450000000000000000000000000000",
       "kind": "pe"
+    },
+    {
+      "name": "a CSV that starts \"MZ\" (a postcode column)",
+      "head": "4d5a2c4d757a61686d697961680a52592c5269796164680a",
+      "kind": null
+    },
+    {
+      "name": "\"MZ\" whose e_lfanew points at no PE signature",
+      "head": "4d5a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "kind": null
+    },
+    {
+      "name": "\"MZ\" whose e_lfanew points past the head",
+      "head": "4d5a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "kind": null
+    },
+    {
+      "name": "universal binary, 64-bit",
+      "head": "cafebabf00000002",
+      "kind": "mach-o"
+    },
+    {
+      "name": "universal binary, little-endian",
+      "head": "bebafeca02000000",
+      "kind": "mach-o"
+    },
+    {
+      "name": "universal binary 64, little-endian",
+      "head": "bfbafeca02000000",
+      "kind": "mach-o"
+    },
+    {
+      "name": "script after a UTF-8 BOM",
+      "head": "efbbbf23212f62696e2f73680a",
+      "kind": "shebang"
     },
     {
       "name": "script",
@@ -173,6 +208,11 @@
       "name": "too short",
       "hex": "0000",
       "alias": false
+    },
+    {
+      "name": "the alias flag beside another (0x8100)",
+      "hex": "0000000000000000810000000000000000000000000000000000000000000000",
+      "alias": true
     }
   ]
 }
