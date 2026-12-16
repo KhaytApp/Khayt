@@ -207,6 +207,117 @@ public enum QcFailureBook {
         return nil
     }
 
+    // MARK: - The one way in: gate, record, write, then scrap or reprint
+
+    /// What went wrong, as the sheet asks it.
+    public struct Failure: Equatable, Sendable {
+        public var failureType: String
+        /// `major` | `minor` (lib/qc-failure.js reads anything else as major).
+        public var severity: String
+        public var reason: String
+        /// Grams wasted; 0 when nobody typed any.
+        public var weight: Double
+        public var inspector: String?
+        public init(failureType: String, severity: String = "major", reason: String,
+                    weight: Double, inspector: String?) {
+            self.failureType = failureType; self.severity = severity; self.reason = reason
+            self.weight = weight; self.inspector = inspector
+        }
+    }
+
+    /// The last print that ended on a machine, as this device saw it — the
+    /// Mac's finish seam. The iPhone has none and passes nothing.
+    public struct LastEnd: Equatable, Sendable {
+        /// The job the book named for it, or nil when it could not say.
+        public var orderId: String?
+        public var end: PrintEnd
+        public init(orderId: String?, end: PrintEnd) { self.orderId = orderId; self.end = end }
+    }
+
+    /// Why a QC failure was not recorded. Nothing was written.
+    public enum Refusal: Error, Equatable, Sendable {
+        /// The job is not in the book (deleted, or never there).
+        case gone
+        /// The job is not at the QC stage: only a job being inspected can fail
+        /// inspection. `status` is where it is.
+        case notInQc(status: String)
+        /// The job already failed QC and was kept as a scrapped record.
+        case scrapped
+    }
+
+    /// What a recorded failure did.
+    public struct Recorded: Sendable {
+        /// The order, the waste row (created) and the spools, for Undo.
+        public var changes: [Change]
+        /// The linked reprint made, if `next` was a reprint.
+        public var reprintId: String?
+        /// The failed job as the book now holds it (for the `qc_failed` webhook).
+        public var failed: JSONValue?
+        /// True when the costing took the meter's kept attempt, which the
+        /// caller then spends.
+        public var usedAttempt: Bool
+    }
+
+    /// May this job fail QC now? Only a job AT the QC stage that has not
+    /// already been scrapped. A job in QC is only ever failed, never cancelled
+    /// (Turki, Dec 16); and a job that is not in QC cannot fail an inspection
+    /// it is not having — a failure recorded on a printing or delivered job
+    /// would count against the pass rate for an inspection that never happened.
+    public static func check(_ order: [String: JSONValue]) -> Refusal? {
+        let status = plainString(order["status"]) ?? ""
+        guard status == "qc" else { return .notInQc(status: status) }
+        if order["scrapped"] == .bool(true) { return .scrapped }
+        return nil
+    }
+
+    /// RECORD A QC FAILURE, on a book in memory — the one way in, for the Mac
+    /// and the iPhone alike. In order: the gate (`check`, on the book's own
+    /// copy of the job, not a screen's), the costing (an inspected print: it
+    /// ran to the end), the shared rule (`engine.recordQcFailure`: the job's
+    /// fields, the defect, the waste row, the shelf), the write
+    /// (`writeFailure`), then the shop's choice (`applyNext`). Throws
+    /// `Refusal` with nothing written when the gate says no.
+    ///
+    /// What stays with the caller: who may do this (the Mac's
+    /// `orders:edit`, the phone's writable book), the swap itself, Undo, and
+    /// — with QC reprints off (`next == nil`) — moving the job back to
+    /// Pending through the caller's own move path.
+    public static func record(_ root: inout [String: JSONValue], jobId: String, failure: Failure,
+                              next: Next?, engine: KhaytEngine, now: Date, today: String,
+                              wasteId: String, defaultReason: String,
+                              lastEnds: [String: LastEnd] = [:],
+                              attempt: KhaytEngine.EnergyReading? = nil,
+                              tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
+                              partIdBase: String) async throws -> Recorded {
+        let orders = rows(root, "printLog")
+        guard let target = orders.first(where: { recordId($0) == jobId }),
+              case .object(let o) = target else { throw Refusal.gone }
+        if let refused = check(o) { throw refused }
+
+        let shelfBefore = rows(root, "inventory")
+        let machines = rows(root, "machines")
+        let shop = settings(root)
+        let machineId = plainString(o["machineId"]) ?? ""
+        let ended = lastEnds[machineId].flatMap { $0.orderId == jobId ? $0.end : nil }
+        let costing = failedCosting(order: o, machines: machines, settings: shop,
+                                    ended: ended, attempt: attempt, inspected: true)
+        let out = try await engine.recordQcFailure(
+            order: target, failureType: failure.failureType, severity: failure.severity,
+            reason: failure.reason, weight: failure.weight, inspector: failure.inspector,
+            inventory: shelfBefore, now: now, wasteId: wasteId, defaultReason: defaultReason,
+            settings: shop, machines: machines, today: today, costing: costing)
+        let changes = writeFailure(&root, order: out.order, waste: out.waste, inventory: out.inventory,
+                                   ordersBefore: orders, shelfBefore: shelfBefore)
+        var reprintId: String?
+        if let next {
+            reprintId = try await applyNext(next, failedId: jobId, root: &root, engine: engine, now: now,
+                                            tokens: tokens, partIdBase: partIdBase)
+        }
+        return Recorded(changes: changes, reprintId: reprintId,
+                        failed: rows(root, "printLog").first { recordId($0) == jobId },
+                        usedAttempt: usesAttempt(order: o, attempt: attempt, inspected: true))
+    }
+
     // MARK: - Reading the book (as the Mac's `Shop` helpers read it)
 
     static func plainString(_ value: JSONValue?) -> String? {

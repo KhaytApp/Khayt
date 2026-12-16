@@ -837,10 +837,13 @@ extension Shop {
                                waste wasteRow: JSONValue, inventory: [JSONValue],
                                ordersBefore orders: [JSONValue],
                                shelfBefore: [JSONValue]) -> [ChangedRecord] {
-        var undo: [ChangedRecord] = QcFailureBook.writeFailure(
-            &root, order: order, waste: wasteRow, inventory: inventory,
-            ordersBefore: orders, shelfBefore: shelfBefore
-        ).map { change in
+        undoRecords(QcFailureBook.writeFailure(&root, order: order, waste: wasteRow, inventory: inventory,
+                                               ordersBefore: orders, shelfBefore: shelfBefore), in: root)
+    }
+
+    /// What `QcFailureBook` touched, as this app's Undo records, sealed.
+    static func undoRecords(_ changes: [QcFailureBook.Change], in root: [String: JSONValue]) -> [ChangedRecord] {
+        var undo: [ChangedRecord] = changes.map { change in
             switch change {
             case .edited(let collection, let id, let was, let now):
                 return ChangedRecord(collection: collection, id: id, was: was, now: now)
