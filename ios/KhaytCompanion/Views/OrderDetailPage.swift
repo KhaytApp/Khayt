@@ -810,13 +810,30 @@ struct OrderDetailPage: View {
                 }
                 .disabled(true)
             }
+        } else if Self.qcHoldsCancel(status: order.status, voided: order.voided || reversal?.voided == true) {
+            // The Mac never cancels a job in QC: its Cancel asks for the
+            // inspection's result (scrap, reprint or back to Pending), so the
+            // pass rate and the scrap cost count it. The phone has no QC-fail
+            // sheet yet, so it sends the person there (plan j11-qc-fail-parity).
+            Button {} label: {
+                Image(systemName: "xmark.circle")
+                Text(L10n.tr("job.cancel_qc"))
+                Text(L10n.tr("job.cancel_qc.why"))
+            }
+            .disabled(true)
         }
     }
 
     /// Whether More lists Cancel job at all (either row): not on a quote,
-    /// which has Decline; not on a job already cancelled or voided.
+    /// which has Decline; not on a job already cancelled or voided; and not
+    /// on a job in QC, which the Mac fails rather than cancels.
     nonisolated static func offersCancel(status: String, voided: Bool) -> Bool {
-        status != OrderStatus.quote.rawValue && status != "cancelled" && !voided
+        status != OrderStatus.quote.rawValue && status != "cancelled" && status != "qc" && !voided
+    }
+
+    /// A job in QC: More shows "Record the QC result on the Mac", greyed.
+    nonisolated static func qcHoldsCancel(status: String, voided: Bool) -> Bool {
+        status == "qc" && !voided
     }
 
     /// "How did Acme Studio get it?"

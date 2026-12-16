@@ -1387,6 +1387,8 @@
 "job.cancel_on_mac" = "Mac'te iptal et";
 "job.cancel_on_mac.why" = "Bu telefon bir siparişi iptal edemez. Mac'te iptal edin.";
 "job.cancel.busy" = "Başka bir değişiklik hâlâ kaydediliyor. Biraz sonra siparişi yeniden iptal etmeyi deneyin.";
+"job.cancel_qc" = "Kalite kontrol sonucunu Mac’te kaydedin";
+"job.cancel_qc.why" = "Kalite kontroldeki bir sipariş iptal edilmez: Mac’te hurdaya mı çıktığını, yeniden mi basıldığını ya da geri mi gönderildiğini kaydedin.";
 "job.handover_q" = "%@ nasıl teslim aldı?";
 "job.handover_q.nobody" = "Müşteri nasıl teslim aldı?";
 "job.handover_body" = "Teslim edildi, bugün teslim edildi olarak işaretler. Gönder, kargo firmasını ve takip numarasını kaydeder.";

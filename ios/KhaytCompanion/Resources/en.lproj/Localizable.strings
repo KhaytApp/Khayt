@@ -1387,6 +1387,8 @@
 "job.cancel_on_mac" = "Cancel on the Mac";
 "job.cancel_on_mac.why" = "This phone can’t cancel a job. Cancel it on the Mac.";
 "job.cancel.busy" = "Another change is still being saved. Try Cancel job again in a moment.";
+"job.cancel_qc" = "Record the QC result on the Mac";
+"job.cancel_qc.why" = "A job in QC isn’t cancelled: on the Mac, record whether it’s scrapped, reprinted or sent back.";
 "job.handover_q" = "How did %@ get it?";
 "job.handover_q.nobody" = "How did the customer get it?";
 "job.handover_body" = "Handed over marks it Delivered today. Ship records the carrier and tracking number.";

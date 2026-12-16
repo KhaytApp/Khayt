@@ -124,8 +124,9 @@ final class CancelAndDeliveredTests: XCTestCase {
     }
 
     func testCancelIsOfferedOnAJobNotAQuoteACancelledOrAVoidedOne() {
-        for s in ["pending", "printing", "post", "qc", "completed", "on_hold"] {
+        for s in ["pending", "printing", "post", "completed", "on_hold"] {
             XCTAssertTrue(OrderDetailPage.offersCancel(status: s, voided: false), s)
+            XCTAssertFalse(OrderDetailPage.qcHoldsCancel(status: s, voided: false), s)
         }
         XCTAssertFalse(OrderDetailPage.offersCancel(status: "quote", voided: false), "a quote has Decline")
         XCTAssertFalse(OrderDetailPage.offersCancel(status: "cancelled", voided: false))
@@ -169,6 +170,30 @@ final class CancelAndDeliveredTests: XCTestCase {
                       "the Cancel row waits while a stage tap is in its Undo window")
     }
 
+    // MARK: - A job in QC (the Mac fails it, never cancels it)
+
+    /// No Cancel on a job in QC: the greyed "Record the QC result on the Mac"
+    /// row instead, which writes nothing.
+    func testAJobInQCIsNeverCancelledOnThePhone() throws {
+        XCTAssertFalse(OrderDetailPage.offersCancel(status: "qc", voided: false))
+        XCTAssertTrue(OrderDetailPage.qcHoldsCancel(status: "qc", voided: false))
+        XCTAssertFalse(OrderDetailPage.qcHoldsCancel(status: "qc", voided: true), "a voided job shows neither")
+        for key in ["job.cancel_qc", "job.cancel_qc.why"] { XCTAssertNotEqual(L10n.tr(key), key) }
+        let src = try Self.page()
+        let row = try XCTUnwrap(src.range(of: "Text(L10n.tr(\"job.cancel_qc\"))"))
+        let before = src[src.index(row.lowerBound, offsetBy: -120)..<row.lowerBound]
+        XCTAssertTrue(before.contains("Button {} label: {"), "the QC row's action is empty")
+    }
+
+    /// A job that moved INTO QC while the confirm was open is not cancelled.
+    func testAJobThatReachedQCWhileAskingIsNotCancelled() async {
+        var cancelled = 0
+        let outcome = await OrderDetailPage.confirmCancel(
+            busy: { false }, dropWaitingMove: {}, lookAgain: { ("qc", false) }, cancel: { cancelled += 1 })
+        XCTAssertEqual(outcome, .notCancellable)
+        XCTAssertEqual(cancelled, 0)
+    }
+
     // MARK: - A confirmed Cancel (Fable review of #3404)
 
     /// Another write in flight when Cancel is confirmed: waited for, then
@@ -177,7 +202,7 @@ final class CancelAndDeliveredTests: XCTestCase {
         var busy = true, cancelled = 0
         Task { try? await Task.sleep(for: .milliseconds(300)); busy = false }
         let outcome = await OrderDetailPage.confirmCancel(
-            busy: { busy }, dropWaitingMove: {}, lookAgain: { ("qc", false) },
+            busy: { busy }, dropWaitingMove: {}, lookAgain: { ("post", false) },
             cancel: { cancelled += 1 }, wait: .seconds(5), step: .milliseconds(20))
         XCTAssertEqual(outcome, .cancelled)
         XCTAssertEqual(cancelled, 1)
@@ -186,7 +211,7 @@ final class CancelAndDeliveredTests: XCTestCase {
     func testAWriteThatNeverClearsIsSaidNotSwallowed() async {
         var cancelled = 0
         let outcome = await OrderDetailPage.confirmCancel(
-            busy: { true }, dropWaitingMove: {}, lookAgain: { ("qc", false) },
+            busy: { true }, dropWaitingMove: {}, lookAgain: { ("post", false) },
             cancel: { cancelled += 1 }, wait: .milliseconds(200), step: .milliseconds(20))
         XCTAssertEqual(outcome, .busy, "the page says busy (job.cancel.busy)")
         XCTAssertEqual(cancelled, 0)
@@ -220,7 +245,7 @@ final class CancelAndDeliveredTests: XCTestCase {
         var order: [String] = []
         _ = await OrderDetailPage.confirmCancel(
             busy: { false }, dropWaitingMove: { moves.undo(); order.append("drop") },
-            lookAgain: { ("qc", false) }, cancel: { order.append("cancel") })
+            lookAgain: { ("post", false) }, cancel: { order.append("cancel") })
         try? await Task.sleep(for: .milliseconds(400))
         XCTAssertEqual(sent, 0, "the waiting move ran after a cancel")
         XCTAssertEqual(order, ["drop", "cancel"])
