@@ -259,6 +259,42 @@ extension Snapshot {
         } else {
             notes.append("[\(lang)] c2b-catalogue-product: the sample has no product")
         }
+        // J11 B2: "May cancel jobs" on the paired phones (Figma 318:310 off,
+        // 318:348 on, 318:388 Arabic on). The frames' four phones, made up and
+        // in memory; the tick under the manager's row only, as the owner sees it.
+        let now = Date()
+        func phone(_ id: String, _ name: String, code: Bool, role: String?, days: Double) -> LanDevices.Listed {
+            var p = LanDevices.Listed(id: id, name: name, createdAt: now.addingTimeInterval(-86_400 * 20),
+                                      lastSeenAt: now.addingTimeInterval(-86_400 * days))
+            p.codePaired = code; p.role = role; p.rolesVersion = code ? 1 : nil
+            return p
+        }
+        let phones: [(LanDevices.Listed, String)] = [
+            (phone("p1", "Turki's iPhone", code: false, role: nil, days: 0), "owner"),
+            (phone("p2", "Reem's iPhone", code: true, role: "operator", days: 0), "operator"),
+            (phone("p3", "Workshop iPad", code: true, role: "viewer", days: 27), "viewer"),
+            (phone("p4", "Faisal's iPhone", code: true, role: "manager", days: 26), "manager"),
+        ]
+        let roles = ["viewer", "operator", "manager", "owner"]
+        for (name, ticked) in [("j11-phones-may-cancel-off", false), ("j11-phones-may-cancel-on", true)] {
+            flat.append((name, CGSize(width: 680, height: 560), AnyView(
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(shop.words.callIt("mac.phones_title")).font(TypeScale.title())
+                    ForEach(phones, id: \.0.id) { phone, role in
+                        PairedPhoneRow(phone: phone, role: role, settable: phone.codePaired ? roles : ["owner"],
+                                       mayRemove: true, words: shop.words)
+                        if role == "manager" { PhoneCancelGrantRow(ticked: ticked, words: shop.words) }
+                        Divider()
+                    }
+                    Text(shop.words.callIt("mac.phones_roles_note"))
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(24)
+                .frame(width: 680, alignment: .topLeading)
+                .background(Khayt.surface)
+                .environment(\.photographFlat, true))))
+        }
         for (name, size, view) in flat {
             let url = langDir.appending(path: "review-\(name).png")
             // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.

@@ -553,6 +553,35 @@ struct PairedPhoneRow: View {
     }
 }
 
+/// "May cancel jobs" (J11 B2, Figma 318:348 EN, 318:388 AR): the owner's tick
+/// under a manager phone's row, drawn from values. The list shows it only
+/// where `Shop.mayGrantCancel` says; ticking calls `Shop.setPhoneCancel`.
+struct PhoneCancelGrantRow: View {
+    let ticked: Bool
+    let words: Words
+    var toggle: (Bool) -> Void = { _ in }
+
+    /// Ticked when the phone, as the store lists it now, holds the grant. A
+    /// change of role clears it in the store, so the list reads it unticked.
+    static func ticked(_ phone: LanDevices.Listed) -> Bool {
+        phone.grants.contains(Shop.cancelGrant)
+    }
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { ticked }, set: { toggle($0) })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(words.callIt("pp.grant_cancel")).font(TypeScale.body(weight: .medium))
+                Text(words.callIt("pp.grant_cancel_hint"))
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.checkbox)
+        .padding(.leading, 16)
+        .accessibilityIdentifier("phone-may-cancel")
+    }
+}
+
 /// Frame 7: the role choices for one phone, with what each opens.
 struct PhoneRoleMenu: View {
     let name: String
@@ -607,6 +636,15 @@ struct PairedPhonesByCode: View {
                                    }
                                },
                                remove: { removing = phone })
+                // Figma 318:348: the owner's tick, under a manager phone only.
+                if shop.mayGrantCancel(on: phone, role: roles[phone.id]) {
+                    PhoneCancelGrantRow(ticked: PhoneCancelGrantRow.ticked(phone), words: shop.words) { on in
+                        Task {
+                            problem = await shop.setPhoneCancel(phone.id, on: on)
+                                ? nil : shop.words.callIt("pp.grant_failed")
+                        }
+                    }
+                }
                 Divider()
             }
             if let problem {
