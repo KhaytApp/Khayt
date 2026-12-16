@@ -128,9 +128,9 @@ struct EnergyCostTests {
     func costingFromTheSeam() throws {
         let ended = FinishCamera.Ended(machineId: "M1", machineName: "U1", orderId: "J1",
                                        outcome: "failed", durationS: 7200, photoTaken: false,
-                                       filename: "lamp.gcode")
+                                       filename: "lamp.gcode", progress: 30)
         let withHours = Shop.failedCosting(order: Self.order, machines: Self.machines, ended: ended,
-                                           live: Self.live("error", progress: 30), attempt: nil, inspected: false)
+                                           attempt: nil, inspected: false)
         guard case .object(let a) = withHours else { Issue.record("not an object"); return }
         #expect(a["actualHours"] == .number(2))
         #expect(a["progress"] == .number(30))
@@ -138,19 +138,23 @@ struct EnergyCostTests {
 
         let noTimer = FinishCamera.Ended(machineId: "M1", machineName: "U1", orderId: "J1",
                                          outcome: "cancelled", durationS: nil, photoTaken: false,
-                                         filename: "lamp.gcode")
+                                         filename: "lamp.gcode", progress: 40)
         guard case .object(let b) = Shop.failedCosting(order: Self.order, machines: Self.machines, ended: noTimer,
-                                                       live: Self.live("cancelled", progress: 40),
                                                        attempt: nil, inspected: false) else { return }
         #expect(b["actualHours"] == nil)
-        #expect(b["progress"] == .number(40))
+        #expect(b["progress"] == .number(40), "the progress recorded at the END, not the printer's 0 now")
+        var unknown = noTimer
+        unknown.progress = nil
+        guard case .object(let u) = Shop.failedCosting(order: Self.order, machines: Self.machines, ended: unknown,
+                                                       attempt: nil, inspected: false) else { return }
+        #expect(u["progress"] == nil, "no recorded progress: nothing to scale by")
 
         // Inspected: it ran to the end, and its own metered energy is on the job.
         var done = Self.order
         done["actualEnergyWh"] = .number(2000)
         done["actualEnergy"] = .object(["coverage": .number(1)])
         guard case .object(let c) = Shop.failedCosting(order: done, machines: Self.machines, ended: nil,
-                                                       live: nil, attempt: nil, inspected: true) else { return }
+                                                       attempt: nil, inspected: true) else { return }
         #expect(c["progress"] == .number(100))
         #expect(c["energy"] == .object(["wh": .number(2000), "coverage": .number(1)]))
     }
@@ -166,7 +170,7 @@ struct EnergyCostTests {
         done["actualEnergyWh"] = .number(900)
         done["actualEnergy"] = .object(["coverage": .number(1)])
         guard case .object(let c) = Shop.failedCosting(order: done, machines: Self.machines, ended: nil,
-                                                       live: nil, attempt: Self.reading300,
+                                                       attempt: Self.reading300,
                                                        inspected: true) else { Issue.record("not an object"); return }
         #expect(c["energy"] == .object(["wh": .number(900), "coverage": .number(1)]))
         #expect(!Shop.usesAttempt(order: done, attempt: Self.reading300, inspected: true),
@@ -174,7 +178,7 @@ struct EnergyCostTests {
 
         // A stopped print with a kept attempt uses it, and spends it.
         guard case .object(let s) = Shop.failedCosting(order: Self.order, machines: Self.machines, ended: nil,
-                                                       live: nil, attempt: Self.reading300,
+                                                       attempt: Self.reading300,
                                                        inspected: false) else { return }
         #expect(s["energy"] == Self.reading300.json)
         #expect(Shop.usesAttempt(order: Self.order, attempt: Self.reading300, inspected: false))
@@ -238,7 +242,7 @@ struct EnergyCostTests {
                                        filename: "lamp.gcode")
         let tariff: [String: JSONValue] = ["elecRate": .number(0.3), "currency": .string("SAR")]
         let costing = Shop.failedCosting(order: job, machines: Self.machines, settings: tariff,
-                                         ended: ended, live: nil, attempt: nil, inspected: false)
+                                         ended: ended, attempt: nil, inspected: false)
         guard case .object(let c) = costing else { Issue.record("not an object"); return }
         #expect(c["settings"] == .object(["elecRate": .number(0.3)]), "only the tariff travels")
         let made = try await engine.newWasteEntry(input, id: "W1", today: "2026-10-01", inventory: shelf,
@@ -248,7 +252,7 @@ struct EnergyCostTests {
 
         // A book without the key: exactly what it was.
         let none = Shop.failedCosting(order: job, machines: Self.machines, settings: [:],
-                                      ended: ended, live: nil, attempt: nil, inspected: false)
+                                      ended: ended, attempt: nil, inspected: false)
         guard case .object(let n) = none else { return }
         #expect(n["settings"] == nil)
         let old = try await engine.newWasteEntry(input, id: "W2", today: "2026-10-01", inventory: shelf,

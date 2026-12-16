@@ -1,0 +1,2 @@
+- Mac: a print that failed QC after it was stopped is now costed at how far it got when it stopped, as on Windows and Linux. The Mac used to read the printer's progress at the moment the failure was logged, which by then is usually back at 0, so the machine time and electricity were left off the waste row.
+- Mac: a job on no machine is no longer costed against a machine that has no id, and an empty electricity price is ignored, both as on Windows and Linux.
