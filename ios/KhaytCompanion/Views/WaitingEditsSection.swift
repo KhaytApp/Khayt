@@ -162,7 +162,7 @@ struct WaitingEditsSection: View {
         switch kind {
         case .moveJob: return "stage"
         case .assignMachine, .printingOn: return "machine"
-        case .editJob, .milestones, .connectorValues, .markShipped: return "job"
+        case .editJob, .milestones, .connectorValues, .markShipped, .markDelivered: return "job"
         case .reviseQuote, .quoteFollowUp, .quoteShared: return "quote"
         case .ship: return "ship"
         case .newJob, .takeWaiting: return "new_job"
