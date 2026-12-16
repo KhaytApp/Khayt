@@ -898,6 +898,8 @@ final class Words {
                               "ar": "لم يعد هذا الطلب في الدفتر."],
         "mac.qc_fail_not_in_qc": ["en": "This job is no longer waiting for inspection, so a failure can't be recorded on it. Nothing changed.",
                                   "ar": "لم يعد هذا الطلب في انتظار الفحص، فلا يمكن تسجيل فشل عليه. لم يتغيّر شيء."],
+        "mac.qc_fail_scrapped": ["en": "This job was already scrapped after a failed inspection, so another failure can't be recorded on it. Nothing changed.",
+                                 "ar": "أُتلف هذا الطلب بعد فحص لم ينجح، فلا يمكن تسجيل فشل آخر عليه. لم يتغيّر شيء."],
         "mac.bnpl_settled": ["en": "This payment was already settled, here or on another computer. Nothing changed.",
                  "ar": "سُوّيت هذه الدفعة من قبل، هنا أو على جهاز آخر. لم يتغيّر شيء."],
         "mac.bnpl_apply_over_owed": ["en": "Not applied: it is more than this job owes. Nothing changed.",

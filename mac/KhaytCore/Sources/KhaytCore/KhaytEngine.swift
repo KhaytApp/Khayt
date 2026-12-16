@@ -15065,18 +15065,23 @@ public actor KhaytEngine {
                               settings: [String: JSONValue], now: Date,
                               tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
                               inventory: [JSONValue], consumables: [JSONValue], clients: [JSONValue],
-                              reason: String, cost: String, partIdBase: String) throws -> LinkedReprint? {
+                              reason: String, cost: String, partIdBase: String,
+                              offlineIdTag: [UInt8]? = nil) throws -> LinkedReprint? {
         let bytes = { (b: [UInt8]) in JSONValue.array(b.map { .number(Double($0)) }) }
+        // `offlineIdTag`: the iPhone writing its own book — no number taken,
+        // no counter moved (`lib/reprint.js`'s `offline`). The Mac passes nil.
+        var tokenRow: [String: JSONValue] = ["tracking": bytes(tokens.tracking), "quoteApproval": bytes(tokens.quoteApproval)]
+        if let offlineIdTag { tokenRow["id"] = bytes(offlineIdTag) }
         return try runtime.call2("""
             KhaytReprint.create(ARG0, ARG1, {
               settings: ARG2, now: ARG3, tokens: ARG4, inventory: ARG5, consumables: ARG6,
-              clients: ARG7, reason: ARG8, cost: ARG9, partIdBase: ARG10 })
+              clients: ARG7, reason: ARG8, cost: ARG9, partIdBase: ARG10, offline: ARG11 })
             """,
             [.string(originalId), .array(printLog), .object(settings),
              .number(now.timeIntervalSince1970 * 1000),
-             .object(["tracking": bytes(tokens.tracking), "quoteApproval": bytes(tokens.quoteApproval)]),
+             .object(tokenRow),
              .array(inventory), .array(consumables), .array(clients),
-             .string(reason), .string(cost), .string(partIdBase)],
+             .string(reason), .string(cost), .string(partIdBase), .bool(offlineIdTag != nil)],
             as: LinkedReprint?.self)
     }
 

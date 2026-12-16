@@ -207,12 +207,14 @@ public enum QcFailureBook {
     /// its reprint does not exist yet is a job nobody is printing.
     ///
     /// `tokens` and `partIdBase` are the caller's to mint (random bytes, an
-    /// id base), as they were on the Mac. Returns the new job's id, if one
-    /// was made.
+    /// id base), as they were on the Mac. `offlineIdTag` is the iPhone's, which
+    /// writes its own book: the reprint then takes no invoice number and moves
+    /// no counter (its settings travel no outbox). Returns the new job's id, if
+    /// one was made.
     public static func applyNext(_ next: Next, failedId: String, root: inout [String: JSONValue],
                                  engine: KhaytEngine, now: Date,
                                  tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
-                                 partIdBase: String) async throws -> String? {
+                                 partIdBase: String, offlineIdTag: [UInt8]? = nil) async throws -> String? {
         let at = StoreWriter.iso(now)
         var orders = rows(root, "printLog")
         guard let i = orders.firstIndex(where: { recordId($0) == failedId }) else { return nil }
@@ -224,7 +226,7 @@ public enum QcFailureBook {
             tokens: tokens,
             inventory: rows(root, "inventory"), consumables: rows(root, "consumables"),
             clients: rows(root, "clients"), reason: "qc_fail", cost: cost,
-            partIdBase: partIdBase) else { return nil }
+            partIdBase: partIdBase, offlineIdTag: offlineIdTag) else { return nil }
         root["printLog"] = .array(made.printLog)
         root["settings"] = .object(made.settings)
         if case .object(let o) = made.order { return plainString(o["id"]) }
@@ -294,16 +296,31 @@ public enum QcFailureBook {
     /// `Refusal` with nothing written when the gate says no.
     ///
     /// What stays with the caller: who may do this (the Mac's
-    /// `orders:edit`, the phone's writable book), the swap itself, Undo, and
-    /// — with QC reprints off (`next == nil`) — moving the job back to
-    /// Pending through the caller's own move path.
+    /// `orders:edit`, the phone's writable book), the swap itself and Undo.
+    ///
+    /// `thenPending` is the caller's own move of the job back to Pending, for
+    /// a shop with QC reprints off (`next` nil): its status gate, its stock
+    /// and its effects, run on the SAME book after the failure is written. A
+    /// move the gate refuses throws, and the caller then writes nothing at
+    /// all. As a second write, a refused move left the job in QC, failed and
+    /// not scrapped; `check` let it fail again, and every retry logged
+    /// another waste row and took the filament off the shelf once more (Fable
+    /// on #3421). Not run when `next` is given.
+    ///
+    /// On any throw the root may be half changed: the caller discards it (the
+    /// Mac's `StoreWriter.update` writes nothing on a throw; the phone works
+    /// on a copy and swaps only what came back whole).
+    // `nonisolated(nonsending)`: runs on the caller's actor, so `thenPending`
+    // (the Mac's main-actor move, the phone's) never crosses an isolation line.
+    nonisolated(nonsending)
     public static func record(_ root: inout [String: JSONValue], jobId: String, failure: Failure,
                               next: Next?, engine: KhaytEngine, now: Date, today: String,
                               wasteId: String, defaultReason: String,
                               lastEnds: [String: LastEnd] = [:],
                               attempt: KhaytEngine.EnergyReading? = nil,
                               tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
-                              partIdBase: String) async throws -> Recorded {
+                              partIdBase: String, offlineIdTag: [UInt8]? = nil,
+                              thenPending: ((inout [String: JSONValue]) async throws -> Void)? = nil) async throws -> Recorded {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == jobId }),
               case .object(let o) = target else { throw Refusal.gone }
@@ -324,7 +341,9 @@ public enum QcFailureBook {
         var reprintId: String?
         if let next {
             reprintId = try await applyNext(next, failedId: jobId, root: &root, engine: engine, now: now,
-                                            tokens: tokens, partIdBase: partIdBase)
+                                            tokens: tokens, partIdBase: partIdBase, offlineIdTag: offlineIdTag)
+        } else if let thenPending {
+            try await thenPending(&root)
         }
         return Recorded(changes: changes, reprintId: reprintId,
                         failed: rows(root, "printLog").first { recordId($0) == jobId },

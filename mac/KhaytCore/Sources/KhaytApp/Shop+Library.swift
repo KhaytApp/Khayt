@@ -844,13 +844,25 @@ extension Shop {
     }
 
     /// What `QcFailureBook` touched, as this app's Undo records, sealed.
-    static func undoRecords(_ changes: [QcFailureBook.Change], in root: [String: JSONValue]) -> [ChangedRecord] {
+    /// `then`: what a move made in the same write changed after it (QC
+    /// reprints off: back to Pending). A record both touched keeps the
+    /// failure's before-copy and takes the move's after-copy, so one Undo
+    /// puts it back as it was before either.
+    static func undoRecords(_ changes: [QcFailureBook.Change], in root: [String: JSONValue],
+                            then: [ChangedRecord] = []) -> [ChangedRecord] {
         var undo: [ChangedRecord] = changes.map { change in
             switch change {
             case .edited(let collection, let id, let was, let now):
                 return ChangedRecord(collection: collection, id: id, was: was, now: now)
             case .created(let collection, let id):
                 return ChangedRecord(collection: collection, id: id, was: [:], kind: .created)
+            }
+        }
+        for later in then {
+            if let i = undo.firstIndex(where: { $0.collection == later.collection && $0.id == later.id }) {
+                undo[i].now = nil
+            } else {
+                undo.append(later)
             }
         }
         Self.sealUndo(&undo, in: root)

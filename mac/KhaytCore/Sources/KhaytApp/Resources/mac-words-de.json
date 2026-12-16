@@ -1735,6 +1735,7 @@
  "mac.move_folder": "Verschieben nach …",
  "mac.move_gone": "Dieser Auftrag ist nicht mehr im Geschäftsbuch.",
  "mac.qc_fail_not_in_qc": "Dieser Auftrag wartet nicht mehr auf die Prüfung, daher kann kein Fehler erfasst werden. Nichts wurde geändert.",
+ "mac.qc_fail_scrapped": "Dieser Auftrag wurde nach einer nicht bestandenen Prüfung bereits verschrottet, daher kann kein weiterer Fehler erfasst werden. Nichts wurde geändert.",
  "mac.bnpl_settled": "Diese Zahlung wurde bereits erledigt, hier oder auf einem anderen Computer. Nichts wurde geändert.",
  "mac.bnpl_apply_over_owed": "Nicht angewendet: Der Betrag ist höher als die offene Summe dieses Auftrags. Nichts wurde geändert.",
  "mac.bnpl_apply_refused": "Nicht angewendet: Der bezahlte Betrag dieses Auftrags würde sinken. Nichts wurde geändert.",
