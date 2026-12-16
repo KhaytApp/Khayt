@@ -117,12 +117,11 @@ final class FinishCamera {
         memo = t.memo
         if t.outcome != nil {
             func progressIn(_ v: JSONValue?) -> Double? {
-                guard case .object(let o)? = v else { return nil }
-                switch o["progress"] {
-                case .number(let n)? where n.isFinite && n > 0: return n
-                case .string(let s)?: if let n = Double(s.trimmingCharacters(in: .whitespaces)), n.isFinite, n > 0 { return n }; return nil
-                default: return nil
-                }
+                // Always a number here: the status is the typed PrinterStatus,
+                // encoded, and the memo is the rule's own.
+                guard case .object(let o)? = v, case .number(let n)? = o["progress"],
+                      n.isFinite, n > 0 else { return nil }
+                return n
             }
             let before: JSONValue? = { if case .object(let o) = was { return o[machineId] }; return nil }()
             endProgress[machineId] = progressIn(status) ?? progressIn(before)
