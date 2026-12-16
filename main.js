@@ -154,6 +154,10 @@ const excludeObject = require('./lib/exclude-object');
 const webhookBus = require('./lib/webhook-bus');
 const SecretDestination = require('./lib/secret-destination');
 const SafeFilePath = require('./lib/safe-file-path');
+// A file handed to the system to open is a document, never a launcher in disguise: its first bytes,
+// and on macOS its Finder alias flag (followed whatever the name), are read first (lib/launch-guard.js).
+const OpenGuard = require('./lib/main/open-guard.js').createOpenGuard({ fs });
+const NOT_A_DOCUMENT = 'This file is a shortcut or a program, not a document, so Khayt will not open it.';
 const { normalizeStoreSnapshot, STORE_VERSION } = require('./lib/store-validate');
 const upgradeBackup = require('./lib/upgrade-backup');
 const safeNames = require('./lib/safe-names');
@@ -930,6 +934,7 @@ async function openAttachmentIn(dir, filename) {
     dirs: [dir], exts: SafeFilePath.ATTACHMENT_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   await shell.openPath(r.real);
   return { ok: true };
 }
@@ -1085,6 +1090,7 @@ ipcMain.handle('hub:open-path', async (_e, filePath) => {
     exts: SafeFilePath.OPENABLE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   shell.openPath(r.real);
   return { ok: true };
 });
@@ -2443,6 +2449,7 @@ ipcMain.handle('hub:open-file', async (_e, filePath) => {
     exts: OPEN_FILE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   await shell.openPath(r.real);
   return { ok: true };
 });
@@ -2463,6 +2470,8 @@ ipcMain.handle('hub:save-html', async (_e, html, filename, opts = {}) => {
     ? prepareInteractiveHtmlForFile(html)
     : withExportCsp(sanitizeHtmlForFile(html));
   await fs.promises.writeFile(fullPath, content, 'utf8');
+  // Written into a file already there by that name keeps its Finder alias flag: checked like any other.
+  if (OpenGuard.refusal(fullPath)) return null;
   await shell.openPath(fullPath);
   return fullPath;
 });
@@ -5259,6 +5268,8 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
   }
   // No slicer configured — fall back to the OS default handler for the file type.
   try {
+    // Every one checked before any opens, as above.
+    if (safes.some((safe) => OpenGuard.refusal(safe))) return { ok: false, error: NOT_A_DOCUMENT };
     for (const safe of safes) await shell.openPath(safe);
     return { ok: true, opened: 'os', count: safes.length };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
@@ -8378,7 +8389,7 @@ ipcMain.handle('hub:bedready-download-all', async (_e, { items } = {}) => {
     SyncState.write(userData, state);
     // `kept` files are already there, so opening the folder is still the right
     // thing when nothing was newly saved but something was kept.
-    if (r.saved.length || r.kept.length) shell.openPath(dest).catch(() => {});
+    if (r.saved.length || r.kept.length) shell.openPath(dest).catch(() => {});   // a folder, not a document
     return { ok: true, dest, folder: require('path').basename(dest), ...r };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
@@ -8589,7 +8600,7 @@ ipcMain.handle('hub:orca-fila-reveal', async (_e, { slicerId } = {}) => {
     require('fs').mkdirSync(dir, { recursive: true });
     // openPath resolves with an error STRING (not a rejection) when it can't open — surface it so the
     // renderer can tell the user instead of the click silently doing nothing.
-    const err = await shell.openPath(dir);
+    const err = await shell.openPath(dir);   // a folder, not a document
     if (err) return { ok: false, error: err };
     return { ok: true, dir };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }

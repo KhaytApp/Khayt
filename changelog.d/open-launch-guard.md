@@ -1,0 +1,1 @@
+- A file Khayt opens with your computer's own app (an attachment, a linked or library model, an export) is checked first: a shortcut, a program or a macOS Finder alias disguised as a document is not opened. On a Mac, an alias named like a model used to launch whatever it pointed at.
