@@ -86,49 +86,55 @@ struct BookWriter {
         struct Moved: Error {}
         for _ in 0..<5 {
             let store = try book.read()
-            let orders = Self.rows(store, "printLog")
-            guard let order = orders.first(where: { Self.rowId($0) == orderId }) else {
-                throw Refusal.noSuchOrder
-            }
-            var settings: [String: JSONValue] = [:]
-            if case .object(let s)? = store["settings"] { settings = s }
-            let inventory = Self.rows(store, "inventory")
-            let consumables = Self.rows(store, "consumables")
-
-            let move = try await engine.moveJob(
-                order: order, to: status, orders: orders, settings: settings,
-                inventory: inventory, consumables: consumables,
-                machines: Self.rows(store, "machines"),
-                now: now, today: Self.localDay(now))
-            guard move.ok else { throw MoveRefused(gate: move.gate) }
-            guard case .object(var moved)? = move.order else { throw Refusal.noSuchOrder }
-            // A completion asks for a survey token, minted by the host because
-            // a pure module has no random source. The format is the shared one.
-            if move.performed?.contains("ensure_survey_token") == true, moved["surveyToken"] == nil {
-                moved["surveyToken"] = .string(Self.surveyToken())
-            }
-            // Everything else the move asked for — the webhooks, the Telegram
-            // message, the email, the portal refresh, the activity log, the
-            // redraws — is not done here. See the top of this file.
-
             var next = store
-            Self.putBack(&next, "printLog", changed: [.object(moved)])
-            Self.putBack(&next, "inventory", changed: move.inventory ?? [])
-            Self.putBack(&next, "consumables", changed: move.consumables ?? [])
+            let notices = try await Self.move(&next, orderId: orderId, to: status, engine: engine, now: now)
             // Nothing changed — a job moved to where it already is. No write,
             // no stamp: a stamp would outrank a real edit made on the Mac.
-            guard next != store else { return move.notices ?? [] }
+            guard next != store else { return notices }
             do {
                 try book.edit(BookEdit(.moveJob, orderId)) { root in
                     guard root == store else { throw Moved() }
                     root = next
                 }
-                return move.notices ?? []
+                return notices
             } catch is Moved {
                 continue
             }
         }
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")
+    }
+
+    /// The move itself, on a book in memory: the shop's status rule
+    /// (`engine.moveJob`: its gate, then its stock), written onto `root`. A
+    /// move the rule refuses throws `MoveRefused` and leaves `root` as it was.
+    /// `setOrderStatus` writes what this leaves; a QC failure with reprints
+    /// off runs it inside its own single swap (`QcFailureBook.record`'s
+    /// `thenPending`), so the failure and the move land together or not at all.
+    static func move(_ root: inout [String: JSONValue], orderId: String, to status: String,
+                                 engine: KhaytEngine, now: Date) async throws -> [Notice] {
+        let orders = rows(root, "printLog")
+        guard let order = orders.first(where: { rowId($0) == orderId }) else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = root["settings"] { settings = s }
+        let move = try await engine.moveJob(
+            order: order, to: status, orders: orders, settings: settings,
+            inventory: rows(root, "inventory"), consumables: rows(root, "consumables"),
+            machines: rows(root, "machines"),
+            now: now, today: localDay(now))
+        guard move.ok else { throw MoveRefused(gate: move.gate) }
+        guard case .object(var moved)? = move.order else { throw Refusal.noSuchOrder }
+        // A completion asks for a survey token, minted by the host because
+        // a pure module has no random source. The format is the shared one.
+        if move.performed?.contains("ensure_survey_token") == true, moved["surveyToken"] == nil {
+            moved["surveyToken"] = .string(surveyToken())
+        }
+        // Everything else the move asked for — the webhooks, the Telegram
+        // message, the email, the portal refresh, the activity log, the
+        // redraws — is not done here. See the top of this file.
+        putBack(&root, "printLog", changed: [.object(moved)])
+        putBack(&root, "inventory", changed: move.inventory ?? [])
+        putBack(&root, "consumables", changed: move.consumables ?? [])
+        return move.notices ?? []
     }
 
     /// What `setOrderStatus` would do, worked out and NOT written (H3 step A).

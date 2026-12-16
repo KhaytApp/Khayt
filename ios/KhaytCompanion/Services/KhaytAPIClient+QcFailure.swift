@@ -1,0 +1,185 @@
+import Foundation
+import KhaytCore
+
+// ── FAIL QC, ON THE PHONE THAT HOLDS THE BOOK ──────────────────────────────
+//
+// The sheet of Figma 531:3 (QF·1–QF·6, Turki, Dec 16). A job in QC is only
+// ever failed, never cancelled. The rule and the write are KhaytCore's, the
+// Mac's own (`QcFailureBook.record`): the gate on the book's copy of the job,
+// the costing, the shared rule (the job's fields, the defect, the waste row,
+// the shelf), then the scrap, the reprint, or — QC reprints off — the move
+// back to Pending through this phone's own move (`BookWriter.move`). All of
+// it on a COPY of the book, swapped in only whole: any throw discards the
+// copy, and a book that changed meanwhile is read and done again.
+//
+// No money logic here: what the sheet shows as the true cost is the same
+// `record` run on a throwaway copy, so the preview is the row it will write.
+
+/// What the QC-fail sheet reads off the book, and asks of the shop's settings.
+enum QcFailPhone {
+    /// The failure as typed on the sheet.
+    struct Form: Equatable {
+        var failureType = "other"
+        var severity = "major"
+        var reason = ""
+        var grams: Double = 0
+        /// An operator's id, or empty for nobody.
+        var inspector = ""
+
+        var failure: QcFailureBook.Failure {
+            .init(failureType: failureType, severity: severity,
+                  reason: reason.trimmingCharacters(in: .whitespacesAndNewlines),
+                  weight: max(0, grams), inspector: inspector.isEmpty ? nil : inspector)
+        }
+    }
+
+    struct Inspector: Identifiable, Hashable {
+        let id: String
+        let name: String
+        let role: String
+        var label: String { role.isEmpty ? name : name + " · " + role }
+    }
+
+    /// The true cost of the failure, as the waste row will carry it.
+    struct Cost: Equatable {
+        var full: Double
+        var material: Double
+        var machine: Double
+        var power: Double
+    }
+
+    /// What the sheet opens on.
+    struct State: Equatable, Identifiable {
+        let id = UUID()
+        /// QC switched on: Scrap or Reprint (QF·1). Off: back to Pending (QF·2).
+        var reprintFlow: Bool
+        var inspectors: [Inspector]
+        var requireInspector: Bool
+        var currency: String?
+        /// The job's price, for the subject line ("Acme · S-1042 · 164.04 SAR").
+        var price: Double?
+
+        /// The inspector row is shown when QC is on and the shop has staff, as
+        /// on the Mac (`QcInspector.asks`).
+        var asksInspector: Bool { reprintFlow && !inspectors.isEmpty }
+
+        /// Nothing is written without an inspector the shop requires (QF·3).
+        func inspectorMissing(_ chosen: String) -> Bool {
+            asksInspector && requireInspector && chosen.isEmpty
+        }
+    }
+
+    static func state(_ store: [String: JSONValue], orderId: String) -> State {
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = store["settings"] { settings = s }
+        var qc: [String: JSONValue] = [:]
+        if case .object(let q)? = settings["qc"] { qc = q }
+        var people: [Inspector] = []
+        if case .array(let rows)? = store["operators"] {
+            for case .object(let o) in rows {
+                // Absent means active, as the Mac and the desktop read it.
+                if o["active"] == .bool(false) { continue }
+                guard case .string(let id)? = o["id"], !id.isEmpty else { continue }
+                let name: String = { if case .string(let n)? = o["name"] { return n }; return id }()
+                let role: String = { if case .string(let r)? = o["role"] { return r }; return "" }()
+                people.append(Inspector(id: id, name: name, role: role))
+            }
+        }
+        let currency: String? = { if case .string(let c)? = settings["currency"], !c.isEmpty { return c }; return nil }()
+        var price: Double?
+        if case .array(let jobs)? = store["printLog"] {
+            for case .object(let o) in jobs where o["id"] == .string(orderId) {
+                if case .number(let p)? = o["price"], p.isFinite { price = p }
+            }
+        }
+        return State(reprintFlow: qc["enabled"] == .bool(true), inspectors: people,
+                     requireInspector: qc["requireInspector"] == .bool(true), currency: currency, price: price)
+    }
+
+    /// The gate's refusal in the shop's words.
+    static func refusalKey(_ refused: QcFailureBook.Refusal) -> String {
+        switch refused {
+        case .gone: return "alert.print.no_order"
+        case .scrapped: return "qcfail.scrapped"
+        case .notInQc: return "qcfail.not_in_qc"
+        }
+    }
+
+    /// The waste row's cost fields, read back.
+    static func cost(of waste: JSONValue?) -> Cost? {
+        guard case .object(let w)? = waste else { return nil }
+        func n(_ k: String) -> Double { if case .number(let v)? = w[k], v.isFinite { return v }; return 0 }
+        guard w["costFull"] != nil else { return nil }
+        return Cost(full: n("costFull"), material: n("costMaterial"), machine: n("costMachine"), power: n("costPower"))
+    }
+}
+
+extension KhaytAPIClient {
+    /// May this phone fail a job's QC itself? Only with the book it may write
+    /// (QF·6: otherwise a greyed row that sends the person to the Mac).
+    var mayFailQc: Bool { writableBook?.exists ?? false }
+
+    /// What the sheet opens on; nil without a writable book.
+    func qcFailState(orderId: String) -> QcFailPhone.State? {
+        guard mayFailQc, let book = writableBook, let store = try? book.read() else { return nil }
+        return QcFailPhone.state(store, orderId: orderId)
+    }
+
+    /// The true cost the failure would book, from the same `record` run on a
+    /// copy of the book that is then thrown away. Nil when the gate refuses or
+    /// nothing could be worked out.
+    func previewQcFailure(orderId: String, form: QcFailPhone.Form, now: Date = Date()) async -> QcFailPhone.Cost? {
+        guard mayFailQc, let book = writableBook, let reader, let store = try? book.read(),
+              let engine = try? await reader.sharedEngine() else { return nil }
+        var copy = store
+        let wasteId = "preview"
+        guard (try? await QcFailureBook.record(
+            &copy, jobId: orderId, failure: form.failure, next: nil, engine: engine, now: now,
+            today: BookWriter.localDay(now), wasteId: wasteId, defaultReason: L10n.tr("qcfail.title"),
+            tokens: (tracking: [], quoteApproval: []), partIdBase: "preview")) != nil,
+              case .array(let log)? = copy["wasteLog"] else { return nil }
+        let row = log.first { if case .object(let o) = $0 { return o["id"] == .string(wasteId) }; return false }
+        return QcFailPhone.cost(of: row)
+    }
+
+    /// Record the failure. `next`: `.scrap` or `.reprint(cost:)` with QC on;
+    /// nil with QC off, when the job goes back to Pending in the same write.
+    /// Returns the reprint's id when one was made.
+    ///
+    /// A reprint made here takes no invoice number and moves no counter: this
+    /// phone's settings travel no outbox (`offlineIdTag`, as every job the
+    /// phone makes).
+    @discardableResult
+    func recordQcFailure(orderId: String, form: QcFailPhone.Form, next: QcFailureBook.Next?,
+                         now: Date = Date()) async throws -> String? {
+        guard mayFailQc, let book = writableBook, let reader else {
+            throw KhaytAPIError.server(L10n.tr("qcfail.on_mac.why"))
+        }
+        let engine = try await reader.sharedEngine()
+        for _ in 0..<Self.stampTries {
+            let store = try book.read()
+            var copy = store
+            let made: QcFailureBook.Recorded
+            do {
+                made = try await QcFailureBook.record(
+                    &copy, jobId: orderId, failure: form.failure, next: next, engine: engine, now: now,
+                    today: BookWriter.localDay(now), wasteId: BookWriter.lanId("WASTE", now: now),
+                    defaultReason: L10n.tr("qcfail.title"),
+                    tokens: (tracking: BookWriter.randomBytes(16), quoteApproval: BookWriter.randomBytes(16)),
+                    partIdBase: BookWriter.lanId("PRT", now: now), offlineIdTag: BookWriter.randomBytes(4),
+                    thenPending: { root in
+                        _ = try await BookWriter.move(&root, orderId: orderId, to: "pending", engine: engine, now: now)
+                    })
+            } catch let refused as QcFailureBook.Refusal {
+                throw KhaytAPIError.server(L10n.tr(QcFailPhone.refusalKey(refused)))
+            }
+            // Only the whole copy, and only over the book it was read from.
+            if try book.swap(from: store, to: copy, as: BookEdit(.qcFailure, orderId)) {
+                await refreshPendingCount()
+                await deliverPending()
+                return made.reprintId
+            }
+        }
+        throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")
+    }
+}

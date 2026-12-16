@@ -80,6 +80,8 @@ struct OrderDetailPage: View {
     @State private var voiding = false
     /// "Duplicate job" (Figma 455:372), built by the host (duplicate-job-lan.md).
     @State private var duplicating = false
+    /// Fail QC (Figma 531:3): what the sheet opens on, read off the book.
+    @State private var failingQc: QcFailPhone.State?
     @State private var creditPaper: CreditPaperSubject?
     #if DEBUG
     private static var reversalShown = false
@@ -272,6 +274,10 @@ struct OrderDetailPage: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+        }
+        .sheet(item: $failingQc) { state in
+            QcFailSheet(order: order, state: state) { _ in Task { await onChanged() } }
+                .presentationDetents([.large])
         }
         .sheet(isPresented: $duplicating) {
             DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency)
@@ -814,17 +820,30 @@ struct OrderDetailPage: View {
                 .disabled(true)
             }
         } else if Self.qcHoldsCancel(status: order.status, voided: order.voided || reversal?.voided == true) {
-            // The Mac never cancels a job in QC: its Cancel asks for the
-            // inspection's result (scrap, reprint or back to Pending), so the
-            // pass rate and the scrap cost count it. The phone has no QC-fail
-            // sheet yet, so it sends the person there (plan j11-qc-fail-parity).
-            Button {} label: {
-                Image(systemName: "xmark.circle")
-                Text(L10n.tr("job.cancel_qc"))
-                Text(L10n.tr("job.cancel_qc.why"))
+            // A job in QC is never cancelled (Turki, Dec 16): it is failed —
+            // scrapped, reprinted or sent back to Pending — so the pass rate and
+            // the scrap cost count it. On the phone that holds the book, the
+            // QC-fail sheet (531:3); elsewhere a greyed row to the Mac (QF·6).
+            if api.mayFailQc {
+                Button(role: .destructive) { openQcFail() } label: {
+                    Label(L10n.tr("qcfail.title"), systemImage: "xmark.seal")
+                }
+                .disabled(!api.canWrite || isUpdating || moves.pending != nil)
+            } else {
+                Button {} label: {
+                    Image(systemName: "xmark.seal")
+                    Text(L10n.tr("qcfail.on_mac"))
+                    Text(L10n.tr("qcfail.on_mac.why"))
+                }
+                .disabled(true)
             }
-            .disabled(true)
         }
+    }
+
+    /// The QC-fail sheet, on the phone that holds the book; elsewhere why not.
+    private func openQcFail() {
+        if let state = api.qcFailState(orderId: order.id) { failingQc = state }
+        else { errorMessage = L10n.tr("qcfail.on_mac.why") }
     }
 
     /// Whether More lists Cancel job at all (either row): not on a quote,
@@ -920,6 +939,9 @@ struct OrderDetailPage: View {
             if api.mayMarkDelivered { handingOver = true } else { shipping = true }
         case "ship": shipping = true
         case "record_payment": recordingPayment = true
+        // Leaving inspection for anywhere but Completed is a failed check: the
+        // QC-fail sheet, never a bare move that records no failure.
+        case "fail_check": openQcFail()
         default:
             if let to = step.to { Task { await setStatus(to) } }
         }
