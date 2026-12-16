@@ -34,6 +34,7 @@ struct QcFailSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     subject
@@ -42,8 +43,18 @@ struct QcFailSheet: View {
                     if state.reprintFlow { scrapOrReprint }
                     if let error { V2Note(text: error, tone: KhaytDesign.late, symbol: "exclamationmark.circle") }
                     buttons
+                    Color.clear.frame(height: 1).id("qcfail.bottom")
                 }
                 .padding(16)
+            }
+            #if DEBUG
+            // `-KhaytQcFailShotBottom YES`: the shots of the buttons (Dev Hub, Dec 16).
+            .task {
+                guard UserDefaults.standard.bool(forKey: "KhaytQcFailShotBottom") else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                proxy.scrollTo("qcfail.bottom", anchor: .bottom)
+            }
+            #endif
             }
             .scrollDismissesKeyboard(.interactively)
             .background(KhaytDesign.ground.ignoresSafeArea())
