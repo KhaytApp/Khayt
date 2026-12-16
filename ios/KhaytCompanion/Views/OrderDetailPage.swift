@@ -717,8 +717,11 @@ struct OrderDetailPage: View {
                     .disabled(!api.canWrite || followingUp)
                 Button { showingHistory = true } label: { Label(L10n.tr("quote.history"), systemImage: "clock.arrow.circlepath") }
             }
-            Button(role: .destructive) { confirmingDecline = true } label: { Label(L10n.tr("quote.decline"), systemImage: "xmark") }
-                .disabled(!api.canWrite || isUpdating)
+            // Only where it can be done: the phone that writes the book (`mayDeclineQuote`).
+            if api.mayDeclineQuote {
+                Button(role: .destructive) { confirmingDecline = true } label: { Label(L10n.tr("quote.decline"), systemImage: "xmark") }
+                    .disabled(!api.canWrite || isUpdating)
+            }
         }
         if canRecordPayment, !stepCodes.contains("record_payment") {
             Button { recordingPayment = true } label: { Label(L10n.tr("pay.modal_title"), systemImage: "banknote") }

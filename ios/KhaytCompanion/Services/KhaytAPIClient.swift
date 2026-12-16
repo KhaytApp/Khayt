@@ -270,6 +270,14 @@ final class KhaytAPIClient: ObservableObject {
     /// The book, when this phone may write it.
     var writableBook: CompanionBook? { mayWriteBook ? book : nil }
 
+    /// May this phone decline a quote? Decline CANCELS it (`QuoteAnswer`), and
+    /// only the phone that writes the book can: there, the shop's status rule
+    /// runs (`engine.moveJob`). Any other phone would send `PATCH /api/orders/:id
+    /// {status:"cancelled"}`, which the route refuses with 400 "Invalid status"
+    /// (`lib/lan-rest.js` `ORDER_STATUSES`), so the row is not offered at all
+    /// until the route takes a quote's decline under `quote:write` (J11 B2).
+    var mayDeclineQuote: Bool { writableBook?.exists ?? false }
+
     /// For an edit that only the book can carry: refused on a phone that may
     /// not write it, before anything is written.
     func requireBookWrite() throws {
