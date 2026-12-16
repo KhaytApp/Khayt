@@ -497,6 +497,7 @@ const hubAPI = {
   phonePairApprove: (arg)  => ipcRenderer.invoke('hub:phone-pair-approve', arg),
   phonePairDeny: ()        => ipcRenderer.invoke('hub:phone-pair-deny'),
   setLanDeviceRole: (arg)  => ipcRenderer.invoke('hub:lan-device-role', arg),
+  setLanDeviceGrant: (arg) => ipcRenderer.invoke('hub:lan-device-grant', arg),
   // A paired slicer plugin, its prices, the "From slicer" inbox and the
   // OctoPrint upload (lib/main/connector-*.js, slicer-*.js). No screen calls
   // these yet; main decides who may, and the switches are main's.

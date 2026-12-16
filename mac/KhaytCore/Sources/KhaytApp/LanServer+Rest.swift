@@ -151,7 +151,7 @@ extension LanServer {
                 // (`orders:manage`, which no token can hold — #3154); and as
                 // the bed-clear route does, a route for signed phones refuses
                 // a token itself too, so a later scope change cannot open it.
-                if ["payment", "shared", "ship", "shipped"].contains(rest), request.tokenScoped {
+                if ["payment", "shared", "ship", "shipped", "delivered"].contains(rest), request.tokenScoped {
                     return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
                 }
                 switch rest {
@@ -164,6 +164,9 @@ extension LanServer {
                     return await restWrite(request, "orderShip") { [.string(id), $0, self.restContext()] }
                 case "shipped":
                     return await restWrite(request, "orderShipped") { _ in [.string(id), self.restContext()] }
+                // Handed over (J11 B2): deliveredAt on a finished job, orders:write.
+                case "delivered":
+                    return await restWrite(request, "orderDelivered") { _ in [.string(id), self.restContext()] }
                 default:
                     break
                 }
@@ -240,8 +243,7 @@ extension LanServer {
             return .object(["device": .string(who), "role": .string("token")])
         }
         if let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) {
-            let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
-                                                  rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+            let device = KhaytEngine.deviceRecord(stored: stored)
             let role = (try? await host.engine.deviceRole(device)) ?? "viewer"
             return .object(["device": .string(id), "role": .string(role)])
         }

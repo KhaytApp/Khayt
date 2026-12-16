@@ -16,12 +16,26 @@ extension KhaytEngine {
 
     /// A device as the rule reads it: `kind`, `role` and `rolesVersion`
     /// exactly as stored. An absent field is absent, never an empty string.
-    public static func deviceRecord(kind: String?, role: String?, rolesVersion: Int?) -> JSONValue {
+    public static func deviceRecord(kind: String?, role: String?, rolesVersion: Int?, grants: [String] = []) -> JSONValue {
         var o: [String: JSONValue] = [:]
         if let kind { o["kind"] = .string(kind) }
         if let role { o["role"] = .string(role) }
         if let rolesVersion { o["rolesVersion"] = .number(Double(rolesVersion)) }
+        // The owner's grants as stored (J11 B2); the rule honours them on a manager phone only.
+        if !grants.isEmpty { o["grants"] = .array(grants.map(JSONValue.string)) }
         return .object(o)
+    }
+
+    /// The same, from `LanDevices.rulesRecord`'s strings (grants comma-joined).
+    public static func deviceRecord(stored: [String: String]) -> JSONValue {
+        deviceRecord(kind: stored["kind"], role: stored["role"], rolesVersion: stored["rolesVersion"].flatMap(Int.init),
+                     grants: (stored["grants"] ?? "").split(separator: ",").map(String.init))
+    }
+
+    /// `heldScopes(device)`: what this device may do, its role's scopes and
+    /// the owner's grants that count on it. What `/api/devices/self` answers.
+    public func deviceHeldScopes(_ device: JSONValue) throws -> [String] {
+        try runtime.call2("KhaytDeviceRoles.heldScopes(ARG0).slice()", [device], as: [String].self)
     }
 
     /// `allowsDevice(device, path, method)`. `path` is the path the router

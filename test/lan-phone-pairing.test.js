@@ -296,7 +296,7 @@ test('a phone pairs by code: the numbers agree, the person approves with a role,
   const self = await signed(dev, 'GET', '/api/devices/self');
   assert.equal(self.status, 200);
   // `can`: an operator may make jobs, so it is offered Duplicate job (POST /api/orders/:id/duplicate).
-  assert.deepEqual(self.json, { deviceId: dev.out.deviceId, role: 'operator', scopes: [...Roles.scopesFor('operator')], can: ['duplicate-job'] });
+  assert.deepEqual(self.json, { deviceId: dev.out.deviceId, role: 'operator', scopes: [...Roles.scopesFor('operator')], can: ['duplicate-job', 'mark-delivered'] });
   assert.ok(macOk(dev, self), '/api/devices/self is signed back');
 });
 
@@ -614,7 +614,7 @@ test('POST /api/network/switch: an owner\'s phone turns the switch on and off, e
   try {
     const owner = await enrolWithPin();
     const self = await signed(owner, 'GET', '/api/devices/self');
-    assert.deepEqual(self.json.can, ['network-switch', 'duplicate-job'], 'an owner\'s phone is told the route is here');
+    assert.deepEqual(self.json.can, ['network-switch', 'duplicate-job', 'cancel-job', 'decline-quote', 'mark-delivered'], 'an owner\'s phone is told the route is here');
     // ON, keeping cloud: published FIRST (the book still off), then written, then the window told.
     const on = await signed(owner, 'POST', '/api/network/switch', { offline: true, keep: ['cloud'], seen: '2026-11-20T10:00:00Z', seenKeep: ['storefront'] });
     assert.equal(on.status, 200, on.text);
@@ -836,4 +836,121 @@ test('while pairing by code is on, enrolling on the PIN is 410 for every shape, 
     }
   }
   assert.equal(lanDevices.list().length, before, 'nothing enrolled');
+});
+
+// ── Cancel and Delivered over the LAN (J11 B2) ─────────────────────────────
+
+const jobs = () => JSON.stringify(store.printLog);
+function addJobs() {
+  const extra = [
+    { id: 'b2-run', project: 'Run', client: 'C', status: 'printing', date: '2026-12-01', price: 90, paidAmount: 30 },
+    { id: 'b2-run2', project: 'Run 2', client: 'C', status: 'pending', date: '2026-12-01' },
+    { id: 'b2-qc', project: 'Inspect', client: 'C', status: 'qc', date: '2026-12-01' },
+    { id: 'b2-q', project: 'Quote', client: 'C', status: 'quote', date: '2026-12-01' },
+    { id: 'b2-done', project: 'Done', client: 'C', status: 'completed', date: '2026-12-01', completedAt: '2026-12-10T10:00:00.000Z' },
+  ];
+  store = { ...store, printLog: store.printLog.filter((o) => !String(o.id).startsWith('b2-')).concat(extra) };
+}
+const statusOf = (id) => store.printLog.find((o) => o.id === id).status;
+
+test('B2: a manager without the grant is refused 403 role-scope, the book untouched; with it the job cancels', async () => {
+  addJobs();
+  const dev = await pairPhone('manager');
+  const before = jobs();
+  const refused = await signed(dev, 'PATCH', '/api/orders/b2-run', { status: 'cancelled' });
+  assert.deepEqual([refused.status, refused.json], [403, { reason: 'role-scope', required: 'orders:cancel' }]);
+  assert.ok(macOk(dev, refused), 'the refusal is signed');
+  assert.equal(jobs(), before);
+  let self = await signed(dev, 'GET', '/api/devices/self');
+  assert.ok(!self.json.scopes.includes('orders:cancel') && !self.json.can.includes('cancel-job'));
+  assert.ok(self.json.can.includes('decline-quote') && self.json.can.includes('mark-delivered'));
+
+  // Only the owner at this computer ticks it.
+  asOperator('manager');
+  assert.deepEqual(await ipc('hub:lan-device-grant', { deviceId: dev.out.deviceId, grant: 'orders:cancel', on: true }), { ok: false, error: 'not_permitted' });
+  asOwner();
+  assert.deepEqual(await ipc('hub:lan-device-grant', { deviceId: dev.out.deviceId, grant: 'orders:cancel', on: true }), { ok: true });
+  self = await signed(dev, 'GET', '/api/devices/self');
+  assert.ok(self.json.scopes.includes('orders:cancel') && self.json.can.includes('cancel-job'));
+
+  const ok = await signed(dev, 'PATCH', '/api/orders/b2-run', { status: 'cancelled' });
+  assert.equal(ok.status, 200, ok.text);
+  assert.ok(macOk(dev, ok), 'the cancel is signed back');
+  assert.deepEqual([ok.json.ok, ok.json.order.id, ok.json.order.status], [true, 'b2-run', 'cancelled']);
+  assert.equal(statusOf('b2-run'), 'cancelled');
+  assert.equal(store.printLog.find((o) => o.id === 'b2-run').paidAmount, 30, 'payments kept');
+
+  // Again: the same answer, nothing written.
+  const mid = jobs();
+  const again = await signed(dev, 'PATCH', '/api/orders/b2-run', { status: 'cancelled' });
+  assert.deepEqual([again.status, again.json.order.status], [200, 'cancelled']);
+  assert.equal(jobs(), mid);
+
+  // QC: the gate's refusal as is.
+  const qc = await signed(dev, 'PATCH', '/api/orders/b2-qc', { status: 'cancelled' });
+  assert.deepEqual([qc.status, qc.json], [409, { error: 'Move refused', code: 'qc_fail_not_cancel', params: {} }]);
+  assert.equal(statusOf('b2-qc'), 'qc');
+
+  // A demotion clears the grant; promoted again, still refused until the owner ticks it again.
+  assert.deepEqual(await ipc('hub:lan-device-role', { deviceId: dev.out.deviceId, role: 'viewer' }), { ok: true });
+  assert.equal((await signed(dev, 'PATCH', '/api/orders/b2-run2', { status: 'cancelled' })).status, 403);
+  assert.deepEqual(await ipc('hub:lan-device-role', { deviceId: dev.out.deviceId, role: 'manager' }), { ok: true });
+  const still = await signed(dev, 'PATCH', '/api/orders/b2-run2', { status: 'cancelled' });
+  assert.deepEqual([still.status, still.json.required], [403, 'orders:cancel']);
+  assert.equal(statusOf('b2-run2'), 'pending');
+});
+
+test('B2: a cancel replays by Idempotency-Key: the lost reply asked again gets the same answer', async () => {
+  addJobs();
+  const dev = await pairPhone('manager');
+  assert.deepEqual(await ipc('hub:lan-device-grant', { deviceId: dev.out.deviceId, grant: 'orders:cancel', on: true }), { ok: true });
+  const text = JSON.stringify({ status: 'cancelled' });
+  const send = async () => {
+    const headers = { ...sign(dev, 'PATCH', '/api/orders/b2-run2', text), 'idempotency-key': 'b2-cancel-1' };
+    return call('PATCH', '/api/orders/b2-run2', { headers, body: text });
+  };
+  const first = await send();
+  assert.equal(first.status, 200, first.text);
+  const written = jobs();
+  const replay = await send();
+  assert.deepEqual([replay.status, replay.json], [first.status, first.json]);
+  assert.equal(jobs(), written);
+});
+
+test('B2: declining a quote needs only quote:write; an operator cannot', async () => {
+  addJobs();
+  const op = await pairPhone('operator');
+  const no = await signed(op, 'PATCH', '/api/orders/b2-q', { status: 'cancelled' });
+  assert.deepEqual([no.status, no.json], [403, { reason: 'role-scope', required: 'quote:write' }]);
+  assert.equal(statusOf('b2-q'), 'quote');
+  const mgr = await pairPhone('manager');
+  const yes = await signed(mgr, 'PATCH', '/api/orders/b2-q', { status: 'cancelled' });
+  assert.equal(yes.status, 200, yes.text);
+  assert.equal(statusOf('b2-q'), 'cancelled');
+});
+
+test('B2: POST /delivered: an operator hands a finished job over; again is unchanged; not finished 409; a viewer 403', async () => {
+  addJobs();
+  const op = await pairPhone('operator');
+  const out = await signed(op, 'POST', '/api/orders/b2-done/delivered', {});
+  assert.equal(out.status, 200, out.text);
+  assert.ok(macOk(op, out));
+  const job = store.printLog.find((o) => o.id === 'b2-done');
+  assert.deepEqual(out.json, { ok: true, order: { id: 'b2-done', status: 'completed', deliveredAt: job.deliveredAt } });
+  const written = jobs();
+  const again = await signed(op, 'POST', '/api/orders/b2-done/delivered', {});
+  assert.deepEqual([again.status, again.json.unchanged], [200, true]);
+  assert.equal(jobs(), written);
+  const early = await signed(op, 'POST', '/api/orders/b2-run2/delivered', {});
+  assert.deepEqual([early.status, early.json], [409, { error: 'Only a finished job can be marked delivered.', code: 'not_completed' }]);
+  const viewer = await pairPhone('viewer');
+  const refused = await signed(viewer, 'POST', '/api/orders/b2-done/delivered', {});
+  assert.deepEqual([refused.status, refused.json], [403, { reason: 'role-scope', required: 'orders:write' }]);
+});
+
+test('B2: pairing never carries a grant in, whatever the phone sends', async () => {
+  const dev = await pairPhone('manager');
+  const listed = lanDevices.list().find((d) => d.deviceId === dev.out.deviceId);
+  assert.equal(listed.grants, undefined);
+  assert.equal(lanDevices.rulesRecord(dev.out.deviceId).grants, undefined);
 });

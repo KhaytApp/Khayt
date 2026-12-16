@@ -3294,8 +3294,7 @@ final class LanServer {
         guard let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) else {
             return .json(401, #"{"reason":"device-unknown"}"#)
         }
-        let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
-                                              rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+        let device = KhaytEngine.deviceRecord(stored: stored)
         // ── A KEY SENT TWICE IS NOT READ (Nov 26 review, MED-1) ──────────
         // The rule below reads the body with JavaScript, where the LAST of a
         // repeated key wins; the routes read it in Swift, where the FIRST
@@ -3461,10 +3460,11 @@ final class LanServer {
               let stored = host.devices.rulesRecord(id) else {
             return .json(403, #"{"reason":"device-auth"}"#)
         }
-        let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
-                                              rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+        let device = KhaytEngine.deviceRecord(stored: stored)
+        // `scopes`: what this phone HOLDS, its role's and the owner's grants that
+        // count on it (`heldScopes`; J11 B2: orders:cancel on a ticked manager).
         guard let role = try? await host.engine.deviceRole(device),
-              let scopes = try? await host.engine.deviceScopes(role: role) else {
+              let scopes = try? await host.engine.deviceHeldScopes(device) else {
             return .json(500, #"{"reason":"role"}"#)
         }
         // `can`: the phone writes this Mac serves that are not a scope in the
@@ -3490,6 +3490,11 @@ final class LanServer {
         // when this signed list says so (and, having seen it once from this Mac, keeps asking: a list
         // without it later is a downgrade, not a reason to stop).
         if scopes.contains("book:read") { can.append(.string("store-seal")) }
+        // J11 B2: cancelling a job (orders:cancel), declining a quote (quote:write)
+        // and handing a finished job over (orders:write), all served here.
+        if scopes.contains("orders:cancel") { can.append(.string("cancel-job")) }
+        if scopes.contains("quote:write") { can.append(.string("decline-quote")) }
+        if scopes.contains("orders:write") { can.append(.string("mark-delivered")) }
         let answer: JSONValue = .object(["deviceId": .string(id), "role": .string(role),
                                          "scopes": .array(scopes.map(JSONValue.string)),
                                          "can": .array(can)])
