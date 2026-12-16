@@ -948,6 +948,7 @@
 "quote.decline" = "拒绝";
 "quote.decline_q" = "拒绝此报价？";
 "quote.decline_body" = "它将从“报价”中移出，并以已取消状态保留在历史中。";
+"quote.decline.needs_manager" = "拒绝报价需要经理的手机。未做任何更改。";
 "licence.not_for_sale" = "无销售授权";
 "licence.nc_line" = "%1$@：其许可不允许销售打印件。";
 "licence.expired_line" = "%1$@：购买的许可已于 %2$@ 到期。";

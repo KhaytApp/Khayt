@@ -948,6 +948,7 @@
 "quote.decline" = "Rechazar";
 "quote.decline_q" = "¿Rechazar este presupuesto?";
 "quote.decline_body" = "Sale de Presupuestos y queda en el Historial como cancelado.";
+"quote.decline.needs_manager" = "Rechazar un presupuesto requiere el teléfono de un gerente. No se cambió nada.";
 "licence.not_for_sale" = "Sin licencia para la venta";
 "licence.nc_line" = "%1$@: su licencia no permite vender impresiones.";
 "licence.expired_line" = "%1$@: la licencia comprada caducó el %2$@.";

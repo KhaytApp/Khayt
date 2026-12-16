@@ -948,6 +948,7 @@
 "quote.decline" = "Ablehnen";
 "quote.decline_q" = "Dieses Angebot ablehnen?";
 "quote.decline_body" = "Es verlässt die Angebote und bleibt als storniert im Verlauf.";
+"quote.decline.needs_manager" = "Ein Angebot ablehnen kann nur ein Telefon mit Managerrechten. Es wurde nichts geändert.";
 "licence.not_for_sale" = "Nicht zum Verkauf lizenziert";
 "licence.nc_line" = "%1$@: Die Lizenz erlaubt keinen Verkauf von Drucken.";
 "licence.expired_line" = "%1$@: Die gekaufte Lizenz ist am %2$@ abgelaufen.";

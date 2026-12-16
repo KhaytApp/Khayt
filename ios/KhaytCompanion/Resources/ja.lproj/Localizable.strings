@@ -948,6 +948,7 @@
 "quote.decline" = "辞退";
 "quote.decline_q" = "この見積を辞退しますか？";
 "quote.decline_body" = "見積から外れ、キャンセル済みとして履歴に残ります。";
+"quote.decline.needs_manager" = "見積もりの辞退にはマネージャーの端末が必要です。何も変更されていません。";
 "licence.not_for_sale" = "販売ライセンスなし";
 "licence.nc_line" = "%1$@: ライセンス上、印刷物の販売は許可されていません。";
 "licence.expired_line" = "%1$@: 購入したライセンスは%2$@に終了しました。";

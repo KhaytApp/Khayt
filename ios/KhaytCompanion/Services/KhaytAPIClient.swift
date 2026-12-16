@@ -512,6 +512,8 @@ final class KhaytAPIClient: ObservableObject {
             if scope == "owner" { return .server(L10n.tr("route.mac_update")) }
             // The owner's grant was taken back since the Mac listed it.
             if scope == "orders:cancel" { return .server(L10n.tr("job.cancel.not_granted")) }
+            // A manager's phone declines too: not "the owner's phone".
+            if scope == "quote:write" { return .server(L10n.tr("quote.decline.needs_manager")) }
             return .server(L10n.tr("role.needs_owner_phone"))
         }
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),

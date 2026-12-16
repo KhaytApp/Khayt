@@ -948,6 +948,7 @@
 "quote.decline" = "Reddet";
 "quote.decline_q" = "Bu teklif reddedilsin mi?";
 "quote.decline_body" = "Tekliflerden çıkar ve iptal edilmiş olarak Geçmiş’te kalır.";
+"quote.decline.needs_manager" = "Teklifi reddetmek için yönetici telefonu gerekir. Hiçbir şey değiştirilmedi.";
 "licence.not_for_sale" = "Satış lisansı yok";
 "licence.nc_line" = "%1$@: lisansı baskıların satılmasına izin vermiyor.";
 "licence.expired_line" = "%1$@: satın alınan lisans %2$@ tarihinde sona erdi.";

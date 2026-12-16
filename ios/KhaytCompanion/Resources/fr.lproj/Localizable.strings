@@ -948,6 +948,7 @@
 "quote.decline" = "Décliner";
 "quote.decline_q" = "Décliner ce devis ?";
 "quote.decline_body" = "Il quitte les devis et reste dans l’historique comme annulé.";
+"quote.decline.needs_manager" = "Refuser un devis demande le téléphone d’un responsable. Rien n’a été modifié.";
 "licence.not_for_sale" = "Vente non autorisée par la licence";
 "licence.nc_line" = "%1$@ : sa licence n’autorise pas la vente des impressions.";
 "licence.expired_line" = "%1$@ : la licence achetée a expiré le %2$@.";

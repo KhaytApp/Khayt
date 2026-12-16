@@ -125,7 +125,7 @@ final class RouteCancelDeliveredTests: XCTestCase {
     func testEachRefusalIsSaidInWords() async {
         let cases: [(Int, String, String)] = [
             (403, #"{"reason":"role-scope","required":"orders:cancel"}"#, "job.cancel.not_granted"),
-            (403, #"{"reason":"role-scope","required":"quote:write"}"#, "role.needs_owner_phone"),
+            (403, #"{"reason":"role-scope","required":"quote:write"}"#, "quote.decline.needs_manager"),
             (409, #"{"error":"Move refused","code":"qc_fail_not_cancel","params":{}}"#, "job.cancel_qc.why"),
             (409, #"{"error":"This job is voided or credited.","code":"not_cancellable"}"#, "job.cancel.not_cancellable"),
             (404, #"{"error":"Order not found"}"#, "route.order_gone"),
@@ -180,6 +180,33 @@ final class RouteCancelDeliveredTests: XCTestCase {
         let words = await said { try await api.markDelivered(orderId: "J-4") }
         XCTAssertEqual(words, L10n.tr("alert.print.needs_book"))
         XCTAssertFalse(RoleMac.asked.contains { $0.contains("/delivered") })
+    }
+
+    // MARK: - The screenshot flag is a debug build's alone
+
+    /// `-KhaytGrants` (no book write, the grants set by hand) and the test
+    /// seam `debugSetMacCan` exist only under `#if DEBUG`: every line naming
+    /// them, in every source file, sits inside a DEBUG region, so a release
+    /// build cannot read the flag (it would not compile a use outside one).
+    func testTheGrantsFlagIsDebugOnly() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        var seen = 0
+        for file in files {
+            var stack: [Bool] = []   // per open #if: is this branch a DEBUG one?
+            for (n, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n").enumerated() {
+                let t = line.trimmingCharacters(in: .whitespaces)
+                if t.hasPrefix("#if ") { stack.append(t == "#if DEBUG"); continue }
+                if t.hasPrefix("#else") || t.hasPrefix("#elseif") { if !stack.isEmpty { stack[stack.count - 1] = false }; continue }
+                if t.hasPrefix("#endif") { _ = stack.popLast(); continue }
+                guard ["KhaytGrants", "debugGrants", "debugSetMacCan"].contains(where: { line.contains($0) }) else { continue }
+                seen += 1
+                XCTAssertTrue(stack.contains(true), "\(file.lastPathComponent):\(n + 1) outside #if DEBUG: \(t)")
+            }
+        }
+        XCTAssertGreaterThanOrEqual(seen, 6, "the sweep found the flag's lines")
     }
 
     // MARK: - The page

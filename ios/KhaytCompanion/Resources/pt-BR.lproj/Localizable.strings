@@ -948,6 +948,7 @@
 "quote.decline" = "Recusar";
 "quote.decline_q" = "Recusar este orçamento?";
 "quote.decline_body" = "Ele sai de Orçamentos e fica no Histórico como cancelado.";
+"quote.decline.needs_manager" = "Recusar um orçamento exige o celular de um gerente. Nada foi alterado.";
 "licence.not_for_sale" = "Sem licença para venda";
 "licence.nc_line" = "%1$@: a licença não permite vender impressões.";
 "licence.expired_line" = "%1$@: a licença comprada terminou em %2$@.";
