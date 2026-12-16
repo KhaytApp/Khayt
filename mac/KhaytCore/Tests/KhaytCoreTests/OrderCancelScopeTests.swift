@@ -42,6 +42,19 @@ import Testing
         }
     }
 
+    @Test("the Swift held scopes say orders:cancel exactly where the rule lets the device cancel")
+    func heldAgrees() async throws {
+        let engine = try KhaytEngine()
+        let job: JSONValue = .object(["id": .string("J-1"), "status": .string("pending")])
+        for c in Self.cases {
+            let held = try await engine.deviceHeldScopes(c.device)
+            let role = try await engine.deviceRole(c.device)
+            let rule = try await engine.deviceAllowsRequest(c.device, path: "/api/orders/J-1", method: "PATCH",
+                                                            bodyText: #"{"status":"cancelled"}"#, job: job)
+            #expect(rule.ok == (role == "owner" || held.contains("orders:cancel")), "\(c.name)")
+        }
+    }
+
     @Test("the record from the device store carries its grants to the rule")
     func storedRecord() async throws {
         let engine = try KhaytEngine()

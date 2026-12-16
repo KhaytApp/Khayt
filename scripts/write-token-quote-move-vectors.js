@@ -15,7 +15,9 @@ const book = (status, extra) => ({ settings: { currency: 'SAR', invoicePrefix: '
 const CASES = [
   { name: 'a token moves a quote to pending: refused, no invoice number', from: 'quote', to: 'pending', viaToken: true },
   { name: 'a token sends a job back to quote: 400, quote is not a status this route takes (so no token reaches it)', from: 'pending', to: 'quote', viaToken: true },
-  { name: 'a token cancels a quote: 400, cancelled is not a status this route takes', from: 'quote', to: 'cancelled', viaToken: true },
+  // Since J11 B2 the route takes 'cancelled'; a token declining a quote is refused as any token's quote move is.
+  { name: 'a token declines a quote: refused, quotes:write', from: 'quote', to: 'cancelled', viaToken: true },
+  { name: 'a token cancels a job: refused, orders:cancel is no token\'s scope', from: 'pending', to: 'cancelled', viaToken: true },
   { name: 'a token moves an order along (pending to printing): allowed', from: 'pending', to: 'printing', viaToken: true },
   { name: 'not a token (a role-checked phone or the PIN) moves a quote to pending: allowed, numbered', from: 'quote', to: 'pending', viaToken: false },
   { name: 'a token moves a HELD quote (On hold, quote attached, no yes) to pending: refused, it is still a quote (#3166 review)', from: 'on_hold', extra: { hasQuote: true }, to: 'pending', viaToken: true },
