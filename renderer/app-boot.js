@@ -354,12 +354,19 @@ async function mergeOrderFromDisk(id, opts) {
  * job, so an editor open on any record keeps saving into the record the book holds (#3415 review).
  *
  * 1. Every pending edit is written FIRST (flushSave), and again if one arrived while the book was
- *    being read, so an edit made a moment ago is saved, never replaced by the read-back.
+ *    being read, so an edit made a moment ago is saved, never replaced by the read-back. With nothing
+ *    pending NOTHING is written: a save already on its way is waited for, and that is all. A whole-book
+ *    save here would send the window's older copies of what the phone just wrote, which main's save
+ *    guard reads as a window behind and tells again: three writes and two renders for one push.
  * 2. Each record on disk is copied into the window's object of the same id (or added); a record
  *    that left the book leaves the window when the book holds its tombstone. One the window holds
  *    that the book has neither seen nor deleted stays (it is this window's, still being saved).
  * 3. The read-back records are KNOWN to the change index (KhaytSync.markKnown): the next save must
  *    not re-stamp what the phone wrote, or the phone's next edit from that rev is refused as stale.
+ *    A job missing its date, status or project is completed as every screen reads it ('' : the Mac's
+ *    decode, KhaytStoreValidate.normalizeOrder) BEFORE it is merged and told to the index: left to
+ *    applyStoreFromSnapshot it came back as a COPY (an open editor detached) and with content the
+ *    index had not been told (re-stamped by the next save).
  * → true when something was taken.
  */
 async function mergeCollectionsFromDisk(names) {
@@ -376,7 +383,9 @@ async function mergeCollectionsFromDisk(names) {
   let fresh = null;
   let editing = false;
   for (let tries = 0; tries < 3; tries++) {
-    if (typeof flushSave === 'function') { const saving = flushSave(); noteSaved(); await saving; } else noteSaved();
+    const pending = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
+    if (pending && typeof flushSave === 'function') { const saving = flushSave(); noteSaved(); await saving; }
+    else { noteSaved(); if (typeof _saveChain !== 'undefined' && _saveChain) await _saveChain; }
     fresh = await window.hubAPI.loadStore();
     editing = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
     if (!editing) break;   // nothing new since the flush
@@ -401,8 +410,9 @@ async function mergeCollectionsFromDisk(names) {
     const onDisk = new Set();
     const rows = [];
     const took = [];
-    for (const f of fresh[n]) {
-      if (!f || typeof f !== 'object') continue;
+    for (const raw of fresh[n]) {
+      if (!raw || typeof raw !== 'object') continue;
+      const f = n === 'printLog' && typeof KhaytStoreValidate !== 'undefined' ? KhaytStoreValidate.normalizeOrder(raw) : raw;
       const r = f.id != null ? byId.get(f.id) : null;
       if (f.id != null) onDisk.add(f.id);
       if (r && editedHere(n, r)) {
@@ -434,6 +444,65 @@ async function mergeCollectionsFromDisk(names) {
     }
   } catch (e) { console.error('lan-book-updated: markKnown failed:', e); }
   return true;
+}
+
+/**
+ * WHAT A PHONE'S CHANGE REDRAWS: the screens that show the collections it changed, and nothing else.
+ * Not initialRender, which re-runs the boot checks (recurring orders, subscription billing, due-date
+ * notices) and redraws every screen, settings included, for each push. A collection not listed here
+ * redraws the job screens, which is what most pushes touch.
+ */
+const BOOK_UPDATE_RENDERS = Object.freeze({
+  printLog: ['renderLogs', 'renderKanban', 'renderDashboard'],
+  inventory: ['renderInventory', 'renderDashboard'],
+  stockMoves: ['renderInventory'],
+  stockSuperseded: ['renderInventory'],
+  consumables: ['renderConsumables'],
+  waitingList: ['renderWaitingList', 'updateWaitingBadge'],
+  waitingListHistory: ['renderWaitingList'],
+  expenses: ['renderExpenses'],
+  wasteLog: ['renderWasteLog'],
+  clients: ['renderClients'],
+  suppliers: ['renderSuppliers'],
+  machMaintTasks: ['renderMachines'],
+  machMaintLog: ['renderMachines'],
+  tombstones: [],
+  auditLog: [],
+});
+const BOOK_UPDATE_DEFAULT = Object.freeze(['renderLogs', 'renderKanban', 'renderDashboard']);
+
+/**
+ * Redraw after a phone's change, keeping the person at the keyboard where they were: a field being
+ * typed in that a redraw replaced gets its focus, text and caret back on its successor (same id),
+ * so a search box or a filter is not emptied under someone mid-word while a phone syncs.
+ */
+function renderAfterBookUpdate(names) {
+  const fns = [];
+  for (const n of names) for (const f of (BOOK_UPDATE_RENDERS[n] || BOOK_UPDATE_DEFAULT)) if (!fns.includes(f)) fns.push(f);
+  if (!fns.length) return;
+  const active = document.activeElement;
+  const typing = active && active.id && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) ? {
+    id: active.id, value: active.value,
+    start: typeof active.selectionStart === 'number' ? active.selectionStart : null,
+    end: typeof active.selectionEnd === 'number' ? active.selectionEnd : null,
+  } : null;
+  for (const f of fns) {
+    const fn = typeof globalThis[f] === 'function' ? globalThis[f] : null;
+    if (!fn) continue;   // the Bed Ready flavour ships without some screens
+    try { fn(); } catch (e) { console.error('lan-book-updated: ' + f + ':', e); }
+  }
+  try { if (typeof i18n !== 'undefined') i18n.applyToDom(); } catch (_) { /* labels only */ }
+  try { if (typeof refreshCurrencyLabels === 'function') refreshCurrencyLabels(); } catch (_) { /* labels only */ }
+  if (typing && document.activeElement !== active) {
+    const now = document.getElementById(typing.id);
+    if (now && now !== active && /^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName)) {
+      if (now.value !== typing.value) now.value = typing.value;
+      try { now.focus({ preventScroll: true }); } catch (_) { now.focus(); }
+      if (typing.start !== null && typeof now.setSelectionRange === 'function') {
+        try { now.setSelectionRange(typing.start, typing.end); } catch (_) { /* not a text field */ }
+      }
+    }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -988,7 +1057,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
     if (!names.length) return;
     try {
-      if (await mergeCollectionsFromDisk(names)) initialRender();
+      if (await mergeCollectionsFromDisk(names)) renderAfterBookUpdate(names);
     } catch (e) { console.error('lan-book-updated:', e); }
   });
 
