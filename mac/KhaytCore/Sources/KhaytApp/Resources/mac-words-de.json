@@ -1410,6 +1410,7 @@
  "mac.life_unretire": "Wieder in Betrieb nehmen",
  "mac.linked_download": "Auf diesen Mac laden",
  "mac.linked_hint": "Ein NAS, ein externes Laufwerk oder ein freigegebener Ordner: Seine Modelle erscheinen in der Bibliothek, vermessen und mit Bild, und bleiben genau dort, wo sie sind – nichts wird kopiert, verschoben oder gelöscht. Beim Aufheben der Verknüpfung verschwinden sie aus der Bibliothek, die Dateien bleiben unberührt.",
+ "mac.linked_open_with": "Eine Datei, der im Finder eine „Öffnen mit“-Auswahl gegeben wurde, wird beim Lesen eines Ordners übersprungen, und Khayt öffnet sie nicht.",
  "mac.linked_link": "Ordner verknüpfen",
  "mac.linked_not_vault": "Dieser Ordner ist der eigene der Bibliothek – er ist bereits indexiert.",
  "mac.linked_holds_library": "Dieser Ordner enthält den Ordner der Bibliothek. Verknüpfen Sie stattdessen einen Ordner darin.",

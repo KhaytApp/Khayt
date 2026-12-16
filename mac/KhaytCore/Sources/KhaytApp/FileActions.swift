@@ -26,21 +26,66 @@ enum FileActions {
         revealOnly.contains(url.pathExtension.lowercased())
     }
 
+    /// The kinds Khayt ever hands to the system to OPEN: an ALLOW-list, not a
+    /// list of what runs (#3416 follow-up). A deny-list let `.terminal`,
+    /// `.fileloc`, `.inetloc`, `.webloc`, `.pkg`, `.scpt` and `.workflow`
+    /// through, and an attachment's name comes from the book, which syncs.
+    /// Anything not here is shown in Finder only. Held to the desktop's list
+    /// by `test/fixtures/attachment-openable-vectors.json`.
+    ///
+    /// Models and machine files the library files (`LibraryImport.kinds`,
+    /// less `revealOnly`), pictures, PDFs and plain text, the office formats
+    /// that carry no macros, and video for a time-lapse. Not `.svg` (a browser
+    /// runs its script), not the macro forms or the legacy `doc`/`xls`/`ppt`.
+    nonisolated static let openable: Set<String> = {
+        var kinds = LibraryImport.kinds.subtracting(revealOnly)
+        kinds.formUnion(["png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tif", "tiff", "bmp",
+                         "pdf", "txt", "csv", "rtf",
+                         "docx", "xlsx", "pptx", "odt", "ods", "odp",
+                         "mp4", "mov", "m4v",
+                         // A job vault keeps print files zipped; Archive Utility
+                         // unpacks or browses one and runs nothing in it.
+                         "zip"])
+        return kinds
+    }()
+
+    /// The extension both apps judge a name by (the shared rule): the text
+    /// after the LAST "." of the final component ("/" or "\\" separate),
+    /// lowercased, nothing trimmed. None when that "." is the component's
+    /// first character (".stl") or its last ("x.bat."). Written out rather
+    /// than `URL.pathExtension`, so `"x.bat "` is `"bat "` and
+    /// `"part.stl:evil.exe"` is `"exe"` exactly as on the desktop.
+    nonisolated static func lastExtension(_ name: String) -> String? {
+        let component = name.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""
+        guard let dot = component.lastIndex(of: "."), dot != component.startIndex,
+              component.index(after: dot) != component.endIndex else { return nil }
+        return component[component.index(after: dot)...].lowercased()
+    }
+
+    /// Is a file of this NAME one Khayt opens (`openable`)? By its last
+    /// extension: `boat.stl.command` is a `.command`.
+    nonisolated static func openableName(_ name: String) -> Bool {
+        lastExtension(name).map(openable.contains) ?? false
+    }
+
+    nonisolated static func openableKind(_ url: URL) -> Bool { openableName(url.lastPathComponent) }
+
     /// Would the system RUN this rather than show it (#3416/#3417 review)?
     /// Every file Khayt hands to the system passes through here, the library's
     /// own folder, a model's papers, attachments, receipts and photos as much
     /// as a linked drive. A plain folder opens in Finder and is fine; a bundle
-    /// or an app is not. A file must be plain (`LibraryImport.isRegularFile`:
-    /// no symlink, no Finder alias, no Open With binding, nothing executable).
-    /// Nothing there at all (not even a dangling link, which lstat still sees)
-    /// runs nothing: opening it fails as it always did.
+    /// or an app is not. A file must be a kind Khayt opens (`openable`) and
+    /// plain (`LibraryImport.isRegularFile`: no symlink, no Finder alias, no
+    /// Open With binding, nothing executable). Nothing there at all (not even
+    /// a dangling link, which lstat still sees) runs nothing: opening it fails
+    /// as it always did.
     nonisolated static func runsOnOpen(_ url: URL) -> Bool {
         guard url.isFileURL, (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else { return false }
         let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isApplicationKey, .isSymbolicLinkKey])
         if v?.isDirectory == true, v?.isSymbolicLink != true {
             return v?.isPackage == true || v?.isApplication == true
         }
-        return !LibraryImport.isRegularFile(url)
+        return !openableKind(url) || !LibraryImport.isRegularFile(url)
     }
 
     /// Open a file in what usually opens its kind, or show it in Finder when
