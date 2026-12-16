@@ -125,6 +125,26 @@ test('a library file opened with the system app must be a MODEL where it really 
   } finally { fs.rmSync(lib, { recursive: true, force: true }); }
 });
 
+test('a linked folder picked through a symlink still opens its models by real path (#3417 re-verify 1)', () => {
+  const base = tmpDir();
+  try {
+    const realFolder = path.join(base, 'nas', 'models');
+    fs.mkdirSync(realFolder, { recursive: true });
+    fs.writeFileSync(path.join(realFolder, 'part.stl'), 'solid part\n');
+    fs.writeFileSync(path.join(realFolder, 'run.command'), 'echo hi\n');
+    const picked = path.join(base, 'Linked');                     // the folder as the user picked it
+    fs.symlinkSync(realFolder, picked);
+    const within = (p) => SafeFilePath.realFileWithin(p, { dirs: [picked], exts: SafeFilePath.MODEL_EXTS, fs, path });
+    const r = within(path.join(picked, 'part.stl'));
+    assert.equal(r.ok, true, 'a model under a symlinked linked folder is refused');
+    assert.equal(r.real, fs.realpathSync(path.join(realFolder, 'part.stl')));
+    assert.equal(within(path.join(picked, 'run.command')).ok, false);
+    const outside = path.join(base, 'elsewhere.stl');
+    fs.writeFileSync(outside, 'solid x\n');
+    assert.equal(within(outside).ok, false, 'a model outside the linked folder');
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
 // Folders the app opens as folders, each by the exact expression it opens. Anything else that
 // main.js hands to shell.openPath is a FILE, and must be checked by OpenGuard.refusal on that same
 // variable earlier in the same function.
@@ -142,12 +162,12 @@ test('every shell.openPath on a FILE in main.js is checked by the guard on THAT 
   const src = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const lines = src.split('\n');
   let files = 0;
-  const seenFolders = new Set();
+  const seenFolders = new Map();
   lines.forEach((l, i) => {
     const m = l.match(/shell\.openPath\(((?:[^()]|\([^()]*\))*)\)/);
     if (!m) return;
     const arg = m[1].trim();
-    if (FOLDER_OPENS.has(arg)) { seenFolders.add(arg); return; }
+    if (FOLDER_OPENS.has(arg)) { seenFolders.set(arg, (seenFolders.get(arg) || 0) + 1); return; }
     files++;
     // The function it is in: back to the nearest handler or function declaration.
     let start = i;
@@ -157,15 +177,23 @@ test('every shell.openPath on a FILE in main.js is checked by the guard on THAT 
     assert.match(body, new RegExp('OpenGuard\\.refusal\\(' + esc + '\\)'), `main.js:${i + 1} opens ${arg} without OpenGuard.refusal(${arg})`);
   });
   assert.ok(files >= 5, 'the file opens: ' + files);
-  assert.equal(seenFolders.size, FOLDER_OPENS.size, 'a listed folder open no longer exists: ' + [...FOLDER_OPENS.keys()].filter((k) => !seenFolders.has(k)));
+  // Each exempt expression opens exactly once: a second `shell.openPath(dest)` elsewhere is a new open,
+  // and may be a file, so it is not exempt by its name alone (#3417 re-verify).
+  for (const [expr, what] of FOLDER_OPENS) {
+    assert.equal(seenFolders.get(expr) || 0, 1, `shell.openPath(${expr}) (${what}) should occur exactly once in main.js`);
+  }
 });
 
 test('open-in-slicer\'s system fallback opens the REAL path of a checked model, each checked again before it opens', () => {
   const src = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const i = src.indexOf("ipcMain.handle('hub:printlib-open-in-slicer'");
   const body = src.slice(i, src.indexOf('\n});', i));
-  assert.match(body, /SafeFilePath\.realFileWithin\(asked, \{ dirs: inLibrary \? printLibRoots\(\)\.roots : null, exts: SafeFilePath\.MODEL_EXTS/);
-  assert.match(body, /linkedFolders\.openable\(r\.real\)/);
+  assert.match(body, /const dirs = inLibrary \? printLibRoots\(\)\.roots : linkedFolders\.ownFolders\(\);/);
+  assert.match(body, /SafeFilePath\.realFileWithin\(asked, \{ dirs, exts: SafeFilePath\.MODEL_EXTS/);
   assert.match(body, /for \(const real of reals\) \{\n\s+if \(OpenGuard\.refusal\(real\)\) return [^\n]+\n\s+await shell\.openPath\(real\);/);
   assert.doesNotMatch(body, /shell\.openPath\(safe\)/, 'never the path as asked');
+  // openable() compares a path lexically with the folders AS PICKED: given the real path, a linked
+  // folder reached through a symlink would refuse every part. It is asked of the path as asked, above.
+  assert.doesNotMatch(body, /openable\(r\.real\)/, 'the real path is judged against the folders as picked');
+  assert.match(body, /linkedFolders\.openable\(safe\)/, 'the asked path is no longer checked as a linked file');
 });

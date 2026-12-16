@@ -1,0 +1,1 @@
+- Opening a model from a linked folder with no slicer set works again when the folder was picked through a shortcut or link: it is now checked by where it really is.

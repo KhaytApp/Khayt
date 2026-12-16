@@ -5275,8 +5275,11 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
     const reals = [];
     for (const asked of safes) {
       const inLibrary = printLibContains(asked);
-      const r = SafeFilePath.realFileWithin(asked, { dirs: inLibrary ? printLibRoots().roots : null, exts: SafeFilePath.MODEL_EXTS, fs, path });
-      if (!r.ok || (!inLibrary && !linkedFolders.openable(r.real))) return { ok: false, error: 'Only a model file opens in the slicer.' };
+      // Confined by REAL paths on both sides (realFileWithin realpaths each folder), so a linked folder
+      // reached through a symlink still opens; the asked path already passed linkedFolders.openable.
+      const dirs = inLibrary ? printLibRoots().roots : linkedFolders.ownFolders();
+      const r = SafeFilePath.realFileWithin(asked, { dirs, exts: SafeFilePath.MODEL_EXTS, fs, path });
+      if (!r.ok) return { ok: false, error: 'Only a model file opens in the slicer.' };
       if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
       reals.push(r.real);
     }
