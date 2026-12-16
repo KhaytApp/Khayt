@@ -241,6 +241,10 @@ struct LinkedTrustTests {
         #expect(FileActions.runsOnOpen(alias), "an alias named like a paper is not opened")
         #expect(!FileActions.runsOnOpen(pdf))
         #expect(!FileActions.runsOnOpen(URL(string: "https://khaytapp.com")!), "a web page is not a file")
+        #expect(!FileActions.runsOnOpen(base.appending(path: "gone.stl")), "nothing there runs nothing")
+        let dangling = base.appending(path: "dangling.stl")
+        try FileManager.default.createSymbolicLink(atPath: dangling.path, withDestinationPath: base.appending(path: "nowhere").path)
+        #expect(FileActions.runsOnOpen(dangling), "a dangling link is there, and is not a plain file")
 
         // The places that open a file hand it to the guard, never straight to NSWorkspace.
         for (file, line) in [("LibraryInspector.swift", "FileActions.open(paper)"),

@@ -32,8 +32,10 @@ enum FileActions {
     /// as a linked drive. A plain folder opens in Finder and is fine; a bundle
     /// or an app is not. A file must be plain (`LibraryImport.isRegularFile`:
     /// no symlink, no Finder alias, no Open With binding, nothing executable).
+    /// Nothing there at all (not even a dangling link, which lstat still sees)
+    /// runs nothing: opening it fails as it always did.
     nonisolated static func runsOnOpen(_ url: URL) -> Bool {
-        guard url.isFileURL else { return false }
+        guard url.isFileURL, (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else { return false }
         let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isApplicationKey, .isSymbolicLinkKey])
         if v?.isDirectory == true, v?.isSymbolicLink != true {
             return v?.isPackage == true || v?.isApplication == true
