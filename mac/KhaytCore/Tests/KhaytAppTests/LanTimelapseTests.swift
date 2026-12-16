@@ -105,6 +105,23 @@ struct LanTimelapseTests {
         #expect(pin.status == 403 && pin.headers["x-khayt-reply-mac"] == nil)
     }
 
+    @Test("an API token beside a phone's device id and a nonce it chose gets the refusal UNSIGNED: no signature under that phone's key")
+    func tokenGetsNoSignature() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
+        let token = LanRestTests.withToken(bench, scopes: ["orders:read", "orders:write"])
+        for (method, path) in [("GET", "/api/orders/J1/timelapse"), ("POST", "/api/orders/J1/timelapse/keep")] {
+            // The phone's real headers (its id, a nonce), signature and all, plus the token.
+            var headers = phone.headers(method, path)
+            headers.merge(LanRestTests.bearer(token)) { _, b in b }
+            let reply = try await bench.send(method, path, body: nil, headers: headers)
+            #expect(reply.status == 403 && reply.text.contains("device-key-required"), Comment(rawValue: path))
+            #expect(reply.headers["x-khayt-reply-mac"] == nil, Comment(rawValue: path))
+        }
+        #expect(bench.lapseCalls.calls.isEmpty)
+    }
+
     @Test("Keep takes no body and no other type, as the desktop: 413 and 415, both signed")
     func keepTakesNoBody() async throws {
         let bench = try await PhoneRolesTests.bench()

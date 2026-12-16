@@ -423,6 +423,43 @@
    }
   },
   {
+   "name": "a link the printer gave no budget for: the rule's own ceiling",
+   "result": {
+    "link": {
+     "reason": "size-unknown"
+    }
+   },
+   "expect": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "state": "link",
+     "reason": "size-unknown",
+     "maxBytes": 157286400
+    }
+   }
+  },
+  {
+   "name": "a link with a budget of nothing: the rule's own ceiling",
+   "result": {
+    "link": {
+     "reason": "over-budget",
+     "bytes": 157286401,
+     "maxBytes": 0
+    }
+   },
+   "expect": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "state": "link",
+     "reason": "over-budget",
+     "maxBytes": 157286400,
+     "bytes": 157286401
+    }
+   }
+  },
+  {
    "name": "no time-lapse on the job",
    "result": {
     "refused": "none"
@@ -657,6 +694,31 @@
   {
    "path": "/api/orders/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/timelapse",
    "expect": null
+  },
+  {
+   "path": "/api/orders/a%2541/timelapse",
+   "expect": {
+    "id": "a%41",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/x%2Ftimelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/50%25/timelapse",
+   "expect": {
+    "id": "50%",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/a%252Fb/timelapse/keep",
+   "expect": {
+    "id": "a%2Fb",
+    "keep": true
+   }
   }
  ]
 }

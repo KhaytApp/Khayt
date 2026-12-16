@@ -252,6 +252,9 @@ extension Shop {
 
     /// `lib/timelapse-attach.js keepAnswer`: what a copy's result tells the phone. Held to the
     /// shared vectors with the desktop (`TimelapsePhoneVectorTests`).
+    /// lib/timelapse-attach.js MAX_BYTES (150 MB); the shared vectors' maxBytes holds it.
+    nonisolated static let timelapseMaxBytes: Double = 157_286_400
+
     nonisolated static func keepAnswer(_ result: TimelapseKept) -> (Int, [String: JSONValue]) {
         func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, [String: JSONValue]) {
             (status, ["ok": .bool(false), "reason": .string(reason)].merging(more) { a, _ in a })
@@ -262,7 +265,10 @@ extension Shop {
         case .already:
             return (200, ["ok": .bool(true), "state": .string("kept")])
         case .link(let reason, let bytes, let most):
-            var out: [String: JSONValue] = ["ok": .bool(true), "state": .string("link"), "reason": .string(reason), "maxBytes": .number(most)]
+            // `Number(maxBytes) || MAX_BYTES` (lib/timelapse-attach.js): no budget, or one of nothing, is
+            // the rule's own ceiling, never 0 (#3411 review).
+            let budget = most.isNaN || most == 0 ? Self.timelapseMaxBytes : most
+            var out: [String: JSONValue] = ["ok": .bool(true), "state": .string("link"), "reason": .string(reason), "maxBytes": .number(budget)]
             if let bytes { out["bytes"] = .number(bytes) }
             return (200, out)
         case .none: return refuse(409, "no-timelapse")
@@ -282,10 +288,31 @@ extension Shop {
 }
 
 extension LanServer {
-    /// `/api/orders/{id}/timelapse` → the job, for the path that READS; nil
-    /// for any other. (Two functions, each nil for the other's path: asked as
-    /// one function's optional member, "not this path at all" and "this path,
-    /// no member" read the same.)
+    /// The request's path STILL PERCENT-ENCODED, through the same URLComponents step `readRequest`
+    /// uses and then `routePath` (a trailing slash, `/v1`), as Node hands `url.pathname` to its
+    /// matcher. `request.path` is already decoded once, so a matcher that splits it and decodes again
+    /// decoded twice: `a%2541` was the job "aA", and `x%2Ftimelapse` routed as the job `x` (#3411 review).
+    nonisolated static func encodedRoutePath(_ request: Request) -> String {
+        routePath(encodedPath(target: request.target, decoded: request.path))
+    }
+
+    /// `target` (the request line's, query and all) → its path, still encoded: the request line's own
+    /// bytes up to the `?` or `#`. Not URLComponents' `percentEncodedPath`: that re-encodes a malformed
+    /// `%` as `%25`, so `%E0%A4%A` (which Node's decodeURIComponent refuses) came back as a job named
+    /// "%E0%A4%A" (the shared vectors found it). An absolute-form target (`http://host/path`) goes
+    /// through URLComponents for its path. With no target (a request built in code): the decoded path.
+    nonisolated static func encodedPath(target: String, decoded: String) -> String {
+        guard !target.isEmpty else { return decoded }
+        let path = String(target.prefix { $0 != "?" && $0 != "#" })
+        if path.hasPrefix("/") { return path }
+        if let c = URLComponents(string: target), c.host != nil { return c.percentEncodedPath }
+        return path
+    }
+
+    /// `/api/orders/{id}/timelapse` (still percent-encoded: `encodedRoutePath`) → the job, decoded
+    /// ONCE, for the path that READS; nil for any other. (Two functions, each nil for the other's
+    /// path: asked as one function's optional member, "not this path at all" and "this path, no
+    /// member" read the same.)
     nonisolated static func timelapseReadPath(_ path: String) -> String? {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count == 5, parts[0].isEmpty, parts[1] == "api", parts[2] == "orders", parts[4] == "timelapse" else { return nil }
@@ -312,6 +339,16 @@ extension LanServer {
     /// (UTF-16, as JavaScript counts), no slash, backslash or control character, not `.` or `..`.
     /// The same cases on both computers: `test/fixtures/timelapse-phone-vectors.json` paths.
     nonisolated static func timelapseJobId(_ raw: Substring) -> String? {
+        // decodeURIComponent throws on a `%` not followed by two hex digits; Foundation may not.
+        let u = Array(raw.utf8)
+        func hex(_ b: UInt8) -> Bool { (48...57).contains(b) || (65...70).contains(b) || (97...102).contains(b) }
+        var i = 0
+        while i < u.count {
+            if u[i] == UInt8(ascii: "%") {
+                guard i + 2 < u.count, hex(u[i + 1]), hex(u[i + 2]) else { return nil }
+                i += 3
+            } else { i += 1 }
+        }
         guard let id = String(raw).removingPercentEncoding, !id.isEmpty, id.utf16.count <= 128,
               id != ".", id != ".." else { return nil }
         if id.unicodeScalars.contains(where: { $0 == "/" || $0 == "\\" || $0.value < 0x20 }) { return nil }

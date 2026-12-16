@@ -29,11 +29,15 @@ struct TimelapsePhoneVectorTests {
     @Test("the path: exactly the two shapes, the same ids as the desktop's")
     func paths() throws {
         let cases = Self.rows(try Self.vectors(), "paths")
-        #expect(cases.count >= 20)
+        #expect(cases.count >= 27)
         for c in cases {
             let path = Self.text(c["path"]) ?? ""
-            let read = LanServer.timelapseReadPath(path)
-            let keep = LanServer.timelapseKeepPath(path)
+            // As the live server reads it: the request line's target through readRequest's URLComponents
+            // step, still encoded (encodedPath), as Node hands url.pathname to timelapsePath. routePath
+            // (trailing slash, /v1) is left out on both sides: the vectors are the matcher's.
+            let routed = LanServer.encodedPath(target: path, decoded: "")
+            let read = LanServer.timelapseReadPath(routed)
+            let keep = LanServer.timelapseKeepPath(routed)
             #expect(read == nil || keep == nil, Comment(rawValue: path))
             if case .object(let want)? = c["expect"] {
                 let id = Self.text(want["id"])
@@ -60,6 +64,7 @@ struct TimelapsePhoneVectorTests {
         }
         // Every case but the two only JavaScript can be handed (an unknown reason, nothing at all).
         #expect(checked == cases.count - 2, "checked \(checked) of \(cases.count)")
+        #expect(Shop.timelapseMaxBytes == Self.number(try Self.vectors()["maxBytes"]))
     }
 
     /// The vector's copy result as the Mac's `TimelapseKept`; nil for one it cannot be.
@@ -70,7 +75,7 @@ struct TimelapsePhoneVectorTests {
         }
         if r["already"] == .bool(true) { return .already }
         if case .object(let l)? = r["link"] {
-            return .link(reason: text(l["reason"]) ?? "", bytes: number(l["bytes"]), maxBytes: number(l["maxBytes"]) ?? 157_286_400)
+            return .link(reason: text(l["reason"]) ?? "", bytes: number(l["bytes"]), maxBytes: number(l["maxBytes"]) ?? 0)   // the enum always carries one; none is 0, and keepAnswer must default it
         }
         switch text(r["refused"]) {
         case "none": return Shop.TimelapseKept.none
