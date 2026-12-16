@@ -1,0 +1,12 @@
+{
+  "_about": "The most members one zip may list (lib/zip-read.js MAX_ENTRIES, KhaytCore Zip.swift maxEntries). Each case is a recipe for a stored zip, built the same way in test/zip-entry-cap.test.js and Zip.swift's tests: `entries` real members named f0.txt, f1.txt, … with no data, and an end record that DECLARES `declared` members (zip64 records when it is over 65,534). `listed` is how many members the reader lists; `refused` means none, because more were declared than the cap allows. Hand-written: the spec.",
+  "maxEntries": 100000,
+  "cases": [
+    { "name": "an ordinary archive lists every member", "entries": 3, "declared": 3, "listed": 3, "refused": false },
+    { "name": "exactly at the cap: every member is listed", "entries": 100000, "declared": 100000, "listed": 100000, "refused": false },
+    { "name": "one over the cap, declared: refused before a member is read", "entries": 1, "declared": 100001, "listed": 0, "refused": true },
+    { "name": "a huge declared count is refused, not walked", "entries": 2, "declared": 4000000000, "listed": 0, "refused": true },
+    { "name": "an archive that declares fewer lists no more than it declares", "entries": 3, "declared": 2, "listed": 2, "refused": false },
+    { "name": "past 65,534 an archive needs its zip64 record: under the cap it lists", "entries": 70000, "declared": 70000, "listed": 70000, "refused": false }
+  ]
+}
