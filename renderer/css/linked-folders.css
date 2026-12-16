@@ -1,0 +1,40 @@
+/* Folders indexed where they are (parity item 7): the Settings › Library card (Figma 316:151, Arabic
+   317:164), the answers to a link (316:190), the look through them (316:215), and the tile badge
+   (316:239). renderer/linked-folders-ui.js. */
+.lf-hint { margin: 0 0 4px; }
+.lf-list { display: flex; flex-direction: column; }
+.lf-row { padding: 14px 0; border-top: 1px solid var(--border-soft, var(--border)); }
+.lf-row:last-child { border-bottom: 1px solid var(--border-soft, var(--border)); }
+.lf-row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* A path is read left to right in every language, on its own line (the Arabic frame). */
+.lf-path { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: var(--fs-body, 13px);
+  font-weight: 600; direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; min-width: 0; }
+[dir="rtl"] .lf-path, [dir="rtl"] .lf-drive-ex { text-align: right; }
+.lf-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.lf-who, .lf-meta { font-size: var(--fs-meta, 12.5px); color: var(--text-muted); margin-top: 6px; }
+.lf-who { margin-top: 8px; }
+.lf-chip { font-size: var(--fs-meta, 12.5px); color: var(--text-muted); background: var(--surface-2); border-radius: 999px; padding: 2px 10px; }
+.lf-row.is-other .lf-meta { color: var(--text); }
+.lf-link { margin-top: 14px; }
+.lf-drive { font-size: var(--fs-meta, 12.5px); color: var(--text-muted); margin: 10px 0 0; }
+.lf-drive-ex { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: var(--fs-meta, 12.5px);
+  color: var(--text-muted); margin-top: 6px; white-space: pre; unicode-bidi: isolate; }
+.lf-note { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: var(--fs-body, 13px); }
+.lf-note.is-bad { background: var(--st-late-bg, #fdecec); color: var(--danger); }
+.lf-note-sub { margin-top: 4px; font-size: var(--fs-meta, 12.5px); color: var(--text-muted); }
+
+.lf-scan { margin-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft, var(--border)); }
+.lf-scan-title { font-weight: 600; font-size: var(--fs-body, 13px); }
+.lf-scan-sub { font-size: var(--fs-meta, 12.5px); color: var(--text-muted); margin-top: 6px; }
+.lf-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 12px; }
+.lf-bar > span { display: block; height: 100%; background: var(--primary); border-radius: inherit; transition: width .2s; }
+/* Still walking the folders: no total yet, so no fraction to show. */
+.lf-bar.is-walking > span { width: 30% !important; animation: lf-walk 1.2s ease-in-out infinite alternate; }
+@keyframes lf-walk { from { margin-inline-start: 0; } to { margin-inline-start: 70%; } }
+@media (prefers-reduced-motion: reduce) { .lf-bar.is-walking > span { animation: none; } }
+.lf-scan-stop { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+/* One small badge on the tile (the MakerRun lane owns the tile itself). */
+.lf-badge { display: inline-flex; align-items: center; font-size: var(--fs-eyebrow, 11px); line-height: 1; padding: 4px 8px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--text); }
+.pf-body > .lf-badge { margin-top: 6px; align-self: flex-start; }

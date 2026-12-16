@@ -2759,6 +2759,8 @@ function wireCloudSyncStatusOnce() {
  * moves the confusion.
  */
 async function renderPrintLibLocation() {
+  // The linked folders card beside it (renderer/linked-folders-ui.js), drawn with the panel.
+  if (window.KhaytLinkedUI) window.KhaytLinkedUI.renderCard().catch(() => {});
   const rootEl = $('#set_plibRoot');
   const mirrorEl = $('#set_plibMirror');
   const statusEl = $('#plibLocStatus');
