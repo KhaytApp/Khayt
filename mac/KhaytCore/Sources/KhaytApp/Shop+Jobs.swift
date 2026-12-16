@@ -111,7 +111,7 @@ extension Shop {
     /// that ended on the job's machine was this job's; else the job's actual
     /// time for an inspected print (it ran to the end); else the rule scales
     /// the estimate by the progress at failure — 100% for an inspected print,
-    /// and the printer's last reported progress for one that stopped.
+    /// and for one that stopped, the progress recorded when it ended.
     ///
     /// `spent` is the job whose kept meter attempt this costing used, for the
     /// caller to consume once its waste row is saved (`EnergyMeter.consumeAttempt`).
@@ -121,10 +121,9 @@ extension Shop {
         let jobId = Self.plainString(o["id"]) ?? ""
         let machineId = Self.plainString(o["machineId"]) ?? ""
         let ended = lastPrintEnded[machineId].flatMap { $0.orderId == jobId ? $0 : nil }
-        let live = printers.statusCache[machineId]
         let attempt = energyMeter()?.attempt(for: jobId)
         let costing = Self.failedCosting(order: o, machines: machines, settings: settings,
-                                         ended: ended, live: live,
+                                         ended: ended,
                                          attempt: attempt, inspected: inspected)
         return (costing, Self.usesAttempt(order: o, attempt: attempt, inspected: inspected) ? jobId : nil)
     }
@@ -134,11 +133,11 @@ extension Shop {
     /// runs the same Swift; this hands the Mac's finish seam in.
     static func failedCosting(order o: [String: JSONValue], machines: [JSONValue],
                               settings: [String: JSONValue] = [:],
-                              ended: FinishCamera.Ended?, live: JSONValue?,
+                              ended: FinishCamera.Ended?,
                               attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> JSONValue {
         QcFailureBook.failedCosting(order: o, machines: machines, settings: settings,
-                                    ended: ended.map { QcFailureBook.PrintEnd(durationS: $0.durationS) },
-                                    live: live, attempt: attempt, inspected: inspected)
+                                    ended: ended.map { QcFailureBook.PrintEnd(durationS: $0.durationS, progress: $0.progress) },
+                                    attempt: attempt, inspected: inspected)
     }
 
     /// Whether `failedCosting` took its energy from the meter's kept attempt —

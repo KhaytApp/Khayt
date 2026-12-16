@@ -28,9 +28,17 @@ final class FinishCamera {
     /// time plus the seconds the printer said were left.
     private(set) var predictedEnd: [String: Date] = [:]
 
+    /// How far each machine's last print got when it ENDED: what the printer
+    /// said on the edge, else its last word while printing — some firmware
+    /// zero the progress on a cancel. The desktop's rule, word for word
+    /// (`renderer/integrations.js`, `KhaytPrintEnds.recordEnd`): a failed
+    /// print is costed at this, not at whatever the printer says when the
+    /// failure is logged, by which time it reads 0 (Turki, Dec 16).
+    private(set) var endProgress: [String: Double] = [:]
+
     /// A book closed and reopened has not just finished a print. Only this
     /// run's memory: what `keep` wrote is read back by `restore`.
-    func reset() { memo = .object([:]); predictedEnd = [:] }
+    func reset() { memo = .object([:]); predictedEnd = [:]; endProgress = [:] }
 
     // ── WHAT WAS PRINTING SURVIVES A RELAUNCH ─────────────────────────────
     //
@@ -107,6 +115,18 @@ final class FinishCamera {
                                                          status: status, missed: missed) else { return nil }
         let was = memo
         memo = t.memo
+        if t.outcome != nil {
+            func progressIn(_ v: JSONValue?) -> Double? {
+                guard case .object(let o)? = v else { return nil }
+                switch o["progress"] {
+                case .number(let n)? where n.isFinite && n > 0: return n
+                case .string(let s)?: if let n = Double(s.trimmingCharacters(in: .whitespaces)), n.isFinite, n > 0 { return n }; return nil
+                default: return nil
+                }
+            }
+            let before: JSONValue? = { if case .object(let o) = was { return o[machineId] }; return nil }()
+            endProgress[machineId] = progressIn(status) ?? progressIn(before)
+        }
         // The predicted finish, while it prints. Kept when the machine's state
         // changes or the prediction moves by more than a minute, not on every
         // poll.
@@ -157,6 +177,9 @@ final class FinishCamera {
         let photoTaken: Bool
         /// The file the printer was running.
         let filename: String
+        /// How far it got when it ended (`FinishCamera.endProgress`); nil
+        /// when the printer never said.
+        var progress: Double? = nil
         /// When it ended, as best known (`FinishCamera.finishedAt`). Nil
         /// means now.
         var finishedAt: Date? = nil

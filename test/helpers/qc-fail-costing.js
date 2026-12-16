@@ -1,9 +1,14 @@
 'use strict';
 /**
- * Run renderer/waste.js `failedCostingFor` (the desktop's) on one vector, and
- * cost what it builds with lib/failed-print-cost.js `breakdown` — the same
- * rule the Mac's engine runs on its own costing. For
+ * Run the desktop's own QC-fail costing on one vector: renderer/waste.js
+ * `failedCostingFor` builds the costing, and `attachFailedCost` — the very
+ * function the desktop's QC form calls — writes the machine time and
+ * electricity onto a waste row (lib/failed-print-cost.js `attach`). For
  * scripts/write-qc-fail-costing-vectors.js and its test.
+ *
+ * The waste row starts at a material cost of 0 (no grams typed), so the
+ * figures are the machine's and the electricity's alone, which is what the
+ * two apps must agree on.
  */
 const { setupDom } = require('./dom.js');
 
@@ -19,7 +24,10 @@ function load() {
   require('../../renderer/waste.js');
 }
 
-/** `{ costing, cost }` for one case; `costingOverride` costs a given costing instead (the Mac's). */
+/** The fields `attach` writes, and nothing else. */
+const ATTACHED = ['costMaterial', 'costMachine', 'costPower', 'costFull', 'failedHours', 'hoursSource', 'powerSource', 'energyWh'];
+
+/** `{ costing, attached }` for one case. */
 function run(c) {
   load();
   globalThis.machines = c.machines || [];
@@ -27,12 +35,15 @@ function run(c) {
   globalThis.KhaytPrintEnds = {
     endedFor: () => c.ended || null,
     attemptFor: () => c.attempt || null,
+    consumeAttempt: () => {},
   };
-  const costing = c.costingOverride || globalThis.KhaytWaste.failedCostingFor(c.order, { inspected: !!c.inspected }).costing;
-  const FC = require('../../lib/failed-print-cost.js');
-  const cost = FC.breakdown(c.order, { materialCost: 10, ...costing },
-    { machine: costing.machine || null, preset: null, settings: costing.settings || null });
-  return { costing: JSON.parse(JSON.stringify(costing)), cost };
+  const opts = { inspected: !!c.inspected };
+  const costing = globalThis.KhaytWaste.failedCostingFor(c.order, opts).costing;
+  const entry = { cost: 0 };
+  globalThis.attachFailedCost(entry, c.order, opts);
+  const attached = {};
+  for (const k of ATTACHED) if (entry[k] !== undefined) attached[k] = entry[k];
+  return { costing: JSON.parse(JSON.stringify(costing)), attached };
 }
 
-module.exports = { run };
+module.exports = { run, ATTACHED };

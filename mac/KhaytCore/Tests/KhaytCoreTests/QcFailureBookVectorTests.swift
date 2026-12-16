@@ -5,10 +5,11 @@ import Testing
 /// The Swift half of `test/fixtures/qc-fail-costing-vectors.json`: KhaytCore
 /// `QcFailureBook.failedCosting` (moved from the Mac app, Dec 16, so the iPhone
 /// runs it too) on every case's inputs, against the costing the desktop's
-/// `renderer/waste.js failedCostingFor` builds — or, in the three NAMED
-/// divergences, the Mac's own recorded costing. Each costing is then costed by
-/// the engine's own `lib/failed-print-cost.js` (`breakdown`) and held to the
-/// recorded figures. The desktop half is test/qc-fail-costing-vectors.test.js.
+/// `renderer/waste.js failedCostingFor` builds. Each costing is then costed by
+/// the engine's REAL QC failure (`KhaytEngine.recordQcFailure`, the script the
+/// Mac records with, its own settings fallback included), and the waste row it
+/// writes is held to what the desktop's `attachFailedCost` wrote. No divergences
+/// remain (Turki, Dec 16). The desktop half is test/qc-fail-costing-vectors.test.js.
 @Suite struct QcFailureBookVectorTests {
     static let repo = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -23,15 +24,18 @@ import Testing
 
     static func obj(_ v: JSONValue?) -> [String: JSONValue] { if case .object(let o)? = v { return o }; return [:] }
     static func arr(_ v: JSONValue?) -> [JSONValue] { if case .array(let a)? = v { return a }; return [] }
+    static func num(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n }; return nil }
 
     /// The Mac's costing for one case, as `Shop.failedCosting(order:...)` hands it
-    /// in: the finish seam only when the last print on the machine was THIS job's.
+    /// in: the finish seam only when the last print on the machine was THIS job's,
+    /// with the duration and the progress recorded when it ended. The printer's
+    /// status now (`live`) is never handed in.
     static func macCosting(_ c: [String: JSONValue]) throws -> JSONValue {
         let input = obj(c["input"])
         let order = obj(input["order"])
         var ended: QcFailureBook.PrintEnd?
         if case .object(let e)? = input["ended"], e["orderId"] == order["id"] {
-            if case .number(let s)? = e["durationS"] { ended = .init(durationS: s) } else { ended = .init(durationS: nil) }
+            ended = .init(durationS: num(e["durationS"]), progress: num(e["progress"]))
         }
         var attempt: KhaytEngine.EnergyReading?
         if case .object? = input["attempt"], let a = input["attempt"] {
@@ -39,31 +43,38 @@ import Testing
         }
         return QcFailureBook.failedCosting(order: order, machines: arr(input["machines"]),
                                            settings: obj(input["settings"]), ended: ended,
-                                           live: input["live"] == .null ? nil : input["live"],
                                            attempt: attempt, inspected: input["inspected"] == .bool(true))
     }
 
+    static let attachedKeys = ["costMaterial", "costMachine", "costPower", "costFull",
+                               "failedHours", "hoursSource", "powerSource", "energyWh"]
+
     @Test func theFixtureIsThere() {
-        #expect(Self.cases.count == 13)
-        #expect(Self.cases.compactMap { if case .string(let d)? = $0["divergence"] { return d }; return nil }
-                == ["blank-elecRate", "progress-source", "blank-machine-id"])
+        #expect(Self.cases.count == 14)
+        #expect(Self.cases.allSatisfy { $0["divergence"] == nil && $0["mac"] == nil }, "no divergences remain")
     }
 
-    @Test(arguments: 0..<13) func theMovedSwiftCostsEachCase(_ k: Int) async throws {
+    @Test(arguments: 0..<14) func theMovedSwiftCostsEachCase(_ k: Int) async throws {
         try #require(k < Self.cases.count)
         let c = Self.cases[k]
         let name: String = { if case .string(let n)? = c["name"] { return n }; return "?" }()
-        let want = Self.obj(c["mac"]).isEmpty ? Self.obj(c["desktop"]) : Self.obj(c["mac"])
+        let input = Self.obj(c["input"])
         let costing = try Self.macCosting(c)
-        #expect(costing == want["costing"], "\(name)")
+        #expect(costing == c["costing"], "\(name)")
 
-        // Costed by the engine's own failed-print-cost.js, as the Mac's recordQcFailure does.
+        // Costed through the engine's real QC failure, as Shop.recordQcFailure
+        // does: no grams typed, so the material is 0 and only the machine and
+        // the electricity are left to agree on.
         let engine = try KhaytEngine()
-        let cost: JSONValue = try await engine.qcFailVectorCost(order: Self.obj(c["input"])["order"] ?? .null, costing: costing)
-        #expect(cost == want["cost"], "\(name)")
-
-        // Agreed cases are the desktop's to the field.
-        if Self.obj(c["mac"]).isEmpty { #expect(costing == Self.obj(c["desktop"])["costing"], "\(name)") }
+        let made = try await engine.recordQcFailure(
+            order: input["order"] ?? .null, failureType: "other", severity: "major", reason: "",
+            weight: 0, inspector: nil, inventory: [], now: Date(timeIntervalSince1970: 1_797_400_000),
+            wasteId: "W-1", defaultReason: "", settings: Self.obj(input["settings"]),
+            machines: Self.arr(input["machines"]), today: "2026-12-16", costing: costing)
+        let row = Self.obj(made.waste)
+        var attached: [String: JSONValue] = [:]
+        for key in Self.attachedKeys { if let v = row[key] { attached[key] = v } }
+        #expect(JSONValue.object(attached) == c["attached"], "\(name)")
     }
 
     /// The failure's write: the order, the waste row on top, then only the
@@ -101,16 +112,5 @@ import Testing
         #expect(QcFailureBook.usesAttempt(order: [:], attempt: reading, inspected: true))
         #expect(QcFailureBook.usesAttempt(order: ["actualEnergyWh": .number(900)], attempt: reading, inspected: false))
         #expect(QcFailureBook.usesAttempt(order: [:], attempt: nil, inspected: true) == false)
-    }
-}
-
-extension KhaytEngine {
-    /// For the vector test only: lib/failed-print-cost.js `breakdown` on a costing,
-    /// with a material cost of 10 — scripts/write-qc-fail-costing-vectors.js does the same.
-    func qcFailVectorCost(order: JSONValue, costing: JSONValue) throws -> JSONValue {
-        try runtime.call2("""
-            (function (o, c) { return KhaytFailedPrintCost.breakdown(o, Object.assign({ materialCost: 10 }, c),
-              { machine: c.machine || null, preset: null, settings: c.settings || null }); })(ARG0, ARG1)
-            """, [order, costing], as: JSONValue.self)
     }
 }

@@ -86,6 +86,37 @@ struct FinishPhotoTests {
         #expect(next == ["b.gcode"])
     }
 
+    /// How far a stopped print got, kept at the edge — the desktop's rule
+    /// (`KhaytPrintEnds.recordEnd`): the printer's word now, else its last
+    /// word while printing, since some firmware zero it on a cancel. A failed
+    /// print is costed at this (`QcFailureBook`, Turki Dec 16).
+    @Test("a stopped print keeps how far it got at the end, even when the printer zeroes it on the cancel")
+    func progressAtTheEnd() async throws {
+        let engine = try KhaytEngine()
+        let said = FinishCamera()
+        for s in [Self.status("printing", 10), Self.status("printing", 42), Self.status("error", 44)] {
+            _ = await said.observe("M1", status: s, engine: engine)
+        }
+        #expect(said.endProgress["M1"] == 44, "the printer's own word on the edge")
+
+        let zeroed = FinishCamera()
+        for s in [Self.status("printing", 10), Self.status("printing", 40), Self.status("cancelled", 0)] {
+            _ = await zeroed.observe("M1", status: s, engine: engine)
+        }
+        #expect(zeroed.endProgress["M1"] == 40, "zeroed on the cancel: its last word while printing")
+
+        // Later polls that end nothing leave it alone, so the QC failure logged
+        // minutes later still reads the end's 40, not the idle printer's 0.
+        _ = await zeroed.observe("M1", status: Self.status("standby", 0), engine: engine)
+        #expect(zeroed.endProgress["M1"] == 40)
+
+        let never = FinishCamera()
+        for s in [Self.status("printing", 0), Self.status("cancelled", 0)] {
+            _ = await never.observe("M1", status: s, engine: engine)
+        }
+        #expect(never.endProgress["M1"] == nil, "never said: nothing to scale by")
+    }
+
     @Test("a cancelled or failed print is an edge, but takes no photo")
     func noPhotoOnFailure() async throws {
         let engine = try KhaytEngine()
