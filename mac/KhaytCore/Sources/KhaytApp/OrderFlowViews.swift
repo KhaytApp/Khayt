@@ -31,14 +31,14 @@ private struct LabelListSection: View {
         let rows = shop.settingsList(list)
         Section {
             if rows.isEmpty {
-                Text(words.callIt(emptyKey)).font(.callout).foregroundStyle(.secondary)
+                Text(words.callIt(emptyKey)).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 HStack {
                     Text(Shop.plainString(row["label"]) ?? "")
                     Spacer()
                     if let d = detail?(row) {
-                        Text(d).font(.caption).foregroundStyle(.secondary)
+                        Text(d).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     Button {
                         Task { await shop.editSettingsList(list, .remove(index: i, record: row)) }
@@ -103,7 +103,7 @@ struct PostPresetsSettingsSection: View {
         let rows = shop.settingsList(.postProcessPresets)
         Section(words.callIt("set.post_process_presets")) {
             if rows.isEmpty {
-                Text(words.callIt("set.no_presets")).font(.callout).foregroundStyle(.secondary)
+                Text(words.callIt("set.no_presets")).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 HStack {
@@ -241,7 +241,7 @@ struct SaveFilterSheet: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 12) {
-            Text(words.callIt("mac.save_filter")).font(.headline)
+            Text(words.callIt("mac.save_filter")).font(TypeScale.title())
             TextField(words.callIt("mac.filter_name"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(save)
@@ -284,16 +284,16 @@ struct CsvImportSheet: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 12) {
-            Text(words.callIt(kind.titleKey)).font(.headline)
+            Text(words.callIt(kind.titleKey)).font(TypeScale.title())
             HStack {
                 Button(words.callIt("csv.choose_file") + "\u{2026}") { choosing = true }
                 Text(fileName.isEmpty ? words.callIt("csv.no_file") : fileName)
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 if working { ProgressView().controlSize(.small) }
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let read {
@@ -324,14 +324,14 @@ struct CsvImportSheet: View {
         let words = shop.words
         let skip: String = "(" + words.callIt("csv.skip") + ")"
         Text(words.callIt("mac.csv_found", ["n": .number(Double(read.rows.count))]))
-            .font(.callout).foregroundStyle(.secondary)
+            .font(TypeScale.body()).foregroundStyle(.secondary)
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
             GridRow {
                 Text(words.callIt("csv.field"))
                 Text(words.callIt("csv.column"))
                 Text(words.callIt("csv.preview"))
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
             ForEach(read.fields) { f in
                 GridRow {
                     Text(label(f)).fontWeight(f.isRequired ? .semibold : .regular)
@@ -344,7 +344,7 @@ struct CsvImportSheet: View {
                     }
                     .labelsHidden()
                     .frame(width: 200)
-                    Text(sample(read, f)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(sample(read, f)).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
@@ -353,7 +353,7 @@ struct CsvImportSheet: View {
     @ViewBuilder private var preview: some View {
         let words = shop.words
         if let plan {
-            Text(summary(plan)).font(.callout.weight(.semibold))
+            Text(summary(plan)).font(TypeScale.body(weight: .semibold))
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(plan.objects.enumerated()), id: \.offset) { i, obj in
@@ -362,7 +362,7 @@ struct CsvImportSheet: View {
                             Text(rowTitle(obj)).lineLimit(1)
                             Spacer()
                             Text(words.callIt(isNew ? "mac.csv_new" : "mac.csv_duplicate"))
-                                .font(.caption)
+                                .font(TypeScale.caption())
                                 .foregroundStyle(isNew ? Khayt.done : Color.secondary)
                         }
                     }

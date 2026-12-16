@@ -31,7 +31,7 @@ struct BatchConvertSheet: View {
 
     var body: some View {
         SheetFrame(width: Self.width) {
-            Text(words.callIt("conv.title")).font(.headline)
+            Text(words.callIt("conv.title")).font(TypeScale.title())
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
                     Text(words.callIt("conv.batch_target")).foregroundStyle(.secondary)
@@ -55,7 +55,7 @@ struct BatchConvertSheet: View {
                 .disabled(running)
             }
             if !targetId.isEmpty {
-                Text(words.callIt("conv.batch_cross_note")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("conv.batch_cross_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -66,10 +66,10 @@ struct BatchConvertSheet: View {
                         Text(file.title).lineLimit(1)
                         Spacer()
                         if status[file.id] == false {
-                            Text(words.callIt("conv.batch_fail")).font(.caption).foregroundStyle(Khayt.attention)
+                            Text(words.callIt("conv.batch_fail")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         }
                     }
-                    .font(.callout)
+                    .font(TypeScale.body())
                 }
             }
         } footer: {

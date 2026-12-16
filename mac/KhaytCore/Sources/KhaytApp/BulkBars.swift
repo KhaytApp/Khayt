@@ -29,7 +29,7 @@ private struct BulkBarFrame<Items: View>: View {
     let delete: BarButton
     var body: some View {
         HStack(spacing: 8) {
-            Text(count).font(.callout.weight(.semibold))
+            Text(count).font(TypeScale.body(weight: .semibold))
             items()
             Spacer(minLength: 16)
             delete
@@ -113,7 +113,7 @@ struct BulkMoveSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(w.callIt("mac.bulk_move_title", ["n": .number(Double(ids.count)), "stage": .string(w.callIt(stage.key))]))
-                .font(.headline)
+                .font(TypeScale.title())
             if let plan {
                 if !plan.moving.isEmpty {
                     Text(w.callIt("mac.bulk_will_move", ["n": .number(Double(plan.moving.count)),
@@ -123,14 +123,14 @@ struct BulkMoveSheet: View {
                 if !plan.skipped.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(plan.skipped, id: \.id) { s in
-                            Text(ref(s.id) + " — " + s.why).font(.callout).fixedSize(horizontal: false, vertical: true)
+                            Text(ref(s.id) + " — " + s.why).font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Khayt.attention.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
                 }
-                Text(w.callIt("mac.bulk_move_notes")).font(.caption).foregroundStyle(.secondary)
+                Text(w.callIt("mac.bulk_move_notes")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 ProgressView().controlSize(.small)
@@ -189,7 +189,7 @@ struct BulkWhatsAppSheet: View {
     var body: some View {
         let all = recipients
         VStack(alignment: .leading, spacing: 12) {
-            Text(w.callIt("mac.bulk_wa_title", ["n": .number(Double(all.count))])).font(.headline)
+            Text(w.callIt("mac.bulk_wa_title", ["n": .number(Double(all.count))])).font(TypeScale.title())
             Picker(w.callIt("mac.bulk_wa_template"), selection: $templateId) {
                 ForEach(templates, id: \.id) { t in Text(t.name).tag(Optional(t.id)) }
             }
@@ -198,14 +198,14 @@ struct BulkWhatsAppSheet: View {
                 let job = all[step]
                 Text(w.callIt("mac.bulk_wa_next_is", ["name": .string(job.client.isEmpty ? job.project : job.client),
                                                       "ref": .string(job.reference)]))
-                    .font(.callout)
+                    .font(TypeScale.body())
             } else {
-                Text(w.callIt("mac.bulk_wa_sent", ["n": .number(Double(opened))])).font(.callout)
+                Text(w.callIt("mac.bulk_wa_sent", ["n": .number(Double(opened))])).font(TypeScale.body())
             }
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
             }
-            Text(w.callIt("mac.bulk_wa_hint")).font(.caption).foregroundStyle(.secondary)
+            Text(w.callIt("mac.bulk_wa_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(w.callIt("mac.bulk_wa_stop"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)

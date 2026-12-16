@@ -213,8 +213,8 @@ struct AskFirst: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt(kind.title)).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt(kind.title)).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
 
             TextField(shop.words.callIt(kind.prompt), text: $answer)
                 .textFieldStyle(.roundedBorder)
@@ -322,7 +322,7 @@ private struct Column: View {
                 // An empty column keeps its width and says so. A board whose
                 // columns collapse as work moves is a board you cannot learn.
                 Text(shop.words.callIt("mac.nothing_here"))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(Khayt.faint)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 18)
@@ -340,7 +340,7 @@ private struct Column: View {
                         .overlay(alignment: .bottomTrailing) {
                             if let note = Kanban.simpleNote(shop.simpleFiling[job.id], words: shop.words) {
                                 Text(note)
-                                    .font(.caption2.weight(.medium))
+                                    .font(TypeScale.caption(weight: .medium))
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
                                     .background(.quaternary, in: Capsule())
@@ -366,7 +366,7 @@ private struct Column: View {
                 }
                 if jobs.count > Self.cap {
                     Text(shop.words.callIt("mac.board_more", ["n": .number(Double(jobs.count - Self.cap))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 8)
                 }
@@ -407,7 +407,7 @@ private struct Column: View {
         .overlay(alignment: .top) {
             if let refusal, isTarget {
                 Text(refusal)
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8).padding(.vertical, 5)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
@@ -496,7 +496,7 @@ private struct JobCard: View {
                     // rather than floating at the middle of a title that wrapped.
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         if job.priority {
-                            Image(systemName: "flag.fill").font(.caption2)
+                            Image(systemName: "flag.fill").font(TypeScale.caption())
                                 .foregroundStyle(Khayt.attention)
                         }
                         Text(shop.shownTitle(of: job)).font(TypeScale.body(weight: .semibold)).lineLimit(2)
@@ -508,13 +508,13 @@ private struct JobCard: View {
                     if let matchedLot {
                         Label(shop.words.callIt("mac.lot_label", ["lot": .string(matchedLot)]),
                               systemImage: "magnifyingglass")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                     }
                     // Who it is on, as the other app's card says it — the
                     // question a shop with staff asks of every card.
                     if let who = shop.operatorLabel(job.operatorId) {
                         Label(who, systemImage: "person.badge.clock")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
             }
