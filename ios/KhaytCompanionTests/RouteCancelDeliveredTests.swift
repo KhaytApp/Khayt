@@ -197,6 +197,8 @@ final class RouteCancelDeliveredTests: XCTestCase {
             (409, #"{"error":"Move refused","code":"qc_fail_not_cancel","params":{}}"#, "job.cancel_qc.why"),
             (409, #"{"error":"This job is voided or credited.","code":"not_cancellable"}"#, "job.cancel.not_cancellable"),
             (404, #"{"error":"Order not found"}"#, "route.order_gone"),
+            // #3409: an unknown job, from a phone that is not the owner's.
+            (403, #"{"reason":"role-scope","required":"owner"}"#, "route.order_gone"),
         ]
         for (status, body, key) in cases {
             RoleMac.reset()
@@ -208,6 +210,13 @@ final class RouteCancelDeliveredTests: XCTestCase {
             XCTAssertNotEqual(L10n.tr(key), key, "\(key) has words")
             XCTAssertNil(api.pendingRoute(form: "cancel:J-1"), "a refusal is definitive")
         }
+    }
+
+    /// Elsewhere `required:"owner"` keeps its meaning (an older Mac that
+    /// keeps the route the owner's): only the B2 routes read it as "gone".
+    func testOwnerScopeStillMeansUpdateTheMacOnOtherRoutes() {
+        let body = Data(#"{"reason":"role-scope","required":"owner"}"#.utf8)
+        XCTAssertEqual(KhaytAPIClient.managerRefusal(body, status: 403)?.localizedDescription, L10n.tr("route.mac_update"))
     }
 
     // MARK: - Delivered: POST, keyed
@@ -233,6 +242,7 @@ final class RouteCancelDeliveredTests: XCTestCase {
         for (status, body, key) in [
             (409, #"{"error":"Only a finished job can be marked delivered.","code":"not_completed"}"#, "job.handover.refused"),
             (404, #"{"error":"Order not found"}"#, "route.order_gone"),
+            (403, #"{"reason":"role-scope","required":"owner"}"#, "route.order_gone"),
         ] {
             RoleMac.reset()
             PendingRoutes.clearAll()

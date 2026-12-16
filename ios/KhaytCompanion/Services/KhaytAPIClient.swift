@@ -511,6 +511,13 @@ final class KhaytAPIClient: ObservableObject {
         PendingRoutes.clear(shop: shop, form: form)
         guard (200...299).contains(status) else {
             if status == 404, let notFound { throw KhaytAPIError.server(notFound) }
+            // J11 B2 (#3409): a job the Mac does not know, asked by a phone
+            // that is not the owner's, is a signed 403 `required:"owner"` —
+            // with no job to judge, the rule makes it the owner's. On these
+            // routes that means the job is gone, not "update the Mac".
+            if let notFound, DeviceRole.refusedScope(status: status, body: data) == "owner" {
+                throw KhaytAPIError.server(notFound)
+            }
             if let said = Self.managerRefusal(data, status: status, already: already, currency: currency) { throw said }
             throw try decodeAPIError(data, status: status)
         }
