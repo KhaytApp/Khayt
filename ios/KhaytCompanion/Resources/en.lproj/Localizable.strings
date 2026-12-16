@@ -784,6 +784,7 @@
 "calc.cost" = "Costs you";
 "calc.keeps" = "You keep";
 "calc.overhead" = "Overhead (fixed costs)";
+"calc.overhead_unknown" = "The shop's overhead couldn't be worked out, so there's no price yet. A price without it would be too low. Try again.";
 "calc.per_piece" = "Where one piece's cost goes";
 "calc.add_colour" = "Add filament / colour";
 "calc.remove_colour" = "Remove this colour";
@@ -2269,3 +2270,7 @@
 "dup.refused" = "The Mac refused the copy.";
 "dup.unknown" = "No clear answer from the Mac. The copy may have been made: Duplicate again sends the same request, and the Mac won't make it twice.";
 "dup.key_reused" = "The Mac refused a repeated request. Nothing was copied; try again.";
+"dup.footer.job.here" = "Priced again by the shop's rules on this phone. Parts, extras and notes come with it; payments and dates don't.";
+"dup.footer.quote.here" = "A copy of a quote is a new quote, priced again by the shop's rules on this phone.";
+"dup.made.note.here" = "Priced on this phone. It's in Jobs now, and goes to the Mac with your other changes.";
+"dup.made.quote_note.here" = "Priced on this phone. It's in Quotes now, and goes to the Mac with your other changes.";

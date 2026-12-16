@@ -35,7 +35,7 @@ struct WebSourceSection: View {
             }
             if let note = file.sourceNote, !note.isEmpty {
                 Text(note)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .lineLimit(6)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -81,7 +81,7 @@ struct BrowserExtensionSettings: View {
         let w = shop.words
         Section(w.callIt("mac.sfw_settings")) {
             Text(w.callIt("mac.sfw_settings_note"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(w.callIt("mac.sfw_accept"), isOn: $inbox.accepting)
                 .disabled(!inbox.available)
@@ -99,21 +99,21 @@ struct BrowserExtensionSettings: View {
                 BrowserHostRows(shop: shop)
             } else {
                 Text(w.callIt("mac.sfw_no_group"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let last = inbox.lastSaved {
                 Text(w.callIt("mac.sfw_last", ["title": .string(last.title)]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
             }
             if let added = inbox.lastAttached {
                 Text(w.callIt("mac.sfw_last_attached", ["name": .string(added.name)]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
             }
             Text(w.callIt("mac.sfw_privacy"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .task { safari = await Self.safariState() }

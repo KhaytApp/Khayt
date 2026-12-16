@@ -128,27 +128,27 @@ struct ConnectorWhatItSendsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("plg.what_title", ["name": .string(name)])).font(.title3.weight(.semibold))
+            Text(shop.words.callIt("plg.what_title", ["name": .string(name)])).font(TypeScale.title(weight: .semibold))
             if let offer {
                 // When the shop agreed (ext.grantedAt), as a local day; the
                 // version alone for an entry agreed before v1.1.
                 if let entry {
                     Text(Shop.agreedLine(entry, words: shop.words))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(Self.hostLines(offer, words: shop.words), id: \.host) { row in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(row.host).font(.body.monospaced().weight(.medium))
+                                Text(row.host).font(TypeScale.body().monospaced().weight(.medium))
                                 if row.fields.isEmpty && row.keys.isEmpty {
-                                    Text(shop.words.callIt("plg.consent_link_only")).font(.callout).foregroundStyle(.secondary)
+                                    Text(shop.words.callIt("plg.consent_link_only")).font(TypeScale.body()).foregroundStyle(.secondary)
                                 } else {
-                                    ForEach(row.fields, id: \.self) { f in Text("• " + f).font(.callout) }
+                                    ForEach(row.fields, id: \.self) { f in Text("• " + f).font(TypeScale.body()) }
                                     ForEach(row.keys, id: \.self) { k in
                                         Label(shop.words.callIt("mac.plg_sends_key", ["name": .string(k)]), systemImage: "key")
-                                            .font(.callout)
+                                            .font(TypeScale.body())
                                     }
                                 }
                             }
@@ -162,18 +162,18 @@ struct ConnectorWhatItSendsSheet: View {
                 if !offer.scopes.isEmpty {
                     Text(shop.words.callIt("plg.consent_scopes") + ": "
                          + offer.scopes.map { shop.words.callIt("plg.scope." + $0) }.joined(separator: ", "))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 if let line = offer.refreshLine {
-                    Label(line, systemImage: "arrow.triangle.2.circlepath").font(.callout)
+                    Label(line, systemImage: "arrow.triangle.2.circlepath").font(TypeScale.body())
                 }
             } else if loaded {
-                Text(shop.words.callIt("mac.plg_what_unavailable")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.plg_what_unavailable")).font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 ProgressView().controlSize(.small)
             }
             Text(Shop.lastSentText(shop.connectorLastSent(id), words: shop.words))
-                .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                .font(TypeScale.body(weight: .medium)).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.close")) { dismiss() }

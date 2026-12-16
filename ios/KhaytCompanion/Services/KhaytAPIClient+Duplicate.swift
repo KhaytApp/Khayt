@@ -2,18 +2,20 @@ import Foundation
 import KhaytCore
 
 /// Duplicate a job through the host (duplicate-job-lan.md §5). The phone that
-/// keeps the book makes the copy in it instead (§6, the offline path), and
-/// that path waits for the shared rule's engine binding.
+/// keeps the book makes the copy in it instead (§6, `BookWriter.duplicate`).
 extension KhaytAPIClient {
 
-    /// Whether the menu offers Duplicate on this job: the host said, signed,
-    /// that it builds copies, and this phone's role may make one (a quote's
-    /// copy is a new quote: `quote:write`). Not the sample shop.
+    /// Whether the menu offers Duplicate on this job. The phone that keeps the
+    /// book makes the copy itself, as it raises a new job. Any other: the host
+    /// said, signed, that it builds copies, and this phone's role may make one
+    /// (a quote's copy is a new quote: `quote:write`). Not the sample shop.
     func mayDuplicate(isQuote: Bool) -> Bool {
         #if DEBUG
         if Self.debugDuplicateShot != nil { return true }
         #endif
-        guard !settings.isSampleShop, settings.device != nil, macDuplicates, !mayWriteBook else { return false }
+        guard !settings.isSampleShop else { return false }
+        if let book = writableBook, book.exists { return true }
+        guard settings.device != nil, macDuplicates, !mayWriteBook else { return false }
         return settings.can(isQuote ? "quote:write" : "orders:write")
     }
 
@@ -54,8 +56,32 @@ extension KhaytAPIClient {
         do { body = try DuplicateAsk.body(change, isQuote: isQuote) } catch let p as DuplicateAsk.Problem {
             throw DuplicateProblem.refused(p.message)
         }
-        guard settings.device != nil else { throw DuplicateProblem.refused(L10n.tr("dup.needs_key")) }
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
+        // The phone that keeps the book: the copy is made in it, and sent on (§6).
+        if let book = writableBook, book.exists {
+            let out: DuplicateJob.Outcome
+            do {
+                out = try await BookWriter(book: book).duplicate(id, body: bytes, engine: BookReader.appWideEngine())
+            } catch BookWriter.Refusal.noSuchOrder {
+                // Gone from the book between the rule and the write: nothing was added.
+                throw DuplicateProblem.refused(L10n.tr("dup.gone"))
+            } catch {
+                // The rules (its overhead included) or the write failed: refused, the book unchanged.
+                throw DuplicateProblem.refused(L10n.tr("error.record_not_added"))
+            }
+            // The route's own answer, read as the host's would be: the same words for the same refusal.
+            let said = DuplicateAsk.outcome(status: out.status, body: try Self.sortedEncoder.encode(out.body),
+                                            verified: true, retryAfter: nil)
+            guard case .made(let made) = said else {
+                if case .refused(let words) = said { throw DuplicateProblem.refused(words) }
+                // Made here, so never "maybe made": the rules or the write failed, and nothing was added.
+                throw DuplicateProblem.refused(L10n.tr("error.record_not_added"))
+            }
+            await refreshPendingCount()
+            await deliverPending()
+            return made
+        }
+        guard settings.device != nil else { throw DuplicateProblem.refused(L10n.tr("dup.needs_key")) }
         let shop = routeShop, form = DuplicateAsk.form(id)
         let digest = PendingRoutes.digest(bytes)
         let key: String

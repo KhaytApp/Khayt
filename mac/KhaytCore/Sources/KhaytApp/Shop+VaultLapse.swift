@@ -125,18 +125,18 @@ struct VaultLapseNotice: View {
                     .foregroundStyle(Khayt.attention)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(head).font(.callout.weight(.semibold))
+                    Text(head).font(TypeScale.body(weight: .semibold))
                     if let when = Shop.lapseDeadline(display, words) {
-                        Text(when).font(.callout.weight(.medium)).foregroundStyle(Khayt.attention)
+                        Text(when).font(TypeScale.body(weight: .medium)).foregroundStyle(Khayt.attention)
                     }
-                    Text(words.callIt("mac.lapse_what")).font(.callout)
+                    Text(words.callIt("mac.lapse_what")).font(TypeScale.body())
                     // The models whose only copy is in the vault, and Bring
                     // Back for exactly those (`Shop+VaultOnly.swift`).
                     VaultOnlyOffer(shop: shop)
                     if showsOrder {
-                        Text(words.callIt("mac.lapse_order")).font(.caption).foregroundStyle(.secondary)
+                        Text(words.callIt("mac.lapse_order")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
-                    Text(words.callIt("mac.lapse_fix")).font(.caption).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.lapse_fix")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     switch upgrade {
                     case .action(let act):
                         Button(words.callIt("mac.plan_upgrade") + "\u{2026}", action: act)

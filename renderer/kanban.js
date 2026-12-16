@@ -2,6 +2,14 @@
  * Production queue: Kanban board, machine queues, drag-reorder, live printer status.
  */
 (function (global) {
+/* C2: chart text drawn in SVG reads its type role (renderer/css/design-scale.css) the way CSS
+ * would, so the type-scale ratchet sees it; without the roles (tests, Bed Ready) the old size. */
+const _kFs = (role, fallback) => {
+  try {
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--fs-${role}`));
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  } catch { return fallback; }
+};
 // Bed Ready swaps decorative emoji for its bespoke drafting glyphs (evaluated at render time);
 /* `_kIco` = icon only, `_kIcoL` adds a trailing space before a label.
  *
@@ -49,7 +57,7 @@ function updateKanbanLiveStatus() {
         ? KhaytPrinterRelocate.relocationHint(s) : null;
       const text = hint ? t('mach.moved_found', { host: hint.to }) : (s && s.error);
       el.innerHTML = text
-        ? `<span style="color:var(--${hint ? 'warning' : 'danger'});font-size:10px;">${_kIcoL('alert', '⚠', 12)}${escapeHtml(text)}</span>`
+        ? `<span style="color:var(--${hint ? 'warning' : 'danger'});font-size:var(--fs-eyebrow, 10px);">${_kIcoL('alert', '⚠', 12)}${escapeHtml(text)}</span>`
         : '';
       return;
     }
@@ -67,7 +75,7 @@ function updateKanbanLiveStatus() {
     el.innerHTML = `
       <div class="live-status-bar"><div class="live-progress" style="width:${pct}%"></div></div>
       <span class="live-state-badge ${escapeHtml(stateClass)}">${escapeHtml(s.state || '')}</span>
-      <span style="font-size:10px;color:var(--text-muted);">${pct}%</span>
+      <span style="font-size:var(--fs-eyebrow, 10px);color:var(--text-muted);">${pct}%</span>
       ${(s.tempNozzle || s.tempBed) ? `<span class="live-temp">${s.tempNozzle ? Math.round(s.tempNozzle) + '°' : '?'}/${s.tempBed ? Math.round(s.tempBed) + '°' : '?'}</span>` : ''}
       ${etaStr ? `<span class="live-eta">${escapeHtml(t('mach.api_eta'))}: ${escapeHtml(etaStr)}</span>` : ''}${ends ? ` <span class="live-eta live-ends">· ${escapeHtml(ends)}</span>` : ''}`;
   });
@@ -519,12 +527,12 @@ function renderStudioKanbanCard(b) {
     : '';
   const priBadge = _pl !== 'normal' ? priorityBadgeHtml(log) + ' ' : '';
   const splitSpan = log._isSplitParent
-    ? ' <span class="pill" style="font-size:10px">split</span>' : '';
+    ? ' <span class="pill" style="font-size:var(--fs-eyebrow, 10px)">split</span>' : '';
 
   const headBlock = useStudio
     ? `
       <div class="row between" style="align-items:center">
-        <span class="mono" style="font-size:12px;font-weight:600;color:var(--text-dim)">${escapeHtml(jobRef(log))}</span>
+        <span class="mono" style="font-size:var(--fs-meta, 12px);font-weight:600;color:var(--text-dim)">${escapeHtml(jobRef(log))}</span>
         <span class="row gap6" style="align-items:center">
           <span class="dot" style="background:${prioColor};width:7px;height:7px" title="${escapeHtml(_pl)}"></span>
           <span class="khayt-kcard-grip" aria-hidden="true">⋮⋮</span>
@@ -535,7 +543,7 @@ function renderStudioKanbanCard(b) {
       <div class="row gap8 khayt-kcard-mat" style="margin-top:8px;align-items:center;flex-wrap:wrap">
         ${swatchLabel ? `<span class="khayt-swatch" aria-hidden="true" style="background:${safeCssColor(swatchHex)};box-shadow:0 0 0 1px var(--border-strong, rgba(127,127,127,0.6))"></span><span class="khayt-cname">${escapeHtml(swatchLabel)}</span>` : ''}
         <span class="grow"></span>
-        <span class="pill" style="padding:2px 7px;font-size:10.5px">${escapeHtml(partsLabel)}</span>
+        <span class="pill" style="padding:2px 7px;font-size:var(--fs-eyebrow, 10.5px)">${escapeHtml(partsLabel)}</span>
       </div>`
     : `
       <h4>${priBadge}${escapeHtml(log.project)}${machineBadge}${operatorBadge}${kanbanSplitBadge}${kanbanSubBadge}${qcBadge}${splitSpan}</h4>`;
@@ -543,8 +551,8 @@ function renderStudioKanbanCard(b) {
   const progressBlock = useStudio && progress !== null
     ? `<div class="khayt-kcard-progress">
         <div class="row between" style="margin-bottom:4px">
-          <span class="mono" style="font-size:10px;color:var(--text-muted)">${escapeHtml(machineName || '—')}</span>
-          <span class="mono" style="font-size:10px;color:var(--ok)">${progress}%</span>
+          <span class="mono" style="font-size:var(--fs-eyebrow, 10px);color:var(--text-muted)">${escapeHtml(machineName || '—')}</span>
+          <span class="mono" style="font-size:var(--fs-eyebrow, 10px);color:var(--ok)">${progress}%</span>
         </div>
         <div class="meter"><i style="width:${progress}%;background:var(--ok)"></i></div>
       </div>`
@@ -553,8 +561,8 @@ function renderStudioKanbanCard(b) {
   const metaBlock = useStudio
     ? `<hr class="thread" style="margin:11px 0 9px" />
       <div class="row between" style="align-items:center">
-        <span style="font-size:11px;color:var(--text-muted)">${log.printTime || 0} ${escapeHtml(t('common.hours'))}</span>
-        ${biz ? `<span class="metric" style="font-size:12.5px">${fmtOrderPrice(log.price, log)}</span>` : ''}
+        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted)">${log.printTime || 0} ${escapeHtml(t('common.hours'))}</span>
+        ${biz ? `<span class="metric" style="font-size:var(--fs-meta, 12.5px)">${fmtOrderPrice(log.price, log)}</span>` : ''}
       </div>
       <div class="row gap6 khayt-kcard-pills" style="margin-top:8px;flex-wrap:wrap">
         ${duePill}${unassignedPill}${biz ? paymentBadge(log) : ''}${timerBadge}${etaBadge}
@@ -577,8 +585,8 @@ function renderStudioKanbanCard(b) {
       ${useStudio && partColourHtml ? `<div style="margin-top:4px">${partColourHtml}</div>` : ''}
       ${progressBlock}
       ${metaBlock}
-      ${(() => { const refs = (log.parts || []).map(p => p.fileRef).filter(Boolean); return refs.length > 0 ? `<div class="part-file-ref" style="margin-top:4px;font-size:11px">${_kIcoL('clip', '📎', 12)}${escapeHtml(refs.join(', '))}</div>` : ''; })()}
-      ${status === 'on_hold' && log.holdReason ? `<div style="font-size:11px;color:var(--warning);margin-top:6px">${_kIcoL('pause', '⏸', 12)}${escapeHtml(log.holdReason)}</div>` : ''}
+      ${(() => { const refs = (log.parts || []).map(p => p.fileRef).filter(Boolean); return refs.length > 0 ? `<div class="part-file-ref" style="margin-top:4px;font-size:var(--fs-eyebrow, 11px)">${_kIcoL('clip', '📎', 12)}${escapeHtml(refs.join(', '))}</div>` : ''; })()}
+      ${status === 'on_hold' && log.holdReason ? `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--warning);margin-top:6px">${_kIcoL('pause', '⏸', 12)}${escapeHtml(log.holdReason)}</div>` : ''}
       ${(log.tags && log.tags.length > 0) ? `<div class="kanban-tags">${renderTagChips(log.tags)}</div>` : ''}
       ${postCheckHtml}
       ${resinCheckHtml}
@@ -901,7 +909,7 @@ function renderKanban() {
       const collapseLabel = t('queue.collapse_column') || 'Collapse / expand column';
       collapseBtn.title = collapseLabel;
       collapseBtn.setAttribute('aria-label', collapseLabel);
-      collapseBtn.style.cssText = 'padding:1px 5px;font-size:11px;margin-inline-start:4px;';
+      collapseBtn.style.cssText = 'padding:1px 5px;font-size:var(--fs-eyebrow, 11px);margin-inline-start:4px;';
       col.querySelector('h3')?.appendChild(collapseBtn);
       collapseBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -945,7 +953,7 @@ function renderKanban() {
       if (overWip && !existingWipBadge) {
         const wipBadge = document.createElement('span');
         wipBadge.className = 'wip-badge';
-        wipBadge.style.cssText = 'font-size:10.5px;padding:1px 6px;border-radius:10px;background:rgba(220,38,38,0.2);color:var(--danger);font-weight:600;margin-inline-start:4px;';
+        wipBadge.style.cssText = 'font-size:var(--fs-eyebrow, 10.5px);padding:1px 6px;border-radius:var(--r-md, 10px);background:rgba(220,38,38,0.2);color:var(--danger);font-weight:600;margin-inline-start:4px;';
         wipBadge.textContent = `WIP: ${sorted.length}/${wipLimit}`;
         colEl.querySelector('h3')?.appendChild(wipBadge);
       } else if (overWip && existingWipBadge) {
@@ -964,7 +972,7 @@ function renderKanban() {
         const totalValFoot = fmtJobsTotal(sorted);
         // Enthusiast/maker mode has no commerce — omit the per-column money total.
         const showColMoney = (typeof KhaytTiers !== 'undefined') ? KhaytTiers.showsBusiness(settings.mode) : settings.mode !== 'enthusiast';
-        foot.innerHTML = `<span style="font-size:11px;color:var(--text-muted)">${escapeHtml(t(sorted.length === 1 ? 'kan.orders_one' : 'kan.orders_many', { n: sorted.length }))}</span>${showColMoney ? ` <span class="metric" style="font-size:11.5px;color:var(--text-dim)">${escapeHtml(totalValFoot)}</span>` : ''}`;
+        foot.innerHTML = `<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted)">${escapeHtml(t(sorted.length === 1 ? 'kan.orders_one' : 'kan.orders_many', { n: sorted.length }))}</span>${showColMoney ? ` <span class="metric" style="font-size:var(--fs-meta, 11.5px);color:var(--text-dim)">${escapeHtml(totalValFoot)}</span>` : ''}`;
       }
     }
 
@@ -1022,7 +1030,7 @@ function renderKanban() {
       const trackBtn = (biz && log.clientId)
         ? `<button class="btn small ghost" data-act="share-tracking-link" data-id="${log.id}" title="${escapeHtml(t('ord.status_page') || 'Share tracking link')}" aria-label="${escapeHtml(t('ord.status_page') || 'Share tracking link')}"><span aria-hidden="true">🔗</span></button>`
         : '';
-      const labelBtn = `<button class="btn small ghost" data-act="print-label" data-id="${log.id}" title="${escapeHtml(t('ord.label_btn') || 'Print Label')}" style="padding:2px 6px;font-size:12px;">${_kIco('tag', '🏷')}</button>`;
+      const labelBtn = `<button class="btn small ghost" data-act="print-label" data-id="${log.id}" title="${escapeHtml(t('ord.label_btn') || 'Print Label')}" style="padding:2px 6px;font-size:var(--fs-meta, 12px);">${_kIco('tag', '🏷')}</button>`;
       // BOM assemblies get an Assembly action (per-part QC + the assembled gate) — it is
       // how such an order becomes completable, so surface it during QC and at completion.
       const isAsm = Array.isArray(log.components) && log.components.length > 0;
@@ -1049,7 +1057,7 @@ function renderKanban() {
         actions = `${queueControls}<button class="btn small primary" data-act="status" data-id="${log.id}" data-to="printing">${escapeHtml(t('queue.start'))}</button>${holdBtn}${estStart}${sliceBtn}${woBtn}${notifyBtn}${trackBtn}${labelBtn}`;
       }
       if (status === 'on_hold') {
-        const holdReason = log.holdReason ? `<div style="font-size:11px; color:var(--warning); margin-top:2px;">${_kIcoL('pause', '⏸', 12)}${escapeHtml(log.holdReason)}</div>` : '';
+        const holdReason = log.holdReason ? `<div style="font-size:var(--fs-eyebrow, 11px); color:var(--warning); margin-top:2px;">${_kIcoL('pause', '⏸', 12)}${escapeHtml(log.holdReason)}</div>` : '';
         const failPhotoBtn = `<button class="btn small ghost" data-act="capture-failure-photo" data-id="${log.id}" title="Capture failure photo">${_kIco('camera', '📷')}</button>`;
         actions = `${queueControls}<button class="btn small primary" data-act="status" data-id="${log.id}" data-to="pending">${escapeHtml(t('ord.unhold_btn'))}</button>${woBtn}${notifyBtn}${labelBtn}${failPhotoBtn}`;
       }
@@ -1114,7 +1122,7 @@ function renderKanban() {
         machineBadge = partMachineIds.map(mid => {
           const m = machines.find(x => x.id === mid);
           return m ? `<span class="machine-badge${m.isOffline ? ' mach-offline' : ''}" style="background:${safeCssColor(m.color)};">${_kIcoL('printer', '🖨', 12)}${escapeHtml(m.name)}</span>` : '';
-        }).join('') + `<span class="multi-machine-badge" data-multi-machine="true" style="font-size:10px; background:rgba(91,156,240,0.15); color:var(--primary); padding:1px 6px; border-radius:3px; margin-inline-start:2px;">${escapeHtml(t('kan.multi_machine', { n: partMachineIds.length }))}</span>`;
+        }).join('') + `<span class="multi-machine-badge" data-multi-machine="true" style="font-size:var(--fs-eyebrow, 10px); background:rgba(91,156,240,0.15); color:var(--primary); padding:1px 6px; border-radius:3px; margin-inline-start:2px;">${escapeHtml(t('kan.multi_machine', { n: partMachineIds.length }))}</span>`;
       } else {
         const machine = log.machineId ? machines.find(m => m.id === log.machineId) : null;
         machineBadge = machine
@@ -1134,7 +1142,7 @@ function renderKanban() {
         const isOver = !isPaused && elapsed > expected;
         const pauseBtnAct = isPaused ? 'resume-timer' : 'pause-timer';
         const pauseBtnIcon = isPaused ? _kIco('play', '▶') : _kIco('pause', '⏸');
-        timerBadge = `<span class="elapsed-timer timer-badge${isOver ? ' timer-over' : ''}${isPaused ? ' timer-paused' : ''}" data-started="${escapeHtml(startIso)}" data-paused-ms="${pausedMs}" data-is-paused="${isPaused}">${isPaused ? _kIcoL('pause', '⏸', 12) : _kIcoL('clock', '⏱', 12)}${escapeHtml(elapsedStr)}${isOver ? ' ' + _kIco('alert', '⚠', 12) : ''}</span><button class="btn small ghost timer-pause-btn" data-act="${pauseBtnAct}" data-id="${log.id}" style="font-size:11px;padding:1px 6px;margin-inline-start:2px;" title="${isPaused ? escapeHtml(t('kan.resume_timer') || 'Resume timer') : escapeHtml(t('kan.pause_timer') || 'Pause timer')}">${pauseBtnIcon}</button>`;
+        timerBadge = `<span class="elapsed-timer timer-badge${isOver ? ' timer-over' : ''}${isPaused ? ' timer-paused' : ''}" data-started="${escapeHtml(startIso)}" data-paused-ms="${pausedMs}" data-is-paused="${isPaused}">${isPaused ? _kIcoL('pause', '⏸', 12) : _kIcoL('clock', '⏱', 12)}${escapeHtml(elapsedStr)}${isOver ? ' ' + _kIco('alert', '⚠', 12) : ''}</span><button class="btn small ghost timer-pause-btn" data-act="${pauseBtnAct}" data-id="${log.id}" style="font-size:var(--fs-eyebrow, 11px);padding:1px 6px;margin-inline-start:2px;" title="${isPaused ? escapeHtml(t('kan.resume_timer') || 'Resume timer') : escapeHtml(t('kan.pause_timer') || 'Pause timer')}">${pauseBtnIcon}</button>`;
       }
       // Post-processing checklist (shown only in 'post' column)
       let postCheckHtml = '';
@@ -1450,39 +1458,39 @@ function renderMachineQueues() {
           <circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--primary)" stroke-width="4"
             stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}"
             stroke-linecap="round" transform="rotate(-90 24 24)"/>
-          <text x="24" y="28" text-anchor="middle" font-size="10" fill="var(--text)">${pct}%</text>
+          <text x="24" y="28" text-anchor="middle" font-size="${_kFs('eyebrow', 10)}" fill="var(--text)">${pct}%</text>
         </svg>`;
     }
 
     const activeHtml = activeOrder
-      ? `<div style="display:flex;align-items:center;gap:8px;background:rgba(91,156,240,0.12);border-radius:6px;padding:6px 8px;margin-bottom:8px;">
+      ? `<div style="display:flex;align-items:center;gap:8px;background:rgba(91,156,240,0.12);border-radius:var(--r-sm, 6px);padding:6px 8px;margin-bottom:8px;">
           ${progressRingHtml}
           <div style="flex:1;min-width:0;">
-            <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(activeOrder.project || activeOrder.id)}</div>
-            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(activeOrder.material || '')} · ${(+activeOrder.printTime || 0).toFixed(1)}h</div>
+            <div style="font-size:var(--fs-meta, 12px);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(activeOrder.project || activeOrder.id)}</div>
+            <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(activeOrder.material || '')} · ${(+activeOrder.printTime || 0).toFixed(1)}h</div>
           </div>
         </div>`
-      : `<div style="font-size:12px;color:var(--text-muted);padding:6px 0;margin-bottom:8px;">— ${t('queue.idle') || 'Idle'} —</div>`;
+      : `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);padding:6px 0;margin-bottom:8px;">— ${t('queue.idle') || 'Idle'} —</div>`;
 
     const queueHtml = queue.length > 0
       ? queue.map((o, i) => `
           <div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--border-soft);">
-            <span style="font-size:11px;color:var(--text-muted);min-width:16px;">${i + 1}.</span>
-            <span style="font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(o.project || jobRef(o))}</span>
+            <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);min-width:16px;">${i + 1}.</span>
+            <span style="font-size:var(--fs-meta, 12px);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(o.project || jobRef(o))}</span>
             ${priorityBadgeHtml(o)}
           </div>`).join('')
-      : `<div style="font-size:11px;color:var(--text-muted);">${t('queue.no_pending') || 'No pending jobs'}</div>`;
+      : `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('queue.no_pending') || 'No pending jobs'}</div>`;
 
     const machColor = safeCssColor(machine.color, '#5b9cf0');
     return `
-      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;min-width:200px;max-width:280px;flex:1;">
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-md, 10px);padding:12px;min-width:200px;max-width:280px;flex:1;">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
           <span style="width:10px;height:10px;border-radius:50%;background:${machColor};flex-shrink:0;"></span>
-          <strong style="font-size:13px;">${escapeHtml(machine.name)}</strong>
-          ${machine.type ? `<span style="font-size:10px;background:rgba(255,255,255,0.08);border-radius:4px;padding:1px 5px;">${escapeHtml(machine.type)}</span>` : ''}
+          <strong style="font-size:var(--fs-body, 13px);">${escapeHtml(machine.name)}</strong>
+          ${machine.type ? `<span style="font-size:var(--fs-eyebrow, 10px);background:rgba(255,255,255,0.08);border-radius:var(--r-sm, 4px);padding:1px 5px;">${escapeHtml(machine.type)}</span>` : ''}
         </div>
         ${activeHtml}
-        <div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:4px;">${escapeHtml(t('machineQueue'))}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);font-weight:600;color:var(--text-muted);margin-bottom:4px;">${escapeHtml(t('machineQueue'))}</div>
         ${queueHtml}
       </div>`;
   }).join('');
@@ -1586,8 +1594,8 @@ function renderMachineQueues() {
       <tr data-oid="${escapeHtml(a.orderId)}" data-mid="${escapeHtml(a.machineId)}">
         <td><strong>${escapeHtml(oName(a.orderId))}</strong></td>
         <td>→ ${escapeHtml(mName(a.machineId))}</td>
-        <td class="swap-adds" style="font-size:11px;color:var(--text-muted);white-space:nowrap;">${n > 0 ? escapeHtml(t(n === 1 ? 'sched.swap_adds_one' : 'sched.swap_adds', { n })) : ''}</td>
-        <td style="font-size:11px;color:var(--text-muted);">${escapeHtml(a.reason || '')}</td>
+        <td class="swap-adds" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);white-space:nowrap;">${n > 0 ? escapeHtml(t(n === 1 ? 'sched.swap_adds_one' : 'sched.swap_adds', { n })) : ''}</td>
+        <td style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(a.reason || '')}</td>
       </tr>`;
     }).join('');
     const unrows = unassignable.map(u => `<li>${escapeHtml(oName(u.orderId))} — <span style="color:var(--text-muted);">${escapeHtml(u.reason || '')}</span></li>`).join('');
@@ -1598,7 +1606,7 @@ function renderMachineQueues() {
             <span>${escapeHtml(t('sched.swap_group'))}</span>
             <span style="font-weight:400;color:var(--text-muted);">${escapeHtml(t(saved === 1 ? 'sched.swap_saves_one' : 'sched.swap_saves', { n: saved, min: Math.round(saved * minutes) }))}</span>
           </label>
-          <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('sched.swap_estimate', { min: minutes }))}</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('sched.swap_estimate', { min: minutes }))}</div>
         </div>` : '';
     openFormModal({
       title: t('sched.suggest_title') || 'Suggested assignments',
@@ -1607,7 +1615,7 @@ function renderMachineQueues() {
       bodyHtml: `
         ${assignments.length ? `${groupBox}<div class="table-wrap"><table><tbody id="schedRows">${rowsHtml(false)}</tbody></table></div>`
           : `<p style="color:var(--text-muted);text-align:center;padding:10px 0;">${escapeHtml(t('sched.none') || 'No assignments proposed')}</p>`}
-        ${unrows ? `<p style="margin-top:12px;font-weight:600;">${escapeHtml(t('sched.unassignable') || 'Could not assign')}</p><ul style="font-size:13px;">${unrows}</ul>` : ''}`,
+        ${unrows ? `<p style="margin-top:12px;font-weight:600;">${escapeHtml(t('sched.unassignable') || 'Could not assign')}</p><ul style="font-size:var(--fs-body, 13px);">${unrows}</ul>` : ''}`,
       onMount(modal) {
         modal.querySelector('#schedGroupColour')?.addEventListener('change', (e) => {
           const body = modal.querySelector('#schedRows');

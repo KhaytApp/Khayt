@@ -87,10 +87,10 @@ struct ModelViewer: View {
                         .padding(8)
                         .accessibilityLabel(w.callIt("mac.mv_said", ["side": .string(w.callIt(shop.libraryViewAngle.key))]))
                 } else if url == nil {
-                    Text(w.callIt("mac.mv_not_here")).font(.caption).foregroundStyle(.secondary)
+                    Text(w.callIt("mac.mv_not_here")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center).padding()
                 } else if failed {
-                    Text(w.callIt("mac.mv_failed")).font(.caption).foregroundStyle(.secondary)
+                    Text(w.callIt("mac.mv_failed")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center).padding()
                 }
                 if drawing { ProgressView().controlSize(.small) }

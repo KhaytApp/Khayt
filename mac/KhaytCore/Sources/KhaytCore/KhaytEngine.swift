@@ -15022,7 +15022,8 @@ public actor KhaytEngine {
                          tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
                          consumables: [JSONValue] = [],
                          clients: [JSONValue] = [],
-                         idTag: [UInt8]? = nil) throws -> NewOrder {
+                         idTag: [UInt8]? = nil,
+                         offline: Bool = false) throws -> NewOrder {
         let bytes = { (b: [UInt8]) in JSONValue.array(b.map { .number(Double($0)) }) }
         return try runtime.call2(NEW_ORDER_SCRIPT,
                                  [.object(input), .array(orders), .object(settings),
@@ -15033,7 +15034,10 @@ public actor KhaytEngine {
                                            "quoteApproval": bytes(tokens.quoteApproval),
                                            // Handed in only by a test that pins the id.
                                            "id": bytes(idTag ?? (0..<4).map { _ in UInt8.random(in: .min ... .max) })]),
-                                  .array(consumables), .array(clients)],
+                                  .array(consumables), .array(clients),
+                                  // A phone writing its own book: no number allocated, no
+                                  // counter moved (`ctx.offline`, lib/order-new.js).
+                                  .bool(offline)],
                                  as: NewOrder.self)
     }
 
@@ -18463,7 +18467,8 @@ private let NEW_ORDER_SCRIPT = """
 (function () {
   var settings = ARG2;
   var order = KhaytOrderNew.newOrder(ARG0,
-    { settings: settings, orders: ARG1, now: ARG3, tokens: ARG4, consumables: ARG5, clients: ARG6 });
+    { settings: settings, orders: ARG1, now: ARG3, tokens: ARG4, consumables: ARG5, clients: ARG6,
+      offline: ARG7 === true });
   return { order: order, settings: settings };
 })()
 """

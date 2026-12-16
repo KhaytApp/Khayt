@@ -2273,7 +2273,8 @@
                 "registration": "VAT No.",
                 "rates": [],
                 "vatNumber": "",
-                "seller": {}
+                "seller": {},
+                "ownWords": true
               },
               "editHistory": [
                 {
@@ -2559,7 +2560,8 @@
                 "registration": "VAT No.",
                 "rates": [],
                 "vatNumber": "",
-                "seller": {}
+                "seller": {},
+                "ownWords": true
               },
               "quoteAcceptedAt": "2026-12-05",
               "statusHistory": [
@@ -5232,7 +5234,8 @@
                 "registration": "VAT No.",
                 "rates": [],
                 "vatNumber": "",
-                "seller": {}
+                "seller": {},
+                "ownWords": true
               },
               "client": "Nora",
               "machine": null
@@ -5774,7 +5777,8 @@
                 "registration": "VAT No.",
                 "rates": [],
                 "vatNumber": "",
-                "seller": {}
+                "seller": {},
+                "ownWords": true
               },
               "editHistory": [
                 {
@@ -6543,7 +6547,8 @@
                 "registration": "VAT No.",
                 "rates": [],
                 "vatNumber": "",
-                "seller": {}
+                "seller": {},
+                "ownWords": true
               },
               "client": "Nora",
               "machine": null

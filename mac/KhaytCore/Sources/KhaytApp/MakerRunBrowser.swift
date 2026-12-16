@@ -41,7 +41,7 @@ struct MakerRunBrowser: View {
                 MakerRunAccount(shop: shop)
                 filters
                 if let problem {
-                    Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 results
@@ -118,8 +118,8 @@ struct MakerRunBrowser: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .task(id: d.cover) { await loadCover(d.cover) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(d.title).font(.callout).lineLimit(1)
-                    Text(subtitle(d)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(d.title).font(TypeScale.body()).lineLimit(1)
+                    Text(subtitle(d)).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if d.verification.badge {
@@ -132,7 +132,7 @@ struct MakerRunBrowser: View {
         .overlay {
             if loading { ProgressView().controlSize(.small) }
             else if designs.isEmpty && problem == nil {
-                Text(shop.words.callIt("mr.no_results")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mr.no_results")).font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -162,7 +162,7 @@ struct MakerRunBrowser: View {
                 Text(w.callIt("mr.showing", ["from": .string(w.numeral(page.offset + 1)),
                                              "to": .string(w.numeral(page.offset + page.returned)),
                                              "total": .string(w.numeral(page.total))]))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                 Spacer()
                 Button(w.callIt("mr.next")) { query.offset += query.limit; Task { await load() } }
                     .disabled(page.offset + page.returned >= page.total || loading)
@@ -245,39 +245,39 @@ struct MakerRunDesignPanel: View {
                     Image(nsImage: cover).resizable().aspectRatio(4.0 / 3.0, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     if d.coverAiGenerated {
-                        Text(w.callIt("mac.mkr_cover_ai")).font(.caption).foregroundStyle(.secondary)
+                        Text(w.callIt("mac.mkr_cover_ai")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
-                Text(d.title).font(.title3.weight(.semibold))
+                Text(d.title).font(TypeScale.title(weight: .semibold))
                 if let c = d.creator, !c.isEmpty {
-                    Text(w.callIt("mr.by_creator", ["name": .string(c)])).font(.caption).foregroundStyle(.secondary)
+                    Text(w.callIt("mr.by_creator", ["name": .string(c)])).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if d.nsfw {
-                    Text(w.callIt("mr.nsfw_note")).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(w.callIt("mr.nsfw_note")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
                 Text(w.callIt("mac.mkr_downloads", ["n": .string(w.numeral(Int(d.downloadCount)))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 licence(d)
                 verification(d.verification)
                 if let sale = d.sale {
                     Text(sale.price.map { w.callIt("mr.for_sale_price", ["price": .string(Words.plain(.number($0))),
                                                                         "currency": .string(sale.currency ?? "")]) }
                          ?? w.callIt("mr.for_sale"))
-                        .font(.callout)
-                    Text(w.callIt("mr.sale_external")).font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.body())
+                    Text(w.callIt("mr.sale_external")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if loading { ProgressView().controlSize(.small) }
-                if let problem { Text(problem).font(.callout).foregroundStyle(Khayt.attention) }
+                if let problem { Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention) }
                 if let detail { files(detail) ; profiles(detail) }
                 if !d.description.isEmpty {
                     DetailSection(w.callIt("mr.description")) {
                         Text(Self.shortened(d.description))
-                            .font(.callout).textSelection(.enabled)
+                            .font(TypeScale.body()).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if let note {
-                    Text(note).font(.callout)
+                    Text(note).font(TypeScale.body())
                         .foregroundStyle(noteIsProblem ? Khayt.attention : Khayt.done)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -307,9 +307,9 @@ struct MakerRunDesignPanel: View {
         let w = shop.words
         let use = commercial ?? nil
         return DetailSection(w.callIt("mr.licence")) {
-            Text(d.license ?? w.callIt("mr.licence_none")).font(.callout.weight(.semibold))
+            Text(d.license ?? w.callIt("mr.licence_none")).font(TypeScale.body(weight: .semibold))
             Text(w.callIt(use == true ? "mr.lic_commercial" : use == false ? "mr.lic_noncommercial" : "mr.lic_check"))
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(use == true ? Khayt.done : use == false ? Khayt.attention : Color.secondary)
         }
     }
@@ -321,14 +321,14 @@ struct MakerRunDesignPanel: View {
             tick(v.fileChecked, w.callIt("mr.v_file"))
             tick(v.printPhotoConfirmed, w.callIt("mr.v_photo"))
             if let p = v.printer, !p.name.isEmpty {
-                Text(w.callIt("mr.v_printer", ["printer": .string(p.name)])).font(.caption)
+                Text(w.callIt("mr.v_printer", ["printer": .string(p.name)])).font(TypeScale.caption())
             }
         }
     }
 
     private func tick(_ on: Bool, _ label: String) -> some View {
         Label(label, systemImage: on ? "checkmark" : "minus")
-            .font(.caption)
+            .font(TypeScale.caption())
             .foregroundStyle(on ? Khayt.done : Color.secondary)
     }
 
@@ -341,19 +341,19 @@ struct MakerRunDesignPanel: View {
         DetailSection(w.callIt("mr.files")) {
             switch d.listingKind {
             case "linked":
-                Text(w.callIt("mr.files_external")).font(.callout).foregroundStyle(.secondary)
+                Text(w.callIt("mr.files_external")).font(TypeScale.body()).foregroundStyle(.secondary)
             case "print":
-                Text(w.callIt("mac.mkr_listing_print")).font(.callout).foregroundStyle(.secondary)
+                Text(w.callIt("mac.mkr_listing_print")).font(TypeScale.body()).foregroundStyle(.secondary)
             default:
                 let hosted = detail.downloadable
                 if hosted.isEmpty {
-                    Text(w.callIt("mr.files_none")).font(.callout).foregroundStyle(.secondary)
+                    Text(w.callIt("mr.files_none")).font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 ForEach(hosted) { f in
                     HStack(spacing: 8) {
-                        Text(f.filename).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Text(f.filename).font(TypeScale.body()).lineLimit(1).truncationMode(.middle)
                         if let size = f.sizeBytes {
-                            Text(Format.bytes(size)).font(.caption).foregroundStyle(.secondary)
+                            Text(Format.bytes(size)).font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
                         if working == f.filename {
@@ -383,8 +383,8 @@ struct MakerRunDesignPanel: View {
                                 p.filamentType ?? "", colours].filter { !$0.isEmpty }
                     HStack(spacing: 4) {
                         Text(bits.isEmpty ? w.callIt("mr.profile_unnamed") : bits.joined(separator: " · "))
-                            .font(.caption)
-                        if p.badge { Image(systemName: "checkmark").font(.caption).foregroundStyle(Khayt.done) }
+                            .font(TypeScale.caption())
+                        if p.badge { Image(systemName: "checkmark").font(TypeScale.caption()).foregroundStyle(Khayt.done) }
                     }
                 }
             }
@@ -425,17 +425,17 @@ struct MakerRunAccount: View {
     var body: some View {
         let w = shop.words
         VStack(alignment: .leading, spacing: 6) {
-            Text(w.callIt("mac.mkr_account")).font(.headline)
+            Text(w.callIt("mac.mkr_account")).font(TypeScale.title())
             if linked == true {
                 HStack {
-                    Label(w.callIt("mac.mkr_linked"), systemImage: "link").font(.callout)
+                    Label(w.callIt("mac.mkr_linked"), systemImage: "link").font(TypeScale.body())
                     Spacer()
                     Button(w.callIt("mac.mkr_unlink")) { askUnlink = true }.controlSize(.small)
                 }
             } else if linked == false {
-                Text(w.callIt("mac.mkr_not_linked")).font(.caption).foregroundStyle(.secondary)
+                Text(w.callIt("mac.mkr_not_linked")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(w.callIt("mac.mkr_code_hint")).font(.caption).foregroundStyle(.secondary)
+                Text(w.callIt("mac.mkr_code_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
                     Button(w.callIt("mac.mkr_open_link_page")) { NSWorkspace.shared.open(MakerRun.signInURL()) }
@@ -451,7 +451,7 @@ struct MakerRunAccount: View {
                 .controlSize(.small)
             }
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

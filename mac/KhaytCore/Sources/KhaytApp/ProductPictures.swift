@@ -37,12 +37,12 @@ struct ProductPictureStrip: View {
                     .foregroundStyle(Khayt.faint)
                 Spacer()
                 Button(shop.words.callIt("mac.add_picture")) { picking = true }
-                    .buttonStyle(.link).font(.callout)
+                    .buttonStyle(.link).font(TypeScale.body())
             }
 
             if pictures.isEmpty {
                 Text(shop.words.callIt("mac.no_pictures"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 10) {
@@ -59,17 +59,17 @@ struct ProductPictureStrip: View {
                 }
                 .frame(height: 132)
                 Text(shop.words.callIt("mac.main_picture_is"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 // The question the labels exist to answer, in the shared
                 // wording both apps use.
                 Text(shop.words.callIt("pe.kind_hint"))
-                    .font(.caption).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

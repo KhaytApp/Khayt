@@ -140,6 +140,34 @@ final class LineLabourTests: XCTestCase {
         XCTAssertEqual(unmarked10, 675, "a stored, unmarked part keeps the old sum")
     }
 
+    /// The overhead fails closed: a rate that cannot be worked out gives no
+    /// price at all, never one lower than the Mac's. A rate that can is charged.
+    func testAnOverheadThatCannotBeWorkedOutGivesNoPrice() async throws {
+        struct RateFailed: Error {}
+        let b = CompanionBook(directory: dir)
+        try b.replace(with: SampleShop.book(), scope: SampleShop.scope())
+        let reader = BookReader(book: b)
+        let q = CalculatorQuestion(lines: [], purge: 0, hours: 2, qty: 1, machineId: nil, presetId: nil,
+                                   rates: ["laborRate": 0, "prepTime": 0, "postTime": 0, "failureRate": 0,
+                                           "wearRate": 0, "powerDraw": 0, "elecRate": 0],
+                                   pieces: [], margin: 30, discount: 0, rush: false)
+        do {
+            _ = try await reader.calculate(q, overheadPerHour: { _, _, _, _ in throw RateFailed() })
+            XCTFail("priced without its overhead")
+        } catch let p as CalculatorProblem {
+            XCTAssertEqual(p, .overheadUnknown)
+            XCTAssertEqual(p.localizedDescription, L10n.tr("calc.overhead_unknown"))
+        }
+        let none = try await reader.calculate(q, overheadPerHour: { _, _, _, _ in 0 })
+        let ten = try await reader.calculate(q, overheadPerHour: { _, _, _, _ in 10 })
+        XCTAssertEqual(ten.overhead, 20, accuracy: 0.01, "10 an hour on 2 print hours")
+        XCTAssertGreaterThan(ten.quoted.total, none.quoted.total)
+        // No print hours: no rate is asked for, so a failing one cannot block a price.
+        var flat = q
+        flat.hours = 0
+        _ = try await reader.calculate(flat, overheadPerHour: { _, _, _, _ in throw RateFailed() })
+    }
+
     /// The calculator marks its part: ten pieces cost nine more pieces' POST
     /// time over one piece, not nine more pieces' prep and post.
     func testTheCalculatorChargesPrepOnceForTheLine() async throws {

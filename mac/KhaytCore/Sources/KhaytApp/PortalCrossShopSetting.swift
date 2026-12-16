@@ -21,17 +21,17 @@ struct PortalCrossShopSetting: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(shop.words.callIt("mac.portal_cross_shop"))
                     Text(shop.words.callIt("mac.portal_cross_shop_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .disabled(!loaded || !mayWrite || busy)
             if !mayWrite && loaded {
-                Text(shop.words.callIt("mac.paylink_role")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.paylink_role")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

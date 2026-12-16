@@ -204,11 +204,12 @@ function isolate(text, escape) {
  * name the buyer's VAT number (feature review, Dec 3). Written as the shop's own are in the header
  * ("CR …", "VAT …"), each isolated so it keeps its direction in Arabic.
  */
-function buyerIdLine(party, escape) {
+function buyerIdLine(party, escape, regWord) {
   const c = party || {};
+  const reg = typeof regWord === 'string' && regWord ? regWord : 'VAT';
   const bits = [
     String(c.cr || '').trim() ? `CR ${String(c.cr).trim()}` : '',
-    String(c.vat || '').trim() ? `VAT ${String(c.vat).trim()}` : '',
+    String(c.vat || '').trim() ? `${reg} ${String(c.vat).trim()}` : '',
   ].filter(Boolean).map((bit) => isolate(bit, escape)).join(' \u00b7 ');
   return bits ? `<div class="name-sub">${bits}</div>` : '';
 }
@@ -240,11 +241,11 @@ function buyerPartyOf(client, settings) {
  * 'standard' comes with Phase 2, and with it the "Tax invoice" title). Stamps once: an invoice
  * already stamped is never changed. Returns the order.
  */
-function stampInvoiceParty(order, client, settings) {
+function stampInvoiceParty(order, client, settings, opts) {
   if (!order || typeof order !== 'object') return order;
   if (!order.invoiceBuyer || typeof order.invoiceBuyer !== 'object') order.invoiceBuyer = buyerPartyOf(client, settings);
   if (settings && settings.enableZatca && !order.invoiceType) order.invoiceType = 'simplified';
-  stampInvoiceTax(order, settings);
+  stampInvoiceTax(order, settings, opts);
   return order;
 }
 
@@ -312,13 +313,71 @@ function invoiceTaxOf(settings) {
 }
 
 /**
+ * THE SHOP'S OWN TAX WORDS on an invoice (Turki, Dec 15 2026, option 3): the tax line says the
+ * rate's label ("USt. (19 %)", "BTW (21%)", "GST (10%)") and the shop's number is prefixed with its
+ * registration word ("USt-IdNr. …", "ABN …") — where "VAT" was printed for every shop.
+ *
+ * Returns `{ label, registration }`, or null for TODAY'S EXACT WORDS, which is every case where
+ * a word would change what was already true:
+ *   - the label is "VAT" (Saudi Arabia, the Gulf, the UK…): byte-identical to before;
+ *   - a STAMPED invoice whose stamp does not say `ownWords`: issued before the words, or under
+ *     ZATCA (the marker is only written on a first issue without ZATCA), or stamped after its
+ *     issue (a first credit note, a release after lost settings, a renumber). Its stamp alone
+ *     decides: today's ZATCA switch and today's settings are never read for it;
+ *   - an UNSTAMPED job that is not a quote: issued before stamps, held while settings were lost,
+ *     or an old job with no number. It prints as it always did.
+ * Only a quote (no stamp, status 'quote') reads today's settings, and today's ZATCA switch.
+ * A credit note prints its invoice's words (lib/invoice-reversal.js), by this same rule.
+ *
+ * The label is the one rate's; with several rates (India's CGST + SGST) the tax's name.
+ */
+function taxWordsOf(order, settings) {
+  const T = taxApi();
+  if (!T || typeof T.issuedProfile !== 'function' || typeof T.profileFromSettings !== 'function') return null;
+  const s = settings && typeof settings === 'object' ? settings : {};
+  const o = order && typeof order === 'object' ? order : {};
+  const stamp = o.invoiceTax && typeof o.invoiceTax === 'object' ? o.invoiceTax : null;
+  const issued = stamp ? T.issuedProfile(stamp) : null;
+  let profile;
+  if (issued) {
+    if (stamp.ownWords !== true) return null;
+    profile = issued;
+  } else if (o.status === 'quote' && !(o.invoiceNumber || o.invoiceNum) && !s.enableZatca) {
+    profile = T.profileFromSettings(s);
+  } else {
+    return null;
+  }
+  const rates = Array.isArray(profile.rates) ? profile.rates : [];
+  const label = String((rates.length === 1 ? rates[0].label : profile.name) || '').trim();
+  if (!label || label.toUpperCase() === 'VAT') return null;
+  return { label, registration: String(profile.registration || '').trim() };
+}
+
+/**
+ * The tax line with the shop's word in place of "VAT": the language's own "(rate %)" kept, so a
+ * German invoice says "USt. (19 %)" and an Arabic one "BTW (21٪)".
+ */
+function ownTaxLine(words, today, rate) {
+  return words.label + ownTaxTail(today, rate);
+}
+/** The "(rate %)" of a language's tax line, its own brackets kept (Japanese and Chinese use （）). */
+function ownTaxTail(today, rate) {
+  const tail = String(today || '').match(/\s*[(（][^()（）]*[)）]\s*$/);
+  return tail ? tail[0] : ` (${rate}%)`;
+}
+/** ownTaxLine as HTML: the shop's label isolated (<bdi>), so a Latin label keeps its order in Arabic. */
+function ownTaxLineHtml(words, today, rate, escape) {
+  return isolate(words.label, escape) + escape(ownTaxTail(today, rate));
+}
+
+/**
  * Stamp the job's `invoiceTax`, once: a job already stamped is never changed. Returns the order.
  * With the settings LOST (`settingsLostAt`) nothing is stamped and the job is marked
  * `invoiceTaxHeld: true`: the next time its number is asked for with real settings
  * (lib/order-new.js ensureInvoiceNumber), it is stamped then, and the mark goes. Until then it draws
  * live, as a job from before the stamp does.
  */
-function stampInvoiceTax(order, settings) {
+function stampInvoiceTax(order, settings, opts) {
   if (!order || typeof order !== 'object') return order;
   if (order.invoiceTax && typeof order.invoiceTax === 'object') {
     if (order.invoiceTaxHeld) delete order.invoiceTaxHeld;
@@ -326,6 +385,10 @@ function stampInvoiceTax(order, settings) {
   }
   const st = invoiceTaxOf(settings);
   if (st) {
+    // THE SHOP'S OWN WORDS (taxWordsOf) only on an invoice issued NOW, and never under ZATCA: a stamp
+    // written later for an invoice already issued (its first credit note, a release after lost
+    // settings, a renumber) is that invoice's, and it printed today's words (#3396 review).
+    if (opts && opts.newlyIssued === true && !(settings && settings.enableZatca)) st.ownWords = true;
     order.invoiceTax = st;
     if (order.invoiceTaxHeld) delete order.invoiceTaxHeld;
   } else if (settings && typeof settings === 'object' && settings.settingsLostAt) {
@@ -860,7 +923,7 @@ function invoiceHtml(order, ctx) {
     qty:        L2("doc.qty"),
     amount:     L2("doc.amount"),
     subtotal:   L2("doc.subtotal"),
-    vat:        L2("doc.vat", { rate }),
+    vat:        L2("doc.vat", { rate }),     // the shop's own word below (taxWordsOf)
     totalDue:   L2("doc.total_due"),
     total:      L2("doc.total"),
     paid:       L2("doc.paid"),
@@ -875,6 +938,11 @@ function invoiceHtml(order, ctx) {
                   : (isAr ? `صادرة بواسطة Khayt · ${t("inv.generated_by") || "Professional Invoice"}`
                            : `Generated by Khayt · ${t("inv.generated_by") || "Professional Invoice"}`),
   };
+
+  const taxWords = taxWordsOf(order, settings);
+  // The tax row's label as HTML: today's words escaped, or the shop's label isolated (ownTaxLineHtml).
+  const vatLabelHtml = taxWords ? ownTaxLineHtml(taxWords, L.vat[0], rate, escapeHtml) : escapeHtml(L.vat[0]);
+  const regWord = taxWords ? (taxWords.registration || 'VAT') : 'VAT';
 
   // Pretty label: primary on top, smaller secondary underneath — or just the
   // primary on a single-language document.
@@ -933,7 +1001,7 @@ function invoiceHtml(order, ctx) {
     // The buyer's numbers as stamped when the invoice was issued; an invoice issued before the
     // stamp existed reads the customer's record as it always did.
     : (linkedClient ? renderClientSub(linkedClient)
-        + buyerIdLine(order.invoiceBuyer && typeof order.invoiceBuyer === 'object' ? order.invoiceBuyer : buyerPartyOf(linkedClient, settings), escapeHtml) : '');
+        + buyerIdLine(order.invoiceBuyer && typeof order.invoiceBuyer === 'object' ? order.invoiceBuyer : buyerPartyOf(linkedClient, settings), escapeHtml, regWord) : '');
   // The job's own name, when the bill-to is now the customer rather than it.
   // Dropping it would take the one line saying WHAT was made off a document
   // whose line items are individual parts.
@@ -1028,7 +1096,7 @@ function invoiceHtml(order, ctx) {
   const contactBits = [
     settings.phone, settings.email,
     settings.cr ? `CR ${settings.cr}` : '',
-    settings.vat ? `VAT ${settings.vat}` : ''
+    settings.vat ? `${regWord} ${settings.vat}` : ''
   ].filter(Boolean).map((bit) => isolate(bit, escapeHtml)).join(' · ');
 
   /* The shop's own text, in the document's languages.
@@ -1284,7 +1352,7 @@ function invoiceHtml(order, ctx) {
           </div>` : ''}
           ${vatRate > 0 ? `
           <div class="row">
-            <span class="label-en">${escapeHtml(L.vat[0])}${taxAdded ? '' : ` ${t("doc.incl")}`}</span>
+            <span class="label-en">${vatLabelHtml}${taxAdded ? '' : ` ${t("doc.incl")}`}</span>
             <span class="v">${ms ? fmtMoney(msTax.taxTotal) : vatAmount} ${invCurrSym}</span>
           </div>` : ''}
           ${paidRows ? `
@@ -1380,7 +1448,7 @@ function invoiceHtml(order, ctx) {
   return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals),
            selector: NUMERAL_SELECTOR };
 }
-const api = { invoiceTaxOf, stampInvoiceTax, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
+const api = { invoiceTaxOf, stampInvoiceTax, taxWordsOf, ownTaxLine, ownTaxLineHtml, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
   isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;

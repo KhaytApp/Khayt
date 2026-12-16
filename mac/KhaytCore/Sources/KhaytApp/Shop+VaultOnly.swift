@@ -172,7 +172,7 @@ struct VaultOnlyOffer: View {
         if let label = Shop.vaultOnlyButton(shop.vaultOnlyOffer, count: count, shop.words, compact: compact) {
             VStack(alignment: .leading, spacing: 5) {
                 if !compact, let warning = Shop.vaultOnlyWarning(count: count, shop.words) {
-                    Text(warning).font(.callout.weight(.medium))
+                    Text(warning).font(TypeScale.body(weight: .medium))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 8) {
@@ -186,11 +186,11 @@ struct VaultOnlyOffer: View {
                         Text(shop.words.callIt("mac.lapse_bringing_back",
                                                ["done": .string(shop.words.numeral(p.done)),
                                                 "total": .string(shop.words.numeral(p.total))]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 if !compact, shop.vaultBringBack == nil, let problem = shop.cloudLibraryProblem {
-                    Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -50,7 +50,7 @@ struct MakerRunPublishSheet: View {
     var body: some View {
         let w = shop.words
         VStack(alignment: .leading, spacing: 12) {
-            Text(w.callIt("mr.publish_title")).font(.title3.weight(.semibold))
+            Text(w.callIt("mr.publish_title")).font(TypeScale.title(weight: .semibold))
             ScrollView { content.frame(maxWidth: .infinity, alignment: .leading) }
             HStack {
                 Spacer()
@@ -113,7 +113,7 @@ struct MakerRunPublishSheet: View {
         let badExt = !MakerRun.modelExtensions.contains(ext)
         let here = shop.modelFile(for: file) != nil
         return VStack(alignment: .leading, spacing: 8) {
-            Text(w.callIt("mr.publish_lead", ["name": .string(file.title)])).font(.callout).foregroundStyle(.secondary)
+            Text(w.callIt("mr.publish_lead", ["name": .string(file.title)])).font(TypeScale.body()).foregroundStyle(.secondary)
             if let origin = shop.makerRunOrigin(of: file.id) {
                 warning(origin.creator.map { w.callIt("mr.publish_downloaded_by", ["name": .string($0)]) }
                         ?? w.callIt("mr.publish_downloaded"))
@@ -121,7 +121,7 @@ struct MakerRunPublishSheet: View {
             if badExt { warning(w.callIt("mr.publish_bad_ext", ["ext": .string(ext.isEmpty ? "?" : ext)])) }
             if !here { warning(w.callIt("mac.mkr_not_here")) }
             if let problem { warning(problem) }
-            if let note { Text(note).font(.callout).fixedSize(horizontal: false, vertical: true) }
+            if let note { Text(note).font(TypeScale.body()).fixedSize(horizontal: false, vertical: true) }
             field(w.callIt("mr.f_title"), "title") {
                 TextField("", text: $form.title).textFieldStyle(.roundedBorder)
             }
@@ -151,7 +151,7 @@ struct MakerRunPublishSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if licenceUnmapped, let lic = file.licence {
                         Text(w.callIt("mr.licence_unmapped", ["licence": .string(lic)]))
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     }
                     Picker("", selection: $form.license) {
                         Text(w.callIt("mr.choose_licence")).tag("")
@@ -167,10 +167,10 @@ struct MakerRunPublishSheet: View {
                     Toggle(w.callIt("mr.f_print_claim"), isOn: $printClaim).padding(.leading, 20)
                 }
             } else {
-                Text(w.callIt("mr.no_picture")).font(.caption).foregroundStyle(.secondary)
+                Text(w.callIt("mr.no_picture")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(w.callIt("mr.publish_free_note")).font(.caption).foregroundStyle(.secondary)
+            Text(w.callIt("mr.publish_free_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             Button(w.callIt("mr.publish_next")) { if validate() { stage = .confirm } }
                 .buttonStyle(.borderedProminent)
                 .disabled(badExt || !here || !shop.canWrite)
@@ -179,14 +179,14 @@ struct MakerRunPublishSheet: View {
 
     private func field<C: View>(_ label: String, _ key: String, @ViewBuilder _ control: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.caption.weight(.semibold))
+            Text(label).font(TypeScale.caption(weight: .semibold))
             control()
-            if let e = errors[key] { Text(e).font(.caption).foregroundStyle(Khayt.attention) }
+            if let e = errors[key] { Text(e).font(TypeScale.caption()).foregroundStyle(Khayt.attention) }
         }
     }
 
     private func warning(_ text: String) -> some View {
-        Text(text).font(.callout)
+        Text(text).font(TypeScale.body())
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Khayt.attention.opacity(0.6)))
@@ -197,7 +197,7 @@ struct MakerRunPublishSheet: View {
         let w = shop.words
         let title = form.title.trimmingCharacters(in: .whitespacesAndNewlines)
         return VStack(alignment: .leading, spacing: 8) {
-            Text(w.callIt("mr.confirm_title")).font(.headline)
+            Text(w.callIt("mr.confirm_title")).font(TypeScale.title())
             Text(w.callIt("mr.confirm_body")).fixedSize(horizontal: false, vertical: true)
             Text(w.callIt("mr.confirm_item_title", ["title": .string(title)]))
             Text(w.callIt("mr.confirm_item_licence", ["licence": .string(form.license)]))
@@ -214,7 +214,7 @@ struct MakerRunPublishSheet: View {
         let w = shop.words
         let slug = Shop.plainString(listing?["slug"])
         return VStack(alignment: .leading, spacing: 8) {
-            Text(w.callIt("mr.publishing", ["title": .string(file.title)])).font(.headline)
+            Text(w.callIt("mr.publishing", ["title": .string(file.title)])).font(TypeScale.title())
             ForEach(steps) { s in
                 HStack(spacing: 8) {
                     switch s.state {
@@ -247,7 +247,7 @@ struct MakerRunPublishSheet: View {
                     }
                 }
             }
-            if let note { Text(note).font(.callout).fixedSize(horizontal: false, vertical: true) }
+            if let note { Text(note).font(TypeScale.body()).fixedSize(horizontal: false, vertical: true) }
         }
     }
 
@@ -288,24 +288,24 @@ struct MakerRunPublishSheet: View {
         let l = listing ?? [:]
         let status = Shop.plainString(l["status"])
         VStack(alignment: .leading, spacing: 4) {
-            Text(statusLabel(status)).font(.callout.weight(.semibold))
-            if status == "pending" { Text(w.callIt("mr.review_note")).font(.caption).foregroundStyle(.secondary) }
+            Text(statusLabel(status)).font(TypeScale.body(weight: .semibold))
+            if status == "pending" { Text(w.callIt("mr.review_note")).font(TypeScale.caption()).foregroundStyle(.secondary) }
             if case .object(let v)? = l["verification"] {
                 if case .bool(true)? = v["verified"] {
                     let printer = [Shop.plainString(v["brand"]), Shop.plainString(v["printer"])].compactMap { $0 }.joined(separator: " ")
                     Text(w.callIt("mr.verified_for", ["printer": .string(printer.isEmpty ? "—" : printer)]))
-                        .font(.caption).foregroundStyle(Khayt.done)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.done)
                 } else if case .bool(false)? = v["verified"] {
                     Text(w.callIt("mr.not_verified", ["reason": .string(Shop.plainString(v["reason"]) ?? w.callIt("mr.reason_unknown"))]))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 } else if case .bool(true)? = v["badge"] {
-                    Text(w.callIt("mr.v_badge")).font(.caption).foregroundStyle(Khayt.done)
+                    Text(w.callIt("mr.v_badge")).font(TypeScale.caption()).foregroundStyle(Khayt.done)
                 }
             }
             if let at = Shop.plainNumber(l["publishedAt"]) {
                 Text(w.callIt("mr.created_on", ["date": .string(w.say(Date(timeIntervalSince1970: at / 1000),
                                                                        Date.FormatStyle(date: .abbreviated, time: .shortened)))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
         .padding(10)
@@ -318,7 +318,7 @@ struct MakerRunPublishSheet: View {
         let step = Shop.plainString(listing?["step"])
         let incomplete = step != nil && step != "done"
         return VStack(alignment: .leading, spacing: 8) {
-            Text(w.callIt("mr.listing_title", ["title": .string(file.title)])).font(.headline)
+            Text(w.callIt("mr.listing_title", ["title": .string(file.title)])).font(TypeScale.title())
             summary
             if incomplete { warning(w.callIt("mr.incomplete")) }
             if let problem { warning(problem) }
@@ -331,14 +331,14 @@ struct MakerRunPublishSheet: View {
                 }
                 openPageButton
             }
-            if let note { Text(note).font(.callout).fixedSize(horizontal: false, vertical: true) }
+            if let note { Text(note).font(TypeScale.body()).fixedSize(horizontal: false, vertical: true) }
         }
     }
 
     private var recreate: some View {
         let w = shop.words
         return VStack(alignment: .leading, spacing: 8) {
-            Text(w.callIt("mr.recreate_title")).font(.headline)
+            Text(w.callIt("mr.recreate_title")).font(TypeScale.title())
             Text(w.callIt("mr.recreate_body")).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(w.callIt("mr.recreate_go")) { recreateConfirmed = true; Task { await runSteps() } }
@@ -351,7 +351,7 @@ struct MakerRunPublishSheet: View {
     private var deleteView: some View {
         let w = shop.words
         return VStack(alignment: .leading, spacing: 8) {
-            Text(w.callIt("mr.delete_title")).font(.headline)
+            Text(w.callIt("mr.delete_title")).font(TypeScale.title())
             Text(w.callIt("mr.delete_body")).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(w.callIt("mr.delete_go"), role: .destructive) { Task { await doDelete() } }

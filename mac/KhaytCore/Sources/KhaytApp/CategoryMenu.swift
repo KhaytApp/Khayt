@@ -140,7 +140,7 @@ struct NameIt: View {
                 .focused($focused)
                 .onSubmit { done(typed) }
             Text(note)
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(.secondary)
                 .frame(width: 260, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)

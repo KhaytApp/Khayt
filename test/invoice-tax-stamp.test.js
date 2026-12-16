@@ -103,7 +103,7 @@ test('#3120 review: undoing a renumber takes off the stamp it gave an older job'
 test('#3120 review: subscription jobs are stamped; split parts keep the parent’s stamp', () => {
   const c = read('renderer/clients.js');
   // Through lib/order-new.js stampIssued with the book's customers (#3251 review: never an empty buyer).
-  assert.match(c, /ON\.stampIssued\(subJob, settings, clients\);\s*printLog\.unshift\(subJob\);/);
+  assert.match(c, /ON\.stampIssued\(subJob, settings, clients, \{ newlyIssued: true \}\);\s*printLog\.unshift\(subJob\);/);
   const f = read('renderer/order-flows.js');
   assert.match(f, /for \(const k of \['invoiceTax', 'invoiceBuyer'\]\) \{\s*if \(order\[k\] && typeof order\[k\] === 'object'\) subOrder\[k\] = JSON\.parse\(JSON\.stringify\(order\[k\]\)\);/);
   assert.match(f, /if \(typeof stampIssuedInvoice === 'function'\) stampIssuedInvoice\(subOrder\);\s*printLog\.push\(subOrder\);/);

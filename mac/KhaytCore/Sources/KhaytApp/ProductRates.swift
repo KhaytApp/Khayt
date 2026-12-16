@@ -103,7 +103,7 @@ struct ProductRatesSection: View {
             GroupBox {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(shop.words.callIt("mac.prod_labour_line_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                         row("calc.labor.rate", "laborRate", unit: shop.currency)
@@ -113,11 +113,11 @@ struct ProductRatesSection: View {
                     Toggle(shop.words.callIt("mac.prod_labour_per_part"), isOn: Binding(
                         get: { ProductRates.labourPerPart(rest) },
                         set: { rest["labourPerPart"] = $0 ? .bool(true) : .bool(false); reprice() }))
-                        .toggleStyle(.checkbox).font(.caption)
+                        .toggleStyle(.checkbox).font(TypeScale.caption())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
-                Text(shop.words.callIt("mac.prod_labour_line_title")).font(.subheadline.weight(.semibold))
+                Text(shop.words.callIt("mac.prod_labour_line_title")).font(TypeScale.caption(weight: .semibold))
             }
             GroupBox {
                 VStack(alignment: .leading, spacing: 6) {
@@ -128,12 +128,12 @@ struct ProductRatesSection: View {
                         row("calc.labor.failure", "failureRate", unit: "%")
                     }
                     Text(shop.words.callIt("mac.prod_part_own_note"))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
-                Text(shop.words.callIt("mac.prod_machine")).font(.subheadline.weight(.semibold))
+                Text(shop.words.callIt("mac.prod_machine")).font(TypeScale.caption(weight: .semibold))
             }
             // Packaging by the box (Figma 180:223). The packaging per box is
             // the shop's (Settings); what a product says is how many fit one.
@@ -142,26 +142,26 @@ struct ProductRatesSection: View {
                     Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                         GridRow {
                             Text(shop.words.callIt("mac.prod_per_box")).gridColumnAlignment(.trailing)
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                             HStack(spacing: 4) {
                                 TextField("1", text: Binding(
                                     get: { ProductRates.perBoxText(rest) },
                                     set: { ProductRates.setPerBox(&rest, $0); reprice() }))
                                     .textFieldStyle(.roundedBorder).frame(width: 70).monospacedDigit()
                                     .accessibilityLabel(shop.words.callIt("mac.prod_per_box"))
-                                Text(shop.words.callIt("mac.prod_pieces")).font(.caption2).foregroundStyle(Khayt.faint)
+                                Text(shop.words.callIt("mac.prod_pieces")).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                 Spacer()
                             }
                         }
                     }
                     Text(shop.words.callIt("mac.prod_per_box_note", [
                         "amount": .string(Money.text(shop.packagingPerBox, shop.currency))]))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
-                Text(shop.words.callIt("mac.prod_packaging_box")).font(.subheadline.weight(.semibold))
+                Text(shop.words.callIt("mac.prod_packaging_box")).font(TypeScale.caption(weight: .semibold))
             }
             if !ProductRates.labourPerPart(rest) {
                 ProductLinePreview(shop: shop, record: record)
@@ -172,14 +172,14 @@ struct ProductRatesSection: View {
     private func row(_ label: String, _ key: String, unit: String) -> some View {
         GridRow {
             Text(shop.words.callIt(label)).gridColumnAlignment(.trailing)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 TextField("", text: Binding(
                     get: { ProductRates.text(rest, key) },
                     set: { ProductRates.set(&rest, key, $0); reprice() }))
                     .textFieldStyle(.roundedBorder).frame(width: 70).monospacedDigit()
                     .accessibilityLabel(shop.words.callIt(label))
-                Text(unit).font(.caption2).foregroundStyle(Khayt.faint)
+                Text(unit).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 Spacer()
             }
         }
@@ -200,18 +200,18 @@ struct ProductRatesNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(shop.words.callIt("mac.prod_new_rule_title"))
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Khayt.attention)
+                .font(TypeScale.caption(weight: .semibold)).foregroundStyle(Khayt.attention)
             Text(shop.words.callIt("mac.prod_new_rule_body", [
                 "n": .number(Double(partCount)),
                 "old": .string(Money.text(oldCost, shop.currency)),
                 "new": .string(Money.text(newCost, shop.currency))]))
-                .font(.callout).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
             // Said beside the cost when the price no longer covers it.
             if let price, price + 0.005 < newCost {
                 Text(shop.words.callIt("mac.prod_price_below", [
                     "price": .string(Money.text(price, shop.currency)),
                     "cost": .string(Money.text(newCost, shop.currency))]))
-                    .font(.callout.weight(.medium)).foregroundStyle(Khayt.late)
+                    .font(TypeScale.body(weight: .medium)).foregroundStyle(Khayt.late)
             }
             HStack(spacing: 8) {
                 Button(shop.words.callIt("mac.prod_use_new_cost"), action: useNew)
@@ -238,12 +238,12 @@ struct ProductLinePreview: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(shop.words.callIt("mac.prod_for_n")).font(.caption).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.prod_for_n")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     TextField("", value: $units, format: .number.locale(Money.digits))
                         .textFieldStyle(.roundedBorder).frame(width: 60).monospacedDigit()
                         .accessibilityLabel(shop.words.callIt("mac.prod_for_n"))
                     Stepper("", value: $units, in: 1...9999).labelsHidden()
-                    Text(shop.words.callIt("mac.prod_pieces")).font(.caption2).foregroundStyle(Khayt.faint)
+                    Text(shop.words.callIt("mac.prod_pieces")).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
                 if let line {
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
@@ -253,12 +253,12 @@ struct ProductLinePreview: View {
                         figure(shop.words.callIt("mac.prod_line_cost"), line.cost, bold: true)
                         figure(shop.words.callIt("mac.prod_line_per_piece"), line.perPiece)
                     }
-                    .font(.caption)
+                    .font(TypeScale.caption())
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
-            Text(shop.words.callIt("mac.prod_line_title")).font(.subheadline.weight(.semibold))
+            Text(shop.words.callIt("mac.prod_line_title")).font(TypeScale.caption(weight: .semibold))
         }
         .task(id: Key(record: record, units: units)) {
             // A quarter second after the last keystroke, as Recalculate's

@@ -1412,6 +1412,7 @@
  "mac.linked_hint": "Un NAS, una unidad externa o una carpeta compartida: sus modelos aparecen en la biblioteca, medidos y con imagen, y se quedan exactamente donde están: no se copia, mueve ni elimina nada. Al desvincular se quitan de la biblioteca y los archivos no se tocan.",
  "mac.linked_link": "Vincular una carpeta",
  "mac.linked_not_vault": "Esa carpeta es la propia de la biblioteca: ya está indexada.",
+ "mac.linked_holds_library": "Esa carpeta contiene la carpeta de la biblioteca. Vincula mejor una carpeta que esté dentro de ella.",
  "mac.linked_online": "Solo en línea, añadidos sin descargar: {online}. Cada uno se descarga al abrirlo.",
  "mac.linked_regroup": "Reagrupar según las carpetas",
  "mac.linked_regroup_help": "Vuelve a archivar los modelos vinculados según sus carpetas, con las reglas actuales. Los grupos que definiste tú se dejan como están.",

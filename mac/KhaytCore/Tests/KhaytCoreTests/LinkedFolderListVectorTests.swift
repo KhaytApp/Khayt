@@ -67,6 +67,9 @@ struct LinkedFolderListVectorTests {
             let got = LinkedFolderList.refusedAsVault(Self.str(c["folder"]) ?? "", roots: Self.strings(c["roots"]),
                                                       platform: Self.platform(c))
             #expect(got == Self.bool(c["refused"]), "\(Self.str(c["name"]) ?? "")")
+            let why = LinkedFolderList.vaultRefusal(Self.str(c["folder"]) ?? "", roots: Self.strings(c["roots"]),
+                                                    platform: Self.platform(c))
+            #expect(why?.rawValue == Self.str(c["why"]), "why: \(Self.str(c["name"]) ?? "")")
         }
     }
 

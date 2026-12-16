@@ -1412,6 +1412,7 @@
  "mac.linked_hint": "Un NAS, un disque externe ou un dossier partagé : ses modèles apparaissent dans la bibliothèque, mesurés et illustrés, et restent exactement où ils sont — rien n’est copié, déplacé ni supprimé. Dissocier les retire de la bibliothèque et laisse les fichiers intacts.",
  "mac.linked_link": "Lier un dossier",
  "mac.linked_not_vault": "Ce dossier est celui de la bibliothèque elle-même — il est déjà indexé.",
+ "mac.linked_holds_library": "Ce dossier contient celui de la bibliothèque. Liez plutôt un dossier qui s’y trouve.",
  "mac.linked_online": "En ligne uniquement, ajoutés sans téléchargement : {online}. Chacun est téléchargé à son ouverture.",
  "mac.linked_regroup": "Regrouper selon les dossiers",
  "mac.linked_regroup_help": "Reclasser les modèles liés selon leurs dossiers, avec les règles actuelles. Les groupes que vous avez définis vous-même ne sont pas touchés.",
