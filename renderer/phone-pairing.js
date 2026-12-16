@@ -42,12 +42,21 @@ function listHtml(devices, ctx) {
     const roleCell = code && owner
       ? `<label class="pp-role"><span class="sr-only">${esc(tr('pp.role_label'))}</span><select data-pp-role="${esc(d.deviceId)}" aria-label="${esc(tr('pp.role_label'))}">${ROLES.map((r) => `<option value="${r}"${r === role ? ' selected' : ''}>${esc(roleName(r))}</option>`).join('')}</select></label>`
       : `<span class="pp-role-text">${esc(roleName(role))}</span>`;
-    return `<div class="pp-row" data-pp-device="${esc(d.deviceId)}">
+    // J11 B2 (Figma 318:309, approved Dec 16): the owner's tick under a MANAGER's row only.
+    // Main's hub:lan-device-grant decides; a change of role clears it (lib/lan-devices.js).
+    const grant = code && owner && role === 'manager';
+    return `<div class="pp-row${grant ? ' has-grant' : ''}" data-pp-device="${esc(d.deviceId)}">
       <div class="pp-who"><div class="pp-name">${esc(d.name || tr('lan.phones_unnamed'))}</div><div class="pp-how">${esc(how)}</div></div>
       ${roleCell}
       ${ctx.canSignOut ? `<button type="button" class="btn ghost small" data-sign-out="${esc(d.deviceId)}" data-name="${esc(d.name || '')}">${esc(tr('lan.phones_sign_out'))}…</button>` : ''}
-    </div>`;
+    </div>${grant ? grantHtml(d) : ''}`;
   }).join('');
+}
+
+/** The tick under a manager's row: "May cancel jobs" (orders:cancel), as main's list says it holds. */
+function grantHtml(d) {
+  const on = Array.isArray(d.grants) && d.grants.includes('orders:cancel');
+  return String(html`<label class="pp-grant"><input type="checkbox" data-pp-grant="${d.deviceId}"${on ? ' checked' : ''}><span class="pp-grant-words"><span class="pp-grant-label">${tr('pp.grant_cancel')}</span><span class="pp-grant-hint">${tr('pp.grant_cancel_hint')}</span></span></label>`);
 }
 
 /** Under the list: the notes, and Pair a phone, the ask-the-owner line, or Sign in. */
@@ -81,6 +90,14 @@ async function renderList(box, foot, devices, ctx) {
     let r = null;
     try { r = await api().setLanDeviceRole({ deviceId: sel.getAttribute('data-pp-role'), role: sel.value }); } catch (_) { r = null; }
     if (!r || !r.ok) { if (typeof toast === 'function') toast(tr('pp.role_failed'), 'error'); }
+    if (typeof ctx.refresh === 'function') ctx.refresh();
+  }));
+  if (box) box.querySelectorAll('[data-pp-grant]').forEach((cb) => cb.addEventListener('change', async () => {
+    let r = null;
+    try {
+      r = await api().setLanDeviceGrant({ deviceId: cb.getAttribute('data-pp-grant'), grant: 'orders:cancel', on: cb.checked === true });
+    } catch (_) { r = null; }
+    if (!r || !r.ok) { if (typeof toast === 'function') toast(tr('pp.grant_failed'), 'error'); }
     if (typeof ctx.refresh === 'function') ctx.refresh();
   }));
   if (foot) {
