@@ -27,22 +27,23 @@ import Testing
     static func num(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n }; return nil }
 
     /// The Mac's costing for one case, as `Shop.failedCosting(order:...)` hands it
-    /// in: the finish seam only when the last print on the machine was THIS job's,
-    /// with the duration and the progress recorded when it ended. The printer's
+    /// in: the machine's last end as this device saw it, and KhaytCore's own
+    /// match of it to THIS job (`failedCosting(…lastEnds:…)`). The printer's
     /// status now (`live`) is never handed in.
     static func macCosting(_ c: [String: JSONValue]) throws -> JSONValue {
         let input = obj(c["input"])
         let order = obj(input["order"])
-        var ended: QcFailureBook.PrintEnd?
-        if case .object(let e)? = input["ended"], e["orderId"] == order["id"] {
-            ended = .init(durationS: num(e["durationS"]), progress: num(e["progress"]))
+        var lastEnds: [String: QcFailureBook.LastEnd] = [:]
+        if case .object(let e)? = input["ended"], case .string(let machineId)? = order["machineId"] {
+            let orderId: String? = { if case .string(let s)? = e["orderId"] { return s }; return nil }()
+            lastEnds[machineId] = .init(orderId: orderId, end: .init(durationS: num(e["durationS"]), progress: num(e["progress"])))
         }
         var attempt: KhaytEngine.EnergyReading?
         if case .object? = input["attempt"], let a = input["attempt"] {
             attempt = try JSONDecoder().decode(KhaytEngine.EnergyReading.self, from: JSONEncoder().encode(a))
         }
         return QcFailureBook.failedCosting(order: order, machines: arr(input["machines"]),
-                                           settings: obj(input["settings"]), ended: ended,
+                                           settings: obj(input["settings"]), lastEnds: lastEnds,
                                            attempt: attempt, inspected: input["inspected"] == .bool(true))
     }
 
@@ -62,16 +63,29 @@ import Testing
         let costing = try Self.macCosting(c)
         #expect(costing == c["costing"], "\(name)")
 
-        // Costed through the engine's real QC failure, as Shop.recordQcFailure
-        // does: no grams typed, so the material is 0 and only the machine and
-        // the electricity are left to agree on.
+        // Costed through the engine's REAL path for each: an inspected print
+        // through the QC failure (`recordQcFailure`, as Shop.recordQcFailure);
+        // a stopped one through the waste log (`newWasteEntry`, as
+        // Shop.logWaste). No grams typed, so the material is 0 and only the
+        // machine and the electricity are left to agree on.
         let engine = try KhaytEngine()
-        let made = try await engine.recordQcFailure(
-            order: input["order"] ?? .null, failureType: "other", severity: "major", reason: "",
-            weight: 0, inspector: nil, inventory: [], now: Date(timeIntervalSince1970: 1_797_400_000),
-            wasteId: "W-1", defaultReason: "", settings: Self.obj(input["settings"]),
-            machines: Self.arr(input["machines"]), today: "2026-12-16", costing: costing)
-        let row = Self.obj(made.waste)
+        let waste: JSONValue
+        if input["inspected"] == .bool(true) {
+            waste = try await engine.recordQcFailure(
+                order: input["order"] ?? .null, failureType: "other", severity: "major", reason: "",
+                weight: 0, inspector: nil, inventory: [], now: Date(timeIntervalSince1970: 1_797_400_000),
+                wasteId: "W-1", defaultReason: "", settings: Self.obj(input["settings"]),
+                machines: Self.arr(input["machines"]), today: "2026-12-16", costing: costing).waste
+        } else {
+            let jobId = Self.obj(input["order"])["id"] ?? .null
+            let made = try await engine.newWasteEntry(
+                ["material": .string("PLA"), "weight": .number(0), "cost": .number(0),
+                 "orderId": jobId, "deduct": .bool(false)],
+                id: "W-1", today: "2026-12-16", inventory: [], order: input["order"], costing: costing,
+                settings: Self.obj(input["settings"]), machines: Self.arr(input["machines"]))
+            waste = made.entry ?? .null
+        }
+        let row = Self.obj(waste)
         var attached: [String: JSONValue] = [:]
         for key in Self.attachedKeys { if let v = row[key] { attached[key] = v } }
         #expect(JSONValue.object(attached) == c["attached"], "\(name)")
