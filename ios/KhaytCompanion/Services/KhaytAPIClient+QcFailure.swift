@@ -18,7 +18,7 @@ import KhaytCore
 /// What the QC-fail sheet reads off the book, and asks of the shop's settings.
 enum QcFailPhone {
     /// The failure as typed on the sheet.
-    struct Form: Equatable {
+    struct Form: Hashable {
         var failureType = "other"
         var severity = "major"
         var reason = ""
@@ -115,6 +115,35 @@ enum QcFailPhone {
 }
 
 extension KhaytAPIClient {
+    #if DEBUG
+    /// `-KhaytQcFailShot on|off|required` with the sample shop: QC switched on
+    /// or off (or an inspector required), Sara on the staff, and the QC job's
+    /// page opens the sheet filled as the frames are (531:3), for the
+    /// screenshots. Debug builds only.
+    nonisolated(unsafe) static var debugQcFailShot: String?
+    /// The mode, kept for the sheet after the page has taken the shot.
+    nonisolated(unsafe) static var debugQcFailShotMode: String?
+
+    private static var debugArabic: Bool { Locale.preferredLanguages.first?.hasPrefix("ar") == true }
+
+    /// The frames' sample: Layer shift, 38 g, Sara — nobody when required (QF·3).
+    static func debugQcFailForm(_ mode: String) -> QcFailPhone.Form {
+        var f = QcFailPhone.Form()
+        f.failureType = "layer_shift"; f.grams = 38
+        f.reason = debugArabic ? "انزاحت عند الطبقة 112، الغطاء غير صالح" : "Shifted at layer 112, lid unusable"
+        f.inspector = mode == "required" ? "" : "OP-SARA"
+        return f
+    }
+
+    func seedQcFailShot(_ mode: String) {
+        guard let book = writableBook else { return }
+        Self.debugQcFailShotMode = mode
+        try? book.edit(BookEdit(.sampleShop)) { root in
+            root["operators"] = .array([.object(["id": .string("OP-SARA"), "name": .string(Self.debugArabic ? "سارة" : "Sara")])])
+        }
+    }
+    #endif
+
     /// May this phone fail a job's QC itself? Only with the book it may write
     /// (QF·6: otherwise a greyed row that sends the person to the Mac).
     var mayFailQc: Bool { writableBook?.exists ?? false }
@@ -122,7 +151,16 @@ extension KhaytAPIClient {
     /// What the sheet opens on; nil without a writable book.
     func qcFailState(orderId: String) -> QcFailPhone.State? {
         guard mayFailQc, let book = writableBook, let store = try? book.read() else { return nil }
-        return QcFailPhone.state(store, orderId: orderId)
+        var state = QcFailPhone.state(store, orderId: orderId)
+        #if DEBUG
+        // The screenshots' QC setting, without writing the sample shop's
+        // settings (the phone never writes settings).
+        if let mode = Self.debugQcFailShotMode {
+            state.reprintFlow = mode != "off"
+            state.requireInspector = mode == "required"
+        }
+        #endif
+        return state
     }
 
     /// The true cost the failure would book, from the same `record` run on a

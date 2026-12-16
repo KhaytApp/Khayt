@@ -21,9 +21,13 @@ struct QcFailSheet: View {
 
     @State private var form = QcFailPhone.Form()
     @State private var grams = ""
+    /// Filled once on appear (the screenshots' sample; otherwise empty).
+    var start: QcFailPhone.Form? = nil
     @State private var reprintCost = "shop"
     @State private var cost: QcFailPhone.Cost?
     @State private var busy = false
+    /// What it opened on is in place: the unsaved-changes baseline.
+    @State private var started = false
     @State private var error: String?
 
     private var missing: Bool { state.inspectorMissing(form.inspector) }
@@ -45,13 +49,17 @@ struct QcFailSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("qcfail.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
-            }
+            // A swipe or Cancel asks first once something was typed.
+            .guardsUnsavedChanges([AnyHashable(form), AnyHashable(grams), AnyHashable(reprintCost)],
+                                  ready: started, cancel: "common.cancel")
             // The cost follows what is typed: the grams change the filament line.
             .task(id: form) { cost = await api.previewQcFailure(orderId: order.id, form: form) }
+            .onAppear {
+                defer { started = true }
+                guard let start else { return }
+                form = start
+                grams = start.grams > 0 ? String(format: "%g", start.grams) : ""
+            }
         }
     }
 

@@ -82,6 +82,8 @@ struct OrderDetailPage: View {
     @State private var duplicating = false
     /// Fail QC (Figma 531:3): what the sheet opens on, read off the book.
     @State private var failingQc: QcFailPhone.State?
+    /// The screenshots' sample form (debug); nil opens the sheet empty.
+    @State private var qcFailStart: QcFailPhone.Form?
     @State private var creditPaper: CreditPaperSubject?
     #if DEBUG
     private static var reversalShown = false
@@ -236,6 +238,14 @@ struct OrderDetailPage: View {
         .task { if !api.mayWriteBook { await api.refreshMacCan() } }
         #if DEBUG
         .task { if KhaytAPIClient.debugDuplicateShot != nil { duplicating = true } }
+        .task {
+            if let mode = KhaytAPIClient.debugQcFailShot, order.status == "qc",
+               let state = api.qcFailState(orderId: order.id) {
+                KhaytAPIClient.debugQcFailShot = nil
+                qcFailStart = KhaytAPIClient.debugQcFailForm(mode)
+                failingQc = state
+            }
+        }
         #endif
         // Send quote: the customer page link through the share sheet. Only a
         // share the sheet reports done (a send, or Copy Link) marks it sent.
@@ -276,7 +286,7 @@ struct OrderDetailPage: View {
             }
         }
         .sheet(item: $failingQc) { state in
-            QcFailSheet(order: order, state: state) { _ in Task { await onChanged() } }
+            QcFailSheet(order: order, state: state, onDone: { _ in Task { await onChanged() } }, start: qcFailStart)
                 .presentationDetents([.large])
         }
         .sheet(isPresented: $duplicating) {
