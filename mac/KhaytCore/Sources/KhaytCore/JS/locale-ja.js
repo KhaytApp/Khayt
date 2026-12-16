@@ -1017,6 +1017,7 @@
   "oe.delete_refused_cancelled": "{id} はすでにキャンセル済みです。請求書番号または支払いがあるため記録に残ります。",
   "oe.paid_exceeds_price": "保存できません：価格が支払済みの {paid} を下回ります。先に返金を記録するか、価格をそのままにしてください。",
   "oe.cancel_job": "注文をキャンセル",
+  "oe.qc_no_cancel": "{id} はQC中のためキャンセルできません。QC中の注文は不合格として扱います。カードの「QC不合格」から廃棄または再印刷してください。",
   "oe.undo": "元に戻す",
   "oe.discount_pct": "割引",
   "oe.shipping": "送料",

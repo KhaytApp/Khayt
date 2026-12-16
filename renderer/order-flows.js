@@ -467,7 +467,7 @@ function showStatusNotices(notices) {
 }
 
 /** Say why a move was refused, or warn that it is a squeeze. */
-function reportStatusGate(decision) {
+function reportStatusGate(decision, order) {
   const w = decision.warn;
   if (w) {
     toast(t('wip.limit_reached', { col: w.params.col, n: w.params.n })
@@ -483,6 +483,8 @@ function reportStatusGate(decision) {
   } else if (b.code === 'assembly_not_assembled') {
     toast(t('asm.gate_not_assembled')
       || 'All parts passed QC — mark the assembly as assembled to complete this order.', 'warning', 5000);
+  } else if (b.code === 'qc_fail_not_cancel') {
+    toast(t('oe.qc_no_cancel', { id: (order && order.id) || '' }), 'warning', 8000);
   } else if (b.code === 'assembly_parts') {
     toast(t('asm.gate_parts', { parts: b.params.parts })
       || `Waiting on ${b.params.count} part(s): ${b.params.parts}`, 'warning', 5000);
@@ -610,7 +612,7 @@ function updateStatus(id, newStatus) {
   if (!order) return;
 
   const decision = StatusRules().gate(order, newStatus, { orders: printLog, settings });
-  reportStatusGate(decision);
+  reportStatusGate(decision, order);
   if (!decision.ok) return;
 
   // Completing a job is the moment the shop learns what it really cost, so it
@@ -1089,6 +1091,12 @@ async function deleteLog(id) {
     if (verdict.reason === 'carried') {
       // Removing the carry is dated and reversible in the books; deleting the job would not be.
       toast(t('pav.carry_remove_first'), 'warning', 7000);
+      return;
+    }
+    // A job in QC is failed, never cancelled (lib/order-status.js gate, qc_fail_not_cancel):
+    // point at the QC column's Fail QC rather than offer a Cancel the gate would refuse.
+    if (order.status === 'qc') {
+      toast(t('oe.qc_no_cancel', { id }), 'warning', 8000);
       return;
     }
     const cancel = await confirmModal(

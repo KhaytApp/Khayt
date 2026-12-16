@@ -1017,6 +1017,7 @@
   "oe.delete_refused_cancelled": "{id} ist bereits storniert. Er bleibt im Buch, weil er eine Rechnungsnummer oder Zahlungen hat.",
   "oe.paid_exceeds_price": "Speichern nicht möglich: Der Preis läge unter den bereits bezahlten {paid}. Erfasse zuerst eine Erstattung oder behalte den Preis.",
   "oe.cancel_job": "Auftrag stornieren",
+  "oe.qc_no_cancel": "{id} ist in der QK und kann nicht storniert werden. Ein Auftrag in der QK wird stattdessen als nicht bestanden markiert: Nutze „QK nicht bestanden“ auf seiner Karte, um ihn zu verschrotten oder neu zu drucken.",
   "oe.undo": "Rückgängig",
   "oe.discount_pct": "Rabatt",
   "oe.shipping": "Versandkosten",
