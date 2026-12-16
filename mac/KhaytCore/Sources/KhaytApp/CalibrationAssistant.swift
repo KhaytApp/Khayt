@@ -89,12 +89,12 @@ struct CalibrationAssistant: View {
                     .frame(maxWidth: 220)
                 }
                 if let shown {
-                    Text(shown.blurb).font(.callout)
-                    Text(shown.sweep).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(shown.blurb).font(TypeScale.body())
+                    Text(shown.sweep).font(TypeScale.body().monospacedDigit()).foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(shown.steps.enumerated()), id: \.offset) { i, step in
                             Text(words.callIt("mac.cal_step", ["n": .number(Double(i + 1)), "text": .string(step)]))
-                                .font(.callout).fixedSize(horizontal: false, vertical: true)
+                                .font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -111,7 +111,7 @@ struct CalibrationAssistant: View {
                     }
                     .disabled(shown == nil)
                     Spacer()
-                    if let note { Text(note).font(.callout).foregroundStyle(.secondary) }
+                    if let note { Text(note).font(TypeScale.body()).foregroundStyle(.secondary) }
                 }
             }
             .padding(4)
@@ -163,7 +163,7 @@ struct CalibrationAssistant: View {
                         .disabled(!canLog || result.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 if log.isEmpty {
-                    Text(words.callIt("mac.cal_log_empty")).font(.callout).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.cal_log_empty")).font(TypeScale.body()).foregroundStyle(.secondary)
                 } else {
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
                         ForEach(Array(log.prefix(8).enumerated()), id: \.offset) { _, row in
@@ -173,7 +173,7 @@ struct CalibrationAssistant: View {
                                 Text(Self.text(row["result"]))
                                 Text(String(Self.text(row["date"]).prefix(10))).foregroundStyle(.secondary).monospacedDigit()
                             }
-                            .font(.callout)
+                            .font(TypeScale.body())
                         }
                     }
                 }
@@ -220,9 +220,9 @@ struct CalibrationAssistant: View {
         GroupBox(words.callIt("mac.cal_profile")) {
             VStack(alignment: .leading, spacing: 10) {
                 if slicers.isEmpty {
-                    Text(words.callIt("mac.cal_no_slicer")).font(.callout).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.cal_no_slicer")).font(TypeScale.body()).foregroundStyle(.secondary)
                 } else {
-                    Text(words.callIt("mac.cal_profile_hint")).font(.callout).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.cal_profile_hint")).font(TypeScale.body()).foregroundStyle(.secondary)
                     HStack {
                         Picker(words.callIt("mac.of_slicer"), selection: $slicerId) {
                             ForEach(slicers) { s in Text(s.slicer.label).tag(s.id) }
@@ -254,7 +254,7 @@ struct CalibrationAssistant: View {
                     HStack {
                         Button(words.callIt("mac.cal_save_profile") + "\u{2026}") { asking = true }
                             .disabled(baseFile.isEmpty || values.asValues.isEmpty || !shop.permitted("settings", "edit"))
-                        if let saveNote { Text(saveNote).font(.callout).foregroundStyle(.secondary) }
+                        if let saveNote { Text(saveNote).font(TypeScale.body()).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -266,7 +266,7 @@ struct CalibrationAssistant: View {
 
     private func field(_ key: String, _ text: Binding<String>, _ current: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(words.callIt(key)).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt(key)).font(TypeScale.caption()).foregroundStyle(.secondary)
             TextField(words.callIt(key), text: text, prompt: Text(current ?? ""))
                 .textFieldStyle(.roundedBorder).frame(width: 130)
         }

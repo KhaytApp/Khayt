@@ -166,13 +166,13 @@ struct FilamentUsedSection: View {
                         Text(row.name).lineLimit(1)
                         if !row.lot.isEmpty {
                             Text(lotText(row))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .textSelection(.enabled)
                         }
                     }
                     Spacer(minLength: 8)
                     Text(verbatim: "\(Money.grams(row.grams)) \(shop.words.callIt("common.grams"))")
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 2)
             }

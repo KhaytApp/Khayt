@@ -176,7 +176,7 @@ struct MachineSheet: View {
         // without this its buttons sit below the screen. See `SheetFrame`.
         SheetFrame(width: Self.width) {
             Text(said(isNew ? "mach.add" : "mach.edit",
-                       isNew ? "mac.mach_add_machine" : "mac.mach_edit_machine")).font(.headline)
+                       isNew ? "mac.mach_add_machine" : "mac.mach_edit_machine")).font(TypeScale.title())
 
             // §6: TABS ABOVE TWELVE FIELDS, AND NEVER AT OR BELOW.
             //
@@ -223,7 +223,7 @@ struct MachineSheet: View {
                 }
                 if let saveProblem {
                     Text(saveProblem)
-                        .font(.caption).foregroundStyle(Khayt.late)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.late)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
@@ -353,7 +353,7 @@ struct MachineSheet: View {
                         // What the catalogue has checked about the model —
                         // and, by what is missing, what it has not.
                         Text(model.isEmpty ? said("mach.printer_model_hint", "mac.mach_model_hint_machine") : model)
-                            .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                            .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
                 GridRow {
@@ -415,7 +415,7 @@ struct MachineSheet: View {
                                 }
                             }
                             Text(shop.words.callIt("mach.loaded_hint"))
-                                .font(.callout).foregroundStyle(.secondary)
+                                .font(TypeScale.body()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -450,7 +450,7 @@ struct MachineSheet: View {
                                 "watts": .number(measured.watts),
                                 "prints": .string(shop.words.counting(measured.basedOn, "mac.acc_prints")),
                             ]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             Button(shop.words.callIt("mac.power_use")) { powerDraw = measured.watts }
                                 .controlSize(.small)
@@ -478,7 +478,7 @@ struct MachineSheet: View {
                 if Self.isPrinter(kind) {
                 GridRow {
                     Text(shop.words.callIt("mac.clears_own_bed_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .gridCellColumns(2)
                 }
@@ -605,12 +605,12 @@ struct MachineSheet: View {
                 // speak nothing but http, and the shop's own LAN is the place
                 // the shop decides what to trust.
                 Label(shop.words.callIt("plug.cleartext"), systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if plugType != "none" {
                 Text(shop.words.callIt("plug.why"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -651,7 +651,7 @@ struct MachineSheet: View {
             // The nozzle, as a block: what it is made of, when it went in, and
             // what it had printed by then. Half of that written down is a wear
             // figure that lies.
-            Text(shop.words.callIt("mac.nozzle_wear")).font(.subheadline.weight(.semibold))
+            Text(shop.words.callIt("mac.nozzle_wear")).font(TypeScale.caption(weight: .semibold))
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     Text(shop.words.callIt("mach.nozzle_material")).foregroundStyle(.secondary)
@@ -704,9 +704,9 @@ struct MachineSheet: View {
     /// asks, and shows the rule's answer under the fields as they are typed.
     @ViewBuilder private var valuePane: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(shop.words.callIt("mac.dep_title")).font(.subheadline.weight(.semibold))
+            Text(shop.words.callIt("mac.dep_title")).font(TypeScale.caption(weight: .semibold))
             Text(said("mac.dep_what", "mac.dep_what_machine"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
@@ -775,20 +775,20 @@ struct MachineSheet: View {
                 }
             }
             Text(shop.words.callIt(depMethod == "perHour" ? "mac.dep_per_hour_hint" : "mac.dep_straight_hint"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if depPrice > 0 {
                 if depPreviewFor != depSignature {
                     // The rule has not answered for these fields yet: saying
                     // "not enough" now is a warning about a sum still running.
                     Text(shop.words.callIt("mac.dep_working"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 } else if let rate = depPreview?.hourlyRate {
                     Text(shop.words.callIt("mac.dep_rate_line", ["rate": .string(Money.text(rate, shop.currency))]))
-                        .font(.callout.weight(.semibold)).monospacedDigit()
+                        .font(TypeScale.body(weight: .semibold)).monospacedDigit()
                 } else {
                     Text(shop.words.callIt("mac.dep_rate_missing"))
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1628,20 +1628,20 @@ private struct Connection: View {
                                             if forgetCode { code = "" }
                                             said = nil
                                         }
-                                        .buttonStyle(.link).font(.caption)
+                                        .buttonStyle(.link).font(TypeScale.caption())
                                     }
                                 }
                                 // What makes it answer at all, which is the
                                 // question every Bambu owner asks first.
                                 Text(shop.words.callIt("mac.mach_bambu_hint"))
-                                    .font(.caption2).foregroundStyle(Khayt.faint)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                     .fixedSize(horizontal: false, vertical: true)
                                 // Quietly: it works, and is trusted the way it
                                 // was before, but Bambu Lab's CAs did not vouch
                                 // for it (`BambuMqtt.trustDecision`).
                                 if unverified {
                                     Text(shop.words.callIt("mac.mach_cert_unverified"))
-                                        .font(.caption2).foregroundStyle(.secondary)
+                                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -1667,14 +1667,14 @@ private struct Connection: View {
                                             if forgetKey { key = "" }
                                             said = nil
                                         }
-                                        .buttonStyle(.link).font(.caption)
+                                        .buttonStyle(.link).font(TypeScale.caption())
                                     }
                                 }
                                 // WHAT HAPPENS TO IT, in a sentence. A field that
                                 // takes a credential and says nothing about where
                                 // it goes is one a shop is right to distrust.
                                 Text(shop.words.callIt(forgetKey ? "mach.key_will_clear" : "mach.key_where"))
-                                    .font(.caption2).foregroundStyle(Khayt.faint)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -1692,7 +1692,7 @@ private struct Connection: View {
                             Image(systemName: worked ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                                 .foregroundStyle(worked ? Khayt.done : Khayt.attention)
                             Text(said)
-                                .font(.caption).foregroundStyle(worked ? Khayt.done : Khayt.attention)
+                                .font(TypeScale.caption()).foregroundStyle(worked ? Khayt.done : Khayt.attention)
                                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -1738,7 +1738,7 @@ private struct CameraSettings: View {
 
             if enabled {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(words.callIt("mac.cam_still")).font(.caption).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.cam_still")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     // NO PLACEHOLDER. An example address is not English and
                     // not translatable, but it would be the one literal on this
                     // screen that never went through `Words` — and the guard
@@ -1750,7 +1750,7 @@ private struct CameraSettings: View {
                     // against the printer's host, which is also the only host it
                     // may ever be fetched from.
                     Text(words.callIt("mac.cam_same_host"))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 14) {
@@ -1768,7 +1768,7 @@ private struct CameraSettings: View {
             }
 
             if let note {
-                Text(note).font(.caption).foregroundStyle(.secondary)
+                Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1785,20 +1785,20 @@ private struct CameraSettings: View {
         var body: some View {
             VStack(alignment: .leading, spacing: 6) {
                 Label(words.callIt("mac.cam_offer_title"), systemImage: "camera")
-                    .font(.callout.weight(.semibold))
+                    .font(TypeScale.body(weight: .semibold))
                 Text(offer.url)
-                    .font(.caption.monospaced())
+                    .font(TypeScale.caption().monospaced())
                     .textSelection(.enabled)
                     .lineLimit(2).truncationMode(.middle)
                     // An address reads left to right in Arabic too.
                     .environment(\.layoutDirection, .leftToRight)
                 Text(words.callIt(offer.kind == "replace" ? "mac.cam_offer_replace"
                                   : offer.kind == "enable" ? "mac.cam_offer_enable" : "mac.cam_offer_new"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if offer.answer == .paused {
                     Text(words.callIt("mac.cam_offer_paused"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack {
@@ -1848,7 +1848,7 @@ struct DowntimeEditor: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(words.callIt("mach.downtime")).font(.callout.weight(.medium))
+                Text(words.callIt("mach.downtime")).font(TypeScale.body(weight: .medium))
                 Spacer()
                 Button(words.callIt("mach.downtime_add")) {
                     // Tomorrow morning to tomorrow afternoon: a shape to edit
@@ -1861,7 +1861,7 @@ struct DowntimeEditor: View {
             }
             if blocks.isEmpty {
                 Text(words.callIt("mac.downtime_none"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             // ── BY IDENTITY, NOT BY POSITION ─────────────────────────────
             //
@@ -1911,7 +1911,7 @@ struct DowntimeEditor: View {
                 // while it can still be corrected.
                 if !block.isReadable {
                     Text(words.callIt("mac.downtime_backwards"))
-                        .font(.caption2).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
             }
         }

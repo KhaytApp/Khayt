@@ -39,10 +39,10 @@ struct ScheduleSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(shop.words.callIt("sched.suggest_title"))
-                .font(.headline)
+                .font(TypeScale.title())
             Text(shop.words.counting(shop.schedulableRows.count, "mac.jobs_word")
                  + " · " + shop.words.counting(shop.workingMachines.count, "mac.machines_count"))
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,14 +119,14 @@ struct ScheduleSheet: View {
                             .lineLimit(1)
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             // How long until it would come off, which is the figure a shop
             // actually schedules around.
             Text(finish(shop.finishShown(a)))
-                .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
-            Image(systemName: "arrow.forward").font(.caption2).foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
+            Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(Khayt.faint)
             Text(said.machine).fontWeight(.semibold).lineLimit(1)
         }
         .padding(.horizontal, 12)
@@ -152,11 +152,11 @@ struct ScheduleSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Toggle(shop.words.callIt("mac.swap_group"), isOn: $shop.groupByColour)
-                        .toggleStyle(.switch).controlSize(.small).font(.caption)
+                        .toggleStyle(.switch).controlSize(.small).font(TypeScale.caption())
                         .fixedSize()
                 }
                 Text(shop.words.callIt("mac.swap_estimate", ["min": .number(per)]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .card()
@@ -168,7 +168,7 @@ struct ScheduleSheet: View {
             Text(shop.orders.first { $0.id == u.orderId }?.project ?? u.orderId)
                 .fontWeight(.medium).lineLimit(1)
             Spacer(minLength: 8)
-            Text(u.reason ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(u.reason ?? "").font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -188,7 +188,7 @@ struct ScheduleSheet: View {
         HStack {
             if let applied = shop.scheduleApplied {
                 Text(shop.words.callIt("sched.applied") + " · \(applied)")
-                    .font(.caption).foregroundStyle(Khayt.done)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.done)
             }
             Spacer()
             Button(shop.words.callIt("common.cancel")) { shop.schedulingWork = false }

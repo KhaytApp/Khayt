@@ -41,8 +41,8 @@ struct PurchaseLogSheet: View {
     var body: some View {
         SheetFrame(width: Self.width) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("sup.log_purchase")).font(.headline)
-                Text(supplier.name).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(shop.words.callIt("sup.log_purchase")).font(TypeScale.title())
+                Text(supplier.name).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -111,12 +111,12 @@ struct PurchaseLogSheet: View {
                 Text(shop.words.callIt("mac.works_out_at") + " "
                      + Money.text((amount / quantity * 100).rounded() / 100, shop.currency)
                      + "/" + unit)
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             }
 
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         } footer: {
             HStack {
@@ -174,21 +174,21 @@ struct PurchaseHistorySheet: View {
     var body: some View {
         SheetFrame(width: Self.width) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(supplier.name).font(.headline)
+                Text(supplier.name).font(TypeScale.title())
                 Text(shop.words.callIt("sup.history"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
 
             if supplier.purchases.isEmpty {
                 Text(shop.words.callIt("sup.history_empty"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .padding(.vertical, 8)
             } else {
                 VStack(spacing: 0) {
                     ForEach(supplier.purchases) { bought in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(bought.date.isEmpty ? "—" : bought.date)
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .monospacedDigit().frame(width: 84, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 // A DASH, not the field's own label. Drawing
@@ -199,7 +199,7 @@ struct PurchaseHistorySheet: View {
                                     .lineLimit(1)
                                     .foregroundStyle(bought.item.isEmpty ? .secondary : .primary)
                                 if let said = bought.said {
-                                    Text(said).font(.caption).foregroundStyle(.secondary)
+                                    Text(said).font(TypeScale.caption()).foregroundStyle(.secondary)
                                         .lineLimit(1)
                                 }
                             }

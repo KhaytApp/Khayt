@@ -38,9 +38,9 @@ struct ColourPlanSheet: View {
     var body: some View {
         let w = shop.words
         VStack(alignment: .leading, spacing: 12) {
-            Text(heading).font(.title3.weight(.semibold)).lineLimit(1)
+            Text(heading).font(TypeScale.title(weight: .semibold)).lineLimit(1)
             if loaded && problem == nil {
-                Text(w.callIt("mac.cpl_used_by")).font(.caption).foregroundStyle(.secondary)
+                Text(w.callIt("mac.cpl_used_by")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 // A 3MF can carry many colours: the rows scroll inside a
                 // capped height rather than growing the sheet off a laptop.
@@ -54,7 +54,7 @@ struct ColourPlanSheet: View {
                 .frame(maxHeight: 520)
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
             Spacer(minLength: 0)
             HStack {
@@ -75,17 +75,17 @@ struct ColourPlanSheet: View {
         let w = shop.words
         return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
             GridRow {
-                Text(w.callIt("plan.colour")).font(.caption.weight(.semibold))
-                Text(w.callIt("plan.filament")).font(.caption.weight(.semibold))
-                Text(w.callIt("plan.grams")).font(.caption.weight(.semibold))
-                Text(w.callIt("plan.cost")).font(.caption.weight(.semibold))
+                Text(w.callIt("plan.colour")).font(TypeScale.caption(weight: .semibold))
+                Text(w.callIt("plan.filament")).font(TypeScale.caption(weight: .semibold))
+                Text(w.callIt("plan.grams")).font(TypeScale.caption(weight: .semibold))
+                Text(w.callIt("plan.cost")).font(TypeScale.caption(weight: .semibold))
             }
             ForEach(plan.indices, id: \.self) { i in
                 GridRow {
                     HStack(spacing: 6) {
                         Swatch(rgb: Swatch.rgb(fromHex: plan[i].hex), size: 18)
-                        Text(plan[i].hex.uppercased()).font(.caption.monospaced())
-                        Text(plan[i].label).font(.caption).foregroundStyle(.secondary)
+                        Text(plan[i].hex.uppercased()).font(TypeScale.caption().monospaced())
+                        Text(plan[i].label).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     HStack(spacing: 6) {
                         Picker("", selection: Binding(get: { plan[i].filamentId }, set: { plan[i].filamentId = $0 })) {
@@ -98,7 +98,7 @@ struct ColourPlanSheet: View {
                         .frame(maxWidth: 220)
                         if let de = summary?.rows[safe: i]?.deltaE {
                             Text(Self.deltaE(de))
-                                .font(.caption.monospacedDigit())
+                                .font(TypeScale.caption().monospacedDigit())
                                 .foregroundStyle(colour(for: closeness[safe: i] ?? ""))
                                 .help(w.callIt(Self.closenessKey(closeness[safe: i] ?? "")))
                         }
@@ -108,21 +108,21 @@ struct ColourPlanSheet: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 80)
                     Text(summary?.rows[safe: i]?.cost.map { Money.short($0, shop.currency) } ?? "—")
-                        .font(.callout.monospacedDigit())
+                        .font(TypeScale.body().monospacedDigit())
                 }
             }
             Divider().gridCellUnsizedAxes(.horizontal)
             GridRow {
                 HStack(spacing: 6) {
-                    Text(w.callIt("plan.total")).font(.callout.weight(.semibold))
+                    Text(w.callIt("plan.total")).font(TypeScale.body(weight: .semibold))
                     if file.swaps > 0 {
                         Text("· ↔ \(w.numeral(file.swaps)) \(w.callIt("plib.swaps"))")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 Text("")
-                Text(PrintFigures.weight(summary?.totalGrams ?? 0, w)).font(.callout.monospacedDigit())
-                Text(Money.short(summary?.totalCost ?? 0, shop.currency)).font(.callout.weight(.semibold).monospacedDigit())
+                Text(PrintFigures.weight(summary?.totalGrams ?? 0, w)).font(TypeScale.body().monospacedDigit())
+                Text(Money.short(summary?.totalCost ?? 0, shop.currency)).font(TypeScale.body(weight: .semibold).monospacedDigit())
             }
         }
     }
@@ -149,14 +149,14 @@ struct ColourPlanSheet: View {
         let w = shop.words
         if let summary, !summary.slots.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text(w.callIt("plan.slotmap_head")).font(.caption.weight(.semibold))
+                Text(w.callIt("plan.slotmap_head")).font(TypeScale.caption(weight: .semibold))
                 FlowLayout(spacing: 8) {
                     ForEach(Array(summary.slots.enumerated()), id: \.offset) { i, id in
                         let spool = shop.spools.first { $0.id == id }
                         HStack(spacing: 4) {
-                            Text(w.callIt("mac.cpl_slot", ["n": .string(w.numeral(i + 1))])).font(.caption.weight(.semibold))
+                            Text(w.callIt("mac.cpl_slot", ["n": .string(w.numeral(i + 1))])).font(TypeScale.caption(weight: .semibold))
                             Swatch(rgb: Swatch.rgb(fromHex: spool?.color), size: 14)
-                            Text(spool.map(shop.spoolName) ?? "?").font(.caption)
+                            Text(spool.map(shop.spoolName) ?? "?").font(TypeScale.caption())
                         }
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(RoundedRectangle(cornerRadius: 6)
@@ -166,7 +166,7 @@ struct ColourPlanSheet: View {
                 Text(summary.overflow == 0
                      ? w.callIt("plan.slot_single", ["n": .string(w.numeral(summary.slots.count))])
                      : w.callIt("plan.slot_over", ["max": .string(w.numeral(slots)), "rest": .string(w.numeral(summary.overflow))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
     }

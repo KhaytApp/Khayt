@@ -328,7 +328,7 @@ struct CameraTile<Corner: View>: View {
                         picture(image).saturation(0).opacity(0.45)
                         if let note = words?.callIt("mac.cam_paused") {
                             Text(note)
-                                .font(.caption.weight(.medium))
+                                .font(TypeScale.caption(weight: .medium))
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(.regularMaterial, in: Capsule())
                                 .padding(6)
@@ -409,7 +409,7 @@ struct CameraTile<Corner: View>: View {
                 VStack(spacing: 6) {
                     Drawn(mark: .machines, size: 26).foregroundStyle(Khayt.faint)
                     if let note {
-                        Text(note).font(.caption).foregroundStyle(.secondary)
+                        Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 10)
                     }
@@ -434,7 +434,7 @@ struct CameraLiveView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(machine.name).font(.headline)
+            Text(machine.name).font(TypeScale.title())
             CameraTile(frame: shop.cameras.frames[machine.id] ?? .none, webcam: machine.webcam,
                        height: 480, words: shop.words) {
                 ChamberLightButton(machine: machine, camera: shop.cameras, shop: shop).padding(8)

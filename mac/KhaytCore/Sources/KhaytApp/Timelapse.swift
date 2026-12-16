@@ -148,14 +148,14 @@ struct TimelapseLine: View {
                 Label(shop.words.callIt("mac.timelapse_watch"), systemImage: "play.rectangle")
             }
             .buttonStyle(.link)
-            .font(.callout)
+            .font(TypeScale.body())
             Text(shop.words.callIt("mac.timelapse_on_printer",
                                    ["size": .string(Self.size(link.bytes, shop.words)),
                                     "machine": .string(shop.machineName(forId: link.machineId))]))
-                .font(.caption2).foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 .fixedSize(horizontal: false, vertical: true)
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(.secondary)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
         .shopSheet(item: Binding(get: { playing.map(Playing.init) }, set: { playing = $0?.url })) { p in
@@ -201,7 +201,7 @@ struct TimelapsePlayer: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(words.callIt("mac.timelapse_title")).font(.headline)
+                Text(words.callIt("mac.timelapse_title")).font(TypeScale.title())
                 Spacer()
                 Button(words.callIt("common.close"), action: close).keyboardShortcut(.cancelAction)
             }
