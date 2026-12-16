@@ -42,37 +42,20 @@ extension Shop {
         return on
     }
 
-    /// What the shop chose after a QC failure, with QC switched on.
-    enum QcNext: Equatable, Sendable {
-        /// Keep the failed job as a scrapped record. Nothing more is made.
-        case scrap
-        /// A new, linked job to print it again. `cost` is `shop` (no charge —
-        /// our defect) or `billable`.
-        case reprint(cost: String)
-    }
+    /// What the shop chose after a QC failure, with QC switched on
+    /// (`QcFailureBook.Next`: `.scrap`, or `.reprint(cost:)`).
+    typealias QcNext = QcFailureBook.Next
 
     /// The failed job, scrapped, and — for a reprint — the linked new job, in
-    /// the SAME write as the failure itself: a book where the job failed and
-    /// its reprint does not exist yet is a job nobody is printing.
+    /// the SAME write as the failure itself (`QcFailureBook.applyNext`, in
+    /// KhaytCore). This app mints the tokens and the part id base.
     ///
     /// Returns the new job's id, if one was made.
     static func applyQcNext(_ next: QcNext, failedId: String, root: inout [String: JSONValue],
                             engine: KhaytEngine, now: Date) async throws -> String? {
-        let at = StoreWriter.iso(now)
-        var orders = rows(root, "printLog")
-        guard let i = orders.firstIndex(where: { recordId($0) == failedId }) else { return nil }
-        orders[i] = try await engine.qcMarkScrapped(orders[i], at: at)
-        root["printLog"] = .array(orders)
-        guard case .reprint(let cost) = next else { return nil }
-        guard let made = try await engine.linkedReprint(
-            of: failedId, printLog: orders, settings: settings(root), now: now,
-            tokens: (tracking: randomBytes(16), quoteApproval: randomBytes(16)),
-            inventory: rows(root, "inventory"), consumables: rows(root, "consumables"),
-            clients: rows(root, "clients"), reason: "qc_fail", cost: cost,
-            partIdBase: uid("PRT")) else { return nil }
-        root["printLog"] = .array(made.printLog)
-        root["settings"] = .object(made.settings)
-        return plainString(asObject(made.order)?["id"])
+        try await QcFailureBook.applyNext(next, failedId: failedId, root: &root, engine: engine, now: now,
+                                          tokens: (tracking: randomBytes(16), quoteApproval: randomBytes(16)),
+                                          partIdBase: uid("PRT"))
     }
 
     /// The `qc_failed` webhook the desktop's QC sheet fires, now this app's
