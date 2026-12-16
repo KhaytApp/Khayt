@@ -44,6 +44,36 @@ import Testing
         return [:]
     }
 
+    /// `test/fixtures/qc-fail-allowed-vectors.json`, shared with the desktop
+    /// (test/qc-fail-allowed-vectors.test.js runs its `qcFailOrder` on it).
+    static let allowedCases: [[String: JSONValue]] = {
+        let repo = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        guard let data = try? Data(contentsOf: repo.appending(path: "test/fixtures/qc-fail-allowed-vectors.json")),
+              case .object(let root)? = try? JSONValue.decode(JSONValue.self, from: data),
+              case .array(let list)? = root["cases"] else { return [] }
+        return list.compactMap { if case .object(let o) = $0 { return o }; return nil }
+    }()
+
+    @Test("the shared vectors: check() says yes to a job in QC, and no, for the right reason, to every other")
+    func sharedVectors() throws {
+        #expect(Self.allowedCases.count >= 12)
+        for c in Self.allowedCases {
+            let name: String = { if case .string(let n)? = c["name"] { return n }; return "?" }()
+            guard case .object(let order)? = c["order"] else { Issue.record("no order: \(name)"); continue }
+            let said = QcFailureBook.check(order)
+            if c["allowed"] == .bool(true) {
+                #expect(said == nil, "\(name)")
+            } else if c["refusal"] == .string("scrapped") {
+                #expect(said == .scrapped, "\(name)")
+            } else {
+                let status: String = { if case .string(let s)? = order["status"] { return s }; return "" }()
+                #expect(said == .notInQc(status: status), "\(name)")
+            }
+        }
+    }
+
     @Test("a job that is not in QC is refused, and nothing is written", arguments: ["pending", "printing", "completed", "cancelled", ""])
     func notInQc(_ status: String) async throws {
         var root = Self.book(status: status)
