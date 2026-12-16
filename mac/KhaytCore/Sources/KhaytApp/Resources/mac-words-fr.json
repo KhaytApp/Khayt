@@ -1410,6 +1410,7 @@
  "mac.life_unretire": "Remettre en service",
  "mac.linked_download": "Télécharger sur ce Mac",
  "mac.linked_hint": "Un NAS, un disque externe ou un dossier partagé : ses modèles apparaissent dans la bibliothèque, mesurés et illustrés, et restent exactement où ils sont — rien n’est copié, déplacé ni supprimé. Dissocier les retire de la bibliothèque et laisse les fichiers intacts.",
+ "mac.linked_open_with": "Un fichier auquel on a donné un choix « Ouvrir avec » dans le Finder est ignoré à la lecture d’un dossier, et Khayt ne l’ouvrira pas.",
  "mac.linked_link": "Lier un dossier",
  "mac.linked_not_vault": "Ce dossier est celui de la bibliothèque elle-même — il est déjà indexé.",
  "mac.linked_holds_library": "Ce dossier contient celui de la bibliothèque. Liez plutôt un dossier qui s’y trouve.",

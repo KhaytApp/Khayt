@@ -1,0 +1,1024 @@
+{
+  "_about": "May a file be handed to the system to open (shell.openPath on the desktop, NSWorkspace on the Mac): only when its extension is on `allow`. Anything else is shown in its folder, never opened; `revealOnly` names kinds kept off on purpose. The extension is the text after the LAST \".\" of the final path component (either slash separates), lower-cased, nothing trimmed; a component whose only dot is its first character (\".stl\"), or that ends in \".\" (\"x.bat.\"), has none. Judged on the REAL path (links resolved); bundles and folders are never opened as files; the content guard (launch-guard-vectors.json) runs on top. `neverOpenable` must stay off `allow`. Desktop: lib/safe-file-path.js (extOf, openableName, ATTACHMENT_EXTS). Mac: FileActions.",
+  "allow": [
+    "stl",
+    "3mf",
+    "obj",
+    "step",
+    "stp",
+    "iges",
+    "igs",
+    "sldprt",
+    "f3d",
+    "fbx",
+    "ply",
+    "amf",
+    "gcode",
+    "gco",
+    "g",
+    "bgcode",
+    "ufp",
+    "nc",
+    "ctb",
+    "cbddlp",
+    "photon",
+    "pwmx",
+    "goo",
+    "lys",
+    "png",
+    "jpg",
+    "jpeg",
+    "gif",
+    "heic",
+    "heif",
+    "webp",
+    "tif",
+    "tiff",
+    "bmp",
+    "pdf",
+    "txt",
+    "csv",
+    "rtf",
+    "docx",
+    "xlsx",
+    "pptx",
+    "odt",
+    "ods",
+    "odp",
+    "mp4",
+    "mov",
+    "m4v",
+    "zip"
+  ],
+  "revealOnly": [
+    "scad",
+    "ipt"
+  ],
+  "neverOpenable": [
+    "app",
+    "command",
+    "tool",
+    "terminal",
+    "fileloc",
+    "inetloc",
+    "webloc",
+    "afploc",
+    "ftploc",
+    "pkg",
+    "mpkg",
+    "dmg",
+    "scpt",
+    "scptd",
+    "applescript",
+    "workflow",
+    "action",
+    "prefpane",
+    "saver",
+    "kext",
+    "plugin",
+    "osax",
+    "shortcut",
+    "jar",
+    "sh",
+    "zsh",
+    "bash",
+    "csh",
+    "py",
+    "pl",
+    "rb",
+    "php",
+    "exe",
+    "com",
+    "scr",
+    "pif",
+    "cpl",
+    "msi",
+    "msp",
+    "msc",
+    "bat",
+    "cmd",
+    "ps1",
+    "psm1",
+    "vbs",
+    "vbe",
+    "js",
+    "jse",
+    "wsf",
+    "wsh",
+    "hta",
+    "lnk",
+    "url",
+    "reg",
+    "inf",
+    "scf",
+    "appref-ms",
+    "application",
+    "gadget",
+    "chm",
+    "library-ms",
+    "search-ms",
+    "settingcontent-ms",
+    "appx",
+    "msix",
+    "appinstaller",
+    "desktop",
+    "appimage",
+    "run",
+    "bin",
+    "deb",
+    "rpm",
+    "flatpakref",
+    "snap",
+    "html",
+    "htm",
+    "svg",
+    "xhtml",
+    "mht",
+    "mhtml",
+    "shtml",
+    "doc",
+    "xls",
+    "ppt",
+    "docm",
+    "xlsm",
+    "pptm",
+    "dotm",
+    "xltm",
+    "potm",
+    "pages",
+    "numbers",
+    "key",
+    "iso",
+    "img",
+    "vhd",
+    "vhdx",
+    "md"
+  ],
+  "cases": [
+    {
+      "name": "allowed: .stl",
+      "file": "part.stl",
+      "openable": true
+    },
+    {
+      "name": "allowed: .3mf",
+      "file": "part.3mf",
+      "openable": true
+    },
+    {
+      "name": "allowed: .obj",
+      "file": "part.obj",
+      "openable": true
+    },
+    {
+      "name": "allowed: .step",
+      "file": "part.step",
+      "openable": true
+    },
+    {
+      "name": "allowed: .stp",
+      "file": "part.stp",
+      "openable": true
+    },
+    {
+      "name": "allowed: .iges",
+      "file": "part.iges",
+      "openable": true
+    },
+    {
+      "name": "allowed: .igs",
+      "file": "part.igs",
+      "openable": true
+    },
+    {
+      "name": "allowed: .sldprt",
+      "file": "part.sldprt",
+      "openable": true
+    },
+    {
+      "name": "allowed: .f3d",
+      "file": "part.f3d",
+      "openable": true
+    },
+    {
+      "name": "allowed: .fbx",
+      "file": "part.fbx",
+      "openable": true
+    },
+    {
+      "name": "allowed: .ply",
+      "file": "part.ply",
+      "openable": true
+    },
+    {
+      "name": "allowed: .amf",
+      "file": "part.amf",
+      "openable": true
+    },
+    {
+      "name": "allowed: .gcode",
+      "file": "part.gcode",
+      "openable": true
+    },
+    {
+      "name": "allowed: .gco",
+      "file": "part.gco",
+      "openable": true
+    },
+    {
+      "name": "allowed: .g",
+      "file": "part.g",
+      "openable": true
+    },
+    {
+      "name": "allowed: .bgcode",
+      "file": "part.bgcode",
+      "openable": true
+    },
+    {
+      "name": "allowed: .ufp",
+      "file": "part.ufp",
+      "openable": true
+    },
+    {
+      "name": "allowed: .nc",
+      "file": "part.nc",
+      "openable": true
+    },
+    {
+      "name": "allowed: .ctb",
+      "file": "part.ctb",
+      "openable": true
+    },
+    {
+      "name": "allowed: .cbddlp",
+      "file": "part.cbddlp",
+      "openable": true
+    },
+    {
+      "name": "allowed: .photon",
+      "file": "part.photon",
+      "openable": true
+    },
+    {
+      "name": "allowed: .pwmx",
+      "file": "part.pwmx",
+      "openable": true
+    },
+    {
+      "name": "allowed: .goo",
+      "file": "part.goo",
+      "openable": true
+    },
+    {
+      "name": "allowed: .lys",
+      "file": "part.lys",
+      "openable": true
+    },
+    {
+      "name": "allowed: .png",
+      "file": "part.png",
+      "openable": true
+    },
+    {
+      "name": "allowed: .jpg",
+      "file": "part.jpg",
+      "openable": true
+    },
+    {
+      "name": "allowed: .jpeg",
+      "file": "part.jpeg",
+      "openable": true
+    },
+    {
+      "name": "allowed: .gif",
+      "file": "part.gif",
+      "openable": true
+    },
+    {
+      "name": "allowed: .heic",
+      "file": "part.heic",
+      "openable": true
+    },
+    {
+      "name": "allowed: .heif",
+      "file": "part.heif",
+      "openable": true
+    },
+    {
+      "name": "allowed: .webp",
+      "file": "part.webp",
+      "openable": true
+    },
+    {
+      "name": "allowed: .tif",
+      "file": "part.tif",
+      "openable": true
+    },
+    {
+      "name": "allowed: .tiff",
+      "file": "part.tiff",
+      "openable": true
+    },
+    {
+      "name": "allowed: .bmp",
+      "file": "part.bmp",
+      "openable": true
+    },
+    {
+      "name": "allowed: .pdf",
+      "file": "part.pdf",
+      "openable": true
+    },
+    {
+      "name": "allowed: .txt",
+      "file": "part.txt",
+      "openable": true
+    },
+    {
+      "name": "allowed: .csv",
+      "file": "part.csv",
+      "openable": true
+    },
+    {
+      "name": "allowed: .rtf",
+      "file": "part.rtf",
+      "openable": true
+    },
+    {
+      "name": "allowed: .docx",
+      "file": "part.docx",
+      "openable": true
+    },
+    {
+      "name": "allowed: .xlsx",
+      "file": "part.xlsx",
+      "openable": true
+    },
+    {
+      "name": "allowed: .pptx",
+      "file": "part.pptx",
+      "openable": true
+    },
+    {
+      "name": "allowed: .odt",
+      "file": "part.odt",
+      "openable": true
+    },
+    {
+      "name": "allowed: .ods",
+      "file": "part.ods",
+      "openable": true
+    },
+    {
+      "name": "allowed: .odp",
+      "file": "part.odp",
+      "openable": true
+    },
+    {
+      "name": "allowed: .mp4",
+      "file": "part.mp4",
+      "openable": true
+    },
+    {
+      "name": "allowed: .mov",
+      "file": "part.mov",
+      "openable": true
+    },
+    {
+      "name": "allowed: .m4v",
+      "file": "part.m4v",
+      "openable": true
+    },
+    {
+      "name": "allowed: .zip",
+      "file": "part.zip",
+      "openable": true
+    },
+    {
+      "name": "allowed, upper case",
+      "file": "BOAT.STL",
+      "openable": true
+    },
+    {
+      "name": "allowed, mixed case",
+      "file": "Quote.Pdf",
+      "openable": true
+    },
+    {
+      "name": "allowed, spaces in the name",
+      "file": "Plate 1 - final.3mf",
+      "openable": true
+    },
+    {
+      "name": "allowed, POSIX path",
+      "file": "/Users/shop/Orders/12/part.stl",
+      "openable": true
+    },
+    {
+      "name": "allowed, Windows path",
+      "file": "C:\\Shop\\Orders\\12\\quote.pdf",
+      "openable": true
+    },
+    {
+      "name": "allowed, a dot in a folder name only",
+      "file": "/Users/shop/v1.2/part.obj",
+      "openable": true
+    },
+    {
+      "name": "reveal-only: .scad",
+      "file": "model.scad",
+      "openable": false
+    },
+    {
+      "name": "reveal-only: .ipt",
+      "file": "model.ipt",
+      "openable": false
+    },
+    {
+      "name": "never: .app",
+      "file": "file.app",
+      "openable": false
+    },
+    {
+      "name": "never: .command",
+      "file": "file.command",
+      "openable": false
+    },
+    {
+      "name": "never: .tool",
+      "file": "file.tool",
+      "openable": false
+    },
+    {
+      "name": "never: .terminal",
+      "file": "file.terminal",
+      "openable": false
+    },
+    {
+      "name": "never: .fileloc",
+      "file": "file.fileloc",
+      "openable": false
+    },
+    {
+      "name": "never: .inetloc",
+      "file": "file.inetloc",
+      "openable": false
+    },
+    {
+      "name": "never: .webloc",
+      "file": "file.webloc",
+      "openable": false
+    },
+    {
+      "name": "never: .afploc",
+      "file": "file.afploc",
+      "openable": false
+    },
+    {
+      "name": "never: .ftploc",
+      "file": "file.ftploc",
+      "openable": false
+    },
+    {
+      "name": "never: .pkg",
+      "file": "file.pkg",
+      "openable": false
+    },
+    {
+      "name": "never: .mpkg",
+      "file": "file.mpkg",
+      "openable": false
+    },
+    {
+      "name": "never: .dmg",
+      "file": "file.dmg",
+      "openable": false
+    },
+    {
+      "name": "never: .scpt",
+      "file": "file.scpt",
+      "openable": false
+    },
+    {
+      "name": "never: .scptd",
+      "file": "file.scptd",
+      "openable": false
+    },
+    {
+      "name": "never: .applescript",
+      "file": "file.applescript",
+      "openable": false
+    },
+    {
+      "name": "never: .workflow",
+      "file": "file.workflow",
+      "openable": false
+    },
+    {
+      "name": "never: .action",
+      "file": "file.action",
+      "openable": false
+    },
+    {
+      "name": "never: .prefpane",
+      "file": "file.prefpane",
+      "openable": false
+    },
+    {
+      "name": "never: .saver",
+      "file": "file.saver",
+      "openable": false
+    },
+    {
+      "name": "never: .kext",
+      "file": "file.kext",
+      "openable": false
+    },
+    {
+      "name": "never: .plugin",
+      "file": "file.plugin",
+      "openable": false
+    },
+    {
+      "name": "never: .osax",
+      "file": "file.osax",
+      "openable": false
+    },
+    {
+      "name": "never: .shortcut",
+      "file": "file.shortcut",
+      "openable": false
+    },
+    {
+      "name": "never: .jar",
+      "file": "file.jar",
+      "openable": false
+    },
+    {
+      "name": "never: .sh",
+      "file": "file.sh",
+      "openable": false
+    },
+    {
+      "name": "never: .zsh",
+      "file": "file.zsh",
+      "openable": false
+    },
+    {
+      "name": "never: .bash",
+      "file": "file.bash",
+      "openable": false
+    },
+    {
+      "name": "never: .csh",
+      "file": "file.csh",
+      "openable": false
+    },
+    {
+      "name": "never: .py",
+      "file": "file.py",
+      "openable": false
+    },
+    {
+      "name": "never: .pl",
+      "file": "file.pl",
+      "openable": false
+    },
+    {
+      "name": "never: .rb",
+      "file": "file.rb",
+      "openable": false
+    },
+    {
+      "name": "never: .php",
+      "file": "file.php",
+      "openable": false
+    },
+    {
+      "name": "never: .exe",
+      "file": "file.exe",
+      "openable": false
+    },
+    {
+      "name": "never: .com",
+      "file": "file.com",
+      "openable": false
+    },
+    {
+      "name": "never: .scr",
+      "file": "file.scr",
+      "openable": false
+    },
+    {
+      "name": "never: .pif",
+      "file": "file.pif",
+      "openable": false
+    },
+    {
+      "name": "never: .cpl",
+      "file": "file.cpl",
+      "openable": false
+    },
+    {
+      "name": "never: .msi",
+      "file": "file.msi",
+      "openable": false
+    },
+    {
+      "name": "never: .msp",
+      "file": "file.msp",
+      "openable": false
+    },
+    {
+      "name": "never: .msc",
+      "file": "file.msc",
+      "openable": false
+    },
+    {
+      "name": "never: .bat",
+      "file": "file.bat",
+      "openable": false
+    },
+    {
+      "name": "never: .cmd",
+      "file": "file.cmd",
+      "openable": false
+    },
+    {
+      "name": "never: .ps1",
+      "file": "file.ps1",
+      "openable": false
+    },
+    {
+      "name": "never: .psm1",
+      "file": "file.psm1",
+      "openable": false
+    },
+    {
+      "name": "never: .vbs",
+      "file": "file.vbs",
+      "openable": false
+    },
+    {
+      "name": "never: .vbe",
+      "file": "file.vbe",
+      "openable": false
+    },
+    {
+      "name": "never: .js",
+      "file": "file.js",
+      "openable": false
+    },
+    {
+      "name": "never: .jse",
+      "file": "file.jse",
+      "openable": false
+    },
+    {
+      "name": "never: .wsf",
+      "file": "file.wsf",
+      "openable": false
+    },
+    {
+      "name": "never: .wsh",
+      "file": "file.wsh",
+      "openable": false
+    },
+    {
+      "name": "never: .hta",
+      "file": "file.hta",
+      "openable": false
+    },
+    {
+      "name": "never: .lnk",
+      "file": "file.lnk",
+      "openable": false
+    },
+    {
+      "name": "never: .url",
+      "file": "file.url",
+      "openable": false
+    },
+    {
+      "name": "never: .reg",
+      "file": "file.reg",
+      "openable": false
+    },
+    {
+      "name": "never: .inf",
+      "file": "file.inf",
+      "openable": false
+    },
+    {
+      "name": "never: .scf",
+      "file": "file.scf",
+      "openable": false
+    },
+    {
+      "name": "never: .appref-ms",
+      "file": "file.appref-ms",
+      "openable": false
+    },
+    {
+      "name": "never: .application",
+      "file": "file.application",
+      "openable": false
+    },
+    {
+      "name": "never: .gadget",
+      "file": "file.gadget",
+      "openable": false
+    },
+    {
+      "name": "never: .chm",
+      "file": "file.chm",
+      "openable": false
+    },
+    {
+      "name": "never: .library-ms",
+      "file": "file.library-ms",
+      "openable": false
+    },
+    {
+      "name": "never: .search-ms",
+      "file": "file.search-ms",
+      "openable": false
+    },
+    {
+      "name": "never: .settingcontent-ms",
+      "file": "file.settingcontent-ms",
+      "openable": false
+    },
+    {
+      "name": "never: .appx",
+      "file": "file.appx",
+      "openable": false
+    },
+    {
+      "name": "never: .msix",
+      "file": "file.msix",
+      "openable": false
+    },
+    {
+      "name": "never: .appinstaller",
+      "file": "file.appinstaller",
+      "openable": false
+    },
+    {
+      "name": "never: .desktop",
+      "file": "file.desktop",
+      "openable": false
+    },
+    {
+      "name": "never: .appimage",
+      "file": "file.appimage",
+      "openable": false
+    },
+    {
+      "name": "never: .run",
+      "file": "file.run",
+      "openable": false
+    },
+    {
+      "name": "never: .bin",
+      "file": "file.bin",
+      "openable": false
+    },
+    {
+      "name": "never: .deb",
+      "file": "file.deb",
+      "openable": false
+    },
+    {
+      "name": "never: .rpm",
+      "file": "file.rpm",
+      "openable": false
+    },
+    {
+      "name": "never: .flatpakref",
+      "file": "file.flatpakref",
+      "openable": false
+    },
+    {
+      "name": "never: .snap",
+      "file": "file.snap",
+      "openable": false
+    },
+    {
+      "name": "never: .html",
+      "file": "file.html",
+      "openable": false
+    },
+    {
+      "name": "never: .htm",
+      "file": "file.htm",
+      "openable": false
+    },
+    {
+      "name": "never: .svg",
+      "file": "file.svg",
+      "openable": false
+    },
+    {
+      "name": "never: .xhtml",
+      "file": "file.xhtml",
+      "openable": false
+    },
+    {
+      "name": "never: .mht",
+      "file": "file.mht",
+      "openable": false
+    },
+    {
+      "name": "never: .mhtml",
+      "file": "file.mhtml",
+      "openable": false
+    },
+    {
+      "name": "never: .shtml",
+      "file": "file.shtml",
+      "openable": false
+    },
+    {
+      "name": "never: .doc",
+      "file": "file.doc",
+      "openable": false
+    },
+    {
+      "name": "never: .xls",
+      "file": "file.xls",
+      "openable": false
+    },
+    {
+      "name": "never: .ppt",
+      "file": "file.ppt",
+      "openable": false
+    },
+    {
+      "name": "never: .docm",
+      "file": "file.docm",
+      "openable": false
+    },
+    {
+      "name": "never: .xlsm",
+      "file": "file.xlsm",
+      "openable": false
+    },
+    {
+      "name": "never: .pptm",
+      "file": "file.pptm",
+      "openable": false
+    },
+    {
+      "name": "never: .dotm",
+      "file": "file.dotm",
+      "openable": false
+    },
+    {
+      "name": "never: .xltm",
+      "file": "file.xltm",
+      "openable": false
+    },
+    {
+      "name": "never: .potm",
+      "file": "file.potm",
+      "openable": false
+    },
+    {
+      "name": "never: .pages",
+      "file": "file.pages",
+      "openable": false
+    },
+    {
+      "name": "never: .numbers",
+      "file": "file.numbers",
+      "openable": false
+    },
+    {
+      "name": "never: .key",
+      "file": "file.key",
+      "openable": false
+    },
+    {
+      "name": "never: .iso",
+      "file": "file.iso",
+      "openable": false
+    },
+    {
+      "name": "never: .img",
+      "file": "file.img",
+      "openable": false
+    },
+    {
+      "name": "never: .vhd",
+      "file": "file.vhd",
+      "openable": false
+    },
+    {
+      "name": "never: .vhdx",
+      "file": "file.vhdx",
+      "openable": false
+    },
+    {
+      "name": "never: .md",
+      "file": "file.md",
+      "openable": false
+    },
+    {
+      "name": "Fable: .terminal",
+      "file": "Open Me.terminal",
+      "openable": false
+    },
+    {
+      "name": "Fable: .webloc",
+      "file": "site.webloc",
+      "openable": false
+    },
+    {
+      "name": "upper-case launcher",
+      "file": "SETUP.EXE",
+      "openable": false
+    },
+    {
+      "name": "double: model then launcher",
+      "file": "boat.stl.command",
+      "openable": false
+    },
+    {
+      "name": "double: pdf then bundle",
+      "file": "report.pdf.app",
+      "openable": false
+    },
+    {
+      "name": "double: pdf then exe",
+      "file": "quote.pdf.exe",
+      "openable": false
+    },
+    {
+      "name": "double: launcher then model",
+      "file": "run.command.stl",
+      "openable": true
+    },
+    {
+      "name": "no extension",
+      "file": "README",
+      "openable": false
+    },
+    {
+      "name": "empty",
+      "file": "",
+      "openable": false
+    },
+    {
+      "name": "only a leading dot",
+      "file": ".stl",
+      "openable": false
+    },
+    {
+      "name": "only a leading dot, pdf",
+      "file": ".pdf",
+      "openable": false
+    },
+    {
+      "name": "trailing dot",
+      "file": "part.stl.",
+      "openable": false
+    },
+    {
+      "name": "trailing dot after a launcher",
+      "file": "go.bat.",
+      "openable": false
+    },
+    {
+      "name": "trailing space",
+      "file": "part.stl ",
+      "openable": false
+    },
+    {
+      "name": "trailing space after a launcher",
+      "file": "go.bat ",
+      "openable": false
+    },
+    {
+      "name": "NTFS stream after a model",
+      "file": "part.stl:evil.exe",
+      "openable": false
+    },
+    {
+      "name": "NTFS default stream",
+      "file": "part.stl::$DATA",
+      "openable": false
+    },
+    {
+      "name": "a trailing slash (a folder named like a model)",
+      "file": "folder.stl/",
+      "openable": false
+    },
+    {
+      "name": "a dot in the folder, none in the file",
+      "file": "/Users/shop/v1.2/README",
+      "openable": false
+    }
+  ]
+}

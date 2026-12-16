@@ -1410,6 +1410,7 @@
  "mac.life_unretire": "Volver a poner en servicio",
  "mac.linked_download": "Descargar a este Mac",
  "mac.linked_hint": "Un NAS, una unidad externa o una carpeta compartida: sus modelos aparecen en la biblioteca, medidos y con imagen, y se quedan exactamente donde están: no se copia, mueve ni elimina nada. Al desvincular se quitan de la biblioteca y los archivos no se tocan.",
+ "mac.linked_open_with": "Un archivo con una opción «Abrir con» elegida en Finder se omite al leer una carpeta, y Khayt no lo abrirá.",
  "mac.linked_link": "Vincular una carpeta",
  "mac.linked_not_vault": "Esa carpeta es la propia de la biblioteca: ya está indexada.",
  "mac.linked_holds_library": "Esa carpeta contiene la carpeta de la biblioteca. Vincula mejor una carpeta que esté dentro de ella.",

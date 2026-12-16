@@ -74,6 +74,8 @@ extension Snapshot {
                                    // As the rule has it: the owner any phone, a manager only
                                    // one paired by code at Manager or below.
                                    mayRemove: owner || (phone.codePaired && role != "owner"), words: words)
+                    // J11 B2 (Figma 318:348): the owner's tick, under the manager phone only.
+                    if owner, role == "manager" { PhoneCancelGrantRow(ticked: true, words: words) }
                     Divider()
                 }
                 Text(words.callIt(owner ? "mac.phones_roles_note" : "mac.phones_roles_manager"))

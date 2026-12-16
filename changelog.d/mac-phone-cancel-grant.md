@@ -1,0 +1,1 @@
+- Mac: the owner can now tick "May cancel jobs" under a manager's phone in Settings ▸ Online ▸ Paired phones. Only the owner sees the tick, and only under a phone paired by code that holds Manager. Changing that phone's role unticks it.
