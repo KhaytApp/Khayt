@@ -1,0 +1,498 @@
+{
+  "_about": [
+    "The rules behind \"I have a licence to sell prints\" and its \"also for the other models by this designer\" option.",
+    "lib/model-licence.js (sameDesigner, licenceProofProblem, applyLicenceProof) is held to this file by test/licence-proof-vectors.test.js; the Mac's Shop+Library.swift (sameDesigner, setLicenceProof, applyLicenceProof) is to be held to it byte for byte.",
+    "DECIDED for Turki (Dec 17): empty proof fields are written as \"\" on every app, never removed, so a sync merge cannot bring an old code, page or end date back from an older copy. Designer names compare blind to case and to EVERY combining mark (Arabic harakat included). A link must be http(s) and name a host."
+  ],
+  "knownDivergences": [
+    "Mac applyLicenceProof removes an empty licenceCode/licenceUrl/licenceExpires instead of writing \"\" (applyProof cases with an empty field). Until the Mac lane aligns."
+  ],
+  "library": [
+    {
+      "id": "a",
+      "name": "Dragon Egg Box",
+      "source": "Studio Fernández",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "b",
+      "name": "Wyvern Lamp",
+      "source": "studio fernandez",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "c",
+      "name": "Castle Planter",
+      "source": " Studio Fernandez ",
+      "licence": "personal"
+    },
+    {
+      "id": "d",
+      "name": "Our Bracket",
+      "source": "Studio Fernandez",
+      "licence": "own"
+    },
+    {
+      "id": "e",
+      "name": "Someone else",
+      "source": "Other Studio",
+      "licence": "cc-by"
+    },
+    {
+      "id": "f",
+      "name": "Lantern",
+      "source": "مُحَمَّد الحربي",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "g",
+      "name": "Vase",
+      "source": "محمد الحربي",
+      "licence": "sdfl"
+    },
+    {
+      "id": "h",
+      "name": "Bowl",
+      "source": "مُحمّد الحربي",
+      "licence": ""
+    },
+    {
+      "id": "i",
+      "name": "Tray",
+      "source": "محمد",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "j",
+      "name": "No source",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "k",
+      "name": "Linked",
+      "source": "https://printables.com/@sf",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "l",
+      "name": "Bought already",
+      "source": "STUDIO FERNANDEZ",
+      "licence": "commercial"
+    },
+    {
+      "id": "m",
+      "name": "Same page",
+      "source": "https://printables.com/@sf",
+      "licence": "personal"
+    }
+  ],
+  "sameDesigner": [
+    {
+      "name": "Latin accents, case and spaces fold; own work and itself never; a bought one is still listed",
+      "of": "a",
+      "expect": [
+        "b",
+        "c",
+        "l"
+      ]
+    },
+    {
+      "name": "from the plain spelling, the accented one is found",
+      "of": "b",
+      "expect": [
+        "a",
+        "c",
+        "l"
+      ]
+    },
+    {
+      "name": "Arabic with and without vowel marks is one designer",
+      "of": "f",
+      "expect": [
+        "g",
+        "h"
+      ]
+    },
+    {
+      "name": "Arabic, from the unmarked spelling",
+      "of": "g",
+      "expect": [
+        "f",
+        "h"
+      ]
+    },
+    {
+      "name": "a shorter name is a different designer",
+      "of": "i",
+      "expect": []
+    },
+    {
+      "name": "another designer only",
+      "of": "e",
+      "expect": []
+    },
+    {
+      "name": "no source, no designer",
+      "of": "j",
+      "expect": []
+    },
+    {
+      "name": "a web address is not a designer, even when another model shares it",
+      "of": "k",
+      "expect": []
+    },
+    {
+      "name": "the shop's own work still finds the designer's other models",
+      "of": "d",
+      "expect": [
+        "a",
+        "b",
+        "c",
+        "l"
+      ]
+    }
+  ],
+  "proofProblem": [
+    {
+      "name": "nothing at all, one model",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an end date alone, one model",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-01-31",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an end date alone cannot widen",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-01-31",
+        "widen": 3
+      },
+      "expect": "whole_needs_proof"
+    },
+    {
+      "name": "spaces are not a code",
+      "input": {
+        "code": "   ",
+        "url": "",
+        "expires": "",
+        "widen": 1
+      },
+      "expect": "whole_needs_proof"
+    },
+    {
+      "name": "a code widens",
+      "input": {
+        "code": "SF-1",
+        "url": "",
+        "expires": "",
+        "widen": 3
+      },
+      "expect": null
+    },
+    {
+      "name": "a page widens",
+      "input": {
+        "code": "",
+        "url": "https://patreon.com/sf",
+        "expires": "",
+        "widen": 3
+      },
+      "expect": null
+    },
+    {
+      "name": "http, upper-case scheme, port, query, fragment",
+      "input": {
+        "code": "",
+        "url": "HTTP://Shop.Example.com:8080/p?tier=merchant#x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "a bare host",
+      "input": {
+        "code": "",
+        "url": "http://localhost",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an IPv6 host",
+      "input": {
+        "code": "",
+        "url": "http://[::1]/licence",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "link trimmed before it is checked",
+      "input": {
+        "code": "",
+        "url": "  https://patreon.com/sf  ",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "no host, only a port",
+      "input": {
+        "code": "",
+        "url": "http://:80",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "no host after the user",
+      "input": {
+        "code": "",
+        "url": "https://user@/x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "nothing after the scheme",
+      "input": {
+        "code": "",
+        "url": "https://",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a space inside",
+      "input": {
+        "code": "",
+        "url": "https://a.b/x y",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "not http(s)",
+      "input": {
+        "code": "",
+        "url": "ftp://files.example.com/x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a script link",
+      "input": {
+        "code": "",
+        "url": "javascript:alert(1)",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "no scheme",
+      "input": {
+        "code": "",
+        "url": "patreon.com/sf",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a bad link is named before a missing proof",
+      "input": {
+        "code": "",
+        "url": "ftp://x",
+        "expires": "",
+        "widen": 2
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a real leap day",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2028-02-29",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "not a leap year",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-02-29",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "February 30",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-02-30",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "month 13",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-13-01",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "day/month/year",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "31/01/2027",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "one-digit month",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-1-31",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "a bad date is named before a missing proof",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-02-30",
+        "widen": 2
+      },
+      "expect": "bad_date"
+    }
+  ],
+  "applyProof": [
+    {
+      "name": "every field given",
+      "record": {
+        "id": "a",
+        "licence": "cc-by-nc"
+      },
+      "proof": {
+        "code": "SF-1",
+        "url": "https://patreon.com/sf",
+        "expires": "2027-01-31"
+      },
+      "now": 123,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "SF-1",
+        "licenceUrl": "https://patreon.com/sf",
+        "licenceExpires": "2027-01-31",
+        "updatedAt": 123
+      }
+    },
+    {
+      "name": "trimmed",
+      "record": {
+        "id": "a",
+        "licence": "personal"
+      },
+      "proof": {
+        "code": "  SF-1 ",
+        "url": " https://patreon.com/sf ",
+        "expires": " 2027-01-31 "
+      },
+      "now": 5,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "SF-1",
+        "licenceUrl": "https://patreon.com/sf",
+        "licenceExpires": "2027-01-31",
+        "updatedAt": 5
+      }
+    },
+    {
+      "name": "renewed with no end date: the old date is written over with \"\", not removed",
+      "record": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "OLD",
+        "licenceUrl": "https://old.example.com",
+        "licenceExpires": "2026-01-31"
+      },
+      "proof": {
+        "code": "NEW",
+        "url": "",
+        "expires": ""
+      },
+      "now": 7,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "NEW",
+        "licenceUrl": "",
+        "licenceExpires": "",
+        "updatedAt": 7
+      }
+    },
+    {
+      "name": "nothing given: three \"\" fields, still commercial",
+      "record": {
+        "id": "a",
+        "licence": "sdfl",
+        "name": "Kept"
+      },
+      "proof": {
+        "code": "",
+        "url": "",
+        "expires": ""
+      },
+      "now": 9,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "name": "Kept",
+        "licenceCode": "",
+        "licenceUrl": "",
+        "licenceExpires": "",
+        "updatedAt": 9
+      }
+    }
+  ]
+}

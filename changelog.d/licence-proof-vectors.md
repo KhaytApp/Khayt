@@ -1,0 +1,2 @@
+- A licence bought from a designer whose name is written in Arabic now also covers their models saved with or without vowel marks.
+- A licence page link must name a website; a link such as "http://:80" is refused, as on the Mac.
