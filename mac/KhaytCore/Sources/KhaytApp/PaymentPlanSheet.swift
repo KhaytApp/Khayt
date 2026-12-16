@@ -76,14 +76,14 @@ struct PaymentPlanSheet: View {
     var body: some View {
         SheetFrame(width: 560) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(shop.words.callIt("ppd.title")).font(.headline)
+                Text(shop.words.callIt("ppd.title")).font(TypeScale.title())
                 Text(job.client.isEmpty ? job.project : "\(job.project) · \(job.client)")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
             if !loaded {
                 ProgressView().controlSize(.small)
             } else if rows.isEmpty {
-                Text(shop.words.callIt("ppd.empty")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("ppd.empty")).font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 let al = allocation
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
@@ -93,7 +93,7 @@ struct PaymentPlanSheet: View {
             if loaded { summary }
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
@@ -108,8 +108,8 @@ struct PaymentPlanSheet: View {
         } footer: {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(shop.words.callIt("ppd.left")).font(.caption).foregroundStyle(.secondary)
-                    Text(money(stillToCollect)).font(.title3.weight(.semibold)).monospacedDigit()
+                    Text(shop.words.callIt("ppd.left")).font(TypeScale.caption()).foregroundStyle(.secondary)
+                    Text(money(stillToCollect)).font(TypeScale.title(weight: .semibold)).monospacedDigit()
                         .environment(\.layoutDirection, .leftToRight)
                 }
                 Spacer()
@@ -149,9 +149,9 @@ struct PaymentPlanSheet: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(i + 1)" + (locked ? " · " + shop.words.callIt("ppd.due", ["date": .string(row.dueDate.isEmpty ? "—" : Self.ltr(row.dueDate))]) : ""))
-                        .font(.callout.weight(.semibold))
+                        .font(TypeScale.body(weight: .semibold))
                     Text(stateLine(row, covered: covered, reopened: reopened))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(reopened ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -201,7 +201,7 @@ struct PaymentPlanSheet: View {
 
     private func field<C: View>(_ key: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(shop.words.callIt(key)).font(.caption2).foregroundStyle(.secondary)
+            Text(shop.words.callIt(key)).font(TypeScale.caption()).foregroundStyle(.secondary)
             content()
         }
     }
@@ -234,17 +234,17 @@ struct PaymentPlanSheet: View {
         let al = allocation
         if al.unallocated > 0.005 {
             Text(shop.words.callIt("ppd.outside", ["amount": .string(money(al.unallocated))]))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if let a = applied {
             if a.ok {
                 Text(shop.words.callIt("ppd.adds_up", ["open": .string(money(openSum)),
                                                         "owed": .string(money(context?.owedNow ?? 0))]))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(shop.planRefusal(a.reason ?? "", over: a.over, currency: currency))
-                        .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption(weight: .medium)).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                     if a.reason == "over_owed", let c = context {
                         Button(shop.words.callIt("ppd.trim")) { Self.trim(&rows, typed: &typed, c) }
@@ -372,19 +372,19 @@ struct PlanRecordSheet: View {
 
     var body: some View {
         SheetFrame(width: 420) {
-            Text(shop.words.callIt("ppd.record_title", ["amount": .string(Money.text(amount, currency, digits: CurrencyDigits.minor(currency)))])).font(.headline)
-            Text(shop.words.callIt("ppd.record_hint")).font(.callout).foregroundStyle(.secondary)
+            Text(shop.words.callIt("ppd.record_title", ["amount": .string(Money.text(amount, currency, digits: CurrencyDigits.minor(currency)))])).font(TypeScale.title())
+            Text(shop.words.callIt("ppd.record_hint")).font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(shop.words.callIt("ppd.method")).font(.caption2).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("ppd.method")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     Picker("", selection: $method) {
                         ForEach(Shop.paymentMethods, id: \.self) { Text(shop.words.callIt("pay.method." + $0)).tag($0) }
                     }
                     .labelsHidden().fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(shop.words.callIt("ppd.date")).font(.caption2).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("ppd.date")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     // No future date: money is recorded when it arrives.
                     DatePicker("", selection: $paidAt, in: ...Date(), displayedComponents: .date).labelsHidden()
                 }

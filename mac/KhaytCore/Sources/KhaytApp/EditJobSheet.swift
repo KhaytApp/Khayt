@@ -54,8 +54,8 @@ struct EditJobSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.edit_job")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("mac.edit_job")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 // The name the invoice is headed with. It could never be
@@ -115,7 +115,7 @@ struct EditJobSheet: View {
                 Toggle(shop.words.callIt("oe.non_business"), isOn: $nonBusiness)
                     .toggleStyle(.checkbox)
                 Text(shop.words.callIt("oe.non_business_hint"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

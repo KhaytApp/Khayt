@@ -139,10 +139,10 @@ struct Calculator: View {
             .padding(.top, 8)
         } label: {
             HStack(spacing: 6) {
-                Text(shop.words.callIt("mac.calc_cost_rates")).font(.caption.weight(.semibold))
+                Text(shop.words.callIt("mac.calc_cost_rates")).font(TypeScale.caption(weight: .semibold))
                 if ratesEdited {
                     Text(shop.words.callIt("mac.calc_rates_edited"))
-                        .font(.caption2).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
             }
         }
@@ -165,12 +165,12 @@ struct Calculator: View {
     private func rateRow(_ key: String, _ field: String, unit: String) -> some View {
         GridRow {
             Text(shop.words.callIt(key)).gridColumnAlignment(.trailing)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 TextField("", text: Binding(get: { model.rates[field] ?? "" },
                                             set: { model.rates[field] = $0 }))
                     .textFieldStyle(.roundedBorder).frame(width: 70).monospacedDigit()
-                Text(unit).font(.caption2).foregroundStyle(Khayt.faint)
+                Text(unit).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 Spacer()
             }
         }
@@ -239,7 +239,7 @@ struct Calculator: View {
                                         .foregroundStyle(.secondary)
                                     Text("\(qty)").monospacedDigit()
                                 }
-                                .font(.callout)
+                                .font(TypeScale.body())
                             }
                             .fixedSize()
                             .padding(.bottom, 3)
@@ -334,7 +334,7 @@ struct Calculator: View {
                             // nobody opens is the same as no sentence at all,
                             // and this one is worth 7% of a price.
                             Text(shop.words.callIt("tip.margin"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .card()
@@ -388,7 +388,7 @@ struct Calculator: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .font(.callout).lineLimit(1)
+                .font(TypeScale.body()).lineLimit(1)
                 // The one thing this screen can be silently wrong about. With
                 // no spool there is no cost per gram, the material bucket is
                 // zero, and the price looks like a price. Said in words rather
@@ -396,7 +396,7 @@ struct Calculator: View {
                 if model.lines.contains(where: { $0.spoolId == nil && CalculatorModel.number($0.grams) > 0 }) {
                     Label(shop.words.callIt("mac.calc_no_filament"),
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -445,7 +445,7 @@ struct Calculator: View {
                              + "\(Money.figure(lb)) + \(Money.figure(bf)) = "
                              + "\(Money.figure(shownCost)) "
                              + shop.words.callIt("mac.calc_breakdown_sum"))
-                            .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
             }
@@ -503,20 +503,20 @@ struct Calculator: View {
                 .lineLimit(1)
             Text(Money.figure(value * Double(qty)))
                 .font(TypeScale.title())
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.67)   // title × 0.67 = 10 pt, never under the label role (ShrinkFloorTests)
         }
         .card()
     }
 
     private func field(_ label: String, _ text: Binding<String>, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 TextField("", text: text)
                     .labelsHidden()
                     .monospacedDigit()
                     .frame(width: 74)
-                Text(unit).font(.caption).foregroundStyle(Khayt.faint)
+                Text(unit).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
             }
         }
     }
@@ -524,8 +524,8 @@ struct Calculator: View {
     private func slider(_ label: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
-                Text(verbatim: shop.words.numeral(Int(value.wrappedValue)) + "%").font(.caption).monospacedDigit()
+                Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
+                Text(verbatim: shop.words.numeral(Int(value.wrappedValue)) + "%").font(TypeScale.caption()).monospacedDigit()
             }
             Slider(value: value, in: range, step: 1).frame(width: 190)
         }
@@ -556,14 +556,14 @@ struct Calculator: View {
                 HStack(spacing: 5) {
                     colourDot(first.hex ?? shop.spools.first { $0.id == first.spoolId }?.color)
                     Text(shop.words.callIt("mac.calc_colour_n", ["n": .number(1)]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 4) {
                     TextField("", text: grams).labelsHidden().monospacedDigit().frame(width: 74)
-                    Text(shop.words.callIt("common.grams")).font(.caption).foregroundStyle(Khayt.faint)
+                    Text(shop.words.callIt("common.grams")).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     Text(shop.words.callIt("mac.calc_total_grams",
                                            ["g": .string(Money.grams(model.gramsValue))]))
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         .fixedSize()
                 }
             }
@@ -594,7 +594,7 @@ struct Calculator: View {
                                 model.spoolBinding(line.id))
                     TextField("", text: model.gramsBinding(line.id))
                         .labelsHidden().monospacedDigit().frame(width: 74)
-                    Text(shop.words.callIt("common.grams")).font(.caption).foregroundStyle(Khayt.faint)
+                    Text(shop.words.callIt("common.grams")).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     Button(role: .destructive) { model.removeFilament(line.id) } label: {
                         Image(systemName: "minus.circle")
                     }
@@ -610,23 +610,23 @@ struct Calculator: View {
                 }
                 .buttonStyle(.borderless)
                 Spacer(minLength: 0)
-                Text(shop.words.callIt("mac.calc_purge")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.calc_purge")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 TextField("", text: $model.purge)
                     .labelsHidden().monospacedDigit().frame(width: 60)
-                Text(shop.words.callIt("common.grams")).font(.caption).foregroundStyle(Khayt.faint)
+                Text(shop.words.callIt("common.grams")).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
             }
             // Said once, when adding a colour divided the weight already typed
             // rather than adding to it.
             if let split = model.splitFrom {
                 Text(shop.words.callIt("mac.calc_split_note", ["g": .string(Money.grams(split))]))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if model.isMulticolour || model.purgeValue > 0 {
                 Text(shop.words.callIt(model.isMulticolour ? "mac.calc_multicolour_note" : "mac.calc_purge_note",
                                        ["g": .string(Money.grams(model.gramsValue + model.purgeValue)),
                                         "n": .number(Double(model.lines.filter { CalculatorModel.number($0.grams) > 0 }.count))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -640,7 +640,7 @@ struct Calculator: View {
             VStack(alignment: .leading, spacing: 8) {
                 if shop.consumables.isEmpty {
                     Text(shop.words.callIt("mac.calc_no_consumables"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     // By id, for the reason `filamentLines` gives.
@@ -680,7 +680,7 @@ struct Calculator: View {
                     .buttonStyle(.borderless)
                     if !model.consumableLines.isEmpty {
                         Text(shop.words.callIt("mac.calc_consumables_note"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

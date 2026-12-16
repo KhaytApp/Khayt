@@ -70,18 +70,18 @@ struct ExpenseSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("exp.add_title")).font(.headline)
+            Text(shop.words.callIt("exp.add_title")).font(TypeScale.title())
             if !receiptRef.isEmpty {
                 // Filled in, not filed: the receipt says what was paid, not
                 // what for, so the category is still the person's to choose.
                 Text(shop.words.callIt("mac.receipt_from"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 // A ZATCA receipt is in riyals; a shop that keeps its books in
                 // another currency is told, not converted for.
                 if shop.currency != "SAR" {
                     Text(shop.words.callIt("mac.receipt_sar", ["currency": .string(shop.currency)]))
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -120,7 +120,7 @@ struct ExpenseSheet: View {
                     GridRow {
                         Color.clear.frame(height: 0)
                         Text(shop.words.callIt("exp.vat_paid_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -158,12 +158,12 @@ struct ExpenseSheet: View {
                         Color.clear.frame(height: 0)
                         HStack(spacing: 6) {
                             Text(shop.words.callIt("exp.suggested") + ":")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                             Button(shop.words.callIt("exp.cat." + suggestion)) {
                                 category = suggestion
                             }
                             .buttonStyle(.borderless)
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             Spacer(minLength: 0)
                         }
                     }
@@ -303,7 +303,7 @@ struct WasteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("waste.add")).font(.headline)
+            Text(shop.words.callIt("waste.add")).font(TypeScale.title())
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {

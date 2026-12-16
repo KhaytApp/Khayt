@@ -65,8 +65,8 @@ struct OrderDetailsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("oe.title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("oe.title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     people
@@ -126,7 +126,7 @@ struct OrderDetailsSheet: View {
         LabeledContent(shop.words.callIt("tag.label")) {
             VStack(alignment: .leading, spacing: 2) {
                 TextField(shop.words.callIt("tag.ph"), text: $form.tags).textFieldStyle(.roundedBorder)
-                Text(shop.words.callIt("tag.hint")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("tag.hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
     }
@@ -149,7 +149,7 @@ struct OrderDetailsSheet: View {
                 .disabled(locked)
                 if locked, let lock = customerLock {
                     Text(Shop.customerLockWords(shop.words)[lock] ?? "")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if form.clientId != opened.clientId,
                           Self.currencyDiffers(job: job?.currency ?? "",
@@ -157,7 +157,7 @@ struct OrderDetailsSheet: View {
                                                shop: shop.currency,
                                                client: shop.clients.first { $0.id == form.clientId }?.currency) {
                     Text(shop.words.callIt("mac.job_customer_currency"))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -170,7 +170,7 @@ struct OrderDetailsSheet: View {
         // price, and the money fields are shut.
         if priceLocked, let why = partsLock?.code.flatMap({ Shop.priceLockWords(shop.words)[$0] }) {
             Label(why, systemImage: "lock")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         HStack(spacing: 16) {
@@ -254,7 +254,7 @@ struct OrderDetailsSheet: View {
                 .fixedSize()
             }
             TextEditor(text: $form.deliveryAddress)
-                .font(.body).frame(minHeight: 44, maxHeight: 70)
+                .font(TypeScale.body()).frame(minHeight: 44, maxHeight: 70)
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(.quaternary))
         }
     }
@@ -288,11 +288,11 @@ struct OrderDetailsSheet: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(shop.words.callIt(key)).foregroundStyle(.secondary)
             if let hint {
-                Text(shop.words.callIt(hint)).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt(hint)).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             TextEditor(text: text)
-                .font(.body).frame(minHeight: 44, maxHeight: 80)
+                .font(TypeScale.body()).frame(minHeight: 44, maxHeight: 80)
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(.quaternary))
         }
     }

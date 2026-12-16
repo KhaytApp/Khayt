@@ -130,7 +130,11 @@ jobs:
           BIN="$(cd mac/KhaytCore && swift build -c debug --product Khayt --show-bin-path)/Khayt"
           mkdir -p "$KHAYT_SNAPSHOT_DIR"
           status=0
-          for lang in en ar; do
+          # The review pass shoots German too: its long words and amounts are
+          # where a figure is cut first (C2b batch 9). The help pass stays en/ar.
+          langs="en ar"
+          if [ -n "$KHAYT_SNAPSHOT_REVIEW" ]; then langs="en ar de"; fi
+          for lang in $langs; do
             log="$RUNNER_TEMP/help-$lang.log"
             KHAYT_LANG="$lang" "$BIN" > "$log" 2>&1 &
             pid=$!

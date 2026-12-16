@@ -41,8 +41,8 @@ struct CompletionSheet: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 14) {
-            Text(words.callIt("act.title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary)
+            Text(words.callIt("act.title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary)
 
             HStack(alignment: .top, spacing: 14) {
                 Figure(label: words.callIt("act.print_time"),
@@ -85,7 +85,7 @@ struct CompletionSheet: View {
             // that needs a measurement counts it.
             if let pre = subject.measured, pre.sliced == true {
                 Text(words.callIt("act.sliced_note", ["plate": .string(String(pre.plate ?? 1))]))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
@@ -93,7 +93,7 @@ struct CompletionSheet: View {
             }
             if subject.measured?.measured != true {
                 Text(words.callIt("act.hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // WHICH PRINT THESE NUMBERS BELONG TO, when a printer supplied
@@ -109,20 +109,20 @@ struct CompletionSheet: View {
                                   "file": .string($0)])
                 } ?? words.callIt("act.from_printer",
                                   ["source": .string(pre.source ?? words.callIt("act.your_printer"))]))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Khayt.done.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(words.callIt("mac.completion_typed"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if subject.leavingQC {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(words.callIt("ord.qc_notes")).font(.caption).foregroundStyle(.secondary)
+                    Text(words.callIt("ord.qc_notes")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     TextField("", text: $notes)
                         .textFieldStyle(.roundedBorder)
                         .focused($focused, equals: .notes)
@@ -230,7 +230,7 @@ struct CompletionSheet: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "\(label) (\(unit))").font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: "\(label) (\(unit))").font(TypeScale.caption()).foregroundStyle(.secondary)
                 TextField("", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
@@ -239,15 +239,15 @@ struct CompletionSheet: View {
                 HStack(spacing: 5) {
                     if measured {
                         Text(measuredWord)
-                            .font(.caption2.weight(.medium))
+                            .font(TypeScale.caption(weight: .medium))
                             .foregroundStyle(Khayt.done)
                     } else if sliced {
                         Text(slicedWord)
-                            .font(.caption2.weight(.medium))
+                            .font(TypeScale.caption(weight: .medium))
                             .foregroundStyle(.secondary)
                     }
                     Text(verbatim: "\(quoted): \(Money.quantity(estimate, decimals: decimals))")
-                        .font(.caption2.monospacedDigit())
+                        .font(TypeScale.caption().monospacedDigit())
                         .foregroundStyle(Khayt.faint)
                 }
             }
