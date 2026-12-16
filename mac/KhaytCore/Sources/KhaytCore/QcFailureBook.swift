@@ -9,10 +9,13 @@ import Foundation
 /// job in QC is only ever failed, never cancelled, on every app (Turki,
 /// Dec 16). A pure move: the Mac calls this, and what it writes is unchanged.
 /// The desktop's `renderer/waste.js failedCostingFor` builds the same costing,
-/// field for field (`test/fixtures/qc-fail-costing-vectors.json`).
+/// field for field (`test/fixtures/qc-fail-costing-vectors.json`). Where the
+/// two once differed, Turki chose the desktop's answer (Dec 16): a stopped
+/// print is costed at the progress recorded when it ENDED, and a job whose
+/// machineId is blank is on no machine; and a blank tariff is not sent.
 ///
 /// What stays on the Mac is what only the Mac has: which print last ended on
-/// a machine, the printer's live status and the plug meter's kept attempt
+/// a machine (with how far it got) and the plug meter's kept attempt
 /// (`Shop.failedCosting(order:machines:settings:inspected:)` reads them and
 /// hands them in), and its Undo, built from `Change`.
 public enum QcFailureBook {
@@ -24,7 +27,37 @@ public enum QcFailureBook {
     public struct PrintEnd: Equatable, Sendable {
         /// Seconds, by the printer's own counter; nil when it never said.
         public var durationS: Double?
-        public init(durationS: Double?) { self.durationS = durationS }
+        /// How far it got (0–100) when it ended: the printer's word on the
+        /// edge, else its last word while printing; nil when it never said.
+        public var progress: Double?
+        public init(durationS: Double?, progress: Double? = nil) {
+            self.durationS = durationS
+            self.progress = progress
+        }
+    }
+
+    /// The last print that ended on a machine, as this device saw it — the
+    /// Mac's finish seam. The iPhone has none.
+    public struct LastEnd: Equatable, Sendable {
+        /// The job the book named for it, or nil when it could not say.
+        public var orderId: String?
+        public var end: PrintEnd
+        public init(orderId: String?, end: PrintEnd) { self.orderId = orderId; self.end = end }
+    }
+
+    /// The same costing, from what this device saw end on each machine
+    /// (`lastEnds`, by machine id): the end counts only when the book named
+    /// THIS job for it — another job's print on the same machine is not this
+    /// one's hours.
+    public static func failedCosting(order o: [String: JSONValue], machines: [JSONValue],
+                                     settings: [String: JSONValue] = [:],
+                                     lastEnds: [String: LastEnd],
+                                     attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> JSONValue {
+        let jobId = plainString(o["id"]) ?? ""
+        let machineId = plainString(o["machineId"]) ?? ""
+        let ended = lastEnds[machineId].flatMap { $0.orderId == jobId ? $0.end : nil }
+        return failedCosting(order: o, machines: machines, settings: settings,
+                             ended: ended, attempt: attempt, inspected: inspected)
     }
 
     /// What a failed attempt is costed from, for `lib/failed-print-cost.js`:
@@ -34,20 +67,26 @@ public enum QcFailureBook {
     /// that ended on the job's machine was this job's (`ended`); else the
     /// job's actual time for an inspected print (it ran to the end); else the
     /// rule scales the estimate by the progress at failure — 100% for an
-    /// inspected print, and the printer's last reported progress (`live`) for
-    /// one that stopped.
+    /// inspected print, and for one that stopped, the progress recorded when
+    /// it ended (`ended.progress`) — never the printer's status now, which
+    /// has gone back to 0 by the time a failure is logged.
     ///
     /// `settings` is the shop's: only its tariff (`elecRate`) travels, so a
     /// failed print's electricity is charged what the shop pays rather than
     /// Khayt's 0.18 — there is no preset on this path to say otherwise.
     public static func failedCosting(order o: [String: JSONValue], machines: [JSONValue],
                                      settings: [String: JSONValue] = [:],
-                                     ended: PrintEnd?, live: JSONValue?,
+                                     ended: PrintEnd?,
                                      attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> JSONValue {
         let machineId = plainString(o["machineId"]) ?? ""
         var out: [String: JSONValue] = [:]
-        if let machine = machines.first(where: { recordId($0) == machineId }) { out["machine"] = machine }
-        if let tariff = settings["elecRate"], tariff != .null {
+        // A blank machineId is NO machine — never a match for a machine whose
+        // own id is blank (the desktop's answer, Turki Dec 16).
+        if !machineId.isEmpty, let machine = machines.first(where: { recordId($0) == machineId }) {
+            out["machine"] = machine
+        }
+        // A blank tariff ("") is not said, as on the desktop.
+        if let tariff = settings["elecRate"], tariff != .null, tariff != .string("") {
             out["settings"] = .object(["elecRate": tariff])
         }
 
@@ -58,7 +97,7 @@ public enum QcFailureBook {
         }
         if inspected {
             out["progress"] = .number(100)
-        } else if ended != nil, case .object(let l)? = live, let p = plainNumber(l["progress"]), p > 0 {
+        } else if let p = ended?.progress, p.isFinite, p > 0 {
             out["progress"] = .number(p)
         }
 

@@ -164,6 +164,7 @@ extension Shop {
             await self.attachFinishPhoto(jobId: jobId, data: data)
         }
         ended.finishedAt = printers.finishCamera.finishedAt(machine.id)
+        ended.progress = printers.finishCamera.endProgress[machine.id]
         // AN END NOBODY SAW: ask the printer how it went, and when (Baby U1,
         // Nov 14: a print that completed while the app was closed was told to
         // the phones as cancelled).

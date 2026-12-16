@@ -436,7 +436,7 @@ struct LibraryInspector: View {
             DetailSection(shop.words.callIt("mac.guides")) {
                 ForEach(papers, id: \.self) { paper in
                     Button {
-                        NSWorkspace.shared.open(paper)
+                        FileActions.open(paper)   // never runs it (#3416 review)
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "doc.richtext")

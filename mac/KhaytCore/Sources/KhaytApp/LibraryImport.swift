@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import UniformTypeIdentifiers
 import KhaytCore
 
 /// Adding a model to the shop's library.
@@ -34,13 +35,37 @@ import KhaytCore
 @MainActor
 enum LibraryImport {
 
-    nonisolated static let fileKeys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey]
+    nonisolated static let fileKeys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey,
+                                                         .isAliasFileKey, .contentTypeKey]
 
-    /// A regular file and not a symlink — read from the item itself (lstat),
-    /// so a link to a model is not taken for one.
+    /// What a plain model file never is: the system opens each of these as
+    /// something that RUNS (#3416 review). A Finder alias is the sharp one: it
+    /// is a regular file to lstat and to realpath, but `NSWorkspace` follows it
+    /// and opens its target, a `.command` in Terminal for instance.
+    nonisolated static let runs: [UTType] = [.aliasFile, .executable, .application, .shellScript]
+
+    /// A per-file "Open With" choice (Finder's Get Info): it overrides the
+    /// extension the way an alias does, so `boat.stl` bound to Terminal runs
+    /// (#3417, the desktop's review of the same guard).
+    nonisolated static let openWithAttribute = "com.apple.LaunchServices.OpenWith"
+
+    /// A regular file, not a symlink, not a Finder alias, not anything the
+    /// system would run (`runs`), and with no per-file Open With binding —
+    /// read from the item itself (lstat), so a link to a model, or an alias or
+    /// a launcher named like one, is not taken for one.
     nonisolated static func isRegularFile(_ url: URL) -> Bool {
         guard let v = try? url.resourceValues(forKeys: Set(fileKeys)) else { return false }
-        return v.isRegularFile == true && v.isSymbolicLink != true
+        guard v.isRegularFile == true, v.isSymbolicLink != true, v.isAliasFile != true else { return false }
+        if let type = v.contentType, runs.contains(where: { type.conforms(to: $0) }) { return false }
+        return !hasOpenWith(url)
+    }
+
+    /// Does the item itself (not a link's target) carry an Open With binding?
+    nonisolated static func hasOpenWith(_ url: URL) -> Bool {
+        url.withUnsafeFileSystemRepresentation { path in
+            guard let path else { return true }   // unreadable path: fail closed
+            return getxattr(path, openWithAttribute, nil, 0, 0, XATTR_NOFOLLOW) >= 0
+        }
     }
 
     enum Failure: Error, CustomStringConvertible, Equatable {

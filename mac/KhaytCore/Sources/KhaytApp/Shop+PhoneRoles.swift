@@ -204,4 +204,33 @@ extension Shop {
         refreshPairedPhones()
         return nil
     }
+
+    // ── MAY CANCEL JOBS (J11 B2, Figma 318:310 / 318:348 / 318:388) ─────────
+
+    /// The one grant a phone may hold (`lib/device-roles.js` GRANTS).
+    static let cancelGrant = "orders:cancel"
+
+    /// Is the "May cancel jobs" tick shown under THIS phone's row? Only to the
+    /// owner (with the staff lock in force, an owner signed in), and only
+    /// under a code-paired phone that holds Manager: the store refuses the
+    /// grant on any other role, and a viewer's or operator's row never offers
+    /// it. `role` is the role the rule read for the phone (nil until read).
+    func mayGrantCancel(on phone: LanDevices.Listed, role: String?) -> Bool {
+        phone.kind == nil && phone.codePaired && role == "manager"
+            && phoneApproverRole == "owner" && lockAllows("security", "edit")
+    }
+
+    /// Tick or untick "May cancel jobs" for a phone. The owner's alone, asked
+    /// here again (not only by the screen), and written through
+    /// `LanDevices.setGrant` and nothing else: the store keeps its own rules
+    /// (a code-paired manager only), and a change of role clears it there.
+    @discardableResult
+    func setPhoneCancel(_ id: String, on: Bool) async -> Bool {
+        guard permitted("security", "edit"), phoneApproverRole == "owner" else { return false }
+        guard let phone = lanDeviceStore.list().first(where: { $0.id == id && $0.kind == nil }) else { return false }
+        if on, await phoneRole(phone) != "manager" { return false }
+        let ok = lanDeviceStore.setGrant(id, Self.cancelGrant, on: on)
+        refreshPairedPhones()
+        return ok
+    }
 }

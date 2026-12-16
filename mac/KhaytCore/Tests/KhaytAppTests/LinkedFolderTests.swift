@@ -48,9 +48,14 @@ struct LinkedFolderTests {
         let shop = Shop()
         await shop.load(.sample)
         #expect(file.isLinked)
-        #expect(shop.modelFile(for: file) == URL(fileURLWithPath: model.path))
+        // Found only inside a folder this Mac trusts (#3394 H1): the path
+        // comes from the book, and the sample shop trusts no folder.
+        // Answered by its REAL path, the one that was checked (#3416 review).
+        #expect(Shop.modelFile(for: file, roots: nil, linked: [dir.path])?.path == linkedRealPath(model.path))
+        #expect(shop.modelFile(for: file) == nil, "the book's path alone opens nothing")
         try FileManager.default.removeItem(at: model)
-        #expect(shop.modelFile(for: file) == nil, "an unplugged drive is 'not here', never another file")
+        #expect(Shop.modelFile(for: file, roots: nil, linked: [dir.path]) == nil,
+                "an unplugged drive is 'not here', never another file")
     }
 
     /// THE LINE BETWEEN "INDEXED" AND "OURS". A root is somewhere the app may

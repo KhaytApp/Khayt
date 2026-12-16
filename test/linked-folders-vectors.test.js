@@ -29,6 +29,14 @@ const SECTIONS = {
     assert.equal(LF.sameModel(c.a, c.b), c.same);
     assert.equal(LF.sameModel(c.b, c.a), c.same, 'either way round');
   },
+  // #3394's guard, shared with the Mac (Dec 16): never a system or private folder, nor one around it.
+  linkRefusal: (c) => assert.equal(LF.linkRefusal(c.forms, c.guard, c.platform), c.why),
+  systemFolders: (c) => {
+    const got = LF.systemFolders(c.platform, c.home, c.env);
+    for (const [k, want] of Object.entries(c.contains)) for (const p of want) assert.ok(got[k].includes(p), `${k} holds ${p}`);
+    for (const [k, never] of Object.entries(c.excludes)) for (const p of never) assert.ok(!got[k].includes(p), `${k} never ${p}`);
+  },
+  openableName: (c) => assert.equal(LF.openableName(c.path), c.ok),
 };
 
 test('every section of the shared file is one this side runs, and none is empty', () => {

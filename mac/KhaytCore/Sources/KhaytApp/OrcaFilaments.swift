@@ -131,7 +131,7 @@ enum OrcaFolders {
 
     static func reveal(_ f: Found) {
         try? FileManager.default.createDirectory(at: f.filamentDir, withIntermediateDirectories: true)
-        NSWorkspace.shared.open(f.filamentDir)
+        FileActions.open(f.filamentDir)
     }
 }
 
