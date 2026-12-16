@@ -829,35 +829,25 @@ extension Shop {
     }
 
     /// The QC failure's write, on a book in memory: the order, the waste row
-    /// and the shelf, in one swap. Returns what Undo needs — including the
-    /// waste row as a record this action CREATED, so undoing the failure takes
-    /// it away again (if nobody has changed it since).
+    /// and the shelf, in one swap (`QcFailureBook.writeFailure`, in KhaytCore
+    /// so the iPhone writes it the same way). Returns what Undo needs —
+    /// including the waste row as a record this action CREATED, so undoing
+    /// the failure takes it away again (if nobody has changed it since).
     static func writeQcFailure(_ root: inout [String: JSONValue], order: JSONValue,
                                waste wasteRow: JSONValue, inventory: [JSONValue],
                                ordersBefore orders: [JSONValue],
                                shelfBefore: [JSONValue]) -> [ChangedRecord] {
-        var undo: [ChangedRecord] = []
-        Self.write(&root, "printLog", changed: [order], before: orders, into: &undo)
-
-        // Newest first, the way the waste screen reads it. A new row is
-        // not an edit to an existing one, so nothing is stamped.
-        var waste = Self.rows(root, "wasteLog")
-        waste.insert(wasteRow, at: 0)
-        root["wasteLog"] = .array(waste)
-        // Made by this action, so undoing it takes the row away again — a
-        // failure undone whose scrap stayed on the waste screen would
-        // overstate the shop's waste.
-        if let wasteId = Self.recordId(wasteRow) {
-            undo.append(ChangedRecord(collection: "wasteLog", id: wasteId, was: [:], kind: .created))
+        var undo: [ChangedRecord] = QcFailureBook.writeFailure(
+            &root, order: order, waste: wasteRow, inventory: inventory,
+            ordersBefore: orders, shelfBefore: shelfBefore
+        ).map { change in
+            switch change {
+            case .edited(let collection, let id, let was, let now):
+                return ChangedRecord(collection: collection, id: id, was: was, now: now)
+            case .created(let collection, let id):
+                return ChangedRecord(collection: collection, id: id, was: [:], kind: .created)
+            }
         }
-
-        // THE SHELF, in the same swap. A failed print takes its filament off
-        // the spools it was printing from — a book saying a print failed and
-        // wasted 200g while the spool still holds them has told the shop it
-        // has filament it has already burned. Only the spools it actually
-        // touched are stamped, and they go into the undo so putting the
-        // failure back puts the grams back.
-        Self.write(&root, "inventory", changed: inventory, before: shelfBefore, into: &undo)
         Self.sealUndo(&undo, in: root)
         return undo
     }

@@ -129,55 +129,24 @@ extension Shop {
         return (costing, Self.usesAttempt(order: o, attempt: attempt, inspected: inspected) ? jobId : nil)
     }
 
-    /// The same, from what is handed in — pure, for the tests.
-    ///
-    /// `settings` is the shop's: only its tariff (`elecRate`) travels, so a
-    /// failed print's electricity is charged what the shop pays rather than
-    /// Khayt's 0.18 — there is no preset on this path to say otherwise.
+    /// The same, from what is handed in — pure, for the tests. MOVED to
+    /// KhaytCore (`QcFailureBook.failedCosting`) so the iPhone's QC-fail sheet
+    /// runs the same Swift; this hands the Mac's finish seam in.
     static func failedCosting(order o: [String: JSONValue], machines: [JSONValue],
                               settings: [String: JSONValue] = [:],
                               ended: FinishCamera.Ended?, live: JSONValue?,
                               attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> JSONValue {
-        let machineId = plainString(o["machineId"]) ?? ""
-        var out: [String: JSONValue] = [:]
-        if let machine = machines.first(where: { recordId($0) == machineId }) { out["machine"] = machine }
-        if let tariff = settings["elecRate"], tariff != .null {
-            out["settings"] = .object(["elecRate": tariff])
-        }
-
-        if let s = ended?.durationS, s > 0 {
-            out["actualHours"] = .number(s / 3600)
-        } else if inspected, let h = plainNumber(o["actualPrintTime"]), h > 0 {
-            out["actualHours"] = .number(h)
-        }
-        if inspected {
-            out["progress"] = .number(100)
-        } else if ended != nil, case .object(let l)? = live, let p = plainNumber(l["progress"]), p > 0 {
-            out["progress"] = .number(p)
-        }
-
-        // The attempt's own plug reading. An inspected print finished, so its
-        // reading is already on the job — and that one wins: a meter attempt
-        // for the same job is an EARLIER stopped print (cancelled at 40%, then
-        // reprinted whole), and costing the full failed print at the stopped
-        // one's 300 Wh under-costs it. A stopped print's was kept by the meter.
-        if inspected, let wh = plainNumber(o["actualEnergyWh"]), wh > 0 {
-            var e: [String: JSONValue] = ["wh": .number(wh)]
-            if case .object(let meta)? = o["actualEnergy"], let c = meta["coverage"] { e["coverage"] = c }
-            out["energy"] = .object(e)
-        } else if let attempt {
-            out["energy"] = attempt.json
-        }
-        return .object(out)
+        QcFailureBook.failedCosting(order: o, machines: machines, settings: settings,
+                                    ended: ended.map { QcFailureBook.PrintEnd(durationS: $0.durationS) },
+                                    live: live, attempt: attempt, inspected: inspected)
     }
 
     /// Whether `failedCosting` took its energy from the meter's kept attempt —
-    /// in which case the attempt is spent once the waste row is saved.
+    /// in which case the attempt is spent once the waste row is saved
+    /// (`QcFailureBook.usesAttempt`).
     static func usesAttempt(order o: [String: JSONValue],
                             attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> Bool {
-        guard attempt != nil else { return false }
-        if inspected, let wh = plainNumber(o["actualEnergyWh"]), wh > 0 { return false }
-        return true
+        QcFailureBook.usesAttempt(order: o, attempt: attempt, inspected: inspected)
     }
 
     /// The job waiting for someone to say it passed inspection.
