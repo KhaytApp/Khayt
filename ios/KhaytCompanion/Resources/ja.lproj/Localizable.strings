@@ -658,6 +658,8 @@
 "route.in_flight" = "Macで保存中です。少し待ってからもう一度お試しください。";
 "route.mac_update" = "マネージャーの電話からこれを行うには、MacのKhaytをアップデートしてください。";
 "route.saved_not_shown" = "Macに保存しました。引っ張って更新するとここに表示されます。";
+"route.order_gone" = "その注文はMacにもうありません。";
+"route.reply_unchecked" = "Macから明確な応答がないため、保存されたか分かりません。引き下げて更新し確認してください。再試行しても同じ要求が送られ、Macが二重に処理することはありません。";
 "pay.pending_note" = "%@ の支払いがすでにMacに保存されている可能性があります。先に確認してください。";
 "pay.check" = "確認";
 "pay.resend_same" = "同じ支払いを再送";
@@ -947,6 +949,7 @@
 "quote.decline" = "辞退";
 "quote.decline_q" = "この見積を辞退しますか？";
 "quote.decline_body" = "見積から外れ、キャンセル済みとして履歴に残ります。";
+"quote.decline.needs_manager" = "見積もりの辞退にはマネージャーの端末が必要です。何も変更されていません。";
 "licence.not_for_sale" = "販売ライセンスなし";
 "licence.nc_line" = "%1$@: ライセンス上、印刷物の販売は許可されていません。";
 "licence.expired_line" = "%1$@: 購入したライセンスは%2$@に終了しました。";
@@ -1387,6 +1390,8 @@
 "job.cancel_on_mac" = "Mac でキャンセル";
 "job.cancel_on_mac.why" = "この iPhone では注文をキャンセルできません。Mac でキャンセルしてください。";
 "job.cancel.busy" = "別の変更を保存中です。少ししてからもう一度キャンセルしてください。";
+"job.cancel.not_granted" = "この端末は注文をキャンセルできなくなりました（オーナーが許可を取り消しました）。Macでキャンセルしてください。";
+"job.cancel.not_cancellable" = "この注文は無効化または返金済みのため、キャンセルできません。";
 "job.cancel_qc" = "検品結果はMacで記録";
 "job.cancel_qc.why" = "検品中の注文はキャンセルできません。廃棄・再印刷・差し戻しのいずれかをMacで記録してください。";
 "job.handover_q" = "%@ はどのように受け取りましたか？";

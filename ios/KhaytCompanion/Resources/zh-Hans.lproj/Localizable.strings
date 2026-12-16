@@ -658,6 +658,8 @@
 "route.in_flight" = "Mac 上仍在保存，请稍后再试。";
 "route.mac_update" = "请更新 Mac 上的 Khayt，才能从经理的手机执行此操作。";
 "route.saved_not_shown" = "已保存在 Mac 上。下拉刷新即可在这里看到。";
+"route.order_gone" = "该订单已不在 Mac 上。";
+"route.reply_unchecked" = "Mac 没有给出明确答复，此手机无法确定是否已保存。下拉刷新即可查看；重试会发送同一请求，Mac 不会重复执行。";
 "pay.pending_note" = "一笔 %@ 的付款可能已保存在 Mac 上。请先检查。";
 "pay.check" = "检查";
 "pay.resend_same" = "重新发送同一笔付款";
@@ -947,6 +949,7 @@
 "quote.decline" = "拒绝";
 "quote.decline_q" = "拒绝此报价？";
 "quote.decline_body" = "它将从“报价”中移出，并以已取消状态保留在历史中。";
+"quote.decline.needs_manager" = "拒绝报价需要经理的手机。未做任何更改。";
 "licence.not_for_sale" = "无销售授权";
 "licence.nc_line" = "%1$@：其许可不允许销售打印件。";
 "licence.expired_line" = "%1$@：购买的许可已于 %2$@ 到期。";
@@ -1387,6 +1390,8 @@
 "job.cancel_on_mac" = "在 Mac 上取消";
 "job.cancel_on_mac.why" = "此 iPhone 无法取消订单。请在 Mac 上取消。";
 "job.cancel.busy" = "另一项更改仍在保存。请稍后再试取消订单。";
+"job.cancel.not_granted" = "此手机已不能取消订单：店主已收回该权限。请在 Mac 上取消。";
+"job.cancel.not_cancellable" = "此订单已作废或已开具贷项，无法取消。";
 "job.cancel_qc" = "请在 Mac 上记录质检结果";
 "job.cancel_qc.why" = "质检中的订单不能取消：请在 Mac 上记录报废、重印或退回。";
 "job.handover_q" = "%@ 是如何收到的？";

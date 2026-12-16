@@ -658,6 +658,8 @@
 "route.in_flight" = "Ainda salvando no Mac. Tente de novo em instantes.";
 "route.mac_update" = "Atualize o Khayt no Mac para fazer isso pelo celular de um gerente.";
 "route.saved_not_shown" = "Salvo no Mac. Puxe para atualizar e ver aqui.";
+"route.order_gone" = "Esse pedido não está mais no Mac.";
+"route.reply_unchecked" = "Sem resposta clara do Mac, então este celular não sabe se foi salvo. Puxe para atualizar e conferir; tentar de novo envia o mesmo pedido, e o Mac não o fará duas vezes.";
 "pay.pending_note" = "Um pagamento de %@ pode já estar salvo no Mac. Verifique primeiro.";
 "pay.check" = "Verificar";
 "pay.resend_same" = "Reenviar o mesmo pagamento";
@@ -947,6 +949,7 @@
 "quote.decline" = "Recusar";
 "quote.decline_q" = "Recusar este orçamento?";
 "quote.decline_body" = "Ele sai de Orçamentos e fica no Histórico como cancelado.";
+"quote.decline.needs_manager" = "Recusar um orçamento exige o celular de um gerente. Nada foi alterado.";
 "licence.not_for_sale" = "Sem licença para venda";
 "licence.nc_line" = "%1$@: a licença não permite vender impressões.";
 "licence.expired_line" = "%1$@: a licença comprada terminou em %2$@.";
@@ -1387,6 +1390,8 @@
 "job.cancel_on_mac" = "Cancelar no Mac";
 "job.cancel_on_mac.why" = "Este iPhone não pode cancelar um pedido. Cancele no Mac.";
 "job.cancel.busy" = "Outra alteração ainda está sendo salva. Tente cancelar o pedido de novo em instantes.";
+"job.cancel.not_granted" = "Este celular não pode mais cancelar pedidos: o dono retirou essa permissão. Cancele no Mac.";
+"job.cancel.not_cancellable" = "Este pedido foi anulado ou creditado, então não pode ser cancelado.";
 "job.cancel_qc" = "Registre o resultado do controle no Mac";
 "job.cancel_qc.why" = "Um pedido em controle de qualidade não é cancelado: registre no Mac se ele foi descartado, reimpresso ou devolvido.";
 "job.handover_q" = "Como %@ recebeu?";
