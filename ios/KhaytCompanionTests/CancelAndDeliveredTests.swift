@@ -307,6 +307,126 @@ final class CancelAndDeliveredTests: XCTestCase {
         XCTAssertEqual(try book.read(), bytes)
     }
 
+    // MARK: - Written over what was read (follow-up 4 of the #3404 review)
+
+    /// Something else edits the job between the read and the write.
+    private func edit(_ id: String, _ change: (inout [String: JSONValue]) -> Void) throws {
+        try book.updateRecord(BookEdit(.moveJob, id), collection: "printLog", id: id, change: change)
+    }
+
+    private func historyStatuses(_ id: String) throws -> [String] {
+        guard case .array(let h)? = try row("printLog", id)["statusHistory"] else { return [] }
+        return h.compactMap { if case .object(let o) = $0, case .string(let s)? = o["status"] { return s } else { return nil } }
+    }
+
+    /// A history line written meanwhile (a pull, another phone) is kept: the
+    /// write that found it is read again, and the rule's history is built on it.
+    func testDeliveredKeepsALineWrittenWhileTheRuleRan() async throws {
+        let api = client()
+        let engine = try await XCTUnwrap(api.reader).sharedEngine()
+        var runs = 0
+        try await api.stampOverWhatWasRead(BookEdit(.markDelivered, "J-4"), orderId: "J-4", book: book,
+                                           field: "deliveredAt", refusal: "job.handover.refused",
+                                           alreadyDone: { _ in false }) { order in
+            runs += 1
+            if runs == 1 {
+                try self.edit("J-4") { r in
+                    var h: [JSONValue] = { if case .array(let a)? = r["statusHistory"] { return a } else { return [] } }()
+                    h.append(.object(["status": .string("note-from-the-mac"), "at": .string("2026-12-16T09:00:00.000Z")]))
+                    r["statusHistory"] = .array(h)
+                }
+            }
+            let out = try await engine.markDelivered(order: order, now: Date())
+            guard out.ok, case .object(let o)? = out.order else { return nil }
+            return o
+        }
+        XCTAssertEqual(runs, 2, "read again after the race")
+        let lines = try historyStatuses("J-4")
+        XCTAssertTrue(lines.contains("note-from-the-mac"), "\(lines)")
+        XCTAssertEqual(lines.last, "delivered")
+        XCTAssertNotNil(try row("printLog", "J-4")["deliveredAt"])
+    }
+
+    /// A job moved out of Completed meanwhile is not stamped: read again, the
+    /// rule refuses it.
+    func testAJobMovedMeanwhileIsNotStamped() async throws {
+        let api = client()
+        let engine = try await XCTUnwrap(api.reader).sharedEngine()
+        var runs = 0
+        do {
+            try await api.stampOverWhatWasRead(BookEdit(.markDelivered, "J-4"), orderId: "J-4", book: book,
+                                               field: "deliveredAt", refusal: "job.handover.refused",
+                                               alreadyDone: { _ in false }) { order in
+                runs += 1
+                if runs == 1 { try self.edit("J-4") { $0["status"] = .string("qc") } }
+                let out = try await engine.markDelivered(order: order, now: Date())
+                guard out.ok, case .object(let o)? = out.order else { return nil }
+                return o
+            }
+            XCTFail("a job moved back to QC was handed over")
+        } catch {}
+        XCTAssertNil(try row("printLog", "J-4")["deliveredAt"])
+        XCTAssertEqual(try row("printLog", "J-4")["status"], .string("qc"))
+    }
+
+    /// Delivered meanwhile by someone else: nothing more is written.
+    func testDeliveredMeanwhileWritesNothingMore() async throws {
+        let api = client()
+        let engine = try await XCTUnwrap(api.reader).sharedEngine()
+        var snapshot: [String: JSONValue]?
+        var runs = 0
+        try await api.stampOverWhatWasRead(BookEdit(.markDelivered, "J-4"), orderId: "J-4", book: book,
+                                           field: "deliveredAt", refusal: "job.handover.refused",
+                                           alreadyDone: { o in
+            if case .string(let at)? = o["deliveredAt"], !at.isEmpty { return true } else { return false }
+        }) { order in
+            runs += 1
+            try self.edit("J-4") { $0["deliveredAt"] = .string("2026-12-15T08:00:00.000Z") }
+            snapshot = try self.row("printLog", "J-4")
+            let out = try await engine.markDelivered(order: order, now: Date())
+            guard out.ok, case .object(let o)? = out.order else { return nil }
+            return o
+        }
+        XCTAssertEqual(runs, 1)
+        XCTAssertEqual(try row("printLog", "J-4"), snapshot, "the other hand-over's day is kept")
+    }
+
+    /// A record that keeps changing is refused after three tries, not written blind.
+    func testARecordThatKeepsChangingIsRefused() async throws {
+        let api = client()
+        var runs = 0
+        do {
+            try await api.stampOverWhatWasRead(BookEdit(.markShipped, "J-4"), orderId: "J-4", book: book,
+                                               field: "shippedAt", refusal: "alert.print.not_shippable",
+                                               alreadyDone: { _ in false }) { order in
+                runs += 1
+                try self.edit("J-4") { r in
+                    var h: [JSONValue] = { if case .array(let a)? = r["statusHistory"] { return a } else { return [] } }()
+                    h.append(.object(["status": .string("n\(runs)")]))
+                    r["statusHistory"] = .array(h)
+                }
+                guard case .object(var o) = order else { return nil }
+                o["shippedAt"] = .string("2026-12-16T10:00:00.000Z")
+                return o
+            }
+            XCTFail("written over a record that kept changing")
+        } catch {}
+        XCTAssertEqual(runs, KhaytAPIClient.stampTries)
+        XCTAssertNil(try row("printLog", "J-4")["shippedAt"])
+    }
+
+    /// Shipped goes through the same compare-and-swap.
+    func testShippedGoesThroughTheSameWrite() async throws {
+        let api = client()
+        try await api.markShipped(orderId: "J-4")
+        XCTAssertNotNil(try row("printLog", "J-4")["shippedAt"])
+        XCTAssertEqual(try historyStatuses("J-4").last, "shipped")
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Services/KhaytAPIClient.swift"), encoding: .utf8)
+        XCTAssertEqual(src.components(separatedBy: "try await stampOverWhatWasRead(").count - 1, 2,
+                       "markShipped and markDelivered both write through it")
+    }
+
     func testAnUnfinishedJobIsNotHandedOver() async throws {
         let before = try book.read()
         let api = client()
