@@ -890,6 +890,14 @@ function QcFailureRules() {
 function qcFailOrder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  // ONLY A JOB IN QC, NOT ALREADY SCRAPPED, FAILS QC (lib/qc-failure.js check,
+  // test/fixtures/qc-fail-allowed-vectors.json; the Mac's QcFailureBook.check).
+  // The board offers the button only in the QC column, but the Job page, a
+  // stale card or another device's move reach here too.
+  if (!KhaytQcFailure.check(order).allowed) {
+    toast(t('qc.fail_not_allowed'), 'warning');
+    return;
+  }
   const qcCfg = (settings && settings.qc) || {};
   /* WHAT THE PRINTER SAYS IT GOT THROUGH.
    *
@@ -935,6 +943,15 @@ function qcFailOrder(orderId) {
             || 'Nothing measured this print, so type what it got through. The filament comes off the shelf.')}</div>`}`,
     onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#qcFailType'), 40); },
     onSave(modal) {
+      // Asked again on SAVE, of the book's own copy: the job may have moved,
+      // been scrapped or been failed (here or on another device) while the
+      // form was open. Refused, nothing is written.
+      // Everything below works on THIS copy, not the one the form opened with.
+      const order = printLog.find(o => o.id === orderId);
+      if (!order || !KhaytQcFailure.check(order).allowed) {
+        toast(t('qc.fail_not_allowed'), 'warning');
+        return true;
+      }
       const failureType = modal.querySelector('#qcFailType').value;
       const severity = modal.querySelector('#qcFailSeverity')?.value || 'major';
       const reason = modal.querySelector('#qcFailReason').value.trim();
@@ -944,18 +961,27 @@ function qcFailOrder(orderId) {
         toast(t('qc.inspector_required') || 'Select an inspector', 'warning');
         return false;
       }
+      // QC opt-out requeues the job for a reprint, by the NORMAL status move
+      // (lib/order-status.js gate + apply, as the Mac's moveJob(.pending)): the
+      // WIP limit, the timers, the history, the activity log and the webhooks.
+      // Gated BEFORE the failure is recorded, so a refused move writes nothing.
+      if (!qcCfg.enabled) {
+        const decision = StatusRules().gate(order, 'pending', { orders: printLog, settings });
+        if (!decision.ok) { reportStatusGate(decision, order); return false; }
+      }
+
       recordQcFailure(order, { failureType, severity, reason, weight, inspector });
       if (typeof fireQcWebhook === 'function') fireQcWebhook('qc_failed', order);
 
       if (!qcCfg.enabled) {
-        // QC opt-out: preserve today's behaviour — requeue for reprint.
-        order.status = 'pending';
-        if (!order.statusHistory) order.statusHistory = [];
-        order.statusHistory.push({ status: 'pending', at: new Date().toISOString(), note: 'QC failed' });
-        if (order.statusHistory.length > 200) order.statusHistory = order.statusHistory.slice(-200);
-        saveAll();
-        renderKanban(); renderLogs();
-        toast(t('ord.qc_failed_requeue'), 'warning');
+        // No returnMaterial: a job in QC is not finished, so nothing was deducted to give back.
+        const out = StatusRules().apply(order, 'pending', { now: Date.now(), inventory, consumables: _consumables() });
+        const last = order.statusHistory && order.statusHistory[order.statusHistory.length - 1];
+        if (last && last.status === 'pending') last.note = 'QC failed';
+        showStatusNotices(out.notices);
+        // No Undo: the failure (waste row, shelf) is already written, and an
+        // Undo of the move alone would put the job back in QC beside it.
+        runStatusEffects(order, out.effects, { toastText: t('ord.qc_failed_requeue') });
         return true;
       }
 

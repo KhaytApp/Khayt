@@ -1,0 +1,4 @@
+- Fail QC now works only on a job waiting for inspection that has not already been scrapped, as on the Mac. It is checked again when you save, so a job moved or scrapped while the form was open is not failed twice. Nothing is changed when it is refused.
+- With QC switched off, a failed job goes back to Pending through the normal status change, so the work-in-progress limit, timers, activity log and webhooks all apply. A move the limit refuses records nothing.
+- A scrapped job that is moved out of QC loses its scrapped mark, so if it is reprinted and comes back to QC it can be failed again.
+- Arabic: filament is called الخيط everywhere; three places still said فتيل.

@@ -202,7 +202,24 @@
     return FAILURE_TYPES.indexOf(k) === -1 ? 'other' : k;
   }
 
-  const api = { FAILURE_TYPES, FAILURE_ALIASES, SEVERITIES, wasteCost, record, canonicalFailureType };
+  /**
+   * MAY THIS JOB FAIL QC NOW? Only a job AT the QC stage that has not already
+   * been scrapped. A job in QC is only ever failed, never cancelled (Turki,
+   * Dec 16), and a job that is not in QC cannot fail an inspection it is not
+   * having: a failure recorded on a printing or delivered job would count
+   * against the pass rate for an inspection that never happened.
+   * → { allowed: true } | { allowed: false, refusal: 'not_in_qc' | 'scrapped' }.
+   * KhaytCore QcFailureBook.check is the Mac's twin; both are held to
+   * test/fixtures/qc-fail-allowed-vectors.json.
+   */
+  function check(order) {
+    const o = order && typeof order === 'object' ? order : {};
+    if (o.status !== 'qc') return { allowed: false, refusal: 'not_in_qc' };
+    if (o.scrapped === true) return { allowed: false, refusal: 'scrapped' };
+    return { allowed: true };
+  }
+
+  const api = { FAILURE_TYPES, FAILURE_ALIASES, SEVERITIES, wasteCost, record, canonicalFailureType, check };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytQcFailure = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

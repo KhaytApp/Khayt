@@ -3868,6 +3868,7 @@
   "qc.sev.minor": "Küçük",
   "qc.failed": "KK başarısız",
   "qc.failed_recorded": "KK hatası kaydedildi",
+  "qc.fail_not_allowed": "Bu iş artık muayene beklemiyor, bu yüzden hata kaydedilemez. Hiçbir şey değişmedi.",
   "qc.awaiting": "KK bekleniyor",
   "qc.after_fail_title": "Başarısız iş",
   "qc.after_fail_hint": "Bağlantılı bir yeniden baskı oluşturun veya bu işi hurdaya ayırın. Harcanan filament zaten fire olarak kaydedildi — yeniden baskı yeni bir iştir.",
