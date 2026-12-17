@@ -1480,8 +1480,8 @@
 "beta.err.github_taken" = "ربط مساعد آخر اسم GitHub هذا.";
 "beta.err.shot_large" = "لقطة الشاشة كبيرة جدًا. اختر واحدة أصغر.";
 "beta.err.shot_type" = "اختر صورة JPEG أو PNG.";
-"beta.err.rate" = "بلاغات كثيرة خلال ساعة. حاول مرة أخرى لاحقًا.";
-"beta.err.http" = "ردّت Khayt Cloud بالرمز %d. حاول مرة أخرى بعد قليل.";
+"beta.err.rate" = "بلاغات كثيرة الآن. حاول مرة أخرى بعد %d دقيقة.";
+"beta.err.error" = "تعذّر على Khayt Cloud استلام البلاغ. لم يضع شيء مما كتبته: حاول مرة أخرى بعد قليل.";
 "settings.diag.sub" = "ما يحمله هذا الهاتف، وآخر المزامنات";
 "settings.diag.syncs" = "آخر المزامنات";
 "state.paired" = "مقترن";

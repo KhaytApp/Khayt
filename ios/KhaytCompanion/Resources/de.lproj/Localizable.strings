@@ -1480,8 +1480,8 @@
 "beta.err.github_taken" = "Ein anderer Helfer hat diesen GitHub-Namen verknüpft.";
 "beta.err.shot_large" = "Der Screenshot ist zu groß. Wähle einen kleineren.";
 "beta.err.shot_type" = "Wähle ein JPEG- oder PNG-Bild.";
-"beta.err.rate" = "Viele Meldungen in einer Stunde. Versuche es später erneut.";
-"beta.err.http" = "Khayt Cloud antwortete %d. Versuche es gleich noch einmal.";
+"beta.err.rate" = "Gerade zu viele Meldungen. Versuche es in %d Min. erneut.";
+"beta.err.error" = "Khayt Cloud konnte die Meldung nicht annehmen. Nichts Getipptes ist verloren: Versuche es gleich noch einmal.";
 "settings.diag.sub" = "Was dieses iPhone hat, letzte Abgleiche";
 "settings.diag.syncs" = "Letzte Abgleiche";
 "state.paired" = "Gekoppelt";

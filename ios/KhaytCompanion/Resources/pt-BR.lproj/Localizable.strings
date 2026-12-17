@@ -1480,8 +1480,8 @@
 "beta.err.github_taken" = "Outro ajudante já vinculou esse nome do GitHub.";
 "beta.err.shot_large" = "A captura é grande demais. Escolha uma menor.";
 "beta.err.shot_type" = "Escolha uma imagem JPEG ou PNG.";
-"beta.err.rate" = "Muitos relatos em uma hora. Tente mais tarde.";
-"beta.err.http" = "O Khayt Cloud respondeu %d. Tente de novo em instantes.";
+"beta.err.rate" = "Relatos demais por agora. Tente de novo em %d min.";
+"beta.err.error" = "O Khayt Cloud não conseguiu receber o relato. Nada do que você digitou se perdeu: tente de novo em instantes.";
 "settings.diag.sub" = "O que este telefone guarda, últimas sincronizações";
 "settings.diag.syncs" = "Últimas sincronizações";
 "state.paired" = "Pareado";

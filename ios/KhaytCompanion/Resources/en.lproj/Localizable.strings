@@ -1480,8 +1480,8 @@
 "beta.err.github_taken" = "Another helper has linked that GitHub name.";
 "beta.err.shot_large" = "The screenshot is too large. Choose a smaller one.";
 "beta.err.shot_type" = "Choose a JPEG or PNG picture.";
-"beta.err.rate" = "That’s a lot of reports in an hour. Try again later.";
-"beta.err.http" = "Khayt Cloud answered %d. Try again in a moment.";
+"beta.err.rate" = "Too many reports for now. Try again in %d min.";
+"beta.err.error" = "Khayt Cloud couldn’t take the report. Nothing you typed is lost: try again in a moment.";
 "settings.diag.sub" = "What this phone holds, last syncs";
 "settings.diag.syncs" = "Last syncs";
 "state.paired" = "Paired";

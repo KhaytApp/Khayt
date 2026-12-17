@@ -1480,8 +1480,8 @@
 "beta.err.github_taken" = "Bu GitHub adını başka bir yardımcı bağladı.";
 "beta.err.shot_large" = "Ekran görüntüsü çok büyük. Daha küçük birini seç.";
 "beta.err.shot_type" = "JPEG veya PNG bir görsel seç.";
-"beta.err.rate" = "Bir saatte çok fazla bildirim. Daha sonra yeniden dene.";
-"beta.err.http" = "Khayt Cloud %d yanıtını verdi. Birazdan yeniden dene.";
+"beta.err.rate" = "Şu an çok fazla bildirim var. %d dk sonra yeniden dene.";
+"beta.err.error" = "Khayt Cloud bildirimi alamadı. Yazdıkların kaybolmadı: birazdan yeniden dene.";
 "settings.diag.sub" = "Bu telefonda olanlar, son eşitlemeler";
 "settings.diag.syncs" = "Son eşitlemeler";
 "state.paired" = "Eşleşti";

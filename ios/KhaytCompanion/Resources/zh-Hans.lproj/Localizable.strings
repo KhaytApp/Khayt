@@ -1480,8 +1480,8 @@
 "beta.err.github_taken" = "另一位帮助者已关联这个 GitHub 名字。";
 "beta.err.shot_large" = "截图太大。请选择更小的一张。";
 "beta.err.shot_type" = "请选择 JPEG 或 PNG 图片。";
-"beta.err.rate" = "一小时内报告太多。请稍后再试。";
-"beta.err.http" = "Khayt Cloud 返回了 %d。请稍后再试。";
+"beta.err.rate" = "报告太多了。请在 %d 分钟后再试。";
+"beta.err.error" = "Khayt Cloud 无法接收这份报告。你输入的内容不会丢失：请稍后再试。";
 "settings.diag.sub" = "此手机保存的内容、最近同步";
 "settings.diag.syncs" = "最近同步";
 "state.paired" = "已配对";

@@ -1480,8 +1480,8 @@
 "beta.err.github_taken" = "そのGitHubの名前は別の協力者がリンクしています。";
 "beta.err.shot_large" = "スクリーンショットが大きすぎます。小さいものを選んでください。";
 "beta.err.shot_type" = "JPEGまたはPNGの画像を選んでください。";
-"beta.err.rate" = "1時間の報告が多すぎます。後でもう一度お試しください。";
-"beta.err.http" = "Khayt Cloudの応答は%dでした。少し待ってもう一度お試しください。";
+"beta.err.rate" = "今は報告が多すぎます。%d分後にもう一度お試しください。";
+"beta.err.error" = "Khayt Cloudが報告を受け取れませんでした。入力した内容は残っています。少し待ってもう一度お試しください。";
 "settings.diag.sub" = "この iPhone のデータ、最近の同期";
 "settings.diag.syncs" = "最近の同期";
 "state.paired" = "ペアリング済み";

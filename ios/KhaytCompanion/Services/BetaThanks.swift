@@ -50,21 +50,44 @@ enum BetaThanks {
         var screenshot: Data?
     }
 
-    /// What Cloud said no to, as the sheet can act on it.
-    enum Failure: Error, Equatable {
-        /// Signed out (401), no account (403 no-account), the route not live
-        /// yet (404) or the thank-you closed (503): the web page takes it.
-        case useWebPage
-        /// 403 unverified: verify the email, or use the web page.
+    /// What the sheet does with Cloud's answer: `outcome` in lib/beta-thanks.js,
+    /// held to the same vectors (test/fixtures/beta-thanks-vectors.json).
+    enum Outcome: Error, Equatable {
+        case sent(handle: String?, closesAt: String?)
+        /// A field to fix; the sheet stays open.
+        case field(String, code: String)
+        /// The web page takes it (`signed_out`, `no_account`, `not_yet`, `closed`).
+        case web(why: String)
+        /// 403 unverified: verify the email, or the web page.
         case unverified
-        case invalid(field: String)
-        case handleRequired
-        case handleTaken
-        case githubTaken
-        case screenshotTooLarge
-        case screenshotType
-        case rateLimited
-        case other(Int)
+        /// 429: try again in this many minutes.
+        case wait(minutes: Int)
+        case error
+    }
+
+    /// What the sheet may send: `check` in lib/beta-thanks.js.
+    struct Form {
+        var kind: String?
+        var text: String?
+        var handle: String?
+        var github: String?
+        var showGithub: Bool = false
+        var shot: (type: String, size: Int)?
+    }
+
+    /// The fields to send, trimmed: the name only when it is needed, the
+    /// GitHub login only when one was typed (empty means "unchanged" to Cloud).
+    struct Fields: Equatable {
+        var kind: String
+        var text: String
+        var handle: String?
+        var github: String?
+        var showGithub: Bool?
+    }
+
+    enum Checked: Equatable {
+        case ok(Fields)
+        case no(field: String, code: String)
     }
 
     // MARK: - The page
@@ -81,9 +104,7 @@ enum BetaThanks {
 
     /// khaytapp.com/beta-thanks/?app=iphone&version=1.0%20(202612171630)
     static func webURL(version: String = versionLabel()) -> URL {
-        var c = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)!
-        c.queryItems = [URLQueryItem(name: "app", value: "iphone"), URLQueryItem(name: "version", value: version)]
-        return c.url ?? pageURL
+        URL(string: webURLString(app: "iphone", version: version)) ?? pageURL
     }
 
     /// Cloud takes `ar` or `en`: the language the app is showing.
@@ -96,28 +117,117 @@ enum BetaThanks {
         }
     }
 
-    // MARK: - Rules the sheet checks before sending (Cloud's, from the contract)
+    // MARK: - The shared rules (lib/beta-thanks.js)
 
-    static func textOK(_ text: String) -> Bool {
-        let n = text.trimmingCharacters(in: .whitespacesAndNewlines).count
-        return n >= 10 && n <= 4000
-    }
+    static let kinds = ["bug", "idea", "wording"]
+    static let textMin = 10, textMax = 4000, handleMin = 2, handleMax = 24
+    static let shotMax = 2 * 1024 * 1024
+    static let shotTypes = ["image/png", "image/jpeg"]
+    static let versionMax = 32
 
-    /// 2 to 24: letters of any script, digits, space, `_`, `-`, `.`.
-    static func handleOK(_ handle: String) -> Bool {
-        let h = handle.trimmingCharacters(in: .whitespaces)
-        guard (2...24).contains(h.count) else { return false }
-        return h.unicodeScalars.allSatisfy { s in
-            CharacterSet.letters.contains(s) || CharacterSet.decimalDigits.contains(s) || " _-.".unicodeScalars.contains(s)
+    /// Counted as JavaScript's `Array.from` counts: code points.
+    private static func length(_ s: String) -> Int { s.unicodeScalars.count }
+
+    /// `^[\p{L}\p{M}\p{N} _.\-]+$`
+    private static func handleChars(_ s: String) -> Bool {
+        !s.isEmpty && s.unicodeScalars.allSatisfy { u in
+            switch u.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+                 .nonspacingMark, .spacingMark, .enclosingMark,
+                 .decimalNumber, .letterNumber, .otherNumber: return true
+            default: return " _.-".unicodeScalars.contains(u)
+            }
         }
     }
 
-    /// A GitHub login: `^[A-Za-z0-9-]{1,39}$`. Empty is no GitHub name.
-    static func githubOK(_ login: String) -> Bool {
-        let g = login.trimmingCharacters(in: .whitespaces)
-        if g.isEmpty { return true }
-        guard g.count <= 39 else { return false }
-        return g.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
+    /// `^[A-Za-z0-9-]{1,39}$`
+    private static func githubLogin(_ s: String) -> Bool {
+        (1...39).contains(s.unicodeScalars.count) && s.unicodeScalars.allSatisfy {
+            ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0) || $0 == "-"
+        }
+    }
+
+    /// The first problem, on its field, in the sheet's order; or the fields to send.
+    static func check(_ form: Form, needHandle: Bool) -> Checked {
+        guard let kind = form.kind, kinds.contains(kind) else { return .no(field: "kind", code: "bad_kind") }
+        let text = (form.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if length(text) < textMin { return .no(field: "text", code: "text_short") }
+        if length(text) > textMax { return .no(field: "text", code: "text_long") }
+        let handle = (form.handle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if needHandle {
+            if handle.isEmpty { return .no(field: "handle", code: "handle_required") }
+            if length(handle) < handleMin || length(handle) > handleMax || !handleChars(handle) {
+                return .no(field: "handle", code: "handle_bad")
+            }
+        }
+        var github = (form.github ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if github.hasPrefix("@") { github.removeFirst() }
+        if !github.isEmpty, !githubLogin(github) { return .no(field: "github", code: "github_bad") }
+        if let shot = form.shot {
+            if !shotTypes.contains(shot.type) { return .no(field: "screenshot", code: "shot_type") }
+            if !(shot.size > 0) || shot.size > shotMax { return .no(field: "screenshot", code: "shot_too_large") }
+        }
+        return .ok(Fields(kind: kind, text: text, handle: needHandle ? handle : nil,
+                          github: github.isEmpty ? nil : github, showGithub: github.isEmpty ? nil : form.showGithub))
+    }
+
+    /// The sheet's report as the shared rule reads it.
+    static func form(_ report: Report) -> Form {
+        Form(kind: report.kind.rawValue, text: report.text, handle: report.handle, github: report.github,
+             showGithub: report.showGithub,
+             shot: report.screenshot.map { (OrderPhotoPrep.isPNG($0) ? "image/png" : "image/jpeg", $0.count) })
+    }
+
+    /// Printable ASCII only, at most 32: anything else dropped, then cut.
+    static func cleanVersion(_ version: String) -> String {
+        String(String.UnicodeScalarView(version.unicodeScalars.filter { $0.value >= 0x20 && $0.value <= 0x7E }).prefix(versionMax))
+    }
+
+    /// `encodeURIComponent`.
+    static func uriComponent(_ s: String) -> String {
+        var allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        allowed.insert(charactersIn: "-_.!~*'()")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+    }
+
+    /// The web form for this app and build. Only the app and the version go
+    /// in the address, never what was typed.
+    static func webURLString(app: String, version: String) -> String {
+        let a = ["desktop", "mac", "iphone"].contains(app) ? app : "desktop"
+        let v = cleanVersion(version)
+        return pageURL.absoluteString + "?app=" + uriComponent(a) + (v.isEmpty ? "" : "&version=" + uriComponent(v))
+    }
+
+    /// Cloud's answer, as the sheet acts on it. `status` 0 is no answer at all.
+    static func outcome(status: Int, body: [String: Any]?, retryAfter: String?) -> Outcome {
+        let b = body ?? [:]
+        let reason = b["reason"] as? String ?? ""
+        switch status {
+        case 200, 201: return .sent(handle: b["handle"] as? String, closesAt: b["closesAt"] as? String)
+        case 400:
+            if reason == "handle-required" { return .field("handle", code: "handle_required") }
+            let f = b["field"] as? String ?? ""
+            return .field(["kind", "text", "handle", "github", "screenshot"].contains(f) ? f : "text", code: "invalid")
+        case 401: return .web(why: "signed_out")
+        case 403: return reason == "unverified" ? .unverified : .web(why: "no_account")
+        case 404: return .web(why: "not_yet")
+        case 503: return .web(why: "closed")
+        case 409:
+            switch reason {
+            case "handle-required": return .field("handle", code: "handle_required")
+            case "handle-taken": return .field("handle", code: "handle_taken")
+            case "github-taken": return .field("github", code: "github_taken")
+            default: return .error
+            }
+        case 413: return .field("screenshot", code: "shot_too_large")
+        case 422: return .field("screenshot", code: "shot_type")
+        case 429:
+            // parseInt: the leading digits, if any.
+            let digits = (retryAfter ?? "").trimmingCharacters(in: .whitespaces).prefix { $0.isASCII && $0.isNumber }
+            let secs = Int(digits) ?? 0
+            return .wait(minutes: secs > 0 ? (secs + 59) / 60 : 60)
+        default: return .error
+        }
     }
 
     /// The closes line: a date, or "Open until Khayt Cloud leaves beta".
@@ -141,44 +251,26 @@ enum BetaThanks {
         return iso.date(from: s)
     }
 
-    // MARK: - Cloud's answers
+    // MARK: - Words
 
-    /// Cloud's refusal, from its status and body. Pure, for the tests.
-    static func failure(status: Int, body: Data) -> Failure {
-        let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
-        let reason = json?["reason"] as? String ?? json?["error"] as? String
-        let field = json?["field"] as? String ?? ""
-        switch status {
-        case 401, 404, 503: return .useWebPage
-        case 403: return reason == "unverified" ? .unverified : .useWebPage
-        case 400: return reason == "handle-required" ? .handleRequired : .invalid(field: field)
-        case 409: return reason == "github-taken" ? .githubTaken : .handleTaken
-        case 413: return .screenshotTooLarge
-        case 422: return .screenshotType
-        case 429: return .rateLimited
-        default: return .other(status)
-        }
-    }
-
-    /// The words the sheet shows for a refusal it keeps the person on.
-    static func words(_ failure: Failure) -> String {
-        switch failure {
-        case .useWebPage: return L10n.tr("beta.err.web")
-        case .unverified: return L10n.tr("beta.unverified.body")
-        case .invalid(let field):
-            switch field {
-            case "text": return L10n.tr("beta.err.text")
-            case "handle": return L10n.tr("beta.err.handle")
-            case "github": return L10n.tr("beta.err.github")
+    /// The words the sheet shows for a field to fix, a wait or an error.
+    static func words(_ outcome: Outcome) -> String {
+        switch outcome {
+        case .field(let field, let code):
+            switch (field, code) {
+            case (_, "handle_taken"): return L10n.tr("beta.err.handle_taken")
+            case (_, "github_taken"): return L10n.tr("beta.err.github_taken")
+            case (_, "shot_too_large"): return L10n.tr("beta.err.shot_large")
+            case (_, "shot_type"): return L10n.tr("beta.err.shot_type")
+            case ("handle", _): return L10n.tr("beta.err.handle")
+            case ("github", _): return L10n.tr("beta.err.github")
+            case ("text", "text_short"), ("text", "text_long"): return L10n.tr("beta.err.text")
             default: return L10n.tr("beta.err.invalid")
             }
-        case .handleRequired: return L10n.tr("beta.err.handle")
-        case .handleTaken: return L10n.tr("beta.err.handle_taken")
-        case .githubTaken: return L10n.tr("beta.err.github_taken")
-        case .screenshotTooLarge: return L10n.tr("beta.err.shot_large")
-        case .screenshotType: return L10n.tr("beta.err.shot_type")
-        case .rateLimited: return L10n.tr("beta.err.rate")
-        case .other(let status): return L10n.format("beta.err.http", status)
+        case .wait(let minutes): return L10n.format("beta.err.rate", minutes)
+        case .web: return L10n.tr("beta.err.web")
+        case .unverified: return L10n.tr("beta.unverified.body")
+        case .sent, .error: return L10n.tr("beta.err.error")
         }
     }
 
@@ -205,28 +297,24 @@ enum BetaThanks {
     }
 
     /// The report's body: JSON, or multipart when a screenshot goes with it.
-    static func body(_ report: Report, shopId: String, asksHandle: Bool, lang: String,
+    static func body(_ fields: Fields, screenshot: Data?, shopId: String, lang: String,
                      version: String = versionLabel(), boundary: String = "khayt-" + UUID().uuidString) -> (contentType: String, data: Data) {
-        var fields: [(String, String)] = [("shopId", shopId), ("app", "iphone"), ("version", version),
-                                          ("kind", report.kind.rawValue),
-                                          ("text", report.text.trimmingCharacters(in: .whitespacesAndNewlines)),
-                                          ("lang", lang == "ar" ? "ar" : "en")]
-        let handle = report.handle.trimmingCharacters(in: .whitespaces)
-        if asksHandle, !handle.isEmpty { fields.append(("handle", handle)) }
-        let github = report.github.trimmingCharacters(in: .whitespaces)
-        if asksHandle, !github.isEmpty {
-            fields.append(("github", github))
-            fields.append(("showGithub", report.showGithub ? "true" : "false"))
+        var pairs: [(String, String)] = [("shopId", shopId), ("app", "iphone"), ("version", cleanVersion(version)),
+                                         ("kind", fields.kind), ("text", fields.text), ("lang", lang == "ar" ? "ar" : "en")]
+        if let h = fields.handle { pairs.append(("handle", h)) }
+        if let g = fields.github {
+            pairs.append(("github", g))
+            pairs.append(("showGithub", fields.showGithub == true ? "true" : "false"))
         }
-        guard let shot = report.screenshot else {
+        guard let shot = screenshot else {
             var object: [String: Any] = [:]
-            for (k, v) in fields { object[k] = k == "showGithub" ? (v == "true") : v }
+            for (k, v) in pairs { object[k] = k == "showGithub" ? (v == "true") : v }
             let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
             return ("application/json", data)
         }
         var data = Data()
         func line(_ s: String) { data.append(Data((s + "\r\n").utf8)) }
-        for (k, v) in fields {
+        for (k, v) in pairs {
             line("--\(boundary)")
             line("Content-Disposition: form-data; name=\"\(k)\"")
             line("")
@@ -244,10 +332,15 @@ enum BetaThanks {
     }
 
     /// One request's answer: a refusal is thrown as `Failure`.
+    /// One request's answer: anything but 200/201 is thrown as its `Outcome`.
     static func send(_ request: URLRequest, session: URLSession) async throws -> Data {
         let (data, response) = try await session.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw failure(status: status, body: data) }
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        guard status == 200 || status == 201 else {
+            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            throw outcome(status: status, body: body, retryAfter: http?.value(forHTTPHeaderField: "Retry-After"))
+        }
         return data
     }
 
@@ -257,13 +350,14 @@ enum BetaThanks {
         return try JSONDecoder().decode(Me.self, from: data)
     }
 
-    static func report(_ report: Report, asksHandle: Bool, lang: String, cloud: CloudSession,
+    /// Send what `check` allowed. A refusal is thrown as its `Outcome`.
+    static func report(_ fields: Fields, screenshot: Data?, lang: String, cloud: CloudSession,
                        session: URLSession = CloudReader.session) async throws {
         var r = try request(base: cloud.url, token: cloud.token, method: "POST", path: "/v1/beta-thanks/report")
-        let body = body(report, shopId: cloud.shopId, asksHandle: asksHandle, lang: lang)
+        let body = body(fields, screenshot: screenshot, shopId: cloud.shopId, lang: lang)
         r.setValue(body.contentType, forHTTPHeaderField: "Content-Type")
         r.httpBody = body.data
-        r.timeoutInterval = report.screenshot == nil ? 30 : 90
+        r.timeoutInterval = screenshot == nil ? 30 : 90
         _ = try await send(r, session: session)
     }
 

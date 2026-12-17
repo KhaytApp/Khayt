@@ -30,12 +30,14 @@ struct BetaReportSheet: View {
 
     private var asksHandle: Bool { me?.asksHandle ?? false }
 
+    /// The shared rule (lib/beta-thanks.js `check`): what may be sent.
+    private var checked: BetaThanks.Checked {
+        BetaThanks.check(BetaThanks.form(report), needHandle: asksHandle)
+    }
+
     private var canSend: Bool {
-        guard loaded, !sending, BetaThanks.textOK(report.text) else { return false }
-        if asksHandle {
-            guard BetaThanks.handleOK(report.handle) else { return false }
-        }
-        return BetaThanks.githubOK(report.github)
+        guard loaded, !sending, case .ok = checked else { return false }
+        return true
     }
 
     var body: some View {
@@ -296,10 +298,10 @@ struct BetaReportSheet: View {
         do {
             me = try await BetaThanks.me(cloud: cloud)
             loaded = true
-        } catch BetaThanks.Failure.useWebPage {
+        } catch BetaThanks.Outcome.web {
             // Nothing typed yet: straight to the page.
             openWeb(); dismiss()
-        } catch BetaThanks.Failure.unverified {
+        } catch BetaThanks.Outcome.unverified {
             me = BetaThanks.Me()
             loaded = true
             unverified = true
@@ -324,27 +326,26 @@ struct BetaReportSheet: View {
     }
 
     private func send() async {
-        guard canSend, let cloud = api.cloud else {
-            if api.cloud == nil { copyAndOpenWeb() }
-            return
-        }
+        guard let cloud = api.cloud else { copyAndOpenWeb(); return }
+        guard loaded, !sending, case .ok(let fields) = checked else { return }
         sending = true
         problem = nil
         defer { sending = false }
         let lang = BetaThanks.lang()
         do {
-            try await BetaThanks.report(report, asksHandle: asksHandle, lang: lang, cloud: cloud)
+            try await BetaThanks.report(fields, screenshot: report.screenshot, lang: lang, cloud: cloud)
             CompanionHaptics.success()
             // The GitHub proof code, when a name was just given.
             if let fresh = try? await BetaThanks.me(cloud: cloud) { me = fresh }
             sent = true
-        } catch BetaThanks.Failure.useWebPage {
+        } catch BetaThanks.Outcome.web {
             copyAndOpenWeb()
-        } catch BetaThanks.Failure.unverified {
+        } catch BetaThanks.Outcome.unverified {
             unverified = true
-        } catch let failure as BetaThanks.Failure {
-            if failure == .handleRequired { me?.handle = nil }
-            problem = BetaThanks.words(failure)
+        } catch let outcome as BetaThanks.Outcome {
+            // Cloud says this account has no name on the list yet: ask for it.
+            if case .field("handle", "handle_required") = outcome { me?.handle = nil }
+            problem = BetaThanks.words(outcome)
             CompanionHaptics.warning()
         } catch {
             problem = ErrorWords.say(error)
