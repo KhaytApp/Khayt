@@ -1191,6 +1191,13 @@ struct OrderDetailPage: View {
     private func setStatus(_ status: String) async {
         // One write at a time: a double tap must not send two moves.
         guard status != order.status, !isUpdating else { return }
+        // Every move here (stepper, next-step bar, Undo) passes this: a job in
+        // QC sent back would skip recording the failure and its waste.
+        if OrderStatus.qcHoldsMove(from: order.status, to: status) {
+            errorMessage = L10n.tr("job.cancel_qc.why")
+            CompanionHaptics.warning()
+            return
+        }
         isUpdating = true
         defer { isUpdating = false }
         do {
@@ -1504,6 +1511,8 @@ struct OrderDetailContent: View {
     /// on a finished job, and Completed once it was handed over.
     nonisolated static func inert(status: String, current: OrderStatus?, mayMarkDelivered: Bool) -> Set<OrderStatus> {
         var out: Set<OrderStatus> = [.quote, .shipped]
+        // A job in QC is not stepped back: that is a failed check (the Mac's).
+        if status == OrderStatus.qc.rawValue { out.formUnion(OrderStatus.qcSendsBack) }
         if !(mayMarkDelivered && status == OrderStatus.completed.rawValue) { out.insert(.delivered) }
         if current == .delivered || current == .shipped { out.insert(.completed) }
         return out
