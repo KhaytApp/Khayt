@@ -332,6 +332,20 @@ extension Snapshot {
                          AnyView(QcFailSheet(shop: shop, subject: Shop.PendingHold(id: job.id, project: job.project))
                             .background(Khayt.surface))))
         }
+        // Report a problem or idea (Figma 356:151): R-A the first report, R-A2
+        // on the list with a GitHub link waiting for its code, R-B not signed
+        // in, R-D sent. Made-up answers; nothing asks the cloud.
+        let reportText = "The Jobs board scrolls back to the top every time a printer finishes."
+        flat.append(("report-a", CGSize(width: ReportSheet.width, height: 640),
+                     AnyView(ReportSheet(shop: shop, start: .form, text: reportText).background(Khayt.surface))))
+        let listed = BetaThanks.Me(handle: "Reem P.", showGithub: true, points: 14, rank: 3,
+                                   githubPending: "reem-prints", githubCode: "7KQ2M9XD", githubVerified: false)
+        flat.append(("report-a2", CGSize(width: ReportSheet.width, height: 620),
+                     AnyView(ReportSheet(shop: shop, start: .form, me: listed, text: reportText).background(Khayt.surface))))
+        flat.append(("report-b", CGSize(width: ReportSheet.width, height: 260),
+                     AnyView(ReportSheet(shop: shop, start: .web(.signedOut)).background(Khayt.surface))))
+        flat.append(("report-d", CGSize(width: ReportSheet.width, height: 300),
+                     AnyView(ReportSheet(shop: shop, start: .sent(.init(id: "KR-2F81"), listed)).background(Khayt.surface))))
         for (name, size, view) in flat {
             let url = langDir.appending(path: "review-\(name).png")
             // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.

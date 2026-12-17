@@ -3358,6 +3358,11 @@ final class Shop {
     /// The window as it was when feedback was asked for. Taken BEFORE the
     /// sheet opens, so the picture is of the screen the problem was on.
     var feedbackCapture: Feedback.Capture?
+    /// True while Help ▸ Report a problem or idea… is up — see `ReportSheet`.
+    var reportingProblem = false
+    /// The window when the report was asked for. Sent only if the helper
+    /// turns the screenshot on (it starts off).
+    var reportCapture: Feedback.Capture?
     /// True while the request is in flight.
     var cloudBusy = false
     /// What the last send put up, if there was one.
