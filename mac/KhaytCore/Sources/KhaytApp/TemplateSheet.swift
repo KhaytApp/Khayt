@@ -40,10 +40,10 @@ struct TemplateSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt(isNew ? "wa.new_tpl" : "wa.edit_tpl")).font(.headline)
+            Text(shop.words.callIt(isNew ? "wa.new_tpl" : "wa.edit_tpl")).font(TypeScale.title())
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("wa.tpl_name")).font(.callout)
+                Text(shop.words.callIt("wa.tpl_name")).font(TypeScale.body())
                 TextField(shop.words.callIt("wa.tpl_name_ph"), text: $name)
                     .textFieldStyle(.roundedBorder)
             }
@@ -75,9 +75,9 @@ struct TemplateSheet: View {
             .onChange(of: lang) { _, _ in startFromDefault() }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("wa.tpl_body")).font(.callout)
+                Text(shop.words.callIt("wa.tpl_body")).font(TypeScale.body())
                 TextEditor(text: $message)
-                    .font(.body)
+                    .font(TypeScale.body())
                     // A sheet cannot be moved, so a tall one hides its own
                     // buttons. Floor and ceiling both.
                     .frame(minHeight: 110, maxHeight: 220)
@@ -85,20 +85,20 @@ struct TemplateSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(shop.words.callIt("wa.tpl_hint")).font(.caption)
+                Text(shop.words.callIt("wa.tpl_hint")).font(TypeScale.caption())
                     .foregroundStyle(.secondary)
                 // From the rule, not a list typed here: a placeholder this app
                 // offers that `WaTemplate.fill` does not replace would reach a
                 // customer as its own text.
                 Text(WaTemplate.placeholders.map { "{{\($0)}}" }.joined(separator: " · "))
-                    .font(.system(.caption, design: .monospaced))
+                    .font(TypeScale.figure(.caption, weight: .regular))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
 
             if let problem = shop.writeProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
 
             HStack {

@@ -18,8 +18,8 @@ struct CustomerEraseSheet: View {
         let counts = request.plan.counts
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("priv.erase_title")).font(.headline)
-                Text(request.name).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("priv.erase_title")).font(TypeScale.title())
+                Text(request.name).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             Text(shop.words.callIt("priv.erase_summary", [
                 "orders": .number(Double(counts.orders)),
@@ -29,22 +29,22 @@ struct CustomerEraseSheet: View {
             .fixedSize(horizontal: false, vertical: true)
             if counts.keptNames > 0 {
                 Text(shop.words.callIt("priv.erase_keeps_invoiced", ["n": .number(Double(counts.keptNames))]))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // A card with a balance is money the shop owes, and keeps its holder.
             if counts.keptCards > 0 {
                 Text(shop.words.counting(counts.keptCards, "mac.erase_keeps_cards"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             choice(full: false, title: "priv.mode_unlink", hint: "priv.mode_unlink_hint")
             choice(full: true, title: "priv.mode_full", hint: "priv.mode_full_hint")
             Text(shop.words.callIt("mac.undo_after"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -78,7 +78,7 @@ struct CustomerEraseSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(shop.words.callIt(title)).fontWeight(.semibold)
                     Text(shop.words.callIt(hint))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

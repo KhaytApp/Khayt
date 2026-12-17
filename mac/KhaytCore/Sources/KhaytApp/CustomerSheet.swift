@@ -124,11 +124,11 @@ struct CustomerSheet: View {
         // does: the content scrolls, the buttons do not. See `SheetFrame`.
         SheetFrame(width: Self.width) {
             Text(shop.words.callIt(isNew ? "mac.new_customer" : "mac.edit_customer"))
-                .font(.headline)
+                .font(TypeScale.title())
             details
             if simple {
                 Text(shop.words.callIt("sm.cust_business"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             Divider()
             addressBook
@@ -143,7 +143,7 @@ struct CustomerSheet: View {
             HStack {
                 if !canSave {
                     Text(shop.words.callIt("ce.need_name"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.editingCustomer = nil }
@@ -210,7 +210,7 @@ struct CustomerSheet: View {
                              ? shop.words.callIt("mac.wa_number_ok",
                                                  ["number": .string("\u{2066}" + phoneCheck.e164 + "\u{2069}")])
                              : shop.whatsAppReason(phoneCheck.reason))
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             .foregroundStyle(phoneCheck.ok ? AnyShapeStyle(.secondary)
                                                            : AnyShapeStyle(Khayt.attention))
                             .fixedSize(horizontal: false, vertical: true)
@@ -260,7 +260,7 @@ struct CustomerSheet: View {
                     // The opt-out below wins, as it does in the campaigns.
                     if draft.whatsAppOffersConsent != nil && draft.marketingOptOut {
                         Text(shop.words.callIt("mac.wab_offers_opted_out"))
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -347,7 +347,7 @@ struct CustomerSheet: View {
                         }
                         if draft.paymentTermsDays > 0 {
                             Text(shop.words.counting(draft.paymentTermsDays, "mac.terms_days"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -366,7 +366,7 @@ struct CustomerSheet: View {
                             Text(shop.currency).foregroundStyle(.secondary)
                         }
                         Text(shop.words.callIt("ce.credit_limit_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -392,7 +392,7 @@ struct CustomerSheet: View {
                         }
                         .labelsHidden().frame(maxWidth: 300, alignment: .leading)
                         Text(shop.words.callIt("ce.currency_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -443,7 +443,7 @@ struct CustomerSheet: View {
     /// shop on the Mac could not ship to anyone through Lamha.
     private var addressBook: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(shop.words.callIt("ce.address_book")).font(.subheadline.weight(.semibold))
+            Text(shop.words.callIt("ce.address_book")).font(TypeScale.caption(weight: .semibold))
             ForEach($addresses.byID) { $row in
                 HStack(spacing: 8) {
                     TextField(shop.words.callIt("ce.addr_label"), text: $row.label)
@@ -464,10 +464,10 @@ struct CustomerSheet: View {
 
     private var priceAgreements: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(shop.words.callIt("ce.price_list")).font(.subheadline.weight(.semibold))
+            Text(shop.words.callIt("ce.price_list")).font(TypeScale.caption(weight: .semibold))
             if agreements.isEmpty {
                 Text(shop.words.callIt("ce.price_list_empty"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             ForEach($agreements.byID) { $row in
                 HStack(spacing: 8) {
@@ -491,7 +491,7 @@ struct CustomerSheet: View {
             }
             Button(shop.words.callIt("common.add")) { agreements.append(AgreementRow()) }
             Text(shop.words.callIt("ce.price_list_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -509,7 +509,7 @@ struct CustomerSheet: View {
     private var standingOrder: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(shop.words.callIt("rec.enable"), isOn: $schedule.enabled)
-                .font(.subheadline.weight(.semibold))
+                .font(TypeScale.caption(weight: .semibold))
             if schedule.enabled {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                     GridRow {
@@ -566,7 +566,7 @@ struct CustomerSheet: View {
                     }
                 }
                 Text(shop.words.callIt("rec.hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -609,7 +609,7 @@ struct CustomerSheet: View {
                     .fixedSize()
                     Text(shop.words.callIt("mac.wab_opt_in_since",
                                            ["day": .string(Calendar.localDay(ofInstant: consent.at))]))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize()
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize()
                 }
             }
         }

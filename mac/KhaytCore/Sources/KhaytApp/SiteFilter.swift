@@ -170,7 +170,7 @@ struct SiteScopeBanner: View {
             HStack(spacing: 8) {
                 Image(systemName: "mappin.and.ellipse").foregroundStyle(Khayt.brand)
                 Text(line(name, scope))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .lineLimit(1)
                     .help(shop.words.callIt("mac.site_banner_hint"))
                 Spacer(minLength: 8)

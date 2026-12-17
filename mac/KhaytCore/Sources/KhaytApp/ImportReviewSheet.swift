@@ -53,14 +53,14 @@ struct ImportReviewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(say("mac.ir_title")).font(.title3.weight(.semibold))
+            Text(say("mac.ir_title")).font(TypeScale.title(weight: .semibold))
             Text(say("mac.ir_lead", ["models": .number(Double(review.modelCount)),
                                      "files": .number(Double(review.fileCount)),
                                      "folder": .string(review.folder)])
                  + " " + (unsure.isEmpty ? say("mac.ir_lead_sure")
                           : say("mac.ir_lead_unsure", ["n": .number(Double(unsure.count))])))
                 .fixedSize(horizontal: false, vertical: true)
-            Text(say("mac.ir_live")).font(.caption).foregroundStyle(.secondary)
+            Text(say("mac.ir_live")).font(TypeScale.caption()).foregroundStyle(.secondary)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if !unsure.isEmpty {
@@ -76,7 +76,7 @@ struct ImportReviewSheet: View {
                         header(say("mac.ir_left_h", ["n": .number(Double(left.count))]), tint: .primary)
                         ForEach(left, id: \.self) { rel in
                             HStack {
-                                Text(verbatim: rel).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                Text(verbatim: rel).font(TypeScale.caption().monospaced()).foregroundStyle(.secondary)
                                     .lineLimit(1).truncationMode(.middle)
                                 Spacer()
                                 Button(say("mac.ir_show_finder")) {
@@ -90,7 +90,7 @@ struct ImportReviewSheet: View {
                 .padding(.vertical, 2)
             }
             .frame(maxHeight: 520)
-            Text(say("mac.ir_remember")).font(.caption).foregroundStyle(.secondary)
+            Text(say("mac.ir_remember")).font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(say("common.cancel")) { shop.answerImportReview(nil) }
@@ -105,7 +105,7 @@ struct ImportReviewSheet: View {
     }
 
     private func header(_ text: String, tint: Color) -> some View {
-        Text(text).font(.caption.weight(.semibold)).foregroundStyle(tint)
+        Text(text).font(TypeScale.caption(weight: .semibold)).foregroundStyle(tint)
     }
 
     private func meta(_ g: ImportPlanner.Group) -> String {
@@ -141,13 +141,13 @@ struct ImportReviewSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 TextField("", text: nameBinding(g)).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
-                Text(meta(g)).font(.caption).foregroundStyle(.secondary)
+                Text(meta(g)).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             Text(say("mac.ir_why_" + g.why.replacingOccurrences(of: "-", with: "_")))
-                .font(.caption).foregroundStyle(unsure ? Khayt.attention : .secondary)
+                .font(TypeScale.caption()).foregroundStyle(unsure ? Khayt.attention : .secondary)
             Text(verbatim: g.files.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: " · ")
                  + (g.files.count > 3 ? " …" : ""))
-                .font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                .font(TypeScale.caption().monospaced()).foregroundStyle(.secondary).lineLimit(1)
             if g.kind == "variants" {
                 // Frame F (300:221): kept as versions of one model, or each
                 // a model of its own (follow-up 8).
@@ -166,10 +166,10 @@ struct ImportReviewSheet: View {
         let members = layout.members[path] ?? 0
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(verbatim: path).font(.body.weight(.medium))
-                Text(say("mac.ir_meta_collection", ["n": .number(Double(members))])).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: path).font(TypeScale.body(weight: .medium))
+                Text(say("mac.ir_meta_collection", ["n": .number(Double(members))])).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
-            Text(say("mac.ir_collection_why")).font(.caption).foregroundStyle(.secondary)
+            Text(say("mac.ir_collection_why")).font(TypeScale.caption()).foregroundStyle(.secondary)
             picker(choiceBinding(ImportReview.collectionKey(path), default: "combine"))
         }
         .padding(10)

@@ -28,13 +28,13 @@ struct RatingSheet: View {
         // laptop as well as on this desk.
         SheetFrame(width: 440) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("ord.record_survey")).font(.headline)
+                Text(shop.words.callIt("ord.record_survey")).font(TypeScale.title())
                 Text(job.client.isEmpty ? job.project : "\(job.project) · \(job.client)")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(shop.words.callIt("survey.star_rating")).font(.callout)
+                Text(shop.words.callIt("survey.star_rating")).font(TypeScale.body())
                 HStack(spacing: 8) {
                     ForEach(stars, id: \.self) { n in
                         Button {
@@ -44,7 +44,7 @@ struct RatingSheet: View {
                             rating = (rating == n) ? 0 : n
                         } label: {
                             Image(systemName: n <= rating ? "star.fill" : "star")
-                                .font(.title2)
+                                .font(TypeScale.title())
                                 // `Khayt.marked`, whose own note says it is for
                                 // exactly this: a FILLED GLYPH, never text, held
                                 // to the graphical contrast threshold. A raw
@@ -58,23 +58,23 @@ struct RatingSheet: View {
                     Spacer()
                     if rating > 0 {
                         Text("\(rating)/\(Int(RatingTrend.maxRating))")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
                 }
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("survey.comment_optional")).font(.callout)
+                Text(shop.words.callIt("survey.comment_optional")).font(TypeScale.body())
                 TextEditor(text: $comment)
-                    .font(.body)
+                    .font(TypeScale.body())
                     .frame(minHeight: 70, maxHeight: 160)
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
             }
 
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         } footer: {
             HStack {

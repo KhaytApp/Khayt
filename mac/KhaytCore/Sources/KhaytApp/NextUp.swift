@@ -24,7 +24,7 @@ struct NextUp: View {
         if let plan, !plan.proposals.isEmpty || !plan.waiting.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(shop.words.callIt("mac.dispatch_title"))
-                    .font(.headline)
+                    .font(TypeScale.title())
 
                 ForEach(plan.proposals) { proposal in
                     row(proposal)
@@ -37,7 +37,7 @@ struct NextUp: View {
                         HStack(spacing: 8) {
                             Text(machine.name).foregroundStyle(.secondary)
                             Text(shop.words.callIt(blocked.blocked))
-                                .font(.caption).foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                             Spacer()
                             // The one thing a printer cannot tell us, so a
                             // person says it — and only where it is the answer.
@@ -49,7 +49,7 @@ struct NextUp: View {
                                 .disabled(!shop.canMoveJobs)
                             }
                         }
-                        .font(.callout)
+                        .font(TypeScale.body())
                     }
                 }
             }
@@ -70,18 +70,18 @@ struct NextUp: View {
                     // the queue runs the other way and a pinned arrow points
                     // back at where the job came from. Held by
                     // `ColourStudioTests`, which caught this one.
-                    Image(systemName: "arrow.forward").font(.caption2).foregroundStyle(Khayt.faint)
+                    Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     Text(machine?.name ?? proposal.machineId)
                 }
                 Text(shop.words.callIt(proposal.reason))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 // Said before somebody presses Send, not after.
                 ForEach(proposal.caveats, id: \.self) { caveat in
                     Label(shop.words.callIt(caveat), systemImage: "exclamationmark.triangle")
                         // The app's own amber, not the system's: `PaletteTests`
                         // refuses a raw system colour because it does not move
                         // with the theme or survive Increase Contrast.
-                        .font(.caption2).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
             }
             Spacer()

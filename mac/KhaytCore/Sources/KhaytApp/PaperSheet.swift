@@ -44,9 +44,9 @@ struct PaperSheet: View {
     private var paperBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(request.title).font(.headline)
+                Text(request.title).font(TypeScale.title())
                 Text(request.subtitle)
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(16)
 
@@ -68,7 +68,7 @@ struct PaperSheet: View {
 
             HStack {
                 if let saved {
-                    Text(saved).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(saved).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 Button(shop.words.callIt("common.close")) { shop.pendingPaper = nil }
@@ -128,10 +128,10 @@ struct QuoteRevisionsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(shop.words.callIt("ord.quote_revisions")).font(.headline)
+                Text(shop.words.callIt("ord.quote_revisions")).font(TypeScale.title())
                 Text(subject.project + " · " + shop.words.callIt("ord.quote_version",
                                                                   ["n": .number(Double(shop.quoteVersion(subject.id)))]))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(16)
             Divider()

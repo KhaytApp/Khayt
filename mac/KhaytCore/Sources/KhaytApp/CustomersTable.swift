@@ -30,7 +30,7 @@ struct CustomersTable: View {
                         // The desktop's small currency badge: this customer is
                         // invoiced in something other than the shop's own.
                         Text(person.currency)
-                            .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+                            .font(TypeScale.caption(weight: .medium)).foregroundStyle(.secondary)
                             .padding(.horizontal, 5).padding(.vertical, 1)
                             .background(.quaternary, in: Capsule())
                             .help(shop.words.callIt("ce.currency"))
@@ -76,7 +76,7 @@ struct CustomersTable: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 } else if person.isSettled {
                     Text(shop.words.callIt("mac.settled"))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(Khayt.faint)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 } else {
@@ -288,13 +288,13 @@ struct CustomerInspector: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(person.name)
-                            .font(.title3.weight(.semibold))
+                            .font(TypeScale.title(weight: .semibold))
                             .textSelection(.enabled)
                         // One is one. `counting` is the same rule the window's
                         // subtitle uses, so a shop is not told "1 jobs" here
                         // and "1 job" there.
                         Text(shop.words.counting(person.jobCount, "mac.jobs_word"))
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             .foregroundStyle(.secondary)
                         if shop.canMoveJobs {
                             Button(shop.words.callIt(person.record == nil
@@ -306,7 +306,7 @@ struct CustomerInspector: View {
                                     ?? Shop.newCustomer().with(\.nameEn, person.name)
                             }
                             .buttonStyle(.link)
-                            .font(.callout)
+                            .font(TypeScale.body())
                         }
                     }
                     LayerRule()
@@ -337,9 +337,9 @@ struct CustomerInspector: View {
                                     Label(shop.words.callIt("mac.whatsapp"), systemImage: "bubble.left")
                                 }
                                 .buttonStyle(.link)
-                                .font(.callout)
+                                .font(TypeScale.body())
                                 if let whatsAppProblem, whatsAppProblem.id == record.id {
-                                    Text(whatsAppProblem.text).font(.caption).foregroundStyle(Khayt.attention)
+                                    Text(whatsAppProblem.text).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -353,13 +353,13 @@ struct CustomerInspector: View {
                                 DetailLine(shop.words.callIt("ce.cr"), record.cr)
                             }
                             if !record.notes.isEmpty {
-                                Text(record.notes).font(.callout).textSelection(.enabled)
+                                Text(record.notes).font(TypeScale.body()).textSelection(.enabled)
                             }
                         }
                         LayerRule()
                     } else if person.record == nil {
                         Label(shop.words.callIt("mac.no_record"), systemImage: "person.crop.circle.badge.questionmark")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         LayerRule()
                     }
                     // A connector's buttons and fields, on a customer written
@@ -380,7 +380,7 @@ struct CustomerInspector: View {
                                        dim: !person.isOverLimit, warn: person.isOverLimit)
                             if person.isOverLimit {
                                 Label(shop.words.callIt("cl.over_limit"), systemImage: "creditcard.trianglebadge.exclamationmark")
-                                    .font(.caption).foregroundStyle(Khayt.attention)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             }
                         }
                         // Their terms, and what is past them. Shown only for
@@ -412,7 +412,7 @@ struct CustomerInspector: View {
                                 ForEach(record.priceList) { agreed in
                                     DetailLine(agreed.product, Money.text(agreed.price, shop.currency))
                                     if !agreed.note.isEmpty {
-                                        Text(agreed.note).font(.caption).foregroundStyle(.secondary)
+                                        Text(agreed.note).font(TypeScale.caption()).foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -428,7 +428,7 @@ struct CustomerInspector: View {
                                 }
                                 if schedule.paused {
                                     Text(shop.words.callIt("rec.paused"))
-                                        .font(.caption).foregroundStyle(Khayt.attention)
+                                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                                 }
                             }
                             LayerRule()
@@ -454,7 +454,7 @@ struct CustomerInspector: View {
                                         Text("·")
                                         Text(job.reference)
                                     }
-                                    .font(.caption2)
+                                    .font(TypeScale.caption())
                                     .foregroundStyle(Khayt.faint)
                                 }
                                 Spacer(minLength: 8)
@@ -462,7 +462,7 @@ struct CustomerInspector: View {
                                      ? Money.figure(job.isSettled ? job.price : job.owedInOwnCurrency,
                                                     currency: job.currency, shop: shop.currency)
                                      : "—")
-                                    .font(.callout)
+                                    .font(TypeScale.body())
                                     .monospacedDigit()
                                     .foregroundStyle(job.price <= 0
                                                      ? AnyShapeStyle(.quaternary)
@@ -478,13 +478,13 @@ struct CustomerInspector: View {
                         DetailSection(shop.words.callIt("mac.customer_papers")) {
                             CustomerPaperItems(shop: shop, person: person)
                                 .buttonStyle(.link)
-                                .font(.callout)
+                                .font(TypeScale.body())
                         }
                         LayerRule()
                         DetailSection(shop.words.callIt("priv.section")) {
                             CustomerPrivacyItems(shop: shop, person: person, inMenu: false)
                                 .buttonStyle(.link)
-                                .font(.callout)
+                                .font(TypeScale.body())
                         }
                     }
                 }
@@ -541,13 +541,13 @@ struct CustomerInspector: View {
                         }
                     }
                     .buttonStyle(.link)
-                    .font(.callout)
+                    .font(TypeScale.body())
                     // Nothing to redeem is said by the button being unavailable,
                     // not by a message after it was pressed.
                     .disabled(held.available <= 0 || redeeming)
                 }
                 if let said = problem {
-                    Text(said).font(.caption).foregroundStyle(.secondary)
+                    Text(said).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
         }
@@ -564,7 +564,7 @@ struct CustomerInspector: View {
         DetailSection(shop.words.callIt("ce.comm_log"), count: record.commLog.isEmpty ? nil : record.commLog.count) {
             if record.commLog.isEmpty {
                 Text(shop.words.callIt("ce.comm_empty"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             // Positions, not ids: a quick note has no id of its own, and two
             // written in one second would share the stand-in.
@@ -573,17 +573,17 @@ struct CustomerInspector: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
-                            Text(shop.words.callIt(line.wordKey)).font(.callout.weight(.medium))
-                            Text(line.day).font(.caption).foregroundStyle(Khayt.faint).monospacedDigit()
+                            Text(shop.words.callIt(line.wordKey)).font(TypeScale.body(weight: .medium))
+                            Text(line.day).font(TypeScale.caption()).foregroundStyle(Khayt.faint).monospacedDigit()
                             if let delivery = line.deliveryKey {
                                 Text(shop.words.callIt(delivery)
                                      + (line.deliveryProblem.map { ": " + $0 } ?? ""))
-                                    .font(.caption)
+                                    .font(TypeScale.caption())
                                     .foregroundStyle(delivery == "mac.wa_status_failed"
                                                      ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                             }
                         }
-                        Text(line.note).font(.callout).textSelection(.enabled)
+                        Text(line.note).font(TypeScale.body()).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
