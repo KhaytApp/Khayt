@@ -134,16 +134,130 @@ final class QcFailOnPhoneTests: XCTestCase {
         XCTAssertNotNil(waste["costFull"], "the true cost is on the row")
         XCTAssertEqual(try rows("inventory").first?["weight"], .number(962), "the 38 g came off the shelf")
         XCTAssertEqual(EditJournal.read(book).last?.kind, BookEdit.Kind.qcFailure.rawValue)
+        // L5: the severity chosen is the defect's, not a default.
+        guard case .array(let defects)? = j["defects"], case .object(let d)? = defects.last else {
+            return XCTFail("no defect recorded")
+        }
+        XCTAssertEqual(d["severity"], .string("minor"))
+    }
+
+    // MARK: - Fable on #3433
+
+    /// M1: no severity, nothing written; the write checks it, not only the sheet.
+    func testNoSeverityWritesNothing() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let before = try book.read()
+        var f = form; f.severity = ""
+        XCTAssertEqual(QcFailPhone.Form().severity, "", "the sheet opens with none chosen")
+        do {
+            _ = try await client().recordQcFailure(orderId: "J-1", form: f, next: .scrap)
+            XCTFail("a failure with no severity was written")
+        } catch { XCTAssertEqual(ErrorWords.say(error), L10n.tr("qcfail.severity_required")) }
+        XCTAssertEqual(try book.read(), before)
+    }
+
+    /// M2: the shop's QC setting and its inspector rule are read off the book
+    /// being written, not the sheet's copy from when it opened.
+    func testTheWriteReadsQcSettingsFromTheBookItWrites() async throws {
+        // Reprints turned OFF since the sheet offered Scrap.
+        try book.replace(with: shop(qc: false), scope: nil)
+        var before = try book.read()
+        do {
+            _ = try await client().recordQcFailure(orderId: "J-1", form: form, next: .scrap)
+            XCTFail("a scrap was written on a shop with QC reprints off")
+        } catch { XCTAssertEqual(ErrorWords.say(error), L10n.tr("qcfail.settings_changed")) }
+        XCTAssertEqual(try book.read(), before)
+        // Reprints turned ON since the sheet offered "back to Pending".
+        try book.replace(with: shop(qc: true), scope: nil)
+        before = try book.read()
+        do {
+            _ = try await client().recordQcFailure(orderId: "J-1", form: form, next: nil)
+            XCTFail("a move to Pending was written on a shop with QC reprints on")
+        } catch { XCTAssertEqual(ErrorWords.say(error), L10n.tr("qcfail.settings_changed")) }
+        XCTAssertEqual(try book.read(), before)
+        // An inspector required since: enforced in the write.
+        try book.replace(with: shop(qc: true, requireInspector: true), scope: nil)
+        before = try book.read()
+        var f = form; f.inspector = ""
+        do {
+            _ = try await client().recordQcFailure(orderId: "J-1", form: f, next: .scrap)
+            XCTFail("written without the inspector the shop requires")
+        } catch { XCTAssertEqual(ErrorWords.say(error), L10n.tr("qcfail.inspector_required")) }
+        XCTAssertEqual(try book.read(), before)
+    }
+
+    /// M4: a swap that loses is read and done again from the book as it now
+    /// is: one waste row and one deduction, never two. Five losses: nothing.
+    func testALostSwapIsDoneOnceAndFiveLossesWriteNothing() async throws {
+        defer { CompanionBook.swapLosesForTesting = nil }
+        try book.replace(with: shop(qc: true), scope: nil)
+        var losses = 1
+        CompanionBook.swapLosesForTesting = { _ in
+            guard losses > 0 else { return false }
+            losses -= 1
+            return true
+        }
+        _ = try await client().recordQcFailure(orderId: "J-1", form: form, next: .scrap)
+        XCTAssertEqual(try rows("wasteLog").count, 1)
+        XCTAssertEqual(try rows("inventory").first?["weight"], .number(962), "38 g off once")
+
+        try book.replace(with: shop(qc: true), scope: nil)
+        let before = try book.read()
+        CompanionBook.swapLosesForTesting = { _ in true }
+        do {
+            _ = try await client().recordQcFailure(orderId: "J-1", form: form, next: .scrap)
+            XCTFail("a swap that never lands was called written")
+        } catch {}
+        XCTAssertEqual(try book.read(), before, "no waste, no deduction, no half")
+        XCTAssertGreaterThanOrEqual(KhaytAPIClient.stampTries, 1)
+    }
+
+    /// L2: a scrapped job offers no sheet, and the page says why.
+    func testAScrappedJobOffersNoSheet() throws {
+        try book.replace(with: shop(qc: true, j1: ["scrapped": .bool(true)]), scope: nil)
+        let api = client()
+        XCTAssertNil(api.qcFailState(orderId: "J-1"))
+        XCTAssertEqual(api.qcFailRefusal(orderId: "J-1"), L10n.tr("qcfail.scrapped"))
+    }
+
+    /// L1: the move to Pending's notices come back for the page to show.
+    func testTheMoveNoticesComeBack() async throws {
+        try book.replace(with: shop(qc: false), scope: nil)
+        let done = try await client().recordQcFailure(orderId: "J-1", form: form, next: nil)
+        XCTAssertNil(done.reprintId)
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Views/OrderDetailPage.swift"), encoding: .utf8)
+        XCTAssertTrue(src.contains("moveNotes = done.notes"), "the page shows them as any move's")
     }
 
     func testAReprintMadeHereTakesNoInvoiceNumber() async throws {
         try book.replace(with: shop(qc: true), scope: nil)
         let settingsBefore = try book.read()["settings"]
-        let id = try await client().recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "shop"))
+        let id = try await client().recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "shop")).reprintId
         let reprint = try job(XCTUnwrap(id))
+        XCTAssertEqual(reprint["reprintCost"], .string("shop"))
         XCTAssertEqual(reprint["reprintOf"], .string("J-1"))
         XCTAssertNil(reprint["jobNumber"], "no number taken: this phone's settings travel no outbox")
         XCTAssertEqual(try book.read()["settings"], settingsBefore, "no counter moved")
+    }
+
+    /// L5: who pays reaches the reprint. A billable one is charged (the
+    /// shared rule prices it afresh from its parts, `lib/reprint.js` input):
+    /// it carries none of the shop-paid stamps; a shop-paid one is free.
+    func testWhoPaysReachesTheReprint() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let billableId = try await client().recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "billable")).reprintId
+        let billable = try job(XCTUnwrap(billableId))
+        XCTAssertEqual(billable["reprintCost"], .string("billable"))
+        XCTAssertEqual(billable["reprintOf"], .string("J-1"))
+        XCTAssertNil(billable["reprintNoCharge"], "a billable reprint is not marked free")
+        XCTAssertNotEqual(billable["paymentStatus"], .string("paid"), "nor marked paid")
+
+        try book.replace(with: shop(qc: true), scope: nil)
+        let freeId = try await client().recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "shop")).reprintId
+        let free = try job(XCTUnwrap(freeId))
+        XCTAssertEqual(free["reprintNoCharge"], .bool(true))
+        XCTAssertEqual(free["price"], .number(0))
     }
 
     func testQcOffTheFailureAndTheMoveToPendingAreOneWrite() async throws {

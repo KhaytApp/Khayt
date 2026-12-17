@@ -17,7 +17,7 @@ struct QcFailSheet: View {
     let order: QueueOrder
     let state: QcFailPhone.State
     /// After a write: the reprint's id, when one was made.
-    var onDone: (String?) -> Void = { _ in }
+    var onDone: (QcFailPhone.Done) -> Void = { _ in }
 
     @State private var form = QcFailPhone.Form()
     @State private var grams = ""
@@ -30,7 +30,9 @@ struct QcFailSheet: View {
     @State private var started = false
     @State private var error: String?
 
-    private var missing: Bool { state.inspectorMissing(form.inspector) }
+    /// Nothing may be written yet: no severity chosen (M1), or an inspector
+    /// the shop requires (QF·3). The write checks both again on the book.
+    private var missing: Bool { form.severity.isEmpty || state.inspectorMissing(form.inspector) }
 
     var body: some View {
         NavigationStack {
@@ -114,6 +116,10 @@ struct QcFailSheet: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                if form.severity.isEmpty {
+                    Text(L10n.tr("qcfail.severity_required"))
+                        .font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             hairline
@@ -277,8 +283,8 @@ struct QcFailSheet: View {
         error = nil
         defer { busy = false }
         do {
-            let reprint = try await api.recordQcFailure(orderId: order.id, form: form, next: next)
-            onDone(reprint)
+            let done = try await api.recordQcFailure(orderId: order.id, form: form, next: next)
+            onDone(done)
             dismiss()
         } catch {
             self.error = ErrorWords.say(error)

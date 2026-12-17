@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "Başka bir değişiklik hâlâ kaydediliyor. Biraz sonra siparişi yeniden iptal etmeyi deneyin.";
 "job.cancel.not_granted" = "Bu telefon artık sipariş iptal edemez: sahibi bu izni geri aldı. Mac’te iptal edin.";
 "job.cancel.not_cancellable" = "Bu sipariş geçersiz kılındı veya alacak dekontu kesildi, iptal edilemez.";
-"job.cancel_qc" = "Kalite kontrol sonucunu Mac’te kaydedin";
 "job.cancel_qc.why" = "Kalite kontroldeki bir sipariş iptal edilmez: Mac’te hurdaya mı çıktığını, yeniden mi basıldığını ya da geri mi gönderildiğini kaydedin.";
 "qcfail.title" = "KK'dan kaldı";
 "qcfail.what_went_wrong" = "Ne ters gitti?";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "Denetçi";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "Bir denetçi seçin";
+"qcfail.severity_required" = "Bir önem derecesi seçin";
+"qcfail.settings_changed" = "Bu açıkken atölyenin KK ayarları değişti. Hiçbir şey kaydedilmedi; yeniden açın.";
 "qcfail.true_cost" = "Gerçek maliyet";
 "qcfail.filament" = "Filament";
 "qcfail.machine" = "Makine süresi";

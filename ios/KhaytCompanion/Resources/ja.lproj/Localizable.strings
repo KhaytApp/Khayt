@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "別の変更を保存中です。少ししてからもう一度キャンセルしてください。";
 "job.cancel.not_granted" = "この端末は注文をキャンセルできなくなりました（オーナーが許可を取り消しました）。Macでキャンセルしてください。";
 "job.cancel.not_cancellable" = "この注文は無効化または返金済みのため、キャンセルできません。";
-"job.cancel_qc" = "検品結果はMacで記録";
 "job.cancel_qc.why" = "検品中の注文はキャンセルできません。廃棄・再印刷・差し戻しのいずれかをMacで記録してください。";
 "qcfail.title" = "QC不合格";
 "qcfail.what_went_wrong" = "何が問題でしたか？";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "検査担当";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "検査担当を選択してください";
+"qcfail.severity_required" = "重大度を選択してください";
+"qcfail.settings_changed" = "開いている間に工房のQC設定が変わりました。何も記録されていません。もう一度開いてください。";
 "qcfail.true_cost" = "実コスト";
 "qcfail.filament" = "フィラメント";
 "qcfail.machine" = "マシン時間";

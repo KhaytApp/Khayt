@@ -20,7 +20,9 @@ enum QcFailPhone {
     /// The failure as typed on the sheet.
     struct Form: Hashable {
         var failureType = "other"
-        var severity = "major"
+        /// Unset until chosen: nothing is written without one (Fable on
+        /// #3433, M1; the Mac's sheet takes the same rule).
+        var severity = ""
         var reason = ""
         var grams: Double = 0
         /// An operator's id, or empty for nobody.
@@ -38,6 +40,13 @@ enum QcFailPhone {
         let name: String
         let role: String
         var label: String { role.isEmpty ? name : name + " · " + role }
+    }
+
+    /// What a written failure did: the reprint made, and what the move to
+    /// Pending said (QC reprints off), for the job page to show.
+    struct Done: Equatable {
+        var reprintId: String?
+        var notes: [String]
     }
 
     /// The true cost of the failure, as the waste row will carry it.
@@ -96,6 +105,35 @@ enum QcFailPhone {
                      requireInspector: qc["requireInspector"] == .bool(true), currency: currency, price: price)
     }
 
+    /// Why this failure may not be written on `store`, as a string key; nil
+    /// when it may. Read off the book being WRITTEN, never the sheet's copy
+    /// from when it opened (Fable on #3433, M2): the job's own gate, a
+    /// severity chosen, the shop's QC setting still the one the sheet offered
+    /// (`next` is nil exactly when reprints are off), and an inspector the
+    /// shop requires.
+    static func writeRefusal(_ store: [String: JSONValue], orderId: String, form: Form,
+                             next: QcFailureBook.Next?) -> String? {
+        if case .array(let jobs)? = store["printLog"] {
+            for case .object(let o) in jobs where o["id"] == .string(orderId) {
+                if let refused = QcFailureBook.check(o) { return refusalKey(refused) }
+            }
+        }
+        guard ["major", "minor"].contains(form.severity) else { return "qcfail.severity_required" }
+        let now = state(store, orderId: orderId)
+        if now.reprintFlow != (next != nil) { return "qcfail.settings_changed" }
+        if now.inspectorMissing(form.inspector) { return "qcfail.inspector_required" }
+        return nil
+    }
+
+    /// The job's own gate, for the page: why Fail QC is not offered on it.
+    static func gateRefusal(_ store: [String: JSONValue], orderId: String) -> String? {
+        guard case .array(let jobs)? = store["printLog"] else { return "alert.print.no_order" }
+        for case .object(let o) in jobs where o["id"] == .string(orderId) {
+            return QcFailureBook.check(o).map(refusalKey)
+        }
+        return "alert.print.no_order"
+    }
+
     /// The gate's refusal in the shop's words.
     static func refusalKey(_ refused: QcFailureBook.Refusal) -> String {
         switch refused {
@@ -129,7 +167,7 @@ extension KhaytAPIClient {
     /// The frames' sample: Layer shift, 38 g, Sara — nobody when required (QF·3).
     static func debugQcFailForm(_ mode: String) -> QcFailPhone.Form {
         var f = QcFailPhone.Form()
-        f.failureType = "layer_shift"; f.grams = 38
+        f.failureType = "layer_shift"; f.severity = "major"; f.grams = 38
         f.reason = debugArabic ? "انزاحت عند الطبقة 112، الغطاء غير صالح" : "Shifted at layer 112, lid unusable"
         f.inspector = mode == "required" ? "" : "OP-SARA"
         return f
@@ -148,9 +186,11 @@ extension KhaytAPIClient {
     /// (QF·6: otherwise a greyed row that sends the person to the Mac).
     var mayFailQc: Bool { writableBook?.exists ?? false }
 
-    /// What the sheet opens on; nil without a writable book.
+    /// What the sheet opens on; nil without a writable book, or for a job the
+    /// gate refuses (scrapped, no longer in QC: Fable on #3433, L2).
     func qcFailState(orderId: String) -> QcFailPhone.State? {
-        guard mayFailQc, let book = writableBook, let store = try? book.read() else { return nil }
+        guard mayFailQc, let book = writableBook, let store = try? book.read(),
+              QcFailPhone.gateRefusal(store, orderId: orderId) == nil else { return nil }
         var state = QcFailPhone.state(store, orderId: orderId)
         #if DEBUG
         // The screenshots' QC setting, without writing the sample shop's
@@ -161,6 +201,12 @@ extension KhaytAPIClient {
         }
         #endif
         return state
+    }
+
+    /// Why the sheet does not open for this job, in the shop's words.
+    func qcFailRefusal(orderId: String) -> String {
+        guard mayFailQc, let book = writableBook, let store = try? book.read() else { return L10n.tr("qcfail.on_mac.why") }
+        return QcFailPhone.gateRefusal(store, orderId: orderId).map(L10n.tr) ?? L10n.tr("qcfail.on_mac.why")
     }
 
     /// The true cost the failure would book, from the same `record` run on a
@@ -182,21 +228,25 @@ extension KhaytAPIClient {
 
     /// Record the failure. `next`: `.scrap` or `.reprint(cost:)` with QC on;
     /// nil with QC off, when the job goes back to Pending in the same write.
-    /// Returns the reprint's id when one was made.
+    /// Returns the reprint's id when one was made, and what the move said.
     ///
     /// A reprint made here takes no invoice number and moves no counter: this
     /// phone's settings travel no outbox (`offlineIdTag`, as every job the
     /// phone makes).
     @discardableResult
     func recordQcFailure(orderId: String, form: QcFailPhone.Form, next: QcFailureBook.Next?,
-                         now: Date = Date()) async throws -> String? {
+                         now: Date = Date()) async throws -> QcFailPhone.Done {
         guard mayFailQc, let book = writableBook, let reader else {
             throw KhaytAPIError.server(L10n.tr("qcfail.on_mac.why"))
         }
         let engine = try await reader.sharedEngine()
         for _ in 0..<Self.stampTries {
             let store = try book.read()
+            if let refused = QcFailPhone.writeRefusal(store, orderId: orderId, form: form, next: next) {
+                throw KhaytAPIError.server(L10n.tr(refused))
+            }
             var copy = store
+            var notices: [Notice] = []
             let made: QcFailureBook.Recorded
             do {
                 made = try await QcFailureBook.record(
@@ -206,7 +256,7 @@ extension KhaytAPIClient {
                     tokens: (tracking: BookWriter.randomBytes(16), quoteApproval: BookWriter.randomBytes(16)),
                     partIdBase: BookWriter.lanId("PRT", now: now), offlineIdTag: BookWriter.randomBytes(4),
                     thenPending: { root in
-                        _ = try await BookWriter.move(&root, orderId: orderId, to: "pending", engine: engine, now: now)
+                        notices = try await BookWriter.move(&root, orderId: orderId, to: "pending", engine: engine, now: now)
                     })
             } catch let refused as QcFailureBook.Refusal {
                 throw KhaytAPIError.server(L10n.tr(QcFailPhone.refusalKey(refused)))
@@ -215,7 +265,7 @@ extension KhaytAPIClient {
             if try book.swap(from: store, to: copy, as: BookEdit(.qcFailure, orderId)) {
                 await refreshPendingCount()
                 await deliverPending()
-                return made.reprintId
+                return QcFailPhone.Done(reprintId: made.reprintId, notes: notices.map(BookWriter.sentence(for:)))
             }
         }
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")

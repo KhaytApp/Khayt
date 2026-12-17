@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "另一项更改仍在保存。请稍后再试取消订单。";
 "job.cancel.not_granted" = "此手机已不能取消订单：店主已收回该权限。请在 Mac 上取消。";
 "job.cancel.not_cancellable" = "此订单已作废或已开具贷项，无法取消。";
-"job.cancel_qc" = "请在 Mac 上记录质检结果";
 "job.cancel_qc.why" = "质检中的订单不能取消：请在 Mac 上记录报废、重印或退回。";
 "qcfail.title" = "质检不通过";
 "qcfail.what_went_wrong" = "出了什么问题？";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "检验员";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "请选择检验员";
+"qcfail.severity_required" = "请选择严重程度";
+"qcfail.settings_changed" = "此窗口打开期间，工作室的质检设置已更改。未记录任何内容，请重新打开。";
 "qcfail.true_cost" = "真实成本";
 "qcfail.filament" = "耗材";
 "qcfail.machine" = "机器时间";

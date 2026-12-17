@@ -286,7 +286,11 @@ struct OrderDetailPage: View {
             }
         }
         .sheet(item: $failingQc) { state in
-            QcFailSheet(order: order, state: state, onDone: { _ in Task { await onChanged() } }, start: qcFailStart)
+            QcFailSheet(order: order, state: state, onDone: { done in
+                // What the move to Pending said (QC reprints off), as any move's.
+                moveNotes = done.notes
+                Task { await onChanged() }
+            }, start: qcFailStart)
                 .presentationDetents([.large])
         }
         .sheet(isPresented: $duplicating) {
@@ -853,7 +857,7 @@ struct OrderDetailPage: View {
     /// The QC-fail sheet, on the phone that holds the book; elsewhere why not.
     private func openQcFail() {
         if let state = api.qcFailState(orderId: order.id) { failingQc = state }
-        else { errorMessage = L10n.tr("qcfail.on_mac.why") }
+        else { errorMessage = api.qcFailRefusal(orderId: order.id) }
     }
 
     /// Whether More lists Cancel job at all (either row): not on a quote,

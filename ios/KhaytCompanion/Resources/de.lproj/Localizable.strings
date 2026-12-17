@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "Eine andere Änderung wird noch gespeichert. Versuche das Stornieren gleich noch einmal.";
 "job.cancel.not_granted" = "Dieses Telefon darf keine Aufträge mehr stornieren: Der Inhaber hat das zurückgenommen. Storniere ihn auf dem Mac.";
 "job.cancel.not_cancellable" = "Dieser Auftrag ist storniert oder gutgeschrieben und kann nicht storniert werden.";
-"job.cancel_qc" = "QS-Ergebnis auf dem Mac erfassen";
 "job.cancel_qc.why" = "Ein Auftrag in der QS wird nicht storniert: Erfasse auf dem Mac, ob er verschrottet, neu gedruckt oder zurückgeschickt wird.";
 "qcfail.title" = "QK nicht bestanden";
 "qcfail.what_went_wrong" = "Was ist schiefgegangen?";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "Prüfer";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "Prüfer auswählen";
+"qcfail.severity_required" = "Schweregrad wählen";
+"qcfail.settings_changed" = "Die QK-Einstellungen der Werkstatt haben sich geändert, während dies offen war. Nichts wurde gespeichert; bitte erneut öffnen.";
 "qcfail.true_cost" = "Echte Kosten";
 "qcfail.filament" = "Filament";
 "qcfail.machine" = "Maschinenzeit";

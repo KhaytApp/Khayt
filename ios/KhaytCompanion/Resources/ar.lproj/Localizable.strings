@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "ما زال تغيير آخر قيد الحفظ. جرّب إلغاء الطلب بعد لحظة.";
 "job.cancel.not_granted" = "لم يعد بإمكان هذا الهاتف إلغاء الطلبات: سحب المالك هذا الإذن. ألغِه على الماك.";
 "job.cancel.not_cancellable" = "هذا الطلب مُبطل أو عليه إشعار دائن، فلا يمكن إلغاؤه.";
-"job.cancel_qc" = "سجّل نتيجة فحص الجودة على الماك";
 "job.cancel_qc.why" = "الطلب في فحص الجودة لا يُلغى: سجّل على الماك هل أُتلف أو أُعيدت طباعته أو أُعيد.";
 "qcfail.title" = "تسجيل فشل الفحص";
 "qcfail.what_went_wrong" = "ما الذي حدث؟";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "المفتِّش";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "اختر المفتِّش";
+"qcfail.severity_required" = "اختر الخطورة";
+"qcfail.settings_changed" = "تغيّرت إعدادات فحص الجودة في الورشة أثناء فتح هذه النافذة. لم يُسجَّل شيء؛ افتحها من جديد.";
 "qcfail.true_cost" = "التكلفة الفعلية";
 "qcfail.filament" = "الخيط";
 "qcfail.machine" = "وقت الآلة";

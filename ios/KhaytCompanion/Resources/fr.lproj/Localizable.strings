@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "Une autre modification est encore en cours d’enregistrement. Réessayez d’annuler la commande dans un instant.";
 "job.cancel.not_granted" = "Ce téléphone ne peut plus annuler de commandes : le propriétaire l’a retiré. Annulez-la sur le Mac.";
 "job.cancel.not_cancellable" = "Cette commande est annulée ou a fait l’objet d’un avoir : elle ne peut pas être annulée.";
-"job.cancel_qc" = "Enregistrez le résultat du contrôle sur le Mac";
 "job.cancel_qc.why" = "Une commande en contrôle qualité ne s’annule pas : indiquez sur le Mac si elle est mise au rebut, réimprimée ou renvoyée.";
 "qcfail.title" = "CQ échoué";
 "qcfail.what_went_wrong" = "Qu’est-ce qui n’a pas marché ?";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "Inspecteur";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "Sélectionnez un inspecteur";
+"qcfail.severity_required" = "Choisissez la gravité";
+"qcfail.settings_changed" = "Les réglages du CQ de l’atelier ont changé pendant que ceci était ouvert. Rien n’a été enregistré ; rouvrez-le.";
 "qcfail.true_cost" = "Coût réel";
 "qcfail.filament" = "Filament";
 "qcfail.machine" = "Temps machine";

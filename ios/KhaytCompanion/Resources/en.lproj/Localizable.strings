@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "Another change is still being saved. Try Cancel job again in a moment.";
 "job.cancel.not_granted" = "This phone can no longer cancel jobs: the owner took that back. Cancel it on the Mac.";
 "job.cancel.not_cancellable" = "This job is voided or credited, so it can’t be cancelled.";
-"job.cancel_qc" = "Record the QC result on the Mac";
 "job.cancel_qc.why" = "A job in QC isn’t cancelled: on the Mac, record whether it’s scrapped, reprinted or sent back.";
 "qcfail.title" = "Fail QC";
 "qcfail.what_went_wrong" = "What went wrong?";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "Inspector";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "Select an inspector";
+"qcfail.severity_required" = "Choose a severity";
+"qcfail.settings_changed" = "The shop’s QC settings changed while this was open. Nothing was written; open it again.";
 "qcfail.true_cost" = "True cost";
 "qcfail.filament" = "Filament";
 "qcfail.machine" = "Machine time";

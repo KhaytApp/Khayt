@@ -1392,7 +1392,6 @@
 "job.cancel.busy" = "Outra alteração ainda está sendo salva. Tente cancelar o pedido de novo em instantes.";
 "job.cancel.not_granted" = "Este celular não pode mais cancelar pedidos: o dono retirou essa permissão. Cancele no Mac.";
 "job.cancel.not_cancellable" = "Este pedido foi anulado ou creditado, então não pode ser cancelado.";
-"job.cancel_qc" = "Registre o resultado do controle no Mac";
 "job.cancel_qc.why" = "Um pedido em controle de qualidade não é cancelado: registre no Mac se ele foi descartado, reimpresso ou devolvido.";
 "qcfail.title" = "Reprovar no QC";
 "qcfail.what_went_wrong" = "O que deu errado?";
@@ -1405,6 +1404,8 @@
 "qcfail.inspector" = "Inspetor";
 "qcfail.inspector_none" = "—";
 "qcfail.inspector_required" = "Selecione um inspetor";
+"qcfail.severity_required" = "Escolha a gravidade";
+"qcfail.settings_changed" = "As configurações de QC da oficina mudaram enquanto isto estava aberto. Nada foi gravado; abra de novo.";
 "qcfail.true_cost" = "Custo real";
 "qcfail.filament" = "Filamento";
 "qcfail.machine" = "Tempo de máquina";
