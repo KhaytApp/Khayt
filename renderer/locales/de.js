@@ -3868,6 +3868,7 @@
   "qc.sev.minor": "Gering",
   "qc.failed": "QK fehlgeschlagen",
   "qc.failed_recorded": "QK-Fehler erfasst",
+  "qc.fail_not_allowed": "Dieser Auftrag wartet nicht mehr auf die Prüfung, daher kann kein Fehler erfasst werden. Nichts wurde geändert.",
   "qc.awaiting": "Warten auf QK",
   "qc.after_fail_title": "Fehlgeschlagener Auftrag",
   "qc.after_fail_hint": "Erstelle einen verknüpften Nachdruck oder verschrotte diesen Auftrag. Das verbrauchte Filament ist bereits als Abfall verbucht — ein Nachdruck ist ein neuer Auftrag.",

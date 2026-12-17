@@ -19,7 +19,7 @@ struct ChamberLightButton: View {
             } label: {
                 Label(words.callIt(on ? "mac.light_button_on" : "mac.light_button_off"),
                       systemImage: on ? "lightbulb.fill" : "lightbulb")
-                    .font(.caption.weight(.medium))
+                    .font(TypeScale.caption(weight: .medium))
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(.regularMaterial, in: Capsule())
             }
@@ -60,7 +60,7 @@ struct CameraAndLight: View {
                     .onDisappear { camera.unwatch(machine.id) }
                 if keptAwake {
                     Text(words.callIt("mac.cam_awake_note"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -80,13 +80,13 @@ struct CameraAndLight: View {
                 }
                 if case .failed(let was) = light {
                     Text(words.callIt(was ? "mac.light_failed_on" : "mac.light_failed_off"))
-                        .font(.callout).foregroundStyle(Khayt.late)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.late)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Khayt.late.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
                 }
                 Text(words.callIt("mac.light_note"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

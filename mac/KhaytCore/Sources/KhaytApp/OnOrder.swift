@@ -23,7 +23,7 @@ struct OnOrderCard: View {
                 CapsLabel(shop.words.callIt("po.title"), tint: Role.text3)
                 Spacer()
                 Text(shop.words.counting(orders.count, "mac.orders_word"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
                 ForEach(orders) { order in
@@ -44,12 +44,12 @@ struct OnOrderCard: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(order.itemName).lineLimit(1)
-                    Text(said).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(said).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 // What is still to come, which is the figure the shop is
                 // waiting on — not what was ordered, which it already knows.
-                Text(amount).font(.callout).monospacedDigit()
+                Text(amount).font(TypeScale.body()).monospacedDigit()
                 Button(shop.words.callIt(order.receivedSoFar > 0
                                          ? "po.receive_more" : "po.receive")) {
                     shop.receivingGoods = order
@@ -167,10 +167,10 @@ struct SuspectOrdersCard: View {
             // it.
             CapsLabel(shop.words.callIt("mac.overpriced_orders"), tint: Role.text3)
             Text(shop.words.callIt("po.suspect_head"))
-                .font(.callout).fontWeight(.medium)
+                .font(TypeScale.body()).fontWeight(.medium)
                 .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("po.suspect_sub"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             ForEach(shop.suspectOrders) { suspect in
@@ -179,7 +179,7 @@ struct SuspectOrdersCard: View {
                     Spacer(minLength: 8)
                     Text(Money.text(suspect.currentTotal, currency))
                         .monospacedDigit().foregroundStyle(Khayt.faint)
-                    Image(systemName: "arrow.forward").font(.caption2).foregroundStyle(Khayt.faint)
+                    Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     if let now = suspect.suggestedTotal {
                         Text(Money.text(now, currency)).monospacedDigit().fontWeight(.medium)
                         Button(shop.words.callIt("po.fix_btn")) { confirming = suspect }
@@ -188,14 +188,14 @@ struct SuspectOrdersCard: View {
                         // Nothing to derive a price from, so there is no button
                         // to press — said, rather than offered and refused.
                         Text(shop.words.callIt("po.fix_manual"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 5)
             }
 
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(.secondary)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
         .confirmationDialog(

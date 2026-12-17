@@ -88,9 +88,9 @@ struct VoidInvoiceSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("inv.void_btn")).font(.headline)
+            Text(shop.words.callIt("inv.void_btn")).font(TypeScale.title())
             Text(shop.words.callIt("inv.void_confirm", ["id": .string(subject.id)]))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(shop.words.callIt("inv.void_reason")).foregroundStyle(.secondary)
@@ -106,7 +106,7 @@ struct VoidInvoiceSheet: View {
                             "grams": .string(String(Int(material.weight.rounded()))),
                             "material": .string(material.material),
                         ]))
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
                 .toggleStyle(.checkbox)
@@ -159,10 +159,10 @@ struct CreditNoteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("cn.title")).font(.headline)
+            Text(shop.words.callIt("cn.title")).font(TypeScale.title())
             if let job {
                 Text(shop.words.callIt("cn.ref_order") + ": " + job.reference + " · " + Money.text(job.price, code))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
             if loaded && room < 0.01 {
                 Text(shop.words.callIt("cn.nothing_left")).foregroundStyle(.secondary)
@@ -182,7 +182,7 @@ struct CreditNoteSheet: View {
                 // "Up to X", and red with the room named once the box is above it.
                 let over = Self.over(amount, room: room, full: full)
                 Text(shop.words.callIt(over ? "cn.over_room" : "cn.up_to", ["amount": .string(Money.text(room, code))]))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(over ? AnyShapeStyle(Khayt.late) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 4) {
@@ -260,18 +260,18 @@ struct CreditPaperSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(shop.words.callIt("doc.credit_note")).font(.headline)
-                    Text(request.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(shop.words.callIt("doc.credit_note")).font(TypeScale.title())
+                    Text(request.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
-                Text(request.number).font(.callout.monospaced()).foregroundStyle(.secondary)
+                Text(request.number).font(TypeScale.body().monospaced()).foregroundStyle(.secondary)
             }
             .padding(16)
             Divider()
             InvoicePaperView(paper: paper).frame(minWidth: 620, minHeight: 520)
             Divider()
             HStack {
-                if let saved { Text(saved).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                if let saved { Text(saved).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer()
                 Button(shop.words.callIt("common.close")) { shop.clearQuestion() }
                     .keyboardShortcut(.cancelAction)
@@ -320,11 +320,11 @@ struct RmaSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("qc.rma_title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("qc.rma_title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             Label(shop.words.callIt(inWindow ? "qc.within_warranty" : "qc.out_of_warranty"),
                   systemImage: inWindow ? "checkmark.shield" : "exclamationmark.shield")
-                .font(.callout)
+                .font(TypeScale.body())
             VStack(alignment: .leading, spacing: 4) {
                 Text(shop.words.callIt("qc.rma_reason")).foregroundStyle(.secondary)
                 TextField(shop.words.callIt("qc.rma_reason_ph"), text: $reason).textFieldStyle(.roundedBorder)
@@ -336,7 +336,7 @@ struct RmaSheet: View {
             }
             Toggle(shop.words.callIt("qc.within_warranty"), isOn: $within).toggleStyle(.checkbox)
             if resolution == "refund" {
-                Text(shop.words.callIt("mac.rma_refund_hint")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.rma_refund_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -377,9 +377,9 @@ struct ReprintSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("oe.reprint")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            Text(shop.words.callIt("mac.reprint_hint")).font(.callout).foregroundStyle(.secondary)
+            Text(shop.words.callIt("oe.reprint")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("mac.reprint_hint")).font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker(shop.words.callIt("qc.reprint_cost"), selection: $cost) {
                 Text(shop.words.callIt("qc.cost_billable")).tag("billable")
@@ -415,8 +415,8 @@ struct OrderHistorySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("ord.timeline_title")).font(.headline)
-            Text(request.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("ord.timeline_title")).font(TypeScale.title())
+            Text(request.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             Picker("", selection: $edits) {
                 Text(shop.words.callIt("ord.timeline")).tag(false)
                 Text(shop.words.callIt("ord.edit_history")).tag(true)
@@ -483,7 +483,7 @@ struct OrderHistorySheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     if let at = entry.at.flatMap(Self.date) {
                         Text(shop.words.say(at, Date.FormatStyle(date: .abbreviated, time: .shortened)))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     ForEach(entry.fields, id: \.field) { f in
                         HStack(spacing: 6) {
@@ -491,7 +491,7 @@ struct OrderHistorySheet: View {
                                 .fontWeight(.medium)
                             Text(f.from.isEmpty ? "—" : f.from).foregroundStyle(.secondary)
                             Image(systemName: "arrow.forward")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
                             Text(f.to.isEmpty ? "—" : f.to)
                         }

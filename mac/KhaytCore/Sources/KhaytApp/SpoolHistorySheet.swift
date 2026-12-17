@@ -40,21 +40,21 @@ struct SpoolHistorySheet: View {
     var body: some View {
         SheetFrame(width: 460) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("mac.spool_history")).font(.headline)
-                Text(spool.label(shop.words)).font(.callout)
+                Text(shop.words.callIt("mac.spool_history")).font(TypeScale.title())
+                Text(spool.label(shop.words)).font(TypeScale.body())
                     .foregroundStyle(.secondary).lineLimit(1)
             }
 
             if uses.isEmpty {
                 Text(shop.words.callIt("mac.spool_history_empty"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .padding(.vertical, 8)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(uses.enumerated()), id: \.offset) { index, use in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(use.date.isEmpty ? "—" : use.date)
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .monospacedDigit().frame(width: 84, alignment: .leading)
                             // The job as it was NAMED at the time, falling back
                             // to its id. A spool spent on a job since deleted
@@ -68,7 +68,7 @@ struct SpoolHistorySheet: View {
                                 if let shown = use.lot ?? (lot.isEmpty ? nil : lot) {
                                     Text(shop.words.callIt("mac.lot_label", ["lot": .string(shown)])
                                          + (use.lot == nil ? " " + shop.words.callIt("mac.lot_inferred") : ""))
-                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                                 }
                             }
                             Spacer(minLength: 8)
@@ -102,7 +102,7 @@ struct SpoolHistorySheet: View {
                     }
                     .buttonStyle(.link)
                     if let copied {
-                        Text(copied).font(.caption).foregroundStyle(.secondary)
+                        Text(copied).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()

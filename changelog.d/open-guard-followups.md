@@ -1,0 +1,3 @@
+- Opening a model from a linked folder with no slicer set works again when the folder was picked through a shortcut or link: it is now checked by where it really is.
+- Attachments open with your computer's own app only when they are a model, a machine file, a picture, a PDF or text, an office document without macros, a video or a zip: the same list as the Mac app. Any other attachment is shown in its folder instead of opened. Old Word and Excel files (.doc, .xls) and Markdown now show in their folder too.
+- Opening a file from Downloads, Documents or the Desktop no longer opens web pages there; the app's own status pages still open.

@@ -149,7 +149,7 @@ struct LibraryLocationSettings: View {
                     .disabled(shop.libraryMoveBusy || !shop.canMoveJobs)
                 }
             }
-            Text(shop.words.callIt("mac.linked_hint"))
+            Text(shop.words.callIt("mac.linked_hint") + " " + shop.words.callIt("mac.linked_open_with"))
                 .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // ── MODELS THE DRIVE KEEPS ONLINE ONLY ───────────────────────

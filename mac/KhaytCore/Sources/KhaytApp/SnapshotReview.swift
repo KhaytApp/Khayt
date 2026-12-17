@@ -259,6 +259,79 @@ extension Snapshot {
         } else {
             notes.append("[\(lang)] c2b-catalogue-product: the sample has no product")
         }
+        // C2b batch 9: the new job sheet's cost row at the sheet's width,
+        // with seven- and six-figure amounts (made up, no engine), and small
+        // ones beside it. The figure must never be the part that is cut.
+        flat.append(("c2b-money-chips", CGSize(width: NewJobSheet.width, height: 150), AnyView(
+            VStack(alignment: .leading, spacing: 14) {
+                CostBreakdownRow(shop: shop, material: 1_234_567.89, machine: 987_654.32, labour: 456_789.12, buffer: 123_456.78)
+                CostBreakdownRow(shop: shop, material: 245_830.50, machine: 18_420.75, labour: 96_300, buffer: 4_015.25)
+                CostBreakdownRow(shop: shop, material: 12.5, machine: 3.2, labour: 0, buffer: 1.1)
+            }
+            .padding(20)
+            .frame(width: NewJobSheet.width, alignment: .leading)
+            .background(Khayt.surface))))
+        // J11 B2: "May cancel jobs" on the paired phones (Figma 318:310 off,
+        // 318:348 on, 318:388 Arabic on). The frames' four phones, made up and
+        // in memory; the tick under the manager's row only, as the owner sees it.
+        let now = Date()
+        func phone(_ id: String, _ name: String, code: Bool, role: String?, days: Double) -> LanDevices.Listed {
+            var p = LanDevices.Listed(id: id, name: name, createdAt: now.addingTimeInterval(-86_400 * 20),
+                                      lastSeenAt: now.addingTimeInterval(-86_400 * days))
+            p.codePaired = code; p.role = role; p.rolesVersion = code ? 1 : nil
+            return p
+        }
+        let phones: [(LanDevices.Listed, String)] = [
+            (phone("p1", "Turki's iPhone", code: false, role: nil, days: 0), "owner"),
+            (phone("p2", "Reem's iPhone", code: true, role: "operator", days: 0), "operator"),
+            (phone("p3", "Workshop iPad", code: true, role: "viewer", days: 27), "viewer"),
+            (phone("p4", "Faisal's iPhone", code: true, role: "manager", days: 26), "manager"),
+        ]
+        let roles = ["viewer", "operator", "manager", "owner"]
+        for (name, ticked) in [("j11-phones-may-cancel-off", false), ("j11-phones-may-cancel-on", true)] {
+            flat.append((name, CGSize(width: 680, height: 560), AnyView(
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(shop.words.callIt("mac.phones_title")).font(TypeScale.title())
+                    ForEach(phones, id: \.0.id) { phone, role in
+                        PairedPhoneRow(phone: phone, role: role, settable: phone.codePaired ? roles : ["owner"],
+                                       mayRemove: true, words: shop.words)
+                        if role == "manager" { PhoneCancelGrantRow(ticked: ticked, words: shop.words) }
+                        Divider()
+                    }
+                    Text(shop.words.callIt("mac.phones_roles_note"))
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(24)
+                .frame(width: 680, alignment: .topLeading)
+                .background(Khayt.surface)
+                .environment(\.photographFlat, true))))
+        }
+        // C2b batch 10: the money sheets themselves, on the sample's part-paid
+        // job, as they open (nothing typed, nothing pressed), so a cut figure
+        // in payment, plan, invoice or reversal shows in a shot.
+        if let job = live.first(where: { $0.paidAmount > 0.005 && !$0.isSettled }) {
+            let hold = Shop.PendingHold(id: job.id, project: job.project)
+            flat.append(("c2b-sheet-payment", CGSize(width: PaymentSheet.width, height: 560),
+                         AnyView(PaymentSheet(shop: shop, subject: hold).background(Khayt.surface))))
+            flat.append(("c2b-sheet-plan", CGSize(width: 640, height: 520),
+                         AnyView(PaymentPlanSheet(shop: shop, job: job).background(Khayt.surface))))
+            flat.append(("c2b-sheet-invoice", CGSize(width: 620, height: 520),
+                         AnyView(InvoiceSheet(shop: shop, subject: hold).background(Khayt.surface))))
+            flat.append(("c2b-sheet-void", CGSize(width: VoidInvoiceSheet.width, height: 380),
+                         AnyView(VoidInvoiceSheet(shop: shop, subject: hold).background(Khayt.surface))))
+            flat.append(("c2b-sheet-credit-note", CGSize(width: CreditNoteSheet.width, height: 420),
+                         AnyView(CreditNoteSheet(shop: shop, subject: hold).background(Khayt.surface))))
+        } else {
+            notes.append("[\(lang)] c2b-sheet-*: the sample has no part-paid job")
+        }
+        // QC severity (Figma 324:151: QC-A English, QC-AR Arabic): the Fail QC
+        // sheet as it opens, Major chosen, on a sample job. Nothing is pressed.
+        if let job = shop.orders.first {
+            flat.append(("qc-fail-severity", CGSize(width: QcFailSheet.width, height: shop.qcReprintFlow ? 470 : 300),
+                         AnyView(QcFailSheet(shop: shop, subject: Shop.PendingHold(id: job.id, project: job.project))
+                            .background(Khayt.surface))))
+        }
         for (name, size, view) in flat {
             let url = langDir.appending(path: "review-\(name).png")
             // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.

@@ -304,10 +304,10 @@ struct MachineHeadsSection: View {
             switch pretend.map(Read.rows) ?? read {
             case .reading:
                 Text(words.callIt("mac.heads_reading"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             case .unread:
                 Text(words.callIt("mac.heads_unread"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .rows(let rows):
                 // Page 29, frame 1: one nozzle per tool, in its spool's colour,
@@ -317,10 +317,10 @@ struct MachineHeadsSection: View {
                     ForEach(rows) { row in column(row, words) }
                 }
                 Text(words.callIt("mach.heads_note"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let problem = shop.moveProblem {
-                    Text(problem).font(.callout).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
+                    Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

@@ -4049,6 +4049,7 @@ final class Words {
         "mac.linked_unlink": ["en": "Unlink", "ar": "افصل"],
         "mac.linked_rescan": ["en": "Look for new models", "ar": "ابحث عن نماذج جديدة"],
         "mac.linked_hint": ["en": "A NAS, an external drive or a shared folder: its models appear in the library, measured and pictured, and stay exactly where they are — nothing is copied, moved or deleted. Unlinking takes them out of the library and leaves the files alone.", "ar": "خادم تخزين أو قرص خارجي أو مجلد مشترك: تظهر نماذجه في المكتبة مقيسة ومصوّرة وتبقى في مكانها تمامًا — لا يُنسخ شيء ولا يُنقل ولا يُحذف. الفصل يُخرجها من المكتبة ويترك الملفات كما هي."],
+        "mac.linked_open_with": ["en": "A file given an “Open With” choice in Finder is skipped when a folder is read, and Khayt won’t open it.", "ar": "يتجاوز خيط عند قراءة المجلد أي ملف اخترت له «فتح باستخدام» في Finder، ولن يفتحه."],
         "mac.linked_not_vault": ["en": "That folder is the library\u{2019}s own — it is indexed already.", "ar": "هذا المجلد هو مجلد المكتبة نفسه — مفهرس من قبل."],
         "mac.linked_holds_library": ["en": "That folder holds the library\u{2019}s own folder. Link a folder inside it instead.", "ar": "هذا المجلد يحوي مجلد المكتبة. اربط مجلدًا بداخله بدلًا منه."],
         "mac.linked_system": ["en": "Khayt can\u{2019}t link that folder: it holds the computer\u{2019}s own files or private settings. Choose the folder your models are in.", "ar": "لا يمكن ربط هذا المجلد: فيه ملفات الجهاز نفسه أو إعداداته الخاصة. اختر المجلد الذي فيه نماذجك."],

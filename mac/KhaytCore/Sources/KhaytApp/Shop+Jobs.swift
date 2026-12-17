@@ -13,6 +13,9 @@ extension Shop {
     static let failureTypes = ["bed_adhesion", "nozzle_jam", "warping", "stringing",
                                "operator_error", "design_issue", "power_failure",
                                "material_quality", "layer_shift", "other"]
+    /// How bad a QC failure is, in the shared rule's order (`SEVERITIES` in
+    /// `lib/qc-failure.js`); the first is the sheet's default.
+    nonisolated static let qcSeverities = ["major", "minor"]
 
     /// Record a QC failure and send the job back to be printed again.
     ///
@@ -26,7 +29,11 @@ extension Shop {
     /// linked job is made in the same write (`lib/reprint.js`) — what the
     /// desktop does, and what the first-pass and RMA figures count. Nil (QC
     /// off) sends the same job back to Pending, as it always has.
-    func recordQcFailure(_ id: Order.ID, failureType: String, reason: String,
+    ///
+    /// `severity` is the sheet's Major or Minor (Figma 324:151, the desktop's
+    /// `qcFailSeverity`), major unless the shop says otherwise. The shared rule
+    /// reads anything but "major" or "minor" as major.
+    func recordQcFailure(_ id: Order.ID, failureType: String, severity: String = "major", reason: String,
                          weight: Double, inspector: String? = nil, next: QcNext? = nil) async {
         moveProblem = nil
         guard permitted("orders", "edit") else { return }
@@ -44,7 +51,7 @@ extension Shop {
         let attempt = energyMeter()?.attempt(for: id)
         var wrote: QcFailWrite?
         let actor = actorHere
-        let failure = QcFailureBook.Failure(failureType: failureType, severity: "major", reason: reason,
+        let failure = QcFailureBook.Failure(failureType: failureType, severity: severity, reason: reason,
                                             weight: weight, inspector: inspector)
         do {
             try await StoreWriter.update(

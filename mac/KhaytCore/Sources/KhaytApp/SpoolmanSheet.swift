@@ -17,9 +17,9 @@ struct SpoolmanSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.spoolman_import")).font(.headline)
+            Text(shop.words.callIt("mac.spoolman_import")).font(TypeScale.title())
             Text(shop.words.callIt("mac.spoolman_hint"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             LabeledContent(shop.words.callIt("mac.spoolman_address")) {
                 TextField("", text: $address, prompt: Text(verbatim: "192.168.1.20:7912"))

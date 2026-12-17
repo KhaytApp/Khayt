@@ -16,7 +16,7 @@ struct MachineLifeBadge: View {
             } icon: {
                 Image(systemName: machine.isRetired ? "archivebox" : "wrench.and.screwdriver")
             }
-            .font(.caption.weight(.medium))
+            .font(TypeScale.caption(weight: .medium))
             .foregroundStyle(machine.isRetired ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
@@ -180,7 +180,7 @@ struct RetiredMachines: View {
             DisclosureGroup(isExpanded: $open) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(shop.words.callIt("mac.life_retired_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(retired) { machine in
@@ -195,7 +195,7 @@ struct RetiredMachines: View {
                 .padding(.top, 8)
             } label: {
                 Text(shop.words.callIt("mac.life_retired_list", ["n": .string(shop.words.numeral(retired.count))]))
-                    .font(.headline)
+                    .font(TypeScale.title())
             }
         }
     }
@@ -222,7 +222,7 @@ struct RetiredActions: View {
             .disabled(!shop.canMoveJobs)
             if let verdict, !verdict.ok {
                 Text(shop.cannotDeleteSentence(verdict))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -21,16 +21,16 @@ struct TelemetryCard: View {
         if shown || Telemetry.shared.shouldAsk(shop) {
             VStack(alignment: .leading, spacing: 8) {
                 Label(shop.words.callIt("mac.tel_card_title"), systemImage: "hand.raised")
-                    .font(.headline)
+                    .font(TypeScale.title())
                 Text(shop.words.callIt("mac.tel_card_body"))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Toggle(isOn: $alsoUsage) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(shop.words.callIt("mac.tel_card_usage"))
                         Text(shop.words.callIt("tel.usage_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -57,7 +57,7 @@ struct TelemetryCard: View {
 
     private var note: some View {
         Text(shop.words.callIt("mac.tel_card_later"))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -87,7 +87,7 @@ struct TelemetrySettings: View {
         let consent = shop.telemetryConsent
         Section(shop.words.callIt("tel.section")) {
             Text(shop.words.callIt(ActiveCountSender.READY ? "tel.hint_count" : "tel.hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // Each switch says only its own stream. The other is read off the
             // book inside the write, never from this draw's `consent`, which
@@ -128,7 +128,7 @@ struct TelemetrySettings: View {
             .disabled(testing)
             if testing { ProgressView().controlSize(.small) }
             if let testResult {
-                Text(shop.words.callIt(testResult)).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt(testResult)).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -148,7 +148,7 @@ struct TelemetrySettings: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(shop.words.callIt(title))
             Text(shop.words.callIt(hint))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -157,12 +157,12 @@ struct TelemetrySettings: View {
     /// built, and nothing else. The spec's "View what's collected".
     @ViewBuilder private func collected(_ consent: TelemetryConsent) -> some View {
         if !consent.any {
-            Text(shop.words.callIt("tel.nothing")).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("tel.nothing")).font(TypeScale.caption()).foregroundStyle(.secondary)
         } else if let file = Telemetry.file(for: shop), let json = Telemetry.shared.pending(file: file) {
-            Text(shop.words.callIt("tel.view_hint")).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("tel.view_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
             ScrollView {
                 Text(json)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(TypeScale.figure(.caption, weight: .regular))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // JSON reads left to right in either language.
@@ -170,7 +170,7 @@ struct TelemetrySettings: View {
             }
             .frame(maxHeight: 220)
         } else {
-            Text(shop.words.callIt("mac.tel_queue_empty")).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("mac.tel_queue_empty")).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 }

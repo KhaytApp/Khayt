@@ -25,8 +25,8 @@ struct BnplLinkSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.bnpl_title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("mac.bnpl_title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             if let job {
                 HStack {
                     Text(shop.words.callIt("bnpl.amount_label")).foregroundStyle(.secondary)
@@ -36,7 +36,7 @@ struct BnplLinkSheet: View {
             let offered = shop.bnplProvidersOffered
             if offered.isEmpty {
                 Text(shop.words.callIt("mac.bnpl_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Two at most: the providers this app makes links for.
@@ -58,7 +58,7 @@ struct BnplLinkSheet: View {
         let name = provider == "tamara" ? "Tamara" : "Tabby"
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(verbatim: name).font(.body.weight(.semibold))
+                Text(verbatim: name).font(TypeScale.body(weight: .semibold))
                 Spacer()
                 if busy == provider { ProgressView().controlSize(.small) }
                 Button(shop.words.callIt(busy == provider ? "bnpl.generating" : "bnpl.generate")) {
@@ -69,7 +69,7 @@ struct BnplLinkSheet: View {
             if let out = made[provider] {
                 if let url = out.url {
                     Text(verbatim: url)
-                        .font(.caption.monospaced())
+                        .font(TypeScale.caption().monospaced())
                         .textSelection(.enabled)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
@@ -85,11 +85,11 @@ struct BnplLinkSheet: View {
                     }
                     if out.watched {
                         Text(shop.words.callIt("mac.bnpl_watching"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else if let problem = out.problem {
-                    Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
