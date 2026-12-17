@@ -311,7 +311,58 @@
     return rows;
   }
 
-  const api = { hourlyRateOf, hoursFor, breakdown, attach, fullCostOf, partsOf, totals, byGroup };
+  /**
+   * WHAT A FAILED JOB IS COSTED FROM: the `input` `attach` takes, for one job,
+   * from what the host knows about it. `opts`: `{ machines, settings, ended,
+   * attempt, inspected }`.
+   *
+   *   ended      the machine's last print end as this host saw it
+   *              (`{ orderId, durationS, progress }`), used only when it was
+   *              THIS job's; the window's renderer/print-ends.js keeps it
+   *   attempt    a plug's reading for this job's attempt, used only when the
+   *              job carries no measured energy of its own; `spent` names the
+   *              job then, so the host forgets the reading once it is written
+   *   inspected  a QC failure: the print ran to the end (progress 100), and
+   *              the job's own recorded time and energy are what it used
+   *
+   * Moved here from renderer/waste.js failedCostingFor (which now hands it the
+   * window's live readings) so a host with NO live readings, the LAN QC-fail
+   * route in main, costs a failure by the same rule from the book alone:
+   * `ended` and `attempt` null. test/fixtures/qc-fail-costing-vectors.json
+   * holds it, and KhaytCore QcFailureBook.failedCosting, to the same cases.
+   * → `{ costing, spent }`.
+   */
+  function costingFor(order, opts) {
+    const o = order || {};
+    const p = opts || {};
+    const inspected = !!p.inspected;
+    const mid = String(o.machineId || '');
+    const list = Array.isArray(p.machines) ? p.machines : [];
+    const machine = mid ? list.find((m) => m && m.id === mid) || null : null;
+    const lastEnd = p.ended || null;
+    const ended = lastEnd && lastEnd.orderId === o.id ? lastEnd : null;
+    const costing = {};
+    if (machine) costing.machine = machine;
+    // Only the tariff travels, as on the Mac: a failure is charged what the
+    // shop pays for power rather than the built-in default.
+    const tariff = p.settings ? p.settings.elecRate : null;
+    if (tariff !== undefined && tariff !== null && tariff !== '') costing.settings = { elecRate: tariff };
+    if (ended && ended.durationS > 0) costing.actualHours = ended.durationS / 3600;
+    else if (inspected && +o.actualPrintTime > 0) costing.actualHours = +o.actualPrintTime;
+    if (inspected) costing.progress = 100;
+    else if (ended && ended.progress > 0) costing.progress = ended.progress;
+    let spent = null;
+    if (inspected && +o.actualEnergyWh > 0) {
+      costing.energy = { wh: +o.actualEnergyWh };
+      if (o.actualEnergy && o.actualEnergy.coverage !== undefined) costing.energy.coverage = o.actualEnergy.coverage;
+    } else if (p.attempt) {
+      costing.energy = p.attempt;
+      spent = o.id;
+    }
+    return { costing, spent };
+  }
+
+  const api = { hourlyRateOf, hoursFor, breakdown, attach, fullCostOf, partsOf, totals, byGroup, costingFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytFailedPrintCost = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

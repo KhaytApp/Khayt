@@ -362,6 +362,51 @@ async function mergeOrderFromDisk(id, opts) {
  *    not re-stamp what the phone wrote, or the phone's next edit from that rev is refused as stale.
  * → true when something was taken.
  */
+/**
+ * The waste row a LAN write sent with a job (`payload.waste`, lib/lan-rest.js orderQcFail), taken
+ * into this window's copy: the row added once, and its draw (`waste.drawn`) taken off this
+ * window's own spools, with the usage line the book wrote (from `payload.spools`).
+ * → whether anything was taken.
+ */
+function takeLanWasteAndSpools(payload) {
+  // The phone's draw is applied to THIS window's spools as a change (waste.drawn: which
+  // spool, how many grams), not by taking the disk's spool whole: a desk deduction still
+  // waiting for its save is kept, and a desk and a phone failure both come off the shelf.
+  // Once per waste row: a row this window already holds has had its draw applied.
+  const w = payload && payload.waste;
+  if (!w || typeof w !== 'object' || !w.id || typeof wasteLog === 'undefined') return false;
+  if (wasteLog.some((x) => x && x.id === w.id)) return false;
+  wasteLog.unshift(w);
+  const sent = payload && Array.isArray(payload.spools) ? payload.spools : [];
+  if (Array.isArray(w.drawn) && typeof inventory !== 'undefined') {
+    for (const d of w.drawn) {
+      const grams = Math.max(0, +((d && d.grams)) || 0);
+      if (!d || d.spoolId == null || grams <= 0) continue;
+      const mine = inventory.find((x) => x && x.id === d.spoolId);
+      if (!mine) continue;   // deleted here since: the filament went with it
+      mine.weight = Math.max(0, (+mine.weight || 0) - grams);
+      // The usage line the book wrote for this failure (tagged with its waste id), for the lot recall.
+      const theirs = sent.find((s) => s && s.id === d.spoolId);
+      const line = theirs && Array.isArray(theirs.usageHistory)
+        ? theirs.usageHistory.find((h) => h && typeof h === 'object' && String(h.wasteId) === String(w.id))
+        : null;
+      if (line) {
+        if (!Array.isArray(mine.usageHistory)) mine.usageHistory = [];
+        const copy = {};
+        for (const [k, v] of Object.entries(line)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          copy[k] = v;
+        }
+        mine.usageHistory.unshift(copy);
+        if (mine.usageHistory.length > 200) mine.usageHistory.length = 200;   // lib/order-deduction.js USAGE_CAP
+      }
+    }
+  }
+  if (typeof renderWasteLog === 'function') renderWasteLog();
+  if (typeof renderInventory === 'function' && document.querySelector('#inventory-tab.active')) renderInventory();
+  return true;
+}
+
 async function mergeCollectionsFromDisk(names) {
   const list = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
   if (!list.length) return false;
@@ -837,6 +882,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (k === 'id' || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
           order[k] = v;
         }
+        // A phone's Fail QC (lib/lan-rest.js orderQcFail) wrote a waste row and took grams off spools
+        // in the same write: this copy takes them too, before its save below, or the save would write
+        // the shelf back as it was and the row would be lost.
+        takeLanWasteAndSpools(payload);
         // What the move OWES (the customer's message, webhooks, deduction) was
         // written with it (lib/lan-owed.js) and is drained, not run here: the
         // same drain runs at launch for a move made with this window closed.

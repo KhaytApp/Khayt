@@ -3863,6 +3863,7 @@
   "qc.inspector_required": "検査担当を選択してください",
   "qc.weight_measured": "{source} による実測 — 停止までに使った量です。",
   "qc.weight_typed": "この印刷は計測されていません。使った量を入力してください。フィラメントは在庫から差し引かれます。",
+  "qc.weight_too_much": "このジョブは最大 {max} g です。重さを確認してください。",
   "qc.severity": "重大度",
   "qc.sev.major": "重大",
   "qc.sev.minor": "軽微",
