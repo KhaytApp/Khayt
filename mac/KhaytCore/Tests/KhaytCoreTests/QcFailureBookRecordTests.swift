@@ -27,7 +27,8 @@ import Testing
 
     static func record(_ root: inout [String: JSONValue], next: QcFailureBook.Next? = nil,
                        lastEnds: [String: QcFailureBook.LastEnd] = [:],
-                       attempt: KhaytEngine.EnergyReading? = nil) async throws -> QcFailureBook.Recorded {
+                       attempt: KhaytEngine.EnergyReading? = nil,
+                       offlineIdTag: [UInt8]? = nil) async throws -> QcFailureBook.Recorded {
         try await QcFailureBook.record(
             &root, jobId: "J-1",
             failure: .init(failureType: "layer_shift", severity: "minor", reason: "lid shifted",
@@ -35,7 +36,7 @@ import Testing
             next: next, engine: try KhaytEngine(), now: now, today: "2026-12-16",
             wasteId: "W-1", defaultReason: "Fail QC", lastEnds: lastEnds, attempt: attempt,
             tokens: (tracking: Array(repeating: 1, count: 16), quoteApproval: Array(repeating: 2, count: 16)),
-            partIdBase: "PRT-x")
+            partIdBase: "PRT-x", offlineIdTag: offlineIdTag)
     }
 
     static func job(_ root: [String: JSONValue], _ id: String = "J-1") -> [String: JSONValue] {
@@ -151,5 +152,25 @@ import Testing
 
         // And a scrapped job cannot fail again.
         await #expect(throws: QcFailureBook.Refusal.scrapped) { _ = try await Self.record(&root) }
+    }
+
+    /// The iPhone's reprint (`offlineIdTag`): the phone's copy of the settings
+    /// travels no outbox, so a number taken from it would be handed out again
+    /// by the Mac — a duplicated tax invoice number. No number, no counter
+    /// moved, and the counter-free id the phone's offline jobs always had.
+    @Test("a reprint made offline takes no invoice number and moves no counter")
+    func reprintOffline() async throws {
+        var mac = Self.book()
+        let onMac = try #require(try await Self.record(&mac, next: .reprint(cost: "shop")).reprintId)
+        #expect(Self.job(mac, onMac)["jobNumber"] != nil, "the Mac numbers it")
+
+        var phone = Self.book()
+        let settingsBefore = phone["settings"]
+        let made = try await Self.record(&phone, next: .reprint(cost: "shop"), offlineIdTag: [0xab, 0xcd])
+        let id = try #require(made.reprintId)
+        #expect(phone["settings"] == settingsBefore, "no counter moved")
+        #expect(Self.job(phone, id)["jobNumber"] == nil, "no number taken")
+        #expect(id.hasSuffix("-abcd"), "the counter-free offline id: \(id)")
+        #expect(Self.job(phone, id)["reprintOf"] == .string("J-1"))
     }
 }

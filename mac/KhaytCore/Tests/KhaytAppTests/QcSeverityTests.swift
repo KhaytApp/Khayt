@@ -49,7 +49,7 @@ struct QcSeverityTests {
 
         let shop = try LockRound3Tests.source("Shop+Jobs.swift")
         #expect(shop.contains(#"severity: String = "major""#), "callers that do not ask keep the desktop's default")
-        #expect(shop.contains("failure: .init(failureType: failureType, severity: severity,"))
+        #expect(shop.contains("QcFailureBook.Failure(failureType: failureType, severity: severity,"))
         #expect(!shop.contains(#"severity: "major", reason"#), "no hard-coded severity left in the write")
     }
 }

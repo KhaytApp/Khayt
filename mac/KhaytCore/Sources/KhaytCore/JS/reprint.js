@@ -159,6 +159,10 @@
    * `ctx` is `newOrder`'s (`{ settings, now, tokens, consumables, clients }`)
    * plus `inventory`, `reason`, `cost` and `partIdBase`. `ctx.settings` is
    * advanced (the invoice counter), so the caller writes it back with the log.
+   * `ctx.offline` (a phone writing its own book, whose settings travel no
+   * outbox): no number is allocated and no counter moves, as for every job the
+   * phone makes (`KhaytOrderNew.newOrder`'s `offline`); `ctx.tokens.id` then
+   * makes the counter-free id.
    */
   function create(originalId, printLog, ctx) {
     const c = ctx || {};
@@ -172,7 +176,7 @@
       settings, inventory: c.inventory, consumables: c.consumables,
     }, c.partIdBase || `${originalId}-R`), {
       settings, orders: log, now: c.now, tokens: c.tokens,
-      consumables: c.consumables, clients: c.clients,
+      consumables: c.consumables, clients: c.clients, offline: c.offline === true,
     });
     // The customer's name travels on the record, as every other job's does.
     if (original.client && !made.client) made.client = original.client;

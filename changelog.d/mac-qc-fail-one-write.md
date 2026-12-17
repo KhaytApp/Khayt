@@ -1,0 +1,2 @@
+- Mac: with QC reprints off, failing an inspection and sending the job back to Pending is now one step. If the move to Pending is refused (for example, by a hard work-in-progress limit), nothing is recorded, so trying again no longer logs a second waste entry or takes the filament off the spool twice.
+- Mac: failing QC on a job that was already scrapped now says it was scrapped, instead of saying it is no longer waiting for inspection.

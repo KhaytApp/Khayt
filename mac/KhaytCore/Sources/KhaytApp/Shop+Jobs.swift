@@ -49,42 +49,24 @@ extension Shop {
         // read here on the main actor and handed in as plain values.
         let lastEnds = lastEnds()
         let attempt = energyMeter()?.attempt(for: id)
-        var spentAttempt: String?
-        var undo: [ChangedRecord] = []
-        var reprintId: String?
-        var failedRecord: JSONValue?
+        var wrote: QcFailWrite?
+        let actor = actorHere
+        let failure = QcFailureBook.Failure(failureType: failureType, severity: severity, reason: reason,
+                                            weight: weight, inspector: inspector)
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
-                // THE ONE WAY IN, shared with the iPhone (`QcFailureBook.record`):
-                // the gate on the book's own copy of the job (only a job in QC,
-                // not already scrapped), the costing — an inspected print RAN TO
-                // THE END: the whole of its time and power went into a part
-                // nobody can sell — the shared rule, the write, then the shop's
-                // choice. This Mac hands in its finish seam and the meter's
-                // kept attempt; the phone has neither.
-                let made: QcFailureBook.Recorded
-                do {
-                    made = try await QcFailureBook.record(
-                        &root, jobId: id,
-                        failure: .init(failureType: failureType, severity: severity, reason: reason,
-                                       weight: weight, inspector: inspector),
-                        next: next, engine: engine, now: Date(), today: Self.today(),
-                        wasteId: Self.uid("WASTE"), defaultReason: self.words.callIt("ord.qc_fail"),
-                        lastEnds: lastEnds, attempt: attempt,
-                        tokens: (tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16)),
-                        partIdBase: Self.uid("PRT"))
-                } catch let refused as QcFailureBook.Refusal {
-                    throw MoveRefused(sentence: self.words.callIt(refused == .gone ? "mac.move_gone" : "mac.qc_fail_not_in_qc"))
-                }
-                spentAttempt = made.usedAttempt ? id : nil
-                undo = Self.undoRecords(made.changes, in: root)
-                reprintId = made.reprintId
-                failedRecord = made.failed
+                wrote = try await Self.recordQcFailure(in: &root, id: id, failure: failure, next: next,
+                                                       engine: engine, words: self.words, actor: actor,
+                                                       lastEnds: lastEnds, attempt: attempt)
             }
+            guard let done = wrote else { return }
+            let spentAttempt = done.recorded.usedAttempt ? id : nil
+            let undo = done.undo, reprintId = done.recorded.reprintId
+            let failedRecord = done.recorded.failed, moved = done.moved, beforeMove = done.beforeMove
             // The waste row is saved: a kept meter reading it used is spent.
             if let spentAttempt { energyMeter()?.consumeAttempt(for: spentAttempt) }
             // Undo is offered only for the plain failure: a scrapped job with
@@ -97,17 +79,77 @@ extension Shop {
                 let owed = await qcFailedDeliveries(failedRecord)
                 if !owed.isEmpty { await fire(owed) }
             }
-            guard next == nil else {
+            guard let moved else {
                 if let reprintId { goToJob(reprintId) }
                 return
             }
-            // Back to be printed again — the move Khayt and Bed Ready both make
-            // after a failure, and it carries its own gate and effects.
-            await moveJob(id, to: .pending)
+            // The move's own news, now that it is written with the failure.
+            moveNotices = moved.notices
+            Telemetry.feature(.orderMoved, in: self)
+            await deliverMove(telegram: moved.telegram, email: moved.email, portal: moved.portal,
+                              webhooks: moved.webhooks, before: beforeMove, jobId: id)
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
             moveProblem = self.said(error)
+        }
+    }
+
+    /// What one QC failure wrote, for the Mac to finish after the write.
+    struct QcFailWrite {
+        let recorded: QcFailureBook.Recorded
+        /// The failure and, QC reprints off, the move: one Undo for both.
+        let undo: [ChangedRecord]
+        /// The move back to Pending (QC reprints off), made in the same write.
+        let moved: MoveOutcome?
+        /// The job as the move found it, for the customer's message.
+        let beforeMove: JSONValue?
+    }
+
+    /// THE WRITE of a QC failure on this Mac, on the book in memory inside
+    /// `StoreWriter.update`: the one way in shared with the iPhone
+    /// (`QcFailureBook.record`) — the gate on the book's own copy of the job
+    /// (only a job in QC, not already scrapped), the costing (an inspected
+    /// print RAN TO THE END: the whole of its time and power went into a part
+    /// nobody can sell), the shared rule, the write, then the shop's choice.
+    /// QC reprints off, the job goes back to Pending in this SAME write,
+    /// through this Mac's own move (`applyMove`, its gate and effects): a move
+    /// refused throws, and nothing at all is written — not the failure either
+    /// (Fable on #3421). A refusal throws `MoveRefused` with its sentence.
+    static func recordQcFailure(in root: inout [String: JSONValue], id: Order.ID,
+                                failure: QcFailureBook.Failure, next: QcNext?,
+                                engine: KhaytEngine, words: Words, actor: (id: String, name: String)?,
+                                lastEnds: [String: QcFailureBook.LastEnd],
+                                attempt: KhaytEngine.EnergyReading?, now: Date = Date()) async throws -> QcFailWrite {
+        var moved: MoveOutcome?
+        var beforeMove: JSONValue?
+        let made: QcFailureBook.Recorded
+        do {
+            made = try await QcFailureBook.record(
+                &root, jobId: id, failure: failure, next: next, engine: engine, now: now, today: Self.today(),
+                wasteId: Self.uid("WASTE"), defaultReason: words.callIt("ord.qc_fail"),
+                lastEnds: lastEnds, attempt: attempt,
+                tokens: (tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16)),
+                partIdBase: Self.uid("PRT"),
+                thenPending: { root in
+                    beforeMove = Self.rows(root, "printLog").first { Self.recordId($0) == id }
+                    moved = try await Self.applyMove(to: &root, id: id, stage: .pending, engine: engine,
+                                                     words: words, actor: actor)
+                })
+        } catch let refused as QcFailureBook.Refusal {
+            throw MoveRefused(sentence: words.callIt(Self.qcFailRefusalKey(refused)))
+        }
+        return QcFailWrite(recorded: made, undo: Self.undoRecords(made.changes, in: root, then: moved?.undo ?? []),
+                           moved: moved, beforeMove: beforeMove)
+    }
+
+    /// The sentence for a QC failure the gate refused: a scrapped job still
+    /// sits in the QC column, so it is not told it left inspection.
+    nonisolated static func qcFailRefusalKey(_ refused: QcFailureBook.Refusal) -> String {
+        switch refused {
+        case .gone: return "mac.move_gone"
+        case .scrapped: return "mac.qc_fail_scrapped"
+        case .notInQc: return "mac.qc_fail_not_in_qc"
         }
     }
 
