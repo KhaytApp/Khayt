@@ -129,6 +129,7 @@ struct CloudSignInSheet: View {
             refusal = nil
             // Held back at sign-in while the shop was in question.
             await api.registerForPush()
+            CloudSession.rememberEmail(email.trimmingCharacters(in: .whitespaces))
             CompanionHaptics.success()
             dismiss()
         }
