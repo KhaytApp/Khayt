@@ -40,8 +40,9 @@
     if (!closesAt) return tr('report.open_until', 'Open until Khayt Cloud leaves beta');
     const d = new Date(closesAt);
     if (Number.isNaN(d.getTime())) return tr('report.open_until', 'Open until Khayt Cloud leaves beta');
-    const lang = (typeof settings !== 'undefined' && settings && settings.language) || undefined;
-    return tr('report.closes', `Closes ${d.toLocaleDateString(lang)}`, { date: d.toLocaleDateString(lang) });
+    const tag = typeof localeTag === 'function' ? localeTag() : undefined;
+    const date = d.toLocaleDateString(tag);
+    return tr('report.closes', `Closes ${date}`, { date });
   }
 
   /** The GitHub line: linked, or the proof code to post (githubPending + githubCode). */
@@ -311,7 +312,7 @@
   async function verifyEmail(c) {
     try {
       const rv = await window.hubAPI.cloudRequestVerify({ url: c.url, email: c.email });
-      if (rv && rv.ok && rv.alreadyVerified) { if (typeof toast === 'function') toast(t('cloud.verify_done') || 'Email verified ✓', 'success'); return; }
+      if (rv && rv.ok && rv.alreadyVerified) { if (typeof toast === 'function') toast(tr('cloud.verify_done', 'Email verified.'), 'success'); return; }
       if (!rv || !rv.ok || !rv.emailConfigured || rv.emailFailed) { if (typeof toast === 'function') toast(t('cloud.email_refused') || 'The server could not send the email — contact the admin', 'error', 6000); return; }
       if (typeof showVerifyEmailModal === 'function') showVerifyEmailModal(c.url, c.email, rv.sender);
     } catch (e) { console.error('report: verify email', e); }

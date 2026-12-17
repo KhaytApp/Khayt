@@ -7911,6 +7911,8 @@ function renderNtfySettings() {
     // them — renderPrivacySettings in particular, which now has to refresh when
     // AI consent changes. test/settings-exports.test.js keeps the list honest.
     renderPrivacySettings,
+    // Help ▸ Report a problem or idea… offers the same email code step (beta-thanks-sheet.js).
+    showVerifyEmailModal,
     renderApiTokensSettings,
     renderShippingSettings,
     renderTelemetrySettings,
