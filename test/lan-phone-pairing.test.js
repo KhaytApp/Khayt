@@ -297,7 +297,7 @@ test('a phone pairs by code: the numbers agree, the person approves with a role,
   const self = await signed(dev, 'GET', '/api/devices/self');
   assert.equal(self.status, 200);
   // `can`: an operator may make jobs, so it is offered Duplicate job (POST /api/orders/:id/duplicate).
-  assert.deepEqual(self.json, { deviceId: dev.out.deviceId, role: 'operator', scopes: [...Roles.scopesFor('operator')], can: ['duplicate-job', 'mark-delivered'] });
+  assert.deepEqual(self.json, { deviceId: dev.out.deviceId, role: 'operator', scopes: [...Roles.scopesFor('operator')], can: ['duplicate-job', 'mark-delivered', 'qc-fail'] });
   assert.ok(macOk(dev, self), '/api/devices/self is signed back');
 });
 
@@ -615,7 +615,7 @@ test('POST /api/network/switch: an owner\'s phone turns the switch on and off, e
   try {
     const owner = await enrolWithPin();
     const self = await signed(owner, 'GET', '/api/devices/self');
-    assert.deepEqual(self.json.can, ['network-switch', 'duplicate-job', 'cancel-job', 'decline-quote', 'mark-delivered'], 'an owner\'s phone is told the route is here');
+    assert.deepEqual(self.json.can, ['network-switch', 'duplicate-job', 'cancel-job', 'decline-quote', 'mark-delivered', 'qc-fail'], 'an owner\'s phone is told the route is here');
     // ON, keeping cloud: published FIRST (the book still off), then written, then the window told.
     const on = await signed(owner, 'POST', '/api/network/switch', { offline: true, keep: ['cloud'], seen: '2026-11-20T10:00:00Z', seenKeep: ['storefront'] });
     assert.equal(on.status, 200, on.text);

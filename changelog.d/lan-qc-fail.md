@@ -1,0 +1,4 @@
+- A paired phone can fail a job in QC at the bench (POST /api/orders/:id/qc-fail): one write records the failure, the waste row with its whole cost, the grams off the spools, and the ending the shop's QC setting gives (kept as scrapped, or back to Pending). A job in QC is never cancelled this way.
+- A signed, enrolled phone only, with orders:write; every answer is signed, a retry with the same key gets the first answer back, and the phone is told the route is there ("qc-fail" in can).
+- The rule is lib/qc-failure.js plan, held to test/fixtures/qc-fail-route-vectors.json (51 cases) for the Mac and the iPhone to follow.
+- A failed print's machine-time and power cost now comes from one shared rule (lib/failed-print-cost.js costingFor), which the desktop's waste form and the new route both use.
