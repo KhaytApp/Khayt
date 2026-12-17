@@ -8866,6 +8866,45 @@ ipcMain.handle('hub:cloud-billing-me', async (_e, { url, shopId, token } = {}) =
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// ── "Report a problem or idea…" (lib/beta-thanks.js; Figma 356:278) ──────────
+// The helpers-list line for the sheet: { status, body }.
+ipcMain.handle('hub:beta-thanks-me', async (_e, { url, shopId, token } = {}) => {
+  try { return await cloudClient.betaThanksMe(url, shopId, cloudToken(token, url)); }
+  catch (e) { return { status: 0, body: null, error: String(e && e.message || e) }; }
+});
+// One report. The form is checked again here, by the same rule the sheet used,
+// and only the fields that rule returns are sent; the app and its version are
+// this process's own, not the window's word.
+ipcMain.handle('hub:beta-thanks-report', async (_e, { url, shopId, token, form, needHandle, lang, shot } = {}) => {
+  const BT = require('./lib/beta-thanks.js');
+  const bytes = shot && shot.bytes ? Buffer.from(shot.bytes) : null;
+  const checked = BT.check(Object.assign({}, form, { shot: bytes ? { type: shot.type, size: bytes.length } : null }), { needHandle: needHandle === true });
+  if (!checked.ok) return { status: -1, body: { field: checked.field, code: checked.code } };
+  const fields = Object.assign({ shopId: String(shopId || ''), app: isBedReady ? 'bedready' : 'desktop', version: BT.cleanVersion(app.getVersion()) }, checked.fields);
+  if (lang === 'ar' || lang === 'en') fields.lang = lang;
+  try { return await cloudClient.betaThanksReport(url, cloudToken(token, url), fields, bytes ? { bytes, type: shot.type } : null); }
+  catch (e) { return { status: 0, body: null, error: String(e && e.message || e) }; }
+});
+// A picture of this window for the report: PNG, or JPEG when the PNG is past
+// Cloud's 2 MiB. Nothing leaves the computer until the report is sent.
+ipcMain.handle('hub:beta-thanks-capture', async (e) => {
+  try {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return { ok: false };
+    const img = await win.webContents.capturePage();
+    const BT = require('./lib/beta-thanks.js');
+    let bytes = img.toPNG();
+    let type = 'image/png';
+    for (const q of [85, 70, 55]) {
+      if (bytes.length <= BT.SHOT_MAX) break;
+      bytes = img.toJPEG(q); type = 'image/jpeg';
+    }
+    if (bytes.length > BT.SHOT_MAX) return { ok: false, code: 'shot_too_large' };
+    const size = img.getSize();
+    return { ok: true, bytes: new Uint8Array(bytes), type, width: size.width, height: size.height };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
 // Store the (already-encrypted) keyset server-side so other devices can fetch it.
 ipcMain.handle('hub:cloud-put-keyset', async (_e, { url, shopId, token, keyset } = {}) => {
   try {

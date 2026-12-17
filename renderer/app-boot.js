@@ -576,6 +576,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (open) open(document.getElementById('settings-panel-general') ? 'general' : 'data');
       btn.scrollIntoView({ block: 'center' });
       if (!btn.disabled) btn.click();
+    } else if (cmd === 'report-problem') {
+      // Help ▸ "Report a problem or idea…" (renderer/beta-thanks-sheet.js).
+      window.KhaytReportSheet?.open?.();
     }
   });
 

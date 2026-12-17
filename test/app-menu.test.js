@@ -85,3 +85,17 @@ test('Bed Ready keeps its own Help: no r/khayt, its own site', () => {
   menu(b.tpl, 'help').submenu[0].click();
   assert.deepStrictEqual(b.opened, ['https://bedready.io']);
 });
+
+test('Khayt: Help ▸ "Report a problem or idea…" opens the report sheet in the window; Bed Ready keeps GitHub', () => {
+  const k = build();
+  const help = menu(k.tpl, 'help').submenu;
+  assert.ok(!help.some((i) => i.label === 'Report an Issue'), 'the GitHub item is replaced on Khayt');
+  help.find((i) => i.label === 'Report a problem or idea…').click();
+  assert.deepStrictEqual(k.sent, ['report-problem']);
+  assert.deepStrictEqual(k.opened, [], 'nothing is opened in the browser by the menu itself');
+  const b = build({ isBedReady: true, flavorName: 'Bed Ready', links: { site: 'https://bedready.io', subreddit: 'x', repo: 'https://github.com/KhaytApp/Khayt' } });
+  const bh = menu(b.tpl, 'help').submenu;
+  assert.ok(!bh.some((i) => i.label === 'Report a problem or idea…'));
+  bh.find((i) => i.label === 'Report an Issue').click();
+  assert.deepStrictEqual(b.opened, ['https://github.com/KhaytApp/Khayt/issues/new']);
+});
