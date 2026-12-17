@@ -333,17 +333,26 @@ jobs:
                 -test-timeouts-enabled YES \
                 -default-test-execution-time-allowance 300 \
                 2>&1 | tee "$LOG" | show ) &
-            local pid=$! waited=0
+            local pid=$! waited=0 started=""
+            stop() {
+              pkill -TERM -f "xcodebuild test-without-building" || true
+              sleep 10
+              kill_tree "$pid"
+              pkill -KILL -f "xcodebuild test-without-building" || true
+              wait "$pid" 2>/dev/null || true
+            }
             while kill -0 "$pid" 2>/dev/null; do
-              if grep -q "Test Suite '.*' started" "$LOG"; then wait "$pid"; return $?; fi
-              if [ "$waited" -ge 600 ]; then
+              if [ -z "$started" ] && LC_ALL=C grep -qa "Test Suite '.*' started" "$LOG"; then started=1; fi
+              if [ -z "$started" ] && [ "$waited" -ge 600 ]; then
                 echo "::warning::No test started within 10 min of launching the tests; stopping xcodebuild."
-                pkill -TERM -f "xcodebuild test-without-building" || true
-                sleep 10
-                kill_tree "$pid"
-                pkill -KILL -f "xcodebuild test-without-building" || true
-                wait "$pid" 2>/dev/null || true
-                return 124
+                stop; return 124
+              fi
+              # A test stuck in a loop that prints fills the runner's disk; at 1 GB
+              # it is stopped and judged here, while the runner still answers
+              # (Dec 17: two such runs lost every log and ran into the job's limit).
+              if [ "$(wc -c < "$LOG")" -gt 1073741824 ]; then
+                echo "::error::The test log passed 1 GB: a test is stuck printing in a loop. Stopping the tests."
+                stop; return 125
               fi
               sleep 10; waited=$((waited + 10))
             done
@@ -358,6 +367,7 @@ jobs:
           # The step runs under bash -e: read the status in an || so a failure is ours to judge.
           rc=0; run || rc=$?
           if [ "$rc" -eq 0 ]; then exit 0; fi
+          if [ "$rc" -eq 125 ]; then echo "A test ran away: not retried."; exit 1; fi
           if [ "$rc" -ne 124 ]; then
             failed='error: -\[|recorded an issue|[1-9][0-9]* failures? \('
             fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService'
