@@ -274,44 +274,104 @@ jobs:
           if [ -z "$UDID" ]; then
             echo "::error::No available iPhone 18 Pro on iOS 27.0"; xcrun simctl list devices available; exit 1
           fi
+          # Dec 17 2026: runs sat in this step for hours and NO test ever started
+          # (#3441's own run: an empty scheduling.log, the log ending mid-build).
+          # The hang is the launch: simulator boot, app install or the test
+          # runner's bootstrap. So the step is split and every stage has a limit:
+          #   1. build-for-testing (no simulator involved);
+          #   2. boot, with bootstatus limited to 5 min;
+          #   3. test-without-building, killed if no "Test Suite '…' started"
+          #      line appears within 10 min; then the simulator is erased and
+          #      the tests run once more; a second such hang fails, saying so.
+          # A test that runs past 300 s fails, named. NSUnbufferedIO keeps
+          # xcodebuild's output live in the pipe, so the log is never a stale
+          # chunk. The step log shows each suite as it starts and ends, then the
+          # last 60 lines; the whole logs are uploaded below whatever the outcome.
+          export NSUnbufferedIO=YES
+          BUILDLOG="$RUNNER_TEMP/companion-build.log"
+          # GNU timeout is not on macOS; perl's alarm is.
+          limit() { perl -e 'alarm shift @ARGV; exec @ARGV or exit 127' "$@"; }
+          show() {
+            awk '
+              /Test Suite .* (started|passed|failed)/ { print; fflush() }
+              { last[NR % 60] = $0 }
+              END { print "--- the last 60 lines ---"; for (i = NR - 59; i <= NR; i++) if (i > 0) print last[i % 60] }'
+          }
+          common=(
+            -scheme KhaytCompanion
+            -project ios/KhaytCompanion.xcodeproj
+            -destination "id=$UDID"
+            -derivedDataPath "$RUNNER_TEMP/dd-app"
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+          )
           boot() {
             xcrun simctl boot "$UDID" 2>/dev/null || true
-            xcrun simctl bootstatus "$UDID" -b
+            if ! limit 300 xcrun simctl bootstatus "$UDID" -b; then
+              echo "::warning::The simulator did not finish booting in 5 min."; return 1
+            fi
           }
-          # A test that runs past 300 s fails, named, instead of hanging the run.
-          # The step log shows each suite as it starts and ends (a run cut off
-          # mid-way still says where it was), then the last 60 lines as before;
-          # the whole log is $LOG, uploaded below whatever the outcome.
+          fresh() {
+            xcrun simctl shutdown "$UDID" || true
+            xcrun simctl erase "$UDID" || true
+            boot
+          }
+          # The pipeline and everything under it: xcodebuild's own children keep
+          # the pipe open, so killing xcodebuild alone leaves `wait` hanging.
+          kill_tree() {
+            local child
+            for child in $(pgrep -P "$1"); do kill_tree "$child"; done
+            kill -KILL "$1" 2>/dev/null || true
+          }
+          # 0 passed; 124 no test started within 10 min (killed); else xcodebuild's failure.
           run() {
             rm -rf "$RUNNER_TEMP/companion.xcresult"   # xcodebuild refuses an existing bundle
-            xcodebuild test \
-              -scheme KhaytCompanion \
-              -project ios/KhaytCompanion.xcodeproj \
-              -destination "id=$UDID" \
-              -derivedDataPath "$RUNNER_TEMP/dd-app" \
-              -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
-              -resultBundlePath "$RUNNER_TEMP/companion.xcresult" \
-              -test-timeouts-enabled YES \
-              -default-test-execution-time-allowance 300 \
-              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
-              2>&1 | tee "$LOG" | awk '
-                /Test Suite .* (started|passed|failed)/ { print; fflush() }
-                { last[NR % 60] = $0 }
-                END { print "--- the last 60 lines ---"; for (i = NR - 59; i <= NR; i++) if (i > 0) print last[i % 60] }'
+            : > "$LOG"
+            ( xcodebuild test-without-building "${common[@]}" \
+                -resultBundlePath "$RUNNER_TEMP/companion.xcresult" \
+                -test-timeouts-enabled YES \
+                -default-test-execution-time-allowance 300 \
+                2>&1 | tee "$LOG" | show ) &
+            local pid=$! waited=0
+            while kill -0 "$pid" 2>/dev/null; do
+              if grep -q "Test Suite '.*' started" "$LOG"; then wait "$pid"; return $?; fi
+              if [ "$waited" -ge 600 ]; then
+                echo "::warning::No test started within 10 min of launching the tests; stopping xcodebuild."
+                pkill -TERM -f "xcodebuild test-without-building" || true
+                sleep 10
+                kill_tree "$pid"
+                pkill -KILL -f "xcodebuild test-without-building" || true
+                wait "$pid" 2>/dev/null || true
+                return 124
+              fi
+              sleep 10; waited=$((waited + 10))
+            done
+            wait "$pid"
           }
-          boot
-          if run; then exit 0; fi
-          failed='error: -\[|recorded an issue|[1-9][0-9]* failures? \('
-          fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService'
-          if grep -qE "$failed" "$LOG"; then echo "A test failed: not retried."; exit 1; fi
-          if ! grep -qE "$fault" "$LOG"; then echo "No simulator fault in the log: not retried."; exit 1; fi
-          echo "::warning::The simulator failed and no test did; erasing it and running the tests once more."
-          grep -E "$fault" "$LOG" | head -5
+
+          echo "::group::Build for testing"
+          xcodebuild build-for-testing "${common[@]}" 2>&1 | tee "$BUILDLOG" | tail -40
+          echo "::endgroup::"
+
+          boot || fresh || { echo "::error::The simulator would not boot, twice."; exit 1; }
+          # The step runs under bash -e: read the status in an || so a failure is ours to judge.
+          rc=0; run || rc=$?
+          if [ "$rc" -eq 0 ]; then exit 0; fi
+          if [ "$rc" -ne 124 ]; then
+            failed='error: -\[|recorded an issue|[1-9][0-9]* failures? \('
+            fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService'
+            if grep -qE "$failed" "$LOG"; then echo "A test failed: not retried."; exit 1; fi
+            if ! grep -qE "$fault" "$LOG"; then echo "No simulator fault in the log: not retried."; exit 1; fi
+            echo "::warning::The simulator failed and no test did; erasing it and running the tests once more."
+            grep -E "$fault" "$LOG" | head -5
+          else
+            echo "::warning::The simulator never started the tests; erasing it and running them once more."
+          fi
           cp "$LOG" "$RUNNER_TEMP/companion-tests-attempt1.log"
-          xcrun simctl shutdown "$UDID" || true
-          xcrun simctl erase "$UDID" || true
-          boot
-          run
+          fresh || { echo "::error::The simulator would not boot again after erasing it."; exit 1; }
+          rc=0; run || rc=$?
+          if [ "$rc" -eq 124 ]; then echo "::error::The simulator never started the tests, twice (10 min each)."; exit 1; fi
+          exit "$rc"
 
       # Main's build, for every later run to start from. Not from a PR or a
       # queue group: their caches are scoped to their own ref and would only
@@ -366,6 +426,7 @@ jobs:
         with:
           name: companion-tests-${{ github.run_attempt }}
           path: |
+            ${{ runner.temp }}/companion-build.log
             ${{ runner.temp }}/companion-tests.log
             ${{ runner.temp }}/companion-tests-attempt1.log
             ${{ runner.temp }}/companion.xcresult
