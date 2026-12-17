@@ -3868,6 +3868,7 @@
   "qc.sev.minor": "Mineur",
   "qc.failed": "CQ échoué",
   "qc.failed_recorded": "Échec CQ enregistré",
+  "qc.fail_not_allowed": "Cette commande n’attend plus d’inspection, donc aucun échec ne peut y être enregistré. Rien n’a changé.",
   "qc.awaiting": "En attente de CQ",
   "qc.after_fail_title": "Travail en échec",
   "qc.after_fail_hint": "Créez une réimpression liée ou mettez cette commande au rebut. Le filament gaspillé est déjà comptabilisé comme perte — une réimpression est une nouvelle commande.",

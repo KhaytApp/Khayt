@@ -3869,6 +3869,7 @@
   "qc.sev.minor": "Leve",
   "qc.failed": "Reprovado no QC",
   "qc.failed_recorded": "Reprovação registrada",
+  "qc.fail_not_allowed": "Este trabalho não está mais aguardando inspeção, então não é possível registrar uma falha. Nada foi alterado.",
   "qc.awaiting": "Aguardando QC",
   "qc.after_fail_title": "Trabalho reprovado",
   "qc.after_fail_hint": "Gere uma reimpressão vinculada ou descarte este trabalho. O filamento desperdiçado já foi lançado como desperdício — a reimpressão é um trabalho novo.",
