@@ -367,3 +367,21 @@ test('a job a phone writes without its date or project is written completed, and
   assert.deepEqual(losses, [], 'a "loss" kept for a change that never happened');
   assert.deepEqual(behind, [], 'the window told again for its own read-back');
 });
+
+test('a RETRY of a push with an incomplete job is a no-op: no loss kept, nothing rewritten (Fable, #3425)', async () => {
+  reset();
+  const push = { deltas: [{ collection: 'printLog', record: { id: 'J8', status: 'pending', rev: 1, updatedAt: '2026-12-16T09:00:00.000Z' } }], tombstones: [] };
+  const first = await signed(owner, 'POST', '/api/store/deltas', push);
+  assert.equal(first.status, 200, first.text);
+  assert.equal(job('J8').date, '', 'completed before it was written');
+  const after = JSON.stringify(store);
+  const jobs = store.printLog;
+  keptLosses = []; told = [];
+  // The phone did not hear the answer, and sends the same push again.
+  const again = await signed(owner, 'POST', '/api/store/deltas', push);
+  assert.equal(again.status, 200, again.text);
+  assert.deepEqual(keptLosses, [], 'a "replaced" loss kept for the same record');
+  assert.equal(JSON.stringify(store), after, 'the book rewritten');
+  assert.equal(again.json.applied, 0, JSON.stringify(again.json));
+  assert.ok(store.printLog === jobs || store.printLog.every((o, i) => o === jobs[i]), 'jobs copied');
+});

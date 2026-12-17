@@ -381,21 +381,22 @@ async function mergeCollectionsFromDisk(names) {
     for (const n of list) for (const r of Array.isArray(h[n]) ? h[n] : []) if (r && typeof r === 'object' && r.id != null) savedAs.set(n + ':' + r.id, JSON.stringify(r));
   };
   let fresh = null;
-  let editing = false;
   for (let tries = 0; tries < 3; tries++) {
     const pending = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
     if (pending && typeof flushSave === 'function') { const saving = flushSave(); noteSaved(); await saving; }
     else { noteSaved(); if (typeof _saveChain !== 'undefined' && _saveChain) await _saveChain; }
     fresh = await window.hubAPI.loadStore();
-    editing = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
-    if (!editing) break;   // nothing new since the flush
+    if (!(typeof _saveAllTimer !== 'undefined' && _saveAllTimer)) break;   // nothing new since the flush
   }
   if (!fresh || fresh.__corrupt) return false;
   const held = typeof collectStoreCollections === 'function' ? collectStoreCollections() : {};
-  // Still being edited after the last try: a record changed since it was saved is LEFT as the window
-  // has it, never overwritten. Its own save follows, and main's save guard settles it against the
+  // A record changed since it was last saved is LEFT as the window has it, never overwritten, and not
+  // told to the index as the phone's. ALWAYS compared, not only while the save timer is set: the 300 ms
+  // timer can fire (and its save start) while the book is being read, so the timer is clear, the read
+  // is older than the edit, and overwriting the edit with it let markKnown wave the old copy through on
+  // the next save (Fable, #3425). Its own save follows, and main's save guard settles it against the
   // phone's copy, keeping whichever loses (lib/main/phone-folded.js).
-  const editedHere = (n, r) => editing && savedAs.get(n + ':' + r.id) !== JSON.stringify(r);
+  const editedHere = (n, r) => savedAs.get(n + ':' + r.id) !== JSON.stringify(r);
   const deleted = new Set((Array.isArray(fresh.tombstones) ? fresh.tombstones : [])
     .filter((t) => t && typeof t === 'object').map((t) => t.collection + ':' + t.id));
   const part = {};
@@ -447,29 +448,31 @@ async function mergeCollectionsFromDisk(names) {
 }
 
 /**
- * WHAT A PHONE'S CHANGE REDRAWS: the screens that show the collections it changed, and nothing else.
- * Not initialRender, which re-runs the boot checks (recurring orders, subscription billing, due-date
- * notices) and redraws every screen, settings included, for each push. A collection not listed here
- * redraws the job screens, which is what most pushes touch.
+ * WHAT A PHONE'S CHANGE REDRAWS. Not initialRender, which re-runs the boot checks (recurring orders,
+ * subscription billing, due-date notices) and redraws every screen, settings included, for each push.
+ *
+ * THE OPEN SCREEN, exactly as opening it draws it: switchTab(the open tab) is a re-render that keeps the
+ * place (renderer/shell.js), and it draws every list and figure on that screen, so a screen is never
+ * left showing an old balance because one of the collections it reads was not on a list here (Fable,
+ * #3425: Customers open, a phone records a payment, the balance stayed old until a tab change). The
+ * screens not open are drawn when opened. BOOK_TABS are the screens that show the book; the others
+ * (settings, the calculator, the converters, the print library) hold their own unsaved inputs and are
+ * never redrawn under someone (test/lan-book-readback.test.js checks every tab is one or the other).
+ *
+ * BOOK_UPDATE_RENDERS: what is drawn OUTSIDE the open screen, from these collections: the Jobs count
+ * on its tab button, the waiting-list count, the machine list in Settings.
  */
+const BOOK_TABS = Object.freeze(['dashboard-tab', 'queue-tab', 'logs-tab', 'clients-tab', 'expenses-tab', 'waste-tab',
+  'inventory-tab', 'analytics-tab', 'catalog-tab', 'portfolio-tab', 'gift-cards-tab']);
 const BOOK_UPDATE_RENDERS = Object.freeze({
-  printLog: ['renderLogs', 'renderKanban', 'renderDashboard'],
-  inventory: ['renderInventory', 'renderDashboard'],
-  stockMoves: ['renderInventory'],
-  stockSuperseded: ['renderInventory'],
-  consumables: ['renderConsumables'],
-  waitingList: ['renderWaitingList', 'updateWaitingBadge'],
-  waitingListHistory: ['renderWaitingList'],
-  expenses: ['renderExpenses'],
-  wasteLog: ['renderWasteLog'],
-  clients: ['renderClients'],
-  suppliers: ['renderSuppliers'],
+  printLog: ['updateTabBadges'],
+  waitingList: ['updateWaitingBadge'],
+  waitingListHistory: ['updateWaitingBadge'],
   machMaintTasks: ['renderMachines'],
   machMaintLog: ['renderMachines'],
-  tombstones: [],
-  auditLog: [],
 });
-const BOOK_UPDATE_DEFAULT = Object.freeze(['renderLogs', 'renderKanban', 'renderDashboard']);
+/** Collections no screen shows: a push of only these redraws nothing. */
+const BOOK_UPDATE_UNSHOWN = Object.freeze(['tombstones', 'auditLog']);
 
 /**
  * Redraw after a phone's change, keeping the person at the keyboard where they were: a field being
@@ -478,14 +481,18 @@ const BOOK_UPDATE_DEFAULT = Object.freeze(['renderLogs', 'renderKanban', 'render
  */
 function renderAfterBookUpdate(names) {
   const fns = [];
-  for (const n of names) for (const f of (BOOK_UPDATE_RENDERS[n] || BOOK_UPDATE_DEFAULT)) if (!fns.includes(f)) fns.push(f);
-  if (!fns.length) return;
+  for (const n of names) for (const f of (BOOK_UPDATE_RENDERS[n] || [])) if (!fns.includes(f)) fns.push(f);
+  const shown = names.some((n) => !BOOK_UPDATE_UNSHOWN.includes(n));
+  const open = typeof document.querySelector === 'function' ? document.querySelector('.tab-content.active') : null;
+  const tab = shown && open && BOOK_TABS.includes(open.id) && typeof globalThis.switchTab === 'function' ? open.id : null;
+  if (!fns.length && !tab) return;
   const active = document.activeElement;
   const typing = active && active.id && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) ? {
     id: active.id, value: active.value,
     start: typeof active.selectionStart === 'number' ? active.selectionStart : null,
     end: typeof active.selectionEnd === 'number' ? active.selectionEnd : null,
   } : null;
+  if (tab) { try { globalThis.switchTab(tab); } catch (e) { console.error('lan-book-updated: switchTab:', e); } }
   for (const f of fns) {
     const fn = typeof globalThis[f] === 'function' ? globalThis[f] : null;
     if (!fn) continue;   // the Bed Ready flavour ships without some screens

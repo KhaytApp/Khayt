@@ -186,13 +186,17 @@ test('a job missing its date, status or project is completed IN PLACE, and the n
   assert.equal(j1.rev, 4);
 });
 
-/** renderAfterBookUpdate, run for real against a small DOM stand-in. */
-function renderWith(names, { replaceInput = false } = {}) {
+/** renderAfterBookUpdate, run for real against a small DOM stand-in, with `openTab` the screen on show. */
+function renderWith(names, { openTab = 'logs-tab', replaceInput = false } = {}) {
   const calls = [];
   const elements = new Map();
   const mk = (id, tag) => ({ id, tagName: tag, value: '', selectionStart: 0, selectionEnd: 0,
     focus() { doc.activeElement = this; }, setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; } });
-  const doc = { activeElement: null, getElementById: (id) => elements.get(id) || null };
+  const doc = {
+    activeElement: null,
+    getElementById: (id) => elements.get(id) || null,
+    querySelector: (sel) => (sel === '.tab-content.active' && openTab ? { id: openTab } : null),
+  };
   const search = mk('logSearch', 'INPUT');
   elements.set('logSearch', search);
   search.focus(); search.value = 'brack'; search.selectionStart = search.selectionEnd = 5;
@@ -201,23 +205,21 @@ function renderWith(names, { replaceInput = false } = {}) {
     i18n: { applyToDom: () => calls.push('i18n') }, refreshCurrencyLabels: () => calls.push('currency'),
     initialRender: () => calls.push('initialRender'),
     checkRecurringOrders: () => calls.push('checkRecurringOrders'),
-  };
-  for (const f of ['renderLogs', 'renderKanban', 'renderDashboard', 'renderInventory', 'renderConsumables', 'renderWaitingList',
-    'updateWaitingBadge', 'renderExpenses', 'renderWasteLog', 'renderClients', 'renderSuppliers', 'renderMachines']) {
-    ctx[f] = () => {
-      calls.push(f);
-      if (replaceInput && f === 'renderLogs') {   // the list redraw rebuilds the toolbar, search box included
-        const fresh = mk('logSearch', 'INPUT');
-        elements.set('logSearch', fresh);
+    // The real switchTab draws the screen as opening it does; the list redraw rebuilds the search box.
+    switchTab: (tab) => {
+      calls.push('switchTab:' + tab);
+      if (replaceInput) {
+        elements.set('logSearch', mk('logSearch', 'INPUT'));
         doc.activeElement = { tagName: 'BODY' };
       }
-    };
-  }
+    },
+  };
+  for (const f of ['updateTabBadges', 'updateWaitingBadge', 'renderMachines', 'renderLogs', 'renderClients']) ctx[f] = () => calls.push(f);
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   const src = read('renderer/app-boot.js');
-  // The table, its default and the function sit together in the source: one slice holds all three.
-  const start = src.indexOf('const BOOK_UPDATE_RENDERS');
+  // The tab list, the table and the function sit together in the source: one slice holds them all.
+  const start = src.indexOf('const BOOK_TABS');
   const fn = fnSource(src, 'function renderAfterBookUpdate(names) {');
   const end = src.indexOf(fn) + fn.length;
   assert.ok(start >= 0 && end > start);
@@ -225,30 +227,107 @@ function renderWith(names, { replaceInput = false } = {}) {
   return { calls, doc, elements };
 }
 
-test('the redraw is the screens of the changed collections, never the boot checks', () => {
-  assert.deepEqual(renderWith(['suppliers']).calls, ['renderSuppliers', 'i18n', 'currency']);
-  assert.deepEqual(renderWith(['machMaintTasks', 'machMaintLog']).calls, ['renderMachines', 'i18n', 'currency']);
-  assert.deepEqual(renderWith(['printLog', 'inventory']).calls, ['renderLogs', 'renderKanban', 'renderDashboard', 'renderInventory', 'i18n', 'currency']);
-  assert.deepEqual(renderWith(['tombstones']).calls, [], 'nothing on screen shows tombstones');
-  assert.deepEqual(renderWith(['somethingNew']).calls, ['renderLogs', 'renderKanban', 'renderDashboard', 'i18n', 'currency']);
-  for (const n of ['printLog', 'clients', 'expenses', 'waitingList']) {
-    const c = renderWith([n]).calls;
-    assert.ok(!c.includes('initialRender') && !c.includes('checkRecurringOrders'), n);
-  }
+test('Customers open, a phone records a payment: the Customers screen is redrawn, balances and all (Fable, #3425)', () => {
+  assert.deepEqual(renderWith(['printLog'], { openTab: 'clients-tab' }).calls,
+    ['switchTab:clients-tab', 'updateTabBadges', 'i18n', 'currency']);
+  assert.deepEqual(renderWith(['expenses'], { openTab: 'analytics-tab' }).calls, ['switchTab:analytics-tab', 'i18n', 'currency']);
+  assert.deepEqual(renderWith(['clients'], { openTab: 'logs-tab' }).calls, ['switchTab:logs-tab', 'i18n', 'currency'],
+    'a customer renamed on the phone shows in the job list');
 });
 
-test('every collection a phone can write has its screens named', () => {
+test('never the boot checks, never a screen holding unsaved inputs, nothing for what no screen shows', () => {
+  for (const n of ['printLog', 'clients', 'expenses', 'waitingList', 'inventory']) {
+    const c = renderWith([n], { openTab: 'dashboard-tab' }).calls;
+    assert.ok(!c.includes('initialRender') && !c.includes('checkRecurringOrders'), n);
+  }
+  assert.deepEqual(renderWith(['suppliers'], { openTab: 'settings-tab' }).calls, [], 'settings is never redrawn under someone');
+  assert.deepEqual(renderWith(['printLog'], { openTab: 'calculator-tab' }).calls, ['updateTabBadges', 'i18n', 'currency']);
+  assert.deepEqual(renderWith(['machMaintTasks'], { openTab: 'settings-tab' }).calls, ['renderMachines', 'i18n', 'currency']);
+  assert.deepEqual(renderWith(['waitingList'], { openTab: 'queue-tab' }).calls, ['switchTab:queue-tab', 'updateWaitingBadge', 'i18n', 'currency']);
+  assert.deepEqual(renderWith(['tombstones', 'auditLog'], { openTab: 'logs-tab' }).calls, [], 'nothing on screen shows these');
+  assert.deepEqual(renderWith(['printLog'], { openTab: null }).calls, ['updateTabBadges', 'i18n', 'currency']);
+});
+
+/** The screens a tab draws when opened, read from switchTab, and the collections each one's file reads. */
+function tabReads() {
+  const { PHONE_WRITABLE } = require(path.join(ROOT, 'lib/lan-store-deltas.js'));
+  const shell = read('renderer/shell.js');
+  const body = fnSource(shell, 'function switchTab(tabId) {');
+  const defined = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, 'renderer')).filter((x) => x.endsWith('.js'))) {
+    const text = read('renderer/' + f);
+    for (const m of text.matchAll(/^(?:async )?function ([A-Za-z0-9_]+)\(/gm)) if (!defined.has(m[1])) defined.set(m[1], text);
+  }
+  const reads = (text) => PHONE_WRITABLE.filter((n) => new RegExp('(^|[^\'"`\\w.$])' + n + '(\\.|\\[|\\)|,|;|\\s)', 'm').test(text));
+  const out = new Map();
+  for (const m of body.matchAll(/if \(tabId === '([a-z-]+)'[^)]*\)\s*(\{[^}]*\}|[^;\n]*;)/g)) {
+    const fns = [...m[2].matchAll(/([A-Za-z0-9_]+)\(\)/g)].map((x) => x[1]).filter((f) => defined.has(f));
+    const set = new Set(out.get(m[1]) || []);
+    for (const f of fns) for (const n of reads(defined.get(f))) set.add(n);
+    out.set(m[1], [...set]);
+  }
+  return out;
+}
+
+test('every tab whose screens read what a phone writes is redrawn; the rest are named, with the reason', () => {
+  const src = read('renderer/app-boot.js');
+  const tabs = new Function(src.slice(src.indexOf('const BOOK_TABS'), src.indexOf(';', src.indexOf('const BOOK_TABS')) + 1) + ' return BOOK_TABS;')();
+  // Screens that hold their own unsaved inputs, or show none of the book: redrawn when opened only.
+  const NOT_REDRAWN = {
+    'settings-tab': 'forms being edited',
+    'calculator-tab': 'a quote being typed',
+    'printfiles-tab': 'the library, not the book; its redraw also moves thumbnails to disk',
+    'converter-tab': 'a file being converted', 'colorstudio-tab': 'a design being edited', 'hueforge-tab': 'a design being edited',
+    'connectedapps-tab': 'connections, not the book',
+  };
+  const seen = tabReads();
+  assert.ok(seen.size >= 15, 'switchTab read: ' + [...seen.keys()].join(', '));
+  for (const [tab, collections] of seen) {
+    if (NOT_REDRAWN[tab]) continue;
+    if (collections.length) assert.ok(tabs.includes(tab), tab + ' shows ' + collections.join(', ') + ' and is left stale');
+  }
+  for (const tab of tabs) assert.ok(seen.has(tab), tab + ' is not a tab switchTab draws');
+  for (const tab of Object.keys(NOT_REDRAWN)) assert.ok(!tabs.includes(tab), tab);
+  assert.ok((seen.get('clients-tab') || []).includes('printLog'), 'the reader scan sees Customers reading the jobs');
+});
+
+test('what is drawn outside the open screen is named for the collections it shows', () => {
   const { PHONE_WRITABLE } = require(path.join(ROOT, 'lib/lan-store-deltas.js'));
   const src = read('renderer/app-boot.js');
-  const table = src.slice(src.indexOf('const BOOK_UPDATE_RENDERS'), src.indexOf('const BOOK_UPDATE_DEFAULT'));
-  for (const n of PHONE_WRITABLE) assert.match(table, new RegExp('\\b' + n + ':'), n + ' falls back to the job screens');
+  const table = src.slice(src.indexOf('const BOOK_UPDATE_RENDERS'), src.indexOf('const BOOK_UPDATE_UNSHOWN'));
+  for (const k of table.matchAll(/^\s+([A-Za-z]+):/gm)) assert.ok(PHONE_WRITABLE.includes(k[1]), k[1]);
+  // The Jobs count on its tab button counts open jobs; the waiting-list count counts the list.
+  assert.match(table, /printLog: \['updateTabBadges'\]/);
+  assert.match(table, /waitingList: \['updateWaitingBadge'\]/);
+  assert.match(fnSource(read('renderer/notifications.js'), 'function updateTabBadges() {'), /printLog\.filter/);
 });
 
 test('a search box a redraw replaced keeps its text, focus and caret', () => {
-  const { doc, elements } = renderWith(['printLog'], { replaceInput: true });
+  const { doc, elements } = renderWith(['printLog'], { openTab: 'logs-tab', replaceInput: true });
   const now = elements.get('logSearch');
   assert.equal(doc.activeElement, now, 'focus lost to the redraw');
   assert.equal(now.value, 'brack');
   assert.equal(now.selectionStart, 5);
   assert.equal(now.selectionEnd, 5);
+});
+
+test('an edit whose save began while the book was being read is never overwritten by the older read (Fable, #3425)', async () => {
+  const Sync = require(path.join(ROOT, 'lib/sync.js'));
+  const j1 = { id: 'J1', status: 'pending', notes: '', rev: 3 };
+  const held = { printLog: [j1], tombstones: [] };
+  Sync.seedIndex(held);
+  // The book on disk, read before the shop's edit was saved.
+  const disk = { printLog: [{ id: 'J1', status: 'pending', notes: '', rev: 3 }], tombstones: [] };
+  const ctx = windowWith({ held, disk });
+  const load = ctx.window.hubAPI.loadStore;
+  ctx.window.hubAPI.loadStore = async () => {
+    const book = await load();
+    // While the read is awaited, the shop types and the 300 ms timer fires: its save starts and the timer clears.
+    j1.notes = 'call the customer'; j1.rev = 4;
+    ctx._saveAllTimer = null;
+    return book;
+  };
+  await ctx.mergeCollectionsFromDisk(['printLog']);
+  assert.equal(ctx.held.printLog[0].notes, 'call the customer', 'the older read overwrote the edit');
+  assert.equal(ctx.held.printLog[0].rev, 4);
 });
