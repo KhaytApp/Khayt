@@ -74,7 +74,8 @@
         <label class="rp-check"><input type="checkbox" id="rpShowGithub"> ${escapeHtml(tr('report.show_github', 'Show my GitHub on the list'))}</label>
       </div>`;
     }
-    const m = me || {};
+    if (!me || !me.handle) return '';
+    const m = me;
     const bits = [];
     if (Number.isFinite(+m.points) && m.points !== null) bits.push(tr('report.points', `${m.points} points`, { points: m.points }));
     if (Number.isFinite(+m.rank) && m.rank !== null) bits.push('#' + m.rank);
@@ -152,8 +153,10 @@
       return;
     }
     let me = meRes && meRes.status === 200 && meRes.body ? meRes.body : null;
-    // No answer at all (offline): the sheet still opens; sending says what went wrong.
-    let needHandle = !(me && me.handle);
+    // No answer from /me (offline, 429 — GET and PATCH /me share 60 an hour — or a 500): the sheet
+    // still opens, without the helpers line, and does not ask for a name it may already have. If it
+    // is the first report after all, Cloud answers handle-required and the name field appears.
+    let needHandle = me ? !me.handle : false;
     let kind = 'bug';
     let shot = null;          // { bytes: Uint8Array, type, size, url }
     const os = OS[window.hubAPI && window.hubAPI.platform] || '';

@@ -198,6 +198,27 @@ test('handle-required on a later report: the name is asked for after all', async
   assert.equal(b.calls.report[1].form.handle, 'Sara');
 });
 
+test('/me does not answer (429, 500, offline): the sheet opens with no helpers line and asks no name until Cloud does', async () => {
+  for (const status of [429, 500, 0]) {
+    let answer = { status: 400, body: { reason: 'handle-required', field: 'handle' } };
+    const b = boot({ cloud: signedInCloud, me: { status, body: null }, report: () => answer });
+    await b.w.KhaytReportSheet.open();
+    const m = b.modal();
+    assert.ok(m, String(status));
+    assert.equal(m.modal.querySelector('#rpHelpers').textContent.trim(), '', String(status));
+    assert.doesNotMatch(m.modal.textContent, /undefined/);
+    assert.equal(m.modal.querySelector('#rpHelpersFirst').hidden, true);
+    type(m, '#rpText', TEXT);
+    assert.equal(await m.save(), false);
+    assert.equal(b.calls.report[0].needHandle, false);
+    assert.equal(m.modal.querySelector('#rpHelpersFirst').hidden, false, 'Cloud asked: the name field appears');
+    m.modal.querySelector('#rpHandle').value = 'Sara';
+    answer = { status: 201, body: { ok: true } };
+    assert.notEqual(await m.save(), false);
+    assert.equal(b.calls.report[1].form.handle, 'Sara');
+  }
+});
+
 test('the picture: off by default; on, it is taken with the sheet out of the way and sent', async () => {
   const b = boot({ cloud: signedInCloud, me: { status: 200, body: { ok: true, handle: 'Sara' } }, report: { status: 201, body: { ok: true } } });
   await b.w.KhaytReportSheet.open();
