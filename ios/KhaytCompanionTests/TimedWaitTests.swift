@@ -1,31 +1,31 @@
 import XCTest
 @testable import KhaytCompanion
 
-/// The waits that used to hang now fail, naming what never came (Dec 17).
+/// The waits that used to hang now give up (Dec 17). `failing: false`: what
+/// the test would have failed with is the return value here, because
+/// XCTExpectFailure does not follow an await.
 final class TimedWaitTests: XCTestCase {
-    func testAHoldNobodyReachesFailsInsteadOfHanging() async {
+    func testAHoldNobodyReachesGivesUpInsteadOfHanging() async {
         let started = Date()
-        XCTExpectFailure("the hold is never reached") {
-            $0.compactDescription.contains("never reached the hold never-reached")
-        }
-        await Hold("never-reached").reached(within: 0.2)
+        let came = await Hold("never-reached").reached(within: 0.2, failing: false)
+        XCTAssertFalse(came)
         XCTAssertLessThan(Date().timeIntervalSince(started), 5)
     }
 
     func testAHoldReachedFirstPassesAtOnce() async {
         let hold = Hold()
         let work = Task { await hold.once() }
-        await hold.reached()
+        let came = await hold.reached()
+        XCTAssertTrue(came)
         hold.release()
         await work.value
     }
 
-    func testACallbackNobodyCallsFailsInsteadOfHanging() async {
-        XCTExpectFailure("the callback never comes") {
-            $0.compactDescription.contains("the silent callback did not answer")
-        }
-        let got: Int? = await TimedWait.value("the silent callback", within: 0.2) { _ in }
+    func testACallbackNobodyCallsGivesUpInsteadOfHanging() async {
+        let started = Date()
+        let got: Int? = await TimedWait.value("the silent callback", within: 0.2, failing: false) { _ in }
         XCTAssertNil(got)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
     }
 
     func testACallbackAnswersOnce() async {

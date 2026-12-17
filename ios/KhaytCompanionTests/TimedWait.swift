@@ -6,8 +6,9 @@ import XCTest
 /// held the whole "Companion unit tests" step for hours with no result (Dec 17).
 enum TimedWait {
     /// Starts `start`, which calls its argument once with the answer. Waits at
-    /// most `seconds`; past that, fails the test naming `what` and returns nil.
-    static func value<T: Sendable>(_ what: String, within seconds: Double = 10,
+    /// most `seconds`; past that, fails the test naming `what` (unless
+    /// `failing` is false) and returns nil.
+    static func value<T: Sendable>(_ what: String, within seconds: Double = 10, failing: Bool = true,
                                    file: StaticString = #filePath, line: UInt = #line,
                                    _ start: @escaping @Sendable (@escaping @Sendable (T) -> Void) -> Void) async -> T? {
         let once = ResumeOnce<T>()
@@ -16,7 +17,7 @@ enum TimedWait {
             DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { once.resume(nil) }
             start { once.resume($0) }
         }
-        if got == nil { XCTFail("\(what) did not answer in \(Int(seconds)) s", file: file, line: line) }
+        if got == nil, failing { XCTFail("\(what) did not answer in \(String(format: "%g", seconds)) s", file: file, line: line) }
         return got
     }
 }

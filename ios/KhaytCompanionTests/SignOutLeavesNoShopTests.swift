@@ -859,8 +859,11 @@ final class Hold: @unchecked Sendable {
         }
     }
 
-    /// Wait until the work is held: at most `seconds`, then the test fails.
-    func reached(within seconds: Double = 10, file: StaticString = #filePath, line: UInt = #line) async {
+    /// Wait until the work is held: at most `seconds`, then the test fails
+    /// (unless `failing` is false). Returns whether the work came.
+    @discardableResult
+    func reached(within seconds: Double = 10, failing: Bool = true,
+                 file: StaticString = #filePath, line: UInt = #line) async -> Bool {
         let came: Bool = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
             lock.lock()
             if hasArrived { lock.unlock(); c.resume(returning: true); return }
@@ -873,9 +876,10 @@ final class Hold: @unchecked Sendable {
                 a?.resume(returning: false)
             }
         }
-        if !came {
-            XCTFail("the work never reached the hold \(name) in \(Int(seconds)) s", file: file, line: line)
+        if !came, failing {
+            XCTFail("the work never reached the hold \(name) in \(String(format: "%g", seconds)) s", file: file, line: line)
         }
+        return came
     }
 
     func release() {
