@@ -111,7 +111,10 @@ const failPath = (id) => `/api/orders/${id}/qc-fail`;
 async function fail(dev, id, obj, headers = {}) {
   const body = Buffer.from(JSON.stringify(obj || {}));
   const signed = sign(dev, 'POST', failPath(id), body);
-  const res = await fetch(BASE + failPath(id), { method: 'POST', headers: { 'content-type': 'application/json', ...headers, ...signed }, body });
+  // A fresh Idempotency-Key unless the test names one; null sends none.
+  const h = { 'idempotency-key': key(), ...headers };
+  if (h['idempotency-key'] === null) delete h['idempotency-key'];
+  const res = await fetch(BASE + failPath(id), { method: 'POST', headers: { 'content-type': 'application/json', ...h, ...signed }, body });
   const text = await res.text();
   return { res, text, json: () => JSON.parse(text), nonce: signed['x-khayt-nonce'] };
 }
@@ -255,13 +258,26 @@ test('refusals are signed and write nothing: unknown job, not in QC, bad JSON, a
   const id = jobInQc();
   const body = Buffer.from('{not json');
   const signed = sign(dev, 'POST', failPath(id), body);
-  const bad = await fetch(BASE + failPath(id), { method: 'POST', headers: { 'content-type': 'application/json', ...signed }, body });
+  const bad = await fetch(BASE + failPath(id), { method: 'POST', headers: { 'content-type': 'application/json', 'idempotency-key': key(), ...signed }, body });
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).code, 'bad_body');
   const weight = await fail(dev, id, { weight: -5 });
   assert.equal(weight.res.status, 400);
   assert.equal(weight.json().code, 'bad_weight');
   assert.ok(!job(id).qcStatus);
+});
+
+test('an Idempotency-Key is required: without one, 400 signed and nothing written (Fable on #3432, L1)', async () => {
+  const dev = await enrolPhone('operator');
+  const id = jobInQc();
+  const r = await fail(dev, id, { weight: 10 }, { 'idempotency-key': null });
+  assert.equal(r.res.status, 400);
+  assert.equal(r.json().code, 'idempotency_key_required');
+  assert.ok(signedFor(dev, r));
+  assert.ok(!job(id).qcStatus, 'nothing written');
+  // The same request with a key goes through.
+  const ok = await fail(dev, id, { weight: 10 });
+  assert.equal(ok.res.status, 200);
 });
 
 test('"qc-fail" is in a phone\'s can when its role may write jobs', async () => {

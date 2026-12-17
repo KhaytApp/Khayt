@@ -3863,6 +3863,7 @@
   "qc.inspector_required": "Bir denetçi seçin",
   "qc.weight_measured": "{source} tarafından ölçüldü — durmadan önce harcadığı miktar.",
   "qc.weight_typed": "Bu baskıyı hiçbir şey ölçmedi; harcanan miktarı yazın. Filament stoktan düşülür.",
+  "qc.weight_too_much": "Bu iş için en fazla {max} g: ağırlığı kontrol edin.",
   "qc.severity": "Önem",
   "qc.sev.major": "Ciddi",
   "qc.sev.minor": "Küçük",

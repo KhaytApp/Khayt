@@ -798,7 +798,10 @@
       "expected": {
         "ok": false,
         "status": 400,
-        "code": "bad_weight"
+        "code": "bad_weight",
+        "params": {
+          "max": 100000
+        }
       }
     },
     {
@@ -867,6 +870,250 @@
         "ok": false,
         "status": 400,
         "code": "bad_weight"
+      }
+    },
+    {
+      "name": "weight within twice the job's own estimate",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": 227
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 227,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "weight past twice the job's own estimate: refused with the cap",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": 227.5
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 227
+        }
+      }
+    },
+    {
+      "name": "weight past the cap as a string",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": "300"
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 227
+        }
+      }
+    },
+    {
+      "name": "the cap is rounded up to whole grams",
+      "input": {
+        "order": {
+          "id": "J-3",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 100.2
+            }
+          ]
+        },
+        "body": {
+          "weight": 201
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 201,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "past the rounded-up cap",
+      "input": {
+        "order": {
+          "id": "J-3",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 100.2
+            }
+          ]
+        },
+        "body": {
+          "weight": 201.5
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 201
+        }
+      }
+    },
+    {
+      "name": "the cap is asked before the job: a sized job not in QC",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "printing",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": 500
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 227
+        }
       }
     },
     {

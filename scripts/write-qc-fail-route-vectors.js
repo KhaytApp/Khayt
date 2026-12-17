@@ -18,6 +18,10 @@ const path = require('path');
 const Q = require('../lib/qc-failure.js');
 
 const inQc = { id: 'J-1', status: 'qc', statusHistory: [{ status: 'qc', at: '2026-12-17T08:00:00.000Z' }] };
+// A job estimated at (40 + 10 support) x 2 + 13.3 = 113.3 g: a failure of it is held to 227 g.
+const sized = { id: 'J-2', status: 'qc', parts: [{ printWeight: 40, supportWeight: 10, qty: 2 }, { colours: [{ grams: 13.3 }], qty: 1 }] };
+// Estimated at 100.2 g: twice is 200.4, and the cap is rounded UP to 201.
+const small = { id: 'J-3', status: 'qc', parts: [{ printWeight: 100.2 }] };
 const on = { qc: { enabled: true } };
 const off = { qc: { enabled: false } };
 const strict = { qc: { enabled: true, requireInspector: true } };
@@ -51,6 +55,12 @@ const cases = [
   ['weight past 100 kg', inQc, { weight: 100001 }, on, pass],
   ['weight exactly 100 kg', inQc, { weight: 100000 }, on, pass],
   ['weight not finite', inQc, { weight: 'Infinity' }, on, pass],
+  ['weight within twice the job\'s own estimate', sized, { weight: 227 }, on, pass],
+  ['weight past twice the job\'s own estimate: refused with the cap', sized, { weight: 227.5 }, on, pass],
+  ['weight past the cap as a string', sized, { weight: '300' }, off, pass],
+  ['the cap is rounded up to whole grams', small, { weight: 201 }, on, pass],
+  ['past the rounded-up cap', small, { weight: 201.5 }, on, pass],
+  ['the cap is asked before the job: a sized job not in QC', Object.assign({}, sized, { status: 'printing' }), { weight: 500 }, on, pass],
   ['severity minor', inQc, { severity: 'minor' }, on, pass],
   ['severity unknown', inQc, { severity: 'critical' }, on, pass],
   ['severity in capitals is unknown', inQc, { severity: 'Major' }, on, pass],

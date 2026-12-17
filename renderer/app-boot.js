@@ -363,36 +363,48 @@ async function mergeOrderFromDisk(id, opts) {
  * → true when something was taken.
  */
 /**
- * The waste row and the changed spools a LAN write sent with a job (`payload.waste`, `payload.spools`,
- * lib/lan-rest.js orderQcFail), taken into this window's copy: the row added once, each spool's
- * record taken whole into the object the window holds. → whether anything was taken.
+ * The waste row a LAN write sent with a job (`payload.waste`, lib/lan-rest.js orderQcFail), taken
+ * into this window's copy: the row added once, and its draw (`waste.drawn`) taken off this
+ * window's own spools, with the usage line the book wrote (from `payload.spools`).
+ * → whether anything was taken.
  */
 function takeLanWasteAndSpools(payload) {
-  let took = false;
+  // The phone's draw is applied to THIS window's spools as a change (waste.drawn: which
+  // spool, how many grams), not by taking the disk's spool whole: a desk deduction still
+  // waiting for its save is kept, and a desk and a phone failure both come off the shelf.
+  // Once per waste row: a row this window already holds has had its draw applied.
   const w = payload && payload.waste;
-  if (w && typeof w === 'object' && w.id && typeof wasteLog !== 'undefined' && !wasteLog.some((x) => x && x.id === w.id)) {
-    wasteLog.unshift(w);
-    took = true;
-  }
-  const spools = payload && Array.isArray(payload.spools) ? payload.spools : [];
-  if (spools.length && typeof inventory !== 'undefined') {
-    for (const s of spools) {
-      if (!s || typeof s !== 'object' || s.id == null) continue;
-      const mine = inventory.find((x) => x && x.id === s.id);
-      if (!mine) continue;
-      for (const k of Object.keys(mine)) if (!(k in s)) delete mine[k];
-      for (const [k, v] of Object.entries(s)) {
-        if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-        mine[k] = v;
+  if (!w || typeof w !== 'object' || !w.id || typeof wasteLog === 'undefined') return false;
+  if (wasteLog.some((x) => x && x.id === w.id)) return false;
+  wasteLog.unshift(w);
+  const sent = payload && Array.isArray(payload.spools) ? payload.spools : [];
+  if (Array.isArray(w.drawn) && typeof inventory !== 'undefined') {
+    for (const d of w.drawn) {
+      const grams = Math.max(0, +((d && d.grams)) || 0);
+      if (!d || d.spoolId == null || grams <= 0) continue;
+      const mine = inventory.find((x) => x && x.id === d.spoolId);
+      if (!mine) continue;   // deleted here since: the filament went with it
+      mine.weight = Math.max(0, (+mine.weight || 0) - grams);
+      // The usage line the book wrote for this failure (tagged with its waste id), for the lot recall.
+      const theirs = sent.find((s) => s && s.id === d.spoolId);
+      const line = theirs && Array.isArray(theirs.usageHistory)
+        ? theirs.usageHistory.find((h) => h && typeof h === 'object' && String(h.wasteId) === String(w.id))
+        : null;
+      if (line) {
+        if (!Array.isArray(mine.usageHistory)) mine.usageHistory = [];
+        const copy = {};
+        for (const [k, v] of Object.entries(line)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          copy[k] = v;
+        }
+        mine.usageHistory.unshift(copy);
+        if (mine.usageHistory.length > 200) mine.usageHistory.length = 200;   // lib/order-deduction.js USAGE_CAP
       }
-      took = true;
     }
   }
-  if (took) {
-    if (typeof renderWasteLog === 'function') renderWasteLog();
-    if (typeof renderInventory === 'function' && document.querySelector('#inventory-tab.active')) renderInventory();
-  }
-  return took;
+  if (typeof renderWasteLog === 'function') renderWasteLog();
+  if (typeof renderInventory === 'function' && document.querySelector('#inventory-tab.active')) renderInventory();
+  return true;
 }
 
 async function mergeCollectionsFromDisk(names) {

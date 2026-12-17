@@ -3971,6 +3971,7 @@
   "qc.inspector_required": "اختر المفتِّش",
   "qc.weight_measured": "قاسها {source} — ما استهلكه قبل التوقف.",
   "qc.weight_typed": "لم يُقس هذا الطبع، فاكتب ما استهلكه. يُخصم الخيط من المخزون.",
+  "qc.weight_too_much": "الحد الأقصى لهذه المهمة {max} غ: تحقق من الوزن.",
   "qc.severity": "الخطورة",
   "qc.sev.major": "جسيم",
   "qc.sev.minor": "طفيف",

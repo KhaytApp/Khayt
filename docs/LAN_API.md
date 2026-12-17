@@ -1843,7 +1843,7 @@ Body (all optional):
 | `failureType` | one of the QC failure types; an old alias is mapped, anything unknown is `other` |
 | `severity` | `major` (default) or `minor` |
 | `reason` | free text, trimmed, at most 500 characters |
-| `weight` | grams the failed print used, 0 to 100000; a number or a plain decimal string. Taken off the job's spools |
+| `weight` | grams the failed print used, a number or a plain decimal string. At most twice the job's own estimate (`lib/qc-failure.js` `maxWeightFor`, the desk form's cap too), or 100000 for a job with no estimate. Taken off the job's spools |
 | `inspector` | who found it, at most 120 characters |
 | `outcome` | the ending the phone showed, `scrap` or `requeue`. It is **checked, never obeyed**: the shop's own QC setting decides |
 
@@ -1852,12 +1852,12 @@ Body (all optional):
 | Status | Body |
 |---|---|
 | 200 | `{"ok":true,"ending":"scrap"\|"requeue","order":{id,status,qcStatus,scrapped},"waste":{…},"deducted":<g>}` |
-| 400 | `code`: `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight`, `bad_severity` |
+| 400 | `code`: `idempotency_key_required` (no `Idempotency-Key` header), `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight` (past the cap: with `params.max`), `bad_severity` |
 | 404 | `{"error":"Order not found","code":"gone"}` |
 | 409 | `code`: `not_in_qc` or `scrapped` (`lib/qc-failure.js` `check`); `outcome_changed` with `params.ending`, the ending the setting gives now; `inspector_required`; or the status rule's own code (`wip_blocked`, …) with its `params`, when QC is off and the move back to Pending is refused |
 | 503 | `{"ok":false,"reason":"busy"}`, `Retry-After: 2`: the book is not read yet |
 
-**Retries.** Send an `Idempotency-Key`. The write books waste and stock, so its key is kept 48 hours, like a payment's, and a retry gets the first answer back. A 503, a 4xx and a 500 are **not** kept: the next try is judged again, for example after the owner changes the QC setting.
+**Retries.** An `Idempotency-Key` is **required**: without one the answer is `400 idempotency_key_required` and nothing is written, because a retry with no key could not tell its own success from a refusal. The write books waste and stock, so its key is kept 48 hours, like a payment's, and a retry gets the first answer back. A 503, a 4xx and a 500 are **not** kept: the next try is judged again, for example after the owner changes the QC setting.
 
 The `qc_failed` webhook is sent, then (QC off) what the move to Pending owes. Both are recorded with the write (`lib/lan-owed.js`).
 
