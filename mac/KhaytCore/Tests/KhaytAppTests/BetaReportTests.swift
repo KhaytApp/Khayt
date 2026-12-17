@@ -57,6 +57,12 @@ struct BetaReportTests {
         #expect(sheet.contains("await shop.patchBetaMe(github: .some(nil), showGithub: false)"))
     }
 
+    @MainActor @Test("a name ending in a full stop gets one, not two")
+    func oneStop() {
+        #expect(ReportSheet.oneStop("You’re on the list as Reem P..") == "You’re on the list as Reem P.")
+        #expect(ReportSheet.oneStop("You’re on the list as Reem.") == "You’re on the list as Reem.")
+    }
+
     @MainActor @Test("a screenshot under 2 MiB goes as it is; a bigger one goes as a JPEG under the cap")
     func fits() throws {
         // Noise, so the PNG is big and a JPEG of it is smaller.

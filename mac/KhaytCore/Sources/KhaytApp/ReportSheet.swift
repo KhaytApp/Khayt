@@ -59,7 +59,16 @@ struct ReportSheet: View {
         _phase = State(initialValue: start ?? (shop.betaSignedIn ? .form : .web(.signedOut)))
         _me = State(initialValue: me)
         _text = State(initialValue: text)
+        _github = State(initialValue: me?.githubShown ?? "")
+        _showGithub = State(initialValue: me?.showGithub ?? false)
+        preset = start != nil
     }
+
+    /// A review frame: it shows what it was given and asks the cloud nothing.
+    private let preset: Bool
+
+    /// A name that ends in a full stop does not get a second one.
+    static func oneStop(_ s: String) -> String { s.hasSuffix("..") ? String(s.dropLast()) : s }
 
     private var w: Words { shop.words }
 
@@ -79,9 +88,10 @@ struct ReportSheet: View {
     // MARK: - The frames
 
     private var version: some View {
-        Text(w.callIt("mac.report_version", ["version": .string(shop.betaVersion)]))
+        // Only the version runs left to right (an isolate); the sentence
+        // around it follows the language.
+        Text(w.callIt("mac.report_version", ["version": .string("\u{2066}" + shop.betaVersion + "\u{2069}")]))
             .font(TypeScale.body()).foregroundStyle(.secondary)
-            .environment(\.layoutDirection, .leftToRight)
             .frame(maxWidth: .infinity, alignment: shop.words.isRTL ? .trailing : .leading)
     }
 
@@ -203,7 +213,7 @@ struct ReportSheet: View {
         Text(w.callIt("mac.report_thanks")).font(TypeScale.title())
         version
         let name = after?.handle ?? filed.handle
-        Text(name.map { w.callIt("mac.report_sent_listed", ["handle": .string($0)]) } ?? w.callIt("mac.report_sent"))
+        Text(name.map { Self.oneStop(w.callIt("mac.report_sent_listed", ["handle": .string($0)])) } ?? w.callIt("mac.report_sent"))
             .font(TypeScale.caption()).foregroundStyle(Khayt.done)
             .padding(8).frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 6).fill(Khayt.done.opacity(0.1)))
@@ -311,7 +321,7 @@ struct ReportSheet: View {
     // MARK: - Acts
 
     private func load() async {
-        guard case .form = phase, me == nil, shop.betaSignedIn else { return }
+        guard !preset, case .form = phase, me == nil, shop.betaSignedIn else { return }
         switch await shop.betaMe() {
         case .me(let m):
             me = m

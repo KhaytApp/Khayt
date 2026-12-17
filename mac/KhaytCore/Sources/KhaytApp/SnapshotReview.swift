@@ -336,11 +336,11 @@ extension Snapshot {
         // on the list with a GitHub link waiting for its code, R-B not signed
         // in, R-D sent. Made-up answers; nothing asks the cloud.
         let reportText = "The Jobs board scrolls back to the top every time a printer finishes."
-        flat.append(("report-a", CGSize(width: ReportSheet.width, height: 640),
+        flat.append(("report-a", CGSize(width: ReportSheet.width, height: 820),
                      AnyView(ReportSheet(shop: shop, start: .form, text: reportText).background(Khayt.surface))))
         let listed = BetaThanks.Me(handle: "Reem P.", showGithub: true, points: 14, rank: 3,
                                    githubPending: "reem-prints", githubCode: "7KQ2M9XD", githubVerified: false)
-        flat.append(("report-a2", CGSize(width: ReportSheet.width, height: 620),
+        flat.append(("report-a2", CGSize(width: ReportSheet.width, height: 920),
                      AnyView(ReportSheet(shop: shop, start: .form, me: listed, text: reportText).background(Khayt.surface))))
         flat.append(("report-b", CGSize(width: ReportSheet.width, height: 260),
                      AnyView(ReportSheet(shop: shop, start: .web(.signedOut)).background(Khayt.surface))))
