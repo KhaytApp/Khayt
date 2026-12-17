@@ -3869,6 +3869,7 @@
   "qc.sev.minor": "Minor",
   "qc.failed": "QC failed",
   "qc.failed_recorded": "QC failure recorded",
+  "qc.fail_not_allowed": "This job is no longer waiting for inspection, so a failure can’t be recorded on it. Nothing changed.",
   "qc.awaiting": "Awaiting QC",
   "qc.after_fail_title": "Failed job",
   "qc.after_fail_hint": "Spin off a linked reprint, or scrap this job. The wasted filament is already booked as waste — a reprint is a fresh job.",

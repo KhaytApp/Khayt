@@ -24,10 +24,8 @@ struct ShrinkFloorTests {
     /// Today's offenders, file → how many, each cleared in its area's C2b
     /// batch. Only goes down.
     static let allowed: [String: Int] = [
-        "Calculator.swift": 1,          // title × 0.6 = 9.0
         "GroupMenu.swift": 1,           // title3 × 0.6 = 9.0
         "LibraryInspector.swift": 2,    // caption × 0.8 = 8.8; title × 0.6 = 9.0
-        "NewJobSheet.swift": 1,         // caption × 0.7, the sheet's money row (batch 9)
         "Surface.swift": 1,             // a stat's caption unit × 0.55
     ]
 

@@ -33,9 +33,9 @@ struct InvoiceSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(shop.words.callIt(subject.proforma ? "inv.proforma_title"
                                            : job.flatMap(Stage.of) == .quote ? "doc.quotation" : "doc.invoice"))
-                        .font(.headline)
+                        .font(TypeScale.title())
                     Text(subject.project)
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 // The number the DOCUMENT states under "No." — a header saying
@@ -44,7 +44,7 @@ struct InvoiceSheet: View {
                 // here: the invoice number for a job that began as a quote,
                 // the id for a quote and for every other job.
                 if let number, !number.isEmpty {
-                    Text(number).font(.callout.monospaced()).foregroundStyle(.secondary)
+                    Text(number).font(TypeScale.body().monospaced()).foregroundStyle(.secondary)
                 }
             }
             .padding(16)
@@ -67,7 +67,7 @@ struct InvoiceSheet: View {
 
             HStack {
                 if let saved {
-                    Text(saved).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(saved).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 Button(shop.words.callIt("common.close")) { shop.clearQuestion() }

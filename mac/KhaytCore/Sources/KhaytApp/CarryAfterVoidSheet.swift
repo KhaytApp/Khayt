@@ -25,16 +25,16 @@ struct CarryAfterVoidSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("pav.carry_title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("pav.carry_title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             Text(shop.words.callIt("pav.carry_note", ["amount": .string(Money.text(owed, currency))]))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if targets.isEmpty {
                 // Nothing to carry it onto yet: make the new invoice first.
                 Text(shop.words.callIt("pav.carry_none"))
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {

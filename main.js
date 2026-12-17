@@ -955,16 +955,21 @@ ipcMain.handle('hub:pick-and-save-order-file', async (event, orderId) => {
 
 // Opening an attachment is "open this document", never "run this program". The
 // picker offers All Files, so the folder can hold anything: only a kind on
-// SafeFilePath.ATTACHMENT_EXTS is handed to the OS, and only where it REALLY is.
+// SafeFilePath.ATTACHMENT_EXTS (agreed with the Mac app) is handed to the OS, only
+// where it REALLY is, and only when its content is not a launcher (OpenGuard).
+// Any other file that is really there is SHOWN in its folder instead: reveal-only.
 async function openAttachmentIn(dir, filename) {
   if (!filename) return { ok: false, error: 'No file' };
-  const r = SafeFilePath.realFileWithin(path.join(dir, path.basename(String(filename))), {
-    dirs: [dir], exts: SafeFilePath.ATTACHMENT_EXTS, fs, path,
-  });
-  if (!r.ok) return { ok: false, error: r.error };
-  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
-  await shell.openPath(r.real);
-  return { ok: true };
+  const asked = path.join(dir, path.basename(String(filename)));
+  const r = SafeFilePath.realFileWithin(asked, { dirs: [dir], exts: SafeFilePath.ATTACHMENT_EXTS, fs, path });
+  if (r.ok && !OpenGuard.refusal(r.real)) {
+    await shell.openPath(r.real);
+    return { ok: true, opened: true };
+  }
+  const any = SafeFilePath.realFileWithin(asked, { dirs: [dir], anyKind: true, fs, path });
+  if (!any.ok) return { ok: false, error: any.error };
+  shell.showItemInFolder(any.real);
+  return { ok: true, revealed: true };
 }
 
 ipcMain.handle('hub:open-order-file', async (_e, filename) => openAttachmentIn(orderFilesDir(), filename));
@@ -2467,7 +2472,7 @@ ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPa
 // A RELATIVE path is one the app filed under userData (a receipt's
 // `receipts/<id>.pdf`), resolved here so the book never carries this
 // computer's user folder to the shop's other devices.
-const OPEN_FILE_EXTS = Object.freeze([...new Set([...SafeFilePath.OPENABLE_EXTS, ...SafeFilePath.ATTACHMENT_EXTS])]);
+const OPEN_FILE_EXTS = Object.freeze([...new Set([...SafeFilePath.OPENABLE_EXTS, ...SafeFilePath.ATTACHMENT_EXTS, ...SafeFilePath.APP_PAGE_EXTS])]);
 ipcMain.handle('hub:open-file', async (_e, filePath) => {
   const raw = String(filePath || '');
   if (!raw) return { ok: false, error: 'No file' };
@@ -5303,8 +5308,11 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
     const reals = [];
     for (const asked of safes) {
       const inLibrary = printLibContains(asked);
-      const r = SafeFilePath.realFileWithin(asked, { dirs: inLibrary ? printLibRoots().roots : null, exts: SafeFilePath.MODEL_EXTS, fs, path });
-      if (!r.ok || (!inLibrary && !linkedFolders.openable(r.real))) return { ok: false, error: 'Only a model file opens in the slicer.' };
+      // Confined by REAL paths on both sides (realFileWithin realpaths each folder), so a linked folder
+      // reached through a symlink still opens; the asked path already passed linkedFolders.openable.
+      const dirs = inLibrary ? printLibRoots().roots : linkedFolders.ownFolders();
+      const r = SafeFilePath.realFileWithin(asked, { dirs, exts: SafeFilePath.MODEL_EXTS, fs, path });
+      if (!r.ok) return { ok: false, error: 'Only a model file opens in the slicer.' };
       if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
       reals.push(r.real);
     }

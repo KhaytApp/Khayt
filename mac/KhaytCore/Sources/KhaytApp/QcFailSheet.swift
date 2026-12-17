@@ -23,6 +23,7 @@ struct QcFailSheet: View {
     let subject: Shop.PendingHold
 
     @State private var failureType = "other"
+    @State private var severity = Shop.qcSeverities[0]
     @State private var reason = ""
     @State private var wasted = ""
     /// Who pays for a reprint, when QC is on: the shop (our defect — no
@@ -45,6 +46,17 @@ struct QcFailSheet: View {
                     Picker("", selection: $failureType) {
                         ForEach(Shop.failureTypes, id: \.self) { type in
                             Text(shop.words.callIt("waste.ft." + type)).tag(type)
+                        }
+                    }
+                    .labelsHidden()
+                }
+                // Major or Minor (Figma 324:151), where the desktop asks it:
+                // right under what went wrong, major unless the shop says not.
+                GridRow {
+                    Text(shop.words.callIt("qc.severity")).foregroundStyle(.secondary)
+                    Picker("", selection: $severity) {
+                        ForEach(Shop.qcSeverities, id: \.self) { level in
+                            Text(shop.words.callIt("qc.sev." + level)).tag(level)
                         }
                     }
                     .labelsHidden()
@@ -122,11 +134,12 @@ struct QcFailSheet: View {
     private func commit(_ next: Shop.QcNext?) {
         let id = subject.id
         let type = failureType
+        let level = severity
         let note = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !inspectorMissing else { return }
         let grams = TypedNumber.parse(wasted) ?? 0
         let who = inspector.isEmpty ? nil : inspector
         shop.clearQuestion()
-        Task { await shop.recordQcFailure(id, failureType: type, reason: note, weight: grams, inspector: who, next: next) }
+        Task { await shop.recordQcFailure(id, failureType: type, severity: level, reason: note, weight: grams, inspector: who, next: next) }
     }
 }

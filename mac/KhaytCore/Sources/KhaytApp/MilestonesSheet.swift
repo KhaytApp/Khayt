@@ -37,16 +37,16 @@ struct MilestonesSheet: View {
     var body: some View {
         SheetFrame(width: 560) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("ord.milestone_invoices")).font(.headline)
-                Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(shop.words.callIt("ord.milestone_invoices")).font(TypeScale.title())
+                Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
             Text(shop.words.callIt("mac.milestone_explain"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if rows.isEmpty {
                 Text(shop.words.callIt("ord.no_milestones"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(rows) { row in line(row) }
@@ -58,7 +58,7 @@ struct MilestonesSheet: View {
 
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         } footer: {
             HStack {
@@ -100,14 +100,14 @@ struct MilestonesSheet: View {
                 Text(row.label).lineLimit(1)
                 if let day = row.issuedAt {
                     Text(shop.words.callIt("mac.milestone_printed_on", ["date": .string(day)]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 } else {
                     Text(shop.words.callIt("mac.milestone_not_printed"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if let due = row.dueDate {
                     Text(shop.words.callIt("ord.milestone_due") + ": " + due)
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
             Spacer()
@@ -133,7 +133,7 @@ struct MilestonesSheet: View {
             .shopPopover(isPresented: Binding(get: { dating?.id == row.id },
                                               set: { if !$0 { dating = nil } })) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(shop.words.callIt("ord.milestone_due")).font(.headline)
+                    Text(shop.words.callIt("ord.milestone_due")).font(TypeScale.title())
                     DatePicker("", selection: $dueDay, displayedComponents: .date)
                         .labelsHidden()
                         .environment(\.calendar, .book)
