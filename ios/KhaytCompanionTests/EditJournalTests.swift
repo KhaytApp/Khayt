@@ -268,7 +268,14 @@ final class EditJournalTests: XCTestCase {
             }
             done.fulfill()
         }
-        wait(for: [done], timeout: 30)
+        // A deadlock here leaves its threads holding ShopGate's (process-wide)
+        // lock, and every later test that writes the book then blocks with no
+        // result. Said loudly, and nothing more is read (EditJournal.read
+        // would block too), so the log names it.
+        guard XCTWaiter().wait(for: [done], timeout: 30) == .completed else {
+            NSLog("KHAYT: possible ShopGate/EditJournal deadlock in testEditsAndJournalWritesAtOnceDoNotDeadlock")
+            return XCTFail("possible ShopGate/EditJournal deadlock: 60 edits and journal writes at once did not finish in 30 s. Later tests that write the book will block.")
+        }
         XCTAssertFalse(EditJournal.read(book).isEmpty)
     }
 
