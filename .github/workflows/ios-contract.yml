@@ -121,7 +121,8 @@ jobs:
     runs-on: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && fromJSON('["self-hosted","macOS","khayt-laptop"]') || 'xcode-27' }}
     # A run that never ends held a macOS runner for hours (Dec 17: main's push run
     # sat in the unit tests 02:40-05:25 until cancelled). The job ends at 90 min;
-    # the unit-test step at 75, so the log steps below still run and upload.
+    # the unit-test step at 60, so the log steps below (each limited too) still
+    # run and upload in the 30 min left.
     timeout-minutes: 90
     # actions: write only so the step after "Save DerivedData" can delete the
     # entry it replaces (GitHub caches cannot be overwritten in place).
@@ -259,7 +260,7 @@ jobs:
       # no "N failures" count). A test that fails is never retried.
       # 2>&1: the simulator's faults are on stderr, and the log missed them.
       - name: Companion unit tests
-        timeout-minutes: 75
+        timeout-minutes: 60
         run: |
           set -o pipefail
           LOG="$RUNNER_TEMP/companion-tests.log"
@@ -403,9 +404,30 @@ jobs:
             gh cache delete "$id" -R "$GITHUB_REPOSITORY" && echo "Deleted older DerivedData cache $id"
           done
 
+      # What filled the log, first and fast. Dec 17 (#3443): a run whose tests
+      # started never finished, and its log grew so large that the grep below
+      # took 3.5 min and the upload ran into the job's limit, which threw every
+      # log away. So: the sizes, the last test that started, the lines repeated
+      # most (a test stuck in a loop that prints), and the log's last lines.
+      - name: What the test log holds
+        if: failure() || cancelled()
+        timeout-minutes: 5
+        run: |
+          LOG="$RUNNER_TEMP/companion-tests.log"
+          ls -la "$RUNNER_TEMP"/companion-*.log 2>/dev/null || true
+          [ -f "$LOG" ] || exit 0
+          echo "--- the last test that started ---"
+          # The whole log, with a fixed string (fast even at gigabytes): the start may be far above any tail.
+          LC_ALL=C grep -aF "' started" "$LOG" | tail -3 || true
+          echo "--- the lines repeated most in the last 200 MB (first 160 characters, digits folded) ---"
+          tail -c 200000000 "$LOG" | cut -c1-160 | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -15 || true
+          echo "--- the last 80 lines ---"
+          tail -n 80 "$LOG" | cut -c1-400
+
       # The assertion lines are spread through the log, above tail's 60.
       - name: Which assertions failed
         if: failure() || cancelled()
+        timeout-minutes: 5
         run: |
           # Also a test that never reached an assertion: a crash, a hang the
           # runner timed out, or a restarted test host (#2546 failed with no
@@ -417,18 +439,35 @@ jobs:
           awk '/Test Case .* started/ { last = $0 } /Restarting after/ { print "Running when the test host stopped: " last }' \
             "$RUNNER_TEMP/companion-tests.log" || true
 
-      # The whole log and the result bundle, kept a week, whatever the outcome:
-      # a cancelled or timed-out run keeps no step log worth reading (the
-      # three cancelled runs of #3439 on Dec 17 left nothing to name the test).
+      # The logs and the result bundle, kept a week, whatever the outcome: a
+      # cancelled or timed-out run keeps no step log worth reading (the three
+      # cancelled runs of #3439 on Dec 17 left nothing to name the test). Each
+      # log goes up as its first 5 MB and last 20 MB, and the result bundle only
+      # under 300 MB: an upload of a runaway log ran into the job's limit (#3443).
+      - name: Trim the logs for keeping
+        if: always()
+        timeout-minutes: 5
+        run: |
+          mkdir -p "$RUNNER_TEMP/keep"
+          for f in companion-build.log companion-tests.log companion-tests-attempt1.log; do
+            src="$RUNNER_TEMP/$f"; [ -f "$src" ] || continue
+            size=$(wc -c < "$src")
+            if [ "$size" -le 26214400 ]; then cp "$src" "$RUNNER_TEMP/keep/$f"
+            else
+              { head -c 5242880 "$src"; printf '\n\n[... %s bytes cut ...]\n\n' "$((size - 26214400))"; tail -c 20971520 "$src"; } > "$RUNNER_TEMP/keep/$f"
+            fi
+          done
+          if [ -d "$RUNNER_TEMP/companion.xcresult" ] && [ "$(du -sm "$RUNNER_TEMP/companion.xcresult" | cut -f1)" -lt 300 ]; then
+            cp -R "$RUNNER_TEMP/companion.xcresult" "$RUNNER_TEMP/keep/"
+          fi
+          ls -la "$RUNNER_TEMP/keep"
+
       - name: Keep the test log and results
         if: always()
+        timeout-minutes: 8
         uses: actions/upload-artifact@v7
         with:
           name: companion-tests-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/companion-build.log
-            ${{ runner.temp }}/companion-tests.log
-            ${{ runner.temp }}/companion-tests-attempt1.log
-            ${{ runner.temp }}/companion.xcresult
+          path: ${{ runner.temp }}/keep
           retention-days: 7
           if-no-files-found: ignore
