@@ -337,10 +337,15 @@ jobs:
           run() {
             rm -rf "$RUNNER_TEMP/companion.xcresult"   # xcodebuild refuses an existing bundle
             : > "$LOG"
+            # SKIPPED for now: PrintedOutsideTests.testTheSheetDraws hung for
+            # 15 min in run 50139904471 (Dec 17; drawHierarchy waiting on a
+            # frame a loaded simulator never commits) while all 484 other tests
+            # passed. Remove with the iPhone lane's fix in #3442.
             ( xcodebuild test-without-building "${common[@]}" \
                 -resultBundlePath "$RUNNER_TEMP/companion.xcresult" \
                 -test-timeouts-enabled YES \
                 -default-test-execution-time-allowance 300 \
+                -skip-testing:KhaytCompanionTests/PrintedOutsideTests/testTheSheetDraws \
                 2>&1 | tee "$LOG" | show ) &
             local pid=$! waited=0 started=""
             stop() {
