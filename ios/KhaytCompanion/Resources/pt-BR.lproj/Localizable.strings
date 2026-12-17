@@ -160,6 +160,7 @@
 "waste.reason" = "O que aconteceu?";
 "waste.save" = "Registrar";
 "waste.deduct" = "Descontar do carretel";
+"waste.unconfirmed" = "O Mac não respondeu a tempo. A impressão com falha pode já estar registrada lá; toque em Registrar de novo: ela não será registrada duas vezes.";
 "waste.deduct.footer" = "Subtrai os gramas desperdiçados do carretel correspondente. Desative se você já o ajustou.";
 "waste.ft.bed_adhesion" = "Aderência à mesa";
 "waste.ft.nozzle_jam" = "Entupimento do bico";
