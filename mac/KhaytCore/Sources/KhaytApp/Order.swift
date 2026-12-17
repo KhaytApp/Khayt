@@ -213,6 +213,12 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// (`lib/reprint.js`). Nil and empty on almost every job.
     let reprintOf: String?
     let reprintedInto: [String]
+    /// The job's failure at THIS inspection is already recorded
+    /// (`QcFailureBook.failedThisRound`): it leaves QC by a plain move, and
+    /// the sheet is not opened to book the failure a second time. Read only
+    /// for a job in QC marked failed, so the board's load reads no history
+    /// for any other job.
+    let failedQcThisRound: Bool
 
     struct StoreLine: Decodable, Hashable, Sendable {
         let name: String
@@ -280,6 +286,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case invoiceNumber, invoiceNum
         case materialDrawn
         case storeLines, reprintOf, reprintedInto
+        case qcStatus, qcFailedAt, statusHistory
     }
 
     /// THREE FIELDS A NEW JOB HAS NOT GOT YET.
@@ -493,6 +500,14 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         storeLines = ((try? c.decodeIfPresent([StoreLine].self, forKey: .storeLines)) ?? nil) ?? []
         reprintOf = Self.lenientText(c, .reprintOf)
         reprintedInto = ((try? c.decodeIfPresent([String].self, forKey: .reprintedInto)) ?? nil) ?? []
+        if status == "qc", Self.lenientText(c, .qcStatus) == "fail" {
+            var qc: [String: JSONValue] = ["qcStatus": .string("fail")]
+            if let at = Self.lenientText(c, .qcFailedAt) { qc["qcFailedAt"] = .string(at) }
+            if let h = try? c.decodeIfPresent(JSONValue.self, forKey: .statusHistory) { qc["statusHistory"] = h }
+            failedQcThisRound = QcFailureBook.failedThisRound(qc)
+        } else {
+            failedQcThisRound = false
+        }
     }
 
     /// One payment of a plan, as Khayt writes it.

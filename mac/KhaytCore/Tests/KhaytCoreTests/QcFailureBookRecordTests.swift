@@ -33,7 +33,8 @@ import Testing
             &root, jobId: "J-1",
             failure: .init(failureType: "layer_shift", severity: "minor", reason: "lid shifted",
                            weight: 0, inspector: "Sara"),
-            next: next, engine: try KhaytEngine(), now: now, today: "2026-12-16",
+            then: next.map { .next($0) } ?? .toPending({ _ in }),
+            engine: try KhaytEngine(), now: now, today: "2026-12-16",
             wasteId: "W-1", defaultReason: "Fail QC", lastEnds: lastEnds, attempt: attempt,
             tokens: (tracking: Array(repeating: 1, count: 16), quoteApproval: Array(repeating: 2, count: 16)),
             partIdBase: "PRT-x", offlineIdTag: offlineIdTag)
@@ -68,6 +69,9 @@ import Testing
                 #expect(said == nil, "\(name)")
             } else if c["refusal"] == .string("scrapped") {
                 #expect(said == .scrapped, "\(name)")
+            } else if c["refusal"] == .string("already_failed") {
+                #expect(said == .alreadyFailed, "\(name)")
+                #expect(QcFailureBook.failedThisRound(order), "\(name)")
             } else {
                 let status: String = { if case .string(let s)? = order["status"] { return s }; return "" }()
                 #expect(said == .notInQc(status: status), "\(name)")
@@ -91,6 +95,42 @@ import Testing
         let before = root
         await #expect(throws: QcFailureBook.Refusal.scrapped) { _ = try await Self.record(&root) }
         #expect(root == before)
+    }
+
+    @Test("a job whose failure at THIS inspection is recorded is refused, and nothing is written: no second waste row")
+    func alreadyFailed() async throws {
+        var root = Self.book()
+        _ = try await Self.record(&root)
+        // As an older build left it: failed (at `now`, 05:53 UTC), not
+        // scrapped, still in QC since 05:00, the move back never written.
+        guard case .array(var orders)? = root["printLog"], case .object(var job)? = orders.first else {
+            Issue.record("no job"); return
+        }
+        job["statusHistory"] = .array([.object(["status": .string("qc"), "at": .string("2026-12-16T05:00:00.000Z")])])
+        orders[0] = .object(job); root["printLog"] = .array(orders)
+        #expect(Self.job(root)["status"] == .string("qc"))
+        let before = root
+        await #expect(throws: QcFailureBook.Refusal.alreadyFailed) { _ = try await Self.record(&root) }
+        #expect(root == before)
+    }
+
+    @Test("QC reprints off: the webhook's copy is read BEFORE the move, so it says qc as the desktop's does")
+    func webhookCopyBeforeMove() async throws {
+        var root = Self.book()
+        let made = try await QcFailureBook.record(
+            &root, jobId: "J-1",
+            failure: .init(failureType: "layer_shift", severity: "major", reason: "x", weight: 0, inspector: nil),
+            then: .toPending({ root in
+                guard case .array(var orders)? = root["printLog"], case .object(var job)? = orders.first else { return }
+                job["status"] = .string("pending"); orders[0] = .object(job); root["printLog"] = .array(orders)
+            }),
+            engine: try KhaytEngine(), now: Self.now, today: "2026-12-16", wasteId: "W-1", defaultReason: "Fail QC",
+            tokens: (tracking: Array(repeating: 1, count: 16), quoteApproval: Array(repeating: 2, count: 16)),
+            partIdBase: "PRT-x")
+        #expect(Self.job(root)["status"] == .string("pending"), "the move ran")
+        guard case .object(let sent)? = made.failed else { Issue.record("no webhook copy"); return }
+        #expect(sent["status"] == .string("qc"))
+        #expect(sent["qcStatus"] == .string("fail"))
     }
 
     @Test("a job not in the book is gone")

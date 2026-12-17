@@ -244,7 +244,9 @@ public enum QcFailureBook {
         /// Grams wasted; 0 when nobody typed any.
         public var weight: Double
         public var inspector: String?
-        public init(failureType: String, severity: String = "major", reason: String,
+        /// `severity` has no default: a caller that does not say is refused
+        /// by the compiler, not silently recorded as major.
+        public init(failureType: String, severity: String, reason: String,
                     weight: Double, inspector: String?) {
             self.failureType = failureType; self.severity = severity; self.reason = reason
             self.weight = weight; self.inspector = inspector
@@ -260,6 +262,25 @@ public enum QcFailureBook {
         case notInQc(status: String)
         /// The job already failed QC and was kept as a scrapped record.
         case scrapped
+        /// The job's failure at THIS inspection is already recorded
+        /// (`failedThisRound`): a second would be a second waste row and the
+        /// filament off the shelf twice. It leaves QC by a plain move.
+        case alreadyFailed
+    }
+
+    /// WHAT HAPPENS TO THE JOB after its failure is written, in the same
+    /// write. There is no default and no "leave it": a failure recorded with
+    /// the job left in QC, failed and not scrapped, is the bug #3421 closed
+    /// (the gate let it fail again, and every retry booked another waste row
+    /// and took the filament off the shelf once more). Fable on #3427.
+    public enum Then {
+        /// QC reprints off: the caller's own move back to Pending, its status
+        /// gate, its stock and its effects, on the SAME book after the failure
+        /// is written. A move the gate refuses throws, and the caller writes
+        /// nothing at all.
+        case toPending((inout [String: JSONValue]) async throws -> Void)
+        /// QC reprints on: the shop's choice, scrapped or a linked reprint.
+        case next(Next)
     }
 
     /// What a recorded failure did.
@@ -268,7 +289,9 @@ public enum QcFailureBook {
         public var changes: [Change]
         /// The linked reprint made, if `next` was a reprint.
         public var reprintId: String?
-        /// The failed job as the book now holds it (for the `qc_failed` webhook).
+        /// The failed job for the `qc_failed` webhook: as the failure (and a
+        /// scrap or reprint) left it, but BEFORE a move back to Pending, so
+        /// its status is `qc` as the desktop sends it, not `pending`.
         public var failed: JSONValue?
         /// True when the costing took the meter's kept attempt, which the
         /// caller then spends.
@@ -284,7 +307,29 @@ public enum QcFailureBook {
         let status = plainString(order["status"]) ?? ""
         guard status == "qc" else { return .notInQc(status: status) }
         if order["scrapped"] == .bool(true) { return .scrapped }
+        if failedThisRound(order) { return .alreadyFailed }
         return nil
+    }
+
+    /// HAS THIS JOB ALREADY FAILED THE INSPECTION IT IS IN NOW? Its failure
+    /// (`qcStatus` fail, `qcFailedAt`) is at or after the last time it entered
+    /// QC (`statusHistory`'s last `qc` entry). Nothing clears `qcStatus` when
+    /// a job comes back to QC, so a failure from an EARLIER round is older
+    /// than that entry and does not count. With no `qc` entry the job cannot
+    /// be placed in a round and is NOT counted as failed, so a real failure
+    /// stays recordable. `lib/qc-failure.js failedThisRound` is the twin; both
+    /// are held to `test/fixtures/qc-fail-allowed-vectors.json`.
+    public static func failedThisRound(_ order: [String: JSONValue]) -> Bool {
+        guard plainString(order["qcStatus"]) == "fail",
+              let failedAt = plainString(order["qcFailedAt"]),
+              let failed = Calendar.instant(failedAt) else { return false }
+        guard case .array(let history)? = order["statusHistory"] else { return false }
+        for entry in history.reversed() {
+            guard case .object(let e) = entry, plainString(e["status"]) == "qc" else { continue }
+            guard let at = plainString(e["at"]), let entered = Calendar.instant(at) else { return false }
+            return failed >= entered
+        }
+        return false
     }
 
     /// RECORD A QC FAILURE, on a book in memory — the one way in, for the Mac
@@ -298,29 +343,25 @@ public enum QcFailureBook {
     /// What stays with the caller: who may do this (the Mac's
     /// `orders:edit`, the phone's writable book), the swap itself and Undo.
     ///
-    /// `thenPending` is the caller's own move of the job back to Pending, for
-    /// a shop with QC reprints off (`next` nil): its status gate, its stock
-    /// and its effects, run on the SAME book after the failure is written. A
-    /// move the gate refuses throws, and the caller then writes nothing at
-    /// all. As a second write, a refused move left the job in QC, failed and
-    /// not scrapped; `check` let it fail again, and every retry logged
-    /// another waste row and took the filament off the shelf once more (Fable
-    /// on #3421). Not run when `next` is given.
+    /// `then` is required (`Then`): the move back to Pending, or the shop's
+    /// scrap or reprint. As a second write, a refused move left the job in
+    /// QC, failed and not scrapped; `check` let it fail again, and every retry
+    /// logged another waste row and took the filament off the shelf once more
+    /// (Fable on #3421).
     ///
     /// On any throw the root may be half changed: the caller discards it (the
     /// Mac's `StoreWriter.update` writes nothing on a throw; the phone works
     /// on a copy and swaps only what came back whole).
-    // `nonisolated(nonsending)`: runs on the caller's actor, so `thenPending`
+    // `nonisolated(nonsending)`: runs on the caller's actor, so `.toPending`
     // (the Mac's main-actor move, the phone's) never crosses an isolation line.
     nonisolated(nonsending)
     public static func record(_ root: inout [String: JSONValue], jobId: String, failure: Failure,
-                              next: Next?, engine: KhaytEngine, now: Date, today: String,
+                              then: Then, engine: KhaytEngine, now: Date, today: String,
                               wasteId: String, defaultReason: String,
                               lastEnds: [String: LastEnd] = [:],
                               attempt: KhaytEngine.EnergyReading? = nil,
                               tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
-                              partIdBase: String, offlineIdTag: [UInt8]? = nil,
-                              thenPending: ((inout [String: JSONValue]) async throws -> Void)? = nil) async throws -> Recorded {
+                              partIdBase: String, offlineIdTag: [UInt8]? = nil) async throws -> Recorded {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == jobId }),
               case .object(let o) = target else { throw Refusal.gone }
@@ -339,14 +380,19 @@ public enum QcFailureBook {
         let changes = writeFailure(&root, order: out.order, waste: out.waste, inventory: out.inventory,
                                    ordersBefore: orders, shelfBefore: shelfBefore)
         var reprintId: String?
-        if let next {
+        let failed: JSONValue?
+        switch then {
+        case .next(let next):
             reprintId = try await applyNext(next, failedId: jobId, root: &root, engine: engine, now: now,
                                             tokens: tokens, partIdBase: partIdBase, offlineIdTag: offlineIdTag)
-        } else if let thenPending {
-            try await thenPending(&root)
+            failed = rows(root, "printLog").first { recordId($0) == jobId }
+        case .toPending(let move):
+            // Read BEFORE the move: the desktop's `qc_failed` says `qc`, and
+            // a job read after it would say `pending`.
+            failed = rows(root, "printLog").first { recordId($0) == jobId }
+            try await move(&root)
         }
-        return Recorded(changes: changes, reprintId: reprintId,
-                        failed: rows(root, "printLog").first { recordId($0) == jobId },
+        return Recorded(changes: changes, reprintId: reprintId, failed: failed,
                         usedAttempt: usesAttempt(order: o, attempt: attempt, inspected: true))
     }
 
