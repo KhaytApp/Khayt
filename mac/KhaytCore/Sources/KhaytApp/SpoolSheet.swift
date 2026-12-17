@@ -87,13 +87,13 @@ struct SpoolSheet: View {
         // history a spool has behind it. See `SheetFrame`.
         SheetFrame(width: Self.width) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(shop.words.callIt(isNew ? "mac.new_spool" : "mac.edit_spool")).font(.headline)
+                Text(shop.words.callIt(isNew ? "mac.new_spool" : "mac.edit_spool")).font(TypeScale.title())
                 // The lot as it is STORED, not as it is being typed: the
                 // header says which roll this is, the field below edits it.
                 if let stored = existing?.lot?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !stored.isEmpty {
                     Text(shop.words.callIt("mac.lot_label", ["lot": .string(stored)]))
-                        .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                        .font(TypeScale.body()).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             }
 
@@ -223,7 +223,7 @@ struct SpoolSheet: View {
                         // tax sees the kilo before it, beside "Costed to jobs at", never the gross.
                         if let perKilo = costLines.perKilo {
                             Text(perKilo)
-                                .font(.callout).foregroundStyle(Khayt.faint).monospacedDigit()
+                                .font(TypeScale.body()).foregroundStyle(Khayt.faint).monospacedDigit()
                                 .fixedSize()
                         }
                     }
@@ -243,7 +243,7 @@ struct SpoolSheet: View {
                             Text(Money.mark(shop.currency)).foregroundStyle(.secondary)
                             if let costed = costLines.costed {
                                 Text(costed)
-                                    .font(.callout).foregroundStyle(Khayt.faint).monospacedDigit()
+                                    .font(TypeScale.body()).foregroundStyle(Khayt.faint).monospacedDigit()
                                     .fixedSize()
                             }
                         }

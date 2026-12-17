@@ -227,7 +227,7 @@ struct LabelSheet: View {
             Divider()
             HStack {
                 Text(shop.words.counting(request.count, "mac.labels_count"))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.pendingLabels = nil }
                     .keyboardShortcut(.cancelAction)

@@ -41,12 +41,12 @@ struct SendToPrinterSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.send_title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("mac.send_title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
 
             if shop.sendablePrinters.isEmpty {
                 Text(shop.words.callIt("mac.send_no_printers"))
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -73,11 +73,11 @@ struct SendToPrinterSheet: View {
                 if slicesFirst, let slicer = shop.defaultSlicer {
                     Label(shop.words.callIt("mac.send_will_slice", ["name": .string(slicer.name)]),
                           systemImage: "square.stack.3d.up")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if let fit, !fit.ok, let reason = reason(fit) {
                     Label(reason, systemImage: "exclamationmark.triangle")
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Checked against this printer (page 23, frames 1 and 1b). A

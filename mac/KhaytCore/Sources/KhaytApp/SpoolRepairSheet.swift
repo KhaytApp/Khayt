@@ -17,9 +17,9 @@ struct SpoolRepairSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(shop.words.callIt("mac.spool_repair_title")).font(.headline)
+                Text(shop.words.callIt("mac.spool_repair_title")).font(TypeScale.title())
                 Text(shop.words.callIt("mac.spool_repair_explain"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding()
@@ -82,7 +82,7 @@ struct SpoolRepairSheet: View {
         let same = changes.count - repriced(changes).count
         if same > 0 {
             Text(words.counting(same, "mac.spool_repair_same_price"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .padding(.horizontal).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

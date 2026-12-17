@@ -25,7 +25,7 @@ struct FindPrintersSheet: View {
         // The house frame: the sheet never grows past the screen, and its
         // buttons stay put while what is above them scrolls.
         SheetFrame(width: 460) {
-            Text(shop.words.callIt("mac.find_printers")).font(.headline)
+            Text(shop.words.callIt("mac.find_printers")).font(TypeScale.title())
 
             if looking {
                 HStack(spacing: 8) {
@@ -71,14 +71,14 @@ struct FindPrintersSheet: View {
 
             // Where the second list comes from, and that it goes nowhere.
             if !earlier.isEmpty {
-                Text(shop.words.callIt("mac.find_kept_here")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.find_kept_here")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             // Why "Add" is off, where it is off — rather than a row of grey
             // buttons that look broken.
             if let why = Shop.findPrintersCaveat(shop) {
-                Text(why).font(.caption).foregroundStyle(.secondary)
+                Text(why).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -149,9 +149,9 @@ struct FindPrintersSheet: View {
                             .foregroundStyle(Khayt.attention)
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 if let when {
-                    Text(when).font(.caption2).foregroundStyle(.secondary)
+                    Text(when).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

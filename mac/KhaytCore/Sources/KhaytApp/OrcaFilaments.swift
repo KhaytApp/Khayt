@@ -196,7 +196,7 @@ struct OrcaFilamentProfiles: View {
                 header
                 filters
                 list
-                if let note { Text(note).font(.callout).foregroundStyle(.secondary) }
+                if let note { Text(note).font(TypeScale.body()).foregroundStyle(.secondary) }
             }
         }
         .padding(16)
@@ -233,7 +233,7 @@ struct OrcaFilamentProfiles: View {
                     Button(words.callIt("mac.of_reveal")) { if let s = slicer { OrcaFolders.reveal(s) } }
                 }
                 Text(words.callIt("mac.of_quit_first", ["slicer": .string(slicer?.slicer.label ?? "")]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             .padding(4)
         }
@@ -272,17 +272,17 @@ struct OrcaFilamentProfiles: View {
             Text(all.isEmpty ? words.callIt("mac.of_none_match")
                  : words.callIt(all.count > Self.shown ? "mac.of_showing_more" : "mac.of_showing",
                                 ["n": .number(Double(rows.count)), "total": .number(Double(all.count))]))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             List(rows) { p in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).fontWeight(.semibold).lineLimit(1)
                         Text([p.vendor, p.type].compactMap { $0 }.joined(separator: " \u{00B7} "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     Spacer()
                     if isInstalled(p) {
-                        Text(words.callIt("mac.of_installed")).font(.caption).foregroundStyle(Khayt.done)
+                        Text(words.callIt("mac.of_installed")).font(TypeScale.caption()).foregroundStyle(Khayt.done)
                     } else {
                         Button(installing == p.id ? words.callIt("mac.of_installing") : words.callIt("mac.of_install")) {
                             asking = p

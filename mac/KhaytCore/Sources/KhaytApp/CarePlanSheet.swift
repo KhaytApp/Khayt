@@ -34,8 +34,8 @@ struct CarePlanSheet: View {
     var body: some View {
         let words = shop.words
         SheetFrame(width: Self.width) {
-            Text(words.callIt("mac.cp_title")).font(.headline)
-            Text(machine.name).font(.callout).foregroundStyle(.secondary)
+            Text(words.callIt("mac.cp_title")).font(TypeScale.title())
+            Text(machine.name).font(TypeScale.body()).foregroundStyle(.secondary)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     Text(words.callIt("mac.cp_brand")).foregroundStyle(.secondary)
@@ -64,16 +64,16 @@ struct CarePlanSheet: View {
                 .card(padding: 10)
                 if let comparison, !comparison.differ.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(words.callIt("mac.cp_differ_title")).font(.callout)
+                        Text(words.callIt("mac.cp_differ_title")).font(TypeScale.body())
                         ForEach(comparison.differ, id: \.recordId) { m in
                             Text(verbatim: "\u{2022} " + shop.careTaskName(m.task.id) + ": "
                                  + every(m.hadHours ?? 0, m.hadDays ?? 0) + " \u{2192} "
                                  + every(m.task.intervalHours, m.task.intervalDays))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                         Toggle(words.callIt("mac.cp_use_plan"), isOn: $usePlanIntervals)
                         Text(words.callIt("mac.cp_differ_keep"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -82,7 +82,7 @@ struct CarePlanSheet: View {
             HStack {
                 if let comparison, comparison.add.isEmpty,
                    comparison.differ.isEmpty || !usePlanIntervals {
-                    Text(words.callIt("mac.cp_nothing")).font(.caption).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.cp_nothing")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(words.callIt("common.cancel")) { dismiss() }
@@ -125,13 +125,13 @@ struct CarePlanSheet: View {
     @ViewBuilder private func source(_ plan: KhaytEngine.CarePlan) -> some View {
         if plan.source == "starter" {
             Text(shop.words.callIt("mac.cp_source_starter"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else if let url = URL(string: plan.source) {
             HStack(spacing: 6) {
-                Text(shop.words.callIt("mac.cp_source")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.cp_source")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 Button(shop.words.callIt("mac.cp_open_source")) { openURL(url) }
-                    .buttonStyle(.link).font(.caption)
+                    .buttonStyle(.link).font(TypeScale.caption())
             }
         }
     }
@@ -139,22 +139,22 @@ struct CarePlanSheet: View {
     private func line(_ task: KhaytEngine.CarePlan.Task, have: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(shop.careTaskName(task.id)).font(.callout)
+                Text(shop.careTaskName(task.id)).font(TypeScale.body())
                 if !task.parts.isEmpty {
                     Text(shop.words.callIt("mac.cp_parts_used", ["parts": .string(
                         task.parts.map { shop.carePartName($0.id) }.joined(separator: ", "))]))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
                 if task.source == "starter" {
                     Text(shop.words.callIt("mac.cp_task_starter"))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }
             }
             Spacer(minLength: 6)
             Text(verbatim: every(task.intervalHours, task.intervalDays))
-                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
             if have {
-                Image(systemName: "checkmark.circle").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "checkmark.circle").font(TypeScale.caption()).foregroundStyle(.secondary)
                     .accessibilityLabel(shop.words.callIt("mac.cp_have"))
                     .help(shop.words.callIt("mac.cp_have"))
             }
@@ -177,7 +177,7 @@ struct ApplyCarePlan: View {
 
     var body: some View {
         Button(shop.words.callIt("mac.cp_apply")) { open = true }
-            .buttonStyle(.borderless).font(.caption)
+            .buttonStyle(.borderless).font(TypeScale.caption())
             .disabled(!shop.canMoveJobs)
             .shopSheet(isPresented: $open) { CarePlanSheet(shop: shop, machine: machine) }
     }
@@ -193,7 +193,7 @@ struct PartsBuyListSheet: View {
     var body: some View {
         let words = shop.words
         SheetFrame(width: 520) {
-            Text(words.callIt("mac.pb_title")).font(.headline)
+            Text(words.callIt("mac.pb_title")).font(TypeScale.title())
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(request.rows.enumerated()), id: \.offset) { _, row in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -201,22 +201,22 @@ struct PartsBuyListSheet: View {
                             Text(verbatim: shop.carePartName(row.partId) + " "
                                  + PartsBuyListText.quantity(row.qty))
                             Text(verbatim: row.machineName + " \u{00B7} " + PartsBuyListText.task(row, shop: shop))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 8)
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(verbatim: PartsBuyListText.orderBy(row, words))
-                                .font(.callout.weight(row.late ? .semibold : .regular))
+                                .font(TypeScale.body(weight: row.late ? .semibold : .regular))
                                 .foregroundStyle(row.late ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.primary))
                             Text(verbatim: PartsBuyListText.due(row, words))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                 }
             }
             .card(padding: 10)
             Text(words.callIt("mac.pb_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } footer: {
             HStack {

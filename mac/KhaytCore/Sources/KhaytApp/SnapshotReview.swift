@@ -307,6 +307,24 @@ extension Snapshot {
                 .background(Khayt.surface)
                 .environment(\.photographFlat, true))))
         }
+        // C2b batch 10: the money sheets themselves, on the sample's part-paid
+        // job, as they open (nothing typed, nothing pressed), so a cut figure
+        // in payment, plan, invoice or reversal shows in a shot.
+        if let job = live.first(where: { $0.paidAmount > 0.005 && !$0.isSettled }) {
+            let hold = Shop.PendingHold(id: job.id, project: job.project)
+            flat.append(("c2b-sheet-payment", CGSize(width: PaymentSheet.width, height: 560),
+                         AnyView(PaymentSheet(shop: shop, subject: hold).background(Khayt.surface))))
+            flat.append(("c2b-sheet-plan", CGSize(width: 640, height: 520),
+                         AnyView(PaymentPlanSheet(shop: shop, job: job).background(Khayt.surface))))
+            flat.append(("c2b-sheet-invoice", CGSize(width: 620, height: 520),
+                         AnyView(InvoiceSheet(shop: shop, subject: hold).background(Khayt.surface))))
+            flat.append(("c2b-sheet-void", CGSize(width: VoidInvoiceSheet.width, height: 380),
+                         AnyView(VoidInvoiceSheet(shop: shop, subject: hold).background(Khayt.surface))))
+            flat.append(("c2b-sheet-credit-note", CGSize(width: CreditNoteSheet.width, height: 420),
+                         AnyView(CreditNoteSheet(shop: shop, subject: hold).background(Khayt.surface))))
+        } else {
+            notes.append("[\(lang)] c2b-sheet-*: the sample has no part-paid job")
+        }
         // QC severity (Figma 324:151: QC-A English, QC-AR Arabic): the Fail QC
         // sheet as it opens, Major chosen, on a sample job. Nothing is pressed.
         if let job = shop.orders.first {
