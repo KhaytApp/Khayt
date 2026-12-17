@@ -119,6 +119,10 @@ jobs:
     # On the laptop runner (LAPTOP_RUNNER_IOS == 'true', queue and main only;
     # see the Mac job in ci.yml) the build uses the laptop's own Xcode.
     runs-on: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && fromJSON('["self-hosted","macOS","khayt-laptop"]') || 'xcode-27' }}
+    # A run that never ends held a macOS runner for hours (Dec 17: main's push run
+    # sat in the unit tests 02:40-05:25 until cancelled). The job ends at 90 min;
+    # the unit-test step at 75, so the log steps below still run and upload.
+    timeout-minutes: 90
     # actions: write only so the step after "Save DerivedData" can delete the
     # entry it replaces (GitHub caches cannot be overwritten in place).
     permissions:
@@ -255,6 +259,7 @@ jobs:
       # no "N failures" count). A test that fails is never retried.
       # 2>&1: the simulator's faults are on stderr, and the log missed them.
       - name: Companion unit tests
+        timeout-minutes: 75
         run: |
           set -o pipefail
           LOG="$RUNNER_TEMP/companion-tests.log"
@@ -273,6 +278,10 @@ jobs:
             xcrun simctl boot "$UDID" 2>/dev/null || true
             xcrun simctl bootstatus "$UDID" -b
           }
+          # A test that runs past 300 s fails, named, instead of hanging the run.
+          # The step log shows each suite as it starts and ends (a run cut off
+          # mid-way still says where it was), then the last 60 lines as before;
+          # the whole log is $LOG, uploaded below whatever the outcome.
           run() {
             rm -rf "$RUNNER_TEMP/companion.xcresult"   # xcodebuild refuses an existing bundle
             xcodebuild test \
@@ -282,8 +291,13 @@ jobs:
               -derivedDataPath "$RUNNER_TEMP/dd-app" \
               -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
               -resultBundlePath "$RUNNER_TEMP/companion.xcresult" \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance 300 \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
-              2>&1 | tee "$LOG" | tail -60
+              2>&1 | tee "$LOG" | awk '
+                /Test Suite .* (started|passed|failed)/ { print; fflush() }
+                { last[NR % 60] = $0 }
+                END { print "--- the last 60 lines ---"; for (i = NR - 59; i <= NR; i++) if (i > 0) print last[i % 60] }'
           }
           boot
           if run; then exit 0; fi
@@ -331,7 +345,7 @@ jobs:
 
       # The assertion lines are spread through the log, above tail's 60.
       - name: Which assertions failed
-        if: failure()
+        if: failure() || cancelled()
         run: |
           # Also a test that never reached an assertion: a crash, a hang the
           # runner timed out, or a restarted test host (#2546 failed with no
@@ -343,10 +357,11 @@ jobs:
           awk '/Test Case .* started/ { last = $0 } /Restarting after/ { print "Running when the test host stopped: " last }' \
             "$RUNNER_TEMP/companion-tests.log" || true
 
-      # The whole log and the result bundle, for a failure the grep above
-      # cannot explain. Kept a week.
+      # The whole log and the result bundle, kept a week, whatever the outcome:
+      # a cancelled or timed-out run keeps no step log worth reading (the
+      # three cancelled runs of #3439 on Dec 17 left nothing to name the test).
       - name: Keep the test log and results
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: companion-tests-${{ github.run_attempt }}
