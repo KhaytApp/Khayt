@@ -306,23 +306,32 @@ jobs:
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
           )
+          # Every simctl call has a limit: on a starved runner (Dec 17, #3443)
+          # `simctl boot` alone took 4 min, and one that never returns would use
+          # up the whole step with nothing in the log.
           boot() {
-            xcrun simctl boot "$UDID" 2>/dev/null || true
+            limit 300 xcrun simctl boot "$UDID" 2>/dev/null || true
             if ! limit 300 xcrun simctl bootstatus "$UDID" -b; then
               echo "::warning::The simulator did not finish booting in 5 min."; return 1
             fi
           }
+          # Also restarts CoreSimulatorService: the same run's xcodebuild then
+          # saw no simulator at all ("Unable to find a device"), only placeholders.
           fresh() {
-            xcrun simctl shutdown "$UDID" || true
-            xcrun simctl erase "$UDID" || true
+            limit 120 xcrun simctl shutdown all || true
+            pkill -9 -f com.apple.CoreSimulator.CoreSimulatorService || true
+            sleep 5
+            limit 300 xcrun simctl erase "$UDID" || true
             boot
           }
           # The pipeline and everything under it: xcodebuild's own children keep
           # the pipe open, so killing xcodebuild alone leaves `wait` hanging.
-          kill_tree() {
+          # The tree is listed before anything is signalled: a parent that dies
+          # first hands its children to launchd, and a walk after that misses them.
+          tree() {
             local child
-            for child in $(pgrep -P "$1"); do kill_tree "$child"; done
-            kill -KILL "$1" 2>/dev/null || true
+            echo "$1"
+            for child in $(pgrep -P "$1"); do tree "$child"; done
           }
           # 0 passed; 124 no test started within 10 min (killed); else xcodebuild's failure.
           run() {
@@ -335,9 +344,11 @@ jobs:
                 2>&1 | tee "$LOG" | show ) &
             local pid=$! waited=0 started=""
             stop() {
-              pkill -TERM -f "xcodebuild test-without-building" || true
+              local pids
+              pids=$(tree "$pid")
+              kill -TERM $pids 2>/dev/null || true
               sleep 10
-              kill_tree "$pid"
+              kill -KILL $pids 2>/dev/null || true
               pkill -KILL -f "xcodebuild test-without-building" || true
               wait "$pid" 2>/dev/null || true
             }
@@ -370,7 +381,7 @@ jobs:
           if [ "$rc" -eq 125 ]; then echo "A test ran away: not retried."; exit 1; fi
           if [ "$rc" -ne 124 ]; then
             failed='error: -\[|recorded an issue|[1-9][0-9]* failures? \('
-            fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService'
+            fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService|Unable to find a device matching'
             if grep -qE "$failed" "$LOG"; then echo "A test failed: not retried."; exit 1; fi
             if ! grep -qE "$fault" "$LOG"; then echo "No simulator fault in the log: not retried."; exit 1; fi
             echo "::warning::The simulator failed and no test did; erasing it and running the tests once more."
