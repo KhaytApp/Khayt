@@ -1424,6 +1424,8 @@
 "qcfail.scrapped" = "此任务在检验不合格后已报废，无法再记录不合格。未做任何更改。";
 "qcfail.on_mac" = "请在 Mac 上记录质检不合格";
 "qcfail.on_mac.why" = "此 iPhone 无法更改账本。请在 Mac 上记录不合格。";
+"qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
+"qcfail.too_heavy" = "这超过了本次打印可能用掉的耗材。最多输入 %@ 克。";
 "job.handover_q" = "%@ 是如何收到的？";
 "job.handover_q.nobody" = "客户是如何收到的？";
 "job.handover_body" = "“已交付”会将其标记为今天已送达。“发货”会记录承运商和追踪号码。";
