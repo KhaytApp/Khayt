@@ -228,6 +228,10 @@ final class LanServer {
         /// Unset, the route is not here and the phone reads the 404 as "this
         /// Mac predates it".
         var bedClear: (@MainActor (_ machineId: String) async -> (Int, String))? = nil
+        /// A paired phone keeping a printer's camera awake for 90 s
+        /// (`Shop.phoneCameraAwake`). Unset, the route is not here and the
+        /// phone reads the 404 as "this Mac predates it".
+        var cameraAwake: (@MainActor (_ machineId: String) async -> (Int, String))? = nil
         /// A printer's recent prints, as `lib/printed-outside.js prints` reads
         /// this Mac's two GETs (`Shop.outsideReads`). Nil: the phone's
         /// "Printed outside Khayt" routes are not served (page 29, frame 6).
@@ -1817,6 +1821,22 @@ final class LanServer {
             }
             let (status, body) = await host.bedClear!(Self.bedClearPath(path)!)
             return .json(status, body)
+
+        // ── A PHONE KEEPS A PRINTER'S CAMERA AWAKE ───────────────────────
+        //
+        // `POST /api/machines/{machineId}/camera/awake`: a 90-second lease,
+        // renewed by the phone every 45 while its camera page is open
+        // (`Shop+PhoneCamera.swift`). SIGNED PHONES ONLY; the gate's role
+        // check asks `machines:read` (`lib/device-roles.js`). Answers are
+        // signed back: the phone acts on `needed:false` by stopping.
+        case (_, false) where request.method == "POST" && host.cameraAwake != nil
+                && Self.cameraAwakePath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.cameraAwake!(Self.cameraAwakePath(path)!)
+            return signedForPhone(.json(status, body), request)
 
         // `GET /api/orders/{id}/timelapse`: whether the job has a
         // time-lapse on its printer, kept or not. SIGNED PHONES ONLY (an API
@@ -4331,6 +4351,9 @@ extension Shop {
         host.printedOutsideReads = { [weak self] id in
             guard let self else { return .array([]) }
             return try await self.outsideReads(machineId: id)
+        }
+        host.cameraAwake = { [weak self] id in
+            await self?.phoneCameraAwake(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.bedClear = { [weak self] id in
             await self?.phoneBedClear(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)

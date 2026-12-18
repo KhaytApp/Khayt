@@ -58,6 +58,10 @@ final class Camera {
     /// Snapmaker camera awake while any is (`U1Camera.swift`).
     var watchers: [String: Int] = [:]
     var waking: [String: Task<Void, Never>] = [:]
+    /// A paired phone's hold on a machine's camera, until when (`Shop+PhoneCamera.swift`), and the
+    /// timer that lets it lapse.
+    var leases: [String: Date] = [:]
+    var leaseTimers: [String: Task<Void, Never>] = [:]
     /// The chamber light as last read, per machine. Absent: no light, or not
     /// known — no switch is drawn.
     var lights: [String: Light] = [:]
