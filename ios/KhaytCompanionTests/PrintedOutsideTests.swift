@@ -206,6 +206,8 @@ final class PrintedOutsideTests: XCTestCase {
 
     /// With `TEST_RUNNER_KHAYT_SHOTS=<dir>`, each look is written there as a PNG.
     func testTheSheetDraws() throws {
+        let started = Date()
+        defer { XCTAssertLessThan(Date().timeIntervalSince(started), 60, "the twelve looks took too long to draw") }
         let out = ProcessInfo.processInfo.environment["KHAYT_SHOTS"].map { URL(filePath: $0) }
         let order = QueueOrder(id: "J-1", project: "Bracket", client: "Noura", status: "printing",
                                machine: nil, machineId: nil, dueDate: nil, priority: nil, jobNumber: "S-1041")
@@ -234,6 +236,9 @@ final class PrintedOutsideTests: XCTestCase {
                         .environment(\.colorScheme, dark ? .dark : .light)
                     let image = try Self.hosted(view, dark: dark)
                     XCTAssertGreaterThan(image.size.height, 200, "\(name) \(lang) drew")
+                    // Text, rows and controls, not a blank page: the words and
+                    // the toggle are a few percent of the picture at least.
+                    XCTAssertGreaterThan(Self.ink(image), 0.02, "\(name) \(lang) \(dark ? "dark" : "light") is blank")
                     if let out, let png = image.pngData() {
                         try png.write(to: out.appending(path: "outside-\(name)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
                     }
@@ -269,9 +274,38 @@ extension PrintedOutsideTests {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
-        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        // The layer tree, drawn here in the test's own process. Not
+        // `drawHierarchy(afterScreenUpdates: true)`: that waits for the render
+        // server to commit a frame, and on a loaded simulator the frame never
+        // came. One look then hung the whole "Companion unit tests" step until
+        // CI killed it (run 50139904471, Dec 17).
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { context in
+            window.layer.render(in: context.cgContext)
         }
+    }
+
+    /// The share of the picture that is not the background: drawn at one
+    /// point a pixel, every pixel compared with the top-left corner's colour.
+    /// A blank or single-colour picture is 0.
+    static func ink(_ image: UIImage) -> Double {
+        guard let cg = image.cgImage else { return 0 }
+        let w = max(1, Int(image.size.width)), h = max(1, Int(image.size.height))
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = px.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return 0 }
+        let ground = Array(px[0..<4])
+        var differ = 0
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let d = (0..<4).map { abs(Int(px[i + $0]) - Int(ground[$0])) }.max() ?? 0
+            if d > 24 { differ += 1 }
+        }
+        return Double(differ) / Double(w * h)
     }
 }
 
