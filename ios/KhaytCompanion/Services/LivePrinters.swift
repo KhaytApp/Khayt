@@ -74,10 +74,23 @@ final class LivePrinters: ObservableObject {
         self.fetch = fetch
     }
 
+    /// A printer not heard from in this long is not live, whatever the
+    /// answer around it says: the computer's `FRESH_MS` (lib/live-snapshot.js).
+    static let rowStaleAfter: TimeInterval = 3 * 60
+
     /// The reading for the machine a job is on, when it has one worth drawing.
-    func reading(for machineId: String?) -> MachineLiveStatus? {
-        guard isLive, let machineId else { return nil }
-        return byMachine[machineId]
+    /// Nil when the printer itself has not answered lately (`isHeard`): a
+    /// computer whose polling froze kept answering with hours-old rows, drawn
+    /// as LIVE (Dec 18).
+    func reading(for machineId: String?, now: Date = Date()) -> MachineLiveStatus? {
+        guard isLive, let machineId, let row = byMachine[machineId], row.isHeard(now: now) else { return nil }
+        return row
+    }
+
+    /// The readings that may move a Live Activity: only printers heard lately.
+    /// A stale row must neither start a card nor end one.
+    static func heard(_ readings: [String: MachineLiveStatus], now: Date = Date()) -> [String: MachineLiveStatus] {
+        readings.filter { $0.value.isHeard(now: now) }
     }
 
     func watch() {
@@ -118,12 +131,35 @@ final class LivePrinters: ObservableObject {
     /// is fresher than anything relayed, so a relayed snapshot is taken only
     /// when the shop has not answered in the last poll or two.
     func ingest(_ snap: LiveSnapshot, now: Date = Date()) {
-        if source == .shop, isLive, let at = updatedAt, now.timeIntervalSince(at) < 12 { return }
+        if source == .shop, isLive, let at = updatedAt, now.timeIntervalSince(at) < 12 {
+            // The shop answered a moment ago; a printer the relay heard from
+            // more recently is still taken, row by row (`newer`).
+            byMachine = Self.newer(byMachine, snap.printers)
+            return
+        }
         take(snap, now: now)
     }
 
+    /// Row by row, the reading heard from MORE RECENTLY wins, whichever
+    /// answer it came in. The shop's Wi-Fi answer used to win outright: one
+    /// from a computer whose polling had frozen (Big U1 still on yesterday's
+    /// job at 7 %, Baby U1 at 67 % of a print done minutes before) replaced
+    /// the relay's true picture every few seconds, the screen flipped between
+    /// the two, and a Live Activity was started from the stale one (Dec 18).
+    /// A row that says nothing about when it was heard is taken as before.
+    static func newer(_ old: [String: MachineLiveStatus], _ incoming: [MachineLiveStatus]) -> [String: MachineLiveStatus] {
+        var out = old
+        for row in incoming {
+            if let kept = old[row.id], let was = kept.heardAt, let now = row.heardAt, was > now { continue }
+            out[row.id] = row
+        }
+        return out
+    }
+
     private func take(_ snap: LiveSnapshot, now: Date = Date()) {
-        byMachine = Dictionary(snap.printers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let ids = Set(snap.printers.map(\.id))
+        // Machines the answer still lists; a removed machine goes.
+        byMachine = Self.newer(byMachine, snap.printers).filter { ids.contains($0.key) }
         updatedAt = now
         source = snap.source
         reportedAt = snap.reportedAt
@@ -155,6 +191,27 @@ final class LivePrinters: ObservableObject {
 }
 
 extension MachineLiveStatus {
+    /// When the printer last ANSWERED: `lastOkAt`, else `lastUpdated` on a
+    /// reading with no error (an older computer's), else unknown.
+    var heardAt: Date? {
+        func parse(_ text: String?) -> Date? {
+            guard let text, !text.isEmpty else { return nil }
+            let f = ISO8601DateFormatter()
+            if let d = f.date(from: text) { return d }
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return f.date(from: text)
+        }
+        if let ok = parse(lastOkAt) { return ok }
+        return error == nil ? parse(lastUpdated) : nil
+    }
+
+    /// Heard lately enough to be drawn as live. Unknown counts as heard, as
+    /// it always did; a time a minute ahead (two clocks) counts too.
+    func isHeard(now: Date = Date()) -> Bool {
+        guard let at = heardAt else { return true }
+        return now.timeIntervalSince(at) <= LivePrinters.rowStaleAfter
+    }
+
     /// "2 hr, 14 min" / "45 min", in the reader's language — the desktop's
     /// `2h 14m` was English letters on an Arabic screen.
     var etaLocalized: String? { eta(in: L10n.locale) }
