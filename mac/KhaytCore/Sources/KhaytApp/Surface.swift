@@ -127,6 +127,18 @@ private struct KhaytCard: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // ── AT ITS OWN HEIGHT, NEVER SQUEEZED BY THE ONE HANDED DOWN ──────
+            //
+            // The measurement below is only "natural" if nothing inside can give
+            // way. A camera tile that keeps its frame's shape (#3215) CAN: under
+            // the grid's `atCardHeight`, the VStack took the shortfall out of the
+            // one flexible thing in it, the picture, and the card then reported
+            // the squeezed height as its own, so `tallest` never grew back. On
+            // beta.46 a U1's camera was an 85 pt (and a 55 pt) thumbnail in a
+            // wide black strip (Turki, Dec 18). Asking for the ideal height
+            // here makes the reported height the real one, and every card at
+            // least that tall.
+            .fixedSize(horizontal: false, vertical: fills)
             .padding(padding)
             .padding(.leading, rail == nil ? 0 : 5)
             // MEASURED HERE, which is before the frame below and therefore
