@@ -161,6 +161,7 @@
 "waste.save" = "Erfassen";
 "waste.deduct" = "Von der Spule abziehen";
 "waste.unconfirmed" = "Der Mac hat nicht rechtzeitig geantwortet. Der Fehldruck ist dort vielleicht schon erfasst; tippe erneut auf „Erfassen“: Er wird nicht doppelt erfasst.";
+"waste.first_logged" = "Der erste Versuch hat den Mac erreicht: Dieser Fehldruck ist dort erfasst. Es wurde nichts weiter gesendet; ändere ihn bei Bedarf auf dem Mac.";
 "waste.deduct.footer" = "Zieht die verschwendeten Gramm von der passenden Spule ab. Ausschalten, falls du sie bereits angepasst hast.";
 "waste.ft.bed_adhesion" = "Bett-Haftung";
 "waste.ft.nozzle_jam" = "Düsenverstopfung";

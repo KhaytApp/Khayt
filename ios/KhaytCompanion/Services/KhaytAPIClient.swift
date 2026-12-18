@@ -4308,6 +4308,19 @@ final class KhaytAPIClient: ObservableObject {
         if pendingCount > 0 { _ = try? await sendPendingChanges() }
         let body = try Self.sortedEncoder.encode(entry)
         let key = form ?? "waste:" + UUID().uuidString
+        // Changed after a send with no answer (Dev Hub, Dec 17): the edited
+        // form would go with a NEW key, so a first send that did land would
+        // leave two rows and two deductions. Ask the Mac's book first.
+        if let first = unconfirmedFirst[key], first.body != body {
+            do { try await pullBook(into: book) } catch { throw WasteUnconfirmed() }
+            let landed = Self.wasteLanded(first.entry, in: try book.read(), seen: first.seen)
+            unconfirmedWaste.remove(key)
+            unconfirmedFirst[key] = nil
+            forgetIdempotency(form: key)
+            if landed { throw WasteAlreadyLogged() }
+            // Not on the Mac: the first never landed, and this is a new send.
+        }
+        let seen = Self.wasteIds(try book.read())
         func send() async throws -> (Data, URLResponse) {
             try await request(path: "/api/waste", method: "POST", body: body, requiresPin: true,
                               headers: idempotency(form: key, body: body))
@@ -4323,10 +4336,12 @@ final class KhaytAPIClient: ObservableObject {
                 (data, response) = try await send()
             } catch {
                 unconfirmedWaste.insert(key)
+                if unconfirmedFirst[key] == nil { unconfirmedFirst[key] = (entry, body, seen) }
                 throw WasteUnconfirmed()
             }
         }
         unconfirmedWaste.remove(key)
+        unconfirmedFirst[key] = nil
         forgetIdempotency(form: key)
         try ensureOK(data, response)
         _ = try? await pullBook(into: book)
@@ -4445,6 +4460,36 @@ final class KhaytAPIClient: ObservableObject {
     /// Waste forms whose send got no answer: their retry goes to the Mac (the
     /// same key), never into this book as a second deduction.
     var unconfirmedWaste: Set<String> = []
+
+    /// The first send of each unconfirmed form: what it said, and the waste
+    /// rows the book held before it, so a changed retry can look for it.
+    var unconfirmedFirst: [String: (entry: WasteEntry, body: Data, seen: Set<String>)] = [:]
+
+    /// The ids of the book's waste rows.
+    nonisolated static func wasteIds(_ store: [String: JSONValue]) -> Set<String> {
+        guard case .array(let rows)? = store["wasteLog"] else { return [] }
+        var ids = Set<String>()
+        for case .object(let o) in rows { if case .string(let id)? = o["id"] { ids.insert(id) } }
+        return ids
+    }
+
+    /// Whether the Mac's book holds `entry` as a row it did not hold before
+    /// the send (`seen`): the same material, failure, grams, reason, notes
+    /// and machine, as `lib/lan-rest.js` wasteCreate writes them.
+    nonisolated static func wasteLanded(_ entry: WasteEntry, in store: [String: JSONValue], seen: Set<String>) -> Bool {
+        guard case .array(let rows)? = store["wasteLog"] else { return false }
+        func text(_ o: [String: JSONValue], _ k: String) -> String {
+            if case .string(let v)? = o[k] { return v }; return ""
+        }
+        for case .object(let o) in rows {
+            guard case .string(let id)? = o["id"], !seen.contains(id) else { continue }
+            guard case .number(let w)? = o["weight"], abs(w - entry.weight) < 0.0005 else { continue }
+            if text(o, "material") == entry.material, text(o, "failureType") == entry.failureType,
+               text(o, "reason") == entry.reason, text(o, "notes") == entry.notes,
+               text(o, "machineId") == (entry.machineId ?? "") { return true }
+        }
+        return false
+    }
 
     func idempotency(form: String?, body: Data) -> [String: String] {
         guard let form, !form.isEmpty else { return [:] }
@@ -5852,6 +5897,13 @@ extension KhaytAPIClient {
 /// there. Tapping Log again sends the same key, which the Mac replays.
 struct WasteUnconfirmed: Error, LocalizedError, Equatable {
     var errorDescription: String? { L10n.tr("waste.unconfirmed") }
+}
+
+/// A changed retry after an unanswered send, when the Mac's book shows the
+/// first one did land: nothing more is sent (no second row, no second
+/// deduction); a change is made on the Mac.
+struct WasteAlreadyLogged: Error, LocalizedError, Equatable {
+    var errorDescription: String? { L10n.tr("waste.first_logged") }
 }
 
 enum MoveUnconfirmed: Error, LocalizedError, Equatable {

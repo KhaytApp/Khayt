@@ -161,6 +161,7 @@
 "waste.save" = "记录";
 "waste.deduct" = "从线轴中扣除";
 "waste.unconfirmed" = "Mac 未及时响应。失败的打印可能已在那里记录；请再次点击“记录”，不会重复记录。";
+"waste.first_logged" = "第一次尝试已到达 Mac：这次失败的打印已记录在那里。没有再发送任何内容；如需更改，请在 Mac 上修改。";
 "waste.deduct.footer" = "从匹配的线轴中扣除浪费的克数。如果你已手动调整过，请关闭此项。";
 "waste.ft.bed_adhesion" = "热床附着";
 "waste.ft.nozzle_jam" = "喷嘴堵塞";
