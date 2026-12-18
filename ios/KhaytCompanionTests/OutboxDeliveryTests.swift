@@ -400,8 +400,10 @@ final class DeliverOnceTests: XCTestCase {
     func testCancellingTheCallerEndsTheRoundAtOnce() async throws {
         let api = try client()
         let arrived = Hold("the send reaching the Mac")
+        let stopped = Hold("URLSession stopping the send")
         OnceMac.hold(posted: { Task { await arrived.once() } })
-        defer { arrived.release(); OnceMac.release() }
+        OnceMac.onStop = { Task { await stopped.once() } }
+        defer { arrived.release(); stopped.release(); OnceMac.release(); OnceMac.onStop = nil }
         let t = Task { await api.deliverPending() }
         await arrived.reached(within: 60)               // the send is out, held at the Mac
         t.cancel()
@@ -411,6 +413,9 @@ final class DeliverOnceTests: XCTestCase {
             Task { await t.value; done(true) }
         }
         XCTAssertEqual(ended, true, "the round ran on")
+        // URLSession stops the request on its own thread, possibly after the
+        // round has returned: waited for, not read at once.
+        await stopped.reached(within: 60)
         XCTAssertEqual(OnceMac.stops, 1, "the request was stopped, not answered")
         XCTAssertEqual(OnceMac.answered, 0, "the Mac never answered")
         XCTAssertEqual(api.pendingCount, 1, "not delivered")
@@ -427,8 +432,9 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
     /// Requests URLSession stopped (cancelled), and requests answered.
     nonisolated(unsafe) static var stops = 0
     nonisolated(unsafe) static var answered = 0
+    nonisolated(unsafe) static var onStop: (@Sendable () -> Void)?
     static func reset() {
-        sends = 0; failNext = 0; attempts = 0; delay = 0.2; stops = 0; answered = 0
+        sends = 0; failNext = 0; attempts = 0; delay = 0.2; stops = 0; answered = 0; onStop = nil
         gate.withLock { $0 = Gate() }
     }
     private var work: DispatchWorkItem?
@@ -460,7 +466,7 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {
-        if let work, !work.isCancelled, !finished { Self.stops += 1 }
+        if let work, !work.isCancelled, !finished { Self.stops += 1; Self.onStop?() }
         work?.cancel()
     }
     private var finished = false

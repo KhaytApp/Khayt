@@ -827,7 +827,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
 /// cancellation, so cancelling the work does not end the wait early: the
 /// race is then decided by what the work does next, not by the cancel.
 ///
-/// `reached` waits at most 10 s. Work that takes another path and never comes
+/// `reached` waits at most 30 s (a guard against hanging, generous for a
+/// loaded runner). Work that takes another path and never comes
 /// to the hold fails the test, naming the hold, instead of hanging the whole
 /// "Companion unit tests" step (Dec 17: runs sat 73 min to 2 h with no result).
 final class Hold: @unchecked Sendable {
@@ -862,7 +863,7 @@ final class Hold: @unchecked Sendable {
     /// Wait until the work is held: at most `seconds`, then the test fails
     /// (unless `failing` is false). Returns whether the work came.
     @discardableResult
-    func reached(within seconds: Double = 10, failing: Bool = true,
+    func reached(within seconds: Double = 30, failing: Bool = true,
                  file: StaticString = #filePath, line: UInt = #line) async -> Bool {
         let came: Bool = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
             lock.lock()

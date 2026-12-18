@@ -8,7 +8,7 @@ enum TimedWait {
     /// Starts `start`, which calls its argument once with the answer. Waits at
     /// most `seconds`; past that, fails the test naming `what` (unless
     /// `failing` is false) and returns nil.
-    static func value<T: Sendable>(_ what: String, within seconds: Double = 10, failing: Bool = true,
+    static func value<T: Sendable>(_ what: String, within seconds: Double = 30, failing: Bool = true,
                                    file: StaticString = #filePath, line: UInt = #line,
                                    _ start: @escaping @Sendable (@escaping @Sendable (T) -> Void) -> Void) async -> T? {
         let once = ResumeOnce<T>()
