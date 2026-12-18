@@ -1,1 +1,0 @@
-- The dashboard panels are on the type scale: every text size, the "today" figures and the material chart's labels are among the six sizes, and their corners use the four radii.

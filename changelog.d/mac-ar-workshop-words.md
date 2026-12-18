@@ -1,1 +1,0 @@
-- Mac, Arabic: the business is called «الورشة» (the workshop) wherever the desktop already calls it that — its PIN, network, book, settings, team, gift-card balances, locations and the internet switch — instead of «المتجر». «متجر» stays for the online store, the Shop pane in Settings and the sample shop.

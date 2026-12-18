@@ -1,1 +1,0 @@
-- Inventory is on the type scale: every text size on its screens is one of the six sizes, and its corners use the four radii. Printed spool labels keep their own sizes.

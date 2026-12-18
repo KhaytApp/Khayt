@@ -1,1 +1,0 @@
-- Mac: Vault, MakerRun, the catalogue and products set their text in Khayt's five type roles, like the rest of the app, along with the library's colour and HueForge studios and its 3D viewers.

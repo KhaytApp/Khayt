@@ -1,1 +1,0 @@
-- Record payment now asks for "This payment", the money taken today, instead of the running total. The box opens empty, shows what was paid so far and what will be owed after it (or how far above the bill it goes), and "Paid in full" fills what is owed. To fix a mistaken total, use "Correct the total paid".

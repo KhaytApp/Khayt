@@ -1,1 +1,0 @@
-- Internal: the costing of a failed QC print, the failure's write to the book and the scrap-or-reprint choice now live in the shared core, so the iPhone can record a QC failure exactly as the Mac does. Nothing changes on the Mac: the same figures, the same records and the same Undo.

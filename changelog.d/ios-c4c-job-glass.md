@@ -1,1 +1,0 @@
-- iPhone: on a job's page the pinned next step sits on glass, a card floating above the tab bar, instead of an opaque bar (UI review C4 C, Figma 455:372). Long-press the job's name for Copy reference, its next step and its invoice; a job on the Jobs list offers Copy reference too. The reference is copied for this phone only, for five minutes.

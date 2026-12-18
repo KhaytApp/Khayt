@@ -1,1 +1,0 @@
-- iPhone: a job a gift card paid part of is voided or credited on the Mac for now, so the card gets its money back; the phone says so.

@@ -1,1 +1,0 @@
-- Mac: the machine and materials screens set their text in Khayt's five type roles: printers and their care plans, service log and calibration, spools, suppliers, purchases and receiving, colour plans, batches, the slicer inbox and sending to a printer.

@@ -1,1 +1,0 @@
-- Credit notes: a note refused because the job changed while its sheet was open no longer leaves a gap in the credit-note numbers. The desktop checks the job again after taking the number and gives that number back when it refuses the note, as long as no other number was taken since.

@@ -1,1 +1,0 @@
-- Arabic: a job's date in the job header and the desktop queue now reads «التسليم 24 ديسمبر» (delivery), not «يستحق 24 ديسمبر», which read as money falling due beside «مستحق 234.26». The Mac's Today summary says «للتسليم اليوم».

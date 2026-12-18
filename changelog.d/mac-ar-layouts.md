@@ -1,1 +1,0 @@
-- Mac (Arabic): the invoice heading's letters join up again, a job's stage pill stays on one line, the seven-stage stepper names only the current stage and its neighbours (every stage keeps its name on hover), and the sidebar's tax line reads «شامل الضريبة 15%» so the rate is no longer cut off.

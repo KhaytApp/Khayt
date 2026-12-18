@@ -1,1 +1,0 @@
-- Changed: the 3MF converter now draws every name it shows (from the file, your custom printers and presets, and the slicer catalogue) through the shared escaping tag, so a file can never put markup on screen.
