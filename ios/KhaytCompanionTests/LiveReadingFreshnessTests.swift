@@ -120,3 +120,67 @@ final class LiveReadingFreshnessTests: XCTestCase {
         XCTAssertTrue(PrintActivities.extras([(id: "a", machineId: "baby", startedAt: nil)]).isEmpty)
     }
 }
+
+/// Off the shop's Wi-Fi (Dec 18, Turki away): the Mac cannot be reached, and
+/// the phone still holds the live answer it stored hours ago. That answer was
+/// served as the shop's own ("LIVE 5 s ago") and the relay was never asked.
+@MainActor
+final class OffWifiLiveTests: XCTestCase {
+    private var saved: (String, Int, String, Bool, Bool)?
+    private var settings: ConnectionSettings?
+
+    override func tearDown() async throws {
+        if let saved, let s = settings { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = saved }
+        await CompanionCache.shared.clear()
+    }
+
+    func testOffWifiNoLANAnswerIsMadeUpAndTheRelayAloneIsLive() async throws {
+        let s = ConnectionSettings()
+        settings = s
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop)
+        s.host = AwayMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        let api = KhaytAPIClient(settings: s, protocols: [AwayMac.self], withBook: false)
+
+        // What the phone remembered from the shop's Wi-Fi, hours ago.
+        let old = [MachineLiveStatus(id: "big", name: "Big U1", hasPrinterApi: true, state: "Printing", progress: 7,
+                                     filename: "Full_Scale_12h45m.gcode", timeRemaining: 43_320, tempNozzle: 220,
+                                     tempBed: 36, error: nil, lastUpdated: nil, apiType: "moonraker")]
+        await CompanionCache.shared.store(old, for: "/api/machines/live")
+
+        do {
+            _ = try await api.fetchMachinesLive()
+            XCTFail("an unreachable Mac gives no live answer, remembered or not")
+        } catch {
+            XCTAssertTrue(KhaytAPIClient.isUnreachable(error))
+        }
+        do {
+            let snap = try await api.fetchLivePrinters()
+            XCTFail("not signed in to the cloud: nothing to show, got \(snap.source)")
+        } catch {}
+
+        // The screen's own poll: not live from the shop, and the relay is taken.
+        let live = LivePrinters { try await api.fetchLivePrinters() }
+        await live.refresh()
+        XCTAssertFalse(live.isLive)
+        XCTAssertNil(live.reading(for: "big"))
+        var relayed = MachineLiveStatus(id: "big", name: "Big U1", hasPrinterApi: true, state: "Printing", progress: 39,
+                                        filename: "Object_1_PLA_13h29m.gcode", timeRemaining: 28_320, tempNozzle: 220,
+                                        tempBed: 45, error: nil, lastUpdated: nil, apiType: "moonraker")
+        relayed.lastOkAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-2))
+        live.ingest(LiveSnapshot(printers: [relayed], source: .cloud, reportedAt: Date()))
+        XCTAssertEqual(live.source, .cloud)
+        XCTAssertEqual(live.reading(for: "big")?.filename, "Object_1_PLA_13h29m.gcode")
+        // Asked again, the Mac still gives nothing, and the remembered answer stays unused.
+        let again = try? await api.fetchMachinesLive()
+        XCTAssertNil(again)
+    }
+}
+
+/// A Mac the phone cannot reach: every request fails as off Wi-Fi.
+final class AwayMac: URLProtocol, @unchecked Sendable {
+    static let host = "khayt-away.invalid"
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) }
+}

@@ -1095,8 +1095,13 @@ final class KhaytAPIClient: ObservableObject {
         return snap
     }
 
+    /// Only an answer the Mac gave NOW. Never the remembered one: off the
+    /// shop's Wi-Fi, `get` handed back the last answer the phone had stored,
+    /// hours old, and it went out as the shop's own live reading ("LIVE 5 s
+    /// ago", Big U1 still at 7 % of an earlier job). It even counted as a
+    /// success, so the relay was never asked (Dec 18).
     func fetchMachinesLive() async throws -> [MachineLiveStatus] {
-        try await get("/api/machines/live", requiresPin: true, as: [MachineLiveStatus].self)
+        try await get("/api/machines/live", requiresPin: true, as: [MachineLiveStatus].self, remembers: false)
     }
 
     /// One job by id — open or among the recent finished ones — for a screen
@@ -4717,7 +4722,11 @@ final class KhaytAPIClient: ObservableObject {
      * unreachability is papered over, and even then the staleness is published
      * rather than pretended away.
      */
-    private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type) async throws -> T {
+    ///
+    /// `remembers: false` is for what is only true NOW (the printers' live
+    /// readings): neither stored nor served from the store.
+    private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type,
+                                 remembers: Bool = true) async throws -> T {
         let started = ShopGate.generation
         do {
             let (data, response) = try await request(path: path, method: "GET", body: nil, requiresPin: requiresPin)
@@ -4726,11 +4735,12 @@ final class KhaytAPIClient: ObservableObject {
                 throw try decodeAPIError(data, status: http.statusCode)
             }
             let value = try JSONDecoder().decode(T.self, from: data)
+            guard remembers else { return value }
             await CompanionCache.shared.store(value, for: path, startedUnder: started)
             servingCachedSince = nil
             return value
         } catch {
-            guard Self.isUnreachable(error),
+            guard remembers, Self.isUnreachable(error),
                   let cached = await CompanionCache.shared.load(T.self, for: path) else { throw error }
             servingCachedSince = cached.storedAt
             return cached.value
