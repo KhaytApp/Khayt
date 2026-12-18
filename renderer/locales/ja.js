@@ -3903,6 +3903,7 @@
   "report.web_opened": "ブラウザで報告フォームを開きました。",
   "report.unverified": "Khayt Cloud のメールがまだ確認されていないため、アプリからの報告は数えられません。確認するか、Web で送ってください。",
   "report.verify": "メールを確認",
+  "report.verify_owner": "ショップの Khayt Cloud のメールを確認できるのはオーナーのみです。",
   "report.send_web": "Web で送る",
   "report.wait": "この1時間の報告が多すぎます。{minutes} 分後にもう一度お試しください。",
   "report.error": "送信できませんでした。接続を確認してもう一度お試しください。入力した内容は失われていません。",

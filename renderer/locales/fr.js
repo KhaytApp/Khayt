@@ -3903,6 +3903,7 @@
   "report.web_opened": "Le formulaire de signalement s’est ouvert dans votre navigateur.",
   "report.unverified": "Votre e-mail Khayt Cloud n’est pas encore vérifié, donc les signalements depuis l’application ne comptent pas. Vérifiez-le ou envoyez ce signalement sur le web.",
   "report.verify": "Vérifier mon e-mail",
+  "report.verify_owner": "Seul le propriétaire peut vérifier l’e-mail Khayt Cloud de l’atelier.",
   "report.send_web": "L’envoyer sur le web",
   "report.wait": "Trop de signalements cette heure-ci. Réessayez dans {minutes} min.",
   "report.error": "Envoi impossible. Vérifiez la connexion et réessayez ; rien de ce que vous avez écrit n’est perdu.",
