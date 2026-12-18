@@ -72,10 +72,44 @@ final class Camera {
     private var nextAsk: [String: Date] = [:]
     static let pausedEvery: TimeInterval = 60
 
-    /// How often a still is refetched. A print changes slowly; a camera tile is
-    /// for "is it still going and does the plate look right", not for watching
-    /// a nozzle move.
-    static let every: Duration = .seconds(5)
+    /// ── AT THE PRINTER'S OWN RATE, AND ONLY WHERE SOMEBODY IS LOOKING ──────
+    ///
+    /// A still used to be refetched every five seconds for every camera. A
+    /// Snapmaker U1 on stock firmware has no stream: it rewrites `monitor.jpg`
+    /// about every two seconds while it is kept awake (0.47 fps, measured on a
+    /// U1 on Dec 18), and that is the most any poller can show of it. So a
+    /// camera on screen is asked at that rate, the larger live view twice as
+    /// often (to catch each new frame soon after it is written), and a camera
+    /// nobody is looking at stays at five seconds. Asking faster than the
+    /// printer writes costs the printer and shows nothing new (Turki, Dec 18).
+    static let liveEvery: TimeInterval = 1
+    static let shownEvery: TimeInterval = 2
+    static let unseenEvery: TimeInterval = 5
+
+    /// How long until this camera is asked again.
+    static func interval(after frame: Frame, shown: Bool, live: Bool) -> TimeInterval {
+        if case .paused = frame { return pausedEvery }
+        if live { return liveEvery }
+        return shown ? shownEvery : unseenEvery
+    }
+
+    /// The scheduler's tick: short enough that the live view's second is kept.
+    static let tick: Duration = .milliseconds(250)
+
+    /// Tiles showing each machine, counted apart from `watchers` (which a
+    /// camera that needs no waking gives up at once), and live views open on it.
+    var shown: [String: Int] = [:]
+    private(set) var live: [String: Int] = [:]
+    /// One still in flight per machine, so a printer that takes its five
+    /// seconds to time out holds up nobody else's picture.
+    private var inFlight: [String: Task<Void, Never>] = [:]
+
+    /// The larger live view opened, or closed, on this machine.
+    func openLive(_ id: String) { live[id, default: 0] += 1; askSoon(id) }
+    func closeLive(_ id: String) {
+        guard let n = live[id] else { return }
+        live[id] = n > 1 ? n - 1 : nil
+    }
 
     /// Put a frame in place, for the snapshot runner: a paused still needs a
     /// camera that is not there. In memory only; the sample never starts the
@@ -87,8 +121,8 @@ final class Camera {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.sweep(shop: shop)
-                try? await Task.sleep(for: Self.every)
+                self.sweep(shop: shop)
+                try? await Task.sleep(for: Self.tick)
             }
         }
     }
@@ -96,23 +130,37 @@ final class Camera {
     func stop() {
         task?.cancel()
         task = nil
+        for t in inFlight.values { t.cancel() }
+        inFlight = [:]
     }
 
-    private func sweep(shop: Shop) async {
+    private func sweep(shop: Shop) {
         for machine in shop.machines {
             if Task.isCancelled { return }
+            let id = machine.id
             // Not a printer in service: retired has left the shop, and under
             // service is on the bench, usually switched off — asking its camera
             // every few seconds would only draw a failure.
             guard machine.hasCamera, machine.inService else {
-                frames[machine.id] = nil; nextAsk[machine.id] = nil; continue
+                if frames[id] != nil { frames[id] = nil }
+                nextAsk[id] = nil
+                continue
             }
             let now = Date()
-            if let due = nextAsk[machine.id], due > now { continue }
-            let frame = await Self.fetch(machine, shop: shop)
-            frames[machine.id] = frame
-            if case .paused = frame { nextAsk[machine.id] = now.addingTimeInterval(Self.pausedEvery) }
-            else { nextAsk[machine.id] = nil }
+            if inFlight[id] != nil { continue }
+            if let due = nextAsk[id], due > now { continue }
+            inFlight[id] = Task { [weak self] in
+                let frame = await Self.fetch(machine, shop: shop)
+                guard let self, !Task.isCancelled else { return }
+                self.inFlight[id] = nil
+                // The same bytes again (the printer has not written a new
+                // frame yet) change nothing on screen, so they are not set:
+                // an assignment redraws every tile reading the camera.
+                if self.frames[id] != frame { self.frames[id] = frame }
+                self.nextAsk[id] = now.addingTimeInterval(
+                    Self.interval(after: frame, shown: (self.shown[id] ?? 0) > 0,
+                                  live: (self.live[id] ?? 0) > 0))
+            }
         }
     }
 
@@ -440,6 +488,9 @@ struct CameraLiveView: View {
                 ChamberLightButton(machine: machine, camera: shop.cameras, shop: shop).padding(8)
             }
             .frame(width: 720)
+            // Asked every second while this is open (Camera.liveEvery).
+            .onAppear { shop.cameras.openLive(machine.id) }
+            .onDisappear { shop.cameras.closeLive(machine.id) }
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.close"), action: close)
