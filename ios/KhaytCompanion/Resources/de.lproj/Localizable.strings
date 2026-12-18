@@ -1422,6 +1422,8 @@
 "qcfail.scrapped" = "Dieser Auftrag wurde nach einer nicht bestandenen Prüfung bereits verschrottet, daher kann kein weiterer Fehler erfasst werden. Nichts wurde geändert.";
 "qcfail.on_mac" = "QS-Fehler auf dem Mac erfassen";
 "qcfail.on_mac.why" = "Dieses Telefon kann das Buch nicht ändern. Erfasse den Fehler auf dem Mac.";
+"qcfail.reprint_on_computer" = "Das wird auf dem Computer erfasst, der das Buch führt. Ein Neudruck ist ein neuer Auftrag mit eigenem Preis, also lege ihn dort an.";
+"qcfail.too_heavy" = "Das ist mehr Filament, als dieser Druck verbraucht haben kann. Gib höchstens %@ g ein.";
 "job.handover_q" = "Wie hat %@ es bekommen?";
 "job.handover_q.nobody" = "Wie hat der Kunde es bekommen?";
 "job.handover_body" = "Übergeben markiert ihn heute als geliefert. Versenden erfasst Versanddienst und Sendungsnummer.";

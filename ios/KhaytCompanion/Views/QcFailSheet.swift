@@ -9,7 +9,9 @@ import KhaytCore
 ///
 /// The write is KhaytCore's (`KhaytAPIClient.recordQcFailure`); the true cost
 /// shown is that same write run on a copy (`previewQcFailure`). A phone that
-/// does not hold the book never opens this: More shows a greyed row (QF·6).
+/// does not hold the book sends it to the computer by its route when the
+/// computer lists `qc-fail` (QF·7: Scrap only with QC on); otherwise More
+/// shows a greyed row (QF·6).
 struct QcFailSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
@@ -42,7 +44,8 @@ struct QcFailSheet: View {
                     subject
                     whatWentWrong
                     if let cost { trueCost(cost) }
-                    if state.reprintFlow { scrapOrReprint }
+                    if state.offersReprint { scrapOrReprint }
+                    else if state.reprintFlow { reprintAtComputer }
                     if let error { V2Note(text: error, tone: KhaytDesign.late, symbol: "exclamationmark.circle") }
                     buttons
                     Color.clear.frame(height: 1).id("qcfail.bottom")
@@ -220,6 +223,16 @@ struct QcFailSheet: View {
         .card()
     }
 
+    /// QF·7: sent to the computer, QC on. Scrap only; a reprint is made there.
+    private var reprintAtComputer: some View {
+        Text(L10n.tr("qcfail.reprint_on_computer"))
+            .font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+    }
+
     private func radio(_ value: String, _ key: String) -> some View {
         Button { reprintCost = value } label: {
             HStack(spacing: 8) {
@@ -239,10 +252,13 @@ struct QcFailSheet: View {
     @ViewBuilder
     private var buttons: some View {
         if state.reprintFlow {
-            V2PrimaryButton(title: L10n.tr("qcfail.reprint"), busy: busy, disabled: missing) {
-                Task { await commit(.reprint(cost: reprintCost)) }
+            if state.offersReprint {
+                V2PrimaryButton(title: L10n.tr("qcfail.reprint"), busy: busy, disabled: missing) {
+                    Task { await commit(.reprint(cost: reprintCost)) }
+                }
             }
-            V2PrimaryButton(title: L10n.tr("qcfail.scrap"), disabled: missing || busy, tint: KhaytDesign.late) {
+            V2PrimaryButton(title: L10n.tr("qcfail.scrap"), busy: busy && !state.offersReprint,
+                            disabled: missing || busy, tint: KhaytDesign.late) {
                 Task { await commit(.scrap) }
             }
         } else {

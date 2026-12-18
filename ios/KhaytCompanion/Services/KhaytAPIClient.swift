@@ -289,6 +289,9 @@ final class KhaytAPIClient: ObservableObject {
         static let cancelJob = "cancel-job"
         static let declineQuote = "decline-quote"
         static let markDelivered = "mark-delivered"
+        /// `POST /api/orders/:id/qc-fail`, served for a role with
+        /// `orders:write` (Windows/Linux first; the Mac's follows).
+        static let qcFail = "qc-fail"
     }
 
     /// Whether this phone writes the book itself (the shop's rule runs here).
@@ -462,6 +465,7 @@ final class KhaytAPIClient: ObservableObject {
     func managerRoute(_ path: String, method: String = "POST", body: [String: JSONValue] = [:], form: String,
                       already: String? = nil, currency: String? = nil, notFound: String? = nil,
                       signedReply: Bool = false, landed: (() -> Bool)? = nil,
+                      refusal: ((Int, Data) -> KhaytAPIError?)? = nil,
                       payment: (amount: Double, method: String, paidBefore: Double, auditSeen: [String])? = nil)
         async throws -> Data {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
@@ -518,6 +522,8 @@ final class KhaytAPIClient: ObservableObject {
             if let notFound, DeviceRole.refusedScope(status: status, body: data) == "owner" {
                 throw KhaytAPIError.server(notFound)
             }
+            // The route's own codes first, where it has words of its own.
+            if let said = refusal?(status, data) { throw said }
             if let said = Self.managerRefusal(data, status: status, already: already, currency: currency) { throw said }
             throw try decodeAPIError(data, status: status)
         }
