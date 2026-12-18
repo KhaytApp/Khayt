@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in Khayt doesn't work as it should.
+labels: ["bug", "beta-thanks:new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping build Khayt. Accepted reports count toward the [beta thank-you](https://khaytapp.com/beta-thanks/) — link your GitHub username to your name on the helpers list there (or in the app) so we can credit you.
+        Please don't include customer names, phone numbers or other private data from your shop.
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [Mac, iPhone (TestFlight), Desktop (Windows/Linux)]
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: e.g. 4.0.0-beta.46
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Steps to reproduce help a lot. Screenshots welcome.
+    validations: {required: true}

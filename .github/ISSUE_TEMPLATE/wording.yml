@@ -1,0 +1,25 @@
+name: Wording fix
+description: A word, label or translation that is wrong or confusing.
+labels: ["wording", "beta-thanks:new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping build Khayt. Accepted fixes count toward the [beta thank-you](https://khaytapp.com/beta-thanks/) — link your GitHub username to your name on the helpers list there (or in the app).
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [Mac, iPhone (TestFlight), Desktop (Windows/Linux), Website]
+    validations: {required: true}
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: e.g. Arabic
+    validations: {required: true}
+  - type: textarea
+    id: fix
+    attributes:
+      label: Where, what it says, and what it should say
+    validations: {required: true}

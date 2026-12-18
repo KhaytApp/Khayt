@@ -3864,6 +3864,7 @@
   "qc.inspector_required": "Selecione um inspetor",
   "qc.weight_measured": "Medido por {source} — o que consumiu antes de parar.",
   "qc.weight_typed": "Nada mediu esta impressão; digite o que ela consumiu. O filamento sai do estoque.",
+  "qc.weight_too_much": "No máximo {max} g para este trabalho: confira o peso.",
   "qc.severity": "Gravidade",
   "qc.sev.major": "Grave",
   "qc.sev.minor": "Leve",

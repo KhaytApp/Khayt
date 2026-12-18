@@ -957,6 +957,12 @@ function qcFailOrder(orderId) {
       const reason = modal.querySelector('#qcFailReason').value.trim();
       const weight = Math.max(0, num(modal.querySelector('#qcFailWeight').value, 0));
       const inspector = modal.querySelector('#qcInspector')?.value || null;
+      // The rule's cap for this job (the phone's route asks the same): past it, a typo.
+      const maxWeight = KhaytQcFailure.maxWeightFor(order);
+      if (weight > maxWeight) {
+        toast(t('qc.weight_too_much', { max: maxWeight }) || `At most ${maxWeight} g for this job`, 'warning');
+        return false;
+      }
       if (qcCfg.enabled && qcCfg.requireInspector && !inspector) {
         toast(t('qc.inspector_required') || 'Select an inspector', 'warning');
         return false;
