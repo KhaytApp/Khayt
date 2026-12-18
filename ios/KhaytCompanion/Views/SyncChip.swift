@@ -73,6 +73,7 @@ struct SyncChip: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 7).padding(.vertical, 1)
                     .background(KhaytDesign.late, in: Capsule())
+                    .accessibilityLabel(L10n.count("sync.refused", s.refusals))
             }
             Image(systemName: "chevron.forward")
                 .font(.system(size: 12, weight: .semibold))

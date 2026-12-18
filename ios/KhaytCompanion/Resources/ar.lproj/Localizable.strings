@@ -1066,6 +1066,7 @@
 "customer.new_order" = "طلب جديد لهذا العميل";
 /* Rush, machine job */
 "orders.rush" = "عاجل";
+"orders.no_match" = "لا نتائج لـ «%@»";
 "machines.job" = "الطلب: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -2197,7 +2198,7 @@
 "paylink.role" = "لا يغيّر رابط الدفع إلا المالك أو المدير.";
 "paylink.remove_q" = "إزالة رابط الدفع؟";
 "paylink.remove_msg" = "لن يرى العملاء أزرار الدفع على صفحتهم بعد الآن.";
-"paylink.failed" = "لم يقبل سحابة خيط التغيير. حاول مرة أخرى.";
+"paylink.failed" = "لم تقبل سحابة خيط التغيير. حاول مرة أخرى.";
 "paylink.signed_out" = "رابط الدفع محفوظ على سحابة خيط. سجّل الدخول لرؤيته أو ضبطه.";
 "paylink.sub" = "أزرار الدفع على صفحة عميلك";
 "paylink.title" = "رابط الدفع";

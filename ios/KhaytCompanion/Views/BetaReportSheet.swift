@@ -370,7 +370,8 @@ struct BetaReportSheet: View {
         if text.isEmpty {
             openWeb(); dismiss()
         } else {
-            UIPasteboard.general.string = text
+            // This device only, and not for long: a report can quote a customer.
+            LocalPasteboard.copy(text)
             copiedForWeb = true
         }
     }

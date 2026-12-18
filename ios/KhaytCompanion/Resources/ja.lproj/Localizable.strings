@@ -1066,6 +1066,7 @@
 "customer.new_order" = "この顧客の新規ジョブ";
 /* Rush, machine job */
 "orders.rush" = "特急";
+"orders.no_match" = "「%@」の検索結果はありません";
 "machines.job" = "ジョブ: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1464,7 +1465,7 @@
 "beta.title" = "問題やアイデアを報告";
 "beta.send" = "送信";
 "beta.app" = "アプリ";
-"beta.app.value" = "Khayt for iPhone · %@ · %@";
+"beta.app.value" = "iPhone版 Khayt · %@ · %@";
 "beta.kind" = "種類";
 "beta.kind.bug" = "問題";
 "beta.kind.idea" = "アイデア";

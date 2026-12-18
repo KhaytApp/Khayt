@@ -1066,6 +1066,7 @@
 "customer.new_order" = "New job for this customer";
 /* Rush, machine job */
 "orders.rush" = "Rush";
+"orders.no_match" = "No results for “%@”";
 "machines.job" = "Job: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -2336,8 +2337,8 @@
 
 /* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
 "common.discard_changes" = "Discard changes?";
-"common.discard" = "Discard Changes";
-"common.keep_editing" = "Keep Editing";
+"common.discard" = "Discard changes";
+"common.keep_editing" = "Keep editing";
 
 /* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
 "dup.menu" = "Duplicate job";
