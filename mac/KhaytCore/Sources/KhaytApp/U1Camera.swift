@@ -245,6 +245,10 @@ extension Camera {
     /// the renewals; the camera is asked again at once so the picture wakes
     /// with it, instead of after the paused minute.
     func watch(_ machine: Machine, shop: Shop) {
+        // On screen: asked at the printer's rate from now (Camera.shownEvery),
+        // starting at once rather than at the end of the unseen five seconds.
+        shown[machine.id, default: 0] += 1
+        if shown[machine.id] == 1 { askSoon(machine.id) }
         watchers[machine.id, default: 0] += 1
         guard watchers[machine.id] == 1 else { return }
         let id = machine.id
@@ -273,6 +277,7 @@ extension Camera {
     /// stop: the printer lets the monitor lapse by itself, and someone else
     /// may still be watching.
     func unwatch(_ id: String) {
+        if let s = shown[id] { shown[id] = s > 1 ? s - 1 : nil }
         guard let n = watchers[id] else { return }
         if n > 1 { watchers[id] = n - 1; return }
         watchers[id] = nil
