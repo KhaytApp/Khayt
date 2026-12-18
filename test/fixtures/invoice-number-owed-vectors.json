@@ -1,52 +1,174 @@
 {
   "about": "Phone jobs numbered on arrival (Dev Hub, Dec 18). lib/order-new.js invoiceNumberOwed, numberOnArrival, keepNumbers; held by test/invoice-number-owed.test.js, and by the Mac and the phone against the same file.",
   "owed": [
-    { "name": "a marked phone job with no number is owed one", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "pending", "numberOwed": true }, "owed": true },
-    { "name": "an unmarked phone job keeps its id: its invoice may already have gone out", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "pending" }, "owed": false },
-    { "name": "a marked job already numbered owes nothing", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "pending", "numberOwed": true, "invoiceNumber": "INV-2026-0007" }, "owed": false },
-    { "name": "either spelling counts", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "pending", "numberOwed": true, "invoiceNum": "INV-2026-0007" }, "owed": false },
-    { "name": "a cancelled marked job is never numbered", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "cancelled", "numberOwed": true }, "owed": false },
-    { "name": "a marked job in QC is owed", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "qc", "numberOwed": true }, "owed": true },
-    { "name": "a marked job still a quote waits for its yes", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "quote", "numberOwed": true }, "owed": false },
-    { "name": "the marker must be true itself", "order": { "id": "INV-2026-1766000000000-a1b2", "status": "pending", "numberOwed": "yes" }, "owed": false },
-    { "name": "an accepted quote is owed, as before", "order": { "id": "QUO-2026-0003-ab12", "status": "pending", "quoteAcceptedAt": "2026-12-01T10:00:00Z" }, "owed": true }
+    {
+      "name": "a marked phone job with no number is owed one",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": true
+      },
+      "owed": true
+    },
+    {
+      "name": "an unmarked phone job keeps its id: its invoice may already have gone out",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending"
+      },
+      "owed": false
+    },
+    {
+      "name": "a marked job already numbered owes nothing",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": true,
+        "invoiceNumber": "INV-2026-0007"
+      },
+      "owed": false
+    },
+    {
+      "name": "either spelling counts",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": true,
+        "invoiceNum": "INV-2026-0007"
+      },
+      "owed": false
+    },
+    {
+      "name": "a cancelled marked job is never numbered",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "cancelled",
+        "numberOwed": true
+      },
+      "owed": false
+    },
+    {
+      "name": "a marked job in QC is owed",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "qc",
+        "numberOwed": true
+      },
+      "owed": true
+    },
+    {
+      "name": "a marked job still a quote waits for its yes",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "quote",
+        "numberOwed": true
+      },
+      "owed": false
+    },
+    {
+      "name": "the marker must be true itself",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": "yes"
+      },
+      "owed": false
+    },
+    {
+      "name": "an accepted quote is owed, as before",
+      "order": {
+        "id": "QUO-2026-0003-ab12",
+        "status": "pending",
+        "quoteAcceptedAt": "2026-12-01T10:00:00Z"
+      },
+      "owed": true
+    }
   ],
   "arrival": [
     {
       "name": "two phone jobs numbered oldest first, the counter moved past them",
       "year": 2026,
       "book": {
-        "settings": { "invNumNext": 12, "invNumYear": 2026 },
+        "settings": {
+          "invNumNext": 12,
+          "invNumYear": 2026
+        },
         "printLog": [
-          { "id": "INV-2026-1766000000002-bbbb", "status": "pending", "numberOwed": true },
-          { "id": "INV-2026-0011-c3d4", "status": "pending", "invoiceNumber": "INV-2026-0011", "invoiceNum": "INV-2026-0011" },
-          { "id": "INV-2026-1766000000001-aaaa", "status": "pending", "numberOwed": true }
+          {
+            "id": "INV-2026-1766000000002-bbbb",
+            "status": "pending",
+            "numberOwed": true
+          },
+          {
+            "id": "INV-2026-0011-c3d4",
+            "status": "pending",
+            "invoiceNumber": "INV-2026-0011",
+            "invoiceNum": "INV-2026-0011"
+          },
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending",
+            "numberOwed": true
+          }
         ]
       },
-      "numbered": ["INV-2026-1766000000001-aaaa", "INV-2026-1766000000002-bbbb"],
-      "numbers": { "INV-2026-1766000000001-aaaa": "INV-2026-0012", "INV-2026-1766000000002-bbbb": "INV-2026-0013" },
+      "numbered": [
+        "INV-2026-1766000000001-aaaa",
+        "INV-2026-1766000000002-bbbb"
+      ],
+      "numbers": {
+        "INV-2026-1766000000001-aaaa": "INV-2026-0012",
+        "INV-2026-1766000000002-bbbb": "INV-2026-0013"
+      },
       "invNumNext": 14
     },
     {
       "name": "a new year starts the count again",
       "year": 2027,
       "book": {
-        "settings": { "invNumNext": 40, "invNumYear": 2026 },
-        "printLog": [ { "id": "INV-2026-1766000000001-aaaa", "status": "pending", "numberOwed": true } ]
+        "settings": {
+          "invNumNext": 40,
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending",
+            "numberOwed": true
+          }
+        ]
       },
-      "numbered": ["INV-2026-1766000000001-aaaa"],
-      "numbers": { "INV-2026-1766000000001-aaaa": "INV-2027-0001" },
+      "numbered": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "numbers": {
+        "INV-2026-1766000000001-aaaa": "INV-2027-0001"
+      },
       "invNumNext": 2
     },
     {
       "name": "unmarked, cancelled and accepted-quote jobs are left to their own paths",
       "year": 2026,
       "book": {
-        "settings": { "invNumNext": 5, "invNumYear": 2026 },
+        "settings": {
+          "invNumNext": 5,
+          "invNumYear": 2026
+        },
         "printLog": [
-          { "id": "INV-2026-1766000000001-aaaa", "status": "pending" },
-          { "id": "INV-2026-1766000000002-bbbb", "status": "cancelled", "numberOwed": true },
-          { "id": "QUO-2026-0003-ab12", "status": "pending", "quoteAcceptedAt": "2026-12-01T10:00:00Z" }
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending"
+          },
+          {
+            "id": "INV-2026-1766000000002-bbbb",
+            "status": "cancelled",
+            "numberOwed": true
+          },
+          {
+            "id": "QUO-2026-0003-ab12",
+            "status": "pending",
+            "quoteAcceptedAt": "2026-12-01T10:00:00Z"
+          }
         ]
       },
       "numbered": [],
@@ -57,24 +179,102 @@
   "keep": [
     {
       "name": "a stale copy without the number keeps the book's number and drops the marker",
-      "held": [ { "id": "J1", "status": "pending", "invoiceNumber": "INV-2026-0012", "invoiceNum": "INV-2026-0012", "invoiceType": "simplified" } ],
-      "log": [ { "id": "J1", "status": "printing", "numberOwed": true } ],
-      "kept": ["J1"],
-      "expect": { "J1": { "status": "printing", "invoiceNumber": "INV-2026-0012", "invoiceNum": "INV-2026-0012", "invoiceType": "simplified", "numberOwed": null } }
+      "held": [
+        {
+          "id": "J1",
+          "status": "pending",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "invoiceType": "simplified"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "status": "printing",
+          "numberOwed": true
+        }
+      ],
+      "kept": [
+        "J1"
+      ],
+      "expect": {
+        "J1": {
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "invoiceType": "simplified",
+          "numberOwed": null
+        }
+      }
     },
     {
       "name": "a number changed elsewhere (the renumber tool) is taken",
-      "held": [ { "id": "J1", "invoiceNumber": "INV-2026-0012", "invoiceNum": "INV-2026-0012" } ],
-      "log": [ { "id": "J1", "invoiceNumber": "INV-2026-0019", "invoiceNum": "INV-2026-0019" } ],
+      "held": [
+        {
+          "id": "J1",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "invoiceNumber": "INV-2026-0019",
+          "invoiceNum": "INV-2026-0019"
+        }
+      ],
       "kept": [],
-      "expect": { "J1": { "invoiceNumber": "INV-2026-0019" } }
+      "expect": {
+        "J1": {
+          "invoiceNumber": "INV-2026-0019"
+        }
+      }
+    },
+    {
+      "name": "a number the renumber tool's undo withdrew is not brought back (the copy carries no mark)",
+      "held": [
+        {
+          "id": "J1",
+          "jobNumber": "INV-2026-0007",
+          "invoiceNumber": "INV-2026-0020",
+          "invoiceNum": "INV-2026-0020"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "jobNumber": "INV-2026-0007"
+        }
+      ],
+      "kept": [],
+      "expect": {
+        "J1": {
+          "invoiceNumber": null
+        }
+      }
     },
     {
       "name": "a job the book never numbered is left as it came",
-      "held": [ { "id": "J1", "numberOwed": true } ],
-      "log": [ { "id": "J1", "status": "printing", "numberOwed": true } ],
+      "held": [
+        {
+          "id": "J1",
+          "numberOwed": true
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "status": "printing",
+          "numberOwed": true
+        }
+      ],
       "kept": [],
-      "expect": { "J1": { "numberOwed": true } }
+      "expect": {
+        "J1": {
+          "numberOwed": true
+        }
+      }
     }
   ]
 }

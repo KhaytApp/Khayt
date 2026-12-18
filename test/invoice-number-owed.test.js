@@ -133,3 +133,20 @@ test('a window save over a numbered job drops the mark with the number kept', ()
   assert.equal(kept.invoiceNumber, 'INV-2026-0003');
   assert.equal(kept.numberOwed, undefined);
 });
+
+test('the fold names the jobs it numbered, for the window to stamp and send on', () => {
+  const book = { settings: { invNumNext: 8, invNumYear: 2026 }, printLog: [] };
+  const job = { id: 'INV-2026-1766000000001-aaaa', status: 'pending', numberOwed: true, rev: 1 };
+  const r = Deltas.fold(book, { deltas: [{ collection: 'printLog', record: job }], tombstones: [] }, { now: '2026-12-18T09:00:00Z' });
+  assert.deepEqual(r.numbered, [job.id]);
+});
+
+test('a retried push of the phone\'s copy, number aside the same, keeps no loss', () => {
+  const sent = { id: 'P1', status: 'pending', numberOwed: true, rev: 1, updatedAt: '2026-12-18T08:00:00.000Z' };
+  const book = { settings: { invNumNext: 8, invNumYear: 2026 }, printLog: [] };
+  const first = Deltas.fold(book, { deltas: [{ collection: 'printLog', record: sent }], tombstones: [] }, { now: '2026-12-18T09:00:00Z' });
+  const again = Deltas.fold(JSON.parse(JSON.stringify(first.store)), { deltas: [{ collection: 'printLog', record: sent }], tombstones: [] }, { now: '2026-12-18T09:01:00Z' });
+  assert.equal(byId(again.store.printLog, 'P1').invoiceNumber, 'INV-2026-0008');
+  assert.equal(again.store.settings.invNumNext, 9, 'one number, once');
+  assert.deepEqual(again.losses, []);
+});

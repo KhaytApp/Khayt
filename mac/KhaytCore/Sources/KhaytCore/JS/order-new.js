@@ -383,8 +383,10 @@
    * pulled the number a computer gave it sends the whole job back without one; whichever host takes
    * that edit in (a fold, a merge) keeps the number and issue stamp the book held
    * (`keepIssuedFromDisk`, the window-save rule). `held` is the log BEFORE the edit was taken in;
-   * `log` the log after, changed in place. Only a number DROPPED is kept: a job whose number another
-   * computer changed (the renumber tool) takes that change. Returns the ids kept.
+   * `log` the log after, changed in place. ONLY a copy still marked `numberOwed` — one that left its
+   * device before the number reached it — is kept from: a number another computer changed (the
+   * renumber tool) or withdrew (its undo, which gives the number back to the counter) is taken as it
+   * comes, or one number would end on two jobs (Fable, #3446). Returns the ids kept.
    */
   function keepNumbers(log, held) {
     if (!Array.isArray(log) || !Array.isArray(held)) return [];
@@ -394,7 +396,7 @@
     const kept = [];
     for (let i = 0; i < log.length; i++) {
       const o = log[i];
-      if (!o || typeof o !== 'object' || o.id == null || hasInvoiceNumber(o)) continue;
+      if (!o || typeof o !== 'object' || o.id == null || o.numberOwed !== true || hasInvoiceNumber(o)) continue;
       const w = was.get(String(o.id));
       if (!w) continue;
       log[i] = keepIssuedFromDisk(o, w);
