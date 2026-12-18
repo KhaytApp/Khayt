@@ -86,15 +86,17 @@ async function sweepUnnumbered() {
 }
 /**
  * PHONE JOBS FROM THE CLOUD (Dev Hub, Dec 18). A job a phone made offline arrives marked `numberOwed`;
- * the merge runs in this window, which never draws a number itself, so each is numbered by main, on
- * the book as saved (ensureNumberOnDisk), oldest first. A LAN phone's jobs are numbered in main's fold.
+ * the merge runs in this window, which never draws a number itself, so each is asked of main, on the
+ * book as saved (ensureNumberOnDisk), oldest first. Main numbers only a job owed BY this computer (the
+ * marker names it, lib/order-new.js owedTo); another computer's job comes back unnumbered, and nothing
+ * is written for it. A LAN phone's jobs are numbered in main's fold.
  */
 async function numberArrivedPhoneJobs() {
   if (!hasMainNumbers()) return 0;
   const N = OrderNew();
   if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
   const log = typeof printLog !== 'undefined' ? printLog : [];
-  const owed = log.filter((o) => o && o.id != null && o.numberOwed === true && N.invoiceNumberOwed(o, settings)).reverse();
+  const owed = log.filter((o) => o && o.id != null && typeof N.owedTo === 'function' && N.owedTo(o) != null && N.invoiceNumberOwed(o, settings)).reverse();
   let n = 0;
   for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
   return n;

@@ -1,12 +1,12 @@
 {
-  "about": "Phone jobs numbered on arrival (Dev Hub, Dec 18). lib/order-new.js invoiceNumberOwed, numberOnArrival, keepNumbers; held by test/invoice-number-owed.test.js, and by the Mac and the phone against the same file.",
+  "about": "Phone jobs numbered on arrival (Dev Hub, Dec 18). lib/order-new.js invoiceNumberOwed, numberOnArrival, keepNumbers; held by test/invoice-number-owed.test.js, and by the Mac and the phone against the same file. A marker names the computer that owes the number (its own id); only that computer numbers the job.",
   "owed": [
     {
       "name": "a marked phone job with no number is owed one",
       "order": {
         "id": "INV-2026-1766000000000-a1b2",
         "status": "pending",
-        "numberOwed": true
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
       },
       "owed": true
     },
@@ -23,7 +23,7 @@
       "order": {
         "id": "INV-2026-1766000000000-a1b2",
         "status": "pending",
-        "numberOwed": true,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
         "invoiceNumber": "INV-2026-0007"
       },
       "owed": false
@@ -33,7 +33,7 @@
       "order": {
         "id": "INV-2026-1766000000000-a1b2",
         "status": "pending",
-        "numberOwed": true,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
         "invoiceNum": "INV-2026-0007"
       },
       "owed": false
@@ -43,7 +43,7 @@
       "order": {
         "id": "INV-2026-1766000000000-a1b2",
         "status": "cancelled",
-        "numberOwed": true
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
       },
       "owed": false
     },
@@ -52,7 +52,7 @@
       "order": {
         "id": "INV-2026-1766000000000-a1b2",
         "status": "qc",
-        "numberOwed": true
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
       },
       "owed": true
     },
@@ -61,16 +61,16 @@
       "order": {
         "id": "INV-2026-1766000000000-a1b2",
         "status": "quote",
-        "numberOwed": true
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
       },
       "owed": false
     },
     {
-      "name": "the marker must be true itself",
+      "name": "the marker must name a computer",
       "order": {
         "id": "INV-2026-1766000000000-a1b2",
         "status": "pending",
-        "numberOwed": "yes"
+        "numberOwed": true
       },
       "owed": false
     },
@@ -80,6 +80,15 @@
         "id": "QUO-2026-0003-ab12",
         "status": "pending",
         "quoteAcceptedAt": "2026-12-01T10:00:00Z"
+      },
+      "owed": true
+    },
+    {
+      "name": "a marker naming another computer is still owed: not issued anywhere until numbered",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": "mac-9f8e7d6c5b4a3f2e"
       },
       "owed": true
     }
@@ -97,7 +106,7 @@
           {
             "id": "INV-2026-1766000000002-bbbb",
             "status": "pending",
-            "numberOwed": true
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
           },
           {
             "id": "INV-2026-0011-c3d4",
@@ -108,7 +117,7 @@
           {
             "id": "INV-2026-1766000000001-aaaa",
             "status": "pending",
-            "numberOwed": true
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
           }
         ]
       },
@@ -120,7 +129,8 @@
         "INV-2026-1766000000001-aaaa": "INV-2026-0012",
         "INV-2026-1766000000002-bbbb": "INV-2026-0013"
       },
-      "invNumNext": 14
+      "invNumNext": 14,
+      "computer": "pc-0a1b2c3d4e5f6a7b"
     },
     {
       "name": "a new year starts the count again",
@@ -134,7 +144,7 @@
           {
             "id": "INV-2026-1766000000001-aaaa",
             "status": "pending",
-            "numberOwed": true
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
           }
         ]
       },
@@ -144,7 +154,8 @@
       "numbers": {
         "INV-2026-1766000000001-aaaa": "INV-2027-0001"
       },
-      "invNumNext": 2
+      "invNumNext": 2,
+      "computer": "pc-0a1b2c3d4e5f6a7b"
     },
     {
       "name": "unmarked, cancelled and accepted-quote jobs are left to their own paths",
@@ -162,12 +173,34 @@
           {
             "id": "INV-2026-1766000000002-bbbb",
             "status": "cancelled",
-            "numberOwed": true
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
           },
           {
             "id": "QUO-2026-0003-ab12",
             "status": "pending",
             "quoteAcceptedAt": "2026-12-01T10:00:00Z"
+          }
+        ]
+      },
+      "numbered": [],
+      "numbers": {},
+      "invNumNext": 5,
+      "computer": "pc-0a1b2c3d4e5f6a7b"
+    },
+    {
+      "name": "another computer numbers nothing it is not named for, LAN or cloud",
+      "computer": "mac-9f8e7d6c5b4a3f2e",
+      "year": 2026,
+      "book": {
+        "settings": {
+          "invNumNext": 5,
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending",
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
           }
         ]
       },
@@ -192,7 +225,7 @@
         {
           "id": "J1",
           "status": "printing",
-          "numberOwed": true
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
         }
       ],
       "kept": [
@@ -259,22 +292,65 @@
       "held": [
         {
           "id": "J1",
-          "numberOwed": true
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
         }
       ],
       "log": [
         {
           "id": "J1",
           "status": "printing",
-          "numberOwed": true
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
         }
       ],
       "kept": [],
       "expect": {
         "J1": {
-          "numberOwed": true
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
         }
       }
+    }
+  ],
+  "ensure": [
+    {
+      "name": "the owner's cloud merge path (main's ensure) numbers its own job",
+      "computer": "pc-0a1b2c3d4e5f6a7b",
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": "INV-2026-0003"
+    },
+    {
+      "name": "another computer's ensure gives nothing",
+      "computer": "mac-9f8e7d6c5b4a3f2e",
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": null
+    },
+    {
+      "name": "a caller that names no computer (approve, quote exit, invoice drawn) gives nothing",
+      "computer": null,
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": null
+    },
+    {
+      "name": "adopted here: numbered by the computer that takes it over",
+      "computer": "mac-9f8e7d6c5b4a3f2e",
+      "adopt": true,
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": "INV-2026-0003"
     }
   ]
 }

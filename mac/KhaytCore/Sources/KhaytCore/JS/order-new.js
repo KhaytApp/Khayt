@@ -321,7 +321,21 @@
     if (!order || typeof order !== 'object') return false;
     if (order.status === 'cancelled' || awaitingApproval(order)) return false;
     if (hasInvoiceNumber(order)) return false;
-    return order.numberOwed === true || beganAsQuote(order, settings);
+    return owedTo(order) != null || beganAsQuote(order, settings);
+  }
+
+  /** A computer's own id (lib/main/linked-folders.js computerId, the Mac's linkedComputerId). */
+  const COMPUTER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+  /**
+   * The computer a phone job's number is owed BY: `numberOwed` names it (Dev Hub, Dec 18), the one the
+   * phone is paired with, whose counter the number comes from. Only that computer numbers the job
+   * (`ensureInvoiceNumber`'s `opts.computer`); every other one keeps the number once it arrives. Null
+   * for a job with no such mark.
+   */
+  function owedTo(order) {
+    const v = order && typeof order === 'object' ? order.numberOwed : undefined;
+    return typeof v === 'string' && COMPUTER_ID_RE.test(v) ? v : null;
   }
 
   /**
@@ -337,7 +351,15 @@
    * `invNumNext` would print one number on two invoices. `orders`, the book,
    * moves the counter past numbers already in it (`allocateInvoiceNumber`).
    */
-  function ensureInvoiceNumber(order, settings, year, orders, clients) {
+  function ensureInvoiceNumber(order, settings, year, orders, clients, opts) {
+    // A PHONE JOB IS NUMBERED ONLY BY THE COMPUTER IT NAMES (`owedTo`): `opts.computer` is the caller's
+    // own id. A caller that names none (an approval, a quote moved on, an invoice drawn) never numbers
+    // one, nor does any other computer, whose counter would give a second sequence's number. A computer
+    // the shop chose to number it instead (the named one retired) says so with `opts.adopt`.
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const owner = owedTo(order);
+    if (owner != null && !beganAsQuote(order, settings) && o.adopt !== true && o.computer !== owner
+      && invoiceNumberOwed(order, settings)) return null;
     if (!invoiceNumberOwed(order, settings)) {
       // Numbered while the settings were LOST (lib/invoice-document.js stampInvoiceTax held it): stamp
       // it now, when its number is next asked for — with real settings; still lost, it stays held.
@@ -362,16 +384,17 @@
    * jobs as new objects. Oldest first (the log is newest first), so the numbers follow the order the
    * jobs were made in. Returns the ids numbered, in that order.
    */
-  function numberOnArrival(book, year) {
+  function numberOnArrival(book, year, computer) {
+    if (typeof computer !== 'string' || !COMPUTER_ID_RE.test(computer)) return [];
     if (!book || typeof book !== 'object' || !Array.isArray(book.printLog)) return [];
     if (!book.settings || typeof book.settings !== 'object') return [];
     const log = book.printLog;
     const given = [];
     for (let i = log.length - 1; i >= 0; i--) {
       const o = log[i];
-      if (!o || typeof o !== 'object' || o.numberOwed !== true || !invoiceNumberOwed(o, book.settings)) continue;
+      if (!o || typeof o !== 'object' || owedTo(o) !== computer || !invoiceNumberOwed(o, book.settings)) continue;
       const next = Object.assign({}, o);
-      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients) == null) continue;
+      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients, { computer }) == null) continue;
       log[i] = next;
       given.push(next.id);
     }
@@ -396,7 +419,7 @@
     const kept = [];
     for (let i = 0; i < log.length; i++) {
       const o = log[i];
-      if (!o || typeof o !== 'object' || o.id == null || o.numberOwed !== true || hasInvoiceNumber(o)) continue;
+      if (!o || typeof o !== 'object' || o.id == null || owedTo(o) == null || hasInvoiceNumber(o)) continue;
       const w = was.get(String(o.id));
       if (!w) continue;
       log[i] = keepIssuedFromDisk(o, w);
@@ -1097,7 +1120,7 @@
     // the counter (`ctx.numberOwed`, the phone's say). That computer numbers it on arrival
     // (`numberOnArrival`); until then its invoice is not issued (`invoiceNumberOwed`). Without the
     // flag, an offline job is numbered by its id, as before.
-    if (offline && !asQuote && c.numberOwed === true) created.numberOwed = true;
+    if (offline && !asQuote && typeof c.numberOwed === 'string' && COMPUTER_ID_RE.test(c.numberOwed)) created.numberOwed = c.numberOwed;
     return created;
   }
 
@@ -1212,7 +1235,7 @@
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, inShopCurrency, overheadHours, isAgreed,
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
-    awaitingApproval, RENUMBER_FIELDS, numberOnArrival, keepNumbers,
+    awaitingApproval, RENUMBER_FIELDS, numberOnArrival, keepNumbers, owedTo,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderNew = api;
