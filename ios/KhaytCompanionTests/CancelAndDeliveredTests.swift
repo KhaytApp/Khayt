@@ -185,6 +185,30 @@ final class CancelAndDeliveredTests: XCTestCase {
         XCTAssertTrue(before.contains("Button {} label: {"), "the QC row's action is empty")
     }
 
+    /// Nor is it simply moved back: Pending, Printing or Post-processing from
+    /// QC is a failed check, which records the failure and its waste on the
+    /// Mac. The stepper leaves those stages inert, and every move on the page
+    /// (stepper, next-step bar's "fail check", Undo) is refused in setStatus.
+    func testAJobInQCIsNotSentBackWithoutRecordingTheFailure() throws {
+        for to in ["pending", "printing", "post"] {
+            XCTAssertTrue(OrderStatus.qcHoldsMove(from: "qc", to: to), to)
+        }
+        for to in ["completed", "on_hold", "qc", "delivered"] {
+            XCTAssertFalse(OrderStatus.qcHoldsMove(from: "qc", to: to), to)
+        }
+        XCTAssertFalse(OrderStatus.qcHoldsMove(from: "post", to: "pending"), "only a job in QC is held")
+        XCTAssertFalse(OrderStatus.qcHoldsMove(from: "qc", to: "cancelled"), "Cancel has its own QC rule")
+        let inert = OrderDetailContent.inert(status: "qc", current: .qc, mayMarkDelivered: false)
+        XCTAssertTrue(inert.isSuperset(of: [.pending, .printing, .post]))
+        XCTAssertFalse(inert.contains(.completed), "passing QC stays a tap")
+        XCTAssertFalse(inert.contains(.on_hold))
+        XCTAssertFalse(OrderDetailContent.inert(status: "post", current: .post, mayMarkDelivered: false).contains(.pending))
+        let src = try Self.page()
+        XCTAssertTrue(src.contains("guard status != order.status, !isUpdating else { return }\n        // Every move here"),
+                      "the guard sits at the top of setStatus, where every move passes")
+        XCTAssertTrue(src.contains("if OrderStatus.qcHoldsMove(from: order.status, to: status) {\n            errorMessage = L10n.tr(\"job.cancel_qc.why\")"))
+    }
+
     /// A job that moved INTO QC while the confirm was open is not cancelled.
     func testAJobThatReachedQCWhileAskingIsNotCancelled() async {
         var cancelled = 0
