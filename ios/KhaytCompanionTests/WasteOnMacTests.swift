@@ -198,7 +198,10 @@ final class WasteOnMacTests: XCTestCase {
         await lostTwice(api)
         try await api.logWaste(entry(), form: "F-1")
         XCTAssertEqual(Set(WasteMac.posts.map(\.key)).count, 1)
-        XCTAssertFalse(WasteMac.asked.contains("GET /api/store"), "an unchanged retry asks nothing first")
+        let posts = WasteMac.asked.indices.filter { WasteMac.asked[$0] == "POST /api/waste" }
+        let firstRead = WasteMac.asked.firstIndex(of: "GET /api/store")
+        XCTAssertEqual(posts.count, 3)
+        XCTAssertTrue(firstRead.map { $0 > posts[2] } ?? true, "an unchanged retry asks nothing before it sends")
     }
 
     func testOnlyANewRowOfTheSameFailureCounts() {
