@@ -8,11 +8,14 @@ import UIKit
 /// Signed out, or when Cloud cannot take a report here (401, 403 no-account,
 /// 404 before the route is live, 503 closed), the report goes to
 /// khaytapp.com/beta-thanks in Safari instead. Whatever was typed is put on
-/// the clipboard first, so nothing written is lost.
+/// the clipboard first, so nothing written is lost. So does a phone held
+/// below the cloud account it signed in with (`BetaThanks.mayUseCloud`): a
+/// staff phone never changes the owner's helper name, GitHub or mail.
 ///
 /// It says "Thank you" and links to the page. No plan, price or upgrade words.
 struct BetaReportSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
+    @EnvironmentObject private var settings: ConnectionSettings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -29,6 +32,13 @@ struct BetaReportSheet: View {
     @State private var verifyNote: String?
 
     private var asksHandle: Bool { me?.asksHandle ?? false }
+
+    /// The cloud sign-in this sheet may act as, or nil for the web form.
+    private var helperCloud: CloudSession? {
+        guard let cloud = api.cloud,
+              BetaThanks.mayUseCloud(acting: settings.effectiveRole, cloudRole: cloud.role) else { return nil }
+        return cloud
+    }
 
     /// The shared rule (lib/beta-thanks.js `check`): what may be sent.
     private var checked: BetaThanks.Checked {
@@ -75,7 +85,7 @@ struct BetaReportSheet: View {
             .onChange(of: shotItem) { _, item in Task { await pick(item) } }
             .alert(L10n.tr("beta.unverified.title"), isPresented: $unverified) {
                 Button(L10n.tr("beta.open_page")) { openWeb() }
-                if CloudSession.signedInEmail() != nil {
+                if helperCloud != nil, CloudSession.signedInEmail() != nil {
                     Button(L10n.tr("beta.unverified.resend")) { Task { await resend() } }
                 }
                 Button(L10n.tr("common.cancel"), role: .cancel) {}
@@ -294,7 +304,7 @@ struct BetaReportSheet: View {
         #if DEBUG
         if let shot = Self.debugShot { loadDebugShot(shot); return }
         #endif
-        guard let cloud = api.cloud else { openWeb(); dismiss(); return }
+        guard let cloud = helperCloud else { openWeb(); dismiss(); return }
         do {
             me = try await BetaThanks.me(cloud: cloud)
             loaded = true
@@ -326,7 +336,7 @@ struct BetaReportSheet: View {
     }
 
     private func send() async {
-        guard let cloud = api.cloud else { copyAndOpenWeb(); return }
+        guard let cloud = helperCloud else { copyAndOpenWeb(); return }
         guard loaded, !sending, case .ok(let fields) = checked else { return }
         sending = true
         problem = nil
@@ -354,7 +364,7 @@ struct BetaReportSheet: View {
     }
 
     private func resend() async {
-        guard let email = CloudSession.signedInEmail(), let cloud = api.cloud else { return }
+        guard let email = CloudSession.signedInEmail(), let cloud = helperCloud else { return }
         do {
             try await BetaThanks.requestVerify(email: email, base: cloud.url)
             verifyNote = L10n.tr("beta.unverified.sent")
