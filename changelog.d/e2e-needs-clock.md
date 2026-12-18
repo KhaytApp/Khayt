@@ -1,1 +1,0 @@
-- Tests: the machine-needs end-to-end check no longer fails when it runs between midnight and 00:05. Its sample print finished "at 00:05 today", which was still in the future then; a check keeps other end-to-end samples from doing the same.

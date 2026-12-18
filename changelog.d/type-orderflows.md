@@ -1,1 +1,0 @@
-- The job windows (batch summary, timeline, assigning and moving jobs) are on the type scale: every text size is one of the six sizes, and their corners use the four radii. The printed job label keeps its own sizes.

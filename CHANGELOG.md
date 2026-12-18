@@ -4,6 +4,273 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 
 ## [Unreleased]
 
+- Help ▸ Report a problem or idea… follows the staff lock: under the lock, only the owner sends a report from the app, since it goes as the shop's Khayt Cloud account and sets its name on the helpers list and its GitHub link. Anyone else gets the web form, as if signed out. Asking for or entering a Khayt Cloud email verify code is owner-only under the lock too, in Settings as in the report sheet.
+- **Help ▸ Report a problem or idea…** replaces Report an Issue. Signed in to Khayt Cloud, it opens a sheet: what it is (Problem, Idea or Wording), what happened, and an optional picture of the window (off by default, with a reminder to check it for private customer details). The app and its version are sent with it, and nothing from the shop's book is.
+- The beta thank-you: the first report asks for a name on the helpers list, and optionally a GitHub username; later reports show your place on the list (points, rank, and when it closes). A GitHub username waiting to be linked shows the code to post on GitHub.
+- Not signed in, or when Khayt Cloud can't take reports from the app yet, the report form opens in the browser with what you wrote copied, ready to paste. An unverified email can be verified from the sheet.
+- The rules are lib/beta-thanks.js, held to test/fixtures/beta-thanks-vectors.json for the Mac and the iPhone. Bed Ready keeps Report an Issue.
+- iPhone: Settings ▸ About ▸ "Report a problem or idea…" for beta helpers. When the phone is signed in to Khayt Cloud, a sheet sends the report (Problem / Idea / Wording, the text, and an optional screenshot checked for customer details) with the app and version filled in. The name on the helpers list and an optional GitHub username are asked on the first report only, and a GitHub name not yet proven shows the `khayt-helper:` code to post. When the phone is signed out, or Khayt Cloud can't take the report, it opens khaytapp.com/beta-thanks in Safari, with anything typed copied first. The app says "Thank you" and links to the page; it shows no prices or plans.
+- iPhone: a failed print that takes filament off a spool is now logged by the Mac whenever the Mac answers. The Mac takes the grams off its own figure, and the phone then pulls the Mac's book, so two phones no longer send whole-spool weights over each other. With no Mac, it is logged on the phone as before. If the Mac's answer gets lost, the phone never also logs it; tapping Log again won't log it twice.
+- iPhone: a job in QC can now be failed from the phone that holds the shop's book, using the same sheet as the Mac (in 9 languages). You choose what went wrong, the severity (required), the reason, the filament wasted and the inspector, and you see the true cost. Then you scrap or reprint the job, or, with QC reprints off, send it back to Pending. Everything is written together, or not at all. A reprint made on the phone takes no invoice number. A phone without the book shows "Fail QC on the Mac" instead.
+- A licence bought from a designer now covers their other models whose name differs only by capitals, Latin accents, Arabic vowel marks or a stretched Arabic line, and nothing else: a different letter, such as a Japanese voiced mark or an Arabic hamza, is a different designer. The desktop and the Mac now decide this the same way.
+- A licence page link must be a real web address with a name, and may not hide another site behind a "name@" part. Invisible characters no longer count as a licence code.
+- On the Mac, clearing a licence code, page or end date now saves it as empty instead of deleting it, so a sync cannot bring the old one back.
+- A change from a paired phone is now written to the book once, not three times. It redraws only the screen you have open and the counts beside the screen names, instead of every screen twice, and no longer re-runs the start-up checks.
+- The screen you have open shows a phone's change straight away, wherever that screen gets its figures: for example a customer's balance after the phone records a payment.
+- A search box or filter you are typing in keeps its text and cursor when a phone's change arrives. An edit you were making while the change was read in is kept, never replaced by the older copy.
+- A job sent by a phone without a date or a name no longer gets a new version number on the next save, so the phone's next change to it is not refused as out of date; and sending the same change again changes nothing.
+- iPhone: a job in QC can no longer be moved back to Pending, Printing or Post-processing from the job page, whether from the stage stepper or the "fail check" step. That move skipped recording the QC failure and its waste. Completed and On hold still work. The phone now says to record the QC result on the Mac.
+- A paired phone can fail a job in QC at the bench (POST /api/orders/:id/qc-fail): one write records the failure, the waste row with its whole cost, the grams off the spools, and the ending the shop's QC setting gives (kept as scrapped, or back to Pending). A job in QC is never cancelled this way.
+- A signed, enrolled phone only, with orders:write; every answer is signed, an Idempotency-Key is required and a retry with it gets the first answer back, and the phone is told the route is there ("qc-fail" in can).
+- The rule is lib/qc-failure.js plan, held to test/fixtures/qc-fail-route-vectors.json (55 cases) for the Mac and the iPhone to follow.
+- A failed print's machine-time and power cost now comes from one shared rule (lib/failed-print-cost.js costingFor), which the desktop's waste form and the new route both use.
+- A failed print's weight is capped at twice the job's own estimate (100 kg for a job with no estimate), on the desk's Fail QC form and on the phone's route alike, so a typo cannot empty a spool.
+- A phone's QC failure reaches an open desktop window as a change to its spools, so a desk deduction that has not been saved yet is kept rather than overwritten.
+- Fail QC now works only on a job waiting for inspection that has not already been scrapped, as on the Mac. It is checked again when you save, so a job moved or scrapped while the form was open is not failed twice. Nothing is changed when it is refused.
+- With QC switched off, a failed job goes back to Pending through the normal status change, so the work-in-progress limit, timers, activity log and webhooks all apply. A move the limit refuses records nothing.
+- A scrapped job that is moved out of QC loses its scrapped mark, so if it is reprinted and comes back to QC it can be failed again.
+- Arabic: filament is called الخيط everywhere; three places still said فتيل.
+- Opening a model from a linked folder with no slicer set works again when the folder was picked through a shortcut or link: it is now checked by where it really is.
+- Attachments open with your computer's own app only when they are a model, a machine file, a picture, a PDF or text, an office document without macros, a video or a zip: the same list as the Mac app. Any other attachment is shown in its folder instead of opened. Old Word and Excel files (.doc, .xls) and Markdown now show in their folder too.
+- Opening a file from Downloads, Documents or the Desktop no longer opens web pages there; the app's own status pages still open.
+- A paired phone asking about a job's time-lapse, or asking to keep one, now gets exactly the same answers from the Mac as from the Windows and Linux app.
+- A file Khayt opens with your computer's own app (an attachment, a linked or library model, an export) is checked first: a shortcut, a program, a macOS Finder alias or a file set to open with a particular app is not opened. On a Mac, an alias named like a model used to launch whatever it pointed at.
+- Opening a library model with no slicer set now opens only a real model file inside the library: a script or installer in the library folder, or a model-named link to one, is not opened.
+- Windows and Linux: a paired owner's phone can now send its offline changes to the desktop (`POST /api/store/deltas`), as it already could to the Mac. The same rules decide on both: only what a phone may write, the same refusals for a filed VAT quarter and for a copy that changed on the computer since the phone read it, and whatever a phone's change replaced is kept in sync-conflicts/ before the book is written. Every answer is signed for the phone that asked.
+- Windows and Linux: a save the window had already started cannot put back what a phone just changed. The window reloads the changed lists straight away, after saving anything you were typing, and a record open for editing stays open on the phone's copy.
+- Arabic: the hint after a failed quality check now says to scrap the job (أتلف), not cancel it. A job in QC is failed or scrapped, never cancelled, and this is the Mac's word.
+- Internal: the costing of a failed QC print, the failure's write to the book and the scrap-or-reprint choice now live in the shared core, so the iPhone can record a QC failure exactly as the Mac does. Nothing changes on the Mac: the same figures, the same records and the same Undo.
+- Paired phones: the owner can tick "May cancel jobs" under a manager's phone, so that phone can cancel a job that is not a quote. Changing the phone's role clears it.
+- A paired phone can now cancel a job or mark a finished job delivered over the LAN, on the desktop and the Mac. Declining a quote needs a manager's phone. Cancelling any other job needs a "May cancel jobs" permission the owner ticks for one manager's phone at the computer. Changing that phone's role takes the permission away, and pairing it again starts without it. A job in QC still can't be cancelled; it is failed instead.
+- The LAN API's job routes check a phone's permissions more strictly: a job's status is changed only through the job's own address.
+- A job in QC can no longer be set straight to Cancelled; it is failed instead (Scrap or Reprint, or back to Pending when QC is off), so its scrap cost and the pass rate stay true. The desktop's "Cancel job" offer for an invoiced or paid job in QC now points to Fail QC on its card, and the same rule refuses the move on the Mac and over the LAN.
+- A 3MF or other zip that says it holds more than 100,000 files is now refused like any unreadable file, before Khayt reads any of them, on the desktop and the Mac. Real print files hold far fewer, and a crafted file on a shared folder can no longer make the app build millions of entries in memory.
+- Settings › Library has a new card, "Folders indexed where they are". Link a NAS, an external drive or a shared folder, and its models appear in the library, measured and pictured, while the files stay exactly where they are: nothing is copied, moved or deleted. "Look for new models" checks a folder again, with progress and a Stop button. Unlink takes the folder's models out of the library and leaves the files alone. A folder linked on another computer is listed read-only, and a NAS linked on both computers shows each model once.
+- Library tiles of linked models carry a small "Linked" badge that says where the file is.
+- Invoices now print your own tax words: the tax line uses your rate's name (for example "USt. (19 %)", "BTW (21%)" or "GST (10%)") and your number is introduced by your registration word ("USt-IdNr.", "BTW-nr.", "ABN") instead of "VAT" for every shop. This applies to invoices issued from now on, and their credit notes print the same words. Shops whose tax is called VAT, ZATCA invoices, and every invoice already issued print exactly as before.
+- Groundwork for linked folders on Windows and Linux: the desktop can now look through a folder it links (a NAS, a drive or a shared folder) and read its models where they are. It never copies, moves or deletes a linked file. The screens come next.
+- The production board, Plugins and Expenses now use the app's six text sizes and four corner radii, like the rest of the redesigned screens. Bed Ready looks as before.
+- Groundwork for duplicating a job on the owner's iPhone while it keeps the book offline: a job made that way will take no invoice or quote number from the phone's copy of the shop's counters, which the phone never writes back, so no tax invoice number can be issued twice. Nothing changes yet in any app.
+- Groundwork for linked folders on Windows and Linux: the desktop now follows the Mac's rules for which linked folders in a shared book belong to which computer, so a link or unlink on one computer never removes another's.
+- A NAS or shared folder linked on two computers will count as one set of models: two files are the same model when they sit at the same place inside the linked folder and have the same contents. A file with no fingerprint yet is always shown.
+- iPhone: the changes waiting to reach the Mac are listed one by one, each with Undo (UI review B2). Undo takes back only what the Mac cannot already have: a change that was sent, may have arrived, touches money or was kept by the Mac says why it cannot be undone. A phone that cannot record what it is about to send does not send it.
+- A phone paired to the Windows or Linux app can duplicate a job: the computer makes the copy by its own Duplicate rule, priced again by the shop's rules (its overhead per print hour included), with nothing the phone types touching the price. Only a signed, paired phone may ask, and a retry after a lost answer gets the first copy's answer, signed, never a second copy.
+- Duplicate on the desktop now prices the copy the way the phone's copy is priced: it brings the job's components, assembly quantity and notes, starts from the shop's default margin, and leaves no typed price, rush, deposit or rounding from the job before. A copy no longer links to a deleted customer, a part already handed over no longer comes back marked delivered, and a hand-made part in a job with one-off labour keeps its own labour cost.
+- The dashboard panels are on the type scale: every text size, the "today" figures and the material chart's labels are among the six sizes, and their corners use the four radii.
+- Reports is on the type scale: every text size, including the labels drawn in its charts, is one of the six sizes, and its corners use the four radii.
+- Fixed: a customer's name in the lifetime-value table had a text size the browser ignored (no unit), so it drew at whatever size was around it.
+- Inventory is on the type scale: every text size on its screens is one of the six sizes, and its corners use the four radii. Printed spool labels keep their own sizes.
+- A phone paired to the Windows or Linux app can see a job's time-lapse and ask the computer to keep it as proof, as it can with the Mac. Only a signed, enrolled phone may ask; a viewer's phone can see it but not keep it.
+- On Windows and Linux, an API token sent alongside a paired phone no longer lets that phone past its role: the routes only a signed phone may use (a job's time-lapse, Keep as proof, Printed outside, job photos, the printer's history, Clear the bed, Make no internet calls) refuse it, as the Mac does.
+- The integration windows (order comments, customer portal and QR, reviews, referrals, sources) are on the type scale: every text size is one of the six sizes, and their corners use the four radii. The pages customers open (order tracking, the review form) keep their own sizes.
+- Customers is on the type scale: every text size on its screens and windows is one of the six sizes, and its corners use the four radii. The printed intake form and the exported customer portal keep their own sizes.
+- The job windows (batch summary, timeline, assigning and moving jobs) are on the type scale: every text size is one of the six sizes, and their corners use the four radii. The printed job label keeps its own sizes.
+- Machines is on the type scale: every text size on the printer pages and cards is one of the six sizes, and its corners use the four radii.
+- Tests: the machine-needs end-to-end check no longer fails when it runs between midnight and 00:05. Its sample print finished "at 00:05 today", which was still in the future then; a check keeps other end-to-end samples from doing the same.
+- English section headings are written in sentence case ("Cash flow", "Purchase orders", "Customer lifetime value"), now that they no longer show in small capitals.
+- Settings is on the type scale: every text size on its pages is one of the six sizes, and its corners use the four radii, so it matches the rest of the app in every theme.
+- Jobs has three views, Board, List and Table, in one control at the top of the page. Table is the jobs table that used to be its own entry in the sidebar; the sidebar now has one Jobs entry, which stays highlighted whichever view is open.
+- The Jobs page and the jobs table share one title, "Jobs", in every language.
+- iPhone: on a job's page the pinned next step sits on glass, a card floating above the tab bar, instead of an opaque bar (UI review C4 C, Figma 455:372). Long-press the job's name for Copy reference, its next step and its invoice; a job on the Jobs list offers Copy reference too. The reference is copied for this phone only, for five minutes.
+- Desktop text is on one type scale: buttons, table rows and body text are 14 px, small buttons and captions 12, table heads and labels 11 (12 in Arabic), and section headings 16 px in the case they are written in instead of small capitals. Every theme reads the same sizes. Bed Ready keeps its own.
+- A check keeps new text sizes from creeping in: each file's count of sizes off the scale only goes down.
+- iPhone: the shared HTTP cache now keeps answers in memory only, set first thing at launch, and the disk store an older build left is deleted unopened at launch and at Sign out. An answer stored just before Sign out could reach the store's `Cache.db-wal` a moment after it, and deleting the store's files under the open cache broke its SQLite handle and could delay Sign out's cancel of a request still out to the Mac. The sign-out test now requires that cancel within 1 s.
+- Print files, Settings, Orders, the Jobs list, the Dashboard and Customers draw the app's line icons where they used emoji: file types, icon-only buttons, badges and the live printer tiles.
+- Sheet titles, section headings, text buttons and messages no longer start with an emoji, in every language. The ✓, ✗ and ⚠ marks on results stay.
+- Settings: the local network server and tunnel status show a coloured dot in the shared status colours, in place of 🟢 and ⚫.
+- Reports in Arabic: the monthly revenue and expenses chart now reads right to left, with the oldest month on the right and the value axis on the right.
+- Reports in Arabic: a month at a loss shows its amount as "-800.00", with the minus sign in front, not after the number. The same holds in the bars' hover text.
+- Icons: about fifty places that asked for an icon the app did not have (warnings, clocks, labels, temperatures, test prints, the camera and more) drew an emoji instead; they now draw the app's own line icons, in the text colour.
+- The top bar's search, notifications and operator buttons, the sidebar's collapse arrow, the Reports export buttons and Inventory's toolbar use line icons in place of emoji. The collapse arrow now points the right way after a restart with the sidebar closed, and mirrors in Arabic.
+- Reports: the monthly revenue and expenses chart uses your theme's accent for revenue and a neutral grey for expenses, in place of green and red, so it reads the same with colour blindness and in dark mode. Each bar shows its value on hover, and only a month at a loss is shown in red.
+- Reports: the chart's month names no longer show the month before in time zones west of UTC.
+- iPhone: one sync chip replaces the connection strips that stacked at the top of every screen (UI review C4 B, Figma 455:249). It shows the most urgent state in its colour, how many changes are waiting, and a red badge for changes the Mac refused. Tap it for the Sync sheet: every strip there keeps the action it had before, and Refresh now runs the same sync as Diagnostics. The sample shop keeps its own strip.
+- iPhone: the Jobs list uses the system's own parts (UI review C4 A, Figma 455:249). There is a search field under the title: pull the list down to show it. It finds jobs by reference, title or customer. Active, Quotes and History are a system segmented control. A job is moved on with a system swipe, in the same forward direction as before, or from its long-press menu.
+- The Jobs board's cards are simpler: the job's name, then customer and due date (red when late), then the price with one Owes or Paid tag, then the machine and time, and one labelled next step such as Start printing or Mark printed. Pause shows only while a job prints. Everything else is in the card's ⋯ menu, as words, in groups.
+- Board columns keep a fixed width and the board scrolls sideways instead of squeezing them. Quotes are now the first column for every shop, and each column says what it holds, for example "3 jobs · 2,315.00 SAR".
+- The 48-hour machine timeline above the board folds to one line; Show timeline opens it.
+- Mark paid on a finished job's card now opens the payment sheet; on the board it did nothing.
+- The board and the inventory table use the new type scale: 14 px text, 12 px details.
+- Today: "Chase" now opens the jobs list on exactly the jobs past their payment date, the number on the button, as on the Mac. It used to show the Unpaid menu without applying it, and Unpaid also includes jobs that are not late yet.
+- Today: "Who owes me" now opens every job with money still owed, part-paid jobs included. It used to show the Unpaid menu without applying it.
+- Jobs list: two new choices in the payment filter, "Owes" and "Past payment date". Both include an archived job that still owes, so the list matches what Today counts.
+- iPhone (UI review C3): Today in the same order as the Mac and desktop. The date and a one-line greeting come first, then Needs you as one row per thing with a chevron. Next come two cards: Owed to you, with a red count of jobs past their payment date, and Machines, with each running job's end time and progress. Due this week follows as three rows and All jobs, then the month card. The floor phone gets the same shape with Next up in place of Owed, then the jobs on the floor.
+- iPhone (UI review C1): one money block on the job page and the Record payment sheet. The total (incl. VAT) comes first, with the VAT inside it, then Paid, then Owed as the large figure: amber when it is past its payment date, green at zero. Record payment and Send reminder sit under it. The sheet shows "Owed after this" live, and the Owed list puts each figure on the trailing edge, amber only when it is past its payment date.
+- Job page: the Money card is redrawn. What is owed is the headline, with Record payment beside it, and a bar shows how much of the bill is paid. Below, the rows add up: Total, the amount before tax, the tax, any credit notes, and Paid. Cost and Markup sit under a rule as the shop's own figures.
+- Job page: a job past its payment date (the invoice date plus the customer's terms) shows its amount in amber, with the day it fell due and how many days late, and offers Send reminder. A missed delivery date alone no longer reads as late money.
+- Job page: a job paid in full says so in green with the day of its last payment. A quote shows its total and says when it becomes owed. Money paid above the bill runs past the end of the bar, and a credit note's part of the bar is grey.
+- Today has a new layout, the same order as on the Mac and iPhone. It starts with a greeting that says how many things need you, then Needs attention, each item with the one action that clears it: Remind for an invoice past its payment date, Reorder for a low spool, Follow up for an unanswered quote. Below that, two cards side by side: Money shows what you are owed, how many jobs are past their payment date and a Chase button; Machines shows each running job's progress and the time it ends. Last come Today's work and Due this week. Filament shows on Today only when it runs low, and net income is no longer on Today.
+- New job is now in the top bar, on every screen.
+- A new shop sees what each card will hold and its first step: Add your first job, Connect a printer.
+- iPhone tests (CI only): every test starts from a phone with nothing paired and no sign-in, so a hung test no longer turns the relaunched test host's ~60 next tests red; a failed run keeps its full test log and result bundle and names the test that was running when the host stopped.
+- iPhone (UI review C2): one type scale of six Dynamic Type styles in place of thirteen sizes, two corner radii (12 for controls, 18 for cards), one card style (`KhaytCard`), and SF Symbols where characters stood in for icons. The Inventory tab is a box, and the job card drops the tile that repeated its stage.
+- The first screen is called Today everywhere, including the moment before the app's words load; it briefly read Dashboard.
+- Simple Money: the Owed tile now says "{n} past payment date", the same words as the Mac's Today, in every language. It counts the same jobs as before: unpaid and past the invoice date plus the customer's terms. When nothing is past its date the line stays empty, as on the Mac.
+- iPhone: a job's Owing turns red when the money is past its payment date (the invoice date plus the customer's terms, or a plan row's own date), the same rule as the Mac's Today count, not when the delivery date has passed.
+- iPhone: when what is left to credit changed under a credit note, the phone says so with what is left now, in the desktop's words.
+- iPhone: a price cut below what was paid, made on this phone, is answered on the job's money card with Refund… and Keep, as a cut from another device already was. Record payment now says why it cannot ask about a cut, and after Cancel offers the question again.
+- iPhone: a credit note opens with an empty amount, "Up to" what is left, and Generate waits for one; above what is left the note turns red. Crediting everything is its own Credit in full button, as on the desktop.
+- Credit notes: a shop's very first credit note keeps number 0001 when an earlier attempt was refused; the number given back no longer leaves the counter at 2.
+- Printers: time left on a Moonraker printer (Snapmaker U1, Klipper) now counts down between the slicer's whole-percent steps instead of climbing until the next one. On a 12h45m print the figure was up to 10 minutes off when it should end; it is now within 3. Desktop and Mac.
+- iPhone: Record payment now takes the money in hand today. The box is "This payment" and opens empty. Under it you see what was paid so far and, as you type, what will still be owed (or how far above the bill it would go). "Paid in full" fills in what is owed. Before, the box was the running total, so typing 200 after 300 had been paid set the job to 200. If the job changed on another device while the sheet was open, nothing is saved and the new figures are shown first. "Correct the total paid" still lets you fix or lower the total.
+- Credit notes: a note refused because the job changed while its sheet was open no longer leaves a gap in the credit-note numbers. The desktop checks the job again after taking the number and gives that number back when it refuses the note, as long as no other number was taken since.
+- Money on screen now has thousands separators: 15,605.00, not 15605.00. They use Western digits in every language, Arabic included. CSV exports, number boxes, and printed invoices and statements keep the plain figure.
+- Record payment: "Correct the total paid" opens on exactly what the customer has paid, so saving it untouched records nothing, even at a half unit such as 133.335 SAR or 211.5 JPY. On an unpaid job it opens at 0, with Save off until a figure is typed.
+- Credit note: if what is left to credit changed while the sheet was open (a phone or the Mac credited the job, or its price changed), the note is refused with a message naming what is left now. This applies to Credit in full and to a typed amount, and the check runs again after the credit-note number is taken. A job voided or deleted meanwhile is refused too, and a note is always written to the job as it is in the book now.
+- iPhone: screens use the Mac's words in all nine languages: Today, Jobs, Customers, Library, and Total / Paid / Owed on the job's money card. Text a customer reads keeps "order".
+- Arabic: a job's delivery date now reads «التسليم» / «تاريخ التسليم» (job editor, job page, board, labels, due-today and due-tomorrow counts, reminders, the calendar feed, the report builder). «الاستحقاق» stays for payments, invoices, milestones and expenses, and a test holds it there.
+- The printed invoice now ends with Total, Paid and Balance due (0.00 once it is paid), with a Credit notes row when there are any, instead of "Total due" beside the PAID stamp. In both languages on bilingual paper. Quotes, proformas and voided or credited invoices are unchanged.
+- Money on paper is grouped: the invoice, the client statement and the credit note print 1,150.00, not 1150.00. Number boxes, CSV exports and the ZATCA QR stay plain.
+- The desktop now uses the Mac's words, in all nine languages: Production Queue and Orders are **Jobs**, Clients are **Customers**, Dashboard is **Today**, Print Files is **Library**, Analytics is **Reports**, Outstanding and Balance due are **Owed** on screens, and Owed back is **Customer credit**. Printed invoices and statements keep Total / Paid / Balance due, and text a customer reads keeps "order".
+- iPhone: "Owed back" is **Customer credit** («رصيد العميل») on the job page, the price-cut question and the payment sheet, in all nine languages, matching the desktop.
+- iPhone: the "away" strip shows the date with the time when the book's copy is not from today, so a week-old copy no longer reads as today's.
+- iPhone: connection and pairing messages say "your computer", "PIN" and "settings for phones" instead of "Desktop", "LAN PIN" and "LAN API", in all nine languages.
+- iPhone (Arabic): a job's due date is «التسليم» (the field, New job, the due-today push, the end-of-day list and "Due this week"), matching the desktop; «الاستحقاق» stays for money, payment plans, milestones and maintenance.
+- iPhone: "Not paired" now offers "Choose another Mac" on every variant, so a mistyped address or the wrong Mac no longer means killing the app.
+- iPhone: when the first copy of the shop's book fails after pairing, the phone says so with Try again; only "Continue without it" opens the app. A computer that serves no book (the desktop app) is not treated as a failure.
+- iPhone: a swiped or one-step stage move waits a few seconds under an Undo toast before anything is written (moves can text the customer and use filament, which Undo could not take back); a move backwards or past more than one stage is asked first. The swipe hint now shows until the first swipe.
+- iPhone (Arabic): the shop is «الورشة» everywhere; the Face ID prompt and the usage-count note no longer call it «متجر» / «مطبعة». A test keeps متجر for the online store only.
+- Arabic: four messages that called the business «متجر» now call it «الورشة», as the rest of the app does. «متجر» still means the online store.
+- Paid in full now settles a job whose paid amount has a fraction below the currency's unit (for example 400.4 yen, which the iPhone can record). It used to say "over by 1", and keeping that yen as owed back recorded money that was never received. A payment added to such an amount is stored exactly: 211.6 + 50 is 261.6, not 262.
+- A job left owing under a riyal's fraction (for example 349.31 with 308.645 paid) can now be paid in full; it used to stay partly paid.
+- Send quote no longer stops dead when the LAN server is off. It explains why the link wouldn't open and offers other ways to send the quote: a cloud link if Khayt Cloud is connected, the quote as a PDF, or starting the LAN server.
+- iPhone: when you answer a "paid above the bill" question that has since changed on another device, the job page now shows the question as it stands straight away. Before, Keep said "not kept" until the next sync, and a refund with nothing left to refund left the old question on the job.
+- On a new job, Take job and Save as quote now explain why they're greyed out: the job needs a part. If you've typed a part but haven't pressed Add part yet, the hint names that part.
+- Clicking a card on the board now opens its job. The buttons on the card still do their own thing. From the keyboard, Tab to a card and press Enter.
+- A credit note left empty or at 0 no longer credits the whole invoice. The amount box starts empty and shows how much is left to credit. To credit the full amount, use the new Credit in full button.
+- Clicking the green ✓ in the Orders Log no longer clears a payment straight away. It asks first and says how much will be cleared; Cancel is the default.
+- Record payment now asks for "This payment", the money taken today, instead of the running total. The box opens empty, shows what was paid so far and what will be owed after it (or how far above the bill it goes), and "Paid in full" fills what is owed. To fix a mistaken total, use "Correct the total paid".
+- A voided job's payment chip now says "Voided" in every language, instead of showing the raw key `pay.voided`.
+- Fixed: when a job was paid above its bill again after an earlier difference had been kept, Keep on the old question cleared it with nothing kept, leaving the job above its bill with no question. Keep now says the figure changed and changes nothing, and the job page asks about the new difference straight away. A Refund on such a question still pays back what is owed, then asks about the new difference too.
+- **Docs:** weekly competitive review, 2026-12-13.
+- The settings tab (email, SMS, accounting, AI, cloud, organisation, storefront, LAN API, ZATCA, backups and every other section) is built with the `html` tag (no visible change).
+- Fixed: a quote in the SMTP or LAN API port, or in a site's id, broke the settings field it was written into.
+- Changed: the 3MF converter now draws every name it shows (from the file, your custom printers and presets, and the slicer catalogue) through the shared escaping tag, so a file can never put markup on screen.
+- Fixed: money paid above the bill could leave the books when a receipt under the same key had been taken back to nothing (a synced, credit-note or repeated key). Paid was lowered and nothing was written owed back, so a Refund paid 0 and cleared the question. Now nothing is lowered under a key already used; the question is asked again, and Keep or Refund uses a fresh key. This applies to a credit note too.
+- A test now keeps "Create order & send to queue" from reading as saving a quote in any language, and French writing VAT instead of TVA (no visible change).
+- iPhone: a price cut made on another device and synced through Khayt Cloud is now settled on the phone the way the Mac settles a phone's change over Wi-Fi. If the job ends up paid above its new bill, the difference is kept as owed back and the job page asks Refund or Keep. On a payment plan, the question is updated to what is above the bill now, so the amount the phone shows is the amount Keep records.
+- Desktop wording: the calculator's "Create order & send to queue" button now says that in French, German, Spanish, Japanese and Chinese (it read as saving a quote). French says TVA where it said VAT, and the default tax name is MwSt. in German and IVA in Spanish.
+- The dashboard (live printer tiles, the attention bar, unpaid jobs, the material chart) and the printers tab (machine cards, needs, smart plugs, lights, the editor, maintenance and parts sheets) are built with the `html` tag (no visible change).
+- Fixed: the dashboard's attention bar and the "Log service" sheet title showed `&amp;` and the like when a name held `&`, `<` or quotes.
+- A camera's stream address is used only when it is an http(s) address.
+- Mac and iPhone groundwork: the rules for money paid above a job's bill after a price cut from another device (keep it as owed back, refund it, or keep what a payment plan holds) are now worked out natively, without the JavaScript engine, and checked against the same 55 shared stories as the desktop. Nothing changes on screen yet.
+- The inventory tab (spools, the low-stock alert, consumables, suppliers, the catalogue and its filters, purchase orders, the product editor, spool labels and the shopping list) is built with the `html` tag (no visible change).
+- iPhone: a refund saved from the "paid above the bill" sheet after another device had already answered the question
+  now says the question changed, instead of closing as if the refund were recorded.
+- iPhone: when a price cut on another device leaves a job paid above its bill, the job's money card now asks
+  what to do, as the desktop does: Refund it, or Keep it as owed back to the customer. When a payment
+  plan holds the money, the card offers "Keep {amount} as owed back" or "Not now" (#120, item 105).
+  A phone that can only view the books shows the question without buttons.
+- Keep as owed back on a payment plan no longer collects one unit too many from an instalment when an earlier one holds a fraction (for example JPY 12.5), and is no longer refused when keeping brings the plan down to nothing.
+- The quote pay link (the job's line, the Send sheet and its Settings card), Settings › Connectors and the expenses screen are built with the `html` tag (no visible change).
+- USB printers, a read-only preview (off by default): turn on "USB printers (preview, read-only)" under Settings → Printers & Slicers → Connected Printers, then tick "plugged into this computer by USB" on a printer, with its speed (115200, or 250000 for some boards). The printer's card can then connect to a Marlin printer on a USB cable. It shows the temperatures, where the head is and how far a print from its memory card has got, and it cannot start, stop or move anything.
+- Before every connect you pick the port on Khayt's own list, then Khayt warns that connecting may restart the printer and stop a print from its card. Cancel is the default. Khayt never reconnects by itself after an unplug; "Connect again" asks again.
+- With the preview off, the app refuses every USB serial port, even if a screen asks for one. Ports are allowed only for the app's own window and only the one just picked, and nothing is remembered after Khayt restarts.
+- When a second price cut arrives while a payment plan is still holding money above the bill, the job page's "Keep as owed back" button now shows the new amount, and Keep keeps exactly that.
+- Keep as owed back now works on plans whose instalments are recorded finer than the currency's decimals (for example SAR 16.155), where it could be refused before.
+- Two instalments paid the same day, one recorded with a time and one without, now count as the same day when choosing which one is collected short.
+- When a price cut leaves a job's payment plan holding more than the new bill, the job page now asks "Keep {amount} as owed back": paid comes down to the bill, the difference is owed back to the customer (refund it or carry it, like any price cut), and the newest instalment is marked as collected short. Every instalment stays paid. "Not now" leaves the question on the job.
+- The job page and its cards (photos, files, the time-lapse) are built with the `html` tag (no visible change); the pay-link line, profitability, customer updates and a connected app's fields are still built by their own screens and kept as markup until those move to the tag.
+- The update dialog and the first-start notice are built with the `html` tag (no visible change); the release notes main formats are the one piece it takes as markup.
+- Markup lint: inside an html`` template, an ARIA state attribute (aria-checked, aria-expanded and the like) must be written with String(…) or a ternary; the tag writes `false` as nothing, so a switch that is off would read aria-checked="". The check fails `npm test` and `npm run lint:markup` on any one.
+- Notifications: a project, spool or machine name with `&`, `<` or quotes now shows as typed in the bell panel; it was escaped twice and showed as `&amp;` and the like.
+- "Phone can't connect?": the steps, the Windows notice and the pairing note are built with the `html` tag (no visible change).
+- Connected apps: the screen is built with the `html` tag; slicer, file and machine names stay in their own direction inside a sentence, as before.
+- A printing machine's time left now says when it finishes: "· Ends 2:04 PM" on the queue card and the dashboard's printer tile, "tomorrow", a weekday or a date when it runs past today, and "~" when the reading is old. It follows the computer's 12/24-hour setting, and shows nothing while the print is paused
+- iPhone: a printing machine now shows when its print ends, as the Mac does: "Ends 2:04 PM",
+  "Ends tomorrow 1:10 AM", or a weekday or date further out, with "~" when the reading isn't live.
+  It shows on the printer cards, a job's page, floor mode, the Lock Screen card and the home-screen
+  widget, in the phone's 12/24-hour setting.
+- Invoices: a job given its first invoice number is stamped with the buyer, tax rate and seller of that moment, even if it carried an earlier stamp from before it was numbered (such a stamp kept an empty buyer, an old rate or an old shop name on the issued invoice); an invoice already numbered keeps what it was issued with
+- Subscriptions: a bill whose customer was deleted or is not synced yet no longer stamps an empty buyer for good
+- Invoices: an invoice issued before invoice numbers were kept (one with a credit note) keeps the tax, seller and buyer it was issued with when it is renumbered or given a number, so it agrees with its own credit notes
+- Invoices: a window that saves an older copy of a job just approved by link or API no longer writes back the stamp from before its number
+- The Queue screen's 48-hour machine band, the "Printed outside Khayt…" dialog and the Online hub's customer links are written with the escaping html tag, so every name, link and error is shown as text (#128, fifth area)
+- iPhone: a moment in the last millisecond of a day is no longer written as the next day, or on
+  Dec 31 as the next year. This covers a quote's "shared" stamp, an import request's time and the
+  shop's day, as on the Mac (#3256).
+- The guided tour, the Simple-mode "part of Professional" panel, the quote form's materials, the accent picker, the payment plan dialog and the colour planner's slot map are written with the escaping html tag, so every value is shown as text (#128, fourth area)
+- iPhone: when a send in the background gets a reply from the Mac that can't be trusted, the
+  pending banner now says the reply couldn't be read, instead of only showing the count. A good
+  send clears it.
+- Waste log: the log, its totals, the true cost panel and the top orders are written with the escaping html tag, so every value is shown as text (#128, third area)
+- Icons: a name that is not one of the glyphs (such as "constructor") draws no icon
+- iPhone: an answer carrying a wrong signature is never taken as the Mac's, even from a Mac that has not said it signs. Once the Mac signs its sync answers, an unsigned "this phone's role cannot write" no longer hands the phone's changes to the owner.
+- **Payment plans read a row's recorded amount the same way on the iPhone and the Mac as on the desktop.** Only a real figure counts, never above the row itself, and the iPhone's question when an older plan gets its starting point shows the figure that is saved.
+  A plan's starting point counts only when it is a real figure of 0 or more, and a row's own figure only when it is above 0 (as the desktop reads them since #3245); the iPhone's starting-point question is asked to the thousandth, as it is saved.
+- Waiting list: the list and its funnel are written with the escaping html tag, so every value is shown as text, and an entry whose id holds a quote keeps its buttons working (#128, second area)
+- Price cut from another device: once a payment plan's instalments and the payment are corrected, an old "the plan records more" note no longer blocks a later question about the same cut. Refund and Keep work again.
+- A Keep on that question that can't be done now says why, instead of doing nothing. A question on a job voided since is cleared, because the void's own card handles that money.
+- Subscriptions: opening the Subscriptions window, or pausing, resuming or ending a plan in it, no longer stamps the newest job's invoice with the buyer and tax of that moment; a subscription bill is still stamped when it is issued
+- iPhone: a change the Mac's checks refuse (an id it can't carry, a stock-ledger row its rules reject) is listed once under "Not saved" with all its details and is no longer sent again. Before this it could hold up the phone's other changes. Only the Mac's own signed answer can do this. A change too big to send is kept on the phone and no longer holds up the others. Once the Mac says it signs its answers, an unsigned "saved" from something else on the Wi-Fi no longer makes the phone think its changes arrived.
+- Customers: the clients list, the customer editor's price list, addresses, contact log and job history, subscriptions, the customer suggestions, the address editor, the customer copy switch and the job's customer updates are written with the escaping html tag, so a value is shown as text everywhere in that area (#128, first area)
+- Price cut from another device: when the same cut arrives again after its first difference was already settled, and the job is paid above its bill once more, the job page now asks about it even if nothing is owed back, in its own words. Answering Refund or Keep first keeps the difference as owed back, so the job is never left paid above its bill, however many times it happens in a day. Two devices answering the same record record the same entry.
+- When a payment plan's recorded instalments are what keep a job paid above its new bill, the job page's note about it can no longer be closed. It stays until the payment is put right.
+- Payment plans: a row whose figure is negative or not a number counts as nothing, a plan's starting point counts only when it is a real number of at least nothing, and the starting point the dialog asks about matches the one saved to the thousandth.
+- Gift cards: a job voided or fully credited on another device gives its gift-card money back to the cards when the change reaches this computer through the cloud, and the shop is told about any amount that could not go back. When two devices disagree about a return that was made, the cards decide, so money is never given back twice or reported lost when it was not.
+- Gift cards: a card that gets money back after it has expired is reopened for 90 days, and its history records when and why.
+- Payment plans: a row's recorded amount is only read when it is a real number, and never above the row itself, so a damaged or hand-edited book cannot inflate or blank what a plan row holds.
+- Payment plans: when an older plan is given its starting point, the figure the dialog asks about is the one that is saved, counting a row collected short at what it actually took.
+- **The iPhone reads the shop's book sealed.** Once a Mac says, signed, that it seals the book, the iPhone asks for it sealed under its own key and refuses any answer that isn't a signed envelope it can open: nothing on the shop's Wi-Fi can read the book on the way or hand the phone a different one. A Mac that doesn't seal yet is read as before.
+- **iPhone: a phone signed out of everything starts with no shop cookie.** At launch, a signed-out phone deletes any cookie file a past run left behind, so an app closed at the wrong moment never keeps a shop's cookie.
+- Fixed: Voiding a job, or crediting it in full, now gives the gift-card money it was paid with back to the card. The card used to stay spent while the job's receivable stayed in credit.
+- **Payment plans in the job's own currency (iPhone and Mac).** A Kuwaiti dinar plan is judged to the fils and a yen plan in whole yen, three monthly payments never include a payment of nothing, and a plan as stored can always collect the money the job still owes.
+- Payment plans: Record payment and Covered now work on the plan as saved when you have not changed it. Before, money carried in from a voided invoice (or a credit note) after the plan was made could stop you collecting what the customer still owed, with "the plan is more than what is owed".
+- iPhone: a job photo still loading when you sign out of Khayt Cloud is no longer shown, and a file Sign out couldn't delete is deleted at the next launch.
+- Fixed: when a job's price is cut on another device (a phone or another computer) and the customer had already paid more than the new price, Khayt keeps the difference as owed back to the customer straight away, so the books stay right, and the job page asks once: refund it, or keep it as owed back. **Books that already hold a job paid above its price get those jobs settled and asked about the first time they sync after this update.**
+- iPhone: a job a gift card paid part of is voided or credited on the Mac for now, so the card gets its money back; the phone says so.
+- Payment plans: a payment collected for less than its row (because the job owed less, after a carry or a credit note) now records what was actually taken. Before, the row counted as paid in full, so a later price rise could not be collected ("below what the plan recorded"), re-saving the payment was refused, and the plan could show more paid than was received.
+- iPhone: the app no longer keeps cookies at all. The Mac connection, job photos, barcode lookups and the notification extension use connections with no cookie store. Sign out also cancels requests still in progress, and logs any file it could not delete.
+- iPhone: the printer camera uses the same box rule as the Mac (KhaytCore CameraFrameBox). A camera turned 90° now waits for its first frame in a portrait box, as on the Mac and Windows/Linux.
+- Saved and exported pages (quotes, status pages, the intake form, reports, surveys) now carry their own content policy, so a browser opening one runs nothing it was not meant to. Release notes and exported pages are cleaned more thoroughly, the shop logo must be a PNG, JPEG, WebP or GIF image, and records arriving from Khayt Cloud, a phone import or a backup restore are checked for ids that cannot be used safely.
+- iPhone: a payment plan on a job settled another way (gift card, credit note, money carried in from a voided invoice) no longer shows a late "next" payment, and a voided or cancelled job's plan shows none. Only the oldest rows that cover what is still owed are shown late.
+- iPhone: Sign out now also deletes the cookie store's file. Before, the cookies were cleared from memory only, and the file kept them until the store's next save. A phone closed right after Sign out could read a shop's cookie back at its next launch.
+- Fixed: payment plans are worked out in the job's own currency. A Kuwaiti dinar job is split to the fils (three payments of 33.375 for 100.125, not 33.38 that add up to more), a yen job in whole yen, and a plan never has a payment of nothing.
+- Internal: the groundwork for reading USB-connected Marlin printers (temperatures, position, SD print progress, firmware). It is strictly read-only: Khayt can only ever send five query commands, and a test refuses everything else. A practice printer for tests simulates unplugging, reboots, noise, filament runout and halts. The screens come in a following release.
+- The rule for giving money back to an expired gift card (when a job is voided or fully credited) is in place: the card reopens for 90 days from that day, and its history says when, from which date and why. A card expiring that day, or not at all, keeps its date. The void and credit-note screens start using it in a following release.
+- Internal: screens can now build their markup with an `html` template that escapes every value by default, and a new check (`npm run lint:markup`) lists every place a screen writes a value into markup without escaping it. A test holds that list at today's size so it only shrinks. Nothing on screen changes.
+- iPhone: voiding an invoice and issuing a credit note check on the phone itself that it is the owner's, not only on the screens.
+- iPhone: changes made offline go to the Mac in batches it accepts, so a long offline session no longer gets stuck. A single change too big to send says so and stays on the phone.
+- Stock records arriving from Khayt Cloud are now checked against the stock ledger's own rules before they are kept. A record this computer cannot read is left out (the rest of the sync goes on), and the sync says how many were skipped. Nothing changes for a book's own records.
+- Security: A paired phone's signed request can no longer be answered a second time after Khayt restarts (the requests already answered are remembered across a restart). The shared rule for signed, encrypted copies of the shop's book sent to the phone is written down with test cases the Mac and the iPhone check against.
+- Added: Click a printer's camera tile on the Machines page to open a larger live view, with the whole picture, the chamber light switch when the printer has one, and Close. The tile itself now takes the camera's own shape.
+- Fixed: Saving a lower payment on a job with a payment plan could take money off below what the plan's recorded instalments say was paid, when part of the money had been kept as owed back. It is now refused, as a lower figure always was.
+- A payment plan now counts money carried in from a voided invoice: collecting a row no longer asks the customer for money the carry already paid. The instalment reminder no longer chases a voided or cancelled job, or one settled another way (gift card, credit note, carry), and chases only the rows that cover what is still owed. The Settings warning about plans asking too much now counts carries and tax on top.
+- iPhone: "Copy details" for an expense the Mac refused copies for this phone only, not to your other devices, and the copy is cleared after five minutes.
+- iPhone: Sign out also forgets the pictures kept in memory and the MakerRun link.
+- Fixed: A gift card used on a job billed in another currency now takes the job's debt at the job's exchange rate. A 400 KWD job used to cost a riyal card only 400, and a 500 JPY job emptied a 500 SAR card. A job in another currency with no exchange rate now asks for one first.
+- iPhone: the Khayt Cloud sign-in is never carried along a redirect to another address (cloud sync, the live channel and printer controls).
+- iPhone: an unsigned clock answer from the network can move the phone's request-signing clock by at most five minutes.
+- iPhone: a printer's camera is shown whole, in the frame's own shape. A camera set to turn 90° or 270° no longer loses its ends. Tap the frame to see it larger, live.
+- A job's page now lists every credit note issued on it, with its number, date and amount, and Print again and Send buttons. Print again prints the note exactly as it was issued. Send shares the note's PDF with the customer on WhatsApp. A note carried over from a split job gets its number the first time it is printed or sent, from the same sequence the Mac and iPhone use.
+- Fixed: A printer's camera tile on the Machines page shows the whole picture instead of cropping it to fill the tile, so a wide camera no longer loses the top and bottom of the bed.
+- Fixed: a credit note on a job that was already paid now keeps any amount above the new bill as owed back to the customer, ready to refund. Two credit notes that together cover the whole price now mark the invoice as fully credited, and the cash flow counts what was actually paid.
+- Changed: In Settings ▸ Khayt Cloud, a member's download now says it holds only their own account and devices, a member sees that only the shop's owner can cancel a waiting deletion, and cancelling when nothing is waiting says so and refreshes the banner.
+- iPhone: payment plans, as on the desktop. From a job's More menu or its Money card, the owner can plan what a customer still owes: three monthly payments, or payments added and edited one by one. A plan can't ask for more than is owed. Each payment is paid by recording it (method and date), which records the money on the job like any payment, with its line in the payment history. A paid payment is locked. Money already recorded outside the plan pays the oldest payments first, and such a payment can be marked paid with no money moving.
+- iPhone: a job's print photos and the catalogue's pictures are decoded once instead of on every redraw (the Portfolio grid spun the CPU for the same reason). The sample shop opened in Arabic now has Arabic job and customer names.
+- Fixed: the cash flow chart converts a job priced in its customer's currency at that currency. A Kuwaiti customer's 500 dinars now read as 6,100 riyals there, as they do in the journal, instead of 500.
+- Two invoices can no longer get the same number. Every invoice and quote number is now given in one place, in the order requests arrive, whether it comes from the app window, a customer approving a quote by link, or the API. A save from the window can no longer move the counter back or erase a number already given.
+- Added: Settings ▸ Khayt Cloud can download your shop's cloud data as an export, and an owner can ask for the shop to be deleted in 14 days, or cancel that request. While a deletion is waiting, this computer stops sending changes and says the shop is read-only; your edits wait on this computer. After the deletion, Khayt says the shop was deleted from Khayt Cloud and your book is still on this computer, instead of asking you to sign in again.
+- Fixed: raising a job's price no longer lowers what the customer has paid. A job paid more than its bill, after a price cut made on another device, keeps every unit it was paid when its price is raised again.
+- Fixed: Record payment now records only what you change. Saving it untouched changes nothing. Typing a higher figure records a new payment of the difference. Typing a lower one takes money back from what the sheet kept first. Money kept for the customer from an online payment, Tabby/Tamara or a price cut is no longer counted twice, and a save no longer lowers a payment by mistake.
+- iPhone: Settings › Payment link. The owner or a manager can set the shop's payment provider link on Khayt Cloud, which shows on the customer's page as Pay buttons; anyone signed in can see it. Payment plans on the phone follow in a separate change.
+- The OrcaSlicer plugin can now show your shop's price. Turn on "Show prices in OrcaSlicer" in Connected apps, then choose for each paired slicer whether it sees the price or the price and cost. Both stay off until you turn them on. The price says whether it includes your tax.
+- **Docs:** weekly competitive review, 2026-12-06.
+- iPhone: Portfolio, from Orders › History: every photo on every job in one grid, with search and a swipeable view that opens the job, as on the Mac. The sample shop's finished jobs have photos now.
+- **Docs:** weekly competitive review, 2026-11-29.
+- Payments are now dated facts in the accounting export and the cash flow. Each payment is booked on the day it was received, and clearing or lowering a payment is booked on the day you make the change, so a month you already exported is never rewritten. The customer statement shows a cleared payment as "Payment cleared".
+- iPhone: when a job's price is cut below what the customer already paid, Record payment no longer refuses the save. It asks what happens to the difference, as the desktop does: Refund it now (the job is saved at its price and a Record refund sheet opens with exactly the difference), or Keep it as owed back. Nothing changes until you choose. The job's Money card shows a difference not yet answered, and money kept owed back with Record refund….
+- iPhone: a payment recorded on the phone now keeps its line in the job's payment history, as on the Mac and desktop. It was left out before.
+- An invoice issued before invoices recorded their own tax, and already in a filed VAT return, is now corrected in the tax it was filed in, not today's. After a rate change (say 15% to 20%) a price change to it carries the difference at 15%, and a shop that has stopped charging VAT still reverses such an invoice when it is cancelled or deleted.
+- Correcting money kept as owed back (Clear payment, lowering the Record payment sheet, or the kept amount shrinking after a price rise) no longer rewrites the day it was received. The journal and cash flow keep the receipt on its own day and record the correction as a reversal on the day it was made, so an accounting period you have already exported stays as it was. Books corrected before this update stay as they are.
+- A credit note issued on the desktop now records whether it was printed with its ZATCA QR code. Reprinting it on the iPhone shows the same paper, even if the ZATCA setting has changed since.
+- LAN API: an API token can no longer move a job into or out of quote, or move on a quote held On hold that the customer has not accepted; the manager phone routes refuse tokens. A customer's yes goes through `POST /api/orders/:id/approve`, which now numbers the invoice in the same write on the desktop as it already did on the Mac.
+- When a job's price is cut below what was paid, the Record payment sheet no longer asks "Refund now or keep as owed back" for a figure it would refuse anyway. It says so straight away. Answering on a job that was already paid no longer sends a second "paid" webhook.
+- iPhone: a credit note issued while the shop's settings were missing is no longer marked "issued without a ZATCA QR" for good. Its reprint follows the shop's ZATCA switch once the settings are back.
+- Payments: a job with no currency of its own is now worked in its customer's currency everywhere, not only on the payment sheet. The customer's payment page asks for what the sheet would, a payment recorded from a manager's phone and a price edit settle such a job the same way, and money carried in the customer's currency counts. A customer statement for a job paid to within a fraction of a coin closes on 0 with no rounding line.
+- Security (Windows/Linux and Mac): a camera address is never saved with a login in it, however it is written. `http:///user:password@printer` and the same with backslashes were read as a login by the web parser but slipped past the check.
+- A printer with no camera on now says so on its card when a camera answers on it — the printer's own camera list, a Snapmaker U1's camera folder, or the usual addresses — with **Turn on** and **Not now**. It looks once per launch, only reads, and nothing changes until you press Turn on. Like the Mac since #3161.
+- iPhone: a job's money card, Record payment's Save and its refusal messages use the customer's currency from the book, as the Mac does. For a customer who pays in dinars, in a riyal shop, a job 0.0006 dinars short is saved and shown as part-paid, not paid, and a refusal names the figure in dinars.
 - Prices sent to the OrcaSlicer plugin use each currency's own decimal places (fils for a dinar shop, whole yen) and always match the total the job would hold. When that total doesn't split evenly by the quantity, the plugin says "about … each" instead of a per-piece sum that's a coin off.
 - iPhone: "Pair again" with the owner PIN checks once more, right before sending it, that the address is still your Mac. If it can't prove that, the PIN isn't sent.
 - iPhone: a job paid to within half of the currency's smallest coin now shows as paid, the same as the Mac and desktop apps. For example, a yen job due ¥3,412.05 and paid ¥3,412 shows nothing owed, and Record payment is no longer offered for it.
@@ -10723,6 +10990,197 @@ missing its dot. And a Prusa can be sent binary G-code.
   test; it is now, over real HTTP, and the same tests pass against the handler
   before the lift. The window is also told about the record that was written
   rather than a draft built before the write.
+
+## [4.0.0-beta.46] - 2026-12-18
+
+*Khayt for macOS only. The Windows and Linux app is on its own version — see
+[VERSIONING.md](./VERSIONING.md).*
+
+This release adds **Help ▸ Report a problem or idea…** for the beta thank-you: send a problem, an idea or a wording fix straight to the Khayt team, and the top five helpers get Khayt Cloud Creator for life. Text across the app now uses five type roles, with body text at macOS's standard 13 pt. A job's money is one headline with its action beside it, and Record payment starts from this payment, today's money. Today opens with Money and Machines cards. Phones can duplicate a job, cancel one or mark it delivered, and the book sent to a phone is signed and encrypted for it.
+
+### Security
+
+- Mac (security): Help ▸ Report a problem or idea… uses the shop's Khayt Cloud account only for someone the staff lock lets edit Khayt Cloud, as exporting and deleting already do. Anybody else finishes the report on khaytapp.com, as if signed out, so they can no longer file reports, set the name on the helpers list, link a GitHub account or have codes emailed in the owner's name.
+- Mac: the Khayt Cloud export is private to your account from the moment it is written, and exporting, deleting or cancelling a deletion asks the staff lock like every other Khayt Cloud change.
+- Mac: signing in to a server that is not Khayt Cloud now names that server before your email and password are sent to it.
+
+- Mac: the shop's book and settings sent to a paired iPhone over the shop's Wi-Fi are now signed, so the phone can tell they came from this Mac, and encrypted for that phone when it asks, so nothing else on the network can read the clients, orders or prices. A request whose encryption flag was removed on the way is refused, never answered in the clear. The "your clock is off" answer is signed too, so nothing on the network can set a phone's clock.
+
+- Security: A paired phone's signed request can no longer be answered a second time after Khayt restarts (the requests already answered are remembered across a restart). The shared rule for signed, encrypted copies of the shop's book sent to the phone is written down with test cases the Mac and the iPhone check against.
+
+- Mac: a linked folder is now read only when it was picked on this Mac. The list of folders this Mac trusts is kept beside the book on this Mac, never in the book, so a synced or restored book can no longer make the Mac read a folder nobody picked here. A folder the book lists but this Mac never picked is shown in Settings ▸ Library with "Confirm on this Mac". The folders this Mac had already linked are kept, once, as long as they pass the new refusals.
+- Linked folders: a system folder, a private one (such as ~/Library, ~/.ssh or ~/.aws), Khayt's own data folder, or a folder that holds one of them (such as a home folder) can no longer be linked: "Khayt can't link that folder: it holds the computer's own files or private settings. Choose the folder your models are in." It is the desktop's rule, now shared by both apps.
+- Mac: a linked model is opened, sent to a slicer or shown in Quick Look only when it is a regular model file inside a folder this Mac trusts, by its path and by its real path. A link, a folder or an app named like a model, or a file outside the folder, is never handed to the system.
+
+- Mac: before opening a file, Khayt reads its first bytes and its Finder flags. A script, a program, a shortcut or a Finder alias named like a document is shown in Finder instead of opened, as on the desktop.
+
+- Mac: Khayt now opens only the kinds of file it knows (models, machine and resin files, pictures, PDFs, plain text, office documents without macros, video and zip). Anything else, including an attachment of an unknown kind, is shown in Finder instead of opened. A file with a Finder "Open With" choice is skipped when a linked folder is read and is never opened.
+
+- A file Khayt opens with your computer's own app (an attachment, a linked or library model, an export) is checked first: a shortcut, a program, a macOS Finder alias or a file set to open with a particular app is not opened. On a Mac, an alias named like a model used to launch whatever it pointed at.
+- Opening a library model with no slicer set now opens only a real model file inside the library: a script or installer in the library folder, or a model-named link to one, is not opened.
+
+- Security (Windows/Linux and Mac): a camera address is never saved with a login in it, however it is written. `http:///user:password@printer` and the same with backslashes were read as a login by the web parser but slipped past the check.
+
+- A 3MF or other zip that says it holds more than 100,000 files is now refused like any unreadable file, before Khayt reads any of them, on the desktop and the Mac. Real print files hold far fewer, and a crafted file on a shared folder can no longer make the app build millions of entries in memory.
+
+- Mac: stock records that another device sends in a form this Mac can't read are left out rather than kept, and the window says how many were skipped. A phone's oversized write is refused whole, and a record whose id isn't safe to carry is left out.
+
+### Added
+
+- **Mac: Help ▸ Report a problem or idea…** sends a problem, an idea or a wording fix straight to the Khayt team, with the app and version filled in, for the beta thank-you: the top five helpers get Khayt Cloud Creator for life. Signed in to Khayt Cloud, the first report asks once for a name on the public helpers list, and a GitHub username can be linked with a one-time code. A screenshot of the Khayt window can go with it, but it starts off, and turned on it shows the picture first. Not signed in, or before Khayt Cloud takes reports, it finishes on khaytapp.com with your words copied; only the app and version go in the address.
+
+- Mac: Settings ▸ Khayt Cloud can download what Khayt Cloud holds for your shop (or your own account, for a member), and the shop's owner can ask for the shop to be deleted in 14 days, see the date while it waits, and cancel it, as on the desktop and the web. Your book stays on your Mac either way.
+- Mac: while a shop waits to be deleted, syncing says the shop is read-only instead of showing an error, keeps your changes on this Mac, and checks every 30 minutes whether the deletion was cancelled. After the date, if Khayt Cloud no longer knows the shop, the Mac says it seems to have been deleted and offers Sign in again or Disconnect — the same rule as the desktop, held to the same shared tests.
+
+- Mac: a paired phone can duplicate a job. The Mac builds the copy by the shop's own rule: the parts are costed again, the shop's margin and overhead apply, and nothing of the original's run or payments comes along. The phone sends only the job and, at most, a new name, due date or machine. Retries never make a second copy, and every answer is signed.
+- Mac: ⌘D on a job whose customer has since been deleted opens the copy as a walk-in, instead of pointing at a customer who is no longer there.
+
+- Mac: the owner can now tick "May cancel jobs" under a manager's phone in Settings ▸ Online ▸ Paired phones. Only the owner sees the tick, and only under a phone paired by code that holds Manager. Changing that phone's role unticks it.
+
+- A paired phone can now cancel a job or mark a finished job delivered over the LAN, on the desktop and the Mac. Declining a quote needs a manager's phone. Cancelling any other job needs a "May cancel jobs" permission the owner ticks for one manager's phone at the computer. Changing that phone's role takes the permission away, and pairing it again starts without it. A job in QC still can't be cancelled; it is failed instead.
+- The LAN API's job routes check a phone's permissions more strictly: a job's status is changed only through the job's own address.
+
+- Mac: when a printer's camera answers but is not switched on (a Snapmaker U1 on stock firmware, for example), its card on Machines says "A camera answers on this printer", with **Turn on** and **Not now**. Khayt only looks, once per launch, on the printer's own address. Nothing is switched on until you press Turn on, and Not now is not asked again for that camera.
+
+- Mac: a printing machine now shows when its print ends on the clock, beside the time left: "Ends 2:04 PM", "Ends tomorrow 1:10 AM", or a weekday further out. It follows the Mac's 12- or 24-hour setting and the shop's digits, shows "~" when the time is the Mac's own estimate between readings, and is hidden while a print is paused.
+
+- **Mac: Library Health can now fix duplicates, not just list them.** "Show Side by Side" opens a group's copies in columns: the picture, where each copy lives, its size and shape, how often it was printed, and the jobs and products that use it, with the rows where copies differ marked. Each copy has a Keep or Delete check. For the same file added twice, the copy used most is suggested. For models that only look the same, nothing is suggested, because they may be a left and a right part. A copy that lives on another Mac is never deleted from here, and the last copy cannot be marked Delete.
+- **Apply moves everything onto the kept copy in one step.** Every job, quote and catalogue product that used a deleted copy now uses the kept one, and its tags, folder and notes come with it if you choose. The deleted copies' folders go to the Trash, never removed for good. A copy kept outside the library folder (a linked folder or inside a ZIP) leaves the library only after a second yes, and its file is never touched. For 10 minutes, Undo puts back the files and exactly what the merge changed, and keeps anything edited since (a job paid after the merge stays paid). A copy in the Khayt Vault, or one that exists only online, is not merged.
+
+- Mac: Record payment can keep money paid above the bill. When the amount is more than the job owes, the sheet offers "Record {what is owed} and keep the rest as owed back", ready to refund or carry from the job page, as on the desktop.
+- Mac: Record payment opens at what is held (paid plus any money kept for the customer) and reads a save by its change, so re-saving it untouched changes nothing, lowering it takes back this sheet's own kept money first, a lowering that reaches what is paid is confirmed first, and a figure below money kept online is refused with how to handle it.
+- Mac: Record payment says before Save when a lowering would leave less paid than the job's payment plan has recorded, and Save stays off until the plan's payments are corrected, instead of refusing only after Save.
+
+- Mac: when a job's price drops below what was paid, the Record payment sheet now offers Refund beside Keep, as the desktop does. It keeps the difference owed back, then opens Record a refund you made with that figure; cancelling it leaves the money owed back.
+- Mac: answering a price cut with Keep or Refund no longer changes the job's payment day to today or its payment method to cash; the job keeps its own.
+- Mac: Record a refund you made shows and takes the amount at the currency's own decimals (three for dinars, none for yen).
+
+- Mac: Fail QC asks how bad the failure is, Major or Minor, as the desktop does. Major is the default, and the choice is saved on the defect.
+
+- Mac: the Khayt tab in OrcaSlicer can show the shop's price for a sliced plate, with the shop's tax ("incl. VAT 15%" or "+ VAT 15%"), as the desktop does. Off until you turn on "Show prices in OrcaSlicer" in Connected apps and give that slicer a price (or price and cost) grant.
+
+- Mac: Today opens with two cards. **Money** shows what you're owed, how many jobs are past their payment date, a Chase button that lists exactly those jobs, and a Who owes link to Customers. **Machines** shows every printing machine with its progress, time left and finish time, then how many are idle or not answering. **Needs you** and **Due this week** follow. The four equal figures, including the month's net and the filament count, are gone; low filament is still a row in Needs you.
+
+- Mac: voiding an invoice, or crediting it in full, now puts what a gift card paid back on that card, as the desktop does since #3211. If a card is gone, the Mac says how much could not go back.
+
+- Mac: the off-site backup pane has a "Sign in to Khayt Cloud…" button where it says the Mac must be signed in, its switch stays off until a backup could work (one already on can still be turned off), and it shows one blocker at a time: the cloud key first, then where the backup goes.
+
+### Changed
+
+- Mac: text now uses five type roles (hero 22, title 15, body 13, caption 11, label 10) in place of 196 hand-set sizes. Body text is macOS's standard 13 pt, up from 11.5.
+- Mac: the system font (SF Pro, and SF Arabic for Arabic) everywhere. The unused Space Grotesk substitution is gone.
+
+- Mac: Today, the job page and the sidebar set their text in Khayt's five type roles instead of the macOS text styles. Small print is a point larger (11), list rows and buttons read at 13, and headings at 15, the same as the money and machine cards.
+
+- Mac: Machines, upkeep and Inventory set their text in Khayt's five type roles, like Today and the job page: small print at 11, rows at 13, headings at 15.
+
+- Mac: the Library (its grid, list, inspector, smart folders and health) sets its text in Khayt's five type roles: small print at 11, rows at 13, headings at 15.
+
+- Mac: Reports sets its text in Khayt's five type roles, like Today and the job page: the P&L controls, machine profit, best use of a printer, and the trend and filament cards.
+
+- Mac: the rest of Reports sets its text in Khayt's five type roles: customers, product profit, the quote funnel, throughput, cycle time, on-time, quality, capacity, break-even and the other analytics cards.
+- Mac: the profit figures above the revenue bars, and the month spans on the cash-flow and waste charts, no longer shrink below 10 pt. They used to shrink to under 7 pt and were hard to read.
+
+- Mac: Settings sets its text in Khayt's five type roles, like the rest of the app: money and tax, invoice numbering, loyalty, the team, API tokens, backups, Khayt Cloud, email, alerts, locations and the other panes.
+
+- Mac: the online screens set their text in Khayt's five type roles: connectors and connected apps, storefronts and payments, Khayt Cloud sign-in and plans, the customer portal, and WhatsApp messages and campaigns.
+
+- Mac: Vault, MakerRun, the catalogue and products set their text in Khayt's five type roles, like the rest of the app, along with the library's colour and HueForge studios and its 3D viewers.
+
+- Mac: the job and money sheets set their text in Khayt's five type roles: new job, payments and payment plans, invoices, credit notes and voids, refunds, bills, gift cards, statements and the calculator.
+- Mac: on the new job sheet, the cost breakdown under a large quote no longer shrinks below 10 pt, and when it runs out of room, the word is shortened, never the amount.
+
+- Mac: the machine and materials screens set their text in Khayt's five type roles: printers and their care plans, service log and calibration, spools, suppliers, purchases and receiving, colour plans, batches, the slicer inbox and sending to a printer.
+
+- Mac: the job's money is one headline. The figure that matters (Owed, Paid in full, Quote total, Owed back or Paid after void) comes first, with its action beside it and a paid bar under it. VAT is on one quiet line, and "Shop keeps" now reads "Before VAT". The payment sheet opens with the same block.
+
+- Mac: a job's page puts its actions in one bar: the next step, then **Invoice** (Print, Save PDF, Email, Send reminder, Credit note…, Void invoice…), **Documents** (Proforma, packing slip, delivery note, work order, Milestones…) and **···** (Duplicate, Edit job…, Order details…, Timeline…). A greyed item says why when you point at it, for example on a voided invoice. The links under the money on the job page are gone; the Job menu, the right-click menu and every shortcut still work.
+
+- Mac: Record payment's box is now This payment, today's money, and opens empty. It shows what is paid so far and what is owed after it (or how far above the bill it goes). "Paid in full" fills what is owed now, and "Correct the total paid" opens the old running-total box to lower a mistaken total. Typing 200 after 300 paid now records 500, not 200.
+- Mac: when a job's price was cut below what was paid, Record payment asks what happens to the difference and can keep it as owed back. Opening the sheet changes nothing.
+- Mac: "Paid in full" on a yen job owing half a yen (tax on top) no longer asks to keep ¥1 as owed back.
+
+- Mac: the Payment plan sheet now works like the desktop's. Edit the payments, then Save. A payment is marked paid only by recording it with Record payment…, or by "Covered by a payment already recorded". A plan that asks for more than the job still owes is refused and offers trimmed amounts. What is owed now counts money carried from a voided invoice, gift cards, credit notes and tax, so a plan row never asks the customer to pay twice.
+
+- Mac: on Today, **Needs you** and **Due this week** sit side by side as two equal cards from 900 pt wide, and stack below that. **Expected to miss their due date** is now the last group inside Due this week instead of a block of its own, and the machine rows' bars line up.
+
+- Mac: signing in to Khayt Cloud no longer asks for a server. A Mac signs in to cloud.khaytapp.com, as the desktop and the iPhone do; a shop that runs its own Khayt Cloud opens "Use my own server", which opens by itself when the book holds an address of its own.
+
+- Mac: New Job's part row now says which figure is charged: "45.00 · Agreed price · Calculated 127.18", tinted when the agreed price is below the calculated one. The total shows its currency and its tax ("Includes VAT 5.87" or "+ VAT 6.75"), and "Price agreement applied" is no longer said twice.
+
+- Mac: the calculator's rates say what they are per (labour per hour, wear per print hour, electricity per kWh) in the riyal mark the rest of the app draws, instead of a bare "SAR"; watts are written in Arabic in Arabic, and time says "hours" as New Job does.
+
+- Mac: the spool sheet's price per kilo is on the same basis jobs are costed at. A shop that reclaims VAT sees "Per kilo 65.22 before VAT" beside "Costed to jobs at 65.22", instead of the gross 75.00 next to the net figure.
+
+- Mac (Arabic): the business is called «الورشة» everywhere. It used to be «المتجر», «المحل» or «المطبعة» depending on the screen, and the sidebar showed a «المتجر» group directly above a «الورشة» group. The first sidebar group (Today, jobs, models, catalogue, customers) is now «الورشة», the second (machines, stock, expenses, connected apps) is «الإنتاج», and «المتجر» means only the online store.
+
+- Mac, Arabic: the business is called «الورشة» (the workshop) wherever the desktop already calls it that — its PIN, network, book, settings, team, gift-card balances, locations and the internet switch — instead of «المتجر». «متجر» stays for the online store, the Shop pane in Settings and the sample shop.
+
+- Arabic: a job's date in the job header and the desktop queue now reads «التسليم 24 ديسمبر» (delivery), not «يستحق 24 ديسمبر», which read as money falling due beside «مستحق 234.26». The Mac's Today summary says «للتسليم اليوم».
+
+- Mac (Arabic): the team invite's read-only role now says it reads the workshop's data («الورشة»), not the print shop's.
+
+- Mac: a portal payment kept for the customer is now noted as "Recorded as customer credit", the word the desktop and iPhone use, in all nine languages.
+
+- Mac: the note for invoices waiting on a payment reminder now reads "{n} invoice(s) due a payment reminder" instead of calling them overdue, so it no longer clashes with Today's "past payment date" count.
+
+- Mac: Today's Owed to you card now counts jobs past their payment date (unpaid, after the invoice date plus the customer's terms, or an instalment past its own date), worked out natively. It used to count the payment-reminder queue, which left out jobs reminded recently and emptied when reminders were off, so it said "10 overdue" beside the toolbar's "6 late".
+- Mac: the toolbar's "late" count and the Customers warning now say what they count, jobs not finished by their delivery date, instead of "unpaid jobs past their due date".
+
+- Mac: a credit note's amount now opens empty, showing how much can still be credited; "Credit in full" credits exactly what is left, so saving without reading no longer credits the whole invoice.
+
+- Mac: removing a payment provider's webhook or the WhatsApp delivery reports hook now asks first, naming what stops, like every other destructive button; Cancel is the default.
+
+- Mac: a printer's camera shows the whole frame. The tile on the Machines card takes the camera's own shape instead of cutting the top and bottom of the bed off, a camera set to turn 90° is drawn whole, the Light switch sits on the picture, and clicking the picture opens it larger (Esc closes it).
+
+- Mac: a Tabby or Tamara payment above what the job owes is no longer cut to the bill. The job gets what it owes and the rest is kept as owed back to the customer. A payment confirmed on a job that was already paid in full records nothing and waits on the job page and in Needs attention, with **Apply to this job** or **It was the same payment**. Refunding or carrying owed-back money is still done in the desktop app.
+
+- Mac: a customer-portal payment above what the job owes, in the job's own currency, is no longer cut to the bill. The job gets what it owes and the rest is kept as owed back to the customer, as with Tabby and Tamara. A portal payment in another currency is handled as before.
+- Mac: a held Tabby or Tamara payment shows its amount in the job's currency digits (a dinar keeps its third digit). Applying one sends the customer's receipt, as confirming one does, and a refused Apply says why in its own words.
+
+- Mac: a print that failed QC after it was stopped is now costed at how far it got when it stopped, as on Windows and Linux. The Mac used to read the printer's progress at the moment the failure was logged, which by then is usually back at 0, so the machine time and electricity were left off the waste row.
+- Mac: a job on no machine is no longer costed against a machine that has no id, and an empty electricity price is ignored, both as on Windows and Linux.
+
+- Mac: with QC reprints off, failing an inspection and sending the job back to Pending is now one step. If the move to Pending is refused (for example, by a hard work-in-progress limit), nothing is recorded, so trying again no longer logs a second waste entry or takes the filament off the spool twice.
+- Mac: failing QC on a job that was already scrapped now says it was scrapped, instead of saying it is no longer waiting for inspection.
+
+- A licence bought from a designer now covers their other models whose name differs only by capitals, Latin accents, Arabic vowel marks or a stretched Arabic line, and nothing else: a different letter, such as a Japanese voiced mark or an Arabic hamza, is a different designer. The desktop and the Mac now decide this the same way.
+- A licence page link must be a real web address with a name, and may not hide another site behind a "name@" part. Invisible characters no longer count as a licence code.
+- On the Mac, clearing a licence code, page or end date now saves it as empty instead of deleting it, so a sync cannot bring the old one back.
+
+### Fixed
+
+- Mac: removing a payment in the Payment plan sheet while its amount or note box is still being edited no longer crashes the sheet or puts the typed figure on the next payment.
+- Mac (Arabic): the invoice heading's letters join up again, a job's stage pill stays on one line, the seven-stage stepper names only the current stage and its neighbours (every stage keeps its name on hover), and the sidebar's tax line reads «شامل الضريبة 15%» so the rate is no longer cut off.
+
+- Mac: a credit note is refused, with what is left now, if the job was credited or repriced after the sheet opened (as the desktop and the phone, #3317). It used to be held quietly to the new room.
+
+- Mac: a credit note records whether it was issued with its ZATCA QR by the same shared rule as the desktop and the iPhone; on settings that are not the shop's (lost, or the counters alone) the mark is left unset, as on the other two, instead of being written as "no QR".
+
+- Printers: a printer that has finished (Klipper's "complete", or cancelled or stopped) no longer shows "Printing" in its card's header while the card itself says Idle. The state chip now agrees with what the printer reports, on the Mac and everywhere the shared chip is shown.
+
+- Mac: a time the Mac writes into the book is never later than the moment it records. One written in the last half-millisecond of a day used to read as the next day (at the year's end, the next year); it now matches the desktop to the millisecond.
+
+- Mac: linking or unlinking a library folder keeps the folders another computer linked in the same book. Each Mac's entries now carry its own id and name, and an older entry still counts as this Mac's.
+
+- Mac: Clear payment on a job that kept money above its bill keeps the receipt on its own day and records the correction on the day it was made, as the desktop does; the cash flow shows each correction (made on the Mac or on the desktop) in its own month, so a month already exported never changes.
+
+- Mac: when another device records a payment on a job while its Record payment sheet is open, the sheet now reads what is due and the price-cut question again, not only the amount box.
+
+- Mac: a payment plan whose starting amount was broken (below zero, or not a number) no longer refuses every instalment. The plan is set again from what the job holds, as the desktop and the iPhone do, and the Record payment sheet's lowest allowed figure reads the same as theirs.
+
+- Mac: a QC failure is recorded only for a job that is still waiting for inspection. If the job has moved on or was already scrapped, for example on another computer while the sheet was open, the Mac now says so and changes nothing, instead of recording a failure for an inspection that never happened.
+
+- Mac: in Settings ▸ Pricing & Tax ▸ Exchange rates, every rate box now starts at the same place, in Arabic as in English.
+- Linked folders: a folder that contains the library's own folder is now refused with its own sentence, "That folder holds the library's own folder. Link a folder inside it instead.", instead of the one for a folder inside the library. The Mac says it now; the desktop says the same when its linked folders land.
+
+- Mac: six places that never showed anything now do: a connector's turned-down events in Settings ▸ Connectors, the portal trial line in Integrations, what the assistant's key has spent this month, the top jobs by waste and the true cost of failed prints in Spending, and a job's kept time-lapse. Each waited for content that it never asked for.
+
+- Mac: a voided or deleted job no longer makes a paired phone say a finished print is waiting to be taken off the printer.
+
+- A paired phone asking about a job's time-lapse, or asking to keep one, now gets exactly the same answers from the Mac as from the Windows and Linux app.
+
+- Printers: time left on a Moonraker printer (Snapmaker U1, Klipper) now counts down between the slicer's whole-percent steps instead of climbing until the next one. On a 12h45m print the figure was up to 10 minutes off when it should end; it is now within 3. Desktop and Mac.
 
 ## [4.0.0-beta.45] - 2026-12-08
 

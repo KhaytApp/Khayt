@@ -1,1 +1,0 @@
-- Paired phones: the owner can tick "May cancel jobs" under a manager's phone, so that phone can cancel a job that is not a quote. Changing the phone's role clears it.

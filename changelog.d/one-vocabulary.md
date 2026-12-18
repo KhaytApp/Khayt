@@ -1,2 +1,0 @@
-- The desktop now uses the Mac's words, in all nine languages: Production Queue and Orders are **Jobs**, Clients are **Customers**, Dashboard is **Today**, Print Files is **Library**, Analytics is **Reports**, Outstanding and Balance due are **Owed** on screens, and Owed back is **Customer credit**. Printed invoices and statements keep Total / Paid / Balance due, and text a customer reads keeps "order".
-- iPhone: "Owed back" is **Customer credit** («رصيد العميل») on the job page, the price-cut question and the payment sheet, in all nine languages, matching the desktop.

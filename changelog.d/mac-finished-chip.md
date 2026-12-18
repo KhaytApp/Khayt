@@ -1,1 +1,0 @@
-- Printers: a printer that has finished (Klipper's "complete", or cancelled or stopped) no longer shows "Printing" in its card's header while the card itself says Idle. The state chip now agrees with what the printer reports, on the Mac and everywhere the shared chip is shown.
