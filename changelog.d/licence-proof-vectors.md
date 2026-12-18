@@ -1,0 +1,3 @@
+- A licence bought from a designer now covers their other models whose name differs only by capitals, Latin accents, Arabic vowel marks or a stretched Arabic line, and nothing else: a different letter, such as a Japanese voiced mark or an Arabic hamza, is a different designer. The desktop and the Mac now decide this the same way.
+- A licence page link must be a real web address with a name, and may not hide another site behind a "name@" part. Invisible characters no longer count as a licence code.
+- On the Mac, clearing a licence code, page or end date now saves it as empty instead of deleting it, so a sync cannot bring the old one back.
