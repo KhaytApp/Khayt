@@ -1,0 +1,4 @@
+- **Help ▸ Report a problem or idea…** replaces Report an Issue. Signed in to Khayt Cloud, it opens a sheet: what it is (Problem, Idea or Wording), what happened, and an optional picture of the window (off by default, with a reminder to check it for private customer details). The app and its version are sent with it, and nothing from the shop's book is.
+- The beta thank-you: the first report asks for a name on the helpers list, and optionally a GitHub username; later reports show your place on the list (points, rank, and when it closes). A GitHub username waiting to be linked shows the code to post on GitHub.
+- Not signed in, or when Khayt Cloud can't take reports from the app yet, the report form opens in the browser with what you wrote copied, ready to paste. An unverified email can be verified from the sheet.
+- The rules are lib/beta-thanks.js, held to test/fixtures/beta-thanks-vectors.json for the Mac and the iPhone. Bed Ready keeps Report an Issue.
