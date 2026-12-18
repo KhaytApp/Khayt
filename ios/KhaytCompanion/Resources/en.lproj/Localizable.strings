@@ -160,6 +160,7 @@
 "waste.reason" = "What happened?";
 "waste.save" = "Log it";
 "waste.deduct" = "Take it off the spool";
+"waste.unconfirmed" = "The Mac did not answer in time. The failed print may be logged there; tap Log it again: it won’t be logged twice.";
 "waste.deduct.footer" = "Subtracts the wasted grams from your matching spool. Turn off if you have already adjusted it.";
 "waste.ft.bed_adhesion" = "Bed Adhesion";
 "waste.ft.nozzle_jam" = "Nozzle Jam";

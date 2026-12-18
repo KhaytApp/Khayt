@@ -2932,11 +2932,22 @@ final class KhaytAPIClient: ObservableObject {
     /**
      * Record a failed print where it happened.
      *
-     * Into the book when this phone keeps one, deduction and all, and sent on
-     * like any edit — see `BookWriter.logWaste`. Over the wire otherwise, where
-     * the desktop stamps the SHOP'S calendar day, so the phone sends none.
+     * A phone that keeps the book and takes filament off a spool sends it to
+     * the Mac when the Mac answers (`wasteOnMac`): the Mac takes the grams off
+     * its own figure and the phone pulls, so two phones never send whole-spool
+     * weights over each other (Fable on #3433, M3). Into the book otherwise,
+     * deduction and all, and sent on like any edit — see `BookWriter.logWaste`.
+     * Over the wire for a phone without the book, where the desktop stamps the
+     * SHOP'S calendar day, so the phone sends none.
      */
     func logWaste(_ entry: WasteEntry, form: String? = nil) async throws {
+        if let book = writableBook, book.exists, macTakesMoves, entry.deduct, entry.weight > 0,
+           try await wasteOnMac(entry, form: form, book: book) {
+            return
+        }
+        // A send whose answer never came is not ALSO written here: that would
+        // be the second deduction. Its retry goes to the Mac with the same key.
+        if let form, unconfirmedWaste.contains(form) { throw WasteUnconfirmed() }
         if try await writeLocally({ try $0.logWaste(entry) }) { return }
         let body = try Self.sortedEncoder.encode(entry)
         let (data, response) = try await request(
@@ -4284,6 +4295,44 @@ final class KhaytAPIClient: ObservableObject {
         return plan.notices.map(BookWriter.sentence(for:))
     }
 
+    /// A failed print that takes filament, logged by the Mac: `POST
+    /// /api/waste` (the Mac deducts on its own figure, `lib/lan-rest.js`
+    /// wasteCreate), then the Mac's book pulled. Nil-free: true when the Mac
+    /// took it; false to write it here (no Mac right now, or the request never
+    /// left). A send that may have landed is asked once more with the same
+    /// Idempotency-Key, which the Mac replays rather than log twice; with
+    /// still no answer it throws `WasteUnconfirmed` and writes nothing here.
+    func wasteOnMac(_ entry: WasteEntry, form: String?, book: CompanionBook) async throws -> Bool {
+        guard await macAnswersSoon() else { return false }
+        await refreshPendingCount()
+        if pendingCount > 0 { _ = try? await sendPendingChanges() }
+        let body = try Self.sortedEncoder.encode(entry)
+        let key = form ?? "waste:" + UUID().uuidString
+        func send() async throws -> (Data, URLResponse) {
+            try await request(path: "/api/waste", method: "POST", body: body, requiresPin: true,
+                              headers: idempotency(form: key, body: body))
+        }
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await send()
+        } catch where Self.neverSent(error) {
+            forgetIdempotency(form: key)
+            return false
+        } catch {
+            do {
+                (data, response) = try await send()
+            } catch {
+                unconfirmedWaste.insert(key)
+                throw WasteUnconfirmed()
+            }
+        }
+        unconfirmedWaste.remove(key)
+        forgetIdempotency(form: key)
+        try ensureOK(data, response)
+        _ = try? await pullBook(into: book)
+        return true
+    }
+
     /// How long the Mac has to answer before a stock-taking move is written
     /// here instead. Its LAN replies take milliseconds; a phone off-site, or a
     /// Mac asleep, only ever times out.
@@ -4392,6 +4441,10 @@ final class KhaytAPIClient: ObservableObject {
     /// form has sent keeps its own key, so a field edited and changed back
     /// sends the first key again — that first attempt may have landed.
     private var formKeys: [String: [Data: String]] = [:]
+
+    /// Waste forms whose send got no answer: their retry goes to the Mac (the
+    /// same key), never into this book as a second deduction.
+    var unconfirmedWaste: Set<String> = []
 
     func idempotency(form: String?, body: Data) -> [String: String] {
         guard let form, !form.isEmpty else { return [:] }
@@ -5795,6 +5848,12 @@ extension KhaytAPIClient {
 
 /// A stage move the Mac did not answer (`updateOrderStatus`), after asking
 /// it what the job says now.
+/// A failed print sent to the Mac with no answer back: it may be logged
+/// there. Tapping Log again sends the same key, which the Mac replays.
+struct WasteUnconfirmed: Error, LocalizedError, Equatable {
+    var errorDescription: String? { L10n.tr("waste.unconfirmed") }
+}
+
 enum MoveUnconfirmed: Error, LocalizedError, Equatable {
     /// The Mac answered the re-read: the job is not at the new stage.
     case notMoved
