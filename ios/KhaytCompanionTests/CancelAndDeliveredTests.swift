@@ -172,15 +172,18 @@ final class CancelAndDeliveredTests: XCTestCase {
 
     // MARK: - A job in QC (the Mac fails it, never cancels it)
 
-    /// No Cancel on a job in QC: the greyed "Record the QC result on the Mac"
-    /// row instead, which writes nothing.
+    /// No Cancel on a job in QC: Fail QC instead (Figma 531:3), and on a phone
+    /// without the book the greyed "Fail QC on the Mac" row (QF·6), which
+    /// writes nothing.
     func testAJobInQCIsNeverCancelledOnThePhone() throws {
         XCTAssertFalse(OrderDetailPage.offersCancel(status: "qc", voided: false))
         XCTAssertTrue(OrderDetailPage.qcHoldsCancel(status: "qc", voided: false))
         XCTAssertFalse(OrderDetailPage.qcHoldsCancel(status: "qc", voided: true), "a voided job shows neither")
-        for key in ["job.cancel_qc", "job.cancel_qc.why"] { XCTAssertNotEqual(L10n.tr(key), key) }
+        for key in ["qcfail.on_mac", "qcfail.on_mac.why"] { XCTAssertNotEqual(L10n.tr(key), key) }
         let src = try Self.page()
-        let row = try XCTUnwrap(src.range(of: "Text(L10n.tr(\"job.cancel_qc\"))"))
+        XCTAssertTrue(src.contains("if api.mayFailQc {\n                Button(role: .destructive) { openQcFail() }"),
+                      "with the book, More fails the QC")
+        let row = try XCTUnwrap(src.range(of: "Text(L10n.tr(\"qcfail.on_mac\"))"))
         let before = src[src.index(row.lowerBound, offsetBy: -120)..<row.lowerBound]
         XCTAssertTrue(before.contains("Button {} label: {"), "the QC row's action is empty")
     }
