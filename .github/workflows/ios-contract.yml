@@ -352,7 +352,7 @@ jobs:
                 -skip-testing:KhaytCompanionTests/PrintedOutsideTests/testTheSheetDraws \
                 -skip-testing:KhaytCompanionTests/DeliverOnceTests/testCancellingTheCallerEndsTheRoundAtOnce \
                 2>&1 | tee "$LOG" | show ) &
-            local pid=$! waited=0 started=""
+            local pid=$! waited=0 started="" size=0 last=0 quiet=0
             stop() {
               local pids
               pids=$(tree "$pid")
@@ -371,11 +371,21 @@ jobs:
               # A test stuck in a loop that prints fills the runner's disk; at 1 GB
               # it is stopped and judged here, while the runner still answers
               # (Dec 17: two such runs lost every log and ran into the job's limit).
-              if [ "$(wc -c < "$LOG")" -gt 1073741824 ]; then
+              size=$(wc -c < "$LOG")
+              if [ "$size" -gt 1073741824 ]; then
                 echo "::error::The test log passed 1 GB: a test is stuck printing in a loop. Stopping the tests."
                 stop; return 125
               fi
-              sleep 10; waited=$((waited + 10))
+              # A frozen run: once the tests start, a log that has not grown for
+              # 10 min means the test host has stopped, and Xcode's own 300 s
+              # allowance did not fire (Dec 17, run 50177717151: 50 min of
+              # silence). Stopped and failed, not retried, naming the test.
+              if [ "$size" -ne "$last" ]; then last=$size; quiet=0; fi
+              if [ -n "$started" ] && [ "$quiet" -ge 600 ]; then
+                echo "::error::No test output for 10 min; stopping the tests. The last test started: $(LC_ALL=C grep -aF "' started" "$LOG" | tail -1)"
+                stop; return 126
+              fi
+              sleep 10; waited=$((waited + 10)); quiet=$((quiet + 10))
             done
             wait "$pid"
           }
@@ -389,6 +399,7 @@ jobs:
           rc=0; run || rc=$?
           if [ "$rc" -eq 0 ]; then exit 0; fi
           if [ "$rc" -eq 125 ]; then echo "A test ran away: not retried."; exit 1; fi
+          if [ "$rc" -eq 126 ]; then echo "The tests froze: not retried."; exit 1; fi
           if [ "$rc" -ne 124 ]; then
             failed='error: -\[|recorded an issue|[1-9][0-9]* failures? \('
             fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService|Unable to find a device matching'
