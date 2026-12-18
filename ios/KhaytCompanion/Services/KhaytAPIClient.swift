@@ -3739,6 +3739,46 @@ final class KhaytAPIClient: ObservableObject {
         return .available(CameraSource(url: url, rotate: int("rotate"), flipH: bool("flipH"), flipV: bool("flipV")))
     }
 
+    /// What the Mac said to "keep this camera awake" (`POST
+    /// /api/machines/{id}/camera/awake`, agreed with the Mac lane Dec 18).
+    /// A Snapmaker U1 rewrites its still only while a Snapmaker client holds
+    /// `camera.start_monitor`, a call its socket takes beside firmware
+    /// upgrades: the Mac makes it, never the phone. One lease per machine,
+    /// 90 s, renewed while the page is open; never a stop.
+    enum CameraAwake: Equatable, Sendable {
+        /// Held awake for the next 90 s.
+        case kept
+        /// The Mac tried and the printer did not answer: ask again later.
+        case unreachable
+        /// Not a camera that needs waking: stop asking for this page.
+        case notNeeded
+        /// An older Mac, the desktop, an unknown machine, or a role that may
+        /// not: stop asking for this page.
+        case unsupported
+        /// No answer at all (off the Wi-Fi, no signed device): ask again later.
+        case unanswered
+
+        /// Worth asking again on the next round.
+        var asksAgain: Bool { self == .kept || self == .unreachable || self == .unanswered }
+    }
+
+    /// Asked every `CameraPoll.awakeEvery` while a camera page is open.
+    func cameraAwake(machineId: String) async -> CameraAwake {
+        guard let answer = await signedLanAnswer(path: "/api/machines/\(Self.routeSegment(machineId))/camera/awake",
+                                                 method: "POST") else { return .unanswered }
+        return Self.cameraAwake(status: answer.status, body: answer.body)
+    }
+
+    /// The answer's meaning, from its status and body alone (for the tests).
+    nonisolated static func cameraAwake(status: Int, body: Data) -> CameraAwake {
+        if status == 404 || status == 403 || status == 405 { return .unsupported }
+        guard status == 200, let o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
+            return .unanswered
+        }
+        if o["needed"] as? Bool == false { return .notNeeded }
+        return o["ok"] as? Bool == true ? .kept : .unreachable
+    }
+
     /// Is this response a frame worth reading? `checkSnapshotHeaders`, asked
     /// BEFORE the body is kept: a redirect, a non-image or anything over the
     /// rule's size limit is refused, and 204/503 mean "no frame yet", not broken.

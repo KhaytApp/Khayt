@@ -2,12 +2,37 @@ import SwiftUI
 import UIKit
 import KhaytCore
 
+/// How often a camera is asked, and when a frame is new (Dec 18, Dev Hub).
+///
+/// A Snapmaker U1 rewrites its still about every 2 s (0.47 fps, measured on
+/// Big U1); asking every 3 s showed only some of them. The page asks every
+/// 2 s, the full-screen view every second, and a frame whose Last-Modified
+/// has not moved is not read again.
+enum CameraPoll {
+    static let pageEvery: Duration = .seconds(2)
+    static let liveEvery: Duration = .seconds(1)
+    /// The Mac holds a U1 awake 90 s per call; asked again well before.
+    static let awakeEvery: Duration = .seconds(45)
+
+    /// A frame worth reading: the camera gives no Last-Modified, or it has
+    /// moved since the frame on screen.
+    static func isNew(lastModified: String?, shown: String?, haveFrame: Bool) -> Bool {
+        guard haveFrame, let lastModified, !lastModified.isEmpty else { return true }
+        return lastModified != shown
+    }
+}
+
 /// A printer's camera: a still frame, fetched from the printer on the shop's
-/// Wi-Fi every few seconds while the page is open.
+/// Wi-Fi every 2 s while the page is open (every second full screen). A U1 is
+/// kept awake meanwhile by asking the Mac (`KhaytAPIClient.cameraAwake`).
 struct MachineCameraPage: View {
     @EnvironmentObject private var api: KhaytAPIClient
     let name: String
     let source: KhaytAPIClient.CameraSource
+    /// The machine, for keeping its camera awake through the Mac. Nil: not asked.
+    var machineId: String? = nil
+    /// The Last-Modified of the frame on screen.
+    @State private var shownModified: String?
 
     @State private var frame: UIImage?
     @State private var problem: String?
@@ -57,9 +82,18 @@ struct MachineCameraPage: View {
         }
         .task {
             // While the page is open; SwiftUI cancels the task when it closes.
+            // The full-screen view asks for itself, faster: not both at once.
             while !Task.isCancelled {
-                await fetch()
-                try? await Task.sleep(for: .seconds(3))
+                if !showingLive { await fetch() }
+                try? await Task.sleep(for: CameraPoll.pageEvery)
+            }
+        }
+        .task {
+            // Keep a U1's camera awake through the Mac while the page is open.
+            guard let machineId else { return }
+            while !Task.isCancelled {
+                guard await api.cameraAwake(machineId: machineId).asksAgain else { return }
+                try? await Task.sleep(for: CameraPoll.awakeEvery)
             }
         }
     }
@@ -92,6 +126,14 @@ struct MachineCameraPage: View {
                 problem = L10n.tr(verdict.reason == "no_frame_yet" ? "camera.no_frame" : "camera.offline")
                 return
             }
+            // The same frame as on screen: not read again, and its time stays
+            // the time it was taken, so a camera that stopped says so.
+            let modified = http.value(forHTTPHeaderField: "Last-Modified")
+            guard CameraPoll.isNew(lastModified: modified, shown: shownModified, haveFrame: frame != nil) else {
+                bytes.task.cancel()
+                problem = nil
+                return
+            }
             var data = Data()
             for try await b in bytes {
                 data.append(b)
@@ -99,6 +141,7 @@ struct MachineCameraPage: View {
             }
             guard let image = UIImage(data: data) else { problem = L10n.tr("camera.offline"); return }
             frame = image
+            shownModified = modified
             problem = nil
             at = Date()
         } catch {
