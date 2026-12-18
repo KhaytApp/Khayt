@@ -103,6 +103,22 @@ enum BetaThanks {
     }
 
     /// khaytapp.com/beta-thanks/?app=iphone&version=1.0%20(202612171630)
+    /// May the sheet speak to Khayt Cloud as the account this phone signed in
+    /// with? Only when whoever holds the phone is not kept below that account.
+    /// A phone the Mac paired with a lower role (an operator's, say) but
+    /// signed in to the cloud with the owner's account would otherwise set the
+    /// owner's name on the helpers list, link or unlink their GitHub, and send
+    /// verify mails to their address. Such a phone takes the web form instead,
+    /// as the Mac does when its staff lock is on (Dev Hub, Dec 18).
+    /// `acting` is `ConnectionSettings.effectiveRole`; a cloud role this build
+    /// does not know is read as the owner's, so only an owner phone uses it.
+    static func mayUseCloud(acting: String, cloudRole: String) -> Bool {
+        let ladder = DeviceRole.ladder
+        guard let held = ladder.firstIndex(of: acting) else { return false }
+        let account = ladder.firstIndex(of: cloudRole) ?? 0
+        return held <= account
+    }
+
     static func webURL(version: String = versionLabel()) -> URL {
         URL(string: webURLString(app: "iphone", version: version)) ?? pageURL
     }

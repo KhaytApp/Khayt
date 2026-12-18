@@ -180,6 +180,41 @@ final class BetaThanksTests: XCTestCase {
         XCTAssertNil(none.githubToProve)
     }
 
+    /// A phone held below its cloud account takes the web form: a staff phone
+    /// signed in with the owner's account never acts as the owner here.
+    func testTheCloudIsUsedOnlyByAPhoneNotHeldBelowItsAccount() {
+        // Not paired with a Mac: the phone acts on the cloud role itself.
+        for role in DeviceRole.ladder {
+            XCTAssertTrue(BetaThanks.mayUseCloud(acting: role, cloudRole: role), role)
+        }
+        // Paired as an operator, signed in as the owner or a manager: web.
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: "operator", cloudRole: "owner"))
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: "operator", cloudRole: "manager"))
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: "viewer", cloudRole: "owner"))
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: "manager", cloudRole: "owner"))
+        // Paired higher than the account: that member's own account, kept.
+        XCTAssertTrue(BetaThanks.mayUseCloud(acting: "owner", cloudRole: "viewer"))
+        XCTAssertTrue(BetaThanks.mayUseCloud(acting: "manager", cloudRole: "operator"))
+        // A cloud role this build does not know counts as the owner's.
+        XCTAssertTrue(BetaThanks.mayUseCloud(acting: "owner", cloudRole: "auditor"))
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: "manager", cloudRole: "auditor"))
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: "auditor", cloudRole: "viewer"))
+    }
+
+    /// The acting role the sheet asks about, from the pairing as the app reads it.
+    func testAnOperatorPhoneSignedInAsTheOwnerActsAsAnOperator() {
+        let acting = DeviceRole.acting(role: "operator", pairedByCode: true, heldByMac: true,
+                                       cloudSignedIn: true, cloudRole: "owner")
+        XCTAssertEqual(acting, "operator")
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: acting, cloudRole: "owner"))
+        let byCodeNoRole = DeviceRole.acting(role: nil, pairedByCode: true, heldByMac: true,
+                                             cloudSignedIn: true, cloudRole: "owner")
+        XCTAssertFalse(BetaThanks.mayUseCloud(acting: byCodeNoRole, cloudRole: "owner"))
+        let cloudOnly = DeviceRole.acting(role: nil, pairedByCode: false, heldByMac: false,
+                                          cloudSignedIn: true, cloudRole: "owner")
+        XCTAssertTrue(BetaThanks.mayUseCloud(acting: cloudOnly, cloudRole: "owner"))
+    }
+
     func testTheClosesLine() {
         XCTAssertEqual(BetaThanks.closesLine(nil), L10n.tr("beta.closes.open"))
         XCTAssertNotEqual(BetaThanks.closesLine("2027-03-31T00:00:00.000Z"), L10n.tr("beta.closes.open"))
