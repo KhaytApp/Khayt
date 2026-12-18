@@ -924,8 +924,11 @@ final class KhaytAPIClient: ObservableObject {
         }
     }
 
-    func fetchStatus() async throws -> ShopStatus {
-        if let local = await fromBook({ try await $0.status() }) { return local }
+    /// `fromMac`: the Mac's own answer, now, or an error; never the book's
+    /// status nor a remembered answer. For "Test connection" and pairing,
+    /// which say whether the Mac answers.
+    func fetchStatus(fromMac: Bool = false) async throws -> ShopStatus {
+        if !fromMac, let local = await fromBook({ try await $0.status() }) { return local }
         // A phone with no book (a floor phone) learns the shop's internet
         // switch from this answer (#2640, H1). The Mac includes `network` only
         // for a request whose device signature verified, and signs its answer
@@ -946,7 +949,7 @@ final class KhaytAPIClient: ObservableObject {
             // Refused or unreadable: the plain read below, as before. Nothing
             // it says touches the gate.
         }
-        return try await get(Self.statusPath, requiresPin: false, as: ShopStatus.self)
+        return try await get(Self.statusPath, requiresPin: false, as: ShopStatus.self, remembers: !fromMac)
     }
 
     static let statusPath = "/api/status?format=json"
@@ -4678,7 +4681,9 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.isConfigured else { throw KhaytAPIError.notConfigured }
         let status: ShopStatus
         do {
-            status = try await fetchStatus()
+            // The Mac itself: off its Wi-Fi, the book's status or a remembered
+            // answer read "Connected. 3 jobs in the queue" (Dec 18 sweep).
+            status = try await fetchStatus(fromMac: true)
         } catch let err as KhaytAPIError {
             switch err {
             case .transport, .notConfigured, .invalidURL:
@@ -4694,7 +4699,7 @@ final class KhaytAPIClient: ObservableObject {
             )
         }
         do {
-            _ = try await fetchQueue()
+            _ = try await get("/api/queue", requiresPin: true, as: [QueueOrder].self, remembers: false)
         } catch let err as KhaytAPIError {
             if case .unauthorized = err {
                 throw KhaytAPIError.unauthorized

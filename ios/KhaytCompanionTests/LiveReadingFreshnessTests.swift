@@ -176,6 +176,29 @@ final class OffWifiLiveTests: XCTestCase {
     }
 }
 
+extension OffWifiLiveTests {
+    /// "Test connection" off Wi-Fi: a remembered status said "Connected.
+    /// 3 jobs in the queue". It asks the Mac now, or says it cannot.
+    func testTestConnectionOffWifiIsNotPassedByARememberedAnswer() async throws {
+        let s = ConnectionSettings()
+        settings = s
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop)
+        s.host = AwayMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        let api = KhaytAPIClient(settings: s, protocols: [AwayMac.self], withBook: false)
+        let status = try JSONDecoder().decode(ShopStatus.self, from: Data(#"{"queued":3,"pending":0,"printing":1,"post":0,"qc":0,"completed_today":2}"#.utf8))
+        await CompanionCache.shared.store(status, for: KhaytAPIClient.statusPath)
+        await CompanionCache.shared.store([QueueOrder](), for: "/api/queue")
+        do {
+            _ = try await api.validatePairing()
+            XCTFail("an unreachable Mac does not test as connected")
+        } catch {}
+        // The ordinary read still shows the remembered status, labelled by its age.
+        let shown = try await api.fetchStatus()
+        XCTAssertEqual(shown.queued, 3)
+        XCTAssertNotNil(api.servingCachedSince)
+    }
+}
+
 /// A Mac the phone cannot reach: every request fails as off Wi-Fi.
 final class AwayMac: URLProtocol, @unchecked Sendable {
     static let host = "khayt-away.invalid"

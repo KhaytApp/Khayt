@@ -443,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "帳簿で作業中 · %@ 時点";
+"connection.answer_as_of" = "コンピュータからの最後の応答 · %@ 時点";
 "connection.live_only" = "Macからライブ表示 · このiPhoneには何も保存されません";
 "connection.refresh" = "更新";
 

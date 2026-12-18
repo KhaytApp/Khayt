@@ -443,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Working from the book · as of %@";
+"connection.answer_as_of" = "Your computer’s last answer · as of %@";
 "connection.live_only" = "Live from the Mac · nothing is kept on this phone";
 "connection.refresh" = "Refresh";
 

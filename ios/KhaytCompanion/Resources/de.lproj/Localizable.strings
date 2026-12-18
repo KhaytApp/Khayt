@@ -443,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Arbeit aus dem Buch · Stand %@";
+"connection.answer_as_of" = "Letzte Antwort deines Computers · Stand %@";
 "connection.live_only" = "Live vom Mac · auf diesem iPhone wird nichts gespeichert";
 "connection.refresh" = "Aktualisieren";
 

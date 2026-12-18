@@ -443,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Trabajando desde el libro · a fecha de %@";
+"connection.answer_as_of" = "Última respuesta de tu ordenador · a las %@";
 "connection.live_only" = "En directo desde el Mac · no se guarda nada en este iPhone";
 "connection.refresh" = "Actualizar";
 
