@@ -134,7 +134,7 @@ final class LivePrinters: ObservableObject {
         if source == .shop, isLive, let at = updatedAt, now.timeIntervalSince(at) < 12 {
             // The shop answered a moment ago; a printer the relay heard from
             // more recently is still taken, row by row (`newer`).
-            byMachine = Self.newer(byMachine, snap.printers)
+            byMachine = Self.newer(byMachine, snap.printers, provenOnly: true)
             return
         }
         take(snap, now: now)
@@ -147,10 +147,19 @@ final class LivePrinters: ObservableObject {
     /// the relay's true picture every few seconds, the screen flipped between
     /// the two, and a Live Activity was started from the stale one (Dec 18).
     /// A row that says nothing about when it was heard is taken as before.
-    static func newer(_ old: [String: MachineLiveStatus], _ incoming: [MachineLiveStatus]) -> [String: MachineLiveStatus] {
+    /// `provenOnly`: over the shop's own fresh answer, a relayed row is taken
+    /// only when it says it was heard later; without times, the shop's stands.
+    static func newer(_ old: [String: MachineLiveStatus], _ incoming: [MachineLiveStatus],
+                      provenOnly: Bool = false) -> [String: MachineLiveStatus] {
         var out = old
         for row in incoming {
-            if let kept = old[row.id], let was = kept.heardAt, let now = row.heardAt, was > now { continue }
+            if let kept = old[row.id] {
+                if provenOnly {
+                    guard let was = kept.heardAt, let now = row.heardAt, now > was else { continue }
+                } else if let was = kept.heardAt, let now = row.heardAt, was > now {
+                    continue
+                }
+            }
             out[row.id] = row
         }
         return out
