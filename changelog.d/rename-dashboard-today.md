@@ -1,1 +1,0 @@
-- The first screen is called Today everywhere, including the moment before the app's words load; it briefly read Dashboard.

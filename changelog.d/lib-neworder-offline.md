@@ -1,1 +1,0 @@
-- Groundwork for duplicating a job on the owner's iPhone while it keeps the book offline: a job made that way will take no invoice or quote number from the phone's copy of the shop's counters, which the phone never writes back, so no tax invoice number can be issued twice. Nothing changes yet in any app.

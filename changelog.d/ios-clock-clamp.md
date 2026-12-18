@@ -1,1 +1,0 @@
-- iPhone: an unsigned clock answer from the network can move the phone's request-signing clock by at most five minutes.

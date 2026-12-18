@@ -1,1 +1,0 @@
-- Mac: the job's money is one headline. The figure that matters (Owed, Paid in full, Quote total, Owed back or Paid after void) comes first, with its action beside it and a paid bar under it. VAT is on one quiet line, and "Shop keeps" now reads "Before VAT". The payment sheet opens with the same block.

@@ -1,4 +1,0 @@
-- Icons: about fifty places that asked for an icon the app did not have (warnings, clocks, labels, temperatures, test prints, the camera and more) drew an emoji instead; they now draw the app's own line icons, in the text colour.
-- The top bar's search, notifications and operator buttons, the sidebar's collapse arrow, the Reports export buttons and Inventory's toolbar use line icons in place of emoji. The collapse arrow now points the right way after a restart with the sidebar closed, and mirrors in Arabic.
-- Reports: the monthly revenue and expenses chart uses your theme's accent for revenue and a neutral grey for expenses, in place of green and red, so it reads the same with colour blindness and in dark mode. Each bar shows its value on hover, and only a month at a loss is shown in red.
-- Reports: the chart's month names no longer show the month before in time zones west of UTC.

@@ -1,1 +1,0 @@
-- The production board, Plugins and Expenses now use the app's six text sizes and four corner radii, like the rest of the redesigned screens. Bed Ready looks as before.

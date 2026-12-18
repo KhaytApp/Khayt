@@ -1,1 +1,0 @@
-- Mac: a payment plan whose starting amount was broken (below zero, or not a number) no longer refuses every instalment. The plan is set again from what the job holds, as the desktop and the iPhone do, and the Record payment sheet's lowest allowed figure reads the same as theirs.

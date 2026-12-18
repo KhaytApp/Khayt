@@ -1,1 +1,0 @@
-- Mac: a credit note is refused, with what is left now, if the job was credited or repriced after the sheet opened (as the desktop and the phone, #3317). It used to be held quietly to the new room.
