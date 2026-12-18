@@ -76,7 +76,7 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertEqual(SettingsRoute.rows(in: .thisPhone, showsConnectors: true), [.appearance, .notifications, .privacy, .security])
         XCTAssertEqual(SettingsRoute.rows(in: .shop, showsConnectors: true), [.shop, .internet, .payLink], "Payment link: signed frame 276:3 · A")
         XCTAssertEqual(SettingsRoute.rows(in: .connected, showsConnectors: true), [.mac, .cloud, .connectors, .makerrun], "MakerRun: signed frame 294:3 · E")
-        XCTAssertEqual(SettingsRoute.rows(in: .about, showsConnectors: true), [.help, .diagnostics])
+        XCTAssertEqual(SettingsRoute.rows(in: .about, showsConnectors: true), [.help, .report, .diagnostics], "Report a problem or idea: frame 536:2 · R·1")
     }
 
     func testEveryRowGoesSomewhere() {
@@ -84,6 +84,7 @@ final class SettingsIndexTests: XCTestCase {
             switch route.destination {
             case .page: XCTAssertNotEqual(route, .help)
             case .link(let url): XCTAssertEqual(url.host, "khaytapp.com", route.rawValue)
+            case .sheet: XCTAssertEqual(route, .report)
             }
         }
         XCTAssertEqual(SettingsRoute.diagnostics.destination, .page, "Diagnostics is a visible row with a page")

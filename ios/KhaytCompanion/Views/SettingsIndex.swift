@@ -7,7 +7,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     case appearance, notifications, privacy, security
     case shop, internet, payLink
     case mac, cloud, connectors, makerrun
-    case help, diagnostics
+    case help, report, diagnostics
 
     var id: String { rawValue }
 
@@ -16,10 +16,12 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         var titleKey: String { "settings.group.\(rawValue)" }
     }
 
-    /// Where a row goes: its own page, or (Help) the website.
+    /// Where a row goes: its own page, the website (Help), or a sheet
+    /// (Report a problem or idea, which opens the web page when signed out).
     enum Destination: Equatable {
         case page
         case link(URL)
+        case sheet
     }
 
     static let helpURL = URL(string: "https://khaytapp.com/")!
@@ -30,13 +32,14 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .appearance, .notifications, .privacy, .security: return .thisPhone
         case .shop, .internet, .payLink: return .shop
         case .mac, .cloud, .connectors, .makerrun: return .connected
-        case .help, .diagnostics: return .about
+        case .help, .report, .diagnostics: return .about
         }
     }
 
     var destination: Destination {
         switch self {
         case .help: return .link(Self.helpURL)
+        case .report: return .sheet
         default: return .page
         }
     }
@@ -58,6 +61,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .connectors: return "connectors.title"
         case .makerrun: return "makerrun.title"
         case .help: return "settings.help"
+        case .report: return "beta.row"
         case .diagnostics: return "diag.title"
         }
     }
@@ -82,6 +86,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .connectors: return []
         case .makerrun: return ["makerrun.disconnect", "makerrun.linked"]
         case .help: return []
+        case .report: return ["beta.row.sub", "beta.kind.bug", "beta.kind.idea", "beta.kind.wording"]
         case .diagnostics: return ["settings.holds", "settings.diag.sub"]
         }
     }

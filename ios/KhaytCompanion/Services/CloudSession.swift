@@ -55,6 +55,7 @@ struct CloudSession: Equatable, Sendable {
         static let role = "khayt.cloud.role"
         static let seenRev = "khayt.cloud.seenRev"
         static let adoptOtherShop = "khayt.cloud.adoptOtherShop"
+        static let email = "khayt.cloud.email"
     }
 
     static var defaults: UserDefaults {
@@ -104,6 +105,18 @@ struct CloudSession: Equatable, Sendable {
     static func forget(defaults: UserDefaults = Self.defaults) {
         KeychainHelper.delete(Keys.token)
         KeychainHelper.delete(Keys.dek)
-        for key in [Keys.url, Keys.shopId, Keys.role, Keys.seenRev, Keys.adoptOtherShop] { defaults.removeObject(forKey: key) }
+        for key in [Keys.url, Keys.shopId, Keys.role, Keys.seenRev, Keys.adoptOtherShop, Keys.email] { defaults.removeObject(forKey: key) }
+    }
+
+    /// The email this phone signed in with: only so "Send the link again"
+    /// (an unverified account, in Report a problem or idea) knows where.
+    /// It goes with sign-out.
+    static func rememberEmail(_ email: String, defaults: UserDefaults = Self.defaults) {
+        defaults.set(email, forKey: Keys.email)
+    }
+
+    static func signedInEmail(defaults: UserDefaults = Self.defaults) -> String? {
+        let e = defaults.string(forKey: Keys.email) ?? ""
+        return e.isEmpty ? nil : e
     }
 }
