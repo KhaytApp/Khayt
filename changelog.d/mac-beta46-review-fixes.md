@@ -1,0 +1,2 @@
+- Mac (security): Help ▸ Report a problem or idea… uses the shop's Khayt Cloud account only for someone the staff lock lets edit Khayt Cloud, as exporting and deleting already do. Anybody else finishes the report on khaytapp.com, as if signed out, so they can no longer file reports, set the name on the helpers list, link a GitHub account or have codes emailed in the owner's name.
+- Mac: removing a payment in the Payment plan sheet while its amount or note box is still being edited no longer crashes the sheet or puts the typed figure on the next payment.
