@@ -113,6 +113,8 @@ struct KhaytCommands: Commands {
             HelpCommand()
             // A tester's report, with what it takes to reproduce it — see `Feedback`.
             Button(Words.upfront("mac.feedback_menu")) { shop.askForFeedback() }.disabled(shop.needsSignIn)
+            // The beta thank-you: a report to Khayt Cloud, or khaytapp.com — see `ReportSheet`.
+            Button(Words.upfront("mac.report_menu")) { shop.askToReport() }.disabled(shop.needsSignIn)
         }
 
         // In a Group: a `Commands` body takes at most ten children, and the
