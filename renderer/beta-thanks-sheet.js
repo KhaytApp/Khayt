@@ -21,7 +21,11 @@
     const c = (typeof settings !== 'undefined' && settings && settings.cloud) || {};
     return c;
   }
-  function signedIn(c) { return !!(c && c.enabled && c.shopId && c.token); }
+  /** The report goes as the shop's Cloud account, so under the staff lock only a
+   *  role with cloud/edit (the owner) sends it from here; anyone else is treated as
+   *  signed out and uses the web form. main checks the same rule. */
+  function mayUseCloud() { return typeof operatorCan !== 'function' || operatorCan('cloud', 'edit'); }
+  function signedIn(c) { return !!(c && c.enabled && c.shopId && c.token) && mayUseCloud(); }
 
   async function appVersion() {
     try { return String(await window.hubAPI.appVersion() || ''); } catch (e) { return ''; }
@@ -310,6 +314,7 @@
 
   /** Settings ▸ Khayt Cloud's own verify step: a code to the account's address, then the code box. */
   async function verifyEmail(c) {
+    if (!mayUseCloud()) { if (typeof toast === 'function') toast(tr('report.verify_owner', 'Only the owner can verify the shop’s Khayt Cloud email.'), 'error'); return; }
     try {
       const rv = await window.hubAPI.cloudRequestVerify({ url: c.url, email: c.email });
       if (rv && rv.ok && rv.alreadyVerified) { if (typeof toast === 'function') toast(tr('cloud.verify_done', 'Email verified.'), 'success'); return; }

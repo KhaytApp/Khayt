@@ -682,7 +682,7 @@ enum SettleRetry {
         for id in left {
             let n = (tries[id] ?? 0) + 1
             if n >= cap {
-                log.error("above-bill settle gave up on \(id, privacy: .public) after \(n, privacy: .public) rounds")
+                log.error("above-bill settle gave up on \(id, privacy: .private(mask: .hash)) after \(n, privacy: .public) rounds")
             } else {
                 out[id] = n
             }

@@ -161,6 +161,7 @@
 "waste.save" = "Consigner";
 "waste.deduct" = "Déduire de la bobine";
 "waste.unconfirmed" = "Le Mac n’a pas répondu à temps. L’impression ratée y est peut-être déjà consignée ; touchez à nouveau Consigner : elle ne sera pas consignée deux fois.";
+"waste.first_logged" = "Le premier essai a bien atteint le Mac : cette impression ratée y est enregistrée. Rien d’autre n’a été envoyé ; modifiez-la sur le Mac si besoin.";
 "waste.deduct.footer" = "Soustrait les grammes gaspillés de la bobine correspondante. Désactivez si vous l’avez déjà ajustée.";
 "waste.ft.bed_adhesion" = "Adhérence au plateau";
 "waste.ft.nozzle_jam" = "Buse bouchée";
@@ -1066,6 +1067,7 @@
 "customer.new_order" = "Nouvelle commande pour ce client";
 /* Rush, machine job */
 "orders.rush" = "Urgent";
+"orders.no_match" = "Aucun résultat pour « %@ »";
 "machines.job" = "Tâche : %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1424,8 @@
 "qcfail.scrapped" = "Cette commande a déjà été mise au rebut après une inspection échouée, donc aucun autre échec ne peut y être enregistré. Rien n’a changé.";
 "qcfail.on_mac" = "Enregistrez l’échec du contrôle sur le Mac";
 "qcfail.on_mac.why" = "Ce téléphone ne peut pas modifier le registre. Enregistrez l’échec sur le Mac.";
+"qcfail.reprint_on_computer" = "Ceci est enregistré sur l’ordinateur qui tient le registre. Une réimpression est une nouvelle commande avec son propre prix : créez-la là-bas.";
+"qcfail.too_heavy" = "C’est plus de filament que cette impression n’a pu en utiliser. Saisissez au plus %@ g.";
 "job.handover_q" = "Comment %@ l’a-t-il reçue ?";
 "job.handover_q.nobody" = "Comment le client l’a-t-il reçue ?";
 "job.handover_body" = "Remise la marque livrée aujourd’hui. Expédier enregistre le transporteur et le numéro de suivi.";

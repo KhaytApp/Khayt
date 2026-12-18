@@ -3903,6 +3903,7 @@
   "report.web_opened": "已在浏览器中打开报告表单。",
   "report.unverified": "你的 Khayt Cloud 邮箱尚未验证，因此应用中的报告不计入。请验证邮箱，或在网页上发送这份报告。",
   "report.verify": "验证我的邮箱",
+  "report.verify_owner": "只有店主可以验证店铺的 Khayt Cloud 邮箱。",
   "report.send_web": "在网页上发送",
   "report.wait": "这一小时的报告太多了。请在 {minutes} 分钟后重试。",
   "report.error": "无法发送。请检查网络后重试；你输入的内容都还在。",

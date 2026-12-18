@@ -3903,6 +3903,7 @@
   "report.web_opened": "Das Meldeformular wurde im Browser geöffnet.",
   "report.unverified": "Ihre Khayt-Cloud-E-Mail ist noch nicht bestätigt, daher zählen Meldungen aus der App nicht. Bestätigen Sie sie oder senden Sie diese Meldung im Web.",
   "report.verify": "E-Mail bestätigen",
+  "report.verify_owner": "Nur der Inhaber kann die Khayt-Cloud-E-Mail der Werkstatt bestätigen.",
   "report.send_web": "Im Web senden",
   "report.wait": "Zu viele Meldungen in dieser Stunde. Versuchen Sie es in {minutes} Min. erneut.",
   "report.error": "Senden fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut; nichts Getipptes geht verloren.",

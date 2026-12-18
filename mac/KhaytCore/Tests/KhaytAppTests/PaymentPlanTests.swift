@@ -43,6 +43,20 @@ struct PaymentPlanTests {
     // fix lands in KhaytCore through those vectors. These hold what no rounding
     // change may break.
 
+    /// beta.46 review: a row's boxes bound BY POSITION (`$rows[i]`, `rows[i]` in a Binding) wrote once
+    /// more after the row's Remove, which takes no focus: past the end (a crash) or onto the next row.
+    @Test("the plan sheet's rows are found by id, never by position")
+    func rowsByID() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/KhaytApp/PaymentPlanSheet.swift")
+        let src = try String(contentsOf: url, encoding: .utf8)
+        for bad in ["$rows[i]", "rows.remove(at:", "amountText(i)", "dayBinding(i)"] {
+            #expect(!src.contains(bad), "PaymentPlanSheet.swift: \(bad)")
+        }
+        #expect(src.contains("amountText(row.id)") && src.contains("dayBinding(row.id)") && src.contains("noteText(row.id)"))
+    }
+
     @Test("the offered plan is three payments, a month out then thirty days apart")
     func planDates() {
         let plan = PaymentPlanRules.monthly(owed: 900, today: "2026-05-10", digits: 2)

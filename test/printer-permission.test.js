@@ -24,3 +24,23 @@ test('signedOutAtStart: under the lock nobody stays signed in across a restart (
   const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
   assert.match(main, /signedOut = await signOutAtStartOnDisk\(\)/);
 });
+
+test('mayUseShopCloud: under the lock only a role with cloud/edit acts as the shop\'s Cloud account (report sheet, verify)', () => {
+  const { mayUseShopCloud } = require('../lib/main/printer-permission.js');
+  const ops = [{ id: 'own', roleKey: 'owner' }, { id: 'mgr', roleKey: 'manager' }, { id: 'opr', roleKey: 'operator' }, { id: 'vw', roleKey: 'viewer' }];
+  const as = (id) => ({ settings: { operatorLockEnabled: true, activeOperatorId: id }, operators: ops });
+  assert.equal(mayUseShopCloud({ settings: { operatorLockEnabled: false } }), true, 'no lock: anyone');
+  assert.equal(mayUseShopCloud(as('own')), true);
+  for (const id of ['mgr', 'opr', 'vw']) assert.equal(mayUseShopCloud(as(id)), false, id);
+  assert.equal(mayUseShopCloud(as(null)), false, 'nobody signed in under the lock');
+  assert.equal(mayUseShopCloud(as('gone')), false, 'an id that names nobody');
+  assert.equal(mayUseShopCloud(null), false, 'no book read');
+  // main asks it before each handler that acts as the account.
+  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  for (const ch of ['hub:beta-thanks-me', 'hub:beta-thanks-report', 'hub:cloud-request-verify', 'hub:cloud-verify-email']) {
+    const at = main.indexOf(`ipcMain.handle('${ch}'`);
+    assert.ok(at > 0, ch);
+    const body = main.slice(at, main.indexOf('\n});', at));
+    assert.match(body, /PrinterPermission\.mayUseShopCloud\(bookForPrivacyCheck\(\)\)/, ch);
+  }
+});

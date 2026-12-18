@@ -161,6 +161,7 @@
 "waste.save" = "記録";
 "waste.deduct" = "スプールから差し引く";
 "waste.unconfirmed" = "Mac が時間内に応答しませんでした。失敗した印刷はすでに記録されているかもしれません。もう一度「記録」をタップしてください。二重には記録されません。";
+"waste.first_logged" = "最初の送信はMacに届いていました。この失敗した印刷はMacに記録済みです。これ以上は送信していません。変更が必要ならMacで行ってください。";
 "waste.deduct.footer" = "廃棄したグラム数を該当するスプールから差し引きます。すでに調整済みの場合はオフにしてください。";
 "waste.ft.bed_adhesion" = "ベッド密着不良";
 "waste.ft.nozzle_jam" = "ノズル詰まり";
@@ -1066,6 +1067,7 @@
 "customer.new_order" = "この顧客の新規ジョブ";
 /* Rush, machine job */
 "orders.rush" = "特急";
+"orders.no_match" = "「%@」の検索結果はありません";
 "machines.job" = "ジョブ: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1424,8 @@
 "qcfail.scrapped" = "このジョブは検査不合格の後すでに廃棄されているため、別の不合格を記録できません。何も変更されていません。";
 "qcfail.on_mac" = "検品不合格はMacで記録";
 "qcfail.on_mac.why" = "この iPhone では帳簿を変更できません。不合格は Mac で記録してください。";
+"qcfail.reprint_on_computer" = "これは帳簿を持つコンピュータに記録されます。再印刷は価格の付いた新しいジョブなので、そちらで作成してください。";
+"qcfail.too_heavy" = "この印刷で使えた量より多いフィラメントです。%@ g 以下で入力してください。";
 "job.handover_q" = "%@ はどのように受け取りましたか？";
 "job.handover_q.nobody" = "お客様はどのように受け取りましたか？";
 "job.handover_body" = "「引き渡し済み」で今日配送済みになります。「発送」は配送業者と追跡番号を記録します。";
@@ -1464,7 +1468,7 @@
 "beta.title" = "問題やアイデアを報告";
 "beta.send" = "送信";
 "beta.app" = "アプリ";
-"beta.app.value" = "Khayt for iPhone · %@ · %@";
+"beta.app.value" = "iPhone版 Khayt · %@ · %@";
 "beta.kind" = "種類";
 "beta.kind.bug" = "問題";
 "beta.kind.idea" = "アイデア";

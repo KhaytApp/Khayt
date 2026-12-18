@@ -161,6 +161,7 @@
 "waste.save" = "Registrar";
 "waste.deduct" = "Descontar de la bobina";
 "waste.unconfirmed" = "El Mac no respondió a tiempo. Puede que la impresión fallida ya esté registrada allí; toca Registrar otra vez: no se registrará dos veces.";
+"waste.first_logged" = "El primer intento sí llegó al Mac: esta impresión fallida está registrada allí. No se envió nada más; cámbiala en el Mac si hace falta.";
 "waste.deduct.footer" = "Resta los gramos desperdiciados de la bobina correspondiente. Desactívalo si ya la has ajustado.";
 "waste.ft.bed_adhesion" = "Adhesión a la cama";
 "waste.ft.nozzle_jam" = "Atasco de boquilla";
@@ -1066,6 +1067,7 @@
 "customer.new_order" = "Nuevo trabajo para este cliente";
 /* Rush, machine job */
 "orders.rush" = "Urgente";
+"orders.no_match" = "No hay resultados para «%@»";
 "machines.job" = "Trabajo: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1424,8 @@
 "qcfail.scrapped" = "Este trabajo ya se desechó tras una inspección fallida, así que no se puede registrar otro fallo. No se cambió nada.";
 "qcfail.on_mac" = "Registra el fallo de control en el Mac";
 "qcfail.on_mac.why" = "Este teléfono no puede cambiar el libro. Registra el fallo en el Mac.";
+"qcfail.reprint_on_computer" = "Esto se registra en el ordenador que lleva el libro. Una reimpresión es un trabajo nuevo con su propio precio, así que créala allí.";
+"qcfail.too_heavy" = "Es más filamento del que pudo usar esta impresión. Introduce como máximo %@ g.";
 "job.handover_q" = "¿Cómo lo recibió %@?";
 "job.handover_q.nobody" = "¿Cómo lo recibió el cliente?";
 "job.handover_body" = "Entregado lo marca como entregado hoy. Enviar registra la transportista y el número de seguimiento.";

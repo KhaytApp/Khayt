@@ -161,6 +161,7 @@
 "waste.save" = "Erfassen";
 "waste.deduct" = "Von der Spule abziehen";
 "waste.unconfirmed" = "Der Mac hat nicht rechtzeitig geantwortet. Der Fehldruck ist dort vielleicht schon erfasst; tippe erneut auf „Erfassen“: Er wird nicht doppelt erfasst.";
+"waste.first_logged" = "Der erste Versuch hat den Mac erreicht: Dieser Fehldruck ist dort erfasst. Es wurde nichts weiter gesendet; ändere ihn bei Bedarf auf dem Mac.";
 "waste.deduct.footer" = "Zieht die verschwendeten Gramm von der passenden Spule ab. Ausschalten, falls du sie bereits angepasst hast.";
 "waste.ft.bed_adhesion" = "Bett-Haftung";
 "waste.ft.nozzle_jam" = "Düsenverstopfung";
@@ -1066,6 +1067,7 @@
 "customer.new_order" = "Neuer Auftrag für diesen Kunden";
 /* Rush, machine job */
 "orders.rush" = "Eilauftrag";
+"orders.no_match" = "Keine Ergebnisse für „%@“";
 "machines.job" = "Auftrag: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1424,8 @@
 "qcfail.scrapped" = "Dieser Auftrag wurde nach einer nicht bestandenen Prüfung bereits verschrottet, daher kann kein weiterer Fehler erfasst werden. Nichts wurde geändert.";
 "qcfail.on_mac" = "QS-Fehler auf dem Mac erfassen";
 "qcfail.on_mac.why" = "Dieses Telefon kann das Buch nicht ändern. Erfasse den Fehler auf dem Mac.";
+"qcfail.reprint_on_computer" = "Das wird auf dem Computer erfasst, der das Buch führt. Ein Neudruck ist ein neuer Auftrag mit eigenem Preis, also lege ihn dort an.";
+"qcfail.too_heavy" = "Das ist mehr Filament, als dieser Druck verbraucht haben kann. Gib höchstens %@ g ein.";
 "job.handover_q" = "Wie hat %@ es bekommen?";
 "job.handover_q.nobody" = "Wie hat der Kunde es bekommen?";
 "job.handover_body" = "Übergeben markiert ihn heute als geliefert. Versenden erfasst Versanddienst und Sendungsnummer.";

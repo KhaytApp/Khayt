@@ -29,7 +29,23 @@ extension Shop {
 
     /// Signed in to Khayt Cloud on this Mac, as far as the book says. The
     /// cloud still decides: a 401 sends the helper to the web page.
-    var betaSignedIn: Bool { Self.cloudConnected(settingsDict) && !cloudNeedsSignIn }
+    /// Whoever is at this Mac must be allowed to edit Khayt Cloud (the staff
+    /// lock, as for the export and deletion): a report, its name on the list
+    /// and its GitHub link are the OWNER's account. Anybody else reports on
+    /// khaytapp.com, as if signed out (beta.46 review).
+    var betaSignedIn: Bool {
+        // `lockAllows`, not `permitted`: this only picks the path, and is read
+        // while the sheet is drawn, so it must not set `moveProblem`.
+        Self.cloudConnected(settingsDict) && !cloudNeedsSignIn && lockAllows("cloud", "edit")
+    }
+
+    /// The Cloud session for the beta thank-you, or nil when this Mac is not
+    /// signed in OR the person at it may not use the owner's account (they
+    /// go to the web page, as if signed out, with nothing to say on the Mac).
+    private func betaSession() async -> (CloudReader.Connection, String)? {
+        guard lockAllows("cloud", "edit") else { return nil }
+        return await vaultSession()
+    }
 
     /// The account's address, kept at sign-in (for the verify code).
     var cloudEmail: String? {
@@ -40,7 +56,7 @@ extension Shop {
 
     /// What `/me` says, or why it cannot be asked.
     func betaMe() async -> BetaThanks.Outcome {
-        guard let (connection, token) = await vaultSession() else { return .web(.signedOut) }
+        guard let (connection, token) = await betaSession() else { return .web(.signedOut) }
         do {
             let r = try BetaThanks.meRequest(base: connection.url, shopId: connection.shopId, token: token)
             return try await BetaThanks.send(r, asMe: true, fetch: Self.betaFetch)
@@ -53,7 +69,7 @@ extension Shop {
     /// is `.failed(status: 0)`, and the sheet keeps everything typed.
     func sendBetaReport(kind: BetaThanks.Kind, text: String, handle: String?, github: String?,
                         showGithub: Bool, screenshot: Data?) async -> BetaThanks.Outcome {
-        guard let (connection, token) = await vaultSession() else { return .web(.signedOut) }
+        guard let (connection, token) = await betaSession() else { return .web(.signedOut) }
         let report = BetaThanks.Report(
             shopId: connection.shopId, version: betaVersion, kind: kind, text: text,
             handle: handle, github: github, showGithub: showGithub, screenshot: screenshot,
@@ -68,7 +84,7 @@ extension Shop {
 
     /// Link, unlink or show a GitHub account without a report (`PATCH /me`).
     func patchBetaMe(github: String??, showGithub: Bool?) async -> BetaThanks.Outcome {
-        guard let (connection, token) = await vaultSession() else { return .web(.signedOut) }
+        guard let (connection, token) = await betaSession() else { return .web(.signedOut) }
         do {
             let r = try BetaThanks.patchMeRequest(base: connection.url, shopId: connection.shopId, token: token,
                                                   github: github, showGithub: showGithub)
@@ -130,6 +146,7 @@ extension Shop {
 
     /// `POST /v1/request-verify` for the signed-in account's address.
     func requestBetaVerify() async -> VerifyStep {
+        guard permitted("cloud", "edit") else { return .problem(moveProblem ?? words.callIt("mac.lock_not_allowed")) }
         guard let email = cloudEmail, let engine, let connection = try? CloudReader.connection(settingsDict) else {
             return .noMail
         }
@@ -144,6 +161,7 @@ extension Shop {
 
     /// `POST /v1/verify-email`. nil when it took; the server's sentence when not.
     func verifyBetaEmail(code: String) async -> String? {
+        guard permitted("cloud", "edit") else { return moveProblem ?? words.callIt("mac.lock_not_allowed") }
         guard let email = cloudEmail, let engine, let connection = try? CloudReader.connection(settingsDict) else {
             return words.callIt("mac.report_verify_no_mail")
         }

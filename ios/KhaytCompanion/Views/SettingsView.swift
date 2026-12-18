@@ -111,9 +111,12 @@ struct SettingsView: View {
         case .link(let url):
             Link(destination: url) { row }.buttonStyle(.plain)
         case .sheet:
-            // Signed in to Khayt Cloud: the sheet. Signed out: the web page.
+            // Signed in to Khayt Cloud: the sheet. Signed out, or held below
+            // the cloud account (`BetaThanks.mayUseCloud`): the web page.
             Button {
-                if api.cloud != nil { showReport = true } else { openURL(BetaThanks.webURL()) }
+                if let cloud = api.cloud, BetaThanks.mayUseCloud(acting: settings.effectiveRole, cloudRole: cloud.role) {
+                    showReport = true
+                } else { openURL(BetaThanks.webURL()) }
             } label: { row }.buttonStyle(.plain)
         }
     }

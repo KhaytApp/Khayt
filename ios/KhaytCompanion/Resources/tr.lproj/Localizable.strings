@@ -161,6 +161,7 @@
 "waste.save" = "Kaydet";
 "waste.deduct" = "Makaradan düş";
 "waste.unconfirmed" = "Mac zamanında yanıt vermedi. Başarısız baskı orada kaydedilmiş olabilir; Kaydet’e yeniden dokunun: iki kez kaydedilmez.";
+"waste.first_logged" = "İlk deneme Mac’e ulaştı: bu başarısız baskı orada kayıtlı. Başka bir şey gönderilmedi; gerekirse Mac’te değiştirin.";
 "waste.deduct.footer" = "Boşa giden gramı eşleşen makaradan düşer. Zaten düzelttiyseniz kapatın.";
 "waste.ft.bed_adhesion" = "Tabla Yapışması";
 "waste.ft.nozzle_jam" = "Nozül Tıkanması";
@@ -1066,6 +1067,7 @@
 "customer.new_order" = "Bu müşteri için yeni iş";
 /* Rush, machine job */
 "orders.rush" = "Acele";
+"orders.no_match" = "“%@” için sonuç yok";
 "machines.job" = "İş: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1424,8 @@
 "qcfail.scrapped" = "Bu iş başarısız bir muayeneden sonra zaten hurdaya ayrıldı, bu yüzden başka bir hata kaydedilemez. Hiçbir şey değişmedi.";
 "qcfail.on_mac" = "Kalite kontrol hatasını Mac’te kaydedin";
 "qcfail.on_mac.why" = "Bu telefon defteri değiştiremez. Hatayı Mac’te kaydedin.";
+"qcfail.reprint_on_computer" = "Bu, defteri tutan bilgisayarda kaydedilir. Yeniden baskı kendi fiyatı olan yeni bir iştir, onu orada oluşturun.";
+"qcfail.too_heavy" = "Bu, bu baskının kullanabileceğinden fazla filament. En fazla %@ g girin.";
 "job.handover_q" = "%@ nasıl teslim aldı?";
 "job.handover_q.nobody" = "Müşteri nasıl teslim aldı?";
 "job.handover_body" = "Teslim edildi, bugün teslim edildi olarak işaretler. Gönder, kargo firmasını ve takip numarasını kaydeder.";

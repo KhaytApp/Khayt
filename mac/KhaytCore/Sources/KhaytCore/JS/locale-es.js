@@ -3903,6 +3903,7 @@
   "report.web_opened": "El formulario de informe se abrió en tu navegador.",
   "report.unverified": "Tu correo de Khayt Cloud aún no está verificado, así que los informes desde la app no cuentan. Verifícalo o envía este informe en la web.",
   "report.verify": "Verificar mi correo",
+  "report.verify_owner": "Solo el propietario puede verificar el correo de Khayt Cloud del taller.",
   "report.send_web": "Enviarlo en la web",
   "report.wait": "Demasiados informes en esta hora. Inténtalo en {minutes} min.",
   "report.error": "No se pudo enviar. Revisa la conexión e inténtalo de nuevo; no se pierde nada de lo que escribiste.",

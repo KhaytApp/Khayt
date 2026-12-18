@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const LIB = fs.readFileSync(path.join(ROOT, 'lib/beta-thanks.js'), 'utf8');
 const SHEET = fs.readFileSync(path.join(ROOT, 'renderer/beta-thanks-sheet.js'), 'utf8');
 
-function boot({ cloud, me, report, capture }) {
+function boot({ cloud, me, report, capture, can }) {
   const dom = new JSDOM('<!doctype html><body><div id="modalMount"></div></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   const calls = { open: [], copied: [], report: [], me: [], toast: [], modals: [], verify: [] };
@@ -45,6 +45,7 @@ function boot({ cloud, me, report, capture }) {
     calls.modals.push(rec);
     if (o.onMount) o.onMount(modal);
   };
+  if (can) w.operatorCan = (area, action) => { calls.can = (calls.can || []).concat([`${area}/${action}`]); return can(area, action); };
   w.requestAnimationFrame = (f) => setTimeout(f, 0);
   w.eval(LIB);
   w.eval(SHEET);
@@ -249,4 +250,34 @@ test('a picture that cannot be taken turns the box back off and says so', async 
   await tick(); await tick();
   assert.equal(on.checked, false);
   assert.match(m.modal.querySelector('[data-rp-err="screenshot"]').textContent, /Up to 2 MB/);
+});
+
+test('staff lock: without cloud/edit the report goes by the web form, as if signed out; Cloud is not asked', async () => {
+  const b = boot({ cloud: signedInCloud, me: { status: 200, body: { ok: true, handle: 'Sara' } }, can: () => false });
+  await b.w.KhaytReportSheet.open();
+  assert.deepEqual(b.calls.open, ['https://khaytapp.com/beta-thanks/?app=desktop&version=4.15.0']);
+  assert.equal(b.calls.modals.length, 0);
+  assert.equal(b.calls.me.length, 0, 'the shop\'s Cloud account is not used');
+  assert.ok(b.calls.can.includes('cloud/edit'));
+});
+
+test('staff lock: the owner (cloud/edit) gets the sheet', async () => {
+  const b = boot({ cloud: signedInCloud, me: { status: 200, body: { ok: true, handle: 'Sara' } }, can: (a, x) => a === 'cloud' && x === 'edit' });
+  await b.w.KhaytReportSheet.open();
+  assert.equal(b.calls.modals.length, 1);
+  assert.equal(b.calls.me.length, 1);
+});
+
+test('staff lock: Verify my email refuses once cloud/edit is gone (someone else signed in while the sheet was open)', async () => {
+  let owner = true;
+  const b = boot({ cloud: signedInCloud, me: { status: 200, body: { ok: true, handle: 'Sara' } }, report: { status: 403, body: { reason: 'unverified' } }, can: () => owner });
+  await b.w.KhaytReportSheet.open();
+  const m = b.modal();
+  type(m, '#rpText', TEXT);
+  assert.equal(await m.save(), false);
+  owner = false;
+  m.modal.querySelector('#rpBanner button').click();
+  await tick();
+  assert.deepEqual(b.calls.verify, [], 'no code is asked for the owner\'s address');
+  assert.deepEqual(b.calls.toast.at(-1), ['Only the owner can verify the shop’s Khayt Cloud email.', 'error']);
 });
