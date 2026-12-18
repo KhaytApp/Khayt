@@ -84,6 +84,23 @@ async function sweepUnnumbered() {
   for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
   return n;
 }
+/**
+ * PHONE JOBS FROM THE CLOUD (Dev Hub, Dec 18). A job a phone made offline arrives marked `numberOwed`;
+ * the merge runs in this window, which never draws a number itself, so each is asked of main, on the
+ * book as saved (ensureNumberOnDisk), oldest first. Main numbers only a job owed BY this computer (the
+ * marker names it, lib/order-new.js owedTo); another computer's job comes back unnumbered, and nothing
+ * is written for it. A LAN phone's jobs are numbered in main's fold.
+ */
+async function numberArrivedPhoneJobs() {
+  if (!hasMainNumbers()) return 0;
+  const N = OrderNew();
+  if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
+  const log = typeof printLog !== 'undefined' ? printLog : [];
+  const owed = log.filter((o) => o && o.id != null && typeof N.owedTo === 'function' && N.owedTo(o) != null && N.invoiceNumberOwed(o, settings)).reverse();
+  let n = 0;
+  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  return n;
+}
 function ensureNumberOnDisk(orderId) {
   if (!hasMainNumbers()) return Promise.resolve(null);
   const key = String(orderId);
@@ -107,6 +124,7 @@ function ensureNumberOnDisk(orderId) {
       }
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
       if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
+      if (order && order.numberOwed && r.number) { delete order.numberOwed; saveAll(); }   // a phone job, numbered
       if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
         for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
         // Its first number: main's issue stamp, whole. Filling the gaps only kept an early stamp this
@@ -1833,7 +1851,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     ensureNumberOnDisk,
     reprintCreditNote,
     sendCreditNote,
-    ensureOrderInvoiceNumber,
+    ensureOrderInvoiceNumber, numberArrivedPhoneJobs,
     invoiceDocNumber,
     nextQuoteSeq,
     generateClientStatement,

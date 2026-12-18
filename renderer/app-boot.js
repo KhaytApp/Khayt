@@ -1114,6 +1114,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!names.length) return;
     try {
       if (await mergeCollectionsFromDisk(names)) renderAfterBookUpdate(names);
+      // Jobs main numbered (or kept the number of) in a phone's fold, at the phone's rev: stamped as
+      // changed here so this save gives them a new rev and the cloud hears of the number (#3446).
+      const numbered = Array.isArray(payload && payload.numbered) ? payload.numbered.filter((x) => typeof x === 'string') : [];
+      if (numbered.length && window.KhaytSync && typeof KhaytSync.markChanged === 'function'
+        && KhaytSync.markChanged('printLog', numbered) > 0 && typeof saveAll === 'function') saveAll();
     } catch (e) { console.error('lan-book-updated:', e); }
   });
 
