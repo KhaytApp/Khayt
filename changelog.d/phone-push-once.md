@@ -1,0 +1,4 @@
+- A change from a paired phone is now written to the book once, not three times. It redraws only the screen you have open and the counts beside the screen names, instead of every screen twice, and no longer re-runs the start-up checks.
+- The screen you have open shows a phone's change straight away, wherever that screen gets its figures: for example a customer's balance after the phone records a payment.
+- A search box or filter you are typing in keeps its text and cursor when a phone's change arrives. An edit you were making while the change was read in is kept, never replaced by the older copy.
+- A job sent by a phone without a date or a name no longer gets a new version number on the next save, so the phone's next change to it is not refused as out of date; and sending the same change again changes nothing.
