@@ -3919,6 +3919,7 @@
   "report.shot_failed": "No se pudo tomar la imagen.",
   "qc.weight_measured": "Medido por {source}: lo que consumió antes de detenerse.",
   "qc.weight_typed": "Nada midió esta impresión, así que escribe lo que consumió. El filamento se descuenta del inventario.",
+  "qc.weight_too_much": "Como máximo {max} g para este trabajo: revisa el peso.",
   "qc.severity": "Gravedad",
   "qc.sev.major": "Grave",
   "qc.sev.minor": "Leve",

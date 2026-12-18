@@ -3919,6 +3919,7 @@
   "report.shot_failed": "L’image n’a pas pu être prise.",
   "qc.weight_measured": "Mesuré par {source} — ce qu’il a consommé avant de s’arrêter.",
   "qc.weight_typed": "Rien n’a mesuré cette impression : saisissez ce qu’elle a consommé. Le filament est déduit du stock.",
+  "qc.weight_too_much": "Au plus {max} g pour ce travail : vérifiez le poids.",
   "qc.severity": "Gravité",
   "qc.sev.major": "Majeur",
   "qc.sev.minor": "Mineur",

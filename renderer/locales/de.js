@@ -3919,6 +3919,7 @@
   "report.shot_failed": "Das Bild konnte nicht aufgenommen werden.",
   "qc.weight_measured": "Von {source} gemessen — was bis zum Abbruch verbraucht wurde.",
   "qc.weight_typed": "Für diesen Druck wurde nichts gemessen. Tragen Sie den Verbrauch ein — das Filament wird vom Bestand abgezogen.",
+  "qc.weight_too_much": "Höchstens {max} g für diesen Auftrag: Gewicht prüfen.",
   "qc.severity": "Schweregrad",
   "qc.sev.major": "Schwer",
   "qc.sev.minor": "Gering",

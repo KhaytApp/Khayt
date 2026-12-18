@@ -253,6 +253,9 @@ const ROUTES = Object.freeze([
   { path: ['orders', 'id', 'shipped'], write: 'orders:write' },
   // Handed over (J11 B2): deliveredAt on a finished job, as Ship and Shipped are.
   { path: ['orders', 'id', 'delivered'], write: 'orders:write' },
+  // Fail QC at the bench: the failure, its waste and the grams off the shelf, never a cancel
+  // (lib/lan-rest.js orderQcFail). Whoever moves jobs; a signed phone only (lib/lan-server.js).
+  { path: ['orders', 'id', 'qc-fail'], write: 'orders:write' },
   // Printer care is done at the machine: whoever runs the printers.
   { path: ['machines', 'care', 'id', 'done'], write: 'machines:control' },
   { path: ['machines', 'care', 'id', 'defer'], write: 'machines:control' },

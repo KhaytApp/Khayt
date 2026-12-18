@@ -46,33 +46,19 @@ const FailedCost = () => (typeof globalThis !== 'undefined' && globalThis.KhaytF
  * once the waste row is saved.
  */
 function failedCostingFor(order, opts) {
+  // The rule is lib/failed-print-cost.js costingFor, shared with the LAN QC-fail route; this window
+  // hands it the live readings only it keeps (renderer/print-ends.js): the machine's last end and
+  // the plug's reading for this attempt.
   const o = order || {};
-  const inspected = !!(opts && opts.inspected);
   const ends = (typeof globalThis !== 'undefined' && globalThis.KhaytPrintEnds) || null;
   const mid = String(o.machineId || '');
-  const list = typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [];
-  const machine = mid ? list.find((m) => m && m.id === mid) || null : null;
-  const lastEnd = ends && mid ? ends.endedFor(mid) : null;
-  const ended = lastEnd && lastEnd.orderId === o.id ? lastEnd : null;
-  const costing = {};
-  if (machine) costing.machine = machine;
-  // Only the tariff travels, as on the Mac: a failure is charged what the
-  // shop pays for power rather than the built-in default.
-  const tariff = typeof settings !== 'undefined' && settings ? settings.elecRate : null;
-  if (tariff !== undefined && tariff !== null && tariff !== '') costing.settings = { elecRate: tariff };
-  if (ended && ended.durationS > 0) costing.actualHours = ended.durationS / 3600;
-  else if (inspected && +o.actualPrintTime > 0) costing.actualHours = +o.actualPrintTime;
-  if (inspected) costing.progress = 100;
-  else if (ended && ended.progress > 0) costing.progress = ended.progress;
-  let spent = null;
-  if (inspected && +o.actualEnergyWh > 0) {
-    costing.energy = { wh: +o.actualEnergyWh };
-    if (o.actualEnergy && o.actualEnergy.coverage !== undefined) costing.energy.coverage = o.actualEnergy.coverage;
-  } else {
-    const attempt = ends && o.id ? ends.attemptFor(o.id) : null;
-    if (attempt) { costing.energy = attempt; spent = o.id; }
-  }
-  return { costing, spent };
+  return FailedCost().costingFor(o, {
+    inspected: !!(opts && opts.inspected),
+    machines: typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [],
+    settings: typeof settings !== 'undefined' ? settings : null,
+    ended: ends && mid ? ends.endedFor(mid) : null,
+    attempt: ends && o.id ? ends.attemptFor(o.id) : null,
+  });
 }
 
 /**

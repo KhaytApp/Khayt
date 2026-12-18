@@ -3920,6 +3920,7 @@
   "report.shot_failed": "The picture could not be taken.",
   "qc.weight_measured": "Measured by {source} — what it got through before it stopped.",
   "qc.weight_typed": "Nothing measured this print, so type what it got through. The filament comes off the shelf.",
+  "qc.weight_too_much": "At most {max} g for this job: check the weight.",
   "qc.severity": "Severity",
   "qc.sev.major": "Major",
   "qc.sev.minor": "Minor",

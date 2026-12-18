@@ -1396,7 +1396,7 @@ A phone paired with this Mac carries a **role**: owner, manager, operator or vie
 
 Signed by a paired device. Answers what that device is: `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`. A request with the owner PIN and no device signature is 403 `device-auth`. A role change takes effect on the next request; nothing is re-keyed.
 
-`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today three values: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Among them: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers); `"qc-fail"`, for a phone whose role has `orders:write`, where `POST /api/orders/{id}/qc-fail` is served (Windows/Linux today). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
 
 Since J11 B2 (Dec 2026), on both computers: `scopes` is what the phone HOLDS, its role's scopes plus the owner's grants that count on it (`orders:cancel` on a ticked manager phone); and `can` adds `"cancel-job"` (holds `orders:cancel`), `"decline-quote"` (holds `quote:write`) and `"mark-delivered"` (holds `orders:write`). `quote:write` stays the role's.
 
@@ -1829,6 +1829,37 @@ What is carried: the parts (their run and delivery removed), customer — droppe
 - Role: `orders:write`; a copy of a quote still waiting is `quote:write`.
 - Every answer is signed (`x-khayt-reply-mac`), the idempotency layer's replay and refusals included, over the retry's own nonce. `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
 - `Idempotency-Key`: keyed, and a money key (kept 48 h): a retry after a lost answer replays the first copy.
+
+### `POST /api/orders/{id}/qc-fail`
+
+**Windows/Linux only** for now; the Mac's `LanServer` follows. A failed inspection recorded from a phone at the bench: the desk's Fail QC as **one write**. That write records the failure on the job (`qcStatus: "fail"`, a defect), adds a waste row with the whole cost beside the filament, takes the grams off the job's spools, and ends the job. The rule is `lib/qc-failure.js` `plan`, held to `test/fixtures/qc-fail-route-vectors.json`. The write is `lib/lan-rest.js` `orderQcFail`.
+
+A **signed, enrolled phone only**: the PIN, an API token, or a token beside a signed phone gets `403 {"ok":false,"reason":"device-key-required"}`. The role is asked first: `orders:write`. Every answer is signed (`x-khayt-reply-mac`). `GET /api/devices/self` lists `"qc-fail"` in `can` when the phone's role holds `orders:write`; a phone offers the sheet only then.
+
+Body (all optional):
+
+| Field | Meaning |
+|---|---|
+| `failureType` | one of the QC failure types; an old alias is mapped, anything unknown is `other` |
+| `severity` | `major` (default) or `minor` |
+| `reason` | free text, trimmed, at most 500 characters |
+| `weight` | grams the failed print used, a number or a plain decimal string. At most twice the job's own estimate (`lib/qc-failure.js` `maxWeightFor`, the desk form's cap too), or 100000 for a job with no estimate. Taken off the job's spools |
+| `inspector` | who found it, at most 120 characters |
+| `outcome` | the ending the phone showed, `scrap` or `requeue`. It is **checked, never obeyed**: the shop's own QC setting decides |
+
+**How it ends.** The shop's QC setting decides, as on the desk. With QC switched on, the job stays in QC as a scrapped record (`scrapped: true`). With QC switched off, it goes back to Pending through the normal status move, with WIP limits, history and webhooks, and the history line is noted `QC failed`. **A job in QC is never cancelled.** A reprint is not made here: a new job is priced, so it stays at the computer.
+
+| Status | Body |
+|---|---|
+| 200 | `{"ok":true,"ending":"scrap"\|"requeue","order":{id,status,qcStatus,scrapped},"waste":{…},"deducted":<g>}` |
+| 400 | `code`: `idempotency_key_required` (no `Idempotency-Key` header), `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight` (past the cap: with `params.max`), `bad_severity` |
+| 404 | `{"error":"Order not found","code":"gone"}` |
+| 409 | `code`: `not_in_qc` or `scrapped` (`lib/qc-failure.js` `check`); `outcome_changed` with `params.ending`, the ending the setting gives now; `inspector_required`; or the status rule's own code (`wip_blocked`, …) with its `params`, when QC is off and the move back to Pending is refused |
+| 503 | `{"ok":false,"reason":"busy"}`, `Retry-After: 2`: the book is not read yet |
+
+**Retries.** An `Idempotency-Key` is **required**: without one the answer is `400 idempotency_key_required` and nothing is written, because a retry with no key could not tell its own success from a refusal. The write books waste and stock, so its key is kept 48 hours, like a payment's, and a retry gets the first answer back. A 503, a 4xx and a 500 are **not** kept: the next try is judged again, for example after the owner changes the QC setting.
+
+The `qc_failed` webhook is sent, then (QC off) what the move to Pending owes. Both are recorded with the write (`lib/lan-owed.js`).
 
 ### `POST /api/orders/{id}/printed-outside`
 
