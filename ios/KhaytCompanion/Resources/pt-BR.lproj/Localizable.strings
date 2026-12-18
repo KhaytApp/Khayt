@@ -1067,6 +1067,7 @@
 "customer.new_order" = "Novo trabalho para este cliente";
 /* Rush, machine job */
 "orders.rush" = "Urgente";
+"orders.no_match" = "Nenhum resultado para “%@”";
 "machines.job" = "Trabalho: %@";
 
 /* The New sheet (redesign phase 2). */

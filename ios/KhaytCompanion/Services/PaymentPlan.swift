@@ -308,11 +308,22 @@ extension BookWriter {
             .enumerated().map { PlanRow($1, index: $0) }
     }
 
+    /// The plan's write, only over the job the rule read (release review,
+    /// Dec 18): a payment pulled in while the rule ran is never written over.
+    /// Moved: refused `changed`, and the sheet reads again.
+    private func writePlan(_ c: PlanContext, _ after: [String: JSONValue], orderId: String) throws {
+        switch try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book, as: BookEdit(.paymentPlan, orderId), onlyIfUnchanged: true) {
+        case .written: return
+        case .moved: throw PlanRefused(code: "changed", sentence: L10n.tr("above.changed"))
+        case .gone: throw Refusal.noSuchOrder
+        }
+    }
+
     /// Save the draft (`applyPlan`). Refused: nothing written, the rule's words.
     func savePlan(orderId: String, rows: [PlanRow], engine: KhaytEngine, now: Date = Date()) async throws {
         let c = try await planContext(orderId, engine: engine)
         let after = try await saved(rows, c, engine: engine)
-        if after != c.before { try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book, as: BookEdit(.paymentPlan, orderId)) }
+        if after != c.before { try writePlan(c, after, orderId: orderId) }
     }
 
     /// Stamp a row that money already recorded pays (`coverRow`): no money moves.
@@ -324,7 +335,7 @@ extension BookWriter {
         if let code = PaymentPlanRules.cover(&after, rowId: id, today: Self.localDay(now), places: c.places) {
             throw PlanRefused(code: code, sentence: await planWords(code, over: nil, c, engine: engine))
         }
-        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book, as: BookEdit(.paymentPlan, orderId))
+        try writePlan(c, after, orderId: orderId)
     }
 
     /// Collect one row (`recordRowPayment`). The plan's part is native; the
@@ -365,7 +376,7 @@ extension BookWriter {
         PaymentPlanRules.stamp(&after, rowId: id, method: method, paidAt: paidAt, taken: taken, places: c.places)
         // EVERY field the payment and the plan changed: the plan, its base, the
         // payment, its status and its payment log row.
-        try Self.writeChanges(from: c.before, to: after, orderId: orderId, book: book, as: BookEdit(.paymentPlan, orderId))
+        try writePlan(c, after, orderId: orderId)
     }
 }
 

@@ -1648,7 +1648,20 @@ struct BookWriter {
         if let moved = done.refunded ?? done.kept, abs(moved - shown.amount) >= 0.0005 {
             throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
         }
-        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.aboveBill, orderId))
+        // Only over the copy the rule read: a payment or refund pulled in
+        // while the rule ran is never written over (release review, Dec 18).
+        try Self.writeOrRefuse(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.aboveBill, orderId))
+    }
+
+    /// `writeChanges(onlyIfUnchanged: true)`, its answer said as the payment
+    /// door says it: moved = `changed` (the sheet reads again), gone = no order.
+    nonisolated static func writeOrRefuse(from before: [String: JSONValue], to after: [String: JSONValue],
+                                          orderId: String, book: CompanionBook, as edit: BookEdit) throws {
+        switch try writeChanges(from: before, to: after, orderId: orderId, book: book, as: edit, onlyIfUnchanged: true) {
+        case .written: return
+        case .moved: throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        case .gone: throw Refusal.noSuchOrder
+        }
     }
 
     /// The rule changed nothing but the job's question (`aboveBillAsk`).
@@ -1729,7 +1742,7 @@ struct BookWriter {
                 .replacingOccurrences(of: "{amount}", with: owed))
         }
         guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
-        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.refund, orderId))
+        try Self.writeOrRefuse(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.refund, orderId))
     }
 
     /// The rule's refusal sentence with its figures filled in, as the Mac's

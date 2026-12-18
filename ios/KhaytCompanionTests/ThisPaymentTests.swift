@@ -233,6 +233,38 @@ final class ThisPaymentTests: XCTestCase {
         XCTAssertEqual(try BookWriter.writeChanges(from: now, to: next, orderId: "NOPE", book: book, as: .test, onlyIfUnchanged: true), .gone)
     }
 
+    /// Release review, Dec 18 (MED): refund, the above-bill answer and the
+    /// payment plan wrote over a payment pulled in while the rule ran. Their
+    /// door refuses a moved record as `changed`, and a gone one as gone.
+    func testTheOtherMoneyWritersRefuseAMovedRecord() throws {
+        try open(paid: 300)
+        let before = try order()
+        var after = before
+        after["paidAmount"] = .number(500)
+        try change { $0["paidAmount"] = .number(350) }
+        XCTAssertThrowsError(try BookWriter.writeOrRefuse(from: before, to: after, orderId: "O-1", book: book, as: .test)) {
+            XCTAssertEqual($0 as? BookWriter.Refusal, .paymentRefused("changed", L10n.tr("above.changed")))
+        }
+        XCTAssertEqual(try paid(), .number(350), "the pulled payment stands")
+        XCTAssertThrowsError(try BookWriter.writeOrRefuse(from: before, to: after, orderId: "NOPE", book: book, as: .test)) {
+            XCTAssertEqual($0 as? BookWriter.Refusal, .noSuchOrder)
+        }
+    }
+
+    /// Every money writer passes `onlyIfUnchanged` (or goes through
+    /// `writeOrRefuse`/`writePlan`, which do): none writes a total worked out
+    /// from a copy that moved.
+    func testNoMoneyWriterSkipsTheUnchangedGuard() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        for file in ["KhaytCompanion/Services/BookWriter.swift", "KhaytCompanion/Services/PaymentPlan.swift"] {
+            let text = try String(contentsOf: root.appending(path: file), encoding: .utf8)
+            for (i, line) in text.components(separatedBy: "\n").enumerated()
+            where line.contains("writeChanges(from:") && !line.contains("func writeChanges") {
+                XCTAssertTrue(line.contains("onlyIfUnchanged: true"), "\(file):\(i + 1) writes without the guard")
+            }
+        }
+    }
+
     /// #3293 Fable MED: a pull landing between the guard's read and the
     /// rule's is impossible now; the rule reads the guarded copy, and a book
     /// that moved after that copy is refused, never saved as 500.

@@ -1067,6 +1067,7 @@
 "customer.new_order" = "Bu müşteri için yeni iş";
 /* Rush, machine job */
 "orders.rush" = "Acele";
+"orders.no_match" = "“%@” için sonuç yok";
 "machines.job" = "İş: %@";
 
 /* The New sheet (redesign phase 2). */

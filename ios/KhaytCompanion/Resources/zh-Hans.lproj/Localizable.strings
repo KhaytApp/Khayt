@@ -1067,6 +1067,7 @@
 "customer.new_order" = "为此客户新建订单";
 /* Rush, machine job */
 "orders.rush" = "加急";
+"orders.no_match" = "没有“%@”的结果";
 "machines.job" = "作业：%@";
 
 /* The New sheet (redesign phase 2). */
