@@ -433,7 +433,7 @@ struct OrdersView: View {
         } else if listIsEmpty, !query.isEmpty {
             // "No results for …" in the app's language (the system's own
             // reads the phone's, not the one chosen in Settings).
-            ContentUnavailableView(L10n.format("orders.no_match", query), systemImage: "magnifyingglass").cardRow()
+            SearchNoMatch(query: query).cardRow()
         } else if listIsEmpty {
             VStack(spacing: 5) {
                 Text(emptyTitle)
@@ -510,7 +510,7 @@ struct OrdersView: View {
         } else if quotes.isEmpty, let errorMessage {
             LoadFailedView(message: errorMessage) { await load() }.cardRow()
         } else if shownQuotes.isEmpty, !query.isEmpty {
-            ContentUnavailableView(L10n.format("orders.no_match", query), systemImage: "magnifyingglass").cardRow()
+            SearchNoMatch(query: query).cardRow()
         } else if quotes.isEmpty {
             VStack(spacing: 5) {
                 Text(L10n.tr(quotesHeld ? "orders.no_quotes" : "orders.quotes_on_mac"))
