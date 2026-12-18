@@ -161,6 +161,7 @@
 "waste.save" = "Kaydet";
 "waste.deduct" = "Makaradan düş";
 "waste.unconfirmed" = "Mac zamanında yanıt vermedi. Başarısız baskı orada kaydedilmiş olabilir; Kaydet’e yeniden dokunun: iki kez kaydedilmez.";
+"waste.first_logged" = "İlk deneme Mac’e ulaştı: bu başarısız baskı orada kayıtlı. Başka bir şey gönderilmedi; gerekirse Mac’te değiştirin.";
 "waste.deduct.footer" = "Boşa giden gramı eşleşen makaradan düşer. Zaten düzelttiyseniz kapatın.";
 "waste.ft.bed_adhesion" = "Tabla Yapışması";
 "waste.ft.nozzle_jam" = "Nozül Tıkanması";

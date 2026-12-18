@@ -161,6 +161,7 @@
 "waste.save" = "Registrar";
 "waste.deduct" = "Descontar de la bobina";
 "waste.unconfirmed" = "El Mac no respondió a tiempo. Puede que la impresión fallida ya esté registrada allí; toca Registrar otra vez: no se registrará dos veces.";
+"waste.first_logged" = "El primer intento sí llegó al Mac: esta impresión fallida está registrada allí. No se envió nada más; cámbiala en el Mac si hace falta.";
 "waste.deduct.footer" = "Resta los gramos desperdiciados de la bobina correspondiente. Desactívalo si ya la has ajustado.";
 "waste.ft.bed_adhesion" = "Adhesión a la cama";
 "waste.ft.nozzle_jam" = "Atasco de boquilla";

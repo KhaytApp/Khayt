@@ -161,6 +161,7 @@
 "waste.save" = "Consigner";
 "waste.deduct" = "Déduire de la bobine";
 "waste.unconfirmed" = "Le Mac n’a pas répondu à temps. L’impression ratée y est peut-être déjà consignée ; touchez à nouveau Consigner : elle ne sera pas consignée deux fois.";
+"waste.first_logged" = "Le premier essai a bien atteint le Mac : cette impression ratée y est enregistrée. Rien d’autre n’a été envoyé ; modifiez-la sur le Mac si besoin.";
 "waste.deduct.footer" = "Soustrait les grammes gaspillés de la bobine correspondante. Désactivez si vous l’avez déjà ajustée.";
 "waste.ft.bed_adhesion" = "Adhérence au plateau";
 "waste.ft.nozzle_jam" = "Buse bouchée";

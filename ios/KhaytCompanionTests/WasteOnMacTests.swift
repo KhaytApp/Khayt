@@ -120,6 +120,94 @@ final class WasteOnMacTests: XCTestCase {
         XCTAssertEqual(Set(WasteMac.posts.map(\.key)).count, 1, "the Mac replays the first answer")
         XCTAssertTrue(api.unconfirmedWaste.isEmpty)
     }
+
+    // MARK: - A changed retry after a lost answer (Dev Hub, Dec 17)
+
+    private struct Pull: Encodable {
+        let whole: Bool
+        let scope: BookScope.Taken
+        let store: [String: JSONValue]
+    }
+
+    /// The Mac's book as `GET /api/store` answers it, with these waste rows.
+    private func macBook(_ waste: [JSONValue]) throws -> String {
+        let store: [String: JSONValue] = [
+            "settings": .object(["currency": .string("SAR")]), "printLog": .array([]),
+            "inventory": .array([.object(["id": .string("S-1"), "material": .string("PLA"), "weight": .number(962),
+                                          "rev": .number(2)])]),
+            "wasteLog": .array(waste),
+        ]
+        let taken = BookScope.take(from: store)
+        return String(decoding: try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store)), as: UTF8.self)
+    }
+
+    private func row(_ id: String, weight: Double = 38, reason: String = "Lifted") -> JSONValue {
+        .object(["id": .string(id), "date": .string("2026-12-18"), "material": .string("PLA"),
+                 "failureType": .string("spaghetti"), "weight": .number(weight), "cost": .number(3.4),
+                 "reason": .string(reason), "notes": .string(""), "orderId": .null, "machineId": .null])
+    }
+
+    private func lostTwice(_ api: KhaytAPIClient) async {
+        WasteMac.waste = .timeout
+        do { try await api.logWaste(entry(), form: "F-1") } catch {}
+        XCTAssertEqual(WasteMac.posts.count, 2)
+        WasteMac.waste = .ok
+    }
+
+    private var edited: WasteEntry { var e = entry(); e.weight = 40; return e }
+
+    func testAChangedRetryAfterTheFirstLandedSendsNothing() async throws {
+        let api = client()
+        await lostTwice(api)
+        WasteMac.store = try macBook([row("w_landed")])
+        do {
+            try await api.logWaste(edited, form: "F-1")
+            XCTFail("a second row was sent over the first")
+        } catch {
+            XCTAssertEqual(error as? WasteAlreadyLogged, WasteAlreadyLogged())
+            XCTAssertEqual(error.localizedDescription, L10n.tr("waste.first_logged"))
+        }
+        XCTAssertEqual(WasteMac.posts.count, 2, "nothing more sent")
+        XCTAssertTrue(api.unconfirmedWaste.isEmpty)
+        XCTAssertNil(api.unconfirmedFirst["F-1"])
+    }
+
+    func testAChangedRetryAfterTheFirstNeverLandedIsANewSend() async throws {
+        let api = client()
+        await lostTwice(api)
+        WasteMac.store = try macBook([row("w_other", weight: 12, reason: "Someone else's")])
+        try await api.logWaste(edited, form: "F-1")
+        XCTAssertEqual(WasteMac.posts.count, 3)
+        XCTAssertNotEqual(WasteMac.posts[2].key, WasteMac.posts[0].key, "the changed form is a new request")
+        XCTAssertTrue(api.unconfirmedWaste.isEmpty)
+    }
+
+    func testAChangedRetryWithNoBookToReadSendsNothing() async throws {
+        let api = client()
+        await lostTwice(api)
+        WasteMac.store = nil
+        do { try await api.logWaste(edited, form: "F-1"); XCTFail("sent without knowing") } catch {
+            XCTAssertEqual(error as? WasteUnconfirmed, WasteUnconfirmed())
+        }
+        XCTAssertEqual(WasteMac.posts.count, 2)
+        XCTAssertTrue(api.unconfirmedWaste.contains("F-1"), "still held: the same form goes with the same key")
+    }
+
+    func testTheSameRetryStillReplaysWithoutAPull() async throws {
+        let api = client()
+        await lostTwice(api)
+        try await api.logWaste(entry(), form: "F-1")
+        XCTAssertEqual(Set(WasteMac.posts.map(\.key)).count, 1)
+        XCTAssertFalse(WasteMac.asked.contains("GET /api/store"), "an unchanged retry asks nothing first")
+    }
+
+    func testOnlyANewRowOfTheSameFailureCounts() {
+        let e = entry()
+        let store: [String: JSONValue] = ["wasteLog": .array([row("w_old"), row("w_new", weight: 38.0001)])]
+        XCTAssertFalse(KhaytAPIClient.wasteLanded(e, in: store, seen: ["w_old", "w_new"]), "both held before the send")
+        XCTAssertTrue(KhaytAPIClient.wasteLanded(e, in: store, seen: ["w_old"]))
+        XCTAssertFalse(KhaytAPIClient.wasteLanded(e, in: ["wasteLog": .array([row("w_x", reason: "Other")])], seen: []))
+    }
 }
 
 /// A Mac at `/api/status`, and its `/api/waste`. Everything else answers 500,
@@ -130,13 +218,17 @@ final class WasteMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var status = true
     nonisolated(unsafe) static var waste: Waste = .ok
     nonisolated(unsafe) static var posts: [(path: String, key: String?)] = []
-    static func reset() { status = true; waste = .ok; posts = [] }
+    /// `GET /api/store`'s answer; nil answers 500.
+    nonisolated(unsafe) static var store: String?
+    nonisolated(unsafe) static var asked: [String] = []
+    static func reset() { status = true; waste = .ok; posts = []; store = nil; asked = [] }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
         let path = request.url?.path ?? ""
+        Self.asked.append("\(request.httpMethod ?? "GET") \(path)")
         func answer(_ code: Int, _ body: String) {
             let r = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: "HTTP/1.1",
                                     headerFields: ["Content-Type": "application/json"])!
@@ -156,6 +248,10 @@ final class WasteMac: URLProtocol, @unchecked Sendable {
             case .timeout: client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
             case .refused: client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
             }
+            return
+        }
+        if path == "/api/store", request.httpMethod == "GET", let store = Self.store {
+            answer(200, store)
             return
         }
         answer(500, "{}")
