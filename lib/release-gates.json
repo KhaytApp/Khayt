@@ -46,6 +46,48 @@
  },
  "i18n": {
   "gates": {
+   "4.15.0": {
+    "ar": [
+     "تنتظر الموصلات على كل كمبيوتر حتى تؤكّد أول إرسال منها. منذ الإصدار 4.14.0، لا يرسل الموصل شيئًا من كمبيوتر حتى يؤكّده شخص على ذلك الكمبيوتر، مرة لكل دفتر يفتحه. توضّح النافذة ما يذهب وإلى أين. وحتى ذلك الحين تنتظر الأحداث ويُظهر الشريط الجانبي ذلك، وعند التأكيد يُرسل ما كان ينتظر.",
+     "لم يعد بإمكان رموز الواجهة البرمجية نقل طلب إلى عرض سعر أو إخراجه منه. صار ذلك يحتاج إلى quotes:write، ولا يمكن لأي رمز واجهة برمجية أن يحمله، لذا يُرفض أي تكامل كان يفعل ذلك برمز (403). افعل ذلك في التطبيق، أو دع العميل يقبل عبر رابط عرض السعر.",
+     "قد يتغيّر التدفق النقدي ودفتر اليومية لشهر مضى. صارت الدفعات تُقيَّد في يوم استلامها، والدفعة التي تُلغى أو تُخفَّض تُقيَّد في يوم التغيير، لذا قد يُظهر شهر سابق أرقامًا مختلفة بعد التحديث. إذا كنت قد أرسلت شهرًا إلى محاسبك، فصدّره قبل التحديث واحتفظ بتلك النسخة."
+    ],
+    "de": [
+     "Konnektoren warten auf jedem Computer, bis du ihr erstes Senden bestätigst. Seit 4.14.0 sendet ein Konnektor nichts von einem Computer, bis jemand an diesem Computer es bestätigt, einmal für jedes Buch, das er öffnet. Das Fenster zeigt, was wohin geht. Bis dahin warten Ereignisse, und die Seitenleiste sagt es; nach der Bestätigung wird gesendet, was gewartet hat.",
+     "API-Tokens können einen Auftrag nicht mehr in ein Angebot verschieben oder aus einem Angebot herausholen. Dafür ist jetzt quotes:write nötig, das kein API-Token haben kann; eine Integration, die das mit einem Token getan hat, wird abgelehnt (403). Mach es in der App, oder lass den Kunden über den Angebotslink zustimmen.",
+     "Cashflow und Buchungsjournal eines vergangenen Monats können sich ändern. Zahlungen werden jetzt am Tag ihres Eingangs gebucht, und eine gelöschte oder verringerte Zahlung an dem Tag, an dem du sie änderst; ein älterer Monat kann nach dem Update also andere Zahlen zeigen. Wenn du einen Monat schon an deine Buchhaltung geschickt hast, exportiere ihn vor dem Update und bewahre diese Kopie auf."
+    ],
+    "es": [
+     "Los conectores esperan en cada ordenador hasta que confirmes su primer envío. Desde la 4.14.0, un conector no envía nada desde un ordenador hasta que alguien en ese ordenador lo confirma, una vez por cada libro que abre. La ventana indica qué va a dónde. Hasta entonces, los eventos esperan y la barra lateral lo indica; al confirmar se envía lo que esperaba.",
+     "Los tokens de API ya no pueden pasar un trabajo a presupuesto ni sacarlo de presupuesto. Ahora hace falta quotes:write, que ningún token de API puede tener, así que una integración que lo hacía con un token se rechaza (403). Hazlo en la app, o deja que el cliente acepte desde el enlace del presupuesto.",
+     "El flujo de caja y el diario contable de un mes pasado pueden cambiar. Los pagos se registran ahora el día en que se recibieron, y un pago borrado o reducido, el día en que lo cambias, así que un mes anterior puede mostrar otras cifras después de la actualización. Si ya enviaste un mes a tu contable, expórtalo antes de actualizar y guarda esa copia."
+    ],
+    "fr": [
+     "Les connecteurs attendent sur chaque ordinateur que vous confirmiez leur premier envoi. Depuis la 4.14.0, un connecteur n’envoie rien depuis un ordinateur tant que quelqu’un sur cet ordinateur ne l’a pas confirmé, une fois pour chaque livre qu’il ouvre. La fenêtre indique ce qui va où. D’ici là, les événements attendent et la barre latérale le signale ; la confirmation envoie ce qui attendait.",
+     "Les jetons d’API ne peuvent plus faire passer une commande en devis ni l’en sortir. Il faut désormais quotes:write, qu’aucun jeton d’API ne peut avoir ; une intégration qui le faisait avec un jeton est donc refusée (403). Faites-le dans l’app, ou laissez le client accepter via le lien du devis.",
+     "La trésorerie et le journal comptable d’un mois passé peuvent changer. Les paiements sont désormais comptabilisés le jour où ils ont été reçus, et un paiement effacé ou réduit le jour où vous le modifiez ; un mois antérieur peut donc afficher d’autres chiffres après la mise à jour. Si vous avez déjà envoyé un mois à votre comptable, exportez-le avant la mise à jour et gardez cette copie."
+    ],
+    "ja": [
+     "コネクタは、各コンピュータで最初の送信を確認するまで待機します。4.14.0 以降、コネクタはそのコンピュータで誰かが確認するまで、そのコンピュータからは何も送信しません。確認は開くブックごとに 1 回です。確認画面には何がどこへ送られるかが表示されます。確認までの間、イベントは待機し、サイドバーにそのことが表示されます。確認すると、待機していたものが送信されます。",
+     "API トークンでは、ジョブを見積に移したり見積から戻したりできなくなりました。これには quotes:write が必要で、API トークンはこれを持てません。そのため、トークンでこれを行っていた連携は拒否されます（403）。アプリで行うか、お客様に見積のリンクから承認してもらってください。",
+     "過去の月のキャッシュフローと会計仕訳帳が変わることがあります。支払いは受け取った日に計上されるようになり、取り消しや減額はその変更をした日に計上されます。そのため、アップデート後に以前の月の数字が変わることがあります。すでに会計士に送った月がある場合は、アップデートの前に書き出して、そのコピーを保管してください。"
+    ],
+    "pt-BR": [
+     "Os conectores esperam em cada computador até você confirmar o primeiro envio. Desde a 4.14.0, um conector não envia nada de um computador até que alguém nesse computador confirme, uma vez para cada livro que ele abre. A janela mostra o que vai para onde. Até lá, os eventos esperam e a barra lateral avisa; ao confirmar, o que estava esperando é enviado.",
+     "Os tokens de API não podem mais mover um trabalho para orçamento nem tirá-lo de orçamento. Agora isso exige quotes:write, que nenhum token de API pode ter, então uma integração que fazia isso com um token é recusada (403). Faça isso no app ou deixe o cliente aceitar pelo link do orçamento.",
+     "O fluxo de caixa e o diário contábil de um mês passado podem mudar. Os pagamentos agora são lançados no dia em que foram recebidos, e um pagamento apagado ou reduzido no dia em que você o altera, então um mês anterior pode mostrar outros valores depois da atualização. Se você já enviou um mês ao seu contador, exporte-o antes de atualizar e guarde essa cópia."
+    ],
+    "tr": [
+     "Bağlayıcılar her bilgisayarda ilk gönderimlerini onaylamanızı bekler. 4.14.0’dan beri bir bağlayıcı, o bilgisayardaki biri onaylayana kadar o bilgisayardan hiçbir şey göndermez; bu onay açtığı her defter için bir kez verilir. Pencere neyin nereye gittiğini gösterir. O zamana kadar olaylar bekler ve kenar çubuğu bunu belirtir; onaylayınca bekleyenler gönderilir.",
+     "API anahtarları artık bir işi teklife taşıyamaz veya tekliften çıkaramaz. Bunun için artık quotes:write gerekir ve hiçbir API anahtarı buna sahip olamaz; bu yüzden bunu bir anahtarla yapan bir entegrasyon reddedilir (403). Bunu uygulamada yapın ya da müşterinin teklif bağlantısından kabul etmesini sağlayın.",
+     "Geçmiş bir ayın nakit akışı ve muhasebe yevmiyesi değişebilir. Ödemeler artık alındıkları gün kaydedilir; silinen veya düşürülen bir ödeme ise değiştirdiğiniz gün kaydedilir. Bu yüzden güncellemeden sonra eski bir ay farklı rakamlar gösterebilir. Bir ayı muhasebecinize zaten gönderdiyseniz, güncellemeden önce dışa aktarın ve o kopyayı saklayın."
+    ],
+    "zh": [
+     "连接器会在每台电脑上等待你确认首次发送。自 4.14.0 起，连接器在某台电脑上的人确认之前，不会从该电脑发送任何内容，每打开一个账本确认一次。确认窗口会说明什么发往哪里。在此之前，事件会等待，侧边栏也会提示；确认后，等待中的内容会立即发送。",
+     "API 令牌不能再把订单转为报价单，或把它从报价单中移出。这现在需要 quotes:write，而任何 API 令牌都不能拥有该权限，因此用令牌做这件事的集成会被拒绝（403）。请在应用中操作，或让客户通过报价单链接接受。",
+     "过去某个月的现金流和会计日记账可能会变化。现在付款按收到当天记账，清除或减少的付款按你修改的那天记账，因此更新后，以前的月份可能显示不同的数字。如果你已经把某个月发给会计，请在更新前导出它并保留那份副本。"
+    ]
+   },
    "4.11.0": {
     "ar": [
      "حدّث خيط على كل جهاز كمبيوتر قبل أن تستخدم أسعار المنتجات. المنتج الذي له أسعاره الخاصة يحتسب أجرة عمله مرة واحدة، على الطلب. أما الكمبيوتر الذي لا يزال على إصدار أقدم فيحتسب أجرة العمل هذه مرة أخرى على كل قطعة، فتُحسب أجرة العمل نفسها مرتين.",
