@@ -8733,12 +8733,16 @@ ipcMain.handle('hub:cloud-reset-password', async (_e, { url, email, code, newPas
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// The verify steps act for the shop's Cloud account: owner-only under the staff
+// lock, like Settings ▸ Khayt Cloud (PrinterPermission.mayUseShopCloud).
 ipcMain.handle('hub:cloud-request-verify', async (_e, { url, email } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { ok: false, error: 'not_permitted' };
   try { return { ok: true, ...(await cloudClient.requestVerify(url, { email })) }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
 ipcMain.handle('hub:cloud-verify-email', async (_e, { url, email, code } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { ok: false, error: 'not_permitted' };
   try { return { ok: true, ...(await cloudClient.verifyEmail(url, { email, code })) }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
@@ -8868,7 +8872,11 @@ ipcMain.handle('hub:cloud-billing-me', async (_e, { url, shopId, token } = {}) =
 
 // ── "Report a problem or idea…" (lib/beta-thanks.js; Figma 356:278) ──────────
 // The helpers-list line for the sheet: { status, body }.
+// Both act as the shop's Cloud account, so under the staff lock only a role with
+// cloud/edit may (PrinterPermission.mayUseShopCloud). Anyone else is answered
+// like a signed-out computer (401), and the sheet sends them to the web form.
 ipcMain.handle('hub:beta-thanks-me', async (_e, { url, shopId, token } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { status: 401, body: { error: 'not_permitted' } };
   try { return await cloudClient.betaThanksMe(url, shopId, cloudToken(token, url)); }
   catch (e) { return { status: 0, body: null, error: String(e && e.message || e) }; }
 });
@@ -8876,6 +8884,7 @@ ipcMain.handle('hub:beta-thanks-me', async (_e, { url, shopId, token } = {}) => 
 // and only the fields that rule returns are sent; the app and its version are
 // this process's own, not the window's word.
 ipcMain.handle('hub:beta-thanks-report', async (_e, { url, shopId, token, form, needHandle, lang, shot } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { status: 401, body: { error: 'not_permitted' } };
   const BT = require('./lib/beta-thanks.js');
   const bytes = shot && shot.bytes ? Buffer.from(shot.bytes) : null;
   const checked = BT.check(Object.assign({}, form, { shot: bytes ? { type: shot.type, size: bytes.length } : null }), { needHandle: needHandle === true });

@@ -3903,6 +3903,7 @@
   "report.web_opened": "Bildirim formu tarayıcınızda açıldı.",
   "report.unverified": "Khayt Cloud e-postanız henüz doğrulanmadı, bu yüzden uygulamadan gönderilen bildirimler sayılmıyor. Doğrulayın veya bu bildirimi web üzerinden gönderin.",
   "report.verify": "E-postamı doğrula",
+  "report.verify_owner": "Atölyenin Khayt Cloud e-postasını yalnızca sahip doğrulayabilir.",
   "report.send_web": "Web üzerinden gönder",
   "report.wait": "Bu saatte çok fazla bildirim var. {minutes} dk sonra tekrar deneyin.",
   "report.error": "Gönderilemedi. Bağlantıyı kontrol edip tekrar deneyin; yazdıklarınızın hiçbiri kaybolmadı.",

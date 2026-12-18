@@ -3904,6 +3904,7 @@
   "report.web_opened": "O formulário de relato abriu no seu navegador.",
   "report.unverified": "Seu e-mail do Khayt Cloud ainda não foi verificado, então relatos pelo app não contam. Verifique-o ou envie este relato pela web.",
   "report.verify": "Verificar meu e-mail",
+  "report.verify_owner": "Somente o proprietário pode verificar o e-mail do Khayt Cloud da oficina.",
   "report.send_web": "Enviar pela web",
   "report.wait": "Relatos demais nesta hora. Tente de novo em {minutes} min.",
   "report.error": "Não foi possível enviar. Confira a conexão e tente de novo; nada do que você escreveu se perdeu.",

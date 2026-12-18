@@ -3904,6 +3904,7 @@
   "report.web_opened": "The report form opened in your browser.",
   "report.unverified": "Your Khayt Cloud email isn’t verified yet, so reports from the app can’t be counted. Verify it, or send this report on the web.",
   "report.verify": "Verify my email",
+  "report.verify_owner": "Only the owner can verify the shop’s Khayt Cloud email.",
   "report.send_web": "Send it on the web",
   "report.wait": "Too many reports this hour. Try again in {minutes} min.",
   "report.error": "Couldn’t send. Check the connection and try again; nothing you typed is lost.",
