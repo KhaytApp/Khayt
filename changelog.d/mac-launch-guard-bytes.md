@@ -1,0 +1,1 @@
+- Mac: before opening a file, Khayt reads its first bytes and its Finder flags. A script, a program, a shortcut or a Finder alias named like a document is shown in Finder instead of opened, as on the desktop.
