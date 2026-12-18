@@ -443,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Defterden çalışılıyor · %@ itibarıyla";
+"connection.answer_as_of" = "Bilgisayarınızın son yanıtı · %@ itibarıyla";
 "connection.live_only" = "Mac’ten canlı · bu telefonda hiçbir şey saklanmıyor";
 "connection.refresh" = "Yenile";
 

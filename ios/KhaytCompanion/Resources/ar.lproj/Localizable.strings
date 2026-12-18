@@ -443,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "يعمل من الدفتر · كما في %@";
+"connection.answer_as_of" = "آخر ما أرسله حاسوبك · كما في %@";
 "connection.live_only" = "مباشر من الماك · لا يُحفظ شيء على هذا الهاتف";
 "connection.refresh" = "تحديث";
 

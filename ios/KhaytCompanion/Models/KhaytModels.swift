@@ -280,6 +280,11 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
     /// Codable mismatch throws for the whole array, so one field would empty
     /// every printer on the screen. It is read leniently and kept as text.
     let lastUpdated: String?
+    /// When the printer last ANSWERED (the computer's `lastOkAt`), kept as
+    /// text like `lastUpdated` and read just as leniently. `lastUpdated` moves
+    /// on a failed poll too; this one does not. Nil from a computer that does
+    /// not send it.
+    var lastOkAt: String?
     let apiType: String?
     /// What the printer needs, worst first (#2612), when the Mac sends it.
     var problems: [PrinterProblem] = []
@@ -297,7 +302,7 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, hasPrinterApi, state, progress, filename, timeRemaining, tempNozzle, tempBed, error,
-             lastUpdated, apiType, problems, waiting
+             lastUpdated, lastOkAt, apiType, problems, waiting
     }
 
     init(from decoder: Decoder) throws {
@@ -325,6 +330,13 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
             lastUpdated = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: ms / 1000))
         } else {
             lastUpdated = nil
+        }
+        if let text = try? c.decodeIfPresent(String.self, forKey: .lastOkAt) {
+            lastOkAt = text
+        } else if let ms = try? c.decodeIfPresent(Double.self, forKey: .lastOkAt) {
+            lastOkAt = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: ms / 1000))
+        } else {
+            lastOkAt = nil
         }
         apiType = try? c.decodeIfPresent(String.self, forKey: .apiType)
         problems = c.lossyList(PrinterProblem.self, forKey: .problems)

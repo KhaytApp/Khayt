@@ -924,8 +924,11 @@ final class KhaytAPIClient: ObservableObject {
         }
     }
 
-    func fetchStatus() async throws -> ShopStatus {
-        if let local = await fromBook({ try await $0.status() }) { return local }
+    /// `fromMac`: the Mac's own answer, now, or an error; never the book's
+    /// status nor a remembered answer. For "Test connection" and pairing,
+    /// which say whether the Mac answers.
+    func fetchStatus(fromMac: Bool = false) async throws -> ShopStatus {
+        if !fromMac, let local = await fromBook({ try await $0.status() }) { return local }
         // A phone with no book (a floor phone) learns the shop's internet
         // switch from this answer (#2640, H1). The Mac includes `network` only
         // for a request whose device signature verified, and signs its answer
@@ -946,7 +949,7 @@ final class KhaytAPIClient: ObservableObject {
             // Refused or unreadable: the plain read below, as before. Nothing
             // it says touches the gate.
         }
-        return try await get(Self.statusPath, requiresPin: false, as: ShopStatus.self)
+        return try await get(Self.statusPath, requiresPin: false, as: ShopStatus.self, remembers: !fromMac)
     }
 
     static let statusPath = "/api/status?format=json"
@@ -1095,8 +1098,13 @@ final class KhaytAPIClient: ObservableObject {
         return snap
     }
 
+    /// Only an answer the Mac gave NOW. Never the remembered one: off the
+    /// shop's Wi-Fi, `get` handed back the last answer the phone had stored,
+    /// hours old, and it went out as the shop's own live reading ("LIVE 5 s
+    /// ago", Big U1 still at 7 % of an earlier job). It even counted as a
+    /// success, so the relay was never asked (Dec 18).
     func fetchMachinesLive() async throws -> [MachineLiveStatus] {
-        try await get("/api/machines/live", requiresPin: true, as: [MachineLiveStatus].self)
+        try await get("/api/machines/live", requiresPin: true, as: [MachineLiveStatus].self, remembers: false)
     }
 
     /// One job by id — open or among the recent finished ones — for a screen
@@ -4673,7 +4681,9 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.isConfigured else { throw KhaytAPIError.notConfigured }
         let status: ShopStatus
         do {
-            status = try await fetchStatus()
+            // The Mac itself: off its Wi-Fi, the book's status or a remembered
+            // answer read "Connected. 3 jobs in the queue" (Dec 18 sweep).
+            status = try await fetchStatus(fromMac: true)
         } catch let err as KhaytAPIError {
             switch err {
             case .transport, .notConfigured, .invalidURL:
@@ -4689,7 +4699,7 @@ final class KhaytAPIClient: ObservableObject {
             )
         }
         do {
-            _ = try await fetchQueue()
+            _ = try await get("/api/queue", requiresPin: true, as: [QueueOrder].self, remembers: false)
         } catch let err as KhaytAPIError {
             if case .unauthorized = err {
                 throw KhaytAPIError.unauthorized
@@ -4717,7 +4727,11 @@ final class KhaytAPIClient: ObservableObject {
      * unreachability is papered over, and even then the staleness is published
      * rather than pretended away.
      */
-    private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type) async throws -> T {
+    ///
+    /// `remembers: false` is for what is only true NOW (the printers' live
+    /// readings): neither stored nor served from the store.
+    private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type,
+                                 remembers: Bool = true) async throws -> T {
         let started = ShopGate.generation
         do {
             let (data, response) = try await request(path: path, method: "GET", body: nil, requiresPin: requiresPin)
@@ -4726,11 +4740,12 @@ final class KhaytAPIClient: ObservableObject {
                 throw try decodeAPIError(data, status: http.statusCode)
             }
             let value = try JSONDecoder().decode(T.self, from: data)
+            guard remembers else { return value }
             await CompanionCache.shared.store(value, for: path, startedUnder: started)
             servingCachedSince = nil
             return value
         } catch {
-            guard Self.isUnreachable(error),
+            guard remembers, Self.isUnreachable(error),
                   let cached = await CompanionCache.shared.load(T.self, for: path) else { throw error }
             servingCachedSince = cached.storedAt
             return cached.value

@@ -24,6 +24,16 @@ final class SyncChipTests: XCTestCase {
         XCTAssertEqual(s?.line, L10n.tr("connection.unreachable"))
     }
 
+    /// No book and no Mac, with the Mac's last answers on screen: their age
+    /// is said, never left to read as now (Dec 18 sweep).
+    func testNoBookShowingTheMacsLastAnswerSaysItsAge() {
+        let at = Date(timeIntervalSinceNow: -3 * 3600)
+        let items = SyncItem.list(SyncInputs(holdsBook: false, macInReach: false, answerAsOf: at))
+        XCTAssertEqual(items.first?.tone, .alarm)
+        XCTAssertEqual(items.map(\.title).last, L10n.format("connection.answer_as_of", ConnectionBanner.asOfWhen(at)))
+        XCTAssertEqual(SyncItem.list(SyncInputs(holdsBook: false, macInReach: false)).count, 1, "nothing stored: no age line")
+    }
+
     func testTheLoudestStripLeadsAndRefusalsAreCounted() {
         let s = SyncSummary.make(SyncItem.list(SyncInputs(
             macInReach: false, pendingCount: 2,

@@ -443,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "使用账本中的数据 · 截至 %@";
+"connection.answer_as_of" = "电脑的最后回复 · 截至 %@";
 "connection.live_only" = "来自 Mac 的实时数据 · 此 iPhone 上不保存任何内容";
 "connection.refresh" = "刷新";
 
