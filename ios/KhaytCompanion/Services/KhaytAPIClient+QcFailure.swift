@@ -161,8 +161,8 @@ enum QcFailPhone {
 
 extension KhaytAPIClient {
     #if DEBUG
-    /// `-KhaytQcFailShot on|off|required` with the sample shop: QC switched on
-    /// or off (or an inspector required), Sara on the staff, and the QC job's
+    /// `-KhaytQcFailShot on|off|required|route` with the sample shop: QC switched on
+    /// or off (or an inspector required, or QF·7's Scrap only by the route), Sara on the staff, and the QC job's
     /// page opens the sheet filled as the frames are (531:3), for the
     /// screenshots. Debug builds only.
     nonisolated(unsafe) static var debugQcFailShot: String?
@@ -224,6 +224,8 @@ extension KhaytAPIClient {
         if let mode = Self.debugQcFailShotMode {
             state.reprintFlow = mode != "off"
             state.requireInspector = mode == "required"
+            // `route`: QF·7, as a phone without the book shows it.
+            if mode == "route" { state.byRoute = true }
         }
         #endif
         return state
