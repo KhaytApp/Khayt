@@ -2487,6 +2487,8 @@ function cloudSyncDeps() {
       for (const o of printLog) if (!swept || ids.has(String(o && o.id))) P.settleAboveBill(o, ctx);
       if (!swept && typeof P.settingsAreTheShops === 'function' && P.settingsAreTheShops(settings)) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
       restoreGiftCardsAfterMerge(merged);
+      // A phone's offline jobs, numbered by main once this merge is saved (renderer/invoicing.js).
+      if (typeof numberArrivedPhoneJobs === 'function') Promise.resolve().then(() => numberArrivedPhoneJobs()).catch(() => {});
     },
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,

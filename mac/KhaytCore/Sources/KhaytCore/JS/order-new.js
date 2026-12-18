@@ -311,14 +311,17 @@
    *
    * Owed when the job is not a quote still waiting for its answer
    * (`awaitingApproval`), was not cancelled, has neither spelling of the
-   * number, and `beganAsQuote`. A job that was never a quote is left alone —
-   * its id IS its invoice number.
+   * number, and `beganAsQuote` — or carries `numberOwed` (a job a phone made
+   * offline, Dev Hub Dec 18: its number comes from the computer that owns the
+   * counter, `numberOnArrival`). Any other job that was never a quote is left
+   * alone — its id IS its invoice number, and an older phone job, whose
+   * invoice may already have gone out under that id, is never renumbered.
    */
   function invoiceNumberOwed(order, settings) {
     if (!order || typeof order !== 'object') return false;
     if (order.status === 'cancelled' || awaitingApproval(order)) return false;
     if (hasInvoiceNumber(order)) return false;
-    return beganAsQuote(order, settings);
+    return order.numberOwed === true || beganAsQuote(order, settings);
   }
 
   /**
@@ -345,8 +348,59 @@
     const n = allocateInvoiceNumber(settings, year, orders);
     order.invoiceNum = n;
     order.invoiceNumber = n;
+    delete order.numberOwed;
     stampNewlyIssued(order, settings, clients);
     return n;
+  }
+
+  /**
+   * PHONE JOBS NUMBERED ON ARRIVAL (Dev Hub, Dec 18). A job a phone made offline carries
+   * `numberOwed` (newOrder `ctx.numberOwed`); the first computer that sees it — a phone's changes
+   * folded, or the cloud's book merged — gives it the next number here, by the one rule
+   * (`ensureInvoiceNumber`). Run INSIDE that computer's write, on the newest book, by the computer
+   * that owns the counter: `book.settings` is advanced in place and `book.printLog` gets the numbered
+   * jobs as new objects. Oldest first (the log is newest first), so the numbers follow the order the
+   * jobs were made in. Returns the ids numbered, in that order.
+   */
+  function numberOnArrival(book, year) {
+    if (!book || typeof book !== 'object' || !Array.isArray(book.printLog)) return [];
+    if (!book.settings || typeof book.settings !== 'object') return [];
+    const log = book.printLog;
+    const given = [];
+    for (let i = log.length - 1; i >= 0; i--) {
+      const o = log[i];
+      if (!o || typeof o !== 'object' || o.numberOwed !== true || !invoiceNumberOwed(o, book.settings)) continue;
+      const next = Object.assign({}, o);
+      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients) == null) continue;
+      log[i] = next;
+      given.push(next.id);
+    }
+    return given;
+  }
+
+  /**
+   * THE NUMBER IS WRITE-ONCE ACROSS SYNC (Dev Hub, Dec 18). A device that edits a job before it has
+   * pulled the number a computer gave it sends the whole job back without one; whichever host takes
+   * that edit in (a fold, a merge) keeps the number and issue stamp the book held
+   * (`keepIssuedFromDisk`, the window-save rule). `held` is the log BEFORE the edit was taken in;
+   * `log` the log after, changed in place. Only a number DROPPED is kept: a job whose number another
+   * computer changed (the renumber tool) takes that change. Returns the ids kept.
+   */
+  function keepNumbers(log, held) {
+    if (!Array.isArray(log) || !Array.isArray(held)) return [];
+    const was = new Map();
+    for (const o of held) if (o && typeof o === 'object' && o.id != null && hasInvoiceNumber(o) && !was.has(String(o.id))) was.set(String(o.id), o);
+    if (!was.size) return [];
+    const kept = [];
+    for (let i = 0; i < log.length; i++) {
+      const o = log[i];
+      if (!o || typeof o !== 'object' || o.id == null || hasInvoiceNumber(o)) continue;
+      const w = was.get(String(o.id));
+      if (!w) continue;
+      log[i] = keepIssuedFromDisk(o, w);
+      kept.push(o.id);
+    }
+    return kept;
   }
 
   /**
@@ -424,6 +478,7 @@
     const next = Object.assign({}, job);
     next.invoiceNumber = diskJob.invoiceNumber || diskJob.invoiceNum;
     next.invoiceNum = diskJob.invoiceNum || diskJob.invoiceNumber;
+    delete next.numberOwed;   // numbered: owed nothing now (a phone job, numberOnArrival)
     return takeIssueStamp(next, diskJob);
   }
 
@@ -1036,6 +1091,11 @@
     // (`issuedWithoutNumber`, #3255). It is stamped when it is first numbered or invoiced.
     if (invoice) stampIssued(created, settings, c.clients, { newlyIssued: true });
     if (offline) delete created.jobNumber;
+    // OWED A NUMBER (Dev Hub, Dec 18): made offline by a phone whose book has a computer that owns
+    // the counter (`ctx.numberOwed`, the phone's say). That computer numbers it on arrival
+    // (`numberOnArrival`); until then its invoice is not issued (`invoiceNumberOwed`). Without the
+    // flag, an offline job is numbered by its id, as before.
+    if (offline && !asQuote && c.numberOwed === true) created.numberOwed = true;
     return created;
   }
 
@@ -1150,7 +1210,7 @@
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, inShopCurrency, overheadHours, isAgreed,
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
-    awaitingApproval, RENUMBER_FIELDS,
+    awaitingApproval, RENUMBER_FIELDS, numberOnArrival, keepNumbers,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderNew = api;
