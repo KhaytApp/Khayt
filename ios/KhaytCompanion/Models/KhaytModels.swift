@@ -699,6 +699,18 @@ enum OrderStatus: String, CaseIterable, Hashable, Sendable {
     /// behind it, not a column the phone drags a card into.
     static let assignable: [OrderStatus] = [.pending, .printing, .post, .qc, .on_hold]
 
+    /// A job in QC leaves it by passing (Completed) or being put on hold.
+    /// Back to Pending, Printing or Post-processing is a FAILED check, which
+    /// records the failure and its waste: that is the Mac's (Turki, Dec 16:
+    /// a job in QC is only failed, never cancelled or simply moved back).
+    static let qcSendsBack: Set<OrderStatus> = [.pending, .printing, .post]
+
+    /// Would moving a job from `from` to `to` skip recording a QC failure?
+    static func qcHoldsMove(from: String, to: String) -> Bool {
+        guard from == OrderStatus.qc.rawValue, let to = OrderStatus(rawValue: to) else { return false }
+        return qcSendsBack.contains(to)
+    }
+
     var nextInQueue: OrderStatus? {
         switch self {
         case .pending: return .printing

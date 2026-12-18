@@ -1,0 +1,1 @@
+- iPhone: a job in QC can no longer be moved back to Pending, Printing or Post-processing from the job page, whether from the stage stepper or the "fail check" step. That move skipped recording the QC failure and its waste. Completed and On hold still work. The phone now says to record the QC result on the Mac.
