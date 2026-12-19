@@ -381,19 +381,19 @@ struct CustomerRecordsSection: View {
                 .disabled(busy || shop.source.build == nil
                           || (!shop.customerRecordsReady && !shop.customerRecordsOn))
             Text(shop.words.callIt("mac.cr_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !shop.customerRecordsReady {
                 Label(shop.words.callIt("mac.cr_held"), systemImage: "lock")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if shop.customerRecordsOn && !Shop.cloudConnected(shop.settingsDict) {
                 Label(shop.words.callIt("mac.cr_needs_cloud"), systemImage: "icloud.slash")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let said = shop.customerRecordsSaid {
                 Text(said)
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(shop.customerRecordsProblem
                                      ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)

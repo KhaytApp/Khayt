@@ -57,8 +57,8 @@ struct ConvertSheet: View {
 
     var body: some View {
         SheetFrame(width: Self.width) {
-            Text(words.callIt("conv.title")).font(.headline)
-            Text(request.file.title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(words.callIt("conv.title")).font(TypeScale.title())
+            Text(request.file.title).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
@@ -74,7 +74,7 @@ struct ConvertSheet: View {
 
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let preview, preview.ok {
                 summary(preview)
@@ -125,7 +125,7 @@ struct ConvertSheet: View {
     @ViewBuilder private func summary(_ p: KhaytEngine.ConvertPreview) -> some View {
         let m = p.meta
         VStack(alignment: .leading, spacing: 6) {
-            Text(words.callIt("conv.detected") + " · " + (p.flavour ?? "")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("conv.detected") + " · " + (p.flavour ?? "")).font(TypeScale.caption()).foregroundStyle(.secondary)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
                 if let printer = m?.printerModel, !printer.isEmpty { fact("conv.src_printer", printer) }
                 if let mesh = request.file.mesh {
@@ -141,14 +141,14 @@ struct ConvertSheet: View {
                     fact("conv.src_time", PrintFigures.duration(minutes: minutes, words))
                 }
             }
-            .font(.callout)
+            .font(TypeScale.body())
             if !colours.isEmpty {
                 HStack(spacing: 4) {
                     ForEach(Array(colours.enumerated()), id: \.offset) { _, f in
                         Swatch(rgb: Swatch.rgb(fromHex: f.color), size: 14)
                     }
                     Text(Money.quantity(Double(colours.count), decimals: 0) + " " + words.callIt("conv.colours"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
         }
@@ -173,20 +173,20 @@ struct ConvertSheet: View {
                     Label(words.callIt("conv.fit_no"), systemImage: "exclamationmark.triangle")
                         .foregroundStyle(Khayt.attention)
                     ForEach(warnings, id: \.self) { w in
-                        Text(w).font(.caption).foregroundStyle(.secondary)
+                        Text(w).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .font(.callout)
+                .font(TypeScale.body())
             } else {
                 Label(words.callIt("conv.fit_ok"), systemImage: "checkmark.circle")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.secondary)
+        Text(text).font(TypeScale.body()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -267,10 +267,10 @@ struct ConvertSheet: View {
             ForEach(Array(colours.enumerated()), id: \.offset) { i, f in
                 HStack(spacing: 8) {
                     Swatch(rgb: Swatch.rgb(fromHex: f.color), size: 16)
-                    Text((f.color ?? "").uppercased()).font(.callout.monospaced())
+                    Text((f.color ?? "").uppercased()).font(TypeScale.body().monospaced())
                     if let g = f.grams {
                         Text(Money.grams(g) + " " + words.callIt("common.grams"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Picker("", selection: Binding(get: { i < slotMap.count ? slotMap[i] : i },
@@ -285,7 +285,7 @@ struct ConvertSheet: View {
             }
             if Set(slotMap).count != slotMap.count {
                 Label(words.callIt("conv.dup_slots"), systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -306,7 +306,7 @@ struct ConvertSheet: View {
                     ForEach(match.rows, id: \.index) { row in
                         HStack(spacing: 8) {
                             Swatch(rgb: Swatch.rgb(fromHex: row.hex), size: 16)
-                            Image(systemName: "arrow.forward").foregroundStyle(.secondary).font(.caption)
+                            Image(systemName: "arrow.forward").foregroundStyle(.secondary).font(TypeScale.caption())
                             Swatch(rgb: Swatch.rgb(fromHex: row.spoolHex), size: 16)
                             Picker("", selection: Binding(get: { row.slot }, set: { moveRow(row.index, to: $0) })) {
                                 ForEach(match.usable, id: \.self) { s in
@@ -317,20 +317,20 @@ struct ConvertSheet: View {
                             .frame(width: 110)
                             Text(words.callIt("conv.spool_q_" + row.quality) + " · ΔE "
                                  + Money.quantity(row.deltaE, decimals: 0))
-                                .font(.caption).foregroundStyle(row.quality == "poor" ? Khayt.attention : .secondary)
+                                .font(TypeScale.caption()).foregroundStyle(row.quality == "poor" ? Khayt.attention : .secondary)
                             if row.materialMismatch, let spool = row.spoolMaterial {
                                 Label(spool, systemImage: "exclamationmark.triangle")
-                                    .font(.caption).foregroundStyle(Khayt.attention)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             }
                         }
                     }
                 }
                 ForEach(spoolWarnings(match), id: \.self) { w in
-                    Text(w).font(.caption).foregroundStyle(.secondary)
+                    Text(w).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let status = spoolStatus(match, colours: colours.count) {
-                    Text(status.text).font(.callout)
+                    Text(status.text).font(TypeScale.body())
                         .foregroundStyle(status.refused ? Khayt.attention : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -402,26 +402,26 @@ struct ConvertSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 note(words.callIt("conv.fs_toggle", ["n": .string(Money.quantity(
                     Double(max(0, colours.count - (p.maxColors ?? 0))), decimals: 0))]))
-                Text(words.callIt("conv.fs_load")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("conv.fs_load")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 HStack(spacing: 10) {
                     ForEach(Array(heads.enumerated()), id: \.offset) { _, h in
                         HStack(spacing: 4) {
                             Swatch(rgb: Swatch.rgb(fromHex: h.hex), size: 16)
-                            Text(h.hex).font(.caption.monospaced())
+                            Text(h.hex).font(TypeScale.caption().monospaced())
                         }
                     }
                 }
-                Text(words.callIt("conv.fs_mixes")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("conv.fs_mixes")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 if (fs.mixes ?? []).isEmpty {
                     note(words.callIt("conv.fs_no_mix"))
                 }
                 ForEach(Array((fs.mixes ?? []).enumerated()), id: \.offset) { _, mix in
                     HStack(spacing: 6) {
                         Swatch(rgb: Swatch.rgb(fromHex: mix.srcHex), size: 14)
-                        Image(systemName: "arrow.forward").font(.caption).foregroundStyle(.secondary)
-                        Text(recipe(mix, heads: heads)).font(.caption)
+                        Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(.secondary)
+                        Text(recipe(mix, heads: heads)).font(TypeScale.caption())
                         if let de = mix.deltaE {
-                            Text("ΔE " + Money.quantity(de, decimals: 1)).font(.caption).foregroundStyle(.secondary)
+                            Text("ΔE " + Money.quantity(de, decimals: 1)).font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -451,13 +451,13 @@ struct ConvertSheet: View {
                 if swaps.isEmpty {
                     note(words.callIt("conv.band_no_swap"))
                 } else {
-                    Text(words.callIt("conv.band_pauses")).font(.caption).foregroundStyle(.secondary)
+                    Text(words.callIt("conv.band_pauses")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     ForEach(Array(swaps.enumerated()), id: \.offset) { _, s in
                         HStack(spacing: 6) {
                             Swatch(rgb: Swatch.rgb(fromHex: s.toColour), size: 14)
                             Text(words.callIt("conv.band_swap_at", [
                                 "h": .string(Money.quantity(Double(s.toolhead), decimals: 0)),
-                                "z": .string(Money.quantity(s.z, decimals: 1))])).font(.caption)
+                                "z": .string(Money.quantity(s.z, decimals: 1))])).font(TypeScale.caption())
                         }
                     }
                 }

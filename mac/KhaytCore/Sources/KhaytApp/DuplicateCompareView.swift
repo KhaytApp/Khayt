@@ -49,11 +49,11 @@ struct DuplicateCompareView: View {
             header
             if compare.kind == .looksSame {
                 Label(w.callIt("mac.lh_mirror_note"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Label(w.callIt("mac.dup_suggested"), systemImage: "sparkles")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ScrollView([.horizontal, .vertical]) {
@@ -63,9 +63,9 @@ struct DuplicateCompareView: View {
                 .padding(2)
             }
             Toggle(w.callIt("mac.dup_bring"), isOn: $bringAcross)
-            Text(w.callIt("mac.dup_trash_note")).font(.caption).foregroundStyle(.secondary)
+            Text(w.callIt("mac.dup_trash_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             if let refused {
-                Label(refused, systemImage: "exclamationmark.triangle").foregroundStyle(Khayt.late).font(.callout)
+                Label(refused, systemImage: "exclamationmark.triangle").foregroundStyle(Khayt.late).font(TypeScale.body())
             }
             footer
         }
@@ -99,8 +99,8 @@ struct DuplicateCompareView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(w.callIt(compare.kind == .sameFile ? "mac.lh_same_file" : "mac.lh_looks_same"))
-                .font(.title2.weight(.semibold))
-            Text(copies.first?.name ?? "").font(.headline).foregroundStyle(.secondary).lineLimit(1)
+                .font(TypeScale.title(weight: .semibold))
+            Text(copies.first?.name ?? "").font(TypeScale.title()).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
             Button(w.callIt("common.cancel"), action: close).keyboardShortcut(.cancelAction)
         }
@@ -131,7 +131,7 @@ struct DuplicateCompareView: View {
                 .frame(height: 180)
                 .frame(maxWidth: .infinity)
                 .opacity(isKept ? 1 : 0.5)
-            Text(file.name).font(.headline).lineLimit(2)
+            Text(file.name).font(TypeScale.title()).lineLimit(2)
             ForEach(Self.rowKeys, id: \.self) { key in
                 let value = fact(key, file)
                 let differs = Set(copies.map { fact(key, $0) }).count > 1
@@ -140,7 +140,7 @@ struct DuplicateCompareView: View {
                     Spacer(minLength: 8)
                     Text(value).fontWeight(differs ? .semibold : .regular).lineLimit(1).truncationMode(.middle)
                 }
-                .font(.callout)
+                .font(TypeScale.body())
                 .padding(.horizontal, 6).padding(.vertical, 3)
                 .background(differs ? Khayt.attention.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
             }
@@ -195,7 +195,7 @@ struct DuplicateCompareView: View {
 
     private var footer: some View {
         HStack {
-            Text(summary).font(.callout.weight(.semibold))
+            Text(summary).font(TypeScale.body(weight: .semibold))
             Spacer()
             Button(w.callIt("mac.dup_apply")) { refused = nil; confirming = true }
                 .buttonStyle(.borderedProminent)

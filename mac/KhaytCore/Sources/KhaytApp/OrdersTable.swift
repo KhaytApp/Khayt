@@ -284,7 +284,7 @@ struct JobTitleCell: View {
             // data. Never truncated: the title gives way first.
             if job.nonBusiness == true {
                 Text(shop.words.callIt("mac.own_print"))
-                    .font(.caption2)
+                    .font(TypeScale.caption())
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .overlay(Capsule().strokeBorder(.tertiary, lineWidth: 1))
                     .foregroundStyle(.secondary)
@@ -296,7 +296,7 @@ struct JobTitleCell: View {
             // job is opened. Never truncated, like "Own print".
             if job.paidAfterVoid != nil {
                 Text(shop.words.callIt("log.paid_after_void"))
-                    .font(.caption2.weight(.semibold))
+                    .font(TypeScale.caption(weight: .semibold))
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(Capsule().fill(Khayt.late.opacity(0.15)))
                     .foregroundStyle(Khayt.late)
@@ -305,7 +305,7 @@ struct JobTitleCell: View {
             }
             if let matchedLot {
                 Text(shop.words.callIt("mac.lot_label", ["lot": .string(matchedLot)]))
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .lineLimit(1).fixedSize()
             }
             // THE ID WHOLE OR NOT AT ALL. Squeezed by the "Own print" tag it
@@ -314,7 +314,7 @@ struct JobTitleCell: View {
             // still opens the job either way.
             ViewThatFits(in: .horizontal) {
                 Text(job.reference)
-                    .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                     .lineLimit(1).fixedSize()
                 Color.clear.frame(width: 0, height: 0)
             }
@@ -360,7 +360,7 @@ private struct ColourPill: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2)
+            .font(TypeScale.caption())
             .padding(.horizontal, 5).padding(.vertical, 1)
             .background(Khayt.recessed, in: Capsule())
             .foregroundStyle(.secondary)
@@ -717,7 +717,7 @@ private struct Owed: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else if job.isSettled {
             Text(words.callIt("mac.settled"))
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(Khayt.faint)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else {

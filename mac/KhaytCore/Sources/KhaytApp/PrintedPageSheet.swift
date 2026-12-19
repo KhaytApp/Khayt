@@ -22,7 +22,7 @@ struct PrintedPageSheet: View {
                 .frame(minWidth: 520, minHeight: 560)
             Divider()
             HStack {
-                Text(request.title).font(.callout).foregroundStyle(.secondary)
+                Text(request.title).font(TypeScale.body()).foregroundStyle(.secondary)
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.pendingPrintedPage = nil }
                     .keyboardShortcut(.cancelAction)

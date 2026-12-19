@@ -27,9 +27,9 @@ struct ImportRequestSheet: View {
     var body: some View {
         SheetFrame(width: 640) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(w.callIt("import.sheet_title", ["device": .string(device)])).font(.headline)
+                Text(w.callIt("import.sheet_title", ["device": .string(device)])).font(TypeScale.title())
                 Text(w.callIt("import.sheet_intro"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let done {
@@ -39,7 +39,7 @@ struct ImportRequestSheet: View {
                     .foregroundStyle(Khayt.done)
                 if done.couldNotApply > 0 {
                     Text(w.counting(done.couldNotApply, "import.could_not_apply_n"))
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                 }
             } else if !loaded {
                 ProgressView().frame(maxWidth: .infinity)
@@ -48,17 +48,17 @@ struct ImportRequestSheet: View {
             } else {
                 ForEach(model.rows) { row in group(row) }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(w.callIt("import.note_label", ["device": .string(device)])).font(.callout.weight(.semibold))
+                    Text(w.callIt("import.note_label", ["device": .string(device)])).font(TypeScale.body(weight: .semibold))
                     TextField(w.callIt("import.note_placeholder"), text: $note, axis: .vertical)
                         .lineLimit(2...4)
                         .onChange(of: note) { _, v in if v.count > 280 { note = String(v.prefix(280)) } }
                     Toggle(w.callIt("import.notify_apps"), isOn: $notifyApps)
-                    Text(w.callIt("import.left_note")).font(.caption).foregroundStyle(.secondary)
+                    Text(w.callIt("import.left_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
             if let problem = shop.importOnceProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
         } footer: {
             HStack {
@@ -110,20 +110,20 @@ struct ImportRequestSheet: View {
         let blocked = r.untakeable != nil
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text(r.title).font(.body.weight(.semibold))
+                Text(r.title).font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(r.kind == "delete" ? Khayt.late : .primary)
                 Text("·").foregroundStyle(.secondary)
                 Text(w.callIt(SyncLossesSheet.kindKey(r.collection))).foregroundStyle(.secondary)
                 if r.stale {
                     Text(w.callIt("import.stale_badge"))
-                        .font(.caption).padding(.horizontal, 6).padding(.vertical, 1)
+                        .font(TypeScale.caption()).padding(.horizontal, 6).padding(.vertical, 1)
                         .background(Capsule().fill(Khayt.attention.opacity(0.15)))
                         .foregroundStyle(Khayt.attention)
                 }
             }
             if let why = r.untakeable {
                 Text(Self.reason(why, words: w, kind: r.kind))
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
             } else {
                 takeable(r)
             }
@@ -140,7 +140,7 @@ struct ImportRequestSheet: View {
                 Text(w.callIt("import.create"))
             }
             if let dup = r.maybeDuplicateOf {
-                Text(w.callIt("import.may_exist", ["id": .string(dup)])).font(.callout).foregroundStyle(Khayt.attention)
+                Text(w.callIt("import.may_exist", ["id": .string(dup)])).font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
         }
         if r.kind == "delete" {
@@ -157,7 +157,7 @@ struct ImportRequestSheet: View {
                 HStack(alignment: .firstTextBaseline) {
                     fieldLine(r, f)
                     Text("— " + Self.reason(f.block ?? "not_importable", words: w, kind: r.kind))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
         }
@@ -170,7 +170,7 @@ struct ImportRequestSheet: View {
             }
         }
         if !r.stock.isEmpty {
-            Text(w.callIt("import.stock_info")).font(.callout).foregroundStyle(.secondary)
+            Text(w.callIt("import.stock_info")).font(TypeScale.body()).foregroundStyle(.secondary)
         }
         if let p = r.payment { paymentBlock(r, p) }
         if r.fields.contains(where: { $0.takeable && !$0.money }) {
@@ -200,7 +200,7 @@ struct ImportRequestSheet: View {
                     Text("· " + [ImportSheetModel.str(o["at"]).map { String($0.prefix(10)) },
                                  ImportSheetModel.num(o["added"]).map { Money.text($0, shop.currency) },
                                  ImportSheetModel.str(o["method"])].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
             Toggle(isOn: tick(r.key, \.pay)) {
@@ -216,9 +216,9 @@ struct ImportRequestSheet: View {
                 }
             }
             if !model.paymentReady(r.key) {
-                Text(w.callIt("import.payment_incomplete")).font(.caption).foregroundStyle(Khayt.attention)
+                Text(w.callIt("import.payment_incomplete")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
-            Text(w.callIt("import.paid_never")).font(.caption).foregroundStyle(.secondary)
+            Text(w.callIt("import.paid_never")).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
         .padding(6)
         .background(RoundedRectangle(cornerRadius: 6).fill(Khayt.attention.opacity(0.10)))
@@ -301,12 +301,12 @@ struct ImportKeptSheet: View {
 
     var body: some View {
         SheetFrame(width: 560) {
-            Text(shop.words.callIt("import.kept_title")).font(.headline)
+            Text(shop.words.callIt("import.kept_title")).font(TypeScale.title())
             ForEach(shop.importKept, id: \.requestId) { e in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(shop.words.callIt("import.sheet_title", ["device": .string(shop.importDeviceName(e.device))]))
-                            .font(.body.weight(.semibold))
+                            .font(TypeScale.body(weight: .semibold))
                         Spacer()
                         Button(shop.words.callIt("import.kept_dismiss")) {
                             shop.dismissImportLosses(ImportRequests.Ref(device: e.device, requestId: e.requestId))
@@ -317,7 +317,7 @@ struct ImportKeptSheet: View {
                         let reason: String = { if case .object(let o) = raw, case .string(let r)? = o["reason"] { return r }; return "declined" }()
                         Text(loss.title + " · " + shop.words.callIt(SyncLossesSheet.kindKey(loss.collection)) + " · "
                              + ImportRequestSheet.reason(reason, words: shop.words, kind: ""))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                     }
                 }
                 Divider()
