@@ -91,6 +91,17 @@ import KhaytCore
         #expect(CameraFeed.feed(machine: Camera.feedRecord(u1), place: .live) == .poll(everyMs: 1000), "a U1 keeps its still")
     }
 
+    @Test("the review scene's camera plays its stream, and its frame comes through the cutter whole")
+    @MainActor func reviewScene() throws {
+        let cam = try #require(Snapshot.streamCamera())
+        #expect(CameraFeed.feed(machine: Camera.feedRecord(cam), place: .live)
+                == .stream("http://192.168.1.52/webcam/?action=stream"))
+        let jpeg = Snapshot.streamFrame()
+        #expect(jpeg.starts(with: [0xFF, 0xD8]))
+        var bytes = Data("--frame\r\nContent-Type: image/jpeg\r\n\r\n".utf8) + jpeg + Data("\r\n--frame\r\n".utf8)
+        #expect(MjpegStream.frames(&bytes) == [jpeg])
+    }
+
     @Test("the stream is wired where the shared rule is asked, dialled at the pinned address, gated, with no key")
     func wired() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

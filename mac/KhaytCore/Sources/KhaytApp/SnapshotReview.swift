@@ -325,6 +325,24 @@ extension Snapshot {
         } else {
             notes.append("[\(lang)] c2b-sheet-*: the sample has no part-paid job")
         }
+        // 4b (Figma 268:151 frame C): the larger live view PLAYING a camera's
+        // MJPEG stream. A made-up crowsnest camera with a stream and no still,
+        // so the shared rule must pick the stream (said in a note if it does
+        // not). Its frame is a drawn picture sent through the player's own
+        // frame cutter as MJPEG bytes; nothing is dialled.
+        if let cam = Self.streamCamera() {
+            if case .stream? = CameraFeed.feed(machine: Camera.feedRecord(cam), place: .live) {} else {
+                notes.append("[\(lang)] camera-live-stream: the rule did not pick the stream")
+            }
+            var bytes = Data("--frame\r\nContent-Type: image/jpeg\r\n\r\n".utf8) + Self.streamFrame() + Data("\r\n--frame\r\n".utf8)
+            if let frame = MjpegStream.frames(&bytes).first {
+                shop.cameras.setFrameForTesting(cam.id, .picture(frame))
+                flat.append(("camera-live-stream", CGSize(width: 762, height: 600),
+                             AnyView(CameraLiveView(machine: cam, shop: shop, close: {}).background(Khayt.surface))))
+            } else {
+                notes.append("[\(lang)] camera-live-stream: no frame came out of the stream bytes")
+            }
+        }
         // QC severity (Figma 324:151: QC-A English, QC-AR Arabic): the Fail QC
         // sheet as it opens, Major chosen, on a sample job. Nothing is pressed.
         if let job = shop.orders.first {
@@ -370,6 +388,36 @@ extension Snapshot {
             // lock: system — the DEBUG-only review runner's own manifest in KHAYT_SNAPSHOT_DIR.
             try? data.write(to: url)
         }
+    }
+
+    /// A crowsnest camera on a Klipper printer: a stream, no still. Made up,
+    /// in memory, never dialled (the review runner starts no poller).
+    static func streamCamera() -> Machine? {
+        try? JSONDecoder().decode(Machine.self, from: Data(#"""
+            {"id":"MACH-voron","name":"Voron 2.4","status":"printing",
+             "printerApi":{"type":"moonraker","host":"192.168.1.52"},
+             "webcam":{"enabled":true,"streamUrl":"http://192.168.1.52/webcam/?action=stream","streamType":"mjpeg"}}
+            """#.utf8))
+    }
+
+    /// One 16:9 frame of a print in progress, as a JPEG: a bed, a part on it, the gantry above.
+    static func streamFrame() -> Data {
+        let size = NSSize(width: 1280, height: 720)
+        let image = NSImage(size: size)
+        image.lockFocus()
+        NSColor(calibratedRed: 0.16, green: 0.18, blue: 0.21, alpha: 1).setFill()
+        NSRect(origin: .zero, size: size).fill()
+        NSColor(calibratedWhite: 0.32, alpha: 1).setFill()
+        NSRect(x: 160, y: 60, width: 960, height: 300).fill()
+        NSColor(calibratedRed: 0.86, green: 0.42, blue: 0.16, alpha: 1).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 520, y: 200, width: 240, height: 180), xRadius: 18, yRadius: 18).fill()
+        NSColor(calibratedWhite: 0.72, alpha: 1).setFill()
+        NSRect(x: 0, y: 560, width: 1280, height: 26).fill()
+        NSRect(x: 600, y: 470, width: 80, height: 90).fill()
+        image.unlockFocus()
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+              let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else { return Data() }
+        return jpeg
     }
 }
 #endif
