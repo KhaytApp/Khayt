@@ -143,7 +143,7 @@ extension LibraryEditPerfTests {
             "printLog": .array([
                 .object(["id": .string("J1"), "project": .string("Bracket"), "status": .string("qc"),
                          "material": .string("PLA"), "price": .number(400), "rev": .number(2),
-                         "parts": .array([.object(["filamentId": .string("S1"), "printWeight": .number(200),
+                         "parts": .array([.object(["id": .string("P1"), "filamentId": .string("S1"), "printWeight": .number(200),
                                                    "qty": .number(1), "baseCost": .number(30)])])]),
                 .object(["id": .string("J2"), "project": .string("Lamp"), "status": .string("printing"),
                          "material": .string("PLA"), "price": .number(90), "rev": .number(1)]),
@@ -212,6 +212,11 @@ extension LibraryEditPerfTests {
     @Test("phone Fail QC refusals write nothing: unknown job, not in QC, the other ending, a bad body, a weight past the cap")
     @MainActor func phoneQcFailRefusals() async throws {
         try await withPerfBook(Self.qcBook(qcOn: true)) { shop, url in
+            // Byte for byte. The book's part carries an id (`qcBook`): one
+            // without makes the load start `writeMissingPartIds` in the
+            // background, which stamped printLog under this comparison on CI
+            // (#3462, Dec 19). A probe showed each refusal leaves bytes and
+            // mtime alone; the stamp came 0–2 s after load with no call made.
             let before = try Data(contentsOf: url)
             let cases: [(String, String, Int, String)] = [
                 ("nope", "{}", 404, "gone"),
