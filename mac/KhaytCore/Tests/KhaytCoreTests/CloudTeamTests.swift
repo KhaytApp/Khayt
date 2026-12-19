@@ -79,4 +79,36 @@ struct CloudTeamTests {
             #expect(e.status == 409 && e.reason == "invite-pending-elsewhere")
         }
     }
+
+    @Test("canWatchCameras reads as sent, and is nil from a cloud older than the switch")
+    func camerasFlag() async throws {
+        let m = try await CloudTeam.members(Self.connection, token: "tok", fetch: Self.answering(200, """
+        {"members":[{"email":"o@x.com","role":"owner","verified":true,"canWatchCameras":true},
+                    {"email":"v@x.com","role":"viewer","verified":true,"canWatchCameras":false},
+                    {"email":"w@x.com","role":"viewer","verified":true}]}
+        """))
+        #expect(m.map(\.canWatchCameras) == [true, false, nil])
+    }
+
+    @Test("setCameras PUTs a JSON boolean to the member's escaped path; a refusal keeps its status")
+    func setCameras() async throws {
+        let log = Log()
+        let a = try await CloudTeam.setCameras("a+b@x.com", allowed: true, Self.connection, token: "tok",
+                                               fetch: Self.answering(200, #"{"ok":true,"email":"a+b@x.com","role":"viewer","allowed":true}"#, log: log))
+        #expect(a == CloudTeam.CamerasAnswer(email: "a+b@x.com", role: "viewer", allowed: true))
+        let r = try #require(log.requests.first)
+        #expect(r.httpMethod == "PUT")
+        #expect(r.url?.absoluteString == "https://cloud.example.com/v1/shops/shop_ab/members/a%2Bb%40x.com/cameras")
+        #expect(r.value(forHTTPHeaderField: "Content-Type") == "application/json")
+        let body = try #require(try JSONSerialization.jsonObject(with: r.httpBody!) as? [String: Any])
+        #expect(body.count == 1 && (body["allowed"] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true)
+        #expect(String(decoding: r.httpBody!, as: UTF8.self).contains("true"))
+        do {
+            _ = try await CloudTeam.setCameras("v@x.com", allowed: false, Self.connection, token: "tok",
+                                               fetch: Self.answering(403, #"{"error":"Only the owner can do this"}"#))
+            Issue.record("accepted a refusal")
+        } catch let e as CloudTeam.Refusal {
+            #expect(e.status == 403)
+        }
+    }
 }

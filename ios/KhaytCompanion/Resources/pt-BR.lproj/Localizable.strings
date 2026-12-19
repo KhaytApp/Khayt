@@ -2075,6 +2075,16 @@
 "import.send" = "Enviar";
 "import.waiting.unconfirmed" = "Este iPhone aguarda confirmar o Mac. Nada é enviado até lá.";
 "cloud.waiting_for_mac.line" = "Foram feitas sobre uma cópia mais antiga que a do Khayt Cloud. O Mac as confere quando este iPhone o alcançar.";
+"cloud.team.title" = "Equipe";
+"cloud.team.sub" = "Quem pode ver as câmeras";
+"cloud.team.cameras" = "Pode ver as câmeras";
+"cloud.team.cameras_always" = "Sempre pode ver as câmeras";
+"cloud.team.you" = "%@ (você)";
+"cloud.team.not_verified" = "não verificado";
+"cloud.team.note" = "Um leitor pode ver a câmera de uma impressora por vez, fora da oficina. Ao desligar, a câmera dele para na hora.";
+"cloud.team.owner_only" = "Só o proprietário pode mudar quem vê as câmeras.";
+"cloud.team.gone" = "Essa pessoa não faz mais parte da equipe.";
+"cloud.team.failed" = "O Khayt Cloud não salvou isso. Tente novamente.";
 "expense.refused.bad_date" = "Esta data não é um dia real. Escolha a data do recibo. Nada foi salvo.";
 "exp.date.label" = "Data do recibo";
 "exp.date.not_real" = "Esta data não é um dia real. Escolha a data do recibo.";
