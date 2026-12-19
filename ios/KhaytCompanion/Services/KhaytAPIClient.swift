@@ -3755,18 +3755,90 @@ final class KhaytAPIClient: ObservableObject {
         /// An older Mac, the desktop, an unknown machine, or a role that may
         /// not: stop asking for this page.
         case unsupported
-        /// No answer at all (off the Wi-Fi, no signed device): ask again later.
+        /// No answer at all (off the Wi-Fi, the Mac not at its address, or
+        /// a move not yet proven): ask again later.
         case unanswered
+        /// This phone cannot sign a call to the Mac at all: the sample shop,
+        /// no address, or no device key from this Mac (paired by PIN only).
+        /// Nothing on the page changes that, so stop asking for this page.
+        case cannotSign(String)
 
         /// Worth asking again on the next round.
         var asksAgain: Bool { self == .kept || self == .unreachable || self == .unanswered }
+
+        /// For the log and `lastCameraAwake`.
+        var word: String {
+            switch self {
+            case .kept: "kept"
+            case .unreachable: "printer-unreachable"
+            case .notNeeded: "not-needed"
+            case .unsupported: "unsupported"
+            case .unanswered: "unanswered"
+            case .cannotSign(let why): "cannot-sign:" + why
+            }
+        }
+    }
+
+    /// The last awake call: when, to which address, what came of it, and
+    /// for a call that never got an answer, why (a URLError code, or the
+    /// status of an answer that was not one). Before this, a call that never
+    /// reached the Mac was asked again every 45 s and said nothing anywhere
+    /// (Big U1 test, Dec 19).
+    struct CameraAwakeNote: Equatable, Sendable {
+        let at: Date
+        let address: String
+        let result: CameraAwake
+        let detail: String
+    }
+    private(set) var lastCameraAwake: CameraAwakeNote?
+    nonisolated static let awakeLog = Logger(subsystem: "com.khaytapp.companion", category: "camera-awake")
+
+    /// Why this phone cannot sign a call to the Mac, or nil when it can.
+    /// A move made by hand is not here: it is proven in the background, and
+    /// the page asks again once it is.
+    var cameraAwakeBlocker: String? {
+        if settings.isSampleShop { return "sample-shop" }
+        if settings.baseURL == nil { return "no-address" }
+        if settings.moveUnproven { return nil }
+        guard let device = settings.device, !device.identityKey.isEmpty else { return "no-device-key" }
+        return device.identityKey == settings.macIdentityKey ? nil : "key-from-another-mac"
+    }
+
+    /// A failed call, in a few words: the URLError's code where there is one.
+    nonisolated static func awakeMiss(_ error: Error) -> String {
+        var inner: Error = error
+        if case KhaytAPIError.transport(let wrapped) = error { inner = wrapped }
+        if let url = inner as? URLError { return "URLError \(url.code.rawValue)" }
+        if let api = inner as? KhaytAPIError { return "\(api)" }
+        return String(describing: type(of: inner))
     }
 
     /// Asked every `CameraPoll.awakeEvery` while a camera page is open.
-    func cameraAwake(machineId: String) async -> CameraAwake {
-        guard let answer = await signedLanAnswer(path: "/api/machines/\(Self.routeSegment(machineId))/camera/awake",
-                                                 method: "POST") else { return .unanswered }
-        return Self.cameraAwake(status: answer.status, body: answer.body)
+    func cameraAwake(machineId: String, now: Date = Date()) async -> CameraAwake {
+        let address = settings.baseURL.map { "\($0.host() ?? "?"):\($0.port ?? 0)" } ?? "none"
+        let result: CameraAwake
+        var detail = ""
+        if let why = cameraAwakeBlocker {
+            result = .cannotSign(why)
+        } else if settings.moveUnproven || usableDevice == nil {
+            result = .unanswered; detail = "move-unproven"
+        } else {
+            do {
+                let answer = try await signedLanCall(path: "/api/machines/\(Self.routeSegment(machineId))/camera/awake",
+                                                     method: "POST")
+                result = Self.cameraAwake(status: answer.status, body: answer.body)
+                detail = "status \(answer.status)"
+            } catch {
+                result = .unanswered; detail = Self.awakeMiss(error)
+            }
+        }
+        lastCameraAwake = CameraAwakeNote(at: now, address: address, result: result, detail: detail)
+        let line = "awake \(machineId) via \(address): \(result.word) \(detail)"
+        switch result {
+        case .kept, .notNeeded: Self.awakeLog.info("\(line, privacy: .public)")
+        default: Self.awakeLog.error("\(line, privacy: .public)")
+        }
+        return result
     }
 
     /// The answer's meaning, from its status and body alone (for the tests).
@@ -5199,11 +5271,19 @@ final class KhaytAPIClient: ObservableObject {
     /// no answer.
     func signedLanAnswer(path: String, method: String, body: Data? = nil,
                          headers: [String: String] = [:]) async -> (status: Int, body: Data, signed: Bool)? {
-        guard !settings.isSampleShop, let device = usableDevice, let url = try? makeURL(path: path) else { return nil }
+        try? await signedLanCall(path: path, method: method, body: body, headers: headers)
+    }
+
+    /// `signedLanAnswer`, saying why there was no answer: `notConfigured`
+    /// when this phone cannot sign, else the transport's own error.
+    func signedLanCall(path: String, method: String, body: Data? = nil,
+                       headers: [String: String] = [:]) async throws -> (status: Int, body: Data, signed: Bool) {
+        guard !settings.isSampleShop, let device = usableDevice else { throw KhaytAPIError.notConfigured }
+        let url = try makeURL(path: path)
         let nonce = MacIdentity.nonce()
-        guard let (data, response) = try? await send(url, method: method, body: body, auth: .device(device),
-                                                     headers: headers, nonce: nonce),
-              let http = response as? HTTPURLResponse else { return nil }
+        let (data, response) = try await send(url, method: method, body: body, auth: .device(device),
+                                              headers: headers, nonce: nonce)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         let signed = DeviceKey.verifiesReply(device, nonce: nonce, status: http.statusCode, body: data,
                                              replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac"))
         return (http.statusCode, data, signed)
