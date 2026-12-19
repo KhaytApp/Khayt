@@ -20,6 +20,8 @@ final class UnsavedSheetsTests: XCTestCase {
         "PairingView": "the pairing screen, not a sheet; it saves as it is typed",
         "SettingsMacPage": "a Settings page; it saves as it is typed",
         "SettingsPayLinkPage": "a Settings page, saved by its own button on the page",
+        "SettingsTeamPage": "a Settings page; its one field is Leave's password, in a system alert, cleared on every answer",
+        "SettingsTeamInviteCard": "on the Team page, sent by its own Invite button",
         "SpoolDetailPage": "a page; one number beside its own Adjust button",
         "PortalCard": "a card on the job page, sent by its own button",
         "SpoolReviewForm": "inside AddSpoolSheet, which guards",
