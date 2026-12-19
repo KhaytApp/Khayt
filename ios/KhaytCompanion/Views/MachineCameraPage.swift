@@ -36,6 +36,8 @@ struct MachineCameraPage: View {
 
     @State private var frame: UIImage?
     @State private var problem: String?
+    /// The Mac can't be asked to keep this camera awake from this phone.
+    @State private var cannotWake = false
     @State private var at: Date?
     @State private var showingLive = false
 
@@ -66,6 +68,7 @@ struct MachineCameraPage: View {
                 .accessibilityLabel(L10n.format("camera.live.label", name))
                 .accessibilityHint(L10n.tr("camera.live.hint"))
                 if let problem { V2Note(text: problem, tone: KhaytDesign.attention) }
+                if cannotWake { V2Note(text: L10n.tr("pair.again.line"), tone: KhaytDesign.attention) }
                 if let at {
                     Text(L10n.format("camera.at", at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale).gregorian())))
                         .font(.khayt(12, relativeTo: .caption)).foregroundStyle(KhaytDesign.note)
@@ -92,7 +95,9 @@ struct MachineCameraPage: View {
             // Keep a U1's camera awake through the Mac while the page is open.
             guard let machineId else { return }
             while !Task.isCancelled {
-                guard await api.cameraAwake(machineId: machineId).asksAgain else { return }
+                let answer = await api.cameraAwake(machineId: machineId)
+                cannotWake = api.lastCameraAwake?.phoneCannotWake ?? false
+                guard answer.asksAgain else { return }
                 try? await Task.sleep(for: CameraPoll.awakeEvery)
             }
         }

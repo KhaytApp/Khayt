@@ -2109,6 +2109,7 @@
 "pair.sample.unsent_unknown" = "Este iPhone não conseguiu contar suas alterações não enviadas. Saia primeiro, nos Ajustes, para abrir a oficina de exemplo.";
 "sync.unreadable_reply" = "Não foi possível ler a resposta do Mac, então nada conta como enviado. As alterações ficam neste iPhone e vão de novo.";
 "diag.outcome.skipped_other_shop" = "Ignorado: Mac de outra oficina";
+"diag.camera_awake" = "Último pedido para manter a câmera ativa";
 "sameshop.action" = "A mesma oficina?";
 "sameshop.title" = "É a mesma oficina?";
 "sameshop.message" = "As alterações deste iPhone são de %1$@. O Mac pareado, “%2$@”, guarda %3$@.";

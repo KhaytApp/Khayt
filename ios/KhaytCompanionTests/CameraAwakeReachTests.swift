@@ -111,4 +111,32 @@ final class CameraAwakeReachTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.word)).count, all.count)
         XCTAssertEqual(KhaytAPIClient.CameraAwake.cannotSign("no-device-key").word, "cannot-sign:no-device-key")
     }
+
+    /// The camera page's one line, and the Diagnostics row (Dev Hub, Dec 19).
+    func testThePageSaysPairAgainOnlyWhenThisPhoneCannotWakeTheMac() async {
+        let client = api()
+        _ = await client.cameraAwake(machineId: "m1")
+        XCTAssertEqual(client.lastCameraAwake?.phoneCannotWake, true, "no device key")
+
+        signed()
+        AwakeMac.failure = .cannotConnectToHost
+        _ = await client.cameraAwake(machineId: "m1")
+        XCTAssertEqual(client.lastCameraAwake?.phoneCannotWake, false, "a stale address is not fixed by pairing again")
+
+        let moved = KhaytAPIClient.CameraAwakeNote(at: Date(), address: "a:1", result: .unanswered, detail: "move-unproven")
+        XCTAssertTrue(moved.phoneCannotWake)
+        let other = KhaytAPIClient.CameraAwakeNote(at: Date(), address: "a:1", result: .cannotSign("key-from-another-mac"), detail: "")
+        XCTAssertFalse(other.phoneCannotWake)
+    }
+
+    func testTheDiagnosticsLineSaysWhereAndWhy() async {
+        signed()
+        AwakeMac.failure = .cannotConnectToHost
+        let client = api()
+        _ = await client.cameraAwake(machineId: "m1")
+        let line = try? XCTUnwrap(client.lastCameraAwake?.diagnosticsLine)
+        XCTAssertTrue(line?.hasSuffix(" · awake-stub.invalid:3219 · unanswered · URLError -1004") == true, line ?? "nil")
+        XCTAssertNotEqual(L10n.tr("diag.camera_awake"), "diag.camera_awake")
+        XCTAssertNotEqual(L10n.tr("pair.again.line"), "pair.again.line")
+    }
 }

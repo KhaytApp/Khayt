@@ -2109,6 +2109,7 @@
 "pair.sample.unsent_unknown" = "Bu iPhone gönderilmemiş değişikliklerini sayamadı. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.";
 "sync.unreadable_reply" = "Mac’in yanıtı okunamadı; bu yüzden hiçbir şey gönderilmiş sayılmıyor. Değişiklikler bu iPhone’da kalır ve yeniden gönderilir.";
 "diag.outcome.skipped_other_shop" = "Atlandı: başka bir atölyenin Mac’i";
+"diag.camera_awake" = "Son kamera uyanık tutma";
 "sameshop.action" = "Aynı atölye mi?";
 "sameshop.title" = "Bu aynı atölye mi?";
 "sameshop.message" = "Bu iPhone’daki değişiklikler %1$@ içindir. Eşleştirdiğiniz Mac “%2$@”, %3$@ atölyesini tutuyor.";
