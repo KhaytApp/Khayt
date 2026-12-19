@@ -1518,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud bildirimi alamadı. Yazdıkların kaybolmadı: birazdan yeniden dene.";
 "settings.diag.sub" = "Bu telefonda olanlar, son eşitlemeler";
 "settings.diag.syncs" = "Son eşitlemeler";
+"settings.community" = "Khayt topluluğuna katıl";
 "state.paired" = "Eşleşti";
 "state.away" = "Erişilemiyor";
 "state.unproven" = "Doğrulanmadı";

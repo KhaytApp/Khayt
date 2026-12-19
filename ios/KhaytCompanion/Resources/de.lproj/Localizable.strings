@@ -1518,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud konnte die Meldung nicht annehmen. Nichts Getipptes ist verloren: Versuche es gleich noch einmal.";
 "settings.diag.sub" = "Was dieses iPhone hat, letzte Abgleiche";
 "settings.diag.syncs" = "Letzte Abgleiche";
+"settings.community" = "Der Khayt-Community beitreten";
 "state.paired" = "Gekoppelt";
 "state.away" = "Nicht erreichbar";
 "state.unproven" = "Nicht bestätigt";

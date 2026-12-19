@@ -1518,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloudが報告を受け取れませんでした。入力した内容は残っています。少し待ってもう一度お試しください。";
 "settings.diag.sub" = "この iPhone のデータ、最近の同期";
 "settings.diag.syncs" = "最近の同期";
+"settings.community" = "Khaytコミュニティに参加";
 "state.paired" = "ペアリング済み";
 "state.away" = "圏外";
 "state.unproven" = "未確認";

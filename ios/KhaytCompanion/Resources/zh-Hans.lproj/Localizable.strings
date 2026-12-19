@@ -1518,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud 无法接收这份报告。你输入的内容不会丢失：请稍后再试。";
 "settings.diag.sub" = "此手机保存的内容、最近同步";
 "settings.diag.syncs" = "最近同步";
+"settings.community" = "加入 Khayt 社区";
 "state.paired" = "已配对";
 "state.away" = "不在附近";
 "state.unproven" = "未验证";

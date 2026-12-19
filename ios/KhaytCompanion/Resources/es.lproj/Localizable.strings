@@ -1518,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud no pudo recibir el informe. No se perdió nada de lo que escribiste: inténtalo de nuevo en un momento.";
 "settings.diag.sub" = "Lo que guarda este teléfono, últimas sincronizaciones";
 "settings.diag.syncs" = "Últimas sincronizaciones";
+"settings.community" = "Únete a la comunidad de Khayt";
 "state.paired" = "Emparejado";
 "state.away" = "Fuera de alcance";
 "state.unproven" = "Sin comprobar";

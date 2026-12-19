@@ -7,7 +7,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     case appearance, notifications, privacy, security
     case shop, internet, payLink, team
     case mac, cloud, connectors, makerrun
-    case help, report, diagnostics
+    case help, community, report, diagnostics
 
     var id: String { rawValue }
 
@@ -16,7 +16,8 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         var titleKey: String { "settings.group.\(rawValue)" }
     }
 
-    /// Where a row goes: its own page, the website (Help), or a sheet
+    /// Where a row goes: its own page, a web page in Safari (Help, the
+    /// community's Discord), or a sheet
     /// (Report a problem or idea, which opens the web page when signed out).
     enum Destination: Equatable {
         case page
@@ -26,19 +27,22 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
 
     static let helpURL = URL(string: "https://khaytapp.com/")!
     static let privacyURL = URL(string: "https://khaytapp.com/privacy/")!
+    /// The Khayt community on Discord: an invite link, opened in Safari.
+    static let communityURL = URL(string: "https://discord.gg/A8nQYwUMqq")!
 
     var group: Group {
         switch self {
         case .appearance, .notifications, .privacy, .security: return .thisPhone
         case .shop, .internet, .payLink, .team: return .shop
         case .mac, .cloud, .connectors, .makerrun: return .connected
-        case .help, .report, .diagnostics: return .about
+        case .help, .community, .report, .diagnostics: return .about
         }
     }
 
     var destination: Destination {
         switch self {
         case .help: return .link(Self.helpURL)
+        case .community: return .link(Self.communityURL)
         case .report: return .sheet
         default: return .page
         }
@@ -62,6 +66,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .connectors: return "connectors.title"
         case .makerrun: return "makerrun.title"
         case .help: return "settings.help"
+        case .community: return "settings.community"
         case .report: return "beta.row"
         case .diagnostics: return "diag.title"
         }
@@ -87,7 +92,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .cloud: return ["cloud.sign_in", "cloud.sync_now", "cloud.sign_out", "settings.cloud.sub"]
         case .connectors: return []
         case .makerrun: return ["makerrun.disconnect", "makerrun.linked"]
-        case .help: return []
+        case .help, .community: return []
         case .report: return ["beta.row.sub", "beta.kind.bug", "beta.kind.idea", "beta.kind.wording"]
         case .diagnostics: return ["settings.holds", "settings.diag.sub"]
         }
