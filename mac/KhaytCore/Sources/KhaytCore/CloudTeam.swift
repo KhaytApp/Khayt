@@ -31,6 +31,9 @@ public enum CloudTeam {
         public let email: String
         public let role: String?
         public let allowed: Bool
+        public init(email: String, role: String?, allowed: Bool) {
+            self.email = email; self.role = role; self.allowed = allowed
+        }
     }
 
     public struct Device: Decodable, Sendable, Equatable, Identifiable {
