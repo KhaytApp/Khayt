@@ -1,1 +1,0 @@
-- A paired phone asking about a job's time-lapse, or asking to keep one, now gets exactly the same answers from the Mac as from the Windows and Linux app.

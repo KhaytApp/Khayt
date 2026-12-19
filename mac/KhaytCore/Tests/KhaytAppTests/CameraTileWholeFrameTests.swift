@@ -44,6 +44,44 @@ struct CameraTileWholeFrameTests {
         #expect(abs(Self.height(waiting, width: 474) - 474 * 9 / 16) < 1, "16:9 before the first frame")
     }
 
+    /// What the grid is told. Filled by `onPreferenceChange`, read after a layout pass.
+    final class Reported { var height: CGFloat = 0 }
+
+    /// A machine card on the floor, pinned (as `Machines` pins it) to a shared height SHORTER than its
+    /// own: what happens when the camera's first frame or a "Right now" block arrives after the shelf
+    /// measured. Beta.46 squeezed the picture to fit and reported the squeezed height, so the shelf
+    /// never grew: an 85 pt camera in a wide black strip (Turki, Dec 18).
+    @Test("a card pinned shorter than itself reports its real height, and its camera keeps the full width")
+    func pinnedCardDoesNotSqueezeTheCamera() {
+        let reported = Reported()
+        let tile = CameraTile(frame: .picture(Self.frame(1920, 1080)), webcam: nil)
+        let card = VStack(alignment: .leading, spacing: 12) {
+            tile
+            Color.gray.frame(height: 400)   // the name, the machine and Right now
+        }
+        .card(padding: 14, fills: true)
+        .atCardHeight(200)
+        .onPreferenceChange(CardHeight.self) { reported.height = $0 }
+        let host = NSHostingView(rootView: card.frame(width: 474))
+        host.frame = NSRect(x: 0, y: 0, width: 474, height: 900)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let inner: CGFloat = 474 - 28
+        let natural = 14 + inner * 9 / 16 + 12 + 400 + 14
+        #expect(abs(reported.height - natural) < 2,
+                "reports its own height (\(natural)), not the 200 it was pinned to: got \(reported.height)")
+        // The camera alone, as the card lays it out: full width at 16:9.
+        #expect(abs(Self.height(tile, width: inner) - inner * 9 / 16) < 1)
+    }
+
+    @Test("the card asks for its content's ideal height before it is measured (source)")
+    func cardMeasuresIdealHeight() throws {
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/KhaytApp/Surface.swift"), encoding: .utf8)
+        #expect(src.contains(".fixedSize(horizontal: false, vertical: fills)"))
+    }
+
     @Test("before and after, photographed (KHAYT_SNAPSHOT_DIR)")
     func photographs() throws {
         guard let dir = SnapshotTests.outputDir else { return }

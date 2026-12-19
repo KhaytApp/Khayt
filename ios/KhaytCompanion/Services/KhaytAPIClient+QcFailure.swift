@@ -17,6 +17,13 @@ import KhaytCore
 
 /// What the QC-fail sheet reads off the book, and asks of the shop's settings.
 enum QcFailPhone {
+    /// The inspector this phone named was taken off the team after it read
+    /// the roster (`400 unknown_inspector`). The sheet takes the roster
+    /// again from the pulled book and asks for someone else.
+    struct InspectorGone: LocalizedError, Equatable {
+        var errorDescription: String? { L10n.tr("qcfail.inspector_gone") }
+    }
+
     /// The failure as typed on the sheet.
     struct Form: Hashable {
         var failureType = "other"
@@ -67,6 +74,13 @@ enum QcFailPhone {
         var currency: String?
         /// The job's price, for the subject line ("Acme · S-1042 · 164.04 SAR").
         var price: Double?
+        /// Sent to the computer that holds the book (`POST /api/orders/:id/qc-fail`,
+        /// QF·7): with QC on, Scrap only, since a reprint is a new priced job
+        /// that the computer makes.
+        var byRoute = false
+
+        /// Reprint is offered only where the book is written here.
+        var offersReprint: Bool { reprintFlow && !byRoute }
 
         /// The inspector row is shown when QC is on and the shop has staff, as
         /// on the Mac (`QcInspector.asks`).
@@ -154,8 +168,8 @@ enum QcFailPhone {
 
 extension KhaytAPIClient {
     #if DEBUG
-    /// `-KhaytQcFailShot on|off|required` with the sample shop: QC switched on
-    /// or off (or an inspector required), Sara on the staff, and the QC job's
+    /// `-KhaytQcFailShot on|off|required|route` with the sample shop: QC switched on
+    /// or off (or an inspector required, or QF·7's Scrap only by the route), Sara on the staff, and the QC job's
     /// page opens the sheet filled as the frames are (531:3), for the
     /// screenshots. Debug builds only.
     nonisolated(unsafe) static var debugQcFailShot: String?
@@ -182,22 +196,43 @@ extension KhaytAPIClient {
     }
     #endif
 
-    /// May this phone fail a job's QC itself? Only with the book it may write
-    /// (QF·6: otherwise a greyed row that sends the person to the Mac).
-    var mayFailQc: Bool { writableBook?.exists ?? false }
+    /// May this phone fail a job's QC? With the book it may write, itself;
+    /// otherwise by the route, when the computer said, signed, that it takes
+    /// it from this phone (`can` lists `qc-fail`, QF·7). Else a greyed row
+    /// that sends the person to the computer (QF·6).
+    var mayFailQc: Bool { (writableBook?.exists ?? false) || failsQcByRoute }
 
-    /// What the sheet opens on; nil without a writable book, or for a job the
+    /// The failure goes to the computer by `POST /api/orders/:id/qc-fail`:
+    /// no book written here, and the computer lists `qc-fail` for this phone.
+    /// It needs the copy of the book this phone pulled, for the shop's QC
+    /// setting the sheet offers (the route checks it again, `outcome`).
+    var failsQcByRoute: Bool {
+        guard !(writableBook?.exists ?? false), !settings.isSampleShop, settings.device != nil,
+              macCan.contains(RouteGrant.qcFail) else { return false }
+        return book?.exists ?? false
+    }
+
+    /// The book the sheet reads: the one written here, or the pulled copy.
+    private var qcFailBook: CompanionBook? {
+        if let book = writableBook, book.exists { return book }
+        return failsQcByRoute ? book : nil
+    }
+
+    /// What the sheet opens on; nil without a book to read, or for a job the
     /// gate refuses (scrapped, no longer in QC: Fable on #3433, L2).
     func qcFailState(orderId: String) -> QcFailPhone.State? {
-        guard mayFailQc, let book = writableBook, let store = try? book.read(),
+        guard mayFailQc, let book = qcFailBook, let store = try? book.read(),
               QcFailPhone.gateRefusal(store, orderId: orderId) == nil else { return nil }
         var state = QcFailPhone.state(store, orderId: orderId)
+        state.byRoute = !(writableBook?.exists ?? false)
         #if DEBUG
         // The screenshots' QC setting, without writing the sample shop's
         // settings (the phone never writes settings).
         if let mode = Self.debugQcFailShotMode {
             state.reprintFlow = mode != "off"
             state.requireInspector = mode == "required"
+            // `route`: QF·7, as a phone without the book shows it.
+            if mode == "route" { state.byRoute = true }
         }
         #endif
         return state
@@ -205,7 +240,7 @@ extension KhaytAPIClient {
 
     /// Why the sheet does not open for this job, in the shop's words.
     func qcFailRefusal(orderId: String) -> String {
-        guard mayFailQc, let book = writableBook, let store = try? book.read() else { return L10n.tr("qcfail.on_mac.why") }
+        guard mayFailQc, let book = qcFailBook, let store = try? book.read() else { return L10n.tr("qcfail.on_mac.why") }
         return QcFailPhone.gateRefusal(store, orderId: orderId).map(L10n.tr) ?? L10n.tr("qcfail.on_mac.why")
     }
 
@@ -213,7 +248,7 @@ extension KhaytAPIClient {
     /// copy of the book that is then thrown away. Nil when the gate refuses or
     /// nothing could be worked out.
     func previewQcFailure(orderId: String, form: QcFailPhone.Form, now: Date = Date()) async -> QcFailPhone.Cost? {
-        guard mayFailQc, let book = writableBook, let reader, let store = try? book.read(),
+        guard mayFailQc, let book = qcFailBook, let reader, let store = try? book.read(),
               let engine = try? await reader.sharedEngine() else { return nil }
         var copy = store
         let wasteId = "preview"
@@ -236,6 +271,7 @@ extension KhaytAPIClient {
     @discardableResult
     func recordQcFailure(orderId: String, form: QcFailPhone.Form, next: QcFailureBook.Next?,
                          now: Date = Date()) async throws -> QcFailPhone.Done {
+        if failsQcByRoute { return try await failQcByRoute(orderId: orderId, form: form, next: next) }
         guard mayFailQc, let book = writableBook, let reader else {
             throw KhaytAPIError.server(L10n.tr("qcfail.on_mac.why"))
         }
@@ -269,5 +305,88 @@ extension KhaytAPIClient {
             }
         }
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")
+    }
+
+    // MARK: - By the route (QF·7)
+
+    /// The request body: the sheet's fields, and the ending it showed as
+    /// `outcome` (checked by the computer, never obeyed). Nil for a Reprint,
+    /// which the computer does not make from a phone.
+    nonisolated static func qcFailRouteBody(_ form: QcFailPhone.Form,
+                                            next: QcFailureBook.Next?) -> [String: JSONValue]? {
+        let outcome: String
+        switch next {
+        case nil: outcome = "requeue"
+        case .scrap?: outcome = "scrap"
+        default: return nil
+        }
+        let f = form.failure
+        var body: [String: JSONValue] = [
+            "failureType": .string(f.failureType), "severity": .string(f.severity),
+            "reason": .string(f.reason), "weight": .number(f.weight), "outcome": .string(outcome),
+        ]
+        if let inspector = f.inspector, !inspector.isEmpty { body["inspector"] = .string(inspector) }
+        return body
+    }
+
+    /// The route's refusals in the sheet's words; nil for the rest
+    /// (`managerRefusal`, then the computer's own sentence).
+    nonisolated static func qcFailRouteRefusal(status: Int, body: Data) -> KhaytAPIError? {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body),
+              case .string(let code)? = o["code"] else { return nil }
+        switch (status, code) {
+        case (409, "not_in_qc"): return .server(L10n.tr("qcfail.not_in_qc"))
+        case (409, "scrapped"): return .server(L10n.tr("qcfail.scrapped"))
+        case (409, "outcome_changed"): return .server(L10n.tr("qcfail.settings_changed"))
+        case (409, "inspector_required"): return .server(L10n.tr("qcfail.inspector_required"))
+        case (400, "bad_severity"): return .server(L10n.tr("qcfail.severity_required"))
+        case (400, "unknown_inspector"): return .server(L10n.tr("qcfail.inspector_gone"))
+        case (400, "bad_weight"):
+            var cap = 0.0
+            if case .object(let p)? = o["params"], case .number(let m)? = p["max"], m.isFinite { cap = m }
+            return .server(L10n.format("qcfail.too_heavy", String(format: "%g", cap)))
+        default:
+            // QC off: the move back to Pending refused by the status rule.
+            if let refused = BookWriter.MoveRefused.fromWire(status: status, body: body) {
+                return .server(refused.errorDescription ?? L10n.tr("error.record_not_added"))
+            }
+            return nil
+        }
+    }
+
+    /// Whether the pulled book shows the failure recorded on `orderId`.
+    func qcFailLanded(_ orderId: String) -> Bool {
+        guard let book, book.exists, case .array(let rows)? = try? book.read()["printLog"] else { return false }
+        for case .object(let o) in rows where o["id"] == .string(orderId) {
+            return o["qcStatus"] == .string("fail")
+        }
+        return false
+    }
+
+    /// `POST /api/orders/:id/qc-fail`: one keyed write on the computer, the
+    /// key kept until a definitive answer, only a signed answer believed; the
+    /// book is pulled after. Nothing is written on this phone.
+    private func failQcByRoute(orderId: String, form: QcFailPhone.Form,
+                               next: QcFailureBook.Next?) async throws -> QcFailPhone.Done {
+        guard let body = Self.qcFailRouteBody(form, next: next) else {
+            throw KhaytAPIError.server(L10n.tr("qcfail.reprint_on_computer"))
+        }
+        guard ["major", "minor"].contains(form.severity) else {
+            throw KhaytAPIError.server(L10n.tr("qcfail.severity_required"))
+        }
+        do {
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/qc-fail", body: body,
+                                   form: "qcfail:\(orderId)", notFound: L10n.tr("route.order_gone"),
+                                   signedReply: true, landed: { [weak self] in self?.qcFailLanded(orderId) == true },
+                                   refusal: Self.qcFailRouteRefusal)
+        } catch KhaytAPIError.server(let said) where said == L10n.tr("qcfail.inspector_gone") {
+            // The roster moved under the sheet: take it again before asking
+            // for someone else. A pull that fails leaves the sheet's own list.
+            if let book, book.exists {
+                do { try await pullBook(into: book) } catch { savedNotShown = true }
+            }
+            throw QcFailPhone.InspectorGone()
+        }
+        return QcFailPhone.Done(reprintId: nil, notes: [])
     }
 }

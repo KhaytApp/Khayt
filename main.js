@@ -7383,7 +7383,11 @@ ipcMain.handle('hub:printer-control', async (_e, { machine, control, value } = {
 let menuStrings = {};
 
 ipcMain.handle('hub:set-app-language', (_e, lang, strings) => {
-  if (strings && typeof strings === 'object') menuStrings = strings;
+  if (strings && typeof strings === 'object') {
+    menuStrings = strings;
+    // The menu bar carries one translated label (Help ▸ Join the Khayt community…).
+    try { buildMenu(); } catch (e) { console.error('menu rebuild failed:', e); }
+  }
   const win = BrowserWindow.getAllWindows()[0];
   const ses = win && win.webContents && win.webContents.session;
   return contextMenu.applyLanguage(ses, lang);
@@ -8231,6 +8235,20 @@ ipcMain.handle('hub:cloud-set-slug', async (_e, { url, shopId, token, slug } = {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// Team › "Can watch cameras" (khayt-cloud #295/#296): `{ ok: true, status, body }` for
+// any answer the server gave, read by lib/member-cameras.js `answer`; `{ ok: false }` when
+// none came back (offline, or the internet-use switch refused it: `blocked`).
+ipcMain.handle('hub:cloud-member-cameras', async (_e, { url, shopId, token, email, allowed } = {}) => {
+  try {
+    if (typeof email !== 'string' || !email || typeof allowed !== 'boolean') return { ok: false, error: 'bad-input' };
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.setMemberCameras(url, shopId, token, email, allowed)) };
+  } catch (e) {
+    if (e && e.code === 'outbound.blocked') return { ok: false, error: 'outbound.blocked', blocked: { purpose: e.purpose, reason: e.reason } };
+    return { ok: false, error: String(e && e.message || e) };
+  }
+});
+
 ipcMain.handle('hub:cloud-member-remove', async (_e, { url, shopId, token, email } = {}) => {
   try {
     token = cloudToken(token, url);
@@ -8735,12 +8753,16 @@ ipcMain.handle('hub:cloud-reset-password', async (_e, { url, email, code, newPas
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// The verify steps act for the shop's Cloud account: owner-only under the staff
+// lock, like Settings ▸ Khayt Cloud (PrinterPermission.mayUseShopCloud).
 ipcMain.handle('hub:cloud-request-verify', async (_e, { url, email } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { ok: false, error: 'not_permitted' };
   try { return { ok: true, ...(await cloudClient.requestVerify(url, { email })) }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
 ipcMain.handle('hub:cloud-verify-email', async (_e, { url, email, code } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { ok: false, error: 'not_permitted' };
   try { return { ok: true, ...(await cloudClient.verifyEmail(url, { email, code })) }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
@@ -8866,6 +8888,50 @@ ipcMain.handle('hub:cloud-billing-me', async (_e, { url, shopId, token } = {}) =
     token = cloudToken(token, url);
     return { ok: true, ...(await cloudClient.billingMe(url, shopId, token)) };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
+// ── "Report a problem or idea…" (lib/beta-thanks.js; Figma 356:278) ──────────
+// The helpers-list line for the sheet: { status, body }.
+// Both act as the shop's Cloud account, so under the staff lock only a role with
+// cloud/edit may (PrinterPermission.mayUseShopCloud). Anyone else is answered
+// like a signed-out computer (401), and the sheet sends them to the web form.
+ipcMain.handle('hub:beta-thanks-me', async (_e, { url, shopId, token } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { status: 401, body: { error: 'not_permitted' } };
+  try { return await cloudClient.betaThanksMe(url, shopId, cloudToken(token, url)); }
+  catch (e) { return { status: 0, body: null, error: String(e && e.message || e) }; }
+});
+// One report. The form is checked again here, by the same rule the sheet used,
+// and only the fields that rule returns are sent; the app and its version are
+// this process's own, not the window's word.
+ipcMain.handle('hub:beta-thanks-report', async (_e, { url, shopId, token, form, needHandle, lang, shot } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { status: 401, body: { error: 'not_permitted' } };
+  const BT = require('./lib/beta-thanks.js');
+  const bytes = shot && shot.bytes ? Buffer.from(shot.bytes) : null;
+  const checked = BT.check(Object.assign({}, form, { shot: bytes ? { type: shot.type, size: bytes.length } : null }), { needHandle: needHandle === true });
+  if (!checked.ok) return { status: -1, body: { field: checked.field, code: checked.code } };
+  const fields = Object.assign({ shopId: String(shopId || ''), app: isBedReady ? 'bedready' : 'desktop', version: BT.cleanVersion(app.getVersion()) }, checked.fields);
+  if (lang === 'ar' || lang === 'en') fields.lang = lang;
+  try { return await cloudClient.betaThanksReport(url, cloudToken(token, url), fields, bytes ? { bytes, type: shot.type } : null); }
+  catch (e) { return { status: 0, body: null, error: String(e && e.message || e) }; }
+});
+// A picture of this window for the report: PNG, or JPEG when the PNG is past
+// Cloud's 2 MiB. Nothing leaves the computer until the report is sent.
+ipcMain.handle('hub:beta-thanks-capture', async (e) => {
+  try {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return { ok: false };
+    const img = await win.webContents.capturePage();
+    const BT = require('./lib/beta-thanks.js');
+    let bytes = img.toPNG();
+    let type = 'image/png';
+    for (const q of [85, 70, 55]) {
+      if (bytes.length <= BT.SHOT_MAX) break;
+      bytes = img.toJPEG(q); type = 'image/jpeg';
+    }
+    if (bytes.length > BT.SHOT_MAX) return { ok: false, code: 'shot_too_large' };
+    const size = img.getSize();
+    return { ok: true, bytes: new Uint8Array(bytes), type, width: size.width, height: size.height };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
 // Store the (already-encrypted) keyset server-side so other devices can fetch it.
@@ -9577,6 +9643,7 @@ const appMenu = require('./lib/main/app-menu');
 const KHAYT_SITE = 'https://khaytapp.com';
 const BEDREADY_SITE = 'https://bedready.io';
 const KHAYT_SUBREDDIT = 'https://www.reddit.com/r/khayt';
+const KHAYT_DISCORD = 'https://discord.gg/A8nQYwUMqq';
 const KHAYT_REPO = 'https://github.com/KhaytApp/Khayt';
 
 /**
@@ -9615,9 +9682,10 @@ function buildMenu() {
     isPackaged: app.isPackaged,
     isBedReady,
     flavorName: FLAVOR_NAME,
-    links: { site: isBedReady ? BEDREADY_SITE : KHAYT_SITE, subreddit: KHAYT_SUBREDDIT, repo: KHAYT_REPO },
+    links: { site: isBedReady ? BEDREADY_SITE : KHAYT_SITE, subreddit: KHAYT_SUBREDDIT, discord: KHAYT_DISCORD, repo: KHAYT_REPO },
     openHelpLink,
     sendMenuCommand,
+    t: (key, fallback) => menuStrings[key] || fallback,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

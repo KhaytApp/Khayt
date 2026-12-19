@@ -161,6 +161,7 @@
 "waste.save" = "Kaydet";
 "waste.deduct" = "Makaradan düş";
 "waste.unconfirmed" = "Mac zamanında yanıt vermedi. Başarısız baskı orada kaydedilmiş olabilir; Kaydet’e yeniden dokunun: iki kez kaydedilmez.";
+"waste.first_logged" = "İlk deneme Mac’e ulaştı: bu başarısız baskı orada kayıtlı. Başka bir şey gönderilmedi; gerekirse Mac’te değiştirin.";
 "waste.deduct.footer" = "Boşa giden gramı eşleşen makaradan düşer. Zaten düzelttiyseniz kapatın.";
 "waste.ft.bed_adhesion" = "Tabla Yapışması";
 "waste.ft.nozzle_jam" = "Nozül Tıkanması";
@@ -442,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Defterden çalışılıyor · %@ itibarıyla";
+"connection.answer_as_of" = "Bilgisayarınızın son yanıtı · %@ itibarıyla";
 "connection.live_only" = "Mac’ten canlı · bu telefonda hiçbir şey saklanmıyor";
 "connection.refresh" = "Yenile";
 
@@ -1066,6 +1068,7 @@
 "customer.new_order" = "Bu müşteri için yeni iş";
 /* Rush, machine job */
 "orders.rush" = "Acele";
+"orders.no_match" = "“%@” için sonuç yok";
 "machines.job" = "İş: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1425,9 @@
 "qcfail.scrapped" = "Bu iş başarısız bir muayeneden sonra zaten hurdaya ayrıldı, bu yüzden başka bir hata kaydedilemez. Hiçbir şey değişmedi.";
 "qcfail.on_mac" = "Kalite kontrol hatasını Mac’te kaydedin";
 "qcfail.on_mac.why" = "Bu telefon defteri değiştiremez. Hatayı Mac’te kaydedin.";
+"qcfail.reprint_on_computer" = "Bu, defteri tutan bilgisayarda kaydedilir. Yeniden baskı kendi fiyatı olan yeni bir iştir, onu orada oluşturun.";
+"qcfail.too_heavy" = "Bu, bu baskının kullanabileceğinden fazla filament. En fazla %@ g girin.";
+"qcfail.inspector_gone" = "Bu denetçi artık ekipte değil. Başka birini seçin.";
 "job.handover_q" = "%@ nasıl teslim aldı?";
 "job.handover_q.nobody" = "Müşteri nasıl teslim aldı?";
 "job.handover_body" = "Teslim edildi, bugün teslim edildi olarak işaretler. Gönder, kargo firmasını ve takip numarasını kaydeder.";
@@ -1512,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud bildirimi alamadı. Yazdıkların kaybolmadı: birazdan yeniden dene.";
 "settings.diag.sub" = "Bu telefonda olanlar, son eşitlemeler";
 "settings.diag.syncs" = "Son eşitlemeler";
+"settings.community" = "Khayt topluluğuna katıl";
 "state.paired" = "Eşleşti";
 "state.away" = "Erişilemiyor";
 "state.unproven" = "Doğrulanmadı";
@@ -2069,6 +2076,19 @@
 "import.send" = "Gönder";
 "import.waiting.unconfirmed" = "Bu iPhone Mac’i doğrulamayı bekliyor. O zamana kadar hiçbir şey gönderilmez.";
 "cloud.waiting_for_mac.line" = "Khayt Cloud’dakinden daha eski bir kopya üzerinde yapıldılar. Bu iPhone Mac’e ulaştığında Mac bunları kontrol eder.";
+"cloud.team.title" = "Ekip";
+"cloud.team.sub" = "Kameraları kimler izleyebilir";
+"cloud.team.cameras" = "Kameraları izleyebilir";
+"cloud.team.cameras_always" = "Kameraları her zaman izleyebilir";
+"cloud.team.you" = "%@ (siz)";
+"cloud.team.not_verified" = "doğrulanmadı";
+"cloud.team.note" = "İzleyici, atölye dışındayken aynı anda bir yazıcının kamerasını izleyebilir. Kapatırsanız kamerası hemen durur.";
+"cloud.team.owner_only" = "Kameraları kimin izleyebileceğini yalnızca sahip değiştirebilir.";
+"cloud.team.gone" = "Bu kişi artık ekipte değil.";
+"cloud.team.failed" = "Khayt Cloud bunu kaydetmedi. Tekrar deneyin.";
+"cloud.team.is_owner" = "Sahip kameraları her zaman izleyebilir.";
+"cloud.team.offline" = "Khayt Cloud'a ulaşılamadı. Bağlantıyı kontrol edip tekrar deneyin.";
+"cloud.team.server" = "Khayt Cloud'da bir sorun oluştu. Birazdan tekrar deneyin.";
 "expense.refused.bad_date" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
 "exp.date.label" = "Fiş tarihi";
 "exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";
@@ -2090,6 +2110,7 @@
 "pair.sample.unsent_unknown" = "Bu iPhone gönderilmemiş değişikliklerini sayamadı. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.";
 "sync.unreadable_reply" = "Mac’in yanıtı okunamadı; bu yüzden hiçbir şey gönderilmiş sayılmıyor. Değişiklikler bu iPhone’da kalır ve yeniden gönderilir.";
 "diag.outcome.skipped_other_shop" = "Atlandı: başka bir atölyenin Mac’i";
+"diag.camera_awake" = "Son kamera uyanık tutma";
 "sameshop.action" = "Aynı atölye mi?";
 "sameshop.title" = "Bu aynı atölye mi?";
 "sameshop.message" = "Bu iPhone’daki değişiklikler %1$@ içindir. Eşleştirdiğiniz Mac “%2$@”, %3$@ atölyesini tutuyor.";

@@ -52,6 +52,10 @@ struct LanServerTests {
         let photoCalls = PrinterCalls()
         /// What `/api/printer/{id}/bed-clear` handed the stubbed hook, in order.
         let bedCalls = PrinterCalls()
+        /// What `/api/machines/{id}/camera/awake` handed the stubbed hook, in order.
+        let awakeCalls = PrinterCalls()
+        /// What `/api/orders/{id}/qc-fail` handed the stubbed hook ("<id> <body>"), in order.
+        let qcFailCalls = PrinterCalls()
         let outside = OutsideReads()
         let lapseCalls = PrinterCalls()
         /// What reached the "Duplicate job" hook ("<id> <body>"), and the
@@ -219,6 +223,20 @@ struct LanServerTests {
                 outside.calls.append(id)
                 if outside.fails { throw URLError(.cannotConnectToHost) }
                 return outside.prints
+            }
+            let awakeCalls = self.awakeCalls
+            host.cameraAwake = { id in
+                awakeCalls.calls.append(id)
+                return (200, #"{"ok":true,"until":"2026-12-19T10:01:30Z"}"#)
+            }
+            let qcFailCalls = self.qcFailCalls
+            host.qcFail = { id, body in
+                qcFailCalls.calls.append(id + " " + String(decoding: body, as: UTF8.self))
+                // A body asking for "requeue" stands in for a refusal: never kept.
+                if String(decoding: body, as: UTF8.self).contains("requeue") {
+                    return (409, #"{"error":"This job cannot be failed.","code":"outcome_changed","params":{"ending":"scrap"}}"#)
+                }
+                return (200, #"{"ok":true,"ending":"scrap","order":{"id":"\#(id)","status":"qc","scrapped":true},"waste":null,"deducted":0}"#)
             }
             let bedCalls = self.bedCalls
             host.bedClear = { id in

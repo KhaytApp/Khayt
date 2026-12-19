@@ -1,1 +1,0 @@
-- A job in QC can no longer be set straight to Cancelled; it is failed instead (Scrap or Reprint, or back to Pending when QC is off), so its scrap cost and the pass rate stay true. The desktop's "Cancel job" offer for an invoiced or paid job in QC now points to Fail QC on its card, and the same rule refuses the move on the Mac and over the LAN.

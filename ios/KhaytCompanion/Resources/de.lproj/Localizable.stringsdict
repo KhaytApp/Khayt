@@ -466,5 +466,21 @@
 			<string>%d Änderungen auf diesem iPhone warten auf den Mac.</string>
 		</dict>
 	</dict>
+	<key>sync.refused</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung, die der Mac abgelehnt hat.</string>
+			<key>other</key>
+			<string>%d Änderungen, die der Mac abgelehnt hat.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

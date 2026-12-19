@@ -1,1 +1,0 @@
-- The inventory tab (spools, the low-stock alert, consumables, suppliers, the catalogue and its filters, purchase orders, the product editor, spool labels and the shopping list) is built with the `html` tag (no visible change).

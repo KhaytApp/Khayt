@@ -1,1 +1,0 @@
-- Arabic: four messages that called the business «متجر» now call it «الورشة», as the rest of the app does. «متجر» still means the online store.

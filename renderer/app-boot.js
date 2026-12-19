@@ -697,6 +697,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (open) open(document.getElementById('settings-panel-general') ? 'general' : 'data');
       btn.scrollIntoView({ block: 'center' });
       if (!btn.disabled) btn.click();
+    } else if (cmd === 'report-problem') {
+      // Help ▸ "Report a problem or idea…" (renderer/beta-thanks-sheet.js).
+      window.KhaytReportSheet?.open?.();
     }
   });
 
@@ -984,8 +987,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderLogs();
         renderKanban();
         renderDashboard();
-        // `quiet`: a change that is not a move (a phone's Keep as proof adds a file): no status toast.
-        if (!payload.quiet) toast('📱 ' + t('ord.status_updated_phone', { id, status: order.status }), 'info', 3000);
+        // A phone's Fail QC (it carries its waste row): say what happened, not "status → qc" for a
+        // job that stayed in QC as a scrapped record; and redraw Analytics, whose scrap rate and
+        // waste it just changed (Fable on #3432, L5).
+        const qcFailed = !!(payload.waste && payload.changed && payload.changed.qcStatus === 'fail');
+        if (qcFailed && typeof renderAnalytics === 'function') renderAnalytics();
+        if (qcFailed) {
+          toast(t(order.scrapped ? 'ord.qc_failed_phone_scrap' : 'ord.qc_failed_phone_requeue', { id }), 'info', 4000);
+        } else if (!payload.quiet) {
+          // `quiet`: a change that is not a move (a phone's Keep as proof adds a file): no status toast.
+          toast('📱 ' + t('ord.status_updated_phone', { id, status: order.status }), 'info', 3000);
+        }
       } else if (idx !== -1) {
         // Every sender of this shape (the portal's quote approval, the carrier
         // webhooks, the storefront) has ALREADY WRITTEN the record to disk.

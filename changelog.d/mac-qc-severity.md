@@ -1,1 +1,0 @@
-- Mac: Fail QC asks how bad the failure is, Major or Minor, as the desktop does. Major is the default, and the choice is saved on the defect.

@@ -9,13 +9,19 @@ import KhaytCore
 ///
 /// The write is KhaytCore's (`KhaytAPIClient.recordQcFailure`); the true cost
 /// shown is that same write run on a copy (`previewQcFailure`). A phone that
-/// does not hold the book never opens this: More shows a greyed row (QF·6).
+/// does not hold the book sends it to the computer by its route when the
+/// computer lists `qc-fail` (QF·7: Scrap only with QC on); otherwise More
+/// shows a greyed row (QF·6).
 struct QcFailSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
 
     let order: QueueOrder
-    let state: QcFailPhone.State
+    /// What the sheet opened on.
+    private let opened: QcFailPhone.State
+    /// Taken again after the computer said the chosen inspector left the team.
+    @State private var retaken: QcFailPhone.State?
+    private var state: QcFailPhone.State { retaken ?? opened }
     /// After a write: the reprint's id, when one was made.
     var onDone: (QcFailPhone.Done) -> Void = { _ in }
 
@@ -23,6 +29,14 @@ struct QcFailSheet: View {
     @State private var grams = ""
     /// Filled once on appear (the screenshots' sample; otherwise empty).
     var start: QcFailPhone.Form? = nil
+
+    init(order: QueueOrder, state: QcFailPhone.State,
+         onDone: @escaping (QcFailPhone.Done) -> Void = { _ in }, start: QcFailPhone.Form? = nil) {
+        self.order = order
+        self.opened = state
+        self.onDone = onDone
+        self.start = start
+    }
     @State private var reprintCost = "shop"
     @State private var cost: QcFailPhone.Cost?
     @State private var busy = false
@@ -42,7 +56,8 @@ struct QcFailSheet: View {
                     subject
                     whatWentWrong
                     if let cost { trueCost(cost) }
-                    if state.reprintFlow { scrapOrReprint }
+                    if state.offersReprint { scrapOrReprint }
+                    else if state.reprintFlow { reprintAtComputer }
                     if let error { V2Note(text: error, tone: KhaytDesign.late, symbol: "exclamationmark.circle") }
                     buttons
                     Color.clear.frame(height: 1).id("qcfail.bottom")
@@ -220,6 +235,16 @@ struct QcFailSheet: View {
         .card()
     }
 
+    /// QF·7: sent to the computer, QC on. Scrap only; a reprint is made there.
+    private var reprintAtComputer: some View {
+        Text(L10n.tr("qcfail.reprint_on_computer"))
+            .font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+    }
+
     private func radio(_ value: String, _ key: String) -> some View {
         Button { reprintCost = value } label: {
             HStack(spacing: 8) {
@@ -239,10 +264,13 @@ struct QcFailSheet: View {
     @ViewBuilder
     private var buttons: some View {
         if state.reprintFlow {
-            V2PrimaryButton(title: L10n.tr("qcfail.reprint"), busy: busy, disabled: missing) {
-                Task { await commit(.reprint(cost: reprintCost)) }
+            if state.offersReprint {
+                V2PrimaryButton(title: L10n.tr("qcfail.reprint"), busy: busy, disabled: missing) {
+                    Task { await commit(.reprint(cost: reprintCost)) }
+                }
             }
-            V2PrimaryButton(title: L10n.tr("qcfail.scrap"), disabled: missing || busy, tint: KhaytDesign.late) {
+            V2PrimaryButton(title: L10n.tr("qcfail.scrap"), busy: busy && !state.offersReprint,
+                            disabled: missing || busy, tint: KhaytDesign.late) {
                 Task { await commit(.scrap) }
             }
         } else {
@@ -286,6 +314,12 @@ struct QcFailSheet: View {
             let done = try await api.recordQcFailure(orderId: order.id, form: form, next: next)
             onDone(done)
             dismiss()
+        } catch let gone as QcFailPhone.InspectorGone {
+            // Nothing was written. The roster from the pulled book, and the
+            // choice cleared: that person may not be named again.
+            retaken = api.qcFailState(orderId: order.id) ?? retaken
+            form.inspector = ""
+            self.error = ErrorWords.say(gone)
         } catch {
             self.error = ErrorWords.say(error)
         }

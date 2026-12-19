@@ -327,6 +327,8 @@ private struct PlanRowEditor: View {
     @State private var amount = ""
     @State private var due = Date()
     @State private var hasDue = false
+    /// What it opened on is in place: the unsaved-changes baseline.
+    @State private var started = false
 
     var body: some View {
         NavigationStack {
@@ -352,11 +354,15 @@ private struct PlanRowEditor: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("plan.edit"))
             .navigationBarTitleDisplayMode(.inline)
+            // A swipe or Cancel asks first once something was typed (release
+            // review, Dec 18).
+            .guardsUnsavedChanges([AnyHashable(amount), AnyHashable(row.note), AnyHashable(due)],
+                                  ready: started, cancel: "common.cancel")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.tr("common.done")) {
-                        row.amount = Double(amount.replacingOccurrences(of: ",", with: ".")) ?? 0
+                        // Arabic-Indic digits and a grouping comma read as typed.
+                        row.amount = PhoneCalculator.parse(amount) ?? 0
                         if hasDue { row.dueDate = BookWriter.localDay(due) }
                         done(row)
                         dismiss()
@@ -364,6 +370,7 @@ private struct PlanRowEditor: View {
                 }
             }
             .onAppear {
+                defer { started = true }
                 amount = row.amount > 0 ? BookWriter.keyFigure(row.amount) : ""
                 if let d = DueDateParser.parse(row.dueDate) { due = d; hasDue = true }
             }

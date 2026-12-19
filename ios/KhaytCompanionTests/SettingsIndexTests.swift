@@ -67,27 +67,33 @@ final class SettingsIndexTests: XCTestCase {
         for group in SettingsRoute.Group.allCases {
             XCTAssertFalse(SettingsRoute.rows(in: group, showsConnectors: true).isEmpty, group.rawValue)
         }
-        let all = SettingsRoute.Group.allCases.flatMap { SettingsRoute.rows(in: $0, showsConnectors: true) }
+        let all = SettingsRoute.Group.allCases.flatMap { SettingsRoute.rows(in: $0, showsConnectors: true, showsTeam: true) }
         XCTAssertEqual(Set(all), Set(SettingsRoute.allCases))
         XCTAssertFalse(SettingsRoute.rows(in: .connected, showsConnectors: false).contains(.connectors))
+        XCTAssertFalse(SettingsRoute.rows(in: .shop, showsConnectors: true).contains(.team), "Team only when PhoneTeam.shows")
+        XCTAssertFalse(SettingsRoute.shown(showsConnectors: true, showsTeam: false).contains(.team), "nor in the search")
     }
 
     func testTheDesignsOrder() {
         XCTAssertEqual(SettingsRoute.rows(in: .thisPhone, showsConnectors: true), [.appearance, .notifications, .privacy, .security])
         XCTAssertEqual(SettingsRoute.rows(in: .shop, showsConnectors: true), [.shop, .internet, .payLink], "Payment link: signed frame 276:3 · A")
+        XCTAssertEqual(SettingsRoute.rows(in: .shop, showsConnectors: true, showsTeam: true), [.shop, .internet, .payLink, .team], "Team: frame 540:3")
         XCTAssertEqual(SettingsRoute.rows(in: .connected, showsConnectors: true), [.mac, .cloud, .connectors, .makerrun], "MakerRun: signed frame 294:3 · E")
-        XCTAssertEqual(SettingsRoute.rows(in: .about, showsConnectors: true), [.help, .report, .diagnostics], "Report a problem or idea: frame 536:2 · R·1")
+        XCTAssertEqual(SettingsRoute.rows(in: .about, showsConnectors: true), [.help, .community, .report, .diagnostics], "Report a problem or idea: frame 536:2 · R·1; the community row is text only")
     }
 
     func testEveryRowGoesSomewhere() {
         for route in SettingsRoute.allCases {
             switch route.destination {
             case .page: XCTAssertNotEqual(route, .help)
-            case .link(let url): XCTAssertEqual(url.host, "khaytapp.com", route.rawValue)
+            case .link(let url):
+                XCTAssertEqual(url.scheme, "https", route.rawValue)
+                XCTAssertEqual(url.host, route == .community ? "discord.gg" : "khaytapp.com", route.rawValue)
             case .sheet: XCTAssertEqual(route, .report)
             }
         }
         XCTAssertEqual(SettingsRoute.diagnostics.destination, .page, "Diagnostics is a visible row with a page")
+        XCTAssertEqual(SettingsRoute.community.destination, .link(URL(string: "https://discord.gg/A8nQYwUMqq")!), "the Khayt community invite")
     }
 
     func testEveryLabelIsTranslatedInEveryLanguage() {

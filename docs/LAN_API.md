@@ -1396,7 +1396,7 @@ A phone paired with this Mac carries a **role**: owner, manager, operator or vie
 
 Signed by a paired device. Answers what that device is: `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`. A request with the owner PIN and no device signature is 403 `device-auth`. A role change takes effect on the next request; nothing is re-keyed.
 
-`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Among them: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers); `"qc-fail"`, for a phone whose role has `orders:write`, where `POST /api/orders/{id}/qc-fail` is served (Windows/Linux today). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Among them: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers); `"qc-fail"`, for a phone whose role has `orders:write`, where `POST /api/orders/{id}/qc-fail` is served (both computers). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
 
 Since J11 B2 (Dec 2026), on both computers: `scopes` is what the phone HOLDS, its role's scopes plus the owner's grants that count on it (`orders:cancel` on a ticked manager phone); and `can` adds `"cancel-job"` (holds `orders:cancel`), `"decline-quote"` (holds `quote:write`) and `"mark-delivered"` (holds `orders:write`). `quote:write` stays the role's.
 
@@ -1711,6 +1711,28 @@ A paired phone saying a machine's plate is empty: the phone's **"Bed is clear"**
 
 It is not refused while the printer is printing: a stamp made before a print ends is simply older than that print's end, and the rules ignore it. Sending it twice writes a newer stamp and changes nothing else.
 
+### `POST /api/machines/{machineId}/camera/awake`
+
+> **Mac only** (Dec 2026). `lib/lan-server.js` does not serve it: the desktop answers `404`, which the phone reads as "not supported" and goes on reading the still by itself.
+
+A paired phone showing a printer's camera asks the Mac to keep it awake. A Snapmaker U1 on stock firmware rewrites its picture (`/server/files/camera/monitor.jpg`) only while one of its clients asks, about every 2 seconds (~0.5 fps, a firmware limit), so a phone reading the still by itself saw the plate as it was minutes ago. The body is empty.
+
+**A lease, not a switch.** Each call holds the camera awake for **90 seconds** from now. The phone calls when its camera page opens and every 45 seconds while it stays open. There is no stop: when the phone goes, the lease lapses and the Mac stops renewing (it never sends the printer a stop). One lease per machine, shared by every phone: a call sets its end to the later of what it was and now + 90 s, so calls never stack. While a lease is live the Mac renews the printer's `camera.start_monitor` once a minute, as it does for a tile on its own screen.
+
+**Requires a signed, enrolled phone.** The owner PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`.
+
+**Role:** `machines:read` in `lib/device-roles.js`: any phone that may see the machines, a viewer's included. It sends the printer `camera.start_monitor` and nothing else (`lib/webcam.js wsMethodAllowed`).
+
+**Responses** (signed back):
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"ok":true,"until":"<ISO 8601>"}` | the printer was asked and answered; kept awake until then |
+| 200 | `{"ok":true,"needed":false}` | this camera needs no waking (not a U1, no camera, or not in service): the phone stops calling for this page |
+| 200 | `{"ok":false,"reason":"unreachable"}` | the printer did not answer this time; the lease stands, so the phone keeps calling every 45 s |
+| 404 | `{"ok":false,"reason":"no-machine"}` | no machine in use with that id. A bare 404 (no body) is a Mac that predates the route, or the desktop: the same "not supported" |
+| 503 | `{"ok":false,"reason":"busy"}` | the app is starting |
+
 ### `GET /api/orders/{id}/timelapse`
 
 > **Both computers** (the Mac since Nov 2026; Windows/Linux since Dec 2026, `lib/lan-server.js` with `lib/main/timelapse-keep.js`). The answers are `lib/timelapse-attach.js phoneState` / `keepAnswer` on both, held to `test/fixtures/timelapse-phone-vectors.json`.
@@ -1832,7 +1854,7 @@ What is carried: the parts (their run and delivery removed), customer — droppe
 
 ### `POST /api/orders/{id}/qc-fail`
 
-**Windows/Linux only** for now; the Mac's `LanServer` follows. A failed inspection recorded from a phone at the bench: the desk's Fail QC as **one write**. That write records the failure on the job (`qcStatus: "fail"`, a defect), adds a waste row with the whole cost beside the filament, takes the grams off the job's spools, and ends the job. The rule is `lib/qc-failure.js` `plan`, held to `test/fixtures/qc-fail-route-vectors.json`. The write is `lib/lan-rest.js` `orderQcFail`.
+**Both computers** (the Mac since Dec 19: `Shop+PhoneQcFail.swift`, its rule `QcFailureBook.plan`, held to the same vectors, and its write the Mac's own Fail QC, with the move back to Pending made by the Mac's own status move in the same write). A failed inspection recorded from a phone at the bench: the desk's Fail QC as **one write**. That write records the failure on the job (`qcStatus: "fail"`, a defect), adds a waste row with the whole cost beside the filament, takes the grams off the job's spools, and ends the job. The rule is `lib/qc-failure.js` `plan`, held to `test/fixtures/qc-fail-route-vectors.json`. The write is `lib/lan-rest.js` `orderQcFail`.
 
 A **signed, enrolled phone only**: the PIN, an API token, or a token beside a signed phone gets `403 {"ok":false,"reason":"device-key-required"}`. The role is asked first: `orders:write`. Every answer is signed (`x-khayt-reply-mac`). `GET /api/devices/self` lists `"qc-fail"` in `can` when the phone's role holds `orders:write`; a phone offers the sheet only then.
 
@@ -1852,14 +1874,14 @@ Body (all optional):
 | Status | Body |
 |---|---|
 | 200 | `{"ok":true,"ending":"scrap"\|"requeue","order":{id,status,qcStatus,scrapped},"waste":{…},"deducted":<g>}` |
-| 400 | `code`: `idempotency_key_required` (no `Idempotency-Key` header), `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight` (past the cap: with `params.max`), `bad_severity` |
+| 400 | `code`: `idempotency_key_required` (no `Idempotency-Key` header), `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight` (past the cap: with `params.max`), `bad_severity`, `unknown_inspector` (an `inspector` who is not one of the book's active `operators`, by id) |
 | 404 | `{"error":"Order not found","code":"gone"}` |
 | 409 | `code`: `not_in_qc` or `scrapped` (`lib/qc-failure.js` `check`); `outcome_changed` with `params.ending`, the ending the setting gives now; `inspector_required`; or the status rule's own code (`wip_blocked`, …) with its `params`, when QC is off and the move back to Pending is refused |
 | 503 | `{"ok":false,"reason":"busy"}`, `Retry-After: 2`: the book is not read yet |
 
 **Retries.** An `Idempotency-Key` is **required**: without one the answer is `400 idempotency_key_required` and nothing is written, because a retry with no key could not tell its own success from a refusal. The write books waste and stock, so its key is kept 48 hours, like a payment's, and a retry gets the first answer back. A 503, a 4xx and a 500 are **not** kept: the next try is judged again, for example after the owner changes the QC setting.
 
-The `qc_failed` webhook is sent, then (QC off) what the move to Pending owes. Both are recorded with the write (`lib/lan-owed.js`).
+The `qc_failed` webhook is sent, then (QC off) what the move to Pending owes. Its `status` is `qc`, the status the job failed in, also when the job is back in Pending by the time it goes out. Both are recorded with the write (`lib/lan-owed.js`).
 
 ### `POST /api/orders/{id}/printed-outside`
 

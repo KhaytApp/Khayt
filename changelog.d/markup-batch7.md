@@ -1,1 +1,0 @@
-- The update dialog and the first-start notice are built with the `html` tag (no visible change); the release notes main formats are the one piece it takes as markup.

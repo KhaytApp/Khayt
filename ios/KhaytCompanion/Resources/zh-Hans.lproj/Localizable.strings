@@ -161,6 +161,7 @@
 "waste.save" = "记录";
 "waste.deduct" = "从线轴中扣除";
 "waste.unconfirmed" = "Mac 未及时响应。失败的打印可能已在那里记录；请再次点击“记录”，不会重复记录。";
+"waste.first_logged" = "第一次尝试已到达 Mac：这次失败的打印已记录在那里。没有再发送任何内容；如需更改，请在 Mac 上修改。";
 "waste.deduct.footer" = "从匹配的线轴中扣除浪费的克数。如果你已手动调整过，请关闭此项。";
 "waste.ft.bed_adhesion" = "热床附着";
 "waste.ft.nozzle_jam" = "喷嘴堵塞";
@@ -442,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "使用账本中的数据 · 截至 %@";
+"connection.answer_as_of" = "电脑的最后回复 · 截至 %@";
 "connection.live_only" = "来自 Mac 的实时数据 · 此 iPhone 上不保存任何内容";
 "connection.refresh" = "刷新";
 
@@ -1066,6 +1068,7 @@
 "customer.new_order" = "为此客户新建订单";
 /* Rush, machine job */
 "orders.rush" = "加急";
+"orders.no_match" = "没有“%@”的结果";
 "machines.job" = "作业：%@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1425,9 @@
 "qcfail.scrapped" = "此任务在检验不合格后已报废，无法再记录不合格。未做任何更改。";
 "qcfail.on_mac" = "请在 Mac 上记录质检不合格";
 "qcfail.on_mac.why" = "此 iPhone 无法更改账本。请在 Mac 上记录不合格。";
+"qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
+"qcfail.too_heavy" = "这超过了本次打印可能用掉的耗材。最多输入 %@ 克。";
+"qcfail.inspector_gone" = "该检验员已不在团队中。请选择其他人。";
 "job.handover_q" = "%@ 是如何收到的？";
 "job.handover_q.nobody" = "客户是如何收到的？";
 "job.handover_body" = "“已交付”会将其标记为今天已送达。“发货”会记录承运商和追踪号码。";
@@ -1512,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud 无法接收这份报告。你输入的内容不会丢失：请稍后再试。";
 "settings.diag.sub" = "此手机保存的内容、最近同步";
 "settings.diag.syncs" = "最近同步";
+"settings.community" = "加入 Khayt 社区";
 "state.paired" = "已配对";
 "state.away" = "不在附近";
 "state.unproven" = "未验证";
@@ -2069,6 +2076,19 @@
 "import.send" = "发送";
 "import.waiting.unconfirmed" = "此 iPhone 正在等待确认 Mac。在此之前不会发送任何内容。";
 "cloud.waiting_for_mac.line" = "这些更改基于比 Khayt Cloud 中更旧的版本。此 iPhone 连接到 Mac 时，Mac 会检查它们。";
+"cloud.team.title" = "团队";
+"cloud.team.sub" = "谁可以查看摄像头";
+"cloud.team.cameras" = "可以查看摄像头";
+"cloud.team.cameras_always" = "始终可以查看摄像头";
+"cloud.team.you" = "%@（你）";
+"cloud.team.not_verified" = "未验证";
+"cloud.team.note" = "查看者在车间外一次只能查看一台打印机的摄像头。关闭后，其摄像头会立即停止。";
+"cloud.team.owner_only" = "只有店主可以更改谁能查看摄像头。";
+"cloud.team.gone" = "此人已不在团队中。";
+"cloud.team.failed" = "Khayt Cloud 未保存。请重试。";
+"cloud.team.is_owner" = "店主始终可以查看摄像头。";
+"cloud.team.offline" = "无法连接 Khayt Cloud。请检查网络连接后重试。";
+"cloud.team.server" = "Khayt Cloud 出现问题。请稍后重试。";
 "expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
 "exp.date.label" = "收据日期";
 "exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";
@@ -2090,6 +2110,7 @@
 "pair.sample.unsent_unknown" = "此 iPhone 无法统计未发送的更改。请先在设置中退出登录，再打开示例店铺。";
 "sync.unreadable_reply" = "无法读取 Mac 的回复，因此没有任何内容算作已发送。更改会留在此 iPhone 上并再次发送。";
 "diag.outcome.skipped_other_shop" = "已跳过：另一家店的 Mac";
+"diag.camera_awake" = "上次保持摄像头唤醒";
 "sameshop.action" = "同一家店？";
 "sameshop.title" = "这是同一家店吗？";
 "sameshop.message" = "此 iPhone 的更改属于 %1$@。你配对的 Mac“%2$@”管理的是 %3$@。";

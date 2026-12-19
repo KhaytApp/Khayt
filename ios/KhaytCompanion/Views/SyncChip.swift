@@ -73,6 +73,7 @@ struct SyncChip: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 7).padding(.vertical, 1)
                     .background(KhaytDesign.late, in: Capsule())
+                    .accessibilityLabel(L10n.count("sync.refused", s.refusals))
             }
             Image(systemName: "chevron.forward")
                 .font(.system(size: 12, weight: .semibold))
@@ -95,6 +96,7 @@ struct SyncChip: View {
             holdsBook: api.holdsBook,
             macInReach: health.macInReach,
             bookAsOf: api.bookAsOf,
+            answerAsOf: api.servingCachedSince,
             pendingCount: api.pendingCount,
             macRefused: api.macRefused,
             otherShopEdits: api.otherShopEdits,
@@ -166,6 +168,9 @@ struct SyncInputs {
     var holdsBook = true
     var macInReach = true
     var bookAsOf: Date? = nil
+    /// A phone with no book, showing what the Mac last answered because it
+    /// cannot ask now (`KhaytAPIClient.servingCachedSince`): its age, said.
+    var answerAsOf: Date? = nil
     var pendingCount = 0
     var macRefused: String? = nil
     var otherShopEdits = false
@@ -237,6 +242,11 @@ struct SyncItem: Equatable {
             out.append(SyncItem(tone: .quiet, title: L10n.tr("connection.live_only")))
         case (false, false):
             out.append(SyncItem(tone: .alarm, title: L10n.tr("connection.unreachable")))
+            // What the screens show is the Mac's last answer: said with its
+            // time, never left to read as now (Dec 18 sweep).
+            if let at = s.answerAsOf {
+                out.append(SyncItem(tone: .quiet, title: L10n.format("connection.answer_as_of", ConnectionBanner.asOfWhen(at))))
+            }
         }
         if s.otherShopEdits { out.append(SyncItem(tone: .warn, title: L10n.tr("sync.other_shop_edits.title"))) }
         if s.heldForAnotherMac > 0, !s.otherShopEdits {

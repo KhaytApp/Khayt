@@ -1,1 +1,0 @@
-- On a new job, Take job and Save as quote now explain why they're greyed out: the job needs a part. If you've typed a part but haven't pressed Add part yet, the hint names that part.

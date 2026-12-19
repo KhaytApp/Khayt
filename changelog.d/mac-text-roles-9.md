@@ -1,2 +1,0 @@
-- Mac: the job and money sheets set their text in Khayt's five type roles: new job, payments and payment plans, invoices, credit notes and voids, refunds, bills, gift cards, statements and the calculator.
-- Mac: on the new job sheet, the cost breakdown under a large quote no longer shrinks below 10 pt, and when it runs out of room, the word is shortened, never the amount.

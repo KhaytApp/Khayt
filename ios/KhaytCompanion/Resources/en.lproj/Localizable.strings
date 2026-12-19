@@ -161,6 +161,7 @@
 "waste.save" = "Log it";
 "waste.deduct" = "Take it off the spool";
 "waste.unconfirmed" = "The Mac did not answer in time. The failed print may be logged there; tap Log it again: it won’t be logged twice.";
+"waste.first_logged" = "The first try did reach the Mac: this failed print is logged there. Nothing more was sent; change it on the Mac if it needs changing.";
 "waste.deduct.footer" = "Subtracts the wasted grams from your matching spool. Turn off if you have already adjusted it.";
 "waste.ft.bed_adhesion" = "Bed Adhesion";
 "waste.ft.nozzle_jam" = "Nozzle Jam";
@@ -442,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Working from the book · as of %@";
+"connection.answer_as_of" = "Your computer’s last answer · as of %@";
 "connection.live_only" = "Live from the Mac · nothing is kept on this phone";
 "connection.refresh" = "Refresh";
 
@@ -1066,6 +1068,7 @@
 "customer.new_order" = "New job for this customer";
 /* Rush, machine job */
 "orders.rush" = "Rush";
+"orders.no_match" = "No results for “%@”";
 "machines.job" = "Job: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1425,9 @@
 "qcfail.scrapped" = "This job was already scrapped after a failed inspection, so another failure can't be recorded on it. Nothing changed.";
 "qcfail.on_mac" = "Fail QC on the Mac";
 "qcfail.on_mac.why" = "This phone can’t change the book. Record the failure on the Mac.";
+"qcfail.reprint_on_computer" = "This is recorded on the computer that holds the book. A reprint is a new job with its own price, so make it there.";
+"qcfail.too_heavy" = "That's more filament than this print could have used. Enter at most %@ g.";
+"qcfail.inspector_gone" = "That inspector is no longer on the team. Pick someone else.";
 "job.handover_q" = "How did %@ get it?";
 "job.handover_q.nobody" = "How did the customer get it?";
 "job.handover_body" = "Handed over marks it Delivered today. Ship records the carrier and tracking number.";
@@ -1512,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud couldn’t take the report. Nothing you typed is lost: try again in a moment.";
 "settings.diag.sub" = "What this phone holds, last syncs";
 "settings.diag.syncs" = "Last syncs";
+"settings.community" = "Join the Khayt community";
 "state.paired" = "Paired";
 "state.away" = "Away";
 "state.unproven" = "Not proved";
@@ -2069,6 +2076,19 @@
 "import.send" = "Send";
 "import.waiting.unconfirmed" = "Waiting for this phone to confirm the Mac. Nothing is sent until then.";
 "cloud.waiting_for_mac.line" = "They were made from an older copy than the one in Khayt Cloud. The Mac checks them when this phone reaches it.";
+"cloud.team.title" = "Team";
+"cloud.team.sub" = "Who can watch the cameras";
+"cloud.team.cameras" = "Can watch cameras";
+"cloud.team.cameras_always" = "Can always watch cameras";
+"cloud.team.you" = "%@ (you)";
+"cloud.team.not_verified" = "not verified";
+"cloud.team.note" = "A viewer may watch one printer's camera at a time, away from the shop. Turning the switch off stops their camera at once.";
+"cloud.team.owner_only" = "Only the owner can change who watches the cameras.";
+"cloud.team.gone" = "That person is no longer on the team.";
+"cloud.team.failed" = "Khayt Cloud didn't save that. Try again.";
+"cloud.team.is_owner" = "The owner can always watch the cameras.";
+"cloud.team.offline" = "Khayt Cloud couldn't be reached. Check the connection and try again.";
+"cloud.team.server" = "Khayt Cloud had a problem. Try again in a moment.";
 "expense.refused.bad_date" = "This date isn’t a real day. Pick the receipt’s date. Nothing was saved.";
 "exp.date.label" = "Receipt date";
 "exp.date.not_real" = "This date isn’t a real day. Pick the receipt’s date.";
@@ -2090,6 +2110,7 @@
 "pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
 "sync.unreadable_reply" = "The Mac’s answer couldn’t be read, so nothing is counted as sent. The changes stay on this phone and go again.";
 "diag.outcome.skipped_other_shop" = "Skipped: another shop’s Mac";
+"diag.camera_awake" = "Last camera keep-awake";
 "sameshop.action" = "Same shop?";
 "sameshop.title" = "Is this the same shop?";
 "sameshop.message" = "This phone’s changes are for %1$@. The Mac you paired, “%2$@”, keeps %3$@.";
@@ -2336,8 +2357,8 @@
 
 /* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
 "common.discard_changes" = "Discard changes?";
-"common.discard" = "Discard Changes";
-"common.keep_editing" = "Keep Editing";
+"common.discard" = "Discard changes";
+"common.keep_editing" = "Keep editing";
 
 /* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
 "dup.menu" = "Duplicate job";

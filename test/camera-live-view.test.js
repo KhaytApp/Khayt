@@ -85,7 +85,10 @@ test('Esc closes it too, and a camera error never logs the camera\'s address', a
   } finally { console.error = err; w.done(); }
 });
 
-test('a stream-only camera plays its stream; Close drops the connection', async () => {
+// The window's CSP allows images only from 'self', data: and blob:, so a stream address in an
+// <img> was always blocked, and it put the camera's address in the page. Since Dec 19 2026 the
+// desktop shows proxied stills only (lib/webcam.js cameraFeed, canStream: false).
+test('a stream-only camera says it is offline, and its address never reaches the page', async () => {
   const hub = { webcamSnapshot: async () => { throw new Error('not for a stream'); } };
   const m = { id: 'M1', name: 'Baby U1', webcam: { enabled: true, streamUrl: URL_STREAM, rotate: 90 } };
   const w = world(m, hub);
@@ -93,7 +96,9 @@ test('a stream-only camera plays its stream; Close drops the connection', async 
     w.M.openCameraLive('M1');
     const overlay = document.getElementById('camLiveOverlay');
     const img = overlay.querySelector('.cam-live-img');
-    assert.equal(img.getAttribute('src'), URL_STREAM);
+    assert.equal(img.hasAttribute('src'), false);
+    assert.equal(overlay.querySelector('.cam-live-msg').textContent, 'cam.offline');
+    assert.ok(!document.documentElement.outerHTML.includes(URL_STREAM), 'the stream address is not in the page');
     // Turned a quarter: a 9:16 box, the picture laid out turned (480×270 before its rotation).
     const box = overlay.querySelector('.cam-live-frame');
     assert.equal(box.style.height, '480px');
@@ -101,7 +106,7 @@ test('a stream-only camera plays its stream; Close drops the connection', async 
     assert.equal(img.style.width, '480px');
     assert.match(img.style.transform, /rotate\(90deg\)/);
     overlay.querySelector('[data-cam-live="close"]').click();
-    assert.equal(img.hasAttribute('src'), false, 'the stream\'s connection is dropped');
+    assert.equal(document.getElementById('camLiveOverlay'), null);
   } finally { w.done(); }
 });
 

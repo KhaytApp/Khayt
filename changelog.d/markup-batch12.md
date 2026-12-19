@@ -1,2 +1,0 @@
-- The settings tab (email, SMS, accounting, AI, cloud, organisation, storefront, LAN API, ZATCA, backups and every other section) is built with the `html` tag (no visible change).
-- Fixed: a quote in the SMTP or LAN API port, or in a site's id, broke the settings field it was written into.

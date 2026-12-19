@@ -1,2 +1,0 @@
-- Mac: a paired phone can duplicate a job. The Mac builds the copy by the shop's own rule: the parts are costed again, the shop's margin and overhead apply, and nothing of the original's run or payments comes along. The phone sends only the job and, at most, a new name, due date or machine. Retries never make a second copy, and every answer is signed.
-- Mac: ⌘D on a job whose customer has since been deleted opens the copy as a walk-in, instead of pointing at a customer who is no longer there.

@@ -1,1 +1,0 @@
-- Arabic: a job's delivery date now reads «التسليم» / «تاريخ التسليم» (job editor, job page, board, labels, due-today and due-tomorrow counts, reminders, the calendar feed, the report builder). «الاستحقاق» stays for payments, invoices, milestones and expenses, and a test holds it there.

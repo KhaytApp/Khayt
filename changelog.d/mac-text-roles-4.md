@@ -1,1 +1,0 @@
-- Mac: Reports sets its text in Khayt's five type roles, like Today and the job page: the P&L controls, machine profit, best use of a printer, and the trend and filament cards.

@@ -161,6 +161,7 @@
 "waste.save" = "Registrar";
 "waste.deduct" = "Descontar de la bobina";
 "waste.unconfirmed" = "El Mac no respondió a tiempo. Puede que la impresión fallida ya esté registrada allí; toca Registrar otra vez: no se registrará dos veces.";
+"waste.first_logged" = "El primer intento sí llegó al Mac: esta impresión fallida está registrada allí. No se envió nada más; cámbiala en el Mac si hace falta.";
 "waste.deduct.footer" = "Resta los gramos desperdiciados de la bobina correspondiente. Desactívalo si ya la has ajustado.";
 "waste.ft.bed_adhesion" = "Adhesión a la cama";
 "waste.ft.nozzle_jam" = "Atasco de boquilla";
@@ -442,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Trabajando desde el libro · a fecha de %@";
+"connection.answer_as_of" = "Última respuesta de tu ordenador · a las %@";
 "connection.live_only" = "En directo desde el Mac · no se guarda nada en este iPhone";
 "connection.refresh" = "Actualizar";
 
@@ -1066,6 +1068,7 @@
 "customer.new_order" = "Nuevo trabajo para este cliente";
 /* Rush, machine job */
 "orders.rush" = "Urgente";
+"orders.no_match" = "No hay resultados para «%@»";
 "machines.job" = "Trabajo: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1422,6 +1425,9 @@
 "qcfail.scrapped" = "Este trabajo ya se desechó tras una inspección fallida, así que no se puede registrar otro fallo. No se cambió nada.";
 "qcfail.on_mac" = "Registra el fallo de control en el Mac";
 "qcfail.on_mac.why" = "Este teléfono no puede cambiar el libro. Registra el fallo en el Mac.";
+"qcfail.reprint_on_computer" = "Esto se registra en el ordenador que lleva el libro. Una reimpresión es un trabajo nuevo con su propio precio, así que créala allí.";
+"qcfail.too_heavy" = "Es más filamento del que pudo usar esta impresión. Introduce como máximo %@ g.";
+"qcfail.inspector_gone" = "Ese inspector ya no está en el equipo. Elige a otra persona.";
 "job.handover_q" = "¿Cómo lo recibió %@?";
 "job.handover_q.nobody" = "¿Cómo lo recibió el cliente?";
 "job.handover_body" = "Entregado lo marca como entregado hoy. Enviar registra la transportista y el número de seguimiento.";
@@ -1512,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud no pudo recibir el informe. No se perdió nada de lo que escribiste: inténtalo de nuevo en un momento.";
 "settings.diag.sub" = "Lo que guarda este teléfono, últimas sincronizaciones";
 "settings.diag.syncs" = "Últimas sincronizaciones";
+"settings.community" = "Únete a la comunidad de Khayt";
 "state.paired" = "Emparejado";
 "state.away" = "Fuera de alcance";
 "state.unproven" = "Sin comprobar";
@@ -2069,6 +2076,19 @@
 "import.send" = "Enviar";
 "import.waiting.unconfirmed" = "Este iPhone espera a confirmar el Mac. Hasta entonces no se envía nada.";
 "cloud.waiting_for_mac.line" = "Se hicieron sobre una copia más antigua que la de Khayt Cloud. El Mac los revisa cuando este iPhone lo alcance.";
+"cloud.team.title" = "Equipo";
+"cloud.team.sub" = "Quién puede ver las cámaras";
+"cloud.team.cameras" = "Puede ver las cámaras";
+"cloud.team.cameras_always" = "Siempre puede ver las cámaras";
+"cloud.team.you" = "%@ (tú)";
+"cloud.team.not_verified" = "sin verificar";
+"cloud.team.note" = "Un lector puede ver la cámara de una impresora a la vez, fuera del taller. Si lo apagas, su cámara se detiene al instante.";
+"cloud.team.owner_only" = "Solo el propietario puede cambiar quién ve las cámaras.";
+"cloud.team.gone" = "Esa persona ya no está en el equipo.";
+"cloud.team.failed" = "Khayt Cloud no lo guardó. Inténtalo de nuevo.";
+"cloud.team.is_owner" = "El propietario siempre puede ver las cámaras.";
+"cloud.team.offline" = "No se pudo conectar con Khayt Cloud. Revisa la conexión e inténtalo de nuevo.";
+"cloud.team.server" = "Khayt Cloud tuvo un problema. Inténtalo de nuevo en un momento.";
 "expense.refused.bad_date" = "Esta fecha no es un día real. Elige la fecha del recibo. No se guardó nada.";
 "exp.date.label" = "Fecha del recibo";
 "exp.date.not_real" = "Esta fecha no es un día real. Elige la fecha del recibo.";
@@ -2090,6 +2110,7 @@
 "pair.sample.unsent_unknown" = "Este iPhone no pudo contar sus cambios sin enviar. Cierra sesión primero en Ajustes para abrir el taller de ejemplo.";
 "sync.unreadable_reply" = "No se pudo leer la respuesta del Mac, así que nada cuenta como enviado. Los cambios se quedan en este iPhone y se envían de nuevo.";
 "diag.outcome.skipped_other_shop" = "Omitido: Mac de otro taller";
+"diag.camera_awake" = "Último aviso para mantener la cámara activa";
 "sameshop.action" = "¿El mismo taller?";
 "sameshop.title" = "¿Es el mismo taller?";
 "sameshop.message" = "Los cambios de este iPhone son de %1$@. El Mac que vinculaste, “%2$@”, lleva %3$@.";

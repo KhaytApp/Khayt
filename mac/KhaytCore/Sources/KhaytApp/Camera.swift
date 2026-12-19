@@ -27,6 +27,12 @@ import KhaytCore
 /// exactly this reason, because buffering a stream as a "snapshot" accumulates
 /// memory until the request times out.
 ///
+/// Since Dec 19 (4b) a stream DOES play, in the one place it is worth its
+/// connection: the larger live view, plus a card whose camera has no still.
+/// `CameraFeed.feed` decides (the shared vectors), `MjpegStream` plays it, one
+/// connection per machine and only while someone is looking. Cards with a
+/// still stay on stills, for the reason above.
+///
 /// ── EVERY DECISION IS THE SHARED MODULE'S ────────────────────────────────
 ///
 /// Where a camera might live, what the owner typed normalised against the
@@ -58,6 +64,10 @@ final class Camera {
     /// Snapmaker camera awake while any is (`U1Camera.swift`).
     var watchers: [String: Int] = [:]
     var waking: [String: Task<Void, Never>] = [:]
+    /// A paired phone's hold on a machine's camera, until when (`Shop+PhoneCamera.swift`), and the
+    /// timer that lets it lapse.
+    var leases: [String: Date] = [:]
+    var leaseTimers: [String: Task<Void, Never>] = [:]
     /// The chamber light as last read, per machine. Absent: no light, or not
     /// known — no switch is drawn.
     var lights: [String: Light] = [:]
@@ -72,10 +82,44 @@ final class Camera {
     private var nextAsk: [String: Date] = [:]
     static let pausedEvery: TimeInterval = 60
 
-    /// How often a still is refetched. A print changes slowly; a camera tile is
-    /// for "is it still going and does the plate look right", not for watching
-    /// a nozzle move.
-    static let every: Duration = .seconds(5)
+    /// ── AT THE PRINTER'S OWN RATE, AND ONLY WHERE SOMEBODY IS LOOKING ──────
+    ///
+    /// A still used to be refetched every five seconds for every camera. A
+    /// Snapmaker U1 on stock firmware has no stream: it rewrites `monitor.jpg`
+    /// about every two seconds while it is kept awake (0.47 fps, measured on a
+    /// U1 on Dec 18), and that is the most any poller can show of it. So a
+    /// camera on screen is asked at that rate, the larger live view twice as
+    /// often (to catch each new frame soon after it is written), and a camera
+    /// nobody is looking at stays at five seconds. Asking faster than the
+    /// printer writes costs the printer and shows nothing new (Turki, Dec 18).
+    static let liveEvery: TimeInterval = 1
+    static let shownEvery: TimeInterval = 2
+    static let unseenEvery: TimeInterval = 5
+
+    /// How long until this camera is asked again.
+    static func interval(after frame: Frame, shown: Bool, live: Bool) -> TimeInterval {
+        if case .paused = frame { return pausedEvery }
+        if live { return liveEvery }
+        return shown ? shownEvery : unseenEvery
+    }
+
+    /// The scheduler's tick: short enough that the live view's second is kept.
+    static let tick: Duration = .milliseconds(250)
+
+    /// Tiles showing each machine, counted apart from `watchers` (which a
+    /// camera that needs no waking gives up at once), and live views open on it.
+    var shown: [String: Int] = [:]
+    private(set) var live: [String: Int] = [:]
+    /// One still in flight per machine, so a printer that takes its five
+    /// seconds to time out holds up nobody else's picture.
+    private var inFlight: [String: Task<Void, Never>] = [:]
+
+    /// The larger live view opened, or closed, on this machine.
+    func openLive(_ id: String) { live[id, default: 0] += 1; askSoon(id) }
+    func closeLive(_ id: String) {
+        guard let n = live[id] else { return }
+        live[id] = n > 1 ? n - 1 : nil
+    }
 
     /// Put a frame in place, for the snapshot runner: a paused still needs a
     /// camera that is not there. In memory only; the sample never starts the
@@ -87,8 +131,8 @@ final class Camera {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.sweep(shop: shop)
-                try? await Task.sleep(for: Self.every)
+                self.sweep(shop: shop)
+                try? await Task.sleep(for: Self.tick)
             }
         }
     }
@@ -96,23 +140,149 @@ final class Camera {
     func stop() {
         task?.cancel()
         task = nil
+        for t in inFlight.values { t.cancel() }
+        inFlight = [:]
+        for id in Array(streams.keys) { stopStream(id) }
+        streamFailed = []
     }
 
-    private func sweep(shop: Shop) async {
+    // ── A REAL STREAM, WHERE THE SHARED RULE SAYS SO (4b, Dec 19) ───────────
+    //
+    // `CameraFeed.feed` (held to `test/fixtures/camera-feed-vectors.json`)
+    // decides, per place: the live view plays a camera's MJPEG stream; a card
+    // stays on stills unless the camera has no still. One stream per machine,
+    // open only while someone is looking. A stream that ends or is refused
+    // falls back to the still until nobody is looking, so reopening the live
+    // view tries it again. A U1 on stock firmware has no stream and is
+    // untouched: it keeps the still at the printer's rate.
+
+    /// The stream playing for each machine, and the address it plays.
+    @ObservationIgnored private var streams: [String: MjpegStream] = [:]
+    private(set) var streamURLs: [String: String] = [:]
+    /// Machines whose stream ended or was refused, on the still until nobody looks.
+    private(set) var streamFailed: Set<String> = []
+
+    /// The camera's record as `lib/webcam.js` reads it: whether a key exists is
+    /// all the rule asks of one, so a sealed key is passed as it is stored.
+    nonisolated static func feedRecord(_ machine: Machine) -> JSONValue {
+        let w = machine.webcam
+        var webcam: [String: JSONValue] = ["enabled": .bool(w?.enabled == true)]
+        if let s = w?.snapshotUrl { webcam["snapshotUrl"] = .string(s) }
+        if let s = w?.streamUrl { webcam["streamUrl"] = .string(s) }
+        if let s = w?.streamType { webcam["streamType"] = .string(s) }
+        var api: [String: JSONValue] = [:]
+        if let p = machine.printerApi {
+            if let t = p.type { api["type"] = .string(t) }
+            if let h = p.host { api["host"] = .string(h) }
+            if let k = p.apiKey { api["apiKey"] = .string(k) }
+            if let c = p.accessCode { api["accessCode"] = .string(c) }
+        }
+        return .object(["id": .string(machine.id), "webcam": .object(webcam), "printerApi": .object(api)])
+    }
+
+    /// Where this machine is being looked at now, if anywhere.
+    func place(_ id: String) -> CameraFeed.Place? {
+        if (live[id] ?? 0) > 0 { return .live }
+        return (shown[id] ?? 0) > 0 ? .card : nil
+    }
+
+    private func startStream(_ machine: Machine, url: String, shop: Shop) {
+        let id = machine.id
+        stopStream(id)
+        streamURLs[id] = url
+        inFlight[id] = Task { [weak self] in
+            // The poller's whole LAN rule, as the still gets it: a name judged
+            // by every address it resolves to, the stream dialled at the
+            // address checked, and the "make no internet calls" switch.
+            var aimed: URL?
+            if let engine = shop.engine, let parsed = URL(string: url) {
+                aimed = await PrinterWatch.pinned(parsed, engine: engine)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.inFlight[id] = nil
+            guard self.streamURLs[id] == url else { return }
+            guard let aimed, OutboundGate.shared.allows(.lan, host: aimed.host()) else {
+                self.streamEnded(id, url: url, reason: "refused")
+                return
+            }
+            var request = URLRequest(url: aimed)
+            request.httpMethod = "GET"
+            // Between parts, not for the whole stream: a camera that goes quiet is ended.
+            request.timeoutInterval = 10
+            request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            let stream = MjpegStream(request: request, onFrame: { data in
+                Task { @MainActor [weak self] in
+                    guard let self, self.streamURLs[id] == url else { return }
+                    let frame = Frame.picture(data)
+                    if self.frames[id] != frame { self.frames[id] = frame }
+                }
+            }, onEnd: { reason in
+                Task { @MainActor [weak self] in self?.streamEnded(id, url: url, reason: reason) }
+            })
+            self.streams[id] = stream
+            stream.start()
+        }
+    }
+
+    private func stopStream(_ id: String) {
+        streams[id]?.stop()
+        streams[id] = nil
+        streamURLs[id] = nil
+    }
+
+    private func streamEnded(_ id: String, url: String, reason: String) {
+        guard streamURLs[id] == url else { return }
+        stopStream(id)
+        streamFailed.insert(id)
+        askSoon(id)
+        // A camera with no still has nothing to fall back to: said, not left on its last frame.
+        frames[id] = .failed(reason == "refused" ? "refused" : "unreachable")
+    }
+
+    private func sweep(shop: Shop) {
         for machine in shop.machines {
             if Task.isCancelled { return }
+            let id = machine.id
             // Not a printer in service: retired has left the shop, and under
             // service is on the bench, usually switched off — asking its camera
             // every few seconds would only draw a failure.
             guard machine.hasCamera, machine.inService else {
-                frames[machine.id] = nil; nextAsk[machine.id] = nil; continue
+                if frames[id] != nil { frames[id] = nil }
+                nextAsk[id] = nil
+                if streamURLs[id] != nil { stopStream(id) }
+                continue
             }
+            // A stream where the shared rule says so, while someone is looking.
+            let looking = place(id)
+            if looking == nil { streamFailed.remove(id) }
+            if let looking, !streamFailed.contains(id),
+               case .stream(let url)? = CameraFeed.feed(machine: Self.feedRecord(machine), place: looking) {
+                if streamURLs[id] != url { startStream(machine, url: url, shop: shop) }
+                continue
+            }
+            if streamURLs[id] != nil { stopStream(id) }
+            // A stream-only camera whose stream failed has no still to ask for.
+            if streamFailed.contains(id), (machine.webcam?.snapshotUrl ?? "").isEmpty,
+               machine.webcam?.streamType != "rtsp" { continue }
             let now = Date()
-            if let due = nextAsk[machine.id], due > now { continue }
-            let frame = await Self.fetch(machine, shop: shop)
-            frames[machine.id] = frame
-            if case .paused = frame { nextAsk[machine.id] = now.addingTimeInterval(Self.pausedEvery) }
-            else { nextAsk[machine.id] = nil }
+            if inFlight[id] != nil { continue }
+            if let due = nextAsk[id], due > now { continue }
+            inFlight[id] = Task { [weak self] in
+                let frame = await Self.fetch(machine, shop: shop)
+                guard let self, !Task.isCancelled else { return }
+                self.inFlight[id] = nil
+                // The same bytes again (the printer has not written a new
+                // frame yet) change nothing on screen, so they are not set:
+                // an assignment redraws every tile reading the camera.
+                if self.frames[id] != frame { self.frames[id] = frame }
+                // Timed from the ANSWER, never from the ask (lib/webcam.js, the
+                // shared vectors): an offline camera's 5 s timeout is longer than
+                // the 2 s and 1 s on screen, so timed from the ask it was asked
+                // again on the very next tick, for ever (beta.47 review).
+                self.nextAsk[id] = Date().addingTimeInterval(
+                    Self.interval(after: frame, shown: (self.shown[id] ?? 0) > 0,
+                                  live: (self.live[id] ?? 0) > 0))
+            }
         }
     }
 
@@ -440,6 +610,9 @@ struct CameraLiveView: View {
                 ChamberLightButton(machine: machine, camera: shop.cameras, shop: shop).padding(8)
             }
             .frame(width: 720)
+            // Asked every second while this is open (Camera.liveEvery).
+            .whileSeen(on: { shop.cameras.openLive(machine.id) },
+                       off: { shop.cameras.closeLive(machine.id) })
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.close"), action: close)

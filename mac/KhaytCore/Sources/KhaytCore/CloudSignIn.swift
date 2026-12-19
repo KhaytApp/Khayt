@@ -146,6 +146,33 @@ public enum CloudSignIn {
                            url: url, engine: engine, session: session)
     }
 
+    /// Ask the server to email a code that verifies the account's address.
+    ///
+    /// `POST /v1/request-verify`, as `lib/cloud-client.js:requestVerify`.
+    /// Returns `(alreadyVerified, configured)`: a server with no mail set up
+    /// accepts the request and sends nothing, and that is said, not waited on.
+    @discardableResult
+    public static func requestVerify(url: String, email: String, engine: KhaytEngine,
+                                     session: URLSession? = nil)
+    async throws -> (alreadyVerified: Bool, configured: Bool) {
+        let body = try await post(path: "/v1/request-verify",
+                                  fields: ["email": .string(email)],
+                                  url: url, engine: engine, session: session)
+        var already = false, configured = false
+        if case .bool(true)? = body["alreadyVerified"] { already = true }
+        if case .bool(true)? = body["emailConfigured"] { configured = true }
+        return (already, configured)
+    }
+
+    /// Verify the account's address with the emailed code.
+    /// `POST /v1/verify-email`, as `lib/cloud-client.js:verifyEmail`.
+    public static func verifyEmail(url: String, email: String, code: String, engine: KhaytEngine,
+                                   session: URLSession? = nil) async throws {
+        _ = try await post(path: "/v1/verify-email",
+                           fields: ["email": .string(email), "code": .string(code)],
+                           url: url, engine: engine, session: session)
+    }
+
     /// One POST, with the address checked and redirects refused.
     ///
     /// Shared by all three calls because all three carry something that must
