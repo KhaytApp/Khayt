@@ -126,6 +126,24 @@ public enum CloudTeam {
         _ = try await send(connection, token, "DELETE", "/devices/" + id.uriComponent, fetch: fetch)
     }
 
+    /// `POST /v1/account/leave` (khayt-cloud, since 2026-12-09): a member leaves the shop's team
+    /// themselves, with their OWN password. Not under `/v1/shops/`, so it is built here rather than
+    /// by `CloudReader.request`. The cloud deletes the account and revokes every one of its device
+    /// tokens, this one included, so the caller signs out after a 200. The password goes in this one
+    /// body and nowhere else. Refusals keep the cloud's reason: `wrong-password` (403), `owner` and
+    /// `not-member` (409), `no-account` and `web-token` (403), and a 429 for too many tries.
+    public static func leave(password: String, _ connection: CloudReader.Connection, token: String,
+                             fetch: S3.Fetch) async throws {
+        var request = try CloudPlans.plain(connection.url, "/v1/account/leave")
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["shopId": connection.shopId, "password": password])
+        let (data, response) = try await fetch(request)
+        let code = S3.status(response)
+        guard (200..<300).contains(code) else { throw refusal(code, data) }
+    }
+
     // MARK: - Plumbing
 
     static func send(_ connection: CloudReader.Connection, _ token: String, _ method: String, _ tail: String,
@@ -137,12 +155,14 @@ public enum CloudTeam {
         }
         let (data, response) = try await fetch(request)
         let code = S3.status(response)
-        guard (200..<300).contains(code) else {
-            let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            throw Refusal(status: code, error: (o?["error"] as? String) ?? "",
-                          reason: (o?["reason"] as? String) ?? "")
-        }
+        guard (200..<300).contains(code) else { throw refusal(code, data) }
         return data
+    }
+
+    /// A refused answer: the cloud's sentence and, where the route gives one, its reason.
+    static func refusal(_ code: Int, _ data: Data) -> Refusal {
+        let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return Refusal(status: code, error: (o?["error"] as? String) ?? "", reason: (o?["reason"] as? String) ?? "")
     }
 
     static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {

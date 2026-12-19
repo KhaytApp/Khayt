@@ -8,8 +8,15 @@ import KhaytCore
 // One thing can be changed here: a viewer's "Can watch cameras" (khayt-cloud
 // #295), the owner's switch alone. What a row shows and what an answer means
 // are `MemberCameras`, KhaytCore's port of the desktop's
-// `lib/member-cameras.js`, held to the same vectors. Invite, remove and
-// devices stay on the Mac.
+// `lib/member-cameras.js`, held to the same vectors.
+//
+// INVITE, REMOVE, DEVICES, LEAVE (frames 542:3, approved Dec 19): the owner
+// and a manager invite, remove (swipe) and sign devices out, as on the Mac;
+// only the owner removes a manager or signs out the owner's or a manager's
+// device (Cloud #298). Everyone else may leave the shop, with their own
+// password. A refusal reads in the phone's words for its `reason`
+// (`reasonWords`), never picked by the HTTP status alone; a reason not known
+// here shows the cloud's own sentence.
 
 enum PhoneTeam {
 
@@ -24,11 +31,104 @@ enum PhoneTeam {
         var id: String { email }
     }
 
-    /// Whether Settings offers Team: signed in to the cloud, above a viewer,
-    /// and not the sample shop. A viewer's own phone has no Team screen.
+    /// Whether Settings offers Team: signed in to the cloud, any role, and not
+    /// the sample shop. A viewer sees the team read-only and may leave
+    /// (frame 542:3 D); `GET /members` answers any role.
     static func shows(cloudRole: String?, sample: Bool) -> Bool {
-        guard let cloudRole, !sample else { return false }
-        return cloudRole != "viewer"
+        cloudRole != nil && !sample
+    }
+
+    /// The owner or a manager: who may invite, remove and see the devices.
+    static func manages(cloudRole: String?) -> Bool { cloudRole == "owner" || cloudRole == "manager" }
+
+    /// Whether this phone may offer Remove on `row`: never the owner, never
+    /// oneself, and a manager only on an operator or a viewer.
+    static func mayRemove(_ row: Row, myRole: String?) -> Bool {
+        guard manages(cloudRole: myRole), !row.isMe, row.role != "owner" else { return false }
+        return myRole == "owner" || !["owner", "manager"].contains(row.role)
+    }
+
+    /// Whether this phone may offer Sign Out on `device`: never the shop's own
+    /// key, nor this phone's own token (that is Khayt Cloud › Sign out), and a
+    /// manager only on an operator's or a viewer's device.
+    static func maySignOut(_ device: CloudTeam.Device, myRole: String?) -> Bool {
+        guard manages(cloudRole: myRole), !device.isShopKey, device.current != true else { return false }
+        if myRole == "owner" { return true }
+        let role = device.role ?? "owner"   // a token from before accounts is read as the owner's
+        return !["owner", "manager"].contains(role)
+    }
+
+    /// Only someone other than the owner leaves (the owner's way out is
+    /// deleting the shop).
+    static func mayLeave(cloudRole: String?) -> Bool { cloudRole != nil && cloudRole != "owner" }
+
+    /// The devices in the cloud's order (the shop's own key first, then
+    /// oldest first), as the list draws them.
+    static func deviceLine(_ d: CloudTeam.Device) -> String {
+        var parts: [String] = []
+        if let r = d.role { parts.append(L10n.tr("role." + r)) }
+        if let c = d.createdAt, let day = day(c) { parts.append(L10n.format("cloud.team.devices_since", day)) }
+        if let used = d.lastUsedOn, let day = day(used) {
+            parts.append(L10n.format("cloud.team.devices_last_used", day))
+        } else {
+            parts.append(L10n.tr("cloud.team.devices_never_used"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// A day the cloud sends (`YYYY-MM-DD`, or an ISO instant) in the
+    /// Gregorian calendar, in the app's language.
+    static func day(_ s: String) -> String? {
+        let ymd = String(s.prefix(10))
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let parts = ymd.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, let date = cal.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+        let f = DateFormatter()
+        f.calendar = cal
+        f.timeZone = cal.timeZone
+        f.locale = L10n.locale
+        f.setLocalizedDateFormatFromTemplate("d MMM yyyy")
+        return f.string(from: date)
+    }
+
+    /// The phone's words for a refusal's `reason` (column E of 542:3), or nil
+    /// for a reason not known here: the caller then shows the cloud's sentence.
+    static func reasonWords(_ reason: String, email: String = "") -> String? {
+        switch reason {
+        case "role": return L10n.tr("cloud.team.reason.role")
+        case "owner-only": return L10n.tr("cloud.team.reason.owner_only")
+        case "manager-device": return L10n.tr("cloud.team.reason.manager_device")
+        case "owner-device": return L10n.tr("cloud.team.reason.owner_device")
+        case "owner": return L10n.tr("cloud.team.reason.owner")
+        case "self": return L10n.tr("cloud.team.reason.self")
+        case "email": return L10n.tr("cloud.team.reason.email")
+        case "not-member": return L10n.tr("cloud.team.reason.not_member")
+        case "shop-key": return L10n.tr("cloud.team.reason.shop_key")
+        case "no-device": return L10n.tr("cloud.team.reason.no_device")
+        case "invite-shop": return L10n.tr("cloud.team.reason.invite_shop")
+        case "invite-recipient": return L10n.format("cloud.team.reason.invite_recipient", email)
+        case "invite-pending-elsewhere": return L10n.format("cloud.team.reason.invite_elsewhere", email)
+        case "wrong-password": return L10n.tr("cloud.team.reason.wrong_password")
+        case "no-account", "web-token": return L10n.tr("cloud.signed_out")
+        default: return nil
+        }
+    }
+
+    /// A refused change in the phone's words: the reason's line; else, for a
+    /// reason not known here, the cloud's own sentence; else (no sentence
+    /// either) what the status says.
+    static func said(_ refusal: CloudTeam.Refusal, email: String = "") -> String {
+        if let line = reasonWords(refusal.reason, email: email) { return line }
+        if refusal.status == 429 { return L10n.tr("cloud.team.reason.too_many") }
+        if !refusal.error.isEmpty { return refusal.error }
+        return words(PhoneTeam.refused(status: refusal.status).code)
+    }
+
+    /// Whether a refusal means this phone's sign-in no longer works: the
+    /// page offers "Sign in again".
+    static func needsSignIn(_ refusal: CloudTeam.Refusal) -> Bool {
+        refusal.status == 401 || ["no-account", "web-token"].contains(refusal.reason)
     }
 
     /// Only the owner's sign-in may flip the switch (`MemberCameras.cell`).
@@ -90,6 +190,40 @@ extension KhaytAPIClient {
         } catch let refusal as CloudTeam.Refusal {
             throw PhoneTeam.refused(status: refusal.status)
         }
+    }
+
+    private var teamFetch: S3.Fetch { { try await CloudReader.session.data(for: $0) } }
+
+    /// The signed-in devices (the owner and managers). Refusals come back as
+    /// `CloudTeam.Refusal`, for `PhoneTeam.said`.
+    func teamDevices() async throws -> [CloudTeam.Device] {
+        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        return try await CloudTeam.devices(connection, token: token, fetch: teamFetch)
+    }
+
+    /// Invite `email` as `role`; answers whether the cloud could email the code.
+    func teamInvite(_ email: String, role: String) async throws -> Bool {
+        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        return try await CloudTeam.invite(email, role: role, connection, token: token, fetch: teamFetch)
+    }
+
+    func teamRemove(_ email: String) async throws {
+        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        try await CloudTeam.remove(email, connection, token: token, fetch: teamFetch)
+    }
+
+    func teamSignOut(device id: String) async throws {
+        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        try await CloudTeam.signOut(device: id, connection, token: token, fetch: teamFetch)
+    }
+
+    /// Leave the shop with the member's own password, then sign this phone out
+    /// of Khayt Cloud: the cloud has revoked its token. The password is passed
+    /// straight to the request and kept nowhere.
+    func teamLeave(password: String) async throws {
+        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        try await CloudTeam.leave(password: password, connection, token: token, fetch: teamFetch)
+        signOutOfCloud()
     }
 
     func setCameras(email: String, allowed: Bool) async -> MemberCameras.Answer {

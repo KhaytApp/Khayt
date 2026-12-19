@@ -3,7 +3,8 @@ import SwiftUI
 import KhaytCore
 @testable import KhaytCompanion
 
-/// Settings › Team, rendered with stub members, to put beside Figma 540:3.
+/// Settings › Team, rendered with stub members, to put beside Figma 540:3
+/// and 542:3 (invite, a row swiped to Remove, devices, Leave).
 /// There's no test owner account on Khayt Cloud, so the screen is drawn
 /// here, in a window so the switch is the real one. Run with `TEST_RUNNER_KHAYT_SHOTS=<dir>` to write the PNGs: the
 /// owner's phone (A) and a manager's phone (B), in English and Arabic, light
@@ -19,21 +20,50 @@ final class TeamScreenLookTests: XCTestCase {
         .init(email: "family@sample.shop", role: "viewer", verified: false, canWatchCameras: nil),
     ]
 
+    /// The shop's key, the owner's iPhone (this one), and a viewer's device.
+    private var devices: [CloudTeam.Device] {
+        let json = #"""
+        {"devices":[{"id":"shop","account":null,"role":"owner","createdAt":"2026-09-25T10:00:00Z","lastUsedOn":"2026-12-19"},
+          {"id":"a1b2c3d4e5f6","account":"owner@sample.shop","role":"owner","createdAt":"2026-10-02T08:00:00Z","lastUsedOn":"2026-12-19","current":true},
+          {"id":"0f9e8d7c6b5a","account":"guest@sample.shop","role":"viewer","createdAt":"2026-11-14T08:00:00Z","lastUsedOn":null}]}
+        """#
+        struct List: Decodable { let devices: [CloudTeam.Device] }
+        return try! JSONDecoder().decode(List.self, from: Data(json.utf8)).devices
+    }
+
     private func screen(myRole: String, me: String) -> some View {
         let rows = PhoneTeam.rows(members, me: me, myRole: myRole)
+        let manages = PhoneTeam.manages(cloudRole: myRole)
         return VStack(alignment: .leading, spacing: 0) {
             SettingsPieces.eyebrow(L10n.tr("cloud.team.title"))
-            SettingsTeamCard(rows: rows, mayEdit: PhoneTeam.mayEdit(cloudRole: myRole))
+            SettingsTeamCard(rows: rows, mayEdit: PhoneTeam.mayEdit(cloudRole: myRole),
+                             canRemove: { PhoneTeam.mayRemove($0, myRole: myRole) },
+                             openRow: manages ? "family@sample.shop" : nil)
+            if manages {
+                SettingsTeamInviteCard(email: .constant(""), role: .constant("operator")) {}
+                    .padding(.top, 20)
+                SettingsPieces.eyebrow(L10n.tr("cloud.team.devices_title")).padding(.top, 20)
+                SettingsTeamDevicesCard(devices: devices, canSignOut: { PhoneTeam.maySignOut($0, myRole: myRole) })
+            }
+            if PhoneTeam.mayLeave(cloudRole: myRole) {
+                Text(L10n.tr("cloud.team.leave")).font(.khayt(15, .semibold, relativeTo: .body))
+                    .foregroundStyle(KhaytDesign.late)
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    .card()
+                    .padding(.top, 20)
+            }
         }
         .padding(.horizontal, 16).padding(.bottom, 20)
         .background(KhaytDesign.ground)
     }
 
-    func testTheTeamScreenDrawsForTheOwnerAndAManager() throws {
+    func testTheTeamScreenDrawsForTheOwnerAManagerAndAViewer() throws {
         let out = ProcessInfo.processInfo.environment["KHAYT_SHOTS"].map { URL(filePath: $0) }
         let before = L10n.currentLanguage
         defer { L10n.setLanguage(before) }
-        let phones = [("A-owner", "owner", "owner@sample.shop"), ("B-manager", "manager", "sara@sample.shop")]
+        let phones = [("A-owner", "owner", "owner@sample.shop"), ("B-manager", "manager", "sara@sample.shop"),
+                      ("D-viewer", "viewer", "guest@sample.shop")]
         for (name, role, me) in phones {
             for lang in ["en", "ar"] {
                 L10n.setLanguage(lang == "ar" ? .ar : .en)
