@@ -13,12 +13,13 @@ const path = require('path');
 
 require('../lib/html-tag.js');
 require('../lib/linked-folders.js');
+require('../lib/linked-regroup.js');   // and print-sort, loose-sort, tags: the sort (KhaytLinkedRegroup)
 
 const ME = { id: 'pc-aaaaaaaaaaaaaaaa', label: 'Workshop PC', platform: 'win' };
 const OTHER = { path: '/Volumes/NAS/prints', computer: 'mac-bbbbbbbbbbbbbbbb', label: 'Studio Mac' };
 
 function world(o = {}) {
-  const calls = { forget: [], scan: [], saves: 0 };
+  const calls = { forget: [], scan: [], saves: 0, stops: 0, walks: 0 };
   globalThis.t = (k, v) => (v ? `${k}${JSON.stringify(v)}` : k);
   globalThis.settings = { printLibrary: { linked: JSON.parse(JSON.stringify(o.linked || [])) } };
   globalThis.printFiles = JSON.parse(JSON.stringify(o.records || []));
@@ -31,7 +32,8 @@ function world(o = {}) {
     linkedPick: async () => o.pick,
     linkedForget: async (f) => { calls.forget.push(f); return true; },
     linkedScan: async (opts) => { calls.scan.push(opts); return o.scan || { ok: true, stopped: false, folders: [], found: [], same: 0 }; },
-    linkedScanStop: async () => true,
+    linkedScanStop: async () => { calls.stops++; return true; },
+    linkedSortWalk: async () => { calls.walks++; return o.walk ? (typeof o.walk === 'function' ? o.walk() : o.walk) : { ok: true, platform: ME.platform, stopped: false, folders: [] }; },
     onLinkedScanProgress: () => () => {},
   } };
   delete require.cache[require.resolve('../renderer/linked-folders-ui.js')];
@@ -54,7 +56,7 @@ test('the card: this computer\'s confirmed folder has its buttons, an unconfirme
   assert.match(rowOf('\\\\NAS\\old'), /data-lf="confirm"/);
   assert.doesNotMatch(rowOf('\\\\NAS\\old'), /data-lf="rescan"/, 'nothing is read from a folder not confirmed here');
   const other = h.slice(h.indexOf('lf-row is-other'));
-  assert.doesNotMatch(other.slice(0, other.indexOf('lf-link')), /data-lf=/, 'another computer\'s entry has no buttons');
+  assert.doesNotMatch(other.slice(0, other.indexOf('</div>\n    </div>')), /data-lf=/, 'another computer\'s entry has no buttons');
   assert.match(other, /plib\.linked_another/);
   assert.match(other, /Studio Mac/);
   assert.match(h, /<div class="lf-path" dir="ltr"><bdi>D:\\Prints<\/bdi><\/div>/, 'a path is its own LTR line');
@@ -107,6 +109,9 @@ test('a scan adds a record for each new model, in the Mac\'s shape, read where i
   assert.equal(g.name, 'gridfinity-2x3');
   assert.equal(g.externalPath, 'E:\\bins\\gridfinity-2x3.3mf');
   assert.equal(g.contentHash, 'h1');
+  // The marker the Mac writes on a model indexed in place: the app gave no group, and this name.
+  assert.equal(g.autoGroup, '');
+  assert.equal(g.autoName, 'gridfinity-2x3');
   assert.deepEqual(g.sourceFile, { filename: 'gridfinity-2x3.3mf', originalName: 'gridfinity-2x3.3mf', size: 1234, ext: '3mf', kind: 'model' });
   assert.equal(recs.find((r) => r.originalName === 'clip.stl').sourceFile.kind, 'model');
   const h = String(UI.cardHtml());
@@ -174,4 +179,152 @@ test('wired: the card in Settings › Library, the scripts in order in both page
   assert.match(pf, /KhaytLinkedUI\.badgeHtml\(rec\)/);
   assert.match(pf, /LU\.isHere\(r\)[\s\S]{0,200}plib\.linked_here_no_delete/);
   assert.match(read('renderer/settings.js'), /KhaytLinkedUI\.renderCard\(\)/);
+});
+
+// ── Sort linked folders (D7 step 2 part C) ──────────────────────────────────
+
+const ROOT = 'D:\\Prints';
+const WALK = { ok: true, platform: 'win', stopped: false,
+  folders: [{ root: ROOT, models: ['Dragon/body.stl', 'Dragon/head.stl', 'Gridcube/cube.3mf'], images: ['Dragon/hero.jpg'], births: {} }] };
+// Indexed by v4.15: in no group, and without the marker.
+const v415 = (id, rel) => ({ id, name: rel.split('/').pop().replace(/\.[^.]+$/, ''), externalPath: ROOT + '\\' + rel.replace(/\//g, '\\'), group: '', folder: '' });
+const MINE = [{ path: ROOT, computer: ME.id, label: ME.label }];
+
+test('sort: the row shows only with a folder confirmed here, and is off while a look-through runs', async () => {
+  let w = world({ linked: MINE, here: [] });
+  await w.UI.refresh();
+  assert.doesNotMatch(String(w.UI.cardHtml()), /data-lf="sort"/, 'no folder of this computer\'s: no Sort');
+  w = world({ linked: MINE, here: [ROOT] });
+  await w.UI.refresh();
+  assert.match(String(w.UI.cardHtml()), /<button type="button" class="btn" data-lf="sort" >plib\.sort_button<\/button>/);
+  w.UI._setScanning({ done: 0, total: 0, found: 0 });
+  assert.match(String(w.UI.cardHtml()), /data-lf="sort" disabled/);
+});
+
+test('sort: the help line promises no picture until pictures ship (Dev Hub, Dec 20)', async () => {
+  const { UI } = world({ linked: MINE, here: [ROOT] });
+  await UI.refresh();
+  assert.match(String(UI.cardHtml()), /<div class="lf-sort-help">plib\.sort_help_groups<\/div>/);
+  const en = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', 'en.js'), 'utf8');
+  const line = /^  "plib\.sort_help_groups": "(.*)",$/m.exec(en)[1];
+  assert.doesNotMatch(line, /picture/i);
+  assert.ok(!/"plib\.sort_help":/.test(en), 'the Mac\'s line comes back with C2, not before');
+});
+
+test('sort: the preview counts what Apply would change, counting the v4.15 records as the app\'s', async () => {
+  const { UI } = world({ linked: MINE, here: [ROOT] });
+  await UI.refresh();
+  const recs = [v415('a', 'Dragon/body.stl'), v415('b', 'Dragon/head.stl'), v415('c', 'Gridcube/cube.3mf')];
+  const p = UI.sortPreview(WALK, { printFiles: recs, settings: {} });
+  assert.equal(p.moved, 2, 'the two Dragon parts go to the Dragon group');
+  assert.equal(p.empty, false);
+  assert.deepEqual(p.rows.map((r) => [r.name, r.models]), [['Dragon', 2], ['Gridcube', 1]]);
+  const h = String(UI.sortSheetHtml(p));
+  assert.match(h, /plib\.sort_summary\{&quot;prints&quot;:&quot;2&quot;/);
+  assert.match(h, /plib\.sort_moved\{&quot;n&quot;:&quot;2&quot;\}/);
+  assert.match(h, /plib\.sort_here_note/);
+  assert.doesNotMatch(h, /NEW|جديد/, 'no design annotation reaches the screen');
+  // Filed already: nothing to change, and the sheet says so.
+  // (Gridcube is a print of one model: it is named after its print, not filed in a group.)
+  const filed = recs.map((r) => (r.id === 'c' ? Object.assign({}, r, { name: 'Gridcube', autoName: 'Gridcube', autoGroup: '' })
+    : Object.assign({}, r, { group: 'Dragon', folder: 'Dragon', autoGroup: 'Dragon' })));
+  const none = UI.sortPreview(WALK, { printFiles: filed, settings: {} });
+  assert.equal(none.empty, true);
+  assert.match(String(UI.sortSheetHtml(none)), /plib\.sort_nothing/);
+});
+
+test('sort: Apply refiles the app\'s records, marks and stamps them, and leaves the shop\'s and another computer\'s alone', async () => {
+  const theirs = { id: 'm', name: 'body', externalPath: '/Volumes/NAS/Dragon/body.stl', group: '', folder: '' };
+  const shops = Object.assign(v415('s', 'Gridcube/cube.3mf'), { group: 'Desk Toys', folder: 'Desk Toys' });
+  const { UI, calls } = world({ linked: MINE, here: [ROOT], records: [v415('a', 'Dragon/body.stl'), v415('b', 'Dragon/head.stl'), shops, theirs] });
+  await UI.refresh();
+  const before = Date.now();
+  const p = UI.sortPreview(WALK, { printFiles: globalThis.printFiles, settings: globalThis.settings });
+  const n = UI.applySort(p);
+  assert.equal(n, 2);
+  const by = Object.fromEntries(globalThis.printFiles.map((r) => [r.id, r]));
+  for (const id of ['a', 'b']) {
+    assert.equal(by[id].group, 'Dragon'); assert.equal(by[id].autoGroup, 'Dragon');
+    assert.ok(by[id].updatedAt >= before, 'stamped, so sync carries it');
+  }
+  assert.equal(by.s.group, 'Desk Toys', 'the shop\'s group stays');
+  assert.equal(by.s.updatedAt, undefined);
+  assert.deepEqual(by.m, theirs, 'another computer\'s record is never touched, not even marked');
+  assert.equal(calls.saves, 1, 'one save');
+  assert.match(String(UI.cardHtml()), /lf-sort-done[^>]*>plib\.sort_done_other\{&quot;n&quot;:&quot;2&quot;\}/);
+});
+
+test('sort: Apply judges the book as it is then, so a group the shop set after the preview stays', async () => {
+  const { UI } = world({ linked: MINE, here: [ROOT], records: [v415('a', 'Dragon/body.stl'), v415('b', 'Dragon/head.stl')] });
+  await UI.refresh();
+  const p = UI.sortPreview(WALK, { printFiles: globalThis.printFiles, settings: {} });
+  globalThis.printFiles[0] = Object.assign({}, globalThis.printFiles[0], { group: 'Mine', folder: 'Mine' });
+  assert.equal(UI.applySort(p), 1);
+  assert.equal(globalThis.printFiles[0].group, 'Mine');
+  assert.equal(globalThis.printFiles[1].group, 'Dragon');
+});
+
+test('sort: the after-Apply count takes the language\'s plural form (Arabic zero/one/two/few/many/other)', () => {
+  const { UI } = world({});
+  globalThis.i18n = { current: 'ar' };
+  try {
+    const form = (n) => /plib\.sort_done_(\w+)/.exec(UI.counted('plib.sort_done', n))[1];
+    assert.deepEqual([0, 1, 2, 3, 11, 100].map(form), ['zero', 'one', 'two', 'few', 'many', 'other']);
+    globalThis.i18n = { current: 'en' };
+    assert.deepEqual([1, 2].map(form), ['one', 'other']);
+  } finally { delete globalThis.i18n; }
+  // A form the language has no line for falls back to the plain key (the real t returns the key).
+  globalThis.t = (k, v) => (k === 'plib.sort_done' ? `done ${v.n}` : k);
+  globalThis.i18n = { current: 'en' };
+  try { assert.equal(UI.counted('plib.sort_done', 5), 'done 5'); } finally { delete globalThis.i18n; }
+});
+
+test('every plural form the sort uses exists in the locales that need it, and ships no design note', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const load = (l) => { const s = read(`renderer/locales/${l}.js`); return (k) => { const m = new RegExp(`^  "${k.replace(/\./g, '\\.')}": "(.*)",$`, 'm').exec(s); return m && m[1]; }; };
+  const ar = load('ar');
+  for (const f of ['zero', 'one', 'two', 'few', 'many']) assert.ok(ar(`plib.sort_done_${f}`), `ar ${f}`);
+  assert.match(ar('plib.sort_done_few'), /\{n\} نماذج/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const g = load(l);
+    for (const k of ['plib.sort_title', 'plib.sort_here_note', 'plib.sort_nothing', 'plib.sort_done', 'plib.sort_done_one', 'plib.sort_so_far']) {
+      assert.ok(g(k), `${l} ${k}`);
+      assert.doesNotMatch(g(k), /^(NEW|جديد) ·/, `${l} ${k}: the frames' "NEW ·" label is not app text`);
+    }
+  }
+});
+
+test('sort: the sheet — working, then the preview with Apply on; Cancel while it looks stops the listing', async () => {
+  const fakeModal = () => {
+    const els = {};
+    return { els, querySelector: (sel) => (els[sel] = els[sel] || { disabled: false, innerHTML: '', textContent: '' }) };
+  };
+  const recs = [v415('a', 'Dragon/body.stl'), v415('b', 'Dragon/head.stl')];
+  let opts = null, modal = null;
+  globalThis.openFormModal = (o) => { opts = o; modal = fakeModal(); o.onMount(modal); };
+  try {
+    const { UI, calls } = world({ linked: MINE, here: [ROOT], records: recs, walk: WALK });
+    await UI.refresh();
+    const going = UI.openSort();
+    assert.match(opts.bodyHtml, /plib\.linked_scanning/);
+    assert.equal(modal.els['[data-act="save"]'].disabled, true, 'Apply is off while it looks');
+    await going;
+    assert.equal(calls.walks, 1);
+    assert.match(String(modal.els['.modal-body'].innerHTML), /plib\.sort_moved\{&quot;n&quot;:&quot;2&quot;\}/);
+    assert.equal(modal.els['[data-act="save"]'].disabled, false);
+    assert.equal(await opts.onSave(), true);
+    assert.equal(globalThis.printFiles[0].group, 'Dragon');
+    assert.equal(calls.stops, 0, 'nothing to stop once it has looked');
+
+    // Cancelled while still looking: the listing is stopped and nothing is applied.
+    let release;
+    const w2 = world({ linked: MINE, here: [ROOT], records: recs, walk: () => new Promise((r) => { release = r; }) });
+    await w2.UI.refresh();
+    const p2 = w2.UI.openSort();
+    opts.onClose();
+    release({ ok: true, platform: 'win', stopped: true, folders: [] });
+    await p2;
+    assert.equal(w2.calls.stops, 1);
+    assert.equal(w2.calls.saves, 0);
+  } finally { delete globalThis.openFormModal; }
 });

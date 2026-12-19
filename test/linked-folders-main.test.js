@@ -476,3 +476,58 @@ test('READ: a path outside the folder is refused even when a linked directory le
     assert.equal(w.lf.readable(path.join(door, 'way-in', 'b.3mf')), false);
   } finally { w.done(); }
 });
+
+test('sort listing: the Mac\'s kinds, relative paths, births at the top only; hidden, the library, symlinks and other folders skipped', async () => {
+  const w = world();
+  try {
+    w.link(w.nas);
+    w.put('NAS/prints/loose.stl');
+    w.put('NAS/prints/Dragon/body.step');                      // CAD: the Mac lists it, so the sort does
+    w.put('NAS/prints/Dragon/head.3mf');
+    w.put('NAS/prints/Dragon/Images/hero.heic');
+    w.put('NAS/prints/Dragon/notes.txt');                      // neither a model nor a picture
+    w.put('NAS/prints/.hidden/x.stl');
+    w.put('NAS/prints/._junk.stl');
+    w.put('Elsewhere/outside.stl');
+    fs.symlinkSync(path.join(w.base, 'Elsewhere', 'outside.stl'), path.join(w.nas, 'link.stl'));
+    fs.symlinkSync(path.join(w.base, 'Elsewhere'), path.join(w.nas, 'Linked Dir'));
+    const r = await w.lf.sortWalk();
+    assert.equal(r.stopped, false);
+    assert.equal(r.folders.length, 1);
+    const f = r.folders[0];
+    assert.equal(f.root, w.nas);
+    assert.deepEqual(f.models.slice().sort(), ['Dragon/body.step', 'Dragon/head.3mf', 'loose.stl']);
+    assert.deepEqual(f.images, ['Dragon/Images/hero.heic']);
+    assert.deepEqual(Object.keys(f.births), ['loose.stl'], 'births for the files at the top only');
+    assert.ok(f.births['loose.stl'] > 1e9 && f.births['loose.stl'] < 1e11, 'in seconds');
+  } finally { w.done(); }
+});
+
+test('sort listing: a linked folder inside another is the inner one\'s; an unconfirmed or another computer\'s folder is never listed', async () => {
+  const w = world();
+  try {
+    const inner = path.join(w.nas, 'Inner'); fs.mkdirSync(inner);
+    w.link(w.nas); w.link(inner);
+    w.put('NAS/prints/a.stl'); w.put('NAS/prints/Inner/b.stl');
+    const theirs = path.join(w.base, 'Theirs'); fs.mkdirSync(theirs); w.put('Theirs/c.stl');
+    w.book.linked.push({ path: theirs, computer: 'pc-ffffffffffffffff', label: 'Office PC' });
+    const unconfirmed = path.join(w.base, 'Unconfirmed'); fs.mkdirSync(unconfirmed); w.put('Unconfirmed/d.stl');
+    w.book.linked.push({ path: unconfirmed, computer: w.lf.computerId(), label: 'x' });
+    const r = await w.lf.sortWalk();
+    const by = Object.fromEntries(r.folders.map((f) => [f.root, f.models]));
+    assert.deepEqual(Object.keys(by).sort(), [w.nas, inner].sort());
+    assert.deepEqual(by[w.nas], ['a.stl'], 'the inner folder\'s model is not the outer one\'s');
+    assert.deepEqual(by[inner], ['b.stl']);
+  } finally { w.done(); }
+});
+
+test('sort listing: Stop ends it and says so', async () => {
+  const w = world();
+  try {
+    w.link(w.nas);
+    for (let i = 0; i < 600; i++) w.put(`NAS/prints/m${i}.stl`, 'x');
+    const r = await w.lf.sortWalk({ stop: () => true });
+    assert.equal(r.stopped, true);
+    assert.deepEqual(r.folders, []);
+  } finally { w.done(); }
+});

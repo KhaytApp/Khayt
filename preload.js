@@ -188,6 +188,7 @@ const hubAPI = {
   linkedPick:         ()                  => ipcRenderer.invoke('hub:linked-pick'),
   linkedScan:         (opts)              => ipcRenderer.invoke('hub:linked-scan', opts),
   linkedScanStop:     ()                  => ipcRenderer.invoke('hub:linked-scan-stop'),
+  linkedSortWalk:     ()                  => ipcRenderer.invoke('hub:linked-sort-walk'),
   linkedForget:       (folder)            => ipcRenderer.invoke('hub:linked-forget', folder),
   linkedLocated:      ()                  => ipcRenderer.invoke('hub:linked-located'),
   linkedState:        ()                  => ipcRenderer.invoke('hub:linked-state'),
