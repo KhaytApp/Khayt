@@ -122,11 +122,14 @@ final class FloorPhoneGateTests: XCTestCase {
         PhoneOutbound.floor = { ConnectionSettings.storedIsFloorPhone }
         PhoneOutbound.paired = { ConnectionSettings.storedIsPaired }
         JobSearch.floorPhone = { ConnectionSettings.storedIsFloorPhone }
-        // The waits below are hang guards only: a `.background` queue can be
-        // starved for many seconds while the rest of the suite runs.
+        // What matters is "not the main thread", not the queue's priority: a
+        // `.background` queue was starved past 120 s under a loaded gate run
+        // (three times by Dec 19), so the read runs on a private queue that
+        // is never starved. The waits below are hang guards only.
+        let offMain = DispatchQueue(label: "FloorPhoneGateTests.offMain", qos: .userInitiated)
         let gateFloor = PhoneOutbound.floor, gatePaired = PhoneOutbound.paired, spotlightFloor = JobSearch.floorPhone
         guard let off: (Bool, Bool) = await TimedWait.value("the role read on a background queue", within: 120, { done in
-            DispatchQueue.global(qos: .background).async {
+            offMain.async {
                 XCTAssertFalse(Thread.isMainThread)
                 _ = gatePaired()
                 XCTAssertEqual(gateFloor(), spotlightFloor())
@@ -137,7 +140,7 @@ final class FloorPhoneGateTests: XCTestCase {
         XCTAssertEqual(off.0, onMain, "the same answer off the main thread")
         s.deviceRole = "manager"
         guard let manager: Bool = await TimedWait.value("the manager's role read off the main thread", within: 120, { done in
-            DispatchQueue.global().async { done(ConnectionSettings.storedIsFloorPhone) }
+            offMain.async { done(ConnectionSettings.storedIsFloorPhone) }
         }) else { return }
         XCTAssertFalse(manager)
         _ = off.1
