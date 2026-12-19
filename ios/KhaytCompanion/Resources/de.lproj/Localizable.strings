@@ -1427,6 +1427,7 @@
 "qcfail.on_mac.why" = "Dieses Telefon kann das Buch nicht ändern. Erfasse den Fehler auf dem Mac.";
 "qcfail.reprint_on_computer" = "Das wird auf dem Computer erfasst, der das Buch führt. Ein Neudruck ist ein neuer Auftrag mit eigenem Preis, also lege ihn dort an.";
 "qcfail.too_heavy" = "Das ist mehr Filament, als dieser Druck verbraucht haben kann. Gib höchstens %@ g ein.";
+"qcfail.inspector_gone" = "Dieser Prüfer ist nicht mehr im Team. Wähl jemand anderen aus.";
 "job.handover_q" = "Wie hat %@ es bekommen?";
 "job.handover_q.nobody" = "Wie hat der Kunde es bekommen?";
 "job.handover_body" = "Übergeben markiert ihn heute als geliefert. Versenden erfasst Versanddienst und Sendungsnummer.";
