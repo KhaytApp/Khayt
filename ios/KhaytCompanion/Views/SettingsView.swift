@@ -185,6 +185,7 @@ struct SettingsView: View {
             return names.isEmpty ? nil : ListFormatter.localizedString(byJoining: names)
         case .makerrun: return L10n.tr("makerrun.sub")
         case .help: return "khaytapp.com"
+        case .community: return "Discord"
         case .report: return L10n.tr("beta.row.sub")
         case .diagnostics: return L10n.tr("settings.diag.sub")
         }
@@ -244,7 +245,7 @@ struct SettingsView: View {
             }
                 .settingsPageTitle(L10n.tr("connectors.title"))
         case .makerrun: SettingsMakerRunPage()
-        case .help, .report: EmptyView()   // a link or a sheet, never pushed
+        case .help, .community, .report: EmptyView()   // a link or a sheet, never pushed
         case .diagnostics: SettingsDiagnosticsPage()
         }
     }

@@ -1518,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud couldn’t take the report. Nothing you typed is lost: try again in a moment.";
 "settings.diag.sub" = "What this phone holds, last syncs";
 "settings.diag.syncs" = "Last syncs";
+"settings.community" = "Join the Khayt community";
 "state.paired" = "Paired";
 "state.away" = "Away";
 "state.unproven" = "Not proved";

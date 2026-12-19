@@ -1518,6 +1518,7 @@
 "beta.err.error" = "Khayt Cloud n’a pas pu recevoir le signalement. Rien de ce que vous avez écrit n’est perdu : réessayez dans un instant.";
 "settings.diag.sub" = "Ce que ce téléphone contient, dernières synchros";
 "settings.diag.syncs" = "Dernières synchros";
+"settings.community" = "Rejoindre la communauté Khayt";
 "state.paired" = "Associé";
 "state.away" = "Hors de portée";
 "state.unproven" = "Non prouvé";

@@ -1518,6 +1518,7 @@
 "beta.err.error" = "تعذّر على سحابة خيط استلام البلاغ. لم يضع شيء مما كتبته: حاول مرة أخرى بعد قليل.";
 "settings.diag.sub" = "ما يحمله هذا الهاتف، وآخر المزامنات";
 "settings.diag.syncs" = "آخر المزامنات";
+"settings.community" = "انضم إلى مجتمع خيط";
 "state.paired" = "مقترن";
 "state.away" = "بعيد";
 "state.unproven" = "لم يُثبت";
