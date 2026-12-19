@@ -1427,6 +1427,7 @@
 "qcfail.on_mac.why" = "This phone can’t change the book. Record the failure on the Mac.";
 "qcfail.reprint_on_computer" = "This is recorded on the computer that holds the book. A reprint is a new job with its own price, so make it there.";
 "qcfail.too_heavy" = "That's more filament than this print could have used. Enter at most %@ g.";
+"qcfail.inspector_gone" = "That inspector is no longer on the team. Pick someone else.";
 "job.handover_q" = "How did %@ get it?";
 "job.handover_q.nobody" = "How did the customer get it?";
 "job.handover_body" = "Handed over marks it Delivered today. Ship records the carrier and tracking number.";

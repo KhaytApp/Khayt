@@ -18,7 +18,7 @@ test('the vectors: every refusal code and both endings are covered', () => {
   assert.ok(V.cases.length >= 50);
   const codes = new Set(V.cases.map((c) => (c.expected.ok ? 'ok:' + c.expected.ending : c.expected.code)));
   for (const must of ['ok:scrap', 'ok:requeue', 'bad_body', 'cancel_not_an_outcome', 'bad_outcome', 'bad_weight',
-    'bad_severity', 'not_in_qc', 'scrapped', 'outcome_changed', 'inspector_required', 'wip_blocked', 'move_refused']) {
+    'bad_severity', 'not_in_qc', 'scrapped', 'outcome_changed', 'inspector_required', 'unknown_inspector', 'wip_blocked', 'move_refused']) {
     assert.ok(codes.has(must), must);
   }
   // Cancelled is never an ending, in any case.
@@ -30,7 +30,7 @@ for (const c of V.cases) {
   test(`plan: ${c.name}`, () => {
     const i = c.input;
     let asked = 0;
-    const got = Q.plan(i.order, i.body, { settings: i.settings, gate: (o, to) => { asked++; assert.equal(to, 'pending'); return i.gate; } });
+    const got = Q.plan(i.order, i.body, { settings: i.settings, roster: i.roster, gate: (o, to) => { asked++; assert.equal(to, 'pending'); return i.gate; } });
     assert.deepEqual(got, c.expected);
     // The gate is asked only for the move back to Pending, and only once nothing else refused.
     if (got.ok && got.ending === 'scrap') assert.equal(asked, 0);
@@ -59,7 +59,7 @@ function book(qc) {
 const frozen = (b) => JSON.stringify(b);
 
 test('QC on: scrapped in QC, the failure and its waste row written, the grams off the spool, one write', () => {
-  const cur = book({ enabled: true });
+  const cur = Object.assign(book({ enabled: true }), { operators: [{ id: 'Noura', name: 'Noura' }] });
   const was = frozen(cur);
   const r = LanRest.orderQcFail(cur, 'J1', { weight: 20, failureType: 'warping', severity: 'minor', reason: 'lifted', inspector: 'Noura' }, ctx);
   assert.equal(frozen(cur), was, 'the book handed in is not touched');
@@ -85,7 +85,7 @@ test('QC on: scrapped in QC, the failure and its waste row written, the grams of
   assert.equal(r.body.deducted, 20);
   assert.deepEqual(r.emit.payload.spools.map((s) => [s.id, s.weight]), [['S1', 980]]);
   assert.equal(r.emit.payload.waste.id, w.id);
-  assert.deepEqual(r.emit.payload.effects, [{ type: 'webhook', event: 'qc_failed' }]);
+  assert.deepEqual(r.emit.payload.effects, [{ type: 'webhook', event: 'qc_failed', newStatus: 'qc' }]);
   assert.equal(r.emit.channel, 'lan-order-updated');
   assert.equal(r.emit.payload.changed.scrapped, true);
 });
@@ -104,6 +104,13 @@ test('QC off: back to Pending by the status move, its history noted, what the mo
   const types = r.emit.payload.effects.map((e) => e.type + (e.event ? ':' + e.event : ''));
   assert.equal(types[0], 'webhook:qc_failed');
   assert.ok(types.includes('webhook:status_changed'));
+  // L4 (Fable on #3432): the hook runs after the move, on a job that is Pending by then, and
+  // still says it failed in QC, as the desk's (fired before the move) and the Mac's do.
+  const hook = r.emit.payload.effects[0];
+  assert.equal(hook.newStatus, 'qc');
+  const Bus = require('../lib/webhook-bus.js');
+  assert.equal(Bus.statusPayload(hook.event, job, hook.newStatus).status, 'qc');
+  assert.equal(Bus.statusPayload(hook.event, job).status, 'pending', 'without it, the requeued job would say pending');
   assert.ok(!types.some((t) => t === 'save' || /^toast/.test(t) || t === 'render'), types.join());
   assert.equal(r.store.inventory.find((s) => s.id === 'S1').weight, 990);
 });
@@ -142,5 +149,32 @@ test('the same request on the book it wrote is refused, so a replayed write can 
   const first = LanRest.orderQcFail(book({ enabled: false }), 'J1', { weight: 10 }, ctx);
   const second = LanRest.orderQcFail(first.store, 'J1', { weight: 10 }, ctx);
   assert.equal(second.status, 409);
+  assert.equal(second.body.code, 'not_in_qc', 'QC off: the first failure moved it back to Pending');
   assert.equal(second.store, undefined);
+  // QC on: kept in QC as a scrapped record, so the second is refused for that. No separate
+  // "already failed" code: there is no state it would describe that these two do not.
+  const kept = LanRest.orderQcFail(book({ enabled: true }), 'J1', { weight: 10 }, ctx);
+  const again = LanRest.orderQcFail(kept.store, 'J1', { weight: 10 }, ctx);
+  assert.deepEqual([again.status, again.body.code, again.store], [409, 'scrapped', undefined]);
+});
+
+test('the inspector is someone on the book\'s roster: its active operators (L3)', () => {
+  const withRoster = () => Object.assign(book({ enabled: true }), {
+    operators: [{ id: 'OP-1', name: 'Noura' }, { id: 'OP-2', name: 'Saad', active: false }],
+  });
+  const ok = LanRest.orderQcFail(withRoster(), 'J1', { inspector: 'OP-1' }, ctx);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.store.printLog.find((o) => o.id === 'J1').inspector, 'OP-1');
+  for (const who of ['Noura', 'OP-2', 'OP-9']) {
+    const b = withRoster();
+    const before = frozen(b);
+    const r = LanRest.orderQcFail(b, 'J1', { inspector: who }, ctx);
+    assert.deepEqual([r.status, r.body.code, r.store], [400, 'unknown_inspector', undefined], who);
+    assert.equal(frozen(b), before, 'nothing written');
+  }
+  // A book with no operators has nobody to name.
+  const none = LanRest.orderQcFail(book({ enabled: true }), 'J1', { inspector: 'OP-1' }, ctx);
+  assert.deepEqual([none.status, none.body.code], [400, 'unknown_inspector']);
+  // Naming nobody is still fine.
+  assert.equal(LanRest.orderQcFail(withRoster(), 'J1', {}, ctx).status, 200);
 });

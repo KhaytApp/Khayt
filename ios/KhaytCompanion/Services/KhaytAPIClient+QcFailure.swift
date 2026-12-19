@@ -17,6 +17,13 @@ import KhaytCore
 
 /// What the QC-fail sheet reads off the book, and asks of the shop's settings.
 enum QcFailPhone {
+    /// The inspector this phone named was taken off the team after it read
+    /// the roster (`400 unknown_inspector`). The sheet takes the roster
+    /// again from the pulled book and asks for someone else.
+    struct InspectorGone: LocalizedError, Equatable {
+        var errorDescription: String? { L10n.tr("qcfail.inspector_gone") }
+    }
+
     /// The failure as typed on the sheet.
     struct Form: Hashable {
         var failureType = "other"
@@ -333,6 +340,7 @@ extension KhaytAPIClient {
         case (409, "outcome_changed"): return .server(L10n.tr("qcfail.settings_changed"))
         case (409, "inspector_required"): return .server(L10n.tr("qcfail.inspector_required"))
         case (400, "bad_severity"): return .server(L10n.tr("qcfail.severity_required"))
+        case (400, "unknown_inspector"): return .server(L10n.tr("qcfail.inspector_gone"))
         case (400, "bad_weight"):
             var cap = 0.0
             if case .object(let p)? = o["params"], case .number(let m)? = p["max"], m.isFinite { cap = m }
@@ -366,10 +374,19 @@ extension KhaytAPIClient {
         guard ["major", "minor"].contains(form.severity) else {
             throw KhaytAPIError.server(L10n.tr("qcfail.severity_required"))
         }
-        try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/qc-fail", body: body,
-                               form: "qcfail:\(orderId)", notFound: L10n.tr("route.order_gone"),
-                               signedReply: true, landed: { [weak self] in self?.qcFailLanded(orderId) == true },
-                               refusal: Self.qcFailRouteRefusal)
+        do {
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/qc-fail", body: body,
+                                   form: "qcfail:\(orderId)", notFound: L10n.tr("route.order_gone"),
+                                   signedReply: true, landed: { [weak self] in self?.qcFailLanded(orderId) == true },
+                                   refusal: Self.qcFailRouteRefusal)
+        } catch KhaytAPIError.server(let said) where said == L10n.tr("qcfail.inspector_gone") {
+            // The roster moved under the sheet: take it again before asking
+            // for someone else. A pull that fails leaves the sheet's own list.
+            if let book, book.exists {
+                do { try await pullBook(into: book) } catch { savedNotShown = true }
+            }
+            throw QcFailPhone.InspectorGone()
+        }
         return QcFailPhone.Done(reprintId: nil, notes: [])
     }
 }

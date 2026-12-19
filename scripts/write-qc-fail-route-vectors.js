@@ -86,15 +86,48 @@ const cases = [
   ['QC off and the move refused with no code', inQc, {}, off, { ok: false }],
   ['QC on: the gate is not asked', inQc, {}, on, wip],
   ['the ending is checked before the inspector', inQc, { outcome: 'requeue' }, strict, pass],
+  // THE ROSTER (Fable on #3432, L3): the 6th field is the shop's active operator ids, what the
+  // desk's and the phone's pickers offer. Left out, any name is taken (the cases above).
+  ['inspector on the roster', inQc, { inspector: 'OP-1' }, on, pass, ['OP-1', 'OP-2']],
+  ['inspector on the roster, trimmed first', inQc, { inspector: ' OP-2 ' }, on, pass, ['OP-1', 'OP-2']],
+  ['inspector not on the roster', inQc, { inspector: 'Noura' }, on, pass, ['OP-1', 'OP-2']],
+  ['inspector named, the roster empty', inQc, { inspector: 'OP-1' }, on, pass, []],
+  ['no inspector named: the roster is not asked', inQc, {}, on, pass, ['OP-1']],
+  ['required and missing is refused before the roster', inQc, {}, strict, pass, ['OP-1']],
+  ['not on the roster, QC off: refused all the same', inQc, { inspector: 'Noura' }, off, pass, ['OP-1']],
+  ['a job not in QC is refused before the roster', { id: 'J-2', status: 'printing' }, { inspector: 'Noura' }, on, pass, ['OP-1']],
 ];
 
-// `already_failed` (the Mac lane's addition to `check`) is covered when it lands: its case is
-// added here then, from the rule itself.
+// FAILING THE SAME JOB TWICE. A QC failure always ends the inspection, so there is no separate
+// "already failed" refusal (Dev Hub for Turki, Dec 19): QC on, the job is kept in QC as a
+// scrapped record and a second failure is refused `scrapped`; QC off, it goes back to Pending
+// and a second failure is refused `not_in_qc`. The job after the first failure is derived from
+// the rule itself: `plan`'s ending, applied as the hosts apply it (lib/reprint.js markScrapped,
+// or the move back to Pending).
+const Reprint = require('../lib/reprint.js');
+function afterFirstFailure(order, settings) {
+  const first = Q.plan(order, {}, { settings, gate: () => pass });
+  if (!first.ok) throw new Error('the first failure must be allowed: ' + first.code);
+  const job = JSON.parse(JSON.stringify(order));
+  if (first.ending === 'scrap') Reprint.markScrapped(job, '2026-12-17T09:00:00.000Z');
+  else if (first.ending === 'requeue') {
+    job.status = 'pending';
+    job.statusHistory = (job.statusHistory || []).concat([{ status: 'pending', at: '2026-12-17T09:00:00.000Z', note: 'QC failed' }]);
+  } else throw new Error('unknown ending ' + first.ending);
+  return job;
+}
+cases.push(
+  ['failed twice, QC on: the job was kept as a scrapped record, so the second is refused scrapped', afterFirstFailure(inQc, on), {}, on, pass],
+  ['failed twice, QC off: the job went back to Pending, so the second is refused not_in_qc', afterFirstFailure(inQc, off), {}, off, pass],
+);
+
 const out = {
-  note: 'lib/qc-failure.js plan, the rule of POST /api/orders/:id/qc-fail. Input: order, body, settings, gate (the status rule\'s answer for the move back to Pending, used only when QC is off). Written by scripts/write-qc-fail-route-vectors.js.',
-  cases: cases.map(([name, order, body, settings, gate]) => {
-    const expected = Q.plan(order, body, { settings, gate: () => gate });
-    return { name, input: { order, body, settings, gate }, expected };
+  note: 'lib/qc-failure.js plan, the rule of POST /api/orders/:id/qc-fail. Input: order, body, settings, gate (the status rule\'s answer for the move back to Pending, used only when QC is off), and roster when given (the shop\'s active operator ids; absent, any inspector name is taken). Written by scripts/write-qc-fail-route-vectors.js.',
+  cases: cases.map(([name, order, body, settings, gate, roster]) => {
+    const expected = Q.plan(order, body, { settings, gate: () => gate, roster });
+    const input = { order, body, settings, gate };
+    if (roster) input.roster = roster;
+    return { name, input, expected };
   }),
 };
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'qc-fail-route-vectors.json');

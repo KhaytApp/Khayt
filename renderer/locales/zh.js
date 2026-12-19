@@ -2037,6 +2037,8 @@
   "inv.message_template": "您好 {name}，您的发票 {id} 共 {total} SAR 已准备好。谢谢！",
   "inv.spool_added_phone": "📱 线盘已从手机添加：{name}",
   "ord.status_updated_phone": "📱 订单 {id} 状态 → {status}",
+  "ord.qc_failed_phone_scrap": "📱 订单 {id} 在手机上质检未通过，已报废",
+  "ord.qc_failed_phone_requeue": "📱 订单 {id} 在手机上质检未通过，已重新排队",
   "set.nav_group_general": "常规",
   "set.nav_group_advanced": "高级",
   "set.pane_general": "通用",

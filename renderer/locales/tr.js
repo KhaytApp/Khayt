@@ -2037,6 +2037,8 @@
   "inv.message_template": "Merhaba {name}, {total} SAR tutarındaki {id} faturanız hazır. Teşekkürler!",
   "inv.spool_added_phone": "📱 Telefondan makara eklendi: {name}",
   "ord.status_updated_phone": "📱 {id} işi durumu → {status}",
+  "ord.qc_failed_phone_scrap": "📱 {id} işi bir telefonda kalite kontrolden kaldı ve hurdaya ayrıldı",
+  "ord.qc_failed_phone_requeue": "📱 {id} işi bir telefonda kalite kontrolden kaldı ve kuyruğa geri döndü",
   "set.nav_group_general": "Genel",
   "set.nav_group_advanced": "Gelişmiş",
   "set.pane_general": "Genel",

@@ -2037,6 +2037,8 @@
   "inv.message_template": "こんにちは {name}、{total} SARの請求書 {id} が発行されました。ありがとうございます！",
   "inv.spool_added_phone": "📱 スマートフォンからスプールを追加しました：{name}",
   "ord.status_updated_phone": "📱 ジョブ {id} のステータス → {status}",
+  "ord.qc_failed_phone_scrap": "📱 ジョブ {id} はスマートフォンでQC不合格となり、廃棄されました",
+  "ord.qc_failed_phone_requeue": "📱 ジョブ {id} はスマートフォンでQC不合格となり、待機中に戻りました",
   "set.nav_group_general": "一般",
   "set.nav_group_advanced": "詳細設定",
   "set.pane_general": "一般",

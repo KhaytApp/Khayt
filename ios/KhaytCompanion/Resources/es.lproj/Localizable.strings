@@ -1427,6 +1427,7 @@
 "qcfail.on_mac.why" = "Este teléfono no puede cambiar el libro. Registra el fallo en el Mac.";
 "qcfail.reprint_on_computer" = "Esto se registra en el ordenador que lleva el libro. Una reimpresión es un trabajo nuevo con su propio precio, así que créala allí.";
 "qcfail.too_heavy" = "Es más filamento del que pudo usar esta impresión. Introduce como máximo %@ g.";
+"qcfail.inspector_gone" = "Ese inspector ya no está en el equipo. Elige a otra persona.";
 "job.handover_q" = "¿Cómo lo recibió %@?";
 "job.handover_q.nobody" = "¿Cómo lo recibió el cliente?";
 "job.handover_body" = "Entregado lo marca como entregado hoy. Enviar registra la transportista y el número de seguimiento.";

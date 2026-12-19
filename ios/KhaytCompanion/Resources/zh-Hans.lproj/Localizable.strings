@@ -1427,6 +1427,7 @@
 "qcfail.on_mac.why" = "此 iPhone 无法更改账本。请在 Mac 上记录不合格。";
 "qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
 "qcfail.too_heavy" = "这超过了本次打印可能用掉的耗材。最多输入 %@ 克。";
+"qcfail.inspector_gone" = "该检验员已不在团队中。请选择其他人。";
 "job.handover_q" = "%@ 是如何收到的？";
 "job.handover_q.nobody" = "客户是如何收到的？";
 "job.handover_body" = "“已交付”会将其标记为今天已送达。“发货”会记录承运商和追踪号码。";

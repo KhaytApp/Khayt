@@ -1,5 +1,5 @@
 {
-  "note": "lib/qc-failure.js plan, the rule of POST /api/orders/:id/qc-fail. Input: order, body, settings, gate (the status rule's answer for the move back to Pending, used only when QC is off). Written by scripts/write-qc-fail-route-vectors.js.",
+  "note": "lib/qc-failure.js plan, the rule of POST /api/orders/:id/qc-fail. Input: order, body, settings, gate (the status rule's answer for the move back to Pending, used only when QC is off), and roster when given (the shop's active operator ids; absent, any inspector name is taken). Written by scripts/write-qc-fail-route-vectors.js.",
   "cases": [
     {
       "name": "QC on: scrapped, the defaults filled in",
@@ -1949,6 +1949,357 @@
         "params": {
           "ending": "scrap"
         }
+      }
+    },
+    {
+      "name": "inspector on the roster",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "OP-1"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1",
+          "OP-2"
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": "OP-1"
+        }
+      }
+    },
+    {
+      "name": "inspector on the roster, trimmed first",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": " OP-2 "
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1",
+          "OP-2"
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": "OP-2"
+        }
+      }
+    },
+    {
+      "name": "inspector not on the roster",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "Noura"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1",
+          "OP-2"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "unknown_inspector"
+      }
+    },
+    {
+      "name": "inspector named, the roster empty",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "OP-1"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": []
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "unknown_inspector"
+      }
+    },
+    {
+      "name": "no inspector named: the roster is not asked",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "required and missing is refused before the roster",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true,
+            "requireInspector": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "inspector_required"
+      }
+    },
+    {
+      "name": "not on the roster, QC off: refused all the same",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "Noura"
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "unknown_inspector"
+      }
+    },
+    {
+      "name": "a job not in QC is refused before the roster",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "printing"
+        },
+        "body": {
+          "inspector": "Noura"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "not_in_qc"
+      }
+    },
+    {
+      "name": "failed twice, QC on: the job was kept as a scrapped record, so the second is refused scrapped",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            },
+            {
+              "status": "qc",
+              "at": "2026-12-17T09:00:00.000Z",
+              "note": "QC failed"
+            }
+          ],
+          "scrapped": true
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "scrapped"
+      }
+    },
+    {
+      "name": "failed twice, QC off: the job went back to Pending, so the second is refused not_in_qc",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            },
+            {
+              "status": "pending",
+              "at": "2026-12-17T09:00:00.000Z",
+              "note": "QC failed"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "not_in_qc"
       }
     }
   ]
