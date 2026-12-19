@@ -60,6 +60,9 @@ jobs:
   ios-relevant:
     name: Does this touch the iPhone app?
     runs-on: ubuntu-latest
+    # A check that takes seconds. Without a limit a stuck runner holds it for
+    # GitHub's default 6 h, and Linux minutes count against the monthly cap.
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
     steps:
@@ -159,6 +162,7 @@ jobs:
         run: npm ci
 
       - name: Decode live server responses with the shipping Swift models
+        timeout-minutes: 10
         run: npm run test:ios-contract
 
       # ── PACKAGES: CACHED, AND RESOLVED WITH RETRIES ─────────────────────
@@ -221,6 +225,7 @@ jobs:
           restore-keys: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-
 
       - name: Resolve Swift packages (three tries)
+        timeout-minutes: 15
         run: |
           for try in 1 2 3; do
             if xcodebuild -resolvePackageDependencies \
@@ -238,6 +243,7 @@ jobs:
       # says the package, and it is the package that changed.
       - name: KhaytCore still builds for the phone
         working-directory: mac/KhaytCore
+        timeout-minutes: 30
         # pipefail: without it the step's status is `tail`'s, always 0.
         run: |
           set -o pipefail
@@ -392,7 +398,10 @@ jobs:
           }
 
           echo "::group::Build for testing"
-          xcodebuild build-for-testing "${common[@]}" 2>&1 | tee "$BUILDLOG" | tail -40
+          # 25 min: a build that hangs fails here, saying so, with the step's
+          # remaining time left for the logs rather than spent on the hang.
+          limit 1500 xcodebuild build-for-testing "${common[@]}" 2>&1 | tee "$BUILDLOG" | tail -40 \
+            || { echo "::error::Building the tests failed or passed 25 min (the whole log is kept below)."; exit 1; }
           echo "::endgroup::"
 
           boot || fresh || { echo "::error::The simulator would not boot, twice."; exit 1; }
