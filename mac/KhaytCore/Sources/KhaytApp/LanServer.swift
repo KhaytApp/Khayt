@@ -232,6 +232,10 @@ final class LanServer {
         /// (`Shop.phoneCameraAwake`). Unset, the route is not here and the
         /// phone reads the 404 as "this Mac predates it".
         var cameraAwake: (@MainActor (_ machineId: String) async -> (Int, String))? = nil
+        /// Fail QC from a paired phone (`Shop.phoneQcFail`): the desktop's
+        /// `lib/lan-rest.js orderQcFail` on this Mac. Unset, the route is not
+        /// here and `can` does not say "qc-fail".
+        var qcFail: (@MainActor (_ orderId: String, _ body: Data) async -> (Int, String))? = nil
         /// A printer's recent prints, as `lib/printed-outside.js prints` reads
         /// this Mac's two GETs (`Shop.outsideReads`). Nil: the phone's
         /// "Printed outside Khayt" routes are not served (page 29, frame 6).
@@ -1837,6 +1841,35 @@ final class LanServer {
             }
             let (status, body) = await host.cameraAwake!(Self.cameraAwakePath(path)!)
             return signedForPhone(.json(status, body), request)
+
+        // ── A PHONE FAILS A JOB AT QC ────────────────────────────────────
+        //
+        // `POST /api/orders/{id}/qc-fail`, as `lib/lan-server.js` serves it:
+        // the failure, its waste row, the grams off the shelf and the ending
+        // the shop's QC setting decides, in one write (`Shop+PhoneQcFail`).
+        // SIGNED PHONES ONLY; the gate's role check asks `orders:write`. An
+        // Idempotency-Key is REQUIRED: a retry without one would fail the job
+        // a second time, or be refused for its own success. Refusals and a
+        // busy book are not kept, so a retry after the shop changed its
+        // setting is judged again. Every answer is signed back.
+        case (_, false) where request.method == "POST" && host.qcFail != nil
+                && Self.qcFailPath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            guard request.headers["idempotency-key"] != nil else {
+                return signedForPhone(.json(400, #"{"error":"An Idempotency-Key header is required.","code":"idempotency_key_required"}"#), request)
+            }
+            let id = Self.qcFailPath(path)!
+            let answer = await once(request, path: Self.routePath(request.path)) {
+                let (status, body) = await self.host.qcFail!(id, request.body)
+                var out = Response.json(status, body)
+                if status == 503 { out.headers["Retry-After"] = "2" }
+                if status != 200 { out.headers[Self.notKeptHeader] = "1" }
+                return out
+            }
+            return signedForPhone(answer, request)
 
         // `GET /api/orders/{id}/timelapse`: whether the job has a
         // time-lapse on its printer, kept or not. SIGNED PHONES ONLY (an API
@@ -3527,6 +3560,8 @@ final class LanServer {
         if scopes.contains("orders:cancel") { can.append(.string("cancel-job")) }
         if scopes.contains("quote:write") { can.append(.string("decline-quote")) }
         if scopes.contains("orders:write") { can.append(.string("mark-delivered")) }
+        // Fail QC at the bench (`Shop+PhoneQcFail`): whoever moves jobs, as the desktop says it.
+        if host.qcFail != nil, scopes.contains("orders:write") { can.append(.string("qc-fail")) }
         let answer: JSONValue = .object(["deviceId": .string(id), "role": .string(role),
                                          "scopes": .array(scopes.map(JSONValue.string)),
                                          "can": .array(can)])
@@ -4354,6 +4389,9 @@ extension Shop {
         }
         host.cameraAwake = { [weak self] id in
             await self?.phoneCameraAwake(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.qcFail = { [weak self] id, body in
+            await self?.phoneQcFail(id, body: body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.bedClear = { [weak self] id in
             await self?.phoneBedClear(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
