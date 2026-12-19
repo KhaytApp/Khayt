@@ -1,0 +1,377 @@
+{
+  "about": "lib/webcam.js cameraFeed / frameTag / frameIsNew (Dec 19 2026). Every app asks at the printer's rate: a card every 2 s, the live view every 1 s, timed from the last answer; the same frame is not drawn twice; an MJPEG stream plays in the live view only, and only when it passes the host pin. The Mac and iPhone follow these.",
+  "cardEveryMs": 2000,
+  "liveEveryMs": 1000,
+  "feed": [
+    {
+      "name": "U1 monitor still only: card polls 2 s",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/server/files/camera/monitor.jpg"
+        }
+      },
+      "place": "card",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 2000
+      }
+    },
+    {
+      "name": "U1 monitor still only: live view polls 1 s",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/server/files/camera/monitor.jpg"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "crowsnest with both: card stays on the still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/webcam/?action=snapshot",
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream",
+          "streamType": "mjpeg"
+        }
+      },
+      "place": "card",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 2000
+      }
+    },
+    {
+      "name": "crowsnest with both: live view plays the stream",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/webcam/?action=snapshot",
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream",
+          "streamType": "mjpeg"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "stream",
+        "url": "http://192.168.1.50/webcam/?action=stream"
+      }
+    },
+    {
+      "name": "streamType missing counts as mjpeg",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://192.168.1.50/stream"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "stream",
+        "url": "http://192.168.1.50/stream"
+      }
+    },
+    {
+      "name": "an hls stream is not played; the live view polls the still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://192.168.1.50/hls/index.m3u8",
+          "streamType": "hls"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "an rtsp stream is not played here; the live view polls the still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "rtsp://192.168.1.50/live",
+          "streamType": "rtsp"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "a stream off the LAN does not replace a pinned still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://cam.example.com/stream",
+          "streamType": "mjpeg"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "another LAN address passes the pin, so its stream plays",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://192.168.1.77:8080/stream",
+          "streamType": "mjpeg"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "stream",
+        "url": "http://192.168.1.77:8080/stream"
+      }
+    },
+    {
+      "name": "stream only: the card shows the stream (nothing to poll)",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream"
+        }
+      },
+      "place": "card",
+      "expect": {
+        "kind": "stream",
+        "url": "http://192.168.1.50/webcam/?action=stream"
+      }
+    },
+    {
+      "name": "stream only: the live view shows the stream",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "stream",
+        "url": "http://192.168.1.50/webcam/?action=stream"
+      }
+    },
+    {
+      "name": "stream only, not http(s): nothing to show",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "streamUrl": "javascript:alert(1)"
+        }
+      },
+      "place": "live",
+      "expect": null
+    },
+    {
+      "name": "camera off: nothing",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": false,
+          "snapshotUrl": "http://192.168.1.50/snap"
+        }
+      },
+      "place": "card",
+      "expect": null
+    },
+    {
+      "name": "no camera block: nothing",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        }
+      },
+      "place": "live",
+      "expect": null
+    },
+    {
+      "name": "an unknown place: nothing",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap"
+        }
+      },
+      "place": "dashboard",
+      "expect": null
+    },
+    {
+      "name": "PrusaLink still: live view polls 1 s",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "prusalink",
+          "host": "192.168.1.60"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.60/api/v1/cameras/snap"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    }
+  ],
+  "frameTag": [
+    {
+      "name": "a 64-digit lowercase hex digest",
+      "hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "uppercase is lowered",
+      "hex": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "expect": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "surrounding spaces are trimmed",
+      "hex": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
+      "expect": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "too short",
+      "hex": "abc",
+      "expect": ""
+    },
+    {
+      "name": "not hex",
+      "hex": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+      "expect": ""
+    },
+    {
+      "name": "empty",
+      "hex": "",
+      "expect": ""
+    },
+    {
+      "name": "null",
+      "hex": null,
+      "expect": ""
+    }
+  ],
+  "frameIsNew": [
+    {
+      "name": "first frame (no last tag) is drawn",
+      "lastTag": "",
+      "tag": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": true
+    },
+    {
+      "name": "the same frame again is skipped",
+      "lastTag": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tag": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": false
+    },
+    {
+      "name": "a different frame is drawn",
+      "lastTag": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tag": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expect": true
+    },
+    {
+      "name": "a frame with no tag is always drawn",
+      "lastTag": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tag": "",
+      "expect": true
+    },
+    {
+      "name": "null last tag",
+      "lastTag": null,
+      "tag": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": true
+    }
+  ]
+}

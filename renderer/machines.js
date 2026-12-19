@@ -1032,6 +1032,10 @@ function renderMachines() {
   renderMachineNeeds();
   renderMachineHeads();
   lookForCameras();
+  // Fill the camera tiles and keep them fresh. Until Dec 19 2026 only deleting a machine
+  // called this, so a card's tile read "Camera…" and never showed a picture.
+  refreshMachineCameras();
+  startCameraCards();
   // The support link opens in the shop's browser, not in the app window.
   // Wired here rather than in the markup because the list is rebuilt on every
   // render and an inline handler would be a CSP violation in this renderer.
@@ -1095,7 +1099,25 @@ function wireCameraTile(el, m) {
   });
 }
 
-async function refreshMachineCameras() {
+// The last still each card drew, { tag, src }: a card the list redraws gets it back at once, and the
+// next ask sends its tag, so the same frame again is neither sent nor drawn (lib/webcam.js frameIsNew).
+const _camCardLast = new Map();
+// The pass in progress, so a second caller waits for it instead of asking every camera twice.
+let _camCardPass = null;
+let _camCardTimer = null;
+
+/**
+ * One pass over the camera tiles on the machine cards: each shows what lib/webcam.js cameraFeed
+ * picks for a card (a still, asked again by startCameraCards; or, for a camera with only a
+ * stream, the stream itself).
+ */
+function refreshMachineCameras() {
+  if (_camCardPass) return _camCardPass;
+  _camCardPass = cameraCardsPass().finally(() => { _camCardPass = null; });
+  return _camCardPass;
+}
+
+async function cameraCardsPass() {
   const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
   if (!W || !window.hubAPI?.webcamSnapshot) return;
   for (const el of document.querySelectorAll('[data-cam]')) {
@@ -1108,18 +1130,39 @@ async function refreshMachineCameras() {
       // the card's cap, and the picture is fit (`contain`), never filled, so a wide camera's bed (the
       // U1's) keeps its top and bottom (lib/webcam.js fitBox; the Mac's page 46).
       const style = `flex:none;object-fit:contain;${tf ? `transform:${tf};` : ''}`;
-      sizeCameraBox(el, null, m, CAM_TILE_MAX);
+      const feed = W.cameraFeed(m, 'card');
+      if (!feed) { el.innerHTML = html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('cam.offline') || 'Camera offline'}</span>`; continue; }
       // A stream-only camera has no still to proxy — point the <img> straight at the
       // MJPEG stream, which browsers render natively. (The proxy deliberately refuses
-      // to buffer a stream; see snapshotUrlFor.)
-      if (!W.snapshotUrlFor(m) && _camStreamUrl(m)) {
-        el.innerHTML = html`<img src="${_camStreamUrl(m)}" alt="" style="${style}">`;
+      // to buffer a stream; see snapshotUrlFor.) Already playing: leave the connection alone.
+      if (feed.kind === 'stream') {
+        const url = feed.url;   // http(s) only: lib/webcam.js mjpegStreamUrlFor
+        const cur = el.querySelector('img');
+        if (cur && cur.getAttribute('src') === url) continue;
+        sizeCameraBox(el, null, m, CAM_TILE_MAX);
+        el.innerHTML = html`<img src="${url}" alt="" style="${style}">`;
         const img = el.querySelector('img');
         sizeCameraBox(el, img, m, CAM_TILE_MAX);
         watchCameraFrame(el, img, m, CAM_TILE_MAX);
         continue;
       }
-      const r = await window.hubAPI.webcamSnapshot({ machineId: m.id });
+      const last = _camCardLast.get(m.id);
+      // The list was redrawn since this card's last frame: put that frame back before asking.
+      if (last && last.src && !el.querySelector('img')) {
+        // Properties, never markup: last.src already passed safeImageSrc.
+        const img = document.createElement('img');
+        img.alt = '';
+        img.dataset.still = '1';
+        img.setAttribute('style', style);
+        img.src = last.src;
+        el.replaceChildren(img);
+        sizeCameraBox(el, img, m, CAM_TILE_MAX);
+      } else if (!el.querySelector('img')) {
+        sizeCameraBox(el, null, m, CAM_TILE_MAX);
+      }
+      const r = await window.hubAPI.webcamSnapshot({ machineId: m.id, since: (last && last.src && last.tag) || '' });
+      // The same frame as the one drawn: nothing to send, nothing to draw.
+      if (r && r.ok && r.unchanged) continue;
       if (r && r.ok && r.dataUrl) {
         /* safeImageSrc, NOT the raw string.
          *
@@ -1135,11 +1178,19 @@ async function refreshMachineCameras() {
          * safeImageSrc requires `;base64,` immediately after a known image type,
          * so the crafted value resolves to '' instead. */
         const src = safeImageSrc(r.dataUrl);
-        el.innerHTML = html`${src ? html`<img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(src)}" alt="" style="${style}">` : ''}`;
-        const img = el.querySelector('img');
-        sizeCameraBox(el, img, m, CAM_TILE_MAX);
-        watchCameraFrame(el, img, m, CAM_TILE_MAX);
+        _camCardLast.set(m.id, { tag: src ? String(r.tag || '') : '', src });
+        const cur = el.querySelector('img');
+        if (src && cur && cur.dataset.still === '1') {
+          // The next frame into the same picture: a property, never markup, and no flicker.
+          cur.src = src;
+        } else {
+          el.innerHTML = html`${src ? html`<img src="${/* vouched: util.js safeImageSrc returns the checked URL already escaped */ rawHtml(src)}" alt="" data-still="1" style="${style}">` : ''}`;
+          const img = el.querySelector('img');
+          sizeCameraBox(el, img, m, CAM_TILE_MAX);
+          watchCameraFrame(el, img, m, CAM_TILE_MAX);
+        }
       } else {
+        _camCardLast.delete(m.id);
         // "Camera offline" was shown for every failure, including the one that
         // means the opposite: the printer answered promptly, about a camera it
         // has, that simply has no frame yet. Telling someone their camera is
@@ -1163,10 +1214,39 @@ async function refreshMachineCameras() {
 }
 
 /**
+ * Keep the card stills fresh: another pass CAMERA_CARD_EVERY_MS (2 s, the U1's own rate) after the
+ * last one ENDS, so a slow camera is never asked twice at once. It asks only while a camera tile
+ * is on screen and the window is visible; with no tiles left it stops, and renderMachines starts it
+ * again. One loop at a time.
+ */
+function startCameraCards() {
+  const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
+  if (!W || _camCardTimer || !window.hubAPI?.webcamSnapshot) return;
+  const every = Number(W.CAMERA_CARD_EVERY_MS) || 2000;
+  const later = () => {
+    _camCardTimer = setTimeout(step, every);
+    // Never what keeps a process alive (the tests' jsdom); a no-op in the window.
+    if (_camCardTimer && typeof _camCardTimer.unref === 'function') _camCardTimer.unref();
+  };
+  const step = async () => {
+    _camCardTimer = null;
+    try {
+      const tiles = document.querySelectorAll('[data-cam]');
+      if (!tiles.length) return;
+      const shown = !document.hidden && [...tiles].some((el) => el.offsetParent !== null);
+      if (shown) await refreshMachineCameras();
+    } catch (_) { return; }
+    if (!_camCardTimer) later();
+  };
+  later();
+}
+
+/**
  * THE LARGER LIVE VIEW (desktop page 268:151, the Mac's 363:261): the printer's name, the picture fit
  * at up to 720×480 (and inside the window), the chamber Light inside the picture when the printer has
- * one, and Close. A stream-only camera plays its MJPEG stream; otherwise the snapshot is asked again
- * each second while the dialog is open. Close, Esc or the backdrop end it: the timer stops, the
+ * one, and Close. A camera with an MJPEG stream plays it (lib/webcam.js cameraFeed); otherwise the
+ * snapshot is asked again a second after each answer while the dialog is open, and a frame the
+ * same as the one shown is skipped. Close, Esc or the backdrop end it: the timer stops, the
  * stream's connection is dropped (src cleared), and nothing keeps asking. The camera's address is
  * never logged.
  */
@@ -1244,26 +1324,36 @@ function openCameraLive(machineId) {
     });
   }
 
-  if (!W.snapshotUrlFor(m) && _camStreamUrl(m)) {
-    img.src = _camStreamUrl(m);   // a property, never markup: no escaping to get wrong
+  // lib/webcam.js cameraFeed: a camera with an MJPEG stream plays the real stream here (the live
+  // view only); anything else asks for a still every CAMERA_LIVE_EVERY_MS after the last answer.
+  const feed = W.cameraFeed(m, 'live');
+  if (!feed) { say(t('cam.offline') || 'Camera offline'); return; }
+  if (feed.kind === 'stream') {
+    const url = _camStreamUrl({ webcam: { streamUrl: feed.url } });
+    if (!url) { say(t('cam.offline') || 'Camera offline'); return; }
+    img.src = url;   // a property, never markup: no escaping to get wrong
     img.addEventListener('error', () => { if (!closed) say(t('cam.offline') || 'Camera offline'); });
     return;
   }
+  const every = Number(feed.everyMs) || CAM_LIVE_EVERY_MS;
+  let lastTag = '';
   const tick = async () => {
     if (closed) return;
     try {
-      const r = await window.hubAPI.webcamSnapshot({ machineId: m.id });
+      const r = await window.hubAPI.webcamSnapshot({ machineId: m.id, since: lastTag });
       if (closed) return;
       const src = r && r.ok && r.dataUrl ? safeImageSrc(r.dataUrl) : '';
-      if (src) { img.src = src; say(''); }
-      else say(r && r.error === 'no_frame_yet' ? (t('cam.no_frame') || 'No picture yet') : (t('cam.offline') || 'Camera offline'));
+      // The same frame as the one shown: nothing was sent, nothing to draw.
+      if (r && r.ok && r.unchanged) { /* keep the picture */ }
+      else if (src) { img.src = src; lastTag = String(r.tag || ''); say(''); }
+      else { lastTag = ''; say(r && r.error === 'no_frame_yet' ? (t('cam.no_frame') || 'No picture yet') : (t('cam.offline') || 'Camera offline')); }
     } catch (e) {
       if (closed) return;
       // Never the camera's address: the error's name only.
       console.error('camera live view failed:', e && e.name ? e.name : 'error');
       say(t('cam.offline') || 'Camera offline');
     }
-    if (!closed) timer = setTimeout(tick, CAM_LIVE_EVERY_MS);
+    if (!closed) timer = setTimeout(tick, every);
   };
   tick();
 }
